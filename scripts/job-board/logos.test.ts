@@ -85,7 +85,9 @@ const front = (...icons: string[]) =>
 /** Looks for an employer's logo on a made-up web. */
 async function looked(web: Web, employer = northwind(), lead?: Lead, job?: string) {
   const { ask, asked, addresses } = asker(web);
-  const { best, unanswered, isCutShort } = await look(employer, lead, ask, job);
+  const { best, unanswered, isCutShort } = await look(employer, lead, ask, {
+    ...(job !== undefined && { job }),
+  });
   const colour = await colourOf(best?.image);
   return { colour, best, unanswered, isCutShort, asked, addresses: addresses() };
 }
@@ -656,6 +658,7 @@ describe('the logos of a folder’s employers', () => {
         '2 of the 2 due looked at',
         '  greenhouse: 1 logos of 2 looked at of 2, with 75% of the jobs',
         '  all: 1 logos of 2 looked at of 2, with 75% of the jobs',
+        '  Stock pictures passed over: 0',
       ].join('\n'),
     );
     // The one with the most jobs first.
@@ -914,6 +917,95 @@ describe('the logos of a folder’s employers', () => {
     await findLogos(folder, breaks, NOW + 90 * DAY);
     const kept = readLogos(folder).get('greenhouse:northwind');
     expect([kept?.logo?.from, kept?.unanswered]).toEqual([LOGO, true]);
+  });
+
+  describe('where a site builder gives its sites a picture of its own', () => {
+    const QUIET = northwind({ name: 'quiet', company: 'Quiet Harbour' });
+    const THREE = [northwind(), HARBOUR, QUIET];
+    /** Employers whose websites have that maker's icons, and the logo each gave its board, if any. */
+    const made = (icons: readonly Answer[], logos: Readonly<Record<string, Answer | undefined>>) =>
+      Object.fromEntries(
+        Object.entries(logos).flatMap(([name, logo]) => {
+          const [site, given] = [`https://${name}.example`, `https://logos.example/${name}`];
+          return [
+            [
+              `https://job-boards.greenhouse.io/${name}`,
+              boardPage(site, logo === undefined ? null : given),
+            ],
+            [`${site}/`, front(...icons.map((_, at) => `/icon-${String(at)}.png`))],
+            ...icons.map((one, at) => [`${site}/icon-${String(at)}.png`, one]),
+            ...(logo === undefined ? [] : [[given, logo]]),
+          ] as [string, Answer][];
+        }),
+      );
+    const colours = async () => {
+      const found = readLogos(folder);
+      const its = THREE.map((one) => colourOf(found.get(keyOf(one))?.logo?.image));
+      return Promise.all(its);
+    };
+
+    it('are looked for further in the same run, however many sizes it has', async () => {
+      const nets = northwind({ name: 'tidewater', company: 'Tidewater Nets' });
+      hiring([...THREE, nets].map((one) => [one, 1]));
+      // Better than what they gave their boards, which is wide.
+      const icons = [RED, await icon('#c21', 40)];
+      const [green, blue] = [await icon('#1a4', 200, 60), await icon('#13c', 200, 60)];
+      const web = {
+        ...made(icons, { northwind: green, harbour: blue, quiet: undefined }),
+        ...made([GREEN], { tidewater: undefined }),
+      };
+      const { ask, addresses } = asker(web);
+      const said = await findLogos(folder, ask, NOW);
+      expect(await colours()).toEqual(['green', 'blue', undefined]);
+      expect(readLogos(folder).get('greenhouse:quiet')).toEqual({ triedAt: NOW });
+      // The one with an icon of its own is looked at once.
+      expect(said).toMatch(/^10 of the 10 due looked at\n/);
+      expect(addresses().filter((one) => one.includes('tidewater'))).toHaveLength(4);
+      expect(said).toContain('  Stock pictures passed over: 2');
+    });
+
+    it('are looked for again at once where a run before took that for theirs', async () => {
+      hiring(THREE.map((one) => [one, 1]));
+      const web = made([RED], { northwind: GREEN, harbour: undefined, quiet: undefined });
+      const { best } = await look(northwind(), undefined, asker(web).ask);
+      const logo = (name: string) => ({ ...best, from: `https://${name}.example/icon-0.png` });
+      writeEntries(
+        join(folder, 'logos', 'found'),
+        THREE.map((one) => [keyOf(one), { triedAt: NOW, logo: logo(one.name) }]),
+      );
+      const { ask, addresses } = asker(web);
+      await findLogos(folder, ask, NOW + DAY);
+      expect(await colours()).toEqual(['green', undefined, undefined]);
+      // Those with none of their own are left for a while, as any are.
+      const before = addresses().length;
+      await findLogos(folder, ask, NOW + 2 * DAY);
+      expect(addresses()).toHaveLength(before);
+    });
+
+    it('are never that one again, whoever else has it', async () => {
+      hiring(THREE.map((one) => [one, 1]));
+      const none = { northwind: GREEN, harbour: undefined, quiet: undefined };
+      await findLogos(folder, asker(made([RED], none)).ask, NOW);
+      const nets = northwind({ name: 'tidewater', company: 'Tidewater Nets' });
+      hiring([...THREE, nets].map((one) => [one, 1]));
+      await findLogos(folder, asker(made([RED], { tidewater: undefined })).ask, NOW + DAY);
+      expect(readLogos(folder).get('greenhouse:tidewater')).toEqual({ triedAt: NOW + DAY });
+    });
+
+    it('are looked for no further once the run’s time is over', async () => {
+      hiring(THREE.map((one) => [one, 1]));
+      const web = made([RED], { northwind: GREEN, harbour: BLUE, quiet: undefined });
+      let asked = 0;
+      const { ask } = asker(web);
+      // Time for each to read its board, its website and an icon, and no more.
+      const until = (address: string, ...how: [Asked?, Within?]) =>
+        (asked += 1) > 12 ? Promise.resolve(failed(OUT_OF_TIME)) : ask(address, ...how);
+      expect(await findLogos(folder, until, NOW)).toMatch(/^3 of the 6 due looked at/);
+      expect(await colours()).toEqual(['red', 'red', 'red']);
+      // They're as due as they were.
+      await findLogos(folder, ask, NOW + DAY);
+      expect(await colours()).toEqual(['green', 'blue', undefined]);
+    });
   });
 
   it('are none in a folder with nobody’s jobs, and nothing’s let go', async () => {

@@ -1,0 +1,119 @@
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { BoardEmployer } from '../../src/job-board/job';
+import { companyAsked } from '../../src/jobs/company-asked';
+import { domainOf } from '../../src/research/site';
+import { keyOf } from './collect';
+import type { Hiring } from './hiring';
+import { writeWhole } from './kept-files';
+import { isNamedFor } from './logo-whose';
+import type { Logo } from './logos';
+
+/*
+ * Whose the logos are that were found. A site builder or a job system gives a picture of its own to
+ * every site that hasn't set one, and it's nobody's logo. It's told by the companies that have it.
+ */
+
+/** An employer that has jobs, with the logo that was found for it. */
+export interface WithLogo {
+  employer: BoardEmployer;
+  jobs: number;
+  logo: Logo;
+}
+
+/** The most companies on one careers site that can be a group's, with the group's logo for each. */
+const FEW = 3;
+
+const hostOf = (address: string) => domainOf(new URL(address).hostname);
+
+/**
+ * Whether a picture is what a site builder or a job system gives to all its sites, by the companies
+ * that have it: more than half have nothing in common by name, so there are three of them at least,
+ * they're not all on one site, and it's not from the website of any of them.
+ */
+function isStock(its: readonly WithLogo[]): boolean {
+  const names = [...new Set(its.map(({ employer }) => companyAsked(employer.company)))];
+  const isOfOne = new Set(its.map(({ employer }) => keyOf(employer))).size === 1;
+  if (isOfOne) return false;
+  const first = Map.groupBy(names, (name) => name.split(' ')[0]);
+  if (Math.max(...[...first.values()].map((some) => some.length)) * 2 >= names.length) return false;
+  const from = new Set(its.map(({ logo }) => hostOf(logo.from)?.domain));
+  const name = hostOf(its[0]?.logo.from ?? '')?.name ?? '';
+  return from.size > 1 || !its.some(({ employer }) => isNamedFor(name, employer.company));
+}
+
+/**
+ * Whose the logo is of an employer's companies: the only one there, as on every board, or of those on
+ * one careers site, any it's named for, and with one of them the few others of what's then a group.
+ * The rest are on a site that lists other companies' jobs.
+ */
+function onTheirOwn(its: readonly Hiring[]): readonly Hiring[] {
+  const { name = '' } = domainOf(its[0]?.employer.name ?? '') ?? {};
+  const namedFor = its.filter(({ employer }) => isNamedFor(name, employer.company));
+  const isTheirs = its.length === 1 || (its.length <= FEW && namedFor.length > 0);
+  return isTheirs ? its : namedFor;
+}
+
+/** What a picture is known by, which is far shorter than it is. */
+const nameOf = (image: string) => createHash('sha256').update(image).digest('base64url');
+
+const at = (folder: string) => join(folder, 'logos', 'stock.json');
+
+/**
+ * The stock pictures a folder has come by. They're kept, as the employers that had one are looked at
+ * again: once most have found a logo of their own, the few left couldn't tell it's stock.
+ */
+export class StockPictures {
+  readonly #folder: string;
+  readonly #names: Set<string>;
+  constructor(folder: string) {
+    this.#folder = folder;
+    const kept = at(folder);
+    this.#names = new Set(
+      existsSync(kept) ? (JSON.parse(readFileSync(kept, 'utf8')) as string[]) : [],
+    );
+  }
+
+  get size() {
+    return this.#names.size;
+  }
+
+  has(image: string): boolean {
+    return this.#names.has(nameOf(image));
+  }
+
+  /** Whose each logo is that was found, by its employer's key: nobody's where it's stock. */
+  shownIn(hiring: readonly Hiring[], logoOf: (key: string) => Logo | undefined): WithLogo[] {
+    return [...this.#byPicture(hiring, logoOf)]
+      .filter(([image, its]) => !this.has(image) && !isStock(its))
+      .flatMap(([, its]) => its);
+  }
+
+  /** Learns which of the logos that were found are stock, and gives those it didn't know. */
+  learnFrom(
+    hiring: readonly Hiring[],
+    logoOf: (key: string) => Logo | undefined,
+  ): ReadonlySet<string> {
+    const more = [...this.#byPicture(hiring, logoOf)].flatMap(([image, its]) =>
+      !this.has(image) && isStock(its) ? [image] : [],
+    );
+    for (const image of more) this.#names.add(nameOf(image));
+    return new Set(more);
+  }
+
+  save(): void {
+    mkdirSync(join(this.#folder, 'logos'), { recursive: true });
+    writeWhole(at(this.#folder), [...this.#names].toSorted());
+  }
+
+  #byPicture(hiring: readonly Hiring[], logoOf: (key: string) => Logo | undefined) {
+    const all = [...Map.groupBy(hiring, ({ employer }) => keyOf(employer))].flatMap(
+      ([key, its]): WithLogo[] => {
+        const logo = logoOf(key);
+        return logo === undefined ? [] : onTheirOwn(its).map((one) => ({ ...one, logo }));
+      },
+    );
+    return Map.groupBy(all, ({ logo }) => logo.image);
+  }
+}

@@ -13,12 +13,13 @@ import { domainOf } from '../../src/research/site';
 import { boardAsker, wasAsked, type Answer, type Ask } from './ask';
 import { keepsOut } from './careers';
 import { keyOf } from './collect';
-import { hiringIn } from './hiring';
+import { hiringIn, type Hiring } from './hiring';
 import { jobOnPage } from './job-page';
 import { readEntries, writeEntries } from './kept-files';
 import { readLeads, webAddress, type Lead } from './leads';
 import { BEST, drawLogo, LAST, SQUARE } from './logo-image';
 import { domainFor, iconsOn, logoOn, pageOf, placesOn } from './logo-places';
+import { StockPictures } from './logo-stock';
 import { isNamedFor } from './logo-whose';
 import { memorySaid } from './memory';
 import { rulesIn } from './robots';
@@ -83,9 +84,9 @@ interface Looked {
 }
 
 /** Who has jobs, each once, by the most jobs. */
-function lookedAt(folder: string): Looked[] {
+function lookedAt(hiring: readonly Hiring[]): Looked[] {
   const all = new Map<string, Looked>();
-  for (const { employer, jobs, job } of hiringIn(folder)) {
+  for (const { employer, jobs, job } of hiring) {
     const key = keyOf(employer);
     const before = all.get(key);
     if (before === undefined) all.set(key, { key, employer, jobs, job });
@@ -94,12 +95,21 @@ function lookedAt(folder: string): Looked[] {
   return [...all.values()].toSorted((a, b) => b.jobs - a.jobs);
 }
 
-/** Those to look at now: the ones never looked at, and then the ones longest ago. */
-function dueNow(employers: readonly Looked[], found: ReadonlyMap<string, Found>, now: number) {
+/**
+ * Those to look at now: the ones never looked at, and then the ones longest ago. One that has only a
+ * stock picture may have a logo that was never looked for, as that seemed good enough.
+ */
+function dueNow(
+  employers: readonly Looked[],
+  found: ReadonlyMap<string, Found>,
+  stock: StockPictures,
+  now: number,
+) {
   const triedAt = ({ key }: Looked) => found.get(key)?.triedAt ?? 0;
   const leftFor = ({ key }: Looked) => {
     const { triedAt: last = 0, logo, unanswered } = found.get(key) ?? {};
     if (last < MORE_FROM && (logo?.rank ?? 0) < SQUARE) return 0;
+    if (logo !== undefined && stock.has(logo.image)) return 0;
     if (unanswered === true) return UNANSWERED_FOR;
     return logo === undefined ? NONE_FOR : LASTS;
   };
@@ -130,6 +140,7 @@ interface Rules {
 class Search {
   readonly #employer: BoardEmployer;
   readonly #ask: Ask;
+  readonly #stock: Pick<StockPictures, 'has'>;
   best: Logo | undefined;
   /** Whether there was anywhere to look. */
   hasLooked = false;
@@ -145,8 +156,9 @@ class Search {
   /** The logos at the top of the pages it has read, and the pause before each. */
   readonly #tops: { address: string; gap: number }[] = [];
 
-  constructor(employer: BoardEmployer, ask: Ask) {
+  constructor(employer: BoardEmployer, ask: Ask, stock: Pick<StockPictures, 'has'>) {
     this.#employer = employer;
+    this.#stock = stock;
     this.#ask = (...asked) => {
       this.hasLooked = true;
       return ask(...asked);
@@ -183,7 +195,7 @@ class Search {
     return undefined;
   }
 
-  /** Looks at images, until one can't be bettered, after a pause before each. */
+  /** Looks at images, until one can't be bettered, after a pause before each. Stock ones don't count. */
   async images(addresses: readonly (string | undefined)[], { least = 0, gap = 0 } = {}) {
     for (const address of addresses) {
       if (address === undefined || this.isDone || this.#seen.has(address)) continue;
@@ -193,7 +205,8 @@ class Search {
       const came = this.#answered(await this.#ask(address, 'image', ONCE));
       const logo = came && (await drawLogo(came.data as Buffer));
       if (logo === undefined || logo.rank < least || logo.rank <= this.#rank) continue;
-      this.best = { image: logo.webp.toString('base64'), rank: logo.rank, from: address };
+      const image = logo.webp.toString('base64');
+      if (!this.#stock.has(image)) this.best = { image, rank: logo.rank, from: address };
     }
   }
 
@@ -340,15 +353,15 @@ const systemAt = (name: string) => systemOf(name) ?? systemOf(`${name}/`);
 
 /**
  * Looks for an employer's logo in all the places it can be, the likeliest to be good first. `job` is
- * one it has, by its name on the employer's board.
+ * one it has, by its name on the employer's board, and `stock` the pictures that are nobody's.
  */
 export async function look(
   employer: BoardEmployer,
   lead: Lead | undefined,
   ask: Ask,
-  job?: string,
+  { job, stock = new Set() }: { job?: string; stock?: Pick<StockPictures, 'has'> } = {},
 ): Promise<Search> {
-  const search = new Search(employer, ask);
+  const search = new Search(employer, ask, stock);
   await search.images([lead?.logo]);
   await search.site(lead?.site);
   // Workable answers for a few hundred accounts a run, so it's asked where there's nothing else.
@@ -371,31 +384,33 @@ export const laneOf = ({ board, name }: BoardEmployer) =>
 
 /** Looks for the logos of a folder's employers that are due, and says how it went. */
 export async function findLogos(folder: string, ask: Ask, now = Date.now()): Promise<string> {
-  const employers = lookedAt(folder);
+  const hiring = hiringIn(folder);
+  const employers = lookedAt(hiring);
   // With none, it isn't a folder the collector has written, and what's kept would be let go.
   if (employers.length === 0) throw new Error('Nobody has jobs in the files there');
-  const hiring = new Set(employers.map(({ key }) => key));
+  const keys = new Set(employers.map(({ key }) => key));
   const found = new Map(
     [...readLogos(folder)].filter(
-      ([key, { triedAt }]) => hiring.has(key) || now - triedAt < KEPT_FOR,
+      ([key, { triedAt }]) => keys.has(key) || now - triedAt < KEPT_FOR,
     ),
   );
   const leads = readLeads(folder);
-  const due = dueNow(employers, found, now);
-  let [looked, written] = [0, Date.now()];
+  const stock = new StockPictures(folder);
+  const learnStock = () => stock.learnFrom(hiring, (key) => found.get(key)?.logo);
+  let [looked, dueInAll, written] = [0, 0, Date.now()];
   const wentWrong: string[] = [];
 
   const save = () => {
     writeEntries(at(folder), found);
+    stock.save();
   };
   const lookFor = async ({ key, employer, job }: Looked) => {
-    const { best, hasLooked, unanswered, isCutShort } = await look(
-      employer,
-      leads.get(key),
-      ask,
+    const { best, hasLooked, unanswered, isCutShort } = await look(employer, leads.get(key), ask, {
       job,
-    );
-    const before = found.get(key)?.logo;
+      stock,
+    });
+    const had = found.get(key)?.logo;
+    const before = had !== undefined && stock.has(had.image) ? undefined : had;
     // Where not all of it answered, a worse one than there was may not be the best there is now.
     const isAll = !unanswered && !isCutShort;
     const isTaken = best !== undefined && (isAll || best.rank >= (before?.rank ?? 0));
@@ -419,15 +434,23 @@ export async function findLogos(folder: string, ask: Ask, now = Date.now()): Pro
     wentWrong.push(String(error));
     found.set(key, { ...found.get(key), triedAt: now, unanswered: true });
   };
-  await Promise.all(
-    [...Map.groupBy(due, ({ employer }) => laneOf(employer))].flatMap(([lane, waiting]) => {
-      const work = async () => {
-        for (let one = waiting.shift(); one !== undefined; one = waiting.shift())
-          await lookFor(one).catch(orSay(one.key));
-      };
-      return Array.from({ length: lane === 'careers' ? SITES_AT_ONCE : AT_ONCE }, work);
-    }),
-  );
+  const lookForAll = async (due: readonly Looked[]) => {
+    dueInAll += due.length;
+    await Promise.all(
+      [...Map.groupBy(due, ({ employer }) => laneOf(employer))].flatMap(([lane, waiting]) => {
+        const work = async () => {
+          for (let one = waiting.shift(); one !== undefined; one = waiting.shift())
+            await lookFor(one).catch(orSay(one.key));
+        };
+        return Array.from({ length: lane === 'careers' ? SITES_AT_ONCE : AT_ONCE }, work);
+      }),
+    );
+  };
+  await lookForAll(dueNow(employers, found, stock, now));
+  // A picture that many were found to share is known for stock only now, so those look further.
+  for (let more = learnStock(); more.size > 0; more = learnStock()) {
+    await lookForAll(employers.filter(({ key }) => more.has(found.get(key)?.logo?.image ?? '')));
+  }
   save();
 
   const count = (some: readonly Looked[]) => some.reduce((sum, { jobs }) => sum + jobs, 0);
@@ -443,10 +466,11 @@ export async function findLogos(folder: string, ask: Ask, now = Date.now()): Pro
       `${String(some.length)}, with ${String(share)}% of the jobs`
     );
   });
+  lines.push(`  Stock pictures passed over: ${String(stock.size)}`);
   if (wentWrong.length > 0) {
     lines.push(`  ${String(wentWrong.length)} went wrong, such as ${wentWrong[0] ?? ''}`);
   }
-  return [`${String(looked)} of the ${String(due.length)} due looked at`, ...lines].join('\n');
+  return [`${String(looked)} of the ${String(dueInAll)} due looked at`, ...lines].join('\n');
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
