@@ -19,7 +19,7 @@ const Sites = z.object({
   /** The sites, by their hosts, each with how most of its jobs' pages were written (`shapeOf`). */
   sites: z.record(z.string(), z.array(z.string())),
 });
-type Sites = z.infer<typeof Sites>;
+export type Sites = z.infer<typeof Sites>;
 /**
  * As a version before had them: only the sites with a software job, so the files are to be read again
  * for the others.
@@ -43,7 +43,7 @@ const COMMON =
  * What a company goes by, near enough: the first word of its name, or all of it where that's a common
  * one. An employer's own companies share it: "Kelpline GmbH" and "Kelpline Ports (France) SAS".
  */
-function goesBy(company: string): string {
+export function goesBy(company: string): string {
   const [first = company] = company.match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
   return COMMON.test(first) ? company : first;
 }

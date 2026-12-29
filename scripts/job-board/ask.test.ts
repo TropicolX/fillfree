@@ -116,6 +116,23 @@ describe('boardAsker', () => {
     );
   });
 
+  it('gives a part of a file, unpacked where that’s packed by itself', async () => {
+    const pages = ['<title>Harbour</title>', '<title>Pilots</title>'].map((page) => gzipSync(page));
+    const whole = Buffer.concat(pages);
+    const [first = 0, second = 0] = pages.map(({ length }) => length);
+    const send = vi.fn<typeof fetch>((_, init) => {
+      const [, from, to] =
+        /^bytes=(\d+)-(\d+)$/.exec(new Headers(init?.headers).get('range') ?? '') ?? [];
+      const part = whole.subarray(Number(from), Number(to) + 1);
+      return Promise.resolve(new Response(part, { status: 206 }));
+    });
+    const bytes = [first, first + second - 1] as const;
+    expect(await boardAsker(send)(at('pages.gz'), 'file', { bytes })).toEqual({
+      kind: 'answered',
+      data: '<title>Pilots</title>',
+    });
+  });
+
   it('gives an image’s bytes', async () => {
     const image = Buffer.from([0x89, 0x50, 0xff, 0x00]);
     const send = vi.fn(() => Promise.resolve(new Response(image)));
