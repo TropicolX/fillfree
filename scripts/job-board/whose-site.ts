@@ -11,8 +11,8 @@ import { isCalled, isNamedFor } from './logo-whose';
  * jobs' pages don't say either where they have no data for search engines.
  */
 
-/** What stands between a name and what else is said beside it: "Kelpline | Night boats". */
-const APART = /\s+[-–—|·•→]+\s+|[:;]\s+/;
+/** What stands between a name and what else is said beside it, or nothing: "Kelpline | Night boats". */
+const APART = /(?:^|\s+)[-–—|·•→]+(?:\s+|$)|[:;]\s+/;
 /** A name no company goes by, which a site can have on its pages for its own. */
 const IS_NOBODY =
   /^(?:home(?:page)?|careers?|jobs?|welcome|website|my site|blog|index|start(?:seite)?)$/i;
@@ -35,8 +35,8 @@ const namesIn = (words: string): string[] =>
  * the one it has both for itself and in its title, else its address's own, as words.
  */
 export function ownerOf(host: string, front: string): string {
-  const { name: inAscii } = domainOf(host) ?? { name: host };
-  const name = domainToUnicode(inAscii);
+  // The whole host, as a name that's a number would be read as an address: "3600" as 0.0.14.16.
+  const { name } = domainOf(domainToUnicode(host)) ?? { name: host };
   const [site, title] = [namesIn(siteOn(front)), namesIn(titleOf(front))];
   const either = [...site, ...title];
   const isShort = (one: string) => one.split(' ').length <= MOST_WORDS;

@@ -25,6 +25,10 @@ describe('whose a site is', () => {
     ['homeharbour.example', page('', 'Home | Homeharbour'), 'Homeharbour'],
     ['kelpline.example', page('Kelpline Ports Career Site', 'Jobs'), 'Kelpline Ports'],
     ['xn--fjrdvik-r1a.example', page('', 'Night boats | Fjørdvik'), 'Fjørdvik'],
+    // A name that's a number, and a title with nothing said beside the name.
+    ['3600.example', page('', '3600 Ports | Night boats'), '3600 Ports'],
+    ['kelpline.example', page('', 'Kelpline Ports |'), 'Kelpline Ports'],
+    ['kelpline.example', page('', '– Kelpline Ports'), 'Kelpline Ports'],
   ])('is by the name its address has too: %s, %s', (host, front, owner) => {
     expect(ownerOf(host, front)).toBe(owner);
   });
