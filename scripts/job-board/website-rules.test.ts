@@ -43,6 +43,18 @@ describe('what a website lets a program do', () => {
     expect(asked).toEqual([`${SITE}/robots.txt`]);
   });
 
+  it('is by one that’s kept elsewhere too, on the website that was asked', async () => {
+    for (const at of [`${SITE}/en/robots.txt`, `${WWW}/static/robots.txt`]) {
+      const { rules } = rulesOf({
+        [`${SITE}/robots.txt`]: answered('User-agent: *\nDisallow: /crew', at),
+      });
+      const its = await rules.of(SITE);
+      expect(its?.there).toBe(SITE);
+      expect(its?.mayAsk(`${SITE}/crew`)).toBe(false);
+      expect(its?.mayAsk(`${SITE}/careers`)).toBe(true);
+    }
+  });
+
   it('is everything where its robots.txt leads to a page, as some hosts lead all they’re asked', async () => {
     const page = '<p>User-agent: *\nDisallow: /crew</p>\nUser-agent: *\nDisallow: /';
     const { rules, asked } = rulesOf({

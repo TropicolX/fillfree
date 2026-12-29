@@ -42,8 +42,10 @@ export class RulesOfWebsites {
     // With none, everything may be asked for. A page is none: some hosts lead every address of
     // theirs to the one, whatever's asked for.
     const { data, from = origin } = answer.kind === 'answered' ? answer : { data: '' };
-    const isPage = from !== origin && new URL(from).pathname !== '/robots.txt';
-    const there = isPage ? origin : new URL(from).origin;
+    const led = new URL(from);
+    const isPage = from !== origin && !led.pathname.endsWith('/robots.txt');
+    // One that's kept elsewhere, such as at "/en/robots.txt", is still for the website asked.
+    const there = led.pathname === '/robots.txt' ? led.origin : origin;
     const { mayAsk, gap = 0 } = rulesIn(isPage ? '' : String(data), there);
     const rules = { there, mayAsk, gap };
     this.#read.set(origin, rules).set(there, rules);
