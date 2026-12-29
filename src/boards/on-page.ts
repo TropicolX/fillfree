@@ -61,9 +61,9 @@ export function employersOn(markup: string): OnBoard[] {
 /** What the words of a link to a company's jobs start with, in its address or in what it says. */
 const JOBS =
   /(?<!\p{L})(?:careers?|jobs?|join[ _-]?(?:us|our|the)|work[ _-]?(?:with|for|at)[ _-]?us|(?:we[ _’'-]?(?:a?re)?[ _-]?)?hiring|vacanc|open[ _-]?(?:roles|positions)|karriere|stellen|vacature|werken[ _-]?bij|carri[eè]res?|emploi|recrut|empleo|trabaj|carreira|vagas|lavora|karier|praca)/iu;
-/** A link's address, in quotes or not, and what it says. */
+/** A link's address, in quotes or not, and what it says. What's before it may have a ">" in quotes. */
 const LINK =
-  /<a\s[^>]*?(?<![\w:-])href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))[^>]*>([\s\S]*?)<\/a>/giu;
+  /<a\s(?:[^>"']|"[^"]*"|'[^']*')*?(?<![\w:-])href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))[^>]*>([\s\S]*?)(?=<\/?a[\s>]|$)/giu;
 
 /** How many of a site's links to its jobs are worth following. */
 const MOST = 3;
@@ -87,7 +87,7 @@ export function jobsPagesOn(
     page.hash = '';
     // An email address or a phone number has no host.
     if (!isOnSite(page.hostname) || page.href === here.href) continue;
-    const words = said.replace(/<[^>]*>/gu, ' ');
+    const words = said.replace(/(?:<[^>]*>|&(?:nbsp|#160|#xa0);|\s)+/giu, ' ');
     // Every page is on a host such as "careers.", once the one they're linked from is.
     const where = page.hostname === here.hostname ? page.pathname : page.hostname + page.pathname;
     if (JOBS.test(where) || JOBS.test(words)) pages.add(page.href);

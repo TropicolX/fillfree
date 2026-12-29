@@ -152,6 +152,9 @@ describe('the pages of a site a page links to for its jobs', () => {
     'Careers',
     '<span>We’re</span> hiring',
     'Join our team',
+    '<span>Join</span> <span>our team</span>',
+    'Work\n   with us',
+    'Join&nbsp;us',
     'Work with us',
     'Offene Stellen',
     'Nous rejoindre : recrutement',
@@ -174,6 +177,9 @@ describe('the pages of a site a page links to for its jobs', () => {
 
   it.each([
     ['with no quotes', '<a class=nav href=/careers>Careers</a>'],
+    ['with a “>” in what’s before it', `<a class="[&>svg]:w-4" href="/careers">Careers</a>`],
+    ['with one in single quotes', `<a class='[&>svg]:w-4' href="/careers">Careers</a>`],
+    ['after one that isn’t closed', '<a href="/about">About us <a href="/careers">See</a>'],
     [
       'with a like attribute before it',
       '<a data-href="/x" x:href="/y" href="/careers">Careers</a>',
