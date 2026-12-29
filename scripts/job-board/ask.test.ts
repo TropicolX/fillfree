@@ -94,12 +94,21 @@ describe('boardAsker', () => {
     const { send } = host(status(301, { location: '/harbour/jobs/1' }));
     expect(await boardAsker(send)(at('short'), 'lead')).toEqual({
       kind: 'answered',
-      data: `https://${HOST}/harbour/jobs/1`,
+      data: '',
+      from: `https://${HOST}/harbour/jobs/1`,
     });
     expect(send).toHaveBeenCalledExactlyOnceWith(
       at('short'),
       expect.objectContaining({ redirect: 'manual' }),
     );
+  });
+
+  it('isn’t led anywhere by an answer that only names an address', async () => {
+    const headers = { location: '/harbour' };
+    const answer = (init: ResponseInit) => () => Promise.resolve(new Response('a page', init));
+    const lead = (init: ResponseInit) => boardAsker(answer(init))(at('a'), 'lead');
+    expect(await lead({ headers })).toEqual({ kind: 'answered', data: 'a page' });
+    expect(await lead({ headers, status: 403 })).toEqual({ kind: 'failed', why: 'HTTP 403' });
   });
 
   it('gives a page as it’s written', async () => {

@@ -108,8 +108,23 @@ describe('looking for an employer’s logo', () => {
     expect(best).toMatchObject({ rank: 5, from: `${SITE}/icon.png` });
     expect(how).toEqual({ unanswered: false, isCutShort: false });
     expect(addresses).toEqual([BOARD, `${SITE}/robots.txt`, `${SITE}/`, `${SITE}/icon.png`]);
-    expect(asked.map(({ what }) => what)).toEqual(['page', 'file', 'page', 'image']);
+    expect(asked.map(({ what }) => what)).toEqual(['lead', 'file', 'page', 'image']);
     expect(asked.every(({ within }) => within?.once === true)).toBe(true);
+  });
+
+  it('asks the website its board leads to by the rules it has, and only that', async () => {
+    const careers = `${SITE}/careers`;
+    const web = {
+      [BOARD]: answered('', careers),
+      [`${SITE}/`]: front('/icon.png'),
+      [`${SITE}/icon.png`]: RED,
+      [careers]: failed('HTTP 403'),
+    };
+    const { colour, addresses, unanswered } = await looked(web);
+    expect([colour, unanswered]).toEqual(['red', false]);
+    expect(addresses).toEqual([BOARD, `${SITE}/robots.txt`, `${SITE}/`, `${SITE}/icon.png`]);
+    const shut = { ...web, [`${SITE}/robots.txt`]: answered('User-agent: *\nDisallow: /') };
+    expect((await looked(shut)).addresses).toEqual([BOARD, `${SITE}/robots.txt`]);
   });
 
   it('takes the logo it gave its board where its website has none as good', async () => {
@@ -720,22 +735,24 @@ describe('the logos of a folder’s employers', () => {
     expect(addresses().filter((address) => address === fed)).toHaveLength(times);
   });
 
-  it('are looked for once more on JazzHR, where a run before found none on its pages', async () => {
-    hiring([[northwind(), 1]]);
-    const site = 'harbour.applytojob.com';
-    const job = { job: 'apply/7', title: 'Diver', places: [], countries: ['SE'], regions: [] };
-    const jobs = { 'apply/7': { said: '', readAt: NOW, job: { ...job, remote: false } } };
-    const kept = { readAt: NOW, triedAt: NOW, company: 'Harbour Ferries', jobs };
-    writeEntries(join(folder, 'systems'), [[site, kept]]);
-    writeFiles(folder, NOW);
-    /** The boards' pages that were asked for, that many days after the last run without it. */
+  it('are looked for once more on a board where there’s more to look at since', async () => {
+    hiring([
+      [northwind(), 1],
+      [northwind({ board: 'lever' }), 1],
+      [northwind({ board: 'teamtailor' }), 1],
+    ]);
+    const [ON_LEVER, ON_TEAMTAILOR] = [
+      'https://jobs.lever.co/northwind',
+      'https://northwind.teamtailor.com/',
+    ];
+    /** The pages that were asked for, that many days after the last run without it. */
     const later = async (days: number) => {
       const { ask, addresses } = asker({});
-      await findLogos(folder, ask, Date.parse('2026-12-29T14:39:00Z') + days * DAY);
-      return addresses().filter((address) => [BOARD, `https://${site}/apply`].includes(address));
+      await findLogos(folder, ask, Date.parse('2026-12-29T19:00:00Z') + days * DAY);
+      return addresses().toSorted();
     };
-    expect((await later(0)).toSorted()).toEqual([`https://${site}/apply`, BOARD]);
-    expect(await later(1)).toEqual([`https://${site}/apply`]);
+    expect(await later(0)).toEqual([BOARD, ON_LEVER, ON_TEAMTAILOR]);
+    expect(await later(1)).toEqual([BOARD, ON_TEAMTAILOR]);
     expect(await later(2)).toEqual([]);
   });
 

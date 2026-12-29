@@ -36,41 +36,41 @@ const links = (...addresses: string[]) =>
   addresses.map((address) => `<a class="x" href="${address}">Read more</a>`).join('');
 
 describe('an employer’s page on its board', () => {
-  it.each<[string, On, string, 'page' | 'list']>([
+  it.each<[string, On, string, 'lead' | 'list']>([
     [
       'Greenhouse',
       on('greenhouse', 'northwind'),
       'https://job-boards.greenhouse.io/northwind',
-      'page',
+      'lead',
     ],
     [
       'Greenhouse’s in the EU',
       { ...on('greenhouse', 'northwind'), eu: true },
       'https://job-boards.eu.greenhouse.io/northwind',
-      'page',
+      'lead',
     ],
-    ['Lever', on('lever', 'northwind'), 'https://jobs.lever.co/northwind', 'page'],
+    ['Lever', on('lever', 'northwind'), 'https://jobs.lever.co/northwind', 'lead'],
     [
       'Lever’s in the EU',
       { ...on('lever', 'northwind'), eu: true },
       'https://jobs.eu.lever.co/northwind',
-      'page',
+      'lead',
     ],
-    ['Ashby', on('ashby', 'Kelp & Line'), 'https://jobs.ashbyhq.com/Kelp%20%26%20Line', 'page'],
+    ['Ashby', on('ashby', 'Kelp & Line'), 'https://jobs.ashbyhq.com/Kelp%20%26%20Line', 'lead'],
     [
       'Workable',
       on('workable', 'northwind'),
       'https://apply.workable.com/api/v1/accounts/northwind?full=true',
       'list',
     ],
-    ['Personio', on('personio', 'northwind'), 'https://northwind.jobs.personio.de/', 'page'],
-    ['Recruitee', on('recruitee', 'northwind'), 'https://northwind.recruitee.com/', 'page'],
-    ['Teamtailor', on('teamtailor', 'northwind'), 'https://northwind.teamtailor.com/', 'page'],
+    ['Personio', on('personio', 'northwind'), 'https://northwind.jobs.personio.de/', 'lead'],
+    ['Recruitee', on('recruitee', 'northwind'), 'https://northwind.recruitee.com/', 'lead'],
+    ['Teamtailor', on('teamtailor', 'northwind'), 'https://northwind.teamtailor.com/', 'lead'],
     [
-      'Teamtailor, on a host of its own',
-      on('teamtailor', 'jobs.northwind.example'),
-      'https://jobs.northwind.example/',
-      'page',
+      'Teamtailor’s North American part',
+      on('teamtailor', 'northwind.na'),
+      'https://northwind.na.teamtailor.com/',
+      'lead',
     ],
     [
       'BambooHR',
@@ -82,9 +82,9 @@ describe('an employer’s page on its board', () => {
       'JazzHR',
       on('careers', 'northwind.applytojob.com'),
       'https://northwind.applytojob.com/apply',
-      'page',
+      'lead',
     ],
-    ['Gem', on('careers', 'jobs.gem.com/northwind'), 'https://jobs.gem.com/northwind', 'page'],
+    ['Gem', on('careers', 'jobs.gem.com/northwind'), 'https://jobs.gem.com/northwind', 'lead'],
   ])('is where %s has it', (_, its, address, what) => {
     expect(pageOf(its)).toMatchObject({ address, what });
   });
@@ -305,14 +305,18 @@ describe('the website a page links to', () => {
     expect(siteFrom(its, parent, 'https://tidewater.example/')).toBeUndefined();
   });
 
-  it('is never the board’s, a site with a page for every company, or the page’s own', () => {
+  it('is never the board’s, or a site with a page for every company', () => {
     expect(siteFrom(its, 'https://app.teamtailor.com/', 'https://www.teamtailor.com/')).toBe(
       undefined,
     );
     expect(siteFrom(its, 'https://tellent.com/')).toBeUndefined();
     expect(siteFrom(its, 'https://www.linkedin.com/company/northwind')).toBeUndefined();
-    const own = on('teamtailor', 'jobs.northwind.example');
-    expect(siteFrom(own, 'https://jobs.northwind.example/about')).toBeUndefined();
+  });
+
+  it('can be what the board calls the employer', () => {
+    const its = on('lever', 'northwind.example');
+    const site = 'https://northwind.example/';
+    expect(placesFrom(its, LEVER(site))?.site).toBe(site);
   });
 });
 

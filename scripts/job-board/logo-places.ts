@@ -29,7 +29,7 @@ interface Page {
   address: string;
   /** Whose it is. */
   company: string;
-  what: 'page' | 'list';
+  what: 'lead' | 'list';
   read: (came: unknown) => { [name in keyof Places]: unknown };
 }
 
@@ -75,18 +75,12 @@ export function domainFor(address: string, company: string): string | undefined 
  * The website an employer's page links to: the one by its name, or else, on a page with no links of
  * an employer's choosing but that, the only one there is.
  */
-function linkedFrom(
-  page: string,
-  { company, name }: On,
-  isOnlyTheirs: boolean,
-): string | undefined {
-  const its = domainOf(name)?.domain;
+function linkedFrom(page: string, { company }: On, isOnlyTheirs: boolean): string | undefined {
   const sites = new Map<string, string>();
   for (const [link] of page.matchAll(/<a\s[^<>]*>/g)) {
     const address = givenBy(link, 'href') ?? '';
     const domain = URL.canParse(address) ? domainFor(address, company) : undefined;
-    // On a host of its own, its other pages say nothing that its host doesn't.
-    if (domain !== undefined && domain !== its && !sites.has(domain)) sites.set(domain, address);
+    if (domain !== undefined && !sites.has(domain)) sites.set(domain, address);
   }
   const named = [...sites].find(([domain]) => isNamedFor(domainOf(domain)?.name ?? '', company));
   if (named !== undefined) return named[1];
@@ -166,13 +160,12 @@ const onGem = (came: unknown) => {
 export function pageOf(on: On): Page | undefined {
   const { board, name, eu, company } = on;
   const its = encodeURIComponent(name);
-  /** On a host of its own, or of its board's. */
-  const host = (domain: string) => (name.includes('.') ? name : `${name}.${domain}`);
   const page = (address: string, read: Page['read']): Page => ({
     address,
     company,
     read,
-    what: 'page',
+    // One that leads to the employer's own site is asked for there by that site's rules.
+    what: 'lead',
   });
   const list = (address: string, read: Page['read']): Page => ({
     address,
@@ -191,11 +184,11 @@ export function pageOf(on: On): Page | undefined {
     case 'workable':
       return list(`https://apply.workable.com/api/v1/accounts/${its}?full=true`, onWorkable);
     case 'personio':
-      return page(`https://${host('jobs.personio.de')}/`, onPersonio(on));
+      return page(`https://${name}.jobs.personio.de/`, onPersonio(on));
     case 'recruitee':
-      return page(`https://${host('recruitee.com')}/`, onRecruitee(on));
+      return page(`https://${name}.recruitee.com/`, onRecruitee(on));
     case 'teamtailor':
-      return page(`https://${host('teamtailor.com')}/`, onTeamtailor(on));
+      return page(`https://${name}.teamtailor.com/`, onTeamtailor(on));
     case 'careers':
       if (name.endsWith('.bamboohr.com')) {
         return list(`https://${name}/careers/company-info`, onBambooHR);
