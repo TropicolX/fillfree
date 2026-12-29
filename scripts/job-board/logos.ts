@@ -17,7 +17,7 @@ import { hiringIn } from './hiring';
 import { jobOnPage } from './job-page';
 import { readEntries, writeEntries } from './kept-files';
 import { readLeads, webAddress, type Lead } from './leads';
-import { BEST, drawLogo, SQUARE } from './logo-image';
+import { BEST, drawLogo, LAST, SQUARE } from './logo-image';
 import { domainFor, iconsOn, pageOf, placesOn } from './logo-places';
 import { isNamedFor } from './logo-whose';
 import { memorySaid } from './memory';
@@ -151,6 +151,16 @@ class Search {
     };
   }
 
+  /** The rank of the best there is so far: less than any logo's where there's none. */
+  get #rank() {
+    return this.best?.rank ?? 0;
+  }
+
+  /** Whether there's nothing so far, or nothing that anything else wouldn't be better than. */
+  get isPoor() {
+    return this.#rank <= LAST;
+  }
+
   /** Whether there's nothing left to find that's better. */
   get isDone() {
     return this.best?.rank === BEST || this.isCutShort;
@@ -167,7 +177,7 @@ class Search {
   }
 
   /** Looks at images, until one can't be bettered, after a pause before each. */
-  async images(addresses: readonly (string | undefined)[], { least = 1, gap = 0 } = {}) {
+  async images(addresses: readonly (string | undefined)[], { least = 0, gap = 0 } = {}) {
     for (const address of addresses) {
       if (address === undefined || this.isDone || this.#seen.has(address)) continue;
       if (!this.#mayAsk(address)) continue;
@@ -175,7 +185,7 @@ class Search {
       if (gap > 0) await sleep(gap);
       const came = this.#answered(await this.#ask(address, 'image', ONCE));
       const logo = came && (await drawLogo(came.data as Buffer));
-      if (logo === undefined || logo.rank < Math.max(least, (this.best?.rank ?? 0) + 1)) continue;
+      if (logo === undefined || logo.rank < least || logo.rank <= this.#rank) continue;
       this.best = { image: logo.webp.toString('base64'), rank: logo.rank, from: address };
     }
   }
@@ -316,7 +326,7 @@ export async function look(
   await search.images([lead?.logo]);
   await search.site(lead?.site);
   // Workable answers for a few hundred accounts a run, so it's asked where there's nothing else.
-  if (search.best === undefined) await search.board();
+  if (search.isPoor) await search.board();
   // A careers site on a host of its own often has the icon of whoever made it, and its company's
   // website never does.
   const isGood = () => (search.best?.rank ?? 0) >= SQUARE;

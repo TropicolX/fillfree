@@ -24,7 +24,7 @@ const MOST_GROWN = 2;
 export interface DrawnLogo {
   /** The picture, as a WebP file. */
   webp: Buffer;
-  /** How well what it was made from suits a tile: the higher, the better, from 1 to `BEST`. */
+  /** How well what it was made from suits a tile: the higher, the better, from `LAST` to `BEST`. */
   rank: number;
 }
 /** The rank of one that's square, and as large as it's shown: no other would do better. */
@@ -32,6 +32,11 @@ export const BEST = 5;
 /** The least rank of a square one that isn't tiny. Those that are wider than high are below it. */
 export const SQUARE = 4;
 
+/**
+ * The rank of one that's only better than none: a very wide one, whose name is tiny on a tile, or a
+ * small one that isn't square. Anything else a company has is better, so it's still looked for.
+ */
+export const LAST = 0.5;
 /** The rank of the symbol of a wide one, and the least it is long. */
 const [SYMBOL, LEAST_SYMBOL] = [3, 32];
 
@@ -43,7 +48,7 @@ function rankOf(longest: number, aspect: number): number | undefined {
     return longest >= 60 ? BEST : longest >= 32 ? 4 : longest >= 24 ? 1 : undefined;
   // Past this its name can't be read once it's as small as a tile makes it.
   if (aspect > 9 || longest < (aspect > WIDE ? 60 : 32)) return undefined;
-  if (aspect > 4.5 || longest < 60) return 1;
+  if (aspect > 4.5 || longest < 60) return LAST;
   return aspect > WIDE ? 2 : 3;
 }
 

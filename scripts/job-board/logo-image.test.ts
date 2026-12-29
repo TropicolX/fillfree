@@ -1,6 +1,6 @@
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { BEST, drawLogo, LOGO_SIZE } from './logo-image';
+import { BEST, drawLogo, LOGO_SIZE, LAST } from './logo-image';
 
 /* Made-up logos: plain shapes, drawn here. */
 
@@ -425,7 +425,7 @@ describe('a drawn logo', () => {
     );
     expect(ranks.map((logo) => logo?.rank)).toEqual([
       ...[5, 5, 4, 4, 1, 1, 3, 3, 3, 2, 2, 3],
-      ...[1, 1, 1, 1, 2],
+      ...[LAST, LAST, LAST, LAST, 2],
     ]);
   });
 
