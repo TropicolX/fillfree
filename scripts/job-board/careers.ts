@@ -66,11 +66,13 @@ const LEFT_OUT = [
   'hh.ru',
   'hh.uz',
   'hh1.az',
+  'hibob.com',
   'hp.com',
   'icims.com',
   'indeed.com',
   'insight.com',
   'join.com',
+  'joinhandshake.com',
   'kula.ai',
   'lockheedmartinjobs.com',
   'metacareers.com',
@@ -81,6 +83,7 @@ const LEFT_OUT = [
   'starbucks.com',
   'tjx.com',
   'welcomekit.co',
+  'workbrightats.com',
 ];
 /** Whether a host is on one of these domains. */
 const isOn = (host: string, domains: readonly string[]) =>
