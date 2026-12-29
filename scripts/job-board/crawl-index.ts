@@ -1,5 +1,5 @@
 // Finds the sites with pages that look like jobs' in a crawl of the web, a share of its index on each
-// of a few machines, for `pnpm jobs:crawl-careers` to open some of those pages.
+// of a few machines.
 //
 // Run: pnpm jobs:crawl-index <folder> <crawl> <share>
 // The index is a few hundred gigabytes. Its files are asked for whole, which is what the archive is
