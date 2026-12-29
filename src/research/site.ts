@@ -24,8 +24,8 @@ export const MOST_PAGES = 4;
  * "careers" and "jobs", the rule finds 219 of the 287 postings measured.
  */
 const ADDED = ['hq', 'app', 'labs', 'inc', 'team', 'get', 'try', 'use', 'join', 'careers', 'jobs'];
-/** A domain's second part where its ending has two, as ".co.uk" and ".com.au" have. */
-const SECOND = new Set(['co', 'com', 'org', 'net', 'ac', 'gov', 'edu', 'ltd', 'plc']);
+/** A domain's second part where its ending has two, as ".co.uk", ".com.au" and ".or.jp" have. */
+const SECOND = new Set('ac co com edu gob go gov govt ltd ne net or org plc'.split(' '));
 /** A part of a page's address that names a legal page: privacy, terms, policies, cookies. */
 const LEGAL =
   /(?:^|[-_])(?:privacy|terms|polic(?:y|ies)|legal|cookies?|gdpr|imprint|impressum)(?:[-_.]|$)/;
