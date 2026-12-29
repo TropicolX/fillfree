@@ -267,9 +267,38 @@ describe('looking for an employer’s logo', () => {
       const closed = { [`${www}/robots.txt`]: rules('Disallow: /') };
       const { addresses } = await looked({ ...there, ...byFront, ...closed });
       expect(addresses.at(-1)).toBe(`${www}/robots.txt`);
-      // Two that lead to each other lead nowhere.
-      const back = { [`${www}/`]: answered('', `${SITE}/`) };
-      expect((await looked({ ...there, ...byFront, ...back })).addresses).toHaveLength(7);
+    });
+
+    it('goes to each address once, whoever gives it and whatever leads there', async () => {
+      const www = 'https://www.northwind.example';
+      const lead = { site: `${SITE}/` };
+      const { addresses } = await looked({ [BOARD]: boardPage(`${SITE}/about`) }, undefined, lead);
+      expect(addresses).toContain(BOARD);
+      expect(addresses).toHaveLength(new Set(addresses).size);
+      // The board gives the name that the feed's led to.
+      const led: Web = {
+        [BOARD]: boardPage(www),
+        [`${SITE}/robots.txt`]: answered('', `${www}/x`),
+      };
+      const other = (await looked(led, undefined, lead)).addresses;
+      expect(other.filter((one) => one === `${www}/`)).toHaveLength(1);
+      expect(other).not.toContain(`${www}/robots.txt`);
+      // Or it gives the one that led there, or the feed the name that the board's leads to.
+      const same = (await looked({ ...led, [BOARD]: boardPage(SITE) }, undefined, lead)).addresses;
+      expect(same.filter((one) => one === `${SITE}/robots.txt`)).toHaveLength(1);
+      const first = await looked({ ...led, [BOARD]: boardPage(SITE) }, undefined, { site: www });
+      expect(first.addresses.filter((one) => one === `${www}/`)).toHaveLength(1);
+      // Two that lead to each other lead nowhere, and so do any number that lead on.
+      const leads = (from: string, to: string): Web => ({ [`${from}/`]: answered('', `${to}/`) });
+      const back = await looked({ ...page, ...leads(SITE, www), ...leads(www, SITE) });
+      expect(back.addresses).toHaveLength(5);
+      const names = [
+        SITE,
+        ...Array.from({ length: 5 }, (_, at) => `https://n${String(at)}.example`),
+      ];
+      const on = names.map((name, at) => leads(name, names[at + 1] ?? SITE));
+      const chain = await looked(Object.assign({ ...page }, ...on) as Web);
+      expect(chain.addresses).toHaveLength(7);
     });
 
     it.each(['https://www.linkedin.com', 'https://www.tjx.com'])(

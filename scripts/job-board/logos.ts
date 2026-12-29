@@ -118,6 +118,8 @@ class Search {
   /** Whether something wasn't answered, and whether something wasn't even asked. */
   unanswered = false;
   isCutShort = false;
+  /** The websites it has been to: a feed and a board can both give the same one. */
+  readonly #been = new Set<string>();
 
   constructor(employer: BoardEmployer, ask: Ask) {
     this.#employer = employer;
@@ -172,9 +174,13 @@ class Search {
     if (address === undefined || this.isDone) return;
     let origin = `https://${new URL(address).host}`;
     for (let hops = 0; hops < MOST_HOPS && this.#isTheirs(origin); hops += 1) {
+      if (this.#been.has(origin)) return;
+      this.#been.add(origin);
       const robots = await this.#read(`${origin}/robots.txt`, 'file');
       if (robots === undefined) return;
       const there = new URL(robots.from).origin;
+      if (there !== origin && this.#been.has(there)) return;
+      this.#been.add(there);
       const { mayAsk, gap = 0 } = rulesIn(robots.data, there);
       if (!this.#isTheirs(there) || !mayAsk(`${there}/`) || gap > LONGEST_GAP) return;
       if (gap > 0) await sleep(gap);
@@ -208,7 +214,7 @@ class Search {
 /** The website an employer's careers site belongs to, where it's by a name like the employer's. */
 function parentOf({ name, company }: BoardEmployer): string | undefined {
   const { name: its = '', domain } = domainOf(name) ?? {};
-  const isApart = domain !== undefined && domain !== name && `www.${domain}` !== name;
+  const isApart = domain !== undefined && `www.${domain}` !== name;
   return isApart && isNamedFor(its, company) ? `https://${domain}/` : undefined;
 }
 
