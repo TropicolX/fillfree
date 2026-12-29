@@ -89,6 +89,8 @@ describe('the links to jobs on a site’s lists of them', () => {
     for (const broken of ['<', '<a href="/jobs/pilot">', '<style>', '<b', '&']) {
       among([link('/jobs/pilot'), '<a href="/jobs/cook">', broken.repeat(300_000 / broken.length)]);
     }
+    // Or on one that has the same link over and over.
+    among(['<a href="/jobs/pilot">Cook'.repeat(100_000)]);
     expect(performance.now() - began).toBeLessThan(3000);
   });
 

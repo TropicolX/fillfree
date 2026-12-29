@@ -246,6 +246,14 @@ describe('the pages of a site a page links to for its jobs', () => {
     ['another folder, among other attributes', "<base target='_top' href=/en/>", 'en/careers'],
     ['nowhere', '<base target="_top">', 'team/careers'],
     ['an address that isn’t one', '<base href="https://[/">', 'team/careers'],
+    ['a comment, which says nothing', '<!-- <base href="/en/"> -->', 'team/careers'],
+    ['a comment, then a tag', '<!-- <base href="/en/"> --><base href="/no/">', 'no/careers'],
+    ['a script, which says nothing', `<script>'<base href="/en/">'</script>`, 'team/careers'],
+    [
+      'a script, then a tag',
+      `<script>'<base href="/en/">'</script ><base href=/no/>`,
+      'no/careers',
+    ],
   ])('reads an address by what the page says they’re by: %s', (_, base, page) => {
     expect(pagesOn(`${base}<a href="careers">Careers</a>`, `${HOME}team/crew`)).toEqual([
       HOME + page,
@@ -270,6 +278,8 @@ it.each([
   ['links with none', '<a x '],
   ['tags in a link that never end', '<a href=x><b'],
   ['tags that say what addresses are by and never end', '<base href="'],
+  ['scripts that never end', '<script>'],
+  ['comments that never end', '<!--'],
   ['signs', '<'],
   ['slashes', '//'],
   ['addresses with nothing after them', 'https://. '],

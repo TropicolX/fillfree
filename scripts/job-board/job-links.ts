@@ -59,9 +59,12 @@ export function jobLinksOn(lists: readonly PageOf[], titles: Titles): Map<string
     for (const [to, inside] of linksOn(seenOf(markup), at)) {
       const page = pageOf(here, to);
       if (page === undefined || !(isJobsHost(here.hostname) || isInJobs(page))) continue;
-      const pieces = inside.split(/<[^<>]*>/).map(plainWords);
-      const has = said.get(page) ?? [];
-      said.set(page, [...has, ...pieces.filter((one) => /\p{L}/u.test(one))]);
+      const pieces = said.get(page) ?? [];
+      said.set(page, pieces);
+      for (const piece of inside.split(/<[^<>]*>/)) {
+        const words = plainWords(piece);
+        if (/\p{L}/u.test(words)) pieces.push(words);
+      }
     }
   }
   const isTitled = (page: string) =>

@@ -79,6 +79,8 @@ const LINK = /<a\s((?:[^<>"']|"[^"]*"|'[^']*')*)>([\s\S]*?)(?=<\/?a[\s>]|$)/giu;
 const HREF =
   /^(?:[^"']|"[^"]*"|'[^']*')*?(?<![\w:-])href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"']+))/iu;
 
+/** A page's comments and scripts, where a tag is only text. */
+const NO_TAGS = /<script\b[\s\S]*?(?:<\/script\s*>|$)|<!--[\s\S]*?(?:-->|$)/giu;
 /** A tag that says what a page's addresses are by, with what the tag has. */
 const BASE = /<base\s((?:[^<>"']|"[^"]*"|'[^']*')*)>/iu;
 
@@ -90,7 +92,7 @@ function hrefIn(attributes: string): string {
 
 /** What the addresses on a page are by: where it is, unless it says another. */
 function baseOf(markup: string, at: string): URL {
-  const base = hrefIn(BASE.exec(markup)?.[1] ?? '');
+  const base = hrefIn(BASE.exec(markup.replace(NO_TAGS, ' '))?.[1] ?? '');
   return new URL(URL.canParse(base, at) ? base : '', at);
 }
 
