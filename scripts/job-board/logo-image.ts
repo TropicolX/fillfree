@@ -56,8 +56,11 @@ async function opened(file: Buffer): Promise<Sharp | undefined> {
   return sharp(file, { ...limits, density });
 }
 
-/** How much of a picture is see-through where it's a square with its corners cut round, at most. */
-const CORNERS = 0.08;
+/**
+ * Up to where a pixel isn't solid. Where an icon meets its shadow, one is most of the way to opaque
+ * and still part grey.
+ */
+const SOLID = 230;
 
 /** What's known of a picture's edge: its colour, whether it has only one, and whether it's a ground. */
 function edgeOf({ data, width, height }: Pixels) {
@@ -76,12 +79,18 @@ function edgeOf({ data, width, height }: Pixels) {
   const [red = 0, green = 0, blue = 0] = sum.map((one) => Math.round(one / Math.max(opaque, 1)));
   const colour: Colour = [red, green, blue];
   const like = at.filter((pixel) => isLike(data, pixel, colour)).length;
-  let clear = 0;
-  for (let alpha = 3; alpha < data.length; alpha += 4) clear += 1 - (data[alpha] ?? 0) / 255;
+  let inside = 0;
+  for (let pixel = 0; pixel < width * height; pixel += 1) {
+    const [x, y] = [(pixel % width) / width, Math.floor(pixel / width) / height];
+    const isInside = Math.min(x, 1 - x, y, 1 - y) > 0.1;
+    if (isInside && (data[4 * pixel + 3] ?? 0) <= SOLID) inside += 1;
+  }
   return {
     colour,
     isPlain: like > at.length * 0.9,
-    isOpaque: clear <= CORNERS * width * height,
+    // An icon's corners can be cut round, and that comes no further in than a tenth of the way from
+    // two sides. What's see-through past there is cut out of the logo.
+    isOpaque: inside <= 0.005 * width * height,
   };
 }
 
@@ -150,8 +159,7 @@ function iconIn(whole: Pixels): Pixels | undefined {
   if (solid.width * solid.height < 0.6 * seen.width * seen.height) return undefined;
   const { data } = solid;
   for (let alpha = 3; alpha < data.length; alpha += 4) {
-    // Where the icon meets its shadow, a pixel is most of the way to opaque and still part grey.
-    if ((data[alpha] ?? 0) <= 230) data[alpha] = 0;
+    if ((data[alpha] ?? 0) <= SOLID) data[alpha] = 0;
   }
   return solid;
 }

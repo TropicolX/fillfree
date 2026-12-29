@@ -60,9 +60,11 @@ describe('a drawn logo', () => {
   });
 
   it('has no white corners where the icon’s are cut round', async () => {
-    const round = `<rect width="180" height="180" rx="40" fill="${BLUE}"/>${box(RED, 60, 60, 60, 60)}`;
-    const icon = await shown(await png(180, 180, round));
-    expect([icon?.at(0, 0), icon?.at(MIDDLE, MIDDLE)]).toEqual(['blue', 'red']);
+    for (const corner of [40, 64]) {
+      const round = `<rect width="180" height="180" rx="${String(corner)}" fill="${BLUE}"/>`;
+      const icon = await shown(await png(180, 180, round + box(RED, 60, 60, 60, 60)));
+      expect([icon?.at(0, 0), icon?.at(MIDDLE, MIDDLE)]).toEqual(['blue', 'red']);
+    }
   });
 
   it('is on the colour of its edges where the corners are cut round and it’s wide', async () => {
@@ -89,7 +91,10 @@ describe('a drawn logo', () => {
       `<filter id="a"><feDropShadow dx="0" dy="${String(blur)}" stdDeviation="${String(blur)}" flood-opacity="${String(much)}"/></filter>`;
     const icon = (blur: number, much: number) =>
       `${shadow(blur, much)}<rect x="8" y="8" width="164" height="164" rx="36" fill="${BLUE}" filter="url(#a)"/>`;
-    for (const drawn of [icon(2, 0.3), icon(4, 0.4)]) {
+    const deep =
+      '<filter id="a" height="2"><feDropShadow dx="0" dy="20" stdDeviation="4" flood-opacity="0.5"/></filter>' +
+      `<rect x="20" y="8" width="140" height="140" rx="30" fill="${BLUE}" filter="url(#a)"/>`;
+    for (const drawn of [icon(2, 0.3), icon(4, 0.4), deep]) {
       const logo = await shown(await png(180, 180, drawn + oval(RED, 60, 60, 60, 60)));
       expect([logo?.at(0, 0), logo?.at(1, MIDDLE), logo?.at(MIDDLE, 87)]).toEqual([
         'blue',
@@ -106,6 +111,20 @@ describe('a drawn logo', () => {
     expect(logo?.rank).toBe(BEST);
     const down = [4, 10, MIDDLE, 77, 83].map((y) => logo?.at(MIDDLE, y));
     expect(down).toEqual(['white', 'red', 'red', 'red', 'white']);
+  });
+
+  it('keeps what’s cut out of an icon', async () => {
+    const icon = (x: number) =>
+      `<path fill="${BLUE}" fill-rule="evenodd" d="M0 0h180v180h-180zM${String(x)} 40v100h12v-100z"/>`;
+    const middle = await shown(await png(180, 180, icon(84)));
+    expect([middle?.rank, middle?.at(MIDDLE, MIDDLE), middle?.at(60, MIDDLE)]).toEqual([
+      BEST,
+      'white',
+      'blue',
+    ]);
+    // Near its side, and with something else on it.
+    const side = await shown(await png(180, 180, icon(26) + oval(RED, 80, 80, 20, 20)));
+    expect([side?.at(21, MIDDLE), side?.at(MIDDLE, MIDDLE)]).toEqual(['white', 'red']);
   });
 
   it('keeps the paler parts of a logo that’s solid in one', async () => {
