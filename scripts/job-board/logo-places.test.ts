@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { domainFor, iconsOn, pageOf, placesOn, type Places } from './logo-places';
+import { domainFor, iconsOn, logoOn, pageOf, placesOn, type Places } from './logo-places';
 
 type On = Parameters<typeof pageOf>[0];
 const on = (board: On['board'], name: string, company = 'Northwind Freight'): On => ({
@@ -352,5 +352,61 @@ describe('a website’s icons', () => {
     const page =
       link('icon', 'data:image/png;base64,AAAA') + link('icon', '') + link('icon', 'https://');
     expect(iconsOn(page, AT)).toEqual(CUSTOM);
+  });
+});
+
+describe('the logo at the top of a website’s page', () => {
+  const AT = 'https://northwind.example/en/';
+  const LOGO = 'https://northwind.example/en/a.png';
+
+  it.each([
+    [
+      'its address',
+      '<img alt="" src="/files/Logo.png">',
+      'https://northwind.example/files/Logo.png',
+    ],
+    ['its words', '<img src="a.png" alt="Northwind Freight logo">', LOGO],
+    ['its style', "<IMG CLASS='site-logo' SRC='a.png?b&amp;c'>", `${LOGO}?b&c`],
+    ['itself, over two lines', '<img\n  id=logo\n  src=a.png\n>', LOGO],
+  ])('is the picture that’s said to be one by %s', (_, picture, address) => {
+    expect(logoOn(`<img src="/sea.jpg">${picture}`, AT)).toBe(address);
+  });
+
+  it('is the first of them', () => {
+    const page =
+      '<a class="logo"><img src="/sea.jpg"></a><img id="logo" src="a.png"><img src="/b-logo.png">';
+    expect(logoOn(page, AT)).toBe(LOGO);
+  });
+
+  it.each(['Facebook', 'linkedIn', 'XING', 'flag', 'flags'])('is none of %s', (whose) => {
+    const theirs = `<img src="/social-${whose}-Logo.svg"><img alt="${whose} logo" src="/b.svg">`;
+    expect(logoOn(theirs, AT)).toBeUndefined();
+    expect(logoOn(`${theirs}<img alt="Boxing and flagship logo" src="a.png">`, AT)).toBe(LOGO);
+  });
+
+  it('is what’s shown once the page has been scrolled to it', () => {
+    const waiting = 'data:image/gif;base64,AAAA';
+    for (const later of ['data-src', 'data-lazy-src']) {
+      expect(logoOn(`<img alt="logo" src="${waiting}" ${later}="a.png">`, AT)).toBe(LOGO);
+      expect(logoOn(`<img alt="logo" src="/wait.png" ${later}="a.png">`, AT)).toBe(LOGO);
+      expect(logoOn(`<img alt="logo" ${later}="" src="a.png">`, AT)).toBe(LOGO);
+    }
+    expect(logoOn(`<img alt="logo" src="${waiting}">`, AT)).toBeUndefined();
+  });
+
+  it('is by where the page says its addresses start from', () => {
+    const base = '<base href="https://files.example/n/">';
+    expect(logoOn(`${base}<img alt="logo" src="a.png">`, AT)).toBe('https://files.example/n/a.png');
+  });
+
+  it('is none where the page has none it can use', () => {
+    for (const page of [
+      '',
+      '<p>Our logo</p>',
+      '<img alt="logo">',
+      '<img alt=logo src="http://">',
+    ]) {
+      expect(logoOn(page, AT)).toBeUndefined();
+    }
   });
 });

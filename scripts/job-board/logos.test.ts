@@ -218,6 +218,9 @@ describe('looking for an employer’s logo', () => {
         return answered(`${said}${String((front(...icons) as { data: unknown }).data)}`);
       };
       const on = (web: Web, job = 'jobs/7') => looked(web, careers, undefined, job);
+      /** A page with a logo at its top. */
+      const headed = (page: Answer, logo: string) =>
+        answered(`${String((page as { data: unknown }).data)}<img class="logo" src="${logo}">`);
 
       it('takes the logo one of its jobs names, or that page’s icon', async () => {
         const web = {
@@ -258,6 +261,22 @@ describe('looking for an employer’s logo', () => {
         expect((await on(leads)).addresses.filter((one) => one.startsWith(shut))).toEqual([]);
       });
 
+      it('takes the logo at the top of either page, where no icon is good', async () => {
+        const tiny = { [`${OWN}/tiny.png`]: await icon('#c21', 24) };
+        const first = headed(front('/tiny.png'), '/top.png');
+        const web = { ...tiny, [`${OWN}/`]: first, [`${OWN}/top.png`]: GREEN };
+        const own = await on(web);
+        expect([own.colour, own.best?.from]).toEqual(['green', `${OWN}/top.png`]);
+        // It's as good as an icon, so no job is read.
+        expect(own.addresses).not.toContain(JOB);
+        const job = headed(jobPage('/tiny.png', '/tiny.png'), '/job-top.png');
+        const jobs = { ...tiny, [JOB]: job, [`${OWN}/job-top.png`]: BLUE };
+        expect((await on(jobs)).colour).toBe('blue');
+        // One that's good leaves it be.
+        const good = { ...web, [`${OWN}/tiny.png`]: await icon('#c21', 48) };
+        expect((await on(good)).addresses).not.toContain(`${OWN}/top.png`);
+      });
+
       it('asks for a picture once, whichever pages name it', async () => {
         const web = {
           [`${OWN}/`]: front('/icon.png'),
@@ -288,12 +307,13 @@ describe('looking for an employer’s logo', () => {
         /** What comes of a job that's led to an address, whose site has an icon and these rules. */
         const led = (to: string, logo: string | undefined, rules = '') => {
           const { origin } = new URL(to);
-          const page = jobPage(logo, '/icon.png') as { data: unknown };
+          const page = headed(jobPage(logo, '/icon.png'), '/top.png') as { data: unknown };
           return on({
             [JOB]: answered(page.data, to),
             [`${origin}/robots.txt`]: answered(rules),
             [`${origin}/icon.png`]: RED,
             [`${origin}/logo.png`]: GREEN,
+            [`${origin}/top.png`]: GREEN,
             'https://files.example/logo.png': BLUE,
           });
         };
@@ -339,12 +359,17 @@ describe('looking for an employer’s logo', () => {
 
       it('leaves it as long between two requests as it asks for, its rules read once', async () => {
         const slow = answered('User-agent: *\nCrawl-delay: 0.05');
-        const web = { [`${OWN}/robots.txt`]: slow, [JOB]: jobPage('/logo.png') };
+        const pages = {
+          [`${OWN}/`]: headed(front(), '/top.png'),
+          [JOB]: headed(jobPage('/logo.png'), '/job-top.png'),
+        };
+        const web = { [`${OWN}/robots.txt`]: slow, ...pages };
         const times = (await on(web)).asked
           .filter(({ address }) => address.startsWith(OWN))
           .map((one) => one.at);
-        // Its rules, its front page and the two icons it could have, and then the job and its logo.
-        expect(times).toHaveLength(6);
+        // Its rules, its front page, the two icons it could have and the logo at its top, and then
+        // the job, its logo and the one at its top.
+        expect(times).toHaveLength(8);
         const gaps = times.slice(1).map((time, index) => time - (times[index] ?? 0));
         expect(Math.min(...gaps)).toBeGreaterThanOrEqual(48);
       });

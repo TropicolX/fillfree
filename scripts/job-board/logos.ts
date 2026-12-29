@@ -18,7 +18,7 @@ import { jobOnPage } from './job-page';
 import { readEntries, writeEntries } from './kept-files';
 import { readLeads, webAddress, type Lead } from './leads';
 import { BEST, drawLogo, SQUARE } from './logo-image';
-import { domainFor, iconsOn, pageOf, placesOn } from './logo-places';
+import { domainFor, iconsOn, logoOn, pageOf, placesOn } from './logo-places';
 import { isNamedFor } from './logo-whose';
 import { memorySaid } from './memory';
 import { rulesIn } from './robots';
@@ -151,6 +151,11 @@ class Search {
     };
   }
 
+  /** Whether it's as good as an icon is: square, and not tiny. */
+  get isGood() {
+    return (this.best?.rank ?? 0) >= SQUARE;
+  }
+
   /** Whether there's nothing left to find that's better. */
   get isDone() {
     return this.best?.rank === BEST || this.isCutShort;
@@ -178,6 +183,11 @@ class Search {
       if (logo === undefined || logo.rank < Math.max(least, (this.best?.rank ?? 0) + 1)) continue;
       this.best = { image: logo.webp.toString('base64'), rank: logo.rank, from: address };
     }
+  }
+
+  /** Looks at the logo at the top of a page, where the website's icons are no good. */
+  async #header({ data, from }: { data: string; from: string }, gap: number) {
+    if (!this.isGood) await this.images([logoOn(data, from)], { gap });
   }
 
   /** What a website has at an address, and where that was: nothing where there's no such page. */
@@ -241,6 +251,7 @@ class Search {
       origin = new URL(front.from).origin;
       if (origin === there) {
         await this.images(iconsOn(front.data, front.from), { gap });
+        await this.#header(front, gap);
         return;
       }
       // It led somewhere with rules of its own, such as to "www.", so it's read from there.
@@ -272,7 +283,9 @@ class Search {
     const logo = named ? webAddress(new URL(job.logo ?? '', page.from).href) : undefined;
     const isOpen = its !== undefined && its.gap <= LONGEST_GAP;
     const icons = isOpen ? iconsOn(page.data, page.from) : [];
-    await this.images([logo, ...icons], { gap: Math.max(gap, isOpen ? its.gap : 0) });
+    const pause = Math.max(gap, isOpen ? its.gap : 0);
+    await this.images([logo, ...icons], { gap: pause });
+    if (isOpen) await this.#header(page, pause);
   }
 
   /** Looks at an employer's page on its board, at its website by that, and at the logo it has there. */
@@ -319,12 +332,11 @@ export async function look(
   if (search.best === undefined) await search.board();
   // A careers site on a host of its own often has the icon of whoever made it, and its company's
   // website never does.
-  const isGood = () => (search.best?.rank ?? 0) >= SQUARE;
-  if (!isGood()) await search.site(parentOf(employer));
+  if (!search.isGood) await search.site(parentOf(employer));
   const { board, name } = employer;
   const isOwn = board === 'careers' && systemAt(name) === undefined;
-  if (isOwn && !isGood()) await search.site(`https://${name}/`);
-  if (isOwn && !isGood() && job !== undefined) await search.job(`https://${name}/${job}`);
+  if (isOwn && !search.isGood) await search.site(`https://${name}/`);
+  if (isOwn && !search.isGood && job !== undefined) await search.job(`https://${name}/${job}`);
   return search;
 }
 

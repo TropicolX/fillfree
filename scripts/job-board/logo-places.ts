@@ -221,6 +221,12 @@ export function placesOn(page: Page, came: unknown, from = page.address): Places
   };
 }
 
+/** What the addresses on a page are by: where it is, unless it says another. */
+function baseOf(page: string, address: string): URL {
+  const base = givenBy(tagIn(page, /<base\s[^<>]*>/i), 'href') ?? '';
+  return URL.canParse(base, address) ? new URL(base, address) : new URL(address);
+}
+
 /** The icons a page names that are looked at: its best, and as many again for one that's broken. */
 const MOST_NAMED = 3;
 /** Where a site's icon is by custom, whether or not its page names one. */
@@ -231,8 +237,7 @@ const BY_CUSTOM = ['/apple-touch-icon.png', '/favicon.ico'];
  * in lines, which is as good at any size, and then the largest.
  */
 export function iconsOn(page: string, address: string): string[] {
-  const base = givenBy(tagIn(page, /<base\s[^<>]*>/i), 'href') ?? '';
-  const from = URL.canParse(base, address) ? new URL(base, address) : new URL(address);
+  const from = baseOf(page, address);
   const named = [...page.matchAll(/<link\s[^<>]*>/gi)].flatMap(([tag]) => {
     const rel = givenBy(tag, 'rel')?.toLowerCase() ?? '';
     const href = givenBy(tag, 'href') ?? '';
@@ -249,4 +254,23 @@ export function iconsOn(page: string, address: string): string[] {
   const best = named.sort((a, b) => b.rank - a.rank).map(({ icon }) => icon);
   const byCustom = BY_CUSTOM.map((path) => new URL(path, address).href);
   return [...new Set([...best.slice(0, MOST_NAMED), ...byCustom])];
+}
+
+/** Where a picture's address is, before its page has been scrolled to it and after. */
+const SOURCES = ['data-src', 'data-lazy-src', 'src'];
+/** What's said of a picture that's a link to the company's page elsewhere, or a choice of country. */
+const ELSEWHERE =
+  /(?<![a-z])(?:facebook|instagram|linkedin|twitter|youtube|whatsapp|tiktok|xing|kununu|flags?)(?![a-z])/i;
+
+/**
+ * The logo at the top of a website's page: the first picture that's said to be one, by its address,
+ * its words or its style. Those further down are of whoever else the page speaks of.
+ */
+export function logoOn(page: string, address: string): string | undefined {
+  const pictures = page.matchAll(/<img\s[^<>]*>/gi).map(([tag]) => tag);
+  const tag = pictures.find((one) => /logo/i.test(one) && !ELSEWHERE.test(one));
+  const said = SOURCES.map((name) => givenBy(tag, name) ?? '');
+  const from = baseOf(page, address);
+  const its = said.find((one) => one !== '' && URL.canParse(one, from));
+  return its === undefined ? undefined : webAddress(new URL(its, from).href);
 }
