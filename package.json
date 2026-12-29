@@ -40,6 +40,7 @@
     "jobs:towns": "node --experimental-strip-types --disable-warning=ExperimentalWarning --import ./scripts/job-board/resolve.ts scripts/job-board/gazetteer.ts",
     "jobs:sites": "node --experimental-strip-types --disable-warning=ExperimentalWarning --import ./scripts/job-board/resolve.ts scripts/job-board/sites.ts",
     "jobs:careers": "node --experimental-strip-types --disable-warning=ExperimentalWarning --import ./scripts/job-board/resolve.ts scripts/job-board/careers.ts",
+    "jobs:careers-together": "node --experimental-strip-types --disable-warning=ExperimentalWarning --import ./scripts/job-board/resolve.ts scripts/job-board/careers-shares.ts",
     "jobs:logos": "node --experimental-strip-types --disable-warning=ExperimentalWarning --import ./scripts/job-board/resolve.ts scripts/job-board/logos.ts",
     "jobs:logo-packs": "node --experimental-strip-types --disable-warning=ExperimentalWarning --import ./scripts/job-board/resolve.ts scripts/job-board/logo-packs.ts",
     "jobs:systems": "node --experimental-strip-types --disable-warning=ExperimentalWarning --import ./scripts/job-board/resolve.ts scripts/job-board/on-systems.ts",

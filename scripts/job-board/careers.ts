@@ -1,9 +1,11 @@
 // Reads employers' own careers sites (`careers-site.ts`) for the jobs on them.
 //
-// Run: pnpm jobs:careers <folder>
+// Run: pnpm jobs:careers <folder> [<share>]
 // The folder holds `sites.json`, which `pnpm jobs:sites` makes. What the sites have is written to
 // `careers/` beside it, by their hosts, and read back the next time, so only what's new is asked for.
-// It asks for two hours at most: the sites it doesn't come to wait for the next run.
+// It asks for two hours at most: the sites it doesn't come to wait for the next run. With a share,
+// such as "2-of-4", it reads that part of the sites alone, and writes them to `careers-2-of-4/`, for
+// `pnpm jobs:careers-together` to put with the others.
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,6 +13,7 @@ import { BoardEmployer, type EmployerJobs } from '../../src/job-board/job';
 import { matchOf } from '../../src/jobs/match';
 import { isForOthers } from './agency';
 import { boardAsker, OUT_OF_TIME, type Ask } from './ask';
+import { careersAt, domainOf, isIn, shareNamed, type Share } from './careers-shares';
 import { NOBODY_NAMED, readSite, type Guide, type Site, type Unread } from './careers-site';
 import { KEPT_FOR } from './collect';
 import { readEntries, writeEntries } from './kept-files';
@@ -98,9 +101,8 @@ interface Known extends Site {
 }
 const NEW: Known = { readAt: 0, triedAt: 0, jobs: {}, others: {}, refused: {} };
 
-const at = (folder: string) => join(folder, 'careers');
-/** What a folder has of its sites, by their hosts. Written by this alone. */
-const readKnown = (folder: string): Map<string, Known> => readEntries(at(folder));
+/** What a folder has of its sites, by their hosts. */
+const readKnown = (folder: string): Map<string, Known> => readEntries(careersAt(folder));
 
 const jobsOf = (site: Known | undefined) => Object.values(site?.jobs ?? {});
 /** Whether there are pages of a site, or lists of them, that there was no time for: jobs, maybe. */
@@ -124,13 +126,6 @@ function dueNow(hosts: readonly string[], known: ReadonlyMap<string, Known>, now
   return hosts
     .filter((host) => now - triedAt(host) >= leftFor(host))
     .sort((a, b) => Number(hasJobs(b)) - Number(hasJobs(a)) || triedAt(a) - triedAt(b));
-}
-
-/** The domain a host is on: "careers.northwind.co.uk" is on "northwind.co.uk". */
-function domainOf(host: string): string {
-  const names = host.split('.');
-  const [second = '', first = ''] = names.slice(-2);
-  return names.slice(first.length === 2 && second.length <= 3 ? -3 : -2).join('.');
 }
 
 /** Whether a site's jobs are on Eightfold's system, whose guard goes by all of its sites at once. */
@@ -178,14 +173,21 @@ async function readOwn(
   return { ...came, ...(isLookedAt && { whose: 'its own' }) };
 }
 
-/** Reads the careers sites of a folder that are due, and says how it went. */
-export async function readCareers(folder: string, ask: Ask, now = Date.now()): Promise<string> {
+/** Reads the careers sites of a folder that are due, or a share of them, and says how it went. */
+export async function readCareers(
+  folder: string,
+  ask: Ask,
+  now = Date.now(),
+  share?: Share,
+): Promise<string> {
   if (!existsSync(join(folder, 'sites.json'))) {
     // Going on with none would empty what's kept.
     throw new Error('No sites.json there: pnpm jobs:sites makes it');
   }
   const found = readSites(folder).sites;
-  const sites = Object.keys(found).filter((host) => !isLeftOut(host));
+  const sites = Object.keys(found).filter(
+    (host) => !isLeftOut(host) && (share === undefined || isIn(share, host)),
+  );
   const listed = new Set(sites);
   const known = new Map([...readKnown(folder)].filter(([host]) => listed.has(host)));
   const due = dueNow(sites, known, now);
@@ -193,7 +195,7 @@ export async function readCareers(folder: string, ask: Ask, now = Date.now()): P
   let written = Date.now();
 
   const save = () => {
-    writeEntries(at(folder), known);
+    writeEntries(careersAt(folder, share), known);
   };
   const keep = (host: string, came: Known | Unread) => {
     if ('why' in came) {
@@ -288,7 +290,8 @@ export interface OnCareers {
 
 /** What a folder's careers sites have at a time. */
 export function onCareers(folder: string, now: number): OnCareers {
-  const sites = [...readKnown(folder)];
+  // Each run reads anew which sites to leave out: one read before then is still kept.
+  const sites = [...readKnown(folder)].filter(([host]) => !isLeftOut(host));
   const unread = sites
     .filter(([, site]) => now - site.readAt > KEPT_FOR || isUnread(site))
     .flatMap(([, site]) => jobsOf(site).map(({ company }) => company));
@@ -310,11 +313,13 @@ export function onCareers(folder: string, now: number): OnCareers {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [folder] = process.argv.slice(2);
-  if (folder === undefined) {
-    console.error('Which folder? It holds sites.json, and gets careers/.');
+  const [folder, words] = process.argv.slice(2);
+  const share = words === undefined ? undefined : shareNamed(words);
+  if (folder === undefined || (words !== undefined && share === undefined)) {
+    console.error('Which folder, and which share of its sites, as in "jobs 2-of-4"?');
     process.exit(2);
   }
-  const said = await readCareers(folder, boardAsker(fetch, undefined, Date.now() + LONGEST));
+  const ask = boardAsker(fetch, undefined, Date.now() + LONGEST);
+  const said = await readCareers(folder, ask, Date.now(), share);
   console.log(`${said}\n  ${memorySaid()}`);
 }
