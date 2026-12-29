@@ -14,6 +14,8 @@ import { readable } from './site-pages';
 
 /** What on a page nobody sees: what runs or waits, and notes to whoever wrote it. */
 const UNSEEN = /<(script|noscript|template)\b[\s\S]*?(?:<\/\1\s*>|$)|<!--[\s\S]*?(?:-->|$)/gi;
+/** A page's markup without that. */
+export const seenOf = (page: string): string => page.replace(UNSEEN, ' ');
 /** A page's largest headings, each up to its end or the next heading of any size. */
 const HEADING = /<h[12]\b[^<>]*>([\s\S]*?)(?=<\/?h[1-6]\b|$)/gi;
 /** How much of one is read, with its tags, and the longest its words can be: past that it's a text. */
@@ -50,7 +52,7 @@ function spelledIn(heading: string): Set<string> {
 export function headingAt(address: string, page: string): string | undefined {
   const said = saidIn(address);
   if (said.length === 0) return undefined;
-  return [...page.replace(UNSEEN, ' ').matchAll(HEADING)]
+  return [...seenOf(page).matchAll(HEADING)]
     .map(([, held = '']) => plainWords(held.slice(0, READ)))
     .filter(({ length }) => length <= LONGEST)
     .find((heading) => {

@@ -118,6 +118,13 @@ function worthOf(address: string, shapes: ReadonlySet<string> | undefined): numb
   return Number(SAYS_JOB.test(name) || SAYS_JOB.test(hostname));
 }
 
+/** Whether a folder that a page is in says jobs, or the page's own name where it's told by a query. */
+export function isInJobs(address: string): boolean {
+  const { pathname, search } = new URL(address);
+  const path = readable(pathname);
+  return SAYS_JOB.test(search === '' ? path.replace(/[^/]*\/?$/, '') : path);
+}
+
 /** How many of some addresses there are, by what's said in them. */
 const manyOf = (addresses: readonly string[], by: (address: string) => string) =>
   new Map([...Map.groupBy(addresses, by)].map(([said, { length }]) => [said, length]));

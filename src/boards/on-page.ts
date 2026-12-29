@@ -79,6 +79,19 @@ const LINK = /<a\s((?:[^<>"']|"[^"]*"|'[^']*')*)>([\s\S]*?)(?=<\/?a[\s>]|$)/giu;
 const HREF =
   /^(?:[^"']|"[^"]*"|'[^']*')*?(?<![\w:-])href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"']+))/iu;
 
+/** Where the links on a page go, and the markup each says it in. */
+export function* linksOn(markup: string, at: string): Generator<[to: URL, said: string]> {
+  for (const [, attributes = '', said = ''] of markup.matchAll(LINK)) {
+    const [, quoted, single, bare] = HREF.exec(attributes) ?? [];
+    const href = unescaped(quoted ?? single ?? bare ?? '');
+    if (!URL.canParse(href, at)) continue;
+    const to = new URL(href, at);
+    to.hash = '';
+    // Not an email address or a phone number, nor the site's app, whose links can have its host.
+    if (/^https?:$/.test(to.protocol)) yield [to, said];
+  }
+}
+
 /** How many of a site's links to its jobs are worth following. */
 const MOST = 3;
 
@@ -94,14 +107,7 @@ export function jobsPagesOn(
   const pages = new Set<string>();
   const here = new URL(at);
   here.hash = '';
-  for (const [, attributes = '', said = ''] of markup.matchAll(LINK)) {
-    const [, quoted, single, bare] = HREF.exec(attributes) ?? [];
-    const href = unescaped(quoted ?? single ?? bare ?? '');
-    if (!URL.canParse(href, at)) continue;
-    const page = new URL(href, at);
-    page.hash = '';
-    // Not an email address or a phone number, nor the site's app, whose links can have its host.
-    if (!/^https?:$/.test(page.protocol)) continue;
+  for (const [page, said] of linksOn(markup, at)) {
     if (!isOnSite(page.hostname) || page.href === here.href) continue;
     const words = said.replace(/(?:<[^<>]*>|&(?:nbsp|#160|#xa0);|\s)+/giu, ' ');
     // Every page is on a host such as "careers.", once the one they're linked from is.
