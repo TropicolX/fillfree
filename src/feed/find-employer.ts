@@ -1,3 +1,4 @@
+import type { Listed } from '../boards/listed';
 import { listedOn } from '../boards/lookup';
 import { companyAsked } from '../jobs/company-asked';
 import { Employer, type FeedBoard } from './employer-board';
@@ -23,10 +24,10 @@ const NAMES: Readonly<Record<FeedBoard, (words: readonly string[]) => string[]>>
   personio: (words) => [words.join(''), words.join('-')],
 };
 
-/** An employer there is, with how many jobs it has open. */
+/** An employer there is, with the jobs it has open. */
 interface Found {
   employer: Employer;
-  open: number;
+  jobs: readonly Listed[];
 }
 
 /** What came of looking: `no-answer` is where none of the boards could be asked. */
@@ -61,14 +62,14 @@ export async function findEmployer(
       const jobs = await listedOn(board, name, asking, eu, WAIT);
       if (jobs === undefined) continue;
       const isInEu = eu || jobs.some((job) => job.eu === true);
-      found.push({ employer: isInEu ? { ...employer, eu: true } : employer, open: jobs.length });
+      found.push({ employer: isInEu ? { ...employer, eu: true } : employer, jobs });
       if (jobs.length > 0) break;
     }
     return found;
   };
   const boards = Employer.shape.board.options;
   const found = await Promise.all([...boards.map((board) => lookOn(board)), lookOn('lever', true)]);
-  const [most] = found.flat().sort((one, other) => other.open - one.open);
+  const [most] = found.flat().sort((one, other) => other.jobs.length - one.jobs.length);
   if (most !== undefined) return { is: 'found', ...most };
   return { is: requests > 0 && answers === 0 ? 'no-answer' : 'not-found' };
 }
