@@ -30,7 +30,7 @@ export const MOST_FILES = 20_000;
 
 const bytesOf = (folder: string, name: string) =>
   readFileSync(join(folder, 'files', SHELF_FILES, name));
-const open = (folder: string, name: string): unknown =>
+export const open = (folder: string, name: string): unknown =>
   JSON.parse(gunzipSync(bytesOf(folder, name)).toString());
 
 /** The index of a folder's shelves. */

@@ -79,10 +79,17 @@ const LEFT_OUT = [
   'tjx.com',
   'welcomekit.co',
 ];
+/** Whether a host is on one of these domains. */
+const isOn = (host: string, domains: readonly string[]) =>
+  domains.some((domain) => host === domain || host.endsWith(`.${domain}`));
+/** Whether a site's terms keep programs out of it. */
+export const keepsOut = (host: string) => isOn(host, LEFT_OUT);
 /** Whether a site is one of those, or on a job system whose sites are read by its own lists. */
 const isLeftOut = (host: string) =>
-  [...LEFT_OUT, ...SYSTEMS.map(({ domain }) => domain)].some(
-    (domain) => host === domain || host.endsWith(`.${domain}`),
+  isOn(host, LEFT_OUT) ||
+  isOn(
+    host,
+    SYSTEMS.map(({ domain }) => domain),
   );
 
 /** What's kept of a site, with whose jobs it has, where that's been looked at. */
