@@ -27,6 +27,8 @@ const JOBS = [
   // Where a site has its jobs, in a few languages, on its own or in what it says of the company.
   'https://northwind.example/careers/night-pilot',
   'https://northwind.example/jobs/482137',
+  'https://northwind.example/jobs/4821',
+  'https://northwind.example/jobs/pilot-2',
   'https://northwind.example/Career/Night-Pilot/',
   'https://northwind.example/en/careers/night-pilot',
   'https://northwind.example/en-gb/about-us/careers/night-pilot.html',
@@ -39,6 +41,8 @@ const JOBS = [
   'https://northwind.example/career-opportunities/ships-cook',
   'https://northwind.example/karriere/schiffskoch-m-w-d',
   'https://northwind.example/stellenangebote/schiffskoch-m-w-d',
+  'https://northwind.example/karriere/küchen-hilfe',
+  'https://northwind.example/vacancies/ночной-лоцман',
   'https://northwind.example/vacatures/scheepskok-kelpwick',
   'https://northwind.example/offres-d-emploi/cuisinier-de-bord',
   'https://northwind.example/lediga-jobb/kock-till-sjoss',
@@ -47,6 +51,8 @@ const JOBS = [
   'https://northwind.example/vagas/cozinheiro-de-bordo',
   // Anywhere on a host that has nothing else.
   'https://careers.northwind.example/night-pilot',
+  'https://www.jobs.northwind.example/night-pilot',
+  'https://jobs.northwind.example/48213',
   'https://jobs.northwind.example/sea/kelpwick/night/ships-cook',
   'https://werkenbij.northwind.example/scheepskok-kelpwick',
   'https://karriere.northwind.example/de/position/482137',
@@ -57,7 +63,10 @@ const OTHERS = [
   'https://northwind.example/careers/',
   // One word can be anything there: a town, or a part of the company.
   'https://northwind.example/careers/kelpwick',
+  'https://northwind.example/karriere/föhrhafen',
+  'https://northwind.example/vacancies/лоцман',
   'https://northwind.example/jobs/213',
+  'https://northwind.example/careers/2027',
   'https://northwind.example/careers/apply-now',
   'https://northwind.example/careers/our-culture',
   'https://northwind.example/careers/life-at-northwind',
@@ -84,6 +93,11 @@ describe('a page of a crawl', () => {
     expect(JOBS.filter((address) => !starts.test(lineOf(address)))).toEqual([]);
     const far = ['https://northwind.example/', 'https://northwind.example/blog/night-pilot'];
     expect(far.filter((address) => starts.test(lineOf(address)))).toEqual([]);
+  });
+
+  it('is told by its name as it stands where that can’t be decoded', () => {
+    expect(isJob('https://northwind.example/jobs/night-pilot-100%')).toBe(true);
+    expect(isJob('https://northwind.example/jobs/pilot%')).toBe(false);
   });
 });
 

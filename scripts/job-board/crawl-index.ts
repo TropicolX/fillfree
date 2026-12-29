@@ -41,7 +41,8 @@ async function inTheEnd<T>(attempt: () => Promise<T>, waits = WAITS): Promise<T>
 
 /** The files of a crawl's index. */
 async function filesOf(crawl: string, send: typeof fetch): Promise<string[]> {
-  const list = await got(`${ARCHIVE}/crawl-data/${crawl}/cc-index.paths.gz`, send);
+  const at = `${ARCHIVE}/crawl-data/${crawl}/cc-index.paths.gz`;
+  const list = await inTheEnd(() => got(at, send));
   const paths = gunzipSync(await list.arrayBuffer()).toString('utf8');
   return paths.split('\n').filter((path) => /\/cdx-\d+\.gz$/.test(path));
 }
@@ -91,11 +92,17 @@ export async function findPages(
   const waiting = [...files];
   const work = async () => {
     for (let file = waiting.shift(); file !== undefined; file = waiting.shift()) {
-      const sites = await sitesIn(file, send);
+      const sites = await sitesIn(file, send).catch((error: unknown) => {
+        // The share has failed, so no more of it is asked for.
+        waiting.length = 0;
+        throw error;
+      });
       found.push(...sites.filter((site) => !isRead(site)));
     }
   };
-  await Promise.all(Array.from({ length: AT_ONCE }, work));
+  // The files in hand are let come to their end, or what's there of them would be left behind.
+  const ended = await Promise.allSettled(Array.from({ length: AT_ONCE }, work));
+  for (const one of ended) if (one.status === 'rejected') throw one.reason;
   mkdirSync(join(folder, 'pages'), { recursive: true });
   const name = `${String(share.at)}-of-${String(share.of)}`;
   writeWhole(join(folder, 'pages', `${name}.json`), found);

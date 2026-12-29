@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -126,7 +126,6 @@ describe('the sites with jobs in a crawl’s index', () => {
       const tried = new Map<string, number[]>();
       const busy: typeof fetch = (input) => {
         const { url } = new Request(input);
-        if (!url.includes('cdx-')) return send(input);
         const at = [...(tried.get(url) ?? []), Date.now()];
         tried.set(url, at);
         return at.length <= times
@@ -163,16 +162,27 @@ describe('the sites with jobs in a crawl’s index', () => {
       const waits = [...tried.values()].map((at) =>
         at.slice(1).map((time, i) => time - (at[i] ?? 0)),
       );
-      expect(waits).toEqual([
-        [10_000, 30_000],
-        [10_000, 30_000],
-      ]);
+      // The list of its files, and each of the two.
+      expect(waits).toEqual([1, 2, 3].map(() => [10_000, 30_000]));
     });
 
-    it('fails the share where it never does', async () => {
-      const { busy, tried } = refusing(9);
-      expect(await inNoTime(busy)).toContain('HTTP 503');
-      expect([...tried.values()].map(({ length }) => length)).toEqual([4, 4]);
+    it('fails the share where it never does, once the files in hand have come', async () => {
+      const names = ['a', 'b', 'c', 'd', 'e'];
+      const { send, asked } = archive(
+        ...names.map((name) => [`https://${name}.example/jobs/1000`]),
+      );
+      // The first is refused for the last time after 100 seconds, and the two beside it take longer.
+      const slow: typeof fetch = async (input) => {
+        const { url } = new Request(input);
+        const answer = await send(input);
+        if (url.endsWith('cdx-00000.gz')) return new Response('', { status: 503 });
+        if (url.includes('cdx-')) await new Promise((done) => setTimeout(done, 150_000));
+        return answer;
+      };
+      expect(await inNoTime(slow)).toContain('HTTP 503');
+      const files = asked.flatMap((path) => /cdx-(\d+)/.exec(path)?.slice(1) ?? []);
+      expect(files).toEqual(['00000', '00001', '00002', '00000', '00000', '00000']);
+      expect(existsSync(join(folder, 'pages'))).toBe(false);
     });
   });
 });

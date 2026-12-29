@@ -21,7 +21,7 @@ const BEFORE =
   '(?:(?:about(?:-us)?|company|corporate|ueber-uns|info|pages|who-we-are|unternehmen|our-company)/)?';
 /** A page's name there, up to two folders further down. */
 const IN_JOBS = new RegExp(
-  `^/${BEFORE}(?:${JOBS})/(?:[a-z0-9_-]{2,40}/){0,2}([^/?#]{6,}?)(?:\\.\\w+)?/?$`,
+  `^/${BEFORE}(?:${JOBS})/(?:[a-z0-9_-]{2,40}/){0,2}([^/?#]{4,}?)(?:\\.\\w+)?/?$`,
   'i',
 );
 
@@ -30,27 +30,37 @@ const JOBS_HOST = [
   'careers?|jobs?|hiring|join|work|workwithus|recruiting|recruitment|karriere|stellen|vacatures',
   'werkenbij|emploi|empleo|vagas|jobb|rekrytering|kariera|praca',
 ].join('|');
-const IS_JOBS_HOST = new RegExp(`^(?:${JOBS_HOST})\\.`);
+const IS_JOBS_HOST = new RegExp(`^(?:www\\.)?(?:${JOBS_HOST})\\.`);
 /** A page's name anywhere on one, up to three folders down. */
-const ON_JOBS_HOST = /^\/(?:[^/?#]{2,60}\/){0,3}([^/?#]{6,}?)(?:\.\w+)?\/?$/;
+const ON_JOBS_HOST = /^\/(?:[^/?#]{2,60}\/){0,3}([^/?#]{4,}?)(?:\.\w+)?\/?$/;
 
 /** A title, of two words or more, or a number: "night-pilot", "48213". */
-const NAMES_ONE = /[a-z][-_+%][a-z0-9(]|\d{4,}/i;
-/** What's beside the jobs and named like one: lists of them, and what a site says of working there. */
+const NAMES_ONE = /\p{L}[-_+ ][\p{L}\d(]|\d{4,}/u;
+/** What's beside the jobs and named like one: lists of them, what a site says of working there, a year. */
 const IS_NONE = new RegExp(
   `^(?:${[
     'sign-(?:up|in)|log-in|apply-now|all-jobs|job-search|job-listings?|hiring-process',
     'our-(?:people|culture|values|benefits|process)',
     '(?:privacy|terms|cookie|diversity|equal|about|life-at|why-|how-we).*',
+    '(?:19|20)\\d\\d',
   ].join('|')})$`,
   'i',
 );
+
+/** A page's name as it's read: "köln" for "k%C3%B6ln", whose "%" stands between no two words. */
+function readable(name: string): string {
+  try {
+    return decodeURIComponent(name);
+  } catch {
+    return name;
+  }
+}
 
 /** Whether a page looks like a job's, by its host and its path. */
 export function looksLikeJob(host: string, path: string): boolean {
   const found = IN_JOBS.exec(path) ?? (IS_JOBS_HOST.test(host) ? ON_JOBS_HOST.exec(path) : null);
   const [, name = ''] = found ?? [];
-  return NAMES_ONE.test(name) && !IS_NONE.test(name);
+  return NAMES_ONE.test(readable(name)) && !IS_NONE.test(name);
 }
 
 /**
