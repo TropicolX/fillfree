@@ -46,6 +46,9 @@ Employers’ own careers sites, on the job board, are found in the [Web Data
 Commons](https://webdatacommons.org/) extraction of [Common Crawl](https://commoncrawl.org/), and
 each job from one is linked to its page there.
 
+A company’s name and logo, beside its jobs, belong to that company. Each logo is from the company’s
+own website or from the job board its jobs are on, and is there only to say whose job it is.
+
 Which country a town or a region is in, on the job board, is from
 [GeoNames](https://www.geonames.org/), licensed under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Only the names that mean one country are

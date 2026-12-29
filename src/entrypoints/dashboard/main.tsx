@@ -59,6 +59,7 @@ import { boardView } from '../../app/applications/board-view';
 import { queueView } from '../../app/applications/queue-view';
 import { live } from '../../app/live';
 import { keepOpened, sessionOpenedTabs, type OpenedFor } from '../../app/opened-for';
+import { CompanyLogosFrom, hostedLogos } from '../../app/company-logos';
 import { PanelBeside } from '../../app/panel-beside';
 import { newJobs } from '../../app/new-jobs';
 import { keepVisits } from '../../app/visits';
@@ -833,6 +834,7 @@ async function start() {
   };
   // The errors shown here, in the day's totals (SPEC 2.9).
   const totals = new Totals(getDb());
+  const logos = hostedLogos(fetch);
   const root = document.getElementById('root');
   if (root) {
     createRoot(root).render(
@@ -841,13 +843,15 @@ async function start() {
           <ThemeProvider initial={theme} settings={settings}>
             <CountedIn.Provider value={totals}>
               <PanelBeside.Provider value={panelBeside}>
-                <Shell
-                  pages={pages}
-                  notice={(empty) => <FinishSetup settings={settings} line={!empty} />}
-                  fresh={fresh}
-                  waiting={waiting}
-                  ask={ask}
-                />
+                <CompanyLogosFrom.Provider value={logos}>
+                  <Shell
+                    pages={pages}
+                    notice={(empty) => <FinishSetup settings={settings} line={!empty} />}
+                    fresh={fresh}
+                    waiting={waiting}
+                    ask={ask}
+                  />
+                </CompanyLogosFrom.Provider>
               </PanelBeside.Provider>
             </CountedIn.Provider>
           </ThemeProvider>

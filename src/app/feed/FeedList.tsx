@@ -8,6 +8,7 @@ import { type Card, STAGE_NAMES } from '../applications/board';
 import { FitScore } from '../../ui/components/Progress';
 import { useGlide } from '../../ui/components/Glide';
 import type { FitPoint } from '../../jobs/fit/fit';
+import { logoOfJob } from '../../job-board/logo-packs';
 import { CompanyMark } from '../CompanyMark';
 import { ApplyAction } from './ApplyAction';
 import { FoundOn } from './FoundOn';
@@ -240,7 +241,7 @@ export function FeedList({
                 )}
               </div>
             )}
-            <CompanyMark company={job.company} />
+            <CompanyMark of={logoOfJob(job)} />
             {/* The best job's words glide as its why comes and goes under them. */}
             <div className={styles['job']} data-glide={isBest || undefined}>
               <p className={styles['title']}>

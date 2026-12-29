@@ -125,6 +125,7 @@
   /* There in both themes, so a panel is as wide inside in light as in dark (DESIGN 5.3). */
   --panel-edge-width: var(--border-hairline);
   --scrim: rgb(5 6 12 / 40%); /* added: near-black, as dark's; it dims without tinting */
+  --mark-edge: rgb(14 15 26 / 10%); /* added: round a company's logo, so a white one's tile shows */
 
   /* Type. Families are bundled (fonts.css) under fillfree-only names. Line heights are the
      reference's: "normal" wherever it sets none, which is the font's own spacing. */
@@ -303,8 +304,8 @@
   --feed-best: 144px; /* added: the best job's card in the feed, with room for why it fits */
   --feed-fit: 56px; /* added: the feed's column of fit scores, wide enough for "100" */
   --feed-ways: 208px; /* added: its column of ways: "In your queue" and "Apply", with 6px spare where text draws widest */
-  --feed-mark: 44px; /* added: a job's tile with its company's initials, in the feed */
-  --card-mark: 32px; /* added: an application's tile with its company's initials, on the board */
+  --feed-mark: 44px; /* added: a job's tile with its company's logo, in the feed */
+  --card-mark: 32px; /* added: an application's tile with its company's logo, on the board */
   --fit-bar-width: 44px; /* added: the bar under a row's fit, out of 100 */
   --fit-bar-height: 4px;
   --fit-tile: 72px; /* added: a job's fit on its head, a tile over its bar */
@@ -431,6 +432,7 @@
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --ease-pop: cubic-bezier(0.34, 2, 0.64, 1); /* past its end and back: from 0.4, to 1.15, to 1 */
+  --logo-wait: 1s; /* a tile waits this long for its logo before it shows the company's initials */
   --arrival-opacity: 0.4; /* what shows where something else just was fades in from here */
 
   /* Onboarding's moments (SPEC 4.1), as its reference times them. */
@@ -547,6 +549,7 @@
   --pin-menu-shadow: var(--menu-shadow);
   --panel-edge: #262a42;
   --scrim: rgb(5 6 12 / 60%);
+  --mark-edge: rgb(255 255 255 / 14%);
 }
 
 /* On the card that needs the person, in dark: the neutral colours in the card's own gold, so what's
@@ -643,4 +646,5 @@
   --pin-menu-shadow: var(--menu-shadow);
   --panel-edge: transparent;
   --scrim: rgb(5 6 12 / 40%);
+  --mark-edge: rgb(14 15 26 / 10%);
 }

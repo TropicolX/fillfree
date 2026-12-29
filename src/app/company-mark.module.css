@@ -1,6 +1,8 @@
-/* A company's initials on a tinted tile, where a logo would be. */
+/* A company's logo on its tile, or its initials on a tinted one where there's none. */
 .mark {
+  position: relative;
   flex: none;
+  overflow: hidden;
   inline-size: var(--feed-mark);
   block-size: var(--feed-mark);
   text-align: center;
@@ -18,4 +20,52 @@
   block-size: var(--card-mark);
   font: var(--type-initials-small);
   line-height: var(--card-mark);
+}
+
+/* Covers the initials until it's known that there's no logo, so letters never turn into a picture.
+   It lifts by itself where that takes long. */
+.mark::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: inherit;
+  opacity: 0;
+  transition: opacity var(--duration-quick) var(--ease-out);
+}
+
+.mark[data-has='nothing-yet']::after {
+  opacity: 1;
+  animation: lift var(--duration-base) var(--ease-out) var(--logo-wait) forwards;
+}
+
+.mark[data-has='logo']::after {
+  opacity: 1;
+}
+
+/* Its edge is drawn over it, so a white logo's tile is still a tile on a white page. */
+.logo {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  inline-size: 100%;
+  block-size: 100%;
+  border-radius: inherit;
+  outline: var(--border-hairline) solid var(--mark-edge);
+  outline-offset: calc(-1 * var(--border-hairline));
+}
+
+.logo[data-awaited] {
+  animation: come var(--duration-base) var(--ease-out);
+}
+
+@keyframes lift {
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes come {
+  0% {
+    opacity: 0;
+  }
 }

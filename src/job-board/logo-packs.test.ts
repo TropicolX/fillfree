@@ -1,5 +1,7 @@
+import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { companyAsked } from '../jobs/company-asked';
+import { askLogos } from './hosted';
 import {
   LOGO_PACKS,
   logoIn,
@@ -49,4 +51,16 @@ it('is looked for by each of a job’s listings that says its employer', () => {
     company: 'Harbour Ferries',
     employers: ['lever:harbour', 'careers:jobs.harbour.example'],
   });
+});
+
+it('is asked for by the number of its pack alone, with no cookies', async () => {
+  const asked: [string, RequestInit | undefined][] = [];
+  const send: typeof fetch = (input, init) => {
+    asked.push([input as string, init]);
+    return Promise.resolve(new Response(new Uint8Array(gzipSync('{"kelpline":{}}'))));
+  };
+  expect(await askLogos(send, logoPackFile(7))).toEqual({ kelpline: {} });
+  expect(asked).toHaveLength(1);
+  expect(asked[0]?.[0]).toBe('https://logos.fillfree.app/1/7.json.gz');
+  expect(asked[0]?.[1]).toMatchObject({ credentials: 'omit' });
 });
