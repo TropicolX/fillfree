@@ -28,8 +28,11 @@ const BETWEEN = /[;|/•·\n]|\s(?:or|OR(?=\s+[A-Z][a-z])(?!\s+United)|and(?! La
 const PARTS = /[,()[\]:>]|\s[-–—]+\s/;
 /** A ZIP code after a state, or Australia's. */
 const ZIP = /\s\d{4,5}(?:-\d{4})?$/;
-/** Codes in capitals after a town with no comma: "Austin TX", "Kelpwick N.S.W. Office". */
-const CODES = /(?<=\s)(?:[A-Z]{2,3}|(?:[A-Z]\.){2,3})(?!\S)/g;
+/**
+ * Codes in capitals with no comma beside them: "Austin TX", "Kelpwick N.S.W. Office", and "ME US".
+ * "LA Office" is in Los Angeles.
+ */
+const CODES = /(?:(?<=\s)|^(?!LA\s)(?=\S+\s))(?:[A-Z]{2,3}|(?:[A-Z]\.){2,3})(?!\S)/g;
 /** The most words a state's name or a country's is written in: "Australian Capital Territory". */
 const LONGEST_NAME = 3;
 /** A town whose name has a state's in it, by the word after that or before: "Kansas City". */
@@ -45,7 +48,10 @@ const isSame = (one: State, other: State) =>
 /** Reads the places in what an employer wrote, of a job in some countries: any, where none's known. */
 class Reading {
   readonly #countries: readonly string[];
-  constructor(countries: readonly string[]) {
+  /** All that the employer wrote. */
+  readonly #place: string;
+  constructor(place: string, countries: readonly string[]) {
+    this.#place = place;
     this.#countries = countries;
   }
 
@@ -58,9 +64,53 @@ class Reading {
     return statesNamed(part).filter(({ country }) => this.#isTheirs(country));
   }
 
+  /** Whether the place says a country by its name, or by a state of its: "Toronto, ON". */
+  #isSaid(country: string): boolean {
+    return this.#place
+      .split(BETWEEN)
+      .flatMap((said) => said.split(PARTS))
+      .some(
+        (part) =>
+          this.#country(part, []).includes(country) ||
+          [part, ...(part.match(CODES) ?? [])].some((one) =>
+            statesNamed(one).some((state) => state.country === country),
+          ),
+      );
+  }
+
+  /**
+   * Whether a part is the code of one of the job's countries, and not of a state in another: "DE" in
+   * "Berlin, DE; Reno, US". What's after it or before tells, by its country: a town after it, only
+   * where none is before. Where neither does, it's the country's if nothing else in the place says that.
+   */
+  #isCountry(parts: readonly string[], at: number): boolean {
+    const code = parts[at] ?? '';
+    const states = this.#named(code);
+    if (!this.#countries.includes(code)) return false;
+    const [before, after] = [parts[at - 1] ?? '', parts[at + 1] ?? ''];
+    for (const beside of [after, before]) {
+      const canBeItsTown = beside === before || before === '';
+      const isIn = (country: string) =>
+        countryCodeOf(beside) === country ||
+        statesNamed(beside).some((state) => state.country === country) ||
+        (canBeItsTown && homeOf(country, plain(beside)) !== undefined);
+      if (isIn(code)) return true;
+      if (states.some(({ country }) => isIn(country))) return false;
+    }
+    return !this.#isSaid(code);
+  }
+
+  /** The states a part names, where it's no country. */
+  #statesAt(parts: readonly string[], at: number): readonly State[] {
+    return this.#isCountry(parts, at) ? [] : this.#named(parts[at]);
+  }
+
   /** The states a part has after its town's name, the last one first: "Austin TX", "Austin Texas". */
-  #within(part: string, isBeforeOne: boolean): readonly State[] {
-    const coded = [...part.matchAll(CODES)].map(([code]) => this.#named(code));
+  #within(part: string, next: string, isBeforeOne: boolean): readonly State[] {
+    const coded = [...part.matchAll(CODES)].map(({ 0: code, index }) => {
+      const [before, after] = [part.slice(0, index), part.slice(index + code.length)];
+      return this.#statesAt([before, code, after || next], 1);
+    });
     const last = coded.findLast((states) => states.length > 0);
     // "East Texas, OK" is in the state that's said last.
     if (last !== undefined || isBeforeOne) return last ?? [];
@@ -77,10 +127,11 @@ class Reading {
   }
 
   /** The country a part is, or ends with: "Toronto Canada". */
-  #country(part: string): readonly string[] {
+  #country(part: string, codes = this.#countries): readonly string[] {
     const words = part.split(/\s+/);
     for (let long = Math.min(LONGEST_NAME, words.length); long > 0; long -= 1) {
-      const code = countryCodeOf(words.slice(-long).join(' '));
+      const last = words.slice(-long).join(' ');
+      const code = codes.includes(last) ? last : countryCodeOf(last);
       if (code !== undefined) return this.#isTheirs(code) ? [code] : [];
     }
     return [];
@@ -115,9 +166,9 @@ class Reading {
     /** A state that was said before its town: "US-UT-Ogden". */
     let ahead: readonly State[] = [];
     for (const [at, part] of parts.entries()) {
-      const own = this.#isTown(parts, at) ? [] : this.#named(part);
-      const isBeforeOne = this.#named(parts[at + 1]).length > 0;
-      const states = own.length > 0 ? own : this.#within(part, isBeforeOne);
+      const own = this.#isTown(parts, at) ? [] : this.#statesAt(parts, at);
+      const isBeforeOne = this.#statesAt(parts, at + 1).length > 0;
+      const states = own.length > 0 ? own : this.#within(part, parts[at + 1] ?? '', isBeforeOne);
       now.push(plainWords(part));
       if (states.length === 0) {
         countries.push(...this.#country(part));
@@ -139,10 +190,9 @@ const known = new WeakMap<ListedJob, readonly Written[]>();
 function placesOf(job: ListedJob): readonly Written[] {
   const kept = known.get(job);
   if (kept !== undefined) return kept;
-  const reading = new Reading(job.said?.countries ?? []);
-  const places = ruledIn(job.place)
-    .split(BETWEEN)
-    .flatMap((said) => reading.places(said));
+  const place = ruledIn(job.place);
+  const reading = new Reading(place, job.said?.countries ?? []);
+  const places = place.split(BETWEEN).flatMap((said) => reading.places(said));
   known.set(job, places);
   return places;
 }

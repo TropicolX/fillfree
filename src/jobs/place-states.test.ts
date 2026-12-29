@@ -49,6 +49,8 @@ describe('a town asked for with its state', () => {
       'Kelpwick, United States',
       'Kelpwick, NV, United States',
       'Kelpwick, NV 89501',
+      'Kelpwick, NV US',
+      'Kelpwick, NV Office',
       'Kelpwick NV 89501-1234, USA',
       'Kelpwick (NV)',
       'Kelpwick [Nevada]',
@@ -112,6 +114,9 @@ describe('a town asked for with its state', () => {
       'UT > Kelpwick',
       'Kelpwick UT 84401-1234, USA',
       'Kelpwick (UT)',
+      'Kelpwick, UT US',
+      'Kelpwick, UT Office',
+      'Kelpwick, U.T. Office',
       'Kelpwick, UT; Ogden, NV',
       'Kelpwick, UT, Ogden, NV',
       'Kelpwick, UT | Ogden, NV',
@@ -155,6 +160,8 @@ describe('a town asked for with its state', () => {
       'Ogden, UT / Kelpwick',
       'Ogden, UT | Kelpwick',
       'Ogden, UT • Kelpwick',
+      'Ogden, UT · Kelpwick',
+      'Ogden, UT\nKelpwick',
       'Kelpwick OR Ogden',
       'Kelpwick CO-OP',
       'Kelpwick | Oslo, Norway',
@@ -204,6 +211,7 @@ describe('a town asked for with its state', () => {
       ['US', 'NO'],
     );
     all('Reno, NV', ['Reno; Oslo', 'Reno Office; Oslo'], ['US', 'NO']);
+    none('Reno, NV', ['Reno, NO; Kelpwick, US'], ['US', 'NO']);
     all('Sydney, NSW', ['Sydney; Oslo'], ['AU', 'NO']);
   });
 
@@ -211,6 +219,7 @@ describe('a town asked for with its state', () => {
     all('St. Kelp, MN', ['Saint Kelp, Minnesota', 'Saint Kelp', 'St Kelp, Minnesota']);
     none('St. Kelp, MN', ['Kelp, Saint Paul, Minnesota', 'Saint Kelpwick, Minnesota']);
     all('NYC, NY', ['New York, New York', 'New York City', 'New York']);
+    none('NYC, NY', ['Kelpwick, NY', 'Buffalo']);
     all('New York, NY', ['New York, New York', 'New York City', 'New York, NY', 'NYC']);
     all('LA, CA', ['Los Angeles', 'Los Angeles, California']);
     none('LA, CA', ['Kelpwick, LA', 'Lafjord']);
@@ -240,6 +249,11 @@ describe('a state asked for alone', () => {
       'Remote; Boise',
       'US-Boise',
       'Boise-HQ, US',
+      'Boise [HQ]',
+      'Boise > HQ',
+      'Boise – HQ',
+      'Boise 83702',
+      'Boise 83702-1234, USA',
       'Ogden, UT; Boise, ID',
     ];
     for (const where of ['Idaho', 'ID', 'Idaho, USA', 'United States, Idaho', 'Idaho State']) {
@@ -278,12 +292,51 @@ describe('a state asked for alone', () => {
     all('Nevada', ['Reno; Oslo'], ['US', 'NO']);
   });
 
+  it('isn’t the country of the same code, where its job is in both', () => {
+    none('Delaware', ['Kelpwick, DE; Reno, US', 'Kelpwick (DE); Ulm (DE)'], ['DE', 'US']);
+    none('Delaware', ['Kelpwick DE; Reno', 'Kelpwick DE Office', 'DE - Kelpwick'], ['DE', 'US']);
+    none('Delaware', ['Kelpwick, DE, Germany; Reno', 'Kelpwick DE, Germany'], ['DE', 'US']);
+    none('Colorado', ['Kelpwick, CO; Reno, US'], ['CO', 'US']);
+    none('Illinois', ['Kelpwick, IL; Reno, NV'], ['IL', 'US']);
+    const canadas = [
+      'Toronto, CA; Reno, US',
+      'Toronto CA; Reno US',
+      'CA Toronto; Reno',
+      'CA - Toronto, Canada; US - Reno',
+      'Kelpwick, ON, CA; Reno, NV, US',
+      'Kelpwick, Ontario, CA; Barrie, Canada',
+      'Kelpwick Ontario, CA; Reno, US',
+    ];
+    none('California', canadas, ['US', 'CA']);
+    all('Ontario', canadas.slice(3), ['US', 'CA']);
+  });
+
+  it('is found where its job is in the country of the same code too', () => {
+    const places = [
+      'Kelpwick, CA, United States; Oslo',
+      'Kelpwick CA, USA; Oslo',
+      'Kelpwick CA USA; Oslo',
+      'Toronto, CA, United States; Oslo',
+      'US-CA-Kelpwick; Oslo',
+      'Sacramento, CA; Oslo',
+      'Sacramento CA; Oslo',
+      'Kelpwick, CA; Barrie, ON',
+      'Kelpwick, CA; Barrie ON',
+      'Kelpwick, CA; Barrie, Canada',
+      'Kelpwick CA; Barrie Canada',
+      'Kelpwick, CA | Barrie, Ontario',
+      'Kelpwick, CA - Toronto, Canada',
+    ];
+    all('California', places, ['US', 'CA', 'NO']);
+    none('Ontario', places.slice(0, 7), ['US', 'CA', 'NO']);
+  });
+
   it('isn’t the town of the same name', () => {
     none('Washington', ['Washington, DC', 'Washington, D.C.', 'Washington DC']);
     all('Washington', ['Kelpwick, WA', 'Washington', 'Seattle']);
     all('NY', ['Kelpwick, NY', 'Kelpwick, New York', 'Kelpwick, New York State', 'New York']);
     all('New York State', ['Kelpwick, NY', 'Kelpwick, New York']);
-    none('Louisiana', ['LA', 'LA, CA', 'LA, California', 'Los Angeles']);
+    none('Louisiana', ['LA', 'LA, CA', 'LA, California', 'Los Angeles', 'LA Office']);
     all('Louisiana', ['Kelpwick, LA', 'US-LA-Kelpwick', 'New Orleans']);
     all('California', ['LA, CA', 'Los Angeles']);
   });
