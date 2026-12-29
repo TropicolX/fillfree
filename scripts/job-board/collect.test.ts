@@ -59,17 +59,52 @@ describe('jobsFrom', () => {
     expect((await jobsFrom(listed, 'Northwind')).map((one) => one.title)).toEqual(titles);
   });
 
-  it('lets the rest of a run go on while it works out a big board’s', async () => {
-    const listed = Array.from({ length: 1001 }, (_, at) => ({ job: String(at), title, place: '' }));
-    const went: string[] = [];
-    const working = jobsFrom(listed, 'Northwind').then((jobs) => {
-      went.push('worked out');
-      return jobs;
-    });
-    await new Promise(setImmediate);
-    went.push('another board');
-    expect((await working).map((one) => one.job)).toEqual(listed.map((one) => one.job));
-    expect(went).toEqual(['another board', 'worked out']);
+  it('works out ten in a turn, of every board’s together, and lets the rest of a run go on', async () => {
+    let turn = 0;
+    const isOver = new AbortController();
+    const counting = (async () => {
+      while (!isOver.signal.aborted) {
+        await new Promise(setImmediate);
+        turn += 1;
+      }
+    })();
+    /** The turn each job was first looked at in. */
+    const turns = new Map<string, number>();
+    const board = (name: string) =>
+      Array.from({ length: 25 }, (_, at) => {
+        const job = `${name} ${String(at)}`;
+        return {
+          ...{ job, place: '' },
+          get title() {
+            if (!turns.has(job)) turns.set(job, turn);
+            return title;
+          },
+        };
+      });
+    const boards = [board('Northwind'), board('Harbour')];
+    const read = await Promise.all(boards.map((listed) => jobsFrom(listed, 'Northwind')));
+    isOver.abort();
+    await counting;
+    expect(read.map((jobs) => jobs.map((one) => one.job))).toEqual(
+      boards.map((listed) => listed.map((one) => one.job)),
+    );
+    const inEach = Object.values(Object.groupBy(turns.values(), String)).map((all) => all?.length);
+    expect(inEach.toSorted()).toEqual([10, 10, 10, 10, 5, 5]);
+  });
+
+  it('goes on with the others where one can’t be worked out', async () => {
+    const broken = {
+      ...{ job, place: '' },
+      get title(): string {
+        throw new Error('No title.');
+      },
+    };
+    const both = [
+      jobsFrom([broken], 'Northwind'),
+      jobsFrom([{ job, title, place: '' }], 'Harbour'),
+    ];
+    const [one, other] = await Promise.allSettled(both);
+    expect([one?.status, other?.status]).toEqual(['rejected', 'fulfilled']);
   });
 
   it('keeps what the board says of it, and what its posting asks', async () => {
@@ -378,9 +413,36 @@ describe('collect', () => {
       await new Promise((done) => setTimeout(done, waits.shift()));
       return address === at.brightwater ? list([]) : list({ jobs: [] });
     });
-    const all = [NORTHWIND, HARBOUR, BRIGHTWATER];
+    const all = [NORTHWIND, HARBOUR, BRIGHTWATER, { ...NORTHWIND, name: 'northwind-air' }];
     const now = await collect(all, new Map(), ask, NOW);
     expect([...now.held.keys()]).toEqual(all.map(keyOf));
+  });
+
+  it('has eight of each board’s employers in hand at once, and takes the next as one is done', async () => {
+    const many = Array.from({ length: 20 }, (_, at) => ({ ...NORTHWIND, name: `n${String(at)}` }));
+    const answers = new Map<string, () => void>();
+    const ask: Ask = (address) =>
+      new Promise((resolve) => {
+        answers.set(address, () => {
+          resolve(list({ jobs: [] }));
+        });
+      });
+    const reading = collect([...many, HARBOUR], new Map(), ask, NOW);
+    await vi.waitUntil(() => answers.size > 0);
+    const names = () =>
+      [...answers.keys()].map((address) => /\/(n\d+|harbour)\b/.exec(address)?.[1]);
+    const first = ['n0', 'n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'n7', 'harbour'];
+    expect(names().toSorted()).toEqual(first.toSorted());
+    [...answers.values()][2]?.();
+    await vi.waitUntil(() => answers.size > first.length);
+    expect(names().at(-1)).toBe('n8');
+    expect(answers.size).toBe(first.length + 1);
+    // Each answer lets the next be asked for.
+    for (const answer of answers.values()) {
+      answer();
+      await new Promise(setImmediate);
+    }
+    expect((await reading).held.size).toBe(21);
   });
 
   it('keeps what a board held where it can’t be read, for three days', async () => {

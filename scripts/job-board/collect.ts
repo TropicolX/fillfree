@@ -72,19 +72,28 @@ export function workedOut(listed: Listed, company: string): BoardJob {
   return { job, title, ...whereOf(listed), ...workedOutOf(listed, company, parts) };
 }
 
+/** What was last put in line by `inTurn`. */
+let last: Promise<unknown> = Promise.resolve();
 /**
- * How many of a board's jobs are worked out before the rest of the run has a turn. The biggest boards
- * have thousands, which take half a minute: as long as another board has to answer. And the pages
- * postings are read with are let go only between one turn and the next.
+ * Does a piece of work after those before it, and once whatever else is due has had its turn. A long
+ * list comes in hundreds of pieces, one a turn, and boards worked out one straight after another
+ * would leave each waiting so long that the list is taken for one that has stopped coming.
  */
-const IN_ONE_TURN = 500;
+function inTurn<T>(work: () => T): Promise<T> {
+  const done = last.then(() => nextTurn()).then(work);
+  last = done.catch(() => undefined);
+  return done;
+}
+
+/** How many jobs are worked out in one turn: about a tenth of a second's. */
+const IN_ONE_TURN = 10;
 
 /** The jobs a company's board lists, each worked out. */
 export async function jobsFrom(listed: readonly Listed[], company: string): Promise<BoardJob[]> {
   const jobs: BoardJob[] = [];
-  for (const one of listed) {
-    if (jobs.length > 0 && jobs.length % IN_ONE_TURN === 0) await nextTurn();
-    jobs.push(workedOut(one, company));
+  for (let at = 0; at < listed.length; at += IN_ONE_TURN) {
+    const some = listed.slice(at, at + IN_ONE_TURN);
+    jobs.push(...(await inTurn(() => some.map((one) => workedOut(one, company)))));
   }
   return jobs;
 }
@@ -163,19 +172,32 @@ export const heldNow = (jobs: readonly BoardJob[], last: Held | undefined, now: 
 });
 
 /**
- * Reads each employer's board, keeping what it held before where it can't be read. Each is worked
- * out as it answers: the lists of thousands, with every posting in them, don't fit in memory, and
- * nor do the pages their postings are read with, which are let go only between one turn and the next.
+ * How many of a board's employers are in hand at once, from being asked for to being worked out. The
+ * lists of thousands, with every posting in them, don't fit in memory, and they come faster than
+ * they're worked out.
  */
+const IN_HAND = 8;
+
+/** Reads each employer's board, keeping what it held before where it can't be read. */
 export async function collect(
   employers: readonly (OnBoard & { company?: string | undefined })[],
   before: ReadonlyMap<string, Held>,
   ask: Ask,
   now = Date.now(),
 ): Promise<Collected> {
-  const answers = await Promise.all(
-    employers.map(async (employer) => ({ key: keyOf(employer), came: await read(employer, ask) })),
-  );
+  const boards = Map.groupBy(employers.entries(), ([, { board }]) => board);
+  const work = [...boards.values()].flatMap((theirs) => {
+    // Each takes the next that none of the others has.
+    const next = theirs.values();
+    return Array.from({ length: IN_HAND }, async () => {
+      const its = [];
+      for (const [at, employer] of next) {
+        its.push({ at, key: keyOf(employer), came: await read(employer, ask) });
+      }
+      return its;
+    });
+  });
+  const answers = (await Promise.all(work)).flat().sort((one, other) => one.at - other.at);
   const held = new Map<string, Held>();
   const companies = new Map<string, string>();
   const gone: string[] = [];
