@@ -7,15 +7,20 @@ const HOSTED = 'https://jobs.fillfree.app/';
 /** How long a file has to come whole. */
 const LONGEST = 2 * 60 * 1000;
 
-/** Asks for a file. No cookies: nothing says who's asking. */
+/**
+ * Asks for a file. No cookies: nothing says who's asking. One of a low priority gives way to others
+ * that are asked for beside it.
+ */
 export async function askHosted(
   send: typeof fetch,
   path: string,
   cache: RequestCache,
+  priority: RequestPriority = 'auto',
 ): Promise<Response> {
   const answer = await send(`${HOSTED}${path}`, {
     cache,
     credentials: 'omit',
+    priority,
     signal: AbortSignal.timeout(LONGEST),
   });
   if (!answer.ok) throw new Error(`${path} answered ${String(answer.status)}`);

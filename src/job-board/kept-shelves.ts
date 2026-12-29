@@ -10,7 +10,7 @@ import {
   type Part,
   SHELF_FILES,
   SHELF_INDEX,
-  type Shelf,
+  Shelf,
   ShelfIndex,
   tableFile,
 } from './shelf-index';
@@ -35,7 +35,20 @@ const AT_ONCE = { tables: 12, packs: 100 };
 /** How long whoever is showing the jobs goes, in milliseconds, before the ones here since are said. */
 const SAID_EVERY = 3000;
 
+/**
+ * The newest of a shelf's tables are shown before its others have come, where there are so many jobs
+ * in those that they're worth not waiting for, and so many in the newest that there's a page to show.
+ */
+const NEWEST_FIRST = { others: 50_000, newest: 10_000 };
+
 const NO_WORDS: ReadonlySet<string> = new Set();
+
+/** A shelf that's here, whole or in part. */
+const HereShelf = Shelf.extend({
+  /** How many of its parts, from the first, are still to come: the ones here are those after. */
+  without: z.number().optional(),
+});
+export type HereShelf = z.infer<typeof HereShelf>;
 
 /** What's here, as the index says it of what's hosted. */
 const ShelvesHere = z.object({
@@ -43,8 +56,8 @@ const ShelvesHere = z.object({
   /** When the files here were written, as of the last time that all of them came: 0 until then. */
   at: z.number(),
   /** Each shelf whose files came, which are here but for its packs of words new since (`packsHere`), */
-  shelves: ShelfIndex.shape.shelves,
-  /** and the names of the others there are. */
+  shelves: z.record(z.string(), HereShelf),
+  /** and the names of the ones that haven't all come, any that are here in part with them. */
   coming: z.array(z.string()),
   /**
    * Whether they're all as one index has them, so no job is on two: not while a refresh has brought
@@ -98,6 +111,26 @@ export const filesOf = ({ parts, gone }: Shelf, words: ReadonlySet<string>): str
   ...(gone === undefined ? [] : [gone]),
   ...parts.flatMap((part) => packsOf(part, words)),
 ];
+
+/**
+ * A shelf with only the newest of its parts, where it's worth showing before the others have come:
+ * its last ones, as each day's go after what was there.
+ */
+function newestOf(its: Shelf): HereShelf | undefined {
+  let without = its.parts.length;
+  let newest = 0;
+  while (without > 0 && newest < NEWEST_FIRST.newest) {
+    without -= 1;
+    newest += its.parts[without]?.jobs ?? 0;
+  }
+  const others = its.parts.slice(0, without).reduce((count, { jobs }) => count + jobs, 0);
+  if (others < NEWEST_FIRST.others) return undefined;
+  return { ...its, parts: its.parts.slice(without), without };
+}
+
+/** How many shelves there are, one that's here in part counted as half of one. */
+export const shelvesAmong = (shelves: ShelvesHere['shelves']): number =>
+  Object.values(shelves).reduce((n, { without }) => n + (without === undefined ? 1 : 0.5), 0);
 
 /** What's here of the shelves: nothing before the first refresh. */
 export async function shelvesHere(db: AppDb): Promise<ShelvesHere | undefined> {
@@ -176,8 +209,8 @@ async function keepAgain(db: AppDb, shelves: readonly Shelf[]): Promise<boolean>
   return all;
 }
 
-const ask = (send: typeof fetch, name: string, cache: RequestCache) =>
-  askHosted(send, `${SHELF_FILES}/${name}`, cache);
+const ask = (send: typeof fetch, name: string, cache: RequestCache, priority?: RequestPriority) =>
+  askHosted(send, `${SHELF_FILES}/${name}`, cache, priority);
 
 /** What's hosted, as its index says. It keeps its name, so the browser asks if its copy is right. */
 export const hostedIndex = async (send: typeof fetch = fetch): Promise<ShelfIndex> =>
@@ -189,7 +222,8 @@ export const hostedIndex = async (send: typeof fetch = fetch): Promise<ShelfInde
  * the packs that say how well each fits, the first of them beside its tables, then every other
  * shelf's tables, then their packs, which are most of the files. A shelf is there to read once its
  * tables are, so all the jobs can be looked among while the fits of some are still to come; one
- * that was here before stays as it was until all of its files have come. One that's cut off goes on
+ * that was here before stays as it was until all of its files have come. The newest of the first
+ * shelf's, where it's big, are there to read before the rest of it. One that's cut off goes on
  * from the files that came, and one whose files can't be had is asked for again the next time.
  * Gives whether every file could be had. Where they're no longer wanted, it stops there, and says
  * and lets go of nothing.
@@ -210,6 +244,7 @@ export async function refreshShelves(
   const here = new Set(await db.shelves.toCollection().primaryKeys());
   const { first, rest } = inOrderFor(countries, hosted.shelves);
   const order = [...first, ...rest];
+  const [nearest] = first;
 
   const shelves = Object.fromEntries(
     Object.entries(before?.shelves ?? {}).filter(([shelf]) => order.includes(shelf)),
@@ -220,9 +255,14 @@ export async function refreshShelves(
   let saidAt = Date.now();
   /** Whether files have come since it was last said, for shelves that are said as they were. */
   let hasMore = false;
+  /** Whether a shelf is here, and not in part. */
+  const isWhole = (shelf: string) => {
+    const its = shelves[shelf];
+    return its !== undefined && its.without === undefined;
+  };
   /** Says what's here now, where that's something new to whoever is showing it. */
   const say = async () => {
-    const coming = order.filter((shelf) => shelves[shelf] === undefined);
+    const coming = order.filter((shelf) => !isWhole(shelf));
     // As they are now: more can come while this is being kept.
     const now: ShelvesHere = {
       ...{ name: SHELF_INDEX, at, shelves: { ...shelves }, coming, isOfOne, form },
@@ -235,21 +275,34 @@ export async function refreshShelves(
   };
   await say();
 
+  /** The newest of the nearest shelf, where they're to be shown before the rest of it. */
+  const hostedNearest = nearest === undefined ? undefined : hosted.shelves[nearest];
+  const newest =
+    nearest === undefined || hostedNearest === undefined || isWhole(nearest)
+      ? undefined
+      : newestOf(hostedNearest);
+  const newestFiles = new Set(newest && filesOf(newest, words));
+  /** Those of them that aren't here yet, with the packs that say how well each fits. */
+  const newestToCome = new Set([...newestFiles].filter((name) => !here.has(name)));
   /** What a shelf needs here to be read as it's hosted: every file, where another is read till then. */
-  const neededFor = (shelf: string, its: Shelf) =>
-    filesOf(its, shelves[shelf] === undefined ? NO_WORDS : words);
+  const neededFor = (shelf: string, its: Shelf) => filesOf(its, isWhole(shelf) ? words : NO_WORDS);
   /** Has those of these shelves that can be read now be as they're hosted: whether any is new so. */
   const settle = (names: readonly string[]) => {
     let isNew = false;
     for (const shelf of names) {
       const its = hosted.shelves[shelf];
       if (its === undefined || isSame(its, shelves[shelf])) continue;
-      if (!neededFor(shelf, its).every((name) => here.has(name))) continue;
-      shelves[shelf] = its;
+      const isHere = neededFor(shelf, its).every((name) => here.has(name));
+      const areNewest = shelf === nearest && newestToCome.size === 0;
+      const now = isHere ? its : areNewest ? newest : undefined;
+      if (now === undefined || isSame(now, shelves[shelf])) continue;
+      shelves[shelf] = now;
       isNew = true;
     }
     if (isNew) {
-      isOfOne = Object.entries(shelves).every(([name, one]) => isSame(one, hosted.shelves[name]));
+      isOfOne = Object.entries(shelves).every(([name, one]) =>
+        isSame(one, one.without === undefined ? hosted.shelves[name] : newest),
+      );
     }
     return isNew;
   };
@@ -277,29 +330,35 @@ export async function refreshShelves(
   /** Brings those: whether some of the shelves can be read as they're hosted for it. */
   const bringThe = async (group: readonly string[], what: 'tables' | 'packs', coming = false) => {
     const wanted = missing(group, what, coming);
-    const lost = await bring([...wanted.keys()], AT_ONCE[what], async (name) => {
+    const isOfNewest = (name: string) => Number(newestFiles.has(name));
+    const names = [...wanted.keys()].sort((one, other) => isOfNewest(other) - isOfNewest(one));
+    const lost = await bring(names, AT_ONCE[what], async (name) => {
       if (!isOff() && !(await isOn())) hasStopped = true;
       const its = wanted.get(name);
       if (isOff() || its === undefined) return;
       // Kept here, so the browser needn't keep another.
-      const bytes = new Uint8Array(await (await ask(send, name, 'no-store')).arrayBuffer());
+      const waits = newest !== undefined && its === hostedNearest && !newestFiles.has(name);
+      const answer = await ask(send, name, 'no-store', waits ? 'low' : 'auto');
+      const bytes = new Uint8Array(await answer.arrayBuffer());
       await db.shelves.put(await rowOf(name, bytes, its));
       here.add(name);
       hasMore = true;
-      if (Date.now() - saidAt >= SAID_EVERY && settle(group)) await say();
+      // The newest can be shown as soon as the last of theirs is here.
+      const isOfTheirs = newestToCome.delete(name);
+      if ((isOfTheirs || Date.now() - saidAt >= SAID_EVERY) && settle(group)) await say();
     });
     for (const [name, why] of lost) failed.set(name, why);
     return settle(group);
   };
 
   // Whoever is showing them reads them all again each time they're said, so it's not after each file.
-  const nearest = first.slice(0, 1);
-  const groups = [nearest, first.slice(1), rest].filter(({ length }) => length > 0);
+  const groups = [first.slice(0, 1), first.slice(1), rest].filter(({ length }) => length > 0);
   for (const group of groups) {
     const tables = bringThe(group, 'tables');
     // The first can't be put in order without their packs, so those come beside them. Nearly all the
     // wait for a pack is for it to start coming, so the tables are hardly later for it.
-    const beside = group === nearest ? bringThe(group, 'packs', true) : undefined;
+    const isNearest = group[0] === nearest;
+    const beside = isNearest ? bringThe(group, 'packs', true) : undefined;
     const isNew = await tables;
     if (!isOff() && isNew && missing(group, 'packs').size > 0) await say();
     await (beside ?? bringThe(group, 'packs'));

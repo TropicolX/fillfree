@@ -12,7 +12,8 @@ import { shelvesHere } from '../../job-board/kept-shelves';
 import { keepBoard } from '../../job-board/kept-shelves.fixture';
 import { isOnBoard } from '../../job-board/listed';
 import { EVERYWHERE, NOWHERE_SAID } from '../../job-board/places';
-import { tableFile } from '../../job-board/shelf-index';
+import { FORM } from '../../job-board/kept-table';
+import { type Part, SHELF_INDEX, tableFile } from '../../job-board/shelf-index';
 import { SEVERAL, shelfOf, shelfOfCountry } from '../../job-board/shelves';
 import { asksOf } from '../../jobs/fit/asks';
 import { STARTUP_JOBS, STARTUP_JOBS_CHANGED } from '../../job-board/startup-jobs';
@@ -1713,6 +1714,62 @@ describe('the job board on the Jobs page', () => {
     await expect.element(page.getByText('2 fit you well.')).toBeVisible();
     await expect.element(page.getByText(/^Of 3 jobs in .*, each scored out of 100/)).toBeVisible();
     await expect.element(row(1).getByText(fitFrom('Software Engineer 4'))).toBeInTheDocument();
+  });
+
+  /** Keeps the newest jobs in Sweden with the others still to come, and gives the way to bring those. */
+  const newestKept = async (newest: BoardJob[], others: BoardJob[]) => {
+    await settings.set('boardPlaces', ['SE']);
+    await kept(2000, { SE: [...newest, ...others] });
+    const parts: Part[] = [];
+    for (const [name, jobs] of Object.entries({ others, newest })) {
+      await keepBoard(db, { SE: [{ employer, jobs }] }, { at: 2000, name });
+      parts.push(...((await shelvesHere(db))?.shelves['SE']?.parts ?? []));
+    }
+    const jobs = newest.length + others.length;
+    const row = { name: SHELF_INDEX, isOfOne: true, form: FORM } as const;
+    const part = { jobs, parts: parts.slice(1), without: 1 };
+    await db.shelves.put({ ...row, at: 0, shelves: { SE: part }, coming: ['SE', SEVERAL] });
+    let come: (() => void) | undefined;
+    came = async () => {
+      await new Promise<void>((resolve) => {
+        come = resolve;
+      });
+      return true;
+    };
+    return async () => {
+      // As it's said once its table is here, with other shelves still to come.
+      await db.shelves.put({ ...row, at: 0, shelves: { SE: { jobs, parts } }, coming: [SEVERAL] });
+      await expect.poll(() => come).toBeDefined();
+    };
+  };
+
+  it('lists the newest of a country’s jobs while the rest are to come, then the best of them all', async () => {
+    const come = await newestKept([unlike('1'), job('2')], [unlike('3'), job('4')]);
+    show();
+    const titled = (id: number) => `Software Engineer ${String(id)}`;
+    await expect.poll(titles).toEqual([2, 1].map(titled));
+    await expect.element(page.getByText('2 jobs', { exact: true })).toBeVisible();
+    await expect.element(page.getByText('Getting the jobs in Sweden…')).toBeVisible();
+    await expect.element(page.getByText('1 fits you well.')).toBeVisible();
+    await expect.element(page.getByText(/^Of 2 jobs .*, each scored out of 100/)).toBeVisible();
+
+    await come();
+    await expect.poll(() => titles().toSorted()).toEqual([1, 2, 3, 4].map(titled));
+    expect(new Set(titles().slice(0, 2))).toEqual(new Set([2, 4].map(titled)));
+    await expect.element(page.getByText('4 jobs', { exact: true })).toBeVisible();
+    await expect.element(page.getByText('2 fit you well.')).toBeVisible();
+    await expect.element(page.getByText(/^Of 4 jobs .*, each scored out of 100/)).toBeVisible();
+  });
+
+  it('waits to put them in order while none of the newest fits well, and one of the rest could', async () => {
+    const come = await newestKept([unlike('1')], [job('4'), unlike('3')]);
+    show();
+    await expect.element(page.getByText(/ It doesn’t fit your profile well yet\.$/)).toBeVisible();
+    await new Promise((settle) => setTimeout(settle, 200));
+    expect(titles()).toEqual([]);
+    await come();
+    await expect.poll(() => titles()[0]).toBe('Software Engineer 4');
+    await expect.element(page.getByRole('button', { name: /^Best fit first/ })).toBeVisible();
   });
 
   it('waits to put them in order while none scored so far fits well, and another could', async () => {

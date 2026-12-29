@@ -614,6 +614,204 @@ describe('the job board’s shelves, kept in the browser', () => {
     expect(site.asked.at(-1)).toBe(packFile('US', 0));
   });
 
+  /** A shelf with many jobs in its first part, and the newest of them in the two after it. */
+  const bigShelf = (site: ReturnType<typeof hosting>, of = 'a') => {
+    const parts = [
+      { ...site.part(`SE-${of}`, ['1', '2', '3']), jobs: 50_000 },
+      { ...site.part(`SE-${of}new`, ['4', '5']), jobs: 9_900 },
+      { ...site.part(`SE-${of}day`, ['6']), jobs: 100 },
+    ];
+    const gone = site.gone(`SE-gone-${of}.json.gz`, [[0], [1]]);
+    return { ...{ jobs: 60_000, parts, gone }, newest: { parts: parts.slice(1), without: 1 } };
+  };
+
+  it('show the newest of a big one before the rest of it has come', async () => {
+    const site = hosting();
+    const { newest, ...SE } = bigShelf(site);
+    const US = { jobs: 80_000, parts: [site.part('US-a', ['7'])] };
+    site.index({ SE, US });
+    /** Lets go of each of these as the test says. */
+    const held = new Map(
+      [tableFile('SE-a'), packFile('SE-a', 0), packFile('SE-aday', 0)].map((name) => [
+        name,
+        Promise.withResolvers<undefined>(),
+      ]),
+    );
+    const urgent: string[] = [];
+    const send = (async (address: string, init?: RequestInit) => {
+      const name = address.replace(SITE, '');
+      if (init?.priority !== 'low') urgent.push(name);
+      const answer = await site.send(address, init);
+      await held.get(name)?.promise;
+      return answer;
+    }) as typeof fetch;
+    const working = refreshFrom(send, { countries: ['SE'], words: THEIRS });
+    const theirs = [tableFile('SE-anew'), tableFile('SE-aday'), SE.gone];
+    const packs = [packFile('SE-anew', 0), packFile('SE-aday', 0)];
+    await vi.waitFor(async () => {
+      expect(await names()).toEqual(expect.arrayContaining([...theirs, packFile('SE-anew', 0)]));
+    });
+    // They wait for the words that say how well each fits, so they come in the order they stay in.
+    expect(await shelvesHere(db)).toMatchObject({ shelves: {}, coming: ['SE', 'US'] });
+    held.get(packFile('SE-aday', 0))?.resolve(undefined);
+    await vi.waitFor(async () => {
+      expect((await shelvesHere(db))?.shelves).toEqual({ SE: { ...SE, ...newest } });
+    });
+    expect(await shelvesHere(db)).toMatchObject({ at: 0, coming: ['SE', 'US'], isOfOne: true });
+    // The rest of it is asked for beside them, after them and giving way to them.
+    expect(site.asked.toSorted()).toEqual(
+      [...theirs, tableFile('SE-a'), ...packs, packFile('SE-a', 0)].sort(),
+    );
+    expect(site.asked.indexOf(tableFile('SE-a'))).toBe(theirs.length);
+    expect(site.asked.at(-1)).toBe(packFile('SE-a', 0));
+    expect(urgent).toEqual(['index.json', ...theirs, ...packs]);
+
+    // Its jobs are there to look among once they've come, as any shelf's are.
+    held.get(tableFile('SE-a'))?.resolve(undefined);
+    await vi.waitFor(async () => {
+      expect((await shelvesHere(db))?.shelves).toEqual({ SE });
+    });
+    expect((await shelvesHere(db))?.coming).toEqual(['US']);
+    held.get(packFile('SE-a', 0))?.resolve(undefined);
+    expect(await working).toBe(true);
+    expect(await shelvesHere(db)).toMatchObject({ at: 1, coming: [], isOfOne: true });
+    expect((await shelvesHere(db))?.shelves).toEqual({ SE, US });
+    // No other gives way, as nothing comes beside it.
+    expect(urgent).toEqual(expect.arrayContaining([tableFile('US-a'), packFile('US-a', 0)]));
+  });
+
+  it('are shown whole where the rest of one is small, or it’s not the first of theirs', async () => {
+    const site = hosting();
+    const { newest: _, ...SE } = bigShelf(site);
+    const [others, ...newer] = SE.parts;
+    const { newest: _newest, ...FR } = bigShelf(site, 'b');
+    const small = {
+      ...SE,
+      parts: [{ ...(others ?? site.part('none', [])), jobs: 49_999 }, ...newer],
+    };
+    // Nor where it takes the others to have enough for a page.
+    const few = { ...SE, parts: SE.parts.slice(0, 1) };
+    const put = vi.spyOn(db.shelves, 'put');
+    const each: Record<string, Shelf>[] = [
+      { SE: small },
+      { SE: few },
+      { several: SE, FR },
+      { DE: SE },
+    ];
+    const send = (async (address: string, init?: RequestInit) => {
+      const answer = await site.send(address, init);
+      // The big ones come after the rest, as they would.
+      if (/SE-[ab]\.json/.test(address)) await new Promise((settle) => setTimeout(settle, 60));
+      return answer;
+    }) as typeof fetch;
+    for (const shelves of each) {
+      await db.shelves.clear();
+      site.index(shelves);
+      const came = await refreshFrom(send, { countries: ['SE', 'FR'], words: THEIRS });
+      expect(came).toBe(true);
+      expect((await shelvesHere(db))?.shelves).toEqual(shelves);
+    }
+    const said = put.mock.calls.flatMap(([row]) => ('shelves' in row ? [row] : []));
+    const inPart = said.flatMap(({ shelves }) =>
+      Object.entries(shelves).flatMap(([name, its]) => (its.without === undefined ? [] : [name])),
+    );
+    // Only the first of theirs, in the last but one.
+    expect([...new Set(inPart)]).toEqual(['several']);
+  });
+
+  it('ask for every file as soon as another where no part of one is shown first', async () => {
+    const site = hosting();
+    const { newest: _, ...SE } = bigShelf(site);
+    site.index({ SE: { ...SE, parts: SE.parts.slice(0, 1) } });
+    expect(await refresh(site, THEIRS, ['SE'])).toBe(true);
+    expect(site.options.map((init) => init?.priority)).toEqual(site.options.map(() => 'auto'));
+  });
+
+  it('stay as they were until all of a big one’s files have come, not only its newest', async () => {
+    const site = hosting();
+    const SE = { jobs: 1, parts: [site.part('SE-old', ['1'])] };
+    site.index({ SE });
+    await refresh(site, THEIRS, ['SE']);
+    const { newest: _, ...next } = bigShelf(site);
+    site.files.delete(tableFile('SE-a'));
+    site.index({ SE: next });
+    expect(await refresh(site, THEIRS, ['SE'])).toBe(false);
+    expect(await shelvesHere(db)).toMatchObject({ at: 1, coming: [] });
+    expect((await shelvesHere(db))?.shelves).toEqual({ SE });
+  });
+
+  it('are said once with the newest of one, however long the rest of it takes', async () => {
+    const site = hosting();
+    const { newest, ...SE } = bigShelf(site);
+    // Many packs come after the newest, and its table can't be had.
+    const big = { ...site.part('SE-a', ['1', '2', '3'], 64), jobs: 50_000 };
+    site.files.delete(tableFile('SE-a'));
+    const hosted: Shelf = { ...SE, parts: [big, ...SE.parts.slice(1)] };
+    const US: Shelf = { jobs: 1, parts: [site.part('US', ['7'])] };
+    const lost: Shelf = { jobs: 1, parts: [{ ...site.part('GB', ['8']), name: 'GB-lost' }] };
+    site.index({ SE: hosted, US, GB: lost });
+    let now = Date.now();
+    // Longer each time it's asked than they go without being told.
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => (now += 4000));
+    onTestFinished(() => {
+      clock.mockRestore();
+    });
+    const words = new Set(Array.from({ length: 200 }, (_, at) => String(at)));
+    const send = (async (address: string, init?: RequestInit) => {
+      const isOfRest = address.includes('words/SE-a/');
+      const answer = await site.send(address, init);
+      // The rest of its packs come once the newest are said.
+      while (isOfRest && (await shelvesHere(db))?.shelves['SE'] === undefined) {
+        await new Promise((settle) => setTimeout(settle, 1));
+      }
+      return answer;
+    }) as typeof fetch;
+    const put = vi.spyOn(db.shelves, 'put');
+    expect(await refreshFrom(send, { countries: ['SE'], words })).toBe(false);
+    expect(site.asked.length).toBeGreaterThan(50);
+    const said = put.mock.calls.flatMap(([row]) => ('shelves' in row ? [row.shelves] : []));
+    const part = { ...hosted, ...newest };
+    expect(said.at(-1)).toEqual({ SE: part, US });
+    // Once as they come, and once as what could be had of the rest has.
+    const alone = said.filter((shelves) => !('US' in shelves) && 'SE' in shelves);
+    expect(alone.length).toBeGreaterThan(0);
+    expect(alone.length).toBeLessThanOrEqual(2);
+    for (const shelves of alone) expect(shelves).toEqual({ SE: part });
+  });
+
+  it('go on from the newest of one where the rest was cut off, as it’s hosted by then', async () => {
+    const site = hosting();
+    const { newest, ...SE } = bigShelf(site);
+    site.index({ SE });
+    const big = site.files.get(tableFile('SE-a')) ?? new Uint8Array();
+    site.files.delete(tableFile('SE-a'));
+    expect(await refresh(site, THEIRS, ['SE'])).toBe(false);
+    const part = { ...SE, ...newest };
+    expect(await shelvesHere(db)).toMatchObject({ at: 0, shelves: { SE: part }, coming: ['SE'] });
+
+    // They're not asked for again, and where nothing's come since nothing more is said.
+    const said = vi.spyOn(db.shelves, 'put');
+    site.asked.length = 0;
+    expect(await refresh(site, THEIRS, ['SE'])).toBe(false);
+    expect(site.asked).toEqual([tableFile('SE-a')]);
+    expect(said).not.toHaveBeenCalled();
+
+    // The next index's newest are shown in their place, while there's still no rest of them.
+    const { newest: newer, ...next } = bigShelf(site, 'b');
+    site.files.delete(tableFile('SE-b'));
+    site.files.delete(packFile('SE-b', 0));
+    site.index({ SE: next });
+    expect(await refresh(site, THEIRS, ['SE'])).toBe(false);
+    expect((await shelvesHere(db))?.shelves).toEqual({ SE: { ...next, ...newer } });
+    expect((await names()).filter((name) => name.startsWith('SE-a'))).toEqual([]);
+
+    // It's whole as soon as its tables are here, whatever of its words is still to come.
+    site.files.set(tableFile('SE-b'), big);
+    expect(await refresh(site, THEIRS, ['SE'])).toBe(false);
+    expect(await shelvesHere(db)).toMatchObject({ shelves: { SE: next }, coming: [] });
+    expect((await shelvesHere(db))?.shelves['SE']).not.toHaveProperty('without');
+  });
+
   it('have every job here before the packs of the ones outside their countries', async () => {
     const said = countSaid();
     const site = hosting();

@@ -3,7 +3,7 @@ import { himalayasMarkup } from '../../boards/himalayas';
 import { postingAt } from '../../boards/posting';
 import { askStartupJob } from '../../boards/startup-jobs';
 import { jobsByPlace } from '../../job-board/kept';
-import { shelvesHere } from '../../job-board/kept-shelves';
+import { shelvesAmong, shelvesHere } from '../../job-board/kept-shelves';
 import type { ListedJob } from '../../job-board/listed';
 import type { JobsByPlace } from '../../job-board/places';
 import {
@@ -48,7 +48,7 @@ export interface BoardNow {
   /** The countries they chose, or start with: none where they turned the board off. */
   places: readonly string[];
   counts: JobsByPlace | undefined;
-  /** How many of its shelves are here. */
+  /** How many of its shelves are here, one that's here in part counted as half of one. */
   here: number;
   at: BoardAt;
 }
@@ -65,7 +65,7 @@ export interface EveryJob {
   coming: readonly string[];
   /** The board's shelves that haven't come yet, any country's: nothing until it's known which are. */
   lacks: readonly string[] | undefined;
-  /** How many of the board's shelves they were read from. */
+  /** How many of the board's shelves they were read from, one here in part counted as half. */
   here: number;
   /**
    * Whether the fits of some of them, on the board, are still to come (`fitsHere`), and of some in
@@ -191,7 +191,7 @@ export function jobBoard(
         shelvesHere(db),
         startupJobsChangedAt(db),
       ]);
-      const here = Object.keys(shelves?.shelves ?? {}).length;
+      const here = shelvesAmong(shelves?.shelves ?? {});
       return { places, counts, here, at: { files: shelves?.at ?? 0, startupJobs } };
     }, undefined),
     choose: (places) => settings.set('boardPlaces', [...places]),
