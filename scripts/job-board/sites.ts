@@ -43,7 +43,7 @@ const COMMON =
  * What a company goes by, near enough: the first word of its name, or all of it where that's a common
  * one. An employer's own companies share it: "Kelpline GmbH" and "Kelpline Ports (France) SAS".
  */
-function goesBy(company: string): string {
+export function goesBy(company: string): string {
   const [first = company] = company.match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
   return COMMON.test(first) ? company : first;
 }
