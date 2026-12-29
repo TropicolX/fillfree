@@ -360,6 +360,10 @@ describe('a site whose jobs are other companies’', () => {
     expect(await wasAsked({ ...WEB, [front]: REFUSED }, 0)).toBe(true);
     expect(await wasAsked(WEB, 1)).toBe(true);
     expect(await wasAsked(WEB, 2)).toBe(false);
+    // It's looked at for more since then.
+    const readAt = Date.UTC(2026, 11, 29);
+    writeEntries(join(folder, 'careers'), [[BUSY, { ...readKept().get(BUSY), readAt }]]);
+    expect(await wasAsked(WEB, 3)).toBe(true);
     const closed = text('User-agent: *\nDisallow: /$');
     rmSync(join(folder, 'careers'), { recursive: true });
     expect(await wasAsked({ ...WEB, [`https://${BUSY}/robots.txt`]: closed }, 3)).toBe(false);
