@@ -414,17 +414,36 @@ describe('a drawn logo', () => {
         [160, 60],
         [270, 60],
         [60, 30],
+        [59, 30],
+        [32, 14],
+        [275, 60],
+        [270, 30],
+        [60, 23],
       ].map(async ([width = 0, height = 0]) =>
         drawLogo(await png(300, 300, oval(BLUE, 5, 5, width, height))),
       ),
     );
-    expect(ranks.map((logo) => logo?.rank)).toEqual([5, 5, 4, 4, 1, 1, 3, 3, 3, 2, 2, 3]);
+    expect(ranks.map((logo) => logo?.rank)).toEqual([
+      ...[5, 5, 4, 4, 1, 1, 3, 3, 3, 2, 2, 3],
+      ...[1, 1, 1, 1, 2],
+    ]);
+  });
+
+  it('has less room around it where it’s wide', async () => {
+    const wide = await shown(await png(300, 150, oval(BLUE, 0, 0, 300, 119)));
+    const less = await shown(await png(300, 150, oval(BLUE, 0, 0, 300, 121)));
+    expect([wide?.at(5, MIDDLE), less?.at(5, MIDDLE), less?.at(9, MIDDLE)]).toEqual([
+      'blue',
+      'white',
+      'blue',
+    ]);
   });
 
   it.each([
     ['too small', () => png(100, 100, oval(BLUE, 5, 5, 23, 23))],
-    ['a name too wide to read', () => png(400, 300, oval(BLUE, 5, 5, 280, 60))],
-    ['a wide one too small to read', () => png(100, 100, oval(BLUE, 5, 5, 59, 30))],
+    ['a name too wide to read', () => png(500, 300, oval(BLUE, 5, 5, 455, 50))],
+    ['a wide one too small to read', () => png(100, 100, oval(BLUE, 5, 5, 59, 23))],
+    ['one that’s tiny, and not square', () => png(100, 100, oval(BLUE, 5, 5, 31, 16))],
     ['a plain square', () => png(100, 100, box(BLUE, 9, 9, 60, 60))],
     [
       'a plain square on white',
