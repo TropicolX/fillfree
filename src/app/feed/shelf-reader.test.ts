@@ -345,6 +345,9 @@ describe('the fits of the board’s jobs', () => {
     };
     expect(await readAs(['SE'])).toEqual([true, true, 1.5]);
     expect(await readAs(['SE'], { fit, lastly: true })).toEqual([false, true, 1.5]);
+    // One whole beside it is all there is to those places, whatever else is to come.
+    expect(await readAs(['DE'])).toEqual([false, true, 1.5]);
+    expect(await readAs(['SE', 'DE'])).toEqual([true, true, 1.5]);
     // There are none here to measure, nor a profile to measure them by.
     expect(await readAs(['FR'])).toEqual([false, false, 1.5]);
     expect(await readAs(['SE'], {})).toEqual([false, false, 1.5]);

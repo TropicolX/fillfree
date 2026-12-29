@@ -51,8 +51,8 @@ export interface BoardHere {
   coming: ReadonlySet<string> | undefined;
   /** Whether every shelf's jobs are here, to know that one that isn't is gone. */
   isWhole: boolean;
-  /** Whether any shelf's are here in part, the newest of them. */
-  isPart: boolean;
+  /** The shelves here in part, the newest of their jobs. */
+  inPart: ReadonlySet<string>;
   /** Which of `written` each job came from, by its place in the table, and its place in that. */
   from: Uint32Array;
   within: Uint32Array;
@@ -127,7 +127,9 @@ export async function boardHere(db: AppDb, before?: BoardHere): Promise<BoardHer
         together(written.map((one) => sayingIn(one.table, one.words)(word))),
       ),
       shelves: shelvesAmong(Object.fromEntries(shelves)),
-      isPart: shelves.some(([, { without }]) => without !== undefined),
+      inPart: new Set(
+        shelves.flatMap(([name, { without }]) => (without === undefined ? [] : [name])),
+      ),
       coming,
       written,
       together,

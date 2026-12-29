@@ -150,11 +150,11 @@ describe('the job board kept in the browser', () => {
     const here = await boardHere(db);
     expect(namesIn(here)).toEqual(['harbour/4', 'northwind/5', ...STARTUPS]);
     // Half of one, so the rest of it is told from none.
-    expect(here).toMatchObject({ shelves: 1.5, isPart: true, isWhole: false });
+    expect(here).toMatchObject({ shelves: 1.5, inPart: new Set(['SE']), isWhole: false });
     await say(7, { SE, others });
     const now = await boardHere(db, here);
     expect(namesIn(now)).toEqual([...ALL, ...STARTUPS]);
-    expect(now).toMatchObject({ shelves: 2, isPart: false, isWhole: true });
+    expect(now).toMatchObject({ shelves: 2, inPart: new Set(), isWhole: true });
   });
 
   it('is searched by the words of every table it came from, each job in its own place', async () => {
