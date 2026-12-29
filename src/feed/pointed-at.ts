@@ -1,7 +1,7 @@
 import { employersOn, jobsPagesOn, type OnBoard } from '../boards/on-page';
 import { companyAsked } from '../jobs/company-asked';
 import { isRequiredSite } from '../permissions/hosts';
-import { domainOf } from '../research/site';
+import { domainOf, named as isNamed } from '../research/site';
 import { Employer, type FeedBoard } from './employer-board';
 import { type Found, foundAs, heard, type LookedFor } from './find-employer';
 
@@ -114,6 +114,17 @@ const spellings = (company: string) => {
   return [words, words.filter((word) => word !== 'and')].map((way) => way.join(''));
 };
 
+/**
+ * Whether two names, each in one word, are much the same. One of a few letters is in many a word,
+ * so it's only the same alone, or with a short word such as "get" or "hq".
+ */
+const isLike = (one: string, other: string) =>
+  Math.min(one.length, other.length) > 3
+    ? one.includes(other) || other.includes(one)
+    : isNamed(one, other);
+
+/** What says where someone came from, or their language, in an address. */
+const SENT = /^(?:utm_|gh_src$|ref$|source$|lang$|locale$)/iu;
 /** What a site's own address has beside its domain: the way to its front page, or to its jobs. */
 const ITS_OWN = new RegExp(
   `^(?:${[
@@ -121,7 +132,14 @@ const ITS_OWN = new RegExp(
     ...['about', 'about[-_]?us', 'company', 'team', 'people', 'culture', 'life', 'careers?'],
     ...['jobs?', 'join', 'join[-_]?us', 'work[-_]?with[-_]?us', 'hiring', 'recruiting'],
     ...['vacanc(?:y|ies)', 'openings', '(?:open|current)[-_](?:roles|positions|jobs|openings)'],
-    ...['karriere', 'stellen(?:angebote)?', 'vacatures', 'carri[eè]res?', 'emplois?', 'empleos?'],
+    ...[
+      'karriere',
+      'stellen(?:angebote)?',
+      'vacatures',
+      'carri(?:e|%c3%a8)res?',
+      'emplois?',
+      'empleos?',
+    ],
   ].join('|')})$`,
   'iu',
 );
@@ -140,13 +158,14 @@ export async function employerPointedAt(
   send: typeof fetch = fetch,
 ): Promise<LookedFor | { is: 'unread' }> {
   const called = spellings(company);
-  const isCalled = (name: string) =>
-    called.some((way) => way.includes(spelled(name)) || spelled(name).includes(way));
+  const isCalled = (name: string) => called.some((way) => isLike(spelled(name), way));
   const isTheirs = ({ address, domain }: { address: string; domain: string }) => {
-    const { hostname, pathname } = new URL(address);
+    const { hostname, pathname, searchParams, hash } = new URL(address);
     const beside = `${hostname.slice(0, -domain.length)}/${pathname}`.split(/[./]/u);
     const isItsOwn = (word: string) => ITS_OWN.test(word) && !called.includes(spelled(word));
-    return isCalled(domain.split('.')[0] ?? '') || beside.every(isItsOwn);
+    // A page can be told by what's asked for, or by its script's own address after the "#".
+    const isPlain = !hash.includes('/') && [...searchParams.keys()].every((key) => SENT.test(key));
+    return isCalled(domain.split('.')[0] ?? '') || (isPlain && beside.every(isItsOwn));
   };
   const isAny = pointed.is === 'board' || isTheirs(pointed);
   const isTaken = (on: OnFeedBoard) => isAny || isCalled(on.company);

@@ -54,7 +54,7 @@ export function domainOf(host: string): { name: string; domain: string } | undef
 }
 
 /** Whether a domain's name is the company's, alone or with a short word added either way. */
-const named = (domainName: string, company: string) => {
+export const named = (domainName: string, company: string) => {
   const name = spelled(domainName);
   return (
     name === company || ADDED.some((word) => name === company + word || name === word + company)

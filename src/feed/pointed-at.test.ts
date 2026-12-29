@@ -195,6 +195,11 @@ describe('an employer by where someone points', () => {
     ['Kelp & Line', 'harbours.example/company/kelp-line'],
     ['Kelpline', 'kelpline.harbours.example/'],
     ['Kp', 'harbours.example/kp'],
+    ['Kelpline', 'harbours.example/jobs?company=kelpline'],
+    ['Kelpline', 'harbours.example/#/company/kelpline'],
+    // “Harbours” has it in the middle, which says nothing.
+    ['Rbo', 'harbours.example/company/rbo'],
+    ['Tid', 'harbours.example/company/tid'],
   ])('takes nobody else’s jobs for %s’s from %s, on a site of many', async (company, at) => {
     const { looked, asked } = onMany(company, at, link('https://harbours.example/careers'));
     expect(await looked).toEqual({ is: 'not-found' });
@@ -207,6 +212,8 @@ describe('an employer by where someone points', () => {
     ['Kelpline Ports', 'kelpline-ports'],
     ['Kelp & Line', 'kelpline'],
     ['Kelp & Line', 'kelpandline'],
+    ['Klp', 'klp'],
+    ['Klp', 'klp-hq'],
   ])('finds %s as “%s” on its page there, past the site’s own jobs', async (company, name) => {
     const at = 'harbours.example/company/4711';
     const pages = {
@@ -224,9 +231,12 @@ describe('an employer by where someone points', () => {
     ['its front page', 'https://klp.example/', 'klp.example'],
     ['its page of jobs', 'https://www.klp.example/en/careers.html', 'klp.example'],
     ['its host for them', 'https://careers.klp.example/open-positions', 'klp.example'],
+    ['its page of jobs in French', 'https://klp.example/fr/carri%C3%A8res', 'klp.example'],
+    ['one they were sent to', 'https://klp.example/jobs?utm_source=tide#open', 'klp.example'],
   ])('takes one called otherwise by %s', async (_, address, domain) => {
     const page = link('https://jobs.lever.co/tidewater');
-    const pages = address.startsWith(SITE) ? { '/ports/list': page } : { [address]: page };
+    const [at = ''] = address.split(/[?#]/u);
+    const pages = address.startsWith(SITE) ? { '/ports/list': page } : { [at]: page };
     const { send } = web(pages, { [`${LEVER}/tidewater`]: 5 });
     const theirs = { ...KELPLINE, board: 'lever', name: 'tidewater' };
     expect(await found(send, { is: 'site', address, domain })).toEqual([theirs, 5]);
