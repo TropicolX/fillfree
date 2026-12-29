@@ -418,6 +418,22 @@ describe('the logos of a folder’s employers', () => {
     expect([...readLogos(folder).keys()]).toEqual(['greenhouse:northwind']);
   });
 
+  it('are as due as they were where there’s nowhere to look until a feed says', async () => {
+    const fed = 'https://logos.example/fed';
+    const { ask, addresses } = asker({ [fed]: GREEN });
+    hiring([[northwind(), 0]]);
+    const job = { job: '1', title: 'Diver', places: [], countries: ['SE'], regions: [] };
+    const listed = { company: 'Northwind Freight', seenAt: NOW, job: { ...job, remote: true } };
+    writeFileSync(join(folder, 'himalayas.json'), JSON.stringify({ readAt: NOW, front: [] }));
+    writeEntries(join(folder, 'himalayas-jobs'), [['northwind/1', listed]]);
+    writeFiles(folder, NOW);
+    expect(await findLogos(folder, ask, NOW)).toContain('0 of the 1 due looked at');
+    expect([addresses(), readLogos(folder).size]).toEqual([[], 0]);
+    addLeads(folder, new Map([['himalayas:northwind', { logo: fed }]]));
+    await findLogos(folder, ask, NOW + DAY);
+    expect(readLogos(folder).get('himalayas:northwind')?.logo?.from).toBe(fed);
+  });
+
   it('are let go half a year after an employer’s last jobs', async () => {
     hiring([[northwind(), 1]]);
     await findLogos(folder, asker(WEB).ask, NOW);

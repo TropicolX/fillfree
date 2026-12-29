@@ -106,13 +106,18 @@ class Search {
   readonly #employer: BoardEmployer;
   readonly #ask: Ask;
   best: Logo | undefined;
+  /** Whether there was anywhere to look. */
+  hasLooked = false;
   /** Whether something wasn't answered, and whether something wasn't even asked. */
   unanswered = false;
   isCutShort = false;
 
   constructor(employer: BoardEmployer, ask: Ask) {
     this.#employer = employer;
-    this.#ask = ask;
+    this.#ask = (...asked) => {
+      this.hasLooked = true;
+      return ask(...asked);
+    };
   }
 
   /** Whether there's nothing left to find that's better. */
@@ -236,9 +241,9 @@ export async function findLogos(folder: string, ask: Ask, now = Date.now()): Pro
     writeEntries(at(folder), found);
   };
   const lookFor = async ({ key, employer }: Looked) => {
-    const { best, unanswered, isCutShort } = await look(employer, leads.get(key), ask);
-    // The run had no time for all of it, so it's as due as it was.
-    if (isCutShort && best === undefined) return;
+    const { best, hasLooked, unanswered, isCutShort } = await look(employer, leads.get(key), ask);
+    // There was no time for all of it, or no feed has said where to look yet: it's as due as it was.
+    if (best === undefined && (isCutShort || !hasLooked)) return;
     const before = found.get(key)?.logo;
     const logo = best ?? before;
     found.set(key, {
