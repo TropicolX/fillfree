@@ -78,10 +78,21 @@ export function titlesOf(employers: readonly EmployerJobs[]): Titles {
   };
 }
 
-/** Whether some words are like a job's title: one that's known, or with a word for who does it. */
+/** Letters that can say a job is for a man or a woman, or anyone: "(m/w/d)", "H/F", "k/m". */
+const LETTERS = /(?<![\p{L}\d/|])[dfhkmvwx](?:\s?[/|]\s?[dfhkmnvwx]){1,3}(?![\p{L}\d/|])/iu;
+/** Whether some words say that, which nothing but a job's title does. */
+function isForAnyone(words: string): boolean {
+  const letters = LETTERS.exec(words)?.[0].toLowerCase() ?? '';
+  return letters.includes('m') || (letters.includes('h') && letters.includes('f'));
+}
+
+/**
+ * Whether some words are like a job's title: one that's known, one with a word for who does it, or
+ * one that says it's for anyone.
+ */
 export function isLikeTitle({ titles, roles }: Titles, words: string): boolean {
   const main = mainOf(words);
-  return titles.has(main) || main.split(' ').some((word) => roles.has(word));
+  return titles.has(main) || main.split(' ').some((word) => roles.has(word)) || isForAnyone(words);
 }
 
 const Kept = z.object({ titles: z.array(z.string()), roles: z.array(z.string()) });

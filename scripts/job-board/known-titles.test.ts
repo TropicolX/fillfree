@@ -96,6 +96,23 @@ describe('what a job’s title is like', () => {
       expect(titlesOf(both((ship) => `${ship} ${word}`, [...SHIPS, ...MORE])).roles.size).toBe(0);
     }
   });
+
+  it('is one that says it’s for anyone, known or not', () => {
+    const none = titlesOf([]);
+    const marked = [
+      'Ahoi (m/w/d)',
+      'Ahoi (W | M | D), 80%',
+      'Ahoy H/F',
+      'Ahoy (F/H)',
+      'Ahoj [k/m/n]',
+      'Ahoy*M/V',
+    ];
+    expect(like(none, ...marked)).toEqual(marked);
+    const others = ['24/7 (d/w)', 'Quay w/ men', 'Room h/f2', 'a/m/w/d', 'Team m/w/d/s', 'H & F'];
+    expect(
+      like(none, ...others, 'Shifts (d/k)', 'Storm/w', 'Berth 4/m/w', 'Room 4m/w', 'H/D', 'F/D'),
+    ).toEqual([]);
+  });
 });
 
 describe('what a collection’s titles are kept as', () => {
