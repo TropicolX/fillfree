@@ -1,0 +1,126 @@
+import type { Listed } from '../../src/boards/listed';
+import { plainWords as wordsOf } from '../../src/engine/fit';
+import { plainWords } from '../../src/feed/plain-words';
+import type { PageOf } from './job-links';
+import { isLikeTitle, type Titles } from './known-titles';
+import { headingsOn, saidIn, saysSo, seenOf, type Heading } from './page-heading';
+import { placeAround, type Places } from './place-in-lines';
+import { countriesByTown, whereIn } from './where';
+
+/*
+ * The job on a page of an employer's own site that has no data for it (`job-page.ts`), by its words
+ * alone: its title is the heading that says what the page's address says, or a link to it.
+ */
+
+/** A job's page has at least so much to say of it, in characters. */
+const ENOUGH = 400;
+/** How many lines after a title are looked through for its place, and how many before it. */
+const AFTER = 14;
+const BEFORE = 3;
+
+/** What a page has after what it's about, and in between. */
+const ENDS = /<footer\b|<\/main\s*>/i;
+const BETWEEN = /<(nav|form|select|button)\b[\s\S]*?(?:<\/\1\s*>|$)/gi;
+/** What it has beside that: a few facts, such as the job's place, or the site's other jobs. */
+const BESIDE = /<aside\b[\s\S]*?(?:<\/aside\s*>|$)/gi;
+
+/** What a page has above and below what it's about, on every page of its site. */
+const AROUND = /<(nav|header|footer)\b[\s\S]*?(?:<\/\1\s*>|$)/gi;
+/**
+ * What a page with a job says to whoever wants it, in the languages of most: that they apply, or send
+ * their CV. One that only tells of a kind of work, or a team, seldom does.
+ */
+const ASKS = new RegExp(
+  [
+    '(?<!\\p{L})(?:appl(?:y|ying|icants?|ications?)|cvs?|r[eé]sum[eé]s?)(?!\\p{L})',
+    `(?<!\\p{L})(?:${[
+      'ansøg|ansök|aplica|aplik|başvur|bewerb|bewirb|candidat|curr[ií]cul|hakemu|jelentkez|kandidat',
+      'lebenslauf|önéletrajz|postul|prijav|sollicit|søk|životopis|отклик|резюме',
+    ].join('|')})`,
+    '応募|申请|申請|投递|이력서|지원',
+  ].join('|'),
+  'iu',
+);
+
+/** Where a line of a page starts or ends. */
+const LINE =
+  /<\/?(?:a|address|article|b|br|button|dd|div|dl|dt|figure|h[1-6]|header|hr|label|li|main|ol|p|section|span|strong|table|td|th|time|tr|ul)\b[^<>]*>/gi;
+const linesOf = (markup: string): string[] =>
+  markup
+    .split(LINE)
+    .map(plainWords)
+    .filter((line) => /\p{L}/u.test(line));
+
+/** What a page about a site's jobs is headed, and one about none: "Early careers". */
+const OF_JOBS =
+  /(?<!\p{L})(?:careers|jobs|vacancies|vacatures|(?:job|career|current|internship)s? (?:openings|opportunities)|open positions|stellenangebote|karriere|emplois)(?!\p{L})/iu;
+/** A sentence, about people with a job or to them: "Why pilots join us", "Meet our divers". */
+const IS_SAID =
+  /^(?:about|how|i(?:['’]m| am| have)|meet(?=\s\p{L})(?! and)|our|we|what|when|why|your?)(?!\p{L})/iu;
+
+/** What stands on a page for the words that nobody has put there yet, as a site's makers give it. */
+const IS_UNWRITTEN = /lorem ipsum|this is placeholder text/i;
+
+/** A line that says the job is taken, or no longer to be had: "This role is now closed." */
+const IS_CLOSED =
+  /^(?:(?:this|the) )?(?:(?:applications?|job|position|role|vacancy)(?: (?:are|has been|is|now))* )?(?:closed|expired|filled|besetzt|gesloten|vervuld|pourvue?)(?: now)?[.!]?$/i;
+const isClosed = (line: string): boolean => IS_CLOSED.test(line.replace(/ [·|].*/, '').trim());
+
+/** The heading on a page that's its job's title, by what its address says and the links to it. */
+function titleOn(
+  at: string,
+  headings: readonly Heading[],
+  said: readonly string[],
+  titles: Titles,
+): Heading | undefined {
+  // One word of a link is more often a team's, or a town's, than a title.
+  const each = [saidIn(at), ...said.map(wordsOf).filter(({ length }) => length > 1)];
+  const title =
+    headings.find(({ says }) => each.some((words) => saysSo(says, words))) ?? headings[0];
+  if (title === undefined || !isLikeTitle(titles, title.says) || IS_SAID.test(title.says)) {
+    return undefined;
+  }
+  // "Careers Adviser" is a job, as it ends with who does it.
+  const isOfJobs = OF_JOBS.test(title.says) && !titles.roles.has(wordsOf(title.says).at(-1) ?? '');
+  return isOfJobs ? undefined : title;
+}
+
+/**
+ * The countries of a place that names none, nor a part of the world: its towns', else the site's own,
+ * where a company whose page doesn't say most likely has its jobs.
+ */
+function countriesOf(place: string, { named, country }: Places): string[] {
+  const { countries, regions } = whereIn(place);
+  if (countries.length + regions.length > 0) return [];
+  const byTown = countriesByTown([place], named);
+  return byTown.length > 0 || country === undefined ? byTown : [country];
+}
+
+/** The job on a page, where there's one, with what the links to it said. */
+export function jobInWords(
+  { at, markup }: PageOf,
+  said: readonly string[],
+  places: Places,
+): Omit<Listed, 'job'> | undefined {
+  const page = seenOf(markup);
+  const heading = titleOn(at, headingsOn(page), said, places.titles);
+  if (heading === undefined || !ASKS.test(plainWords(page.replace(AROUND, ' ')))) return undefined;
+  const { says: title, start, end } = heading;
+  const rest = page.slice(end).replace(BETWEEN, ' ');
+  const about = rest.slice(0, ENDS.exec(rest)?.index);
+  const posting = about.replace(BESIDE, ' ');
+  const words = plainWords(posting);
+  if (words.length < ENOUGH || IS_UNWRITTEN.test(words)) return undefined;
+  const after = linesOf(about);
+  const inBrackets = [...title.matchAll(/\(([^()]*)\)/g)].map(([, inside = '']) => inside);
+  if ([...inBrackets, ...said, ...after].some(isClosed)) return undefined;
+  const before = linesOf(page.slice(0, start)).slice(-BEFORE);
+  const place = placeAround({ before, after: after.slice(0, AFTER), said }, places);
+  const countries = countriesOf(place, places);
+  return {
+    title,
+    place,
+    ...(countries.length > 0 && { countries }),
+    posting: [{ markup: posting }],
+  };
+}

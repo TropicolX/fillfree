@@ -1,0 +1,240 @@
+import { describe, expect, it } from 'vitest';
+import type { Titles } from './known-titles';
+import { jobInWords } from './page-in-words';
+import type { Places } from './place-in-lines';
+
+const TITLES: Titles = {
+  titles: new Set([
+    'night pilot',
+    'fleet planner',
+    // Some have these for a job on their board, to hear from anyone.
+    'early careers',
+    'open positions',
+    'career opportunities at kelpline',
+    'aktuelle stellenangebote',
+  ]),
+  roles: new Set(['pilot', 'pilots', 'adviser']),
+};
+/** Words enough for a job's page. */
+const MUCH = `<p>${'You sail our boats at night. '.repeat(14)}Send us your CV.</p>`;
+const PILOT = `<h1>Night Pilot</h1>${MUCH}`;
+
+interface From {
+  at?: string;
+  said?: readonly string[];
+  country?: Places['country'];
+}
+/** The towns there are. */
+const TOWNS = new Map([['Pellworth', { country: 'NO', size: 9000 }]]);
+const read = (markup: string, { at = 'night-pilot', said = [], country }: From = {}) =>
+  jobInWords({ at: `https://kelpline.example/jobs/${at}`, markup }, said, {
+    titles: TITLES,
+    country,
+    named: (name) => TOWNS.get(name),
+    isTown: (name) => TOWNS.has(name),
+  });
+const titled = (heading: string, from?: From) => read(`<h1>${heading}</h1>${MUCH}`, from)?.title;
+/** The words of the posting that's read from a page. */
+const wordsOf = (markup: string) =>
+  read(markup)
+    ?.posting?.map((piece) => piece.markup)
+    .join('');
+
+describe('the job on a page that has it only in words', () => {
+  it('has the heading for its title, what comes after it for its posting, and a place', () => {
+    expect(read(`<h2>Kelpline</h2>${PILOT.replace('</h1>', '</h1><p>Hamburg</p>')}`)).toEqual({
+      title: 'Night Pilot',
+      place: 'Hamburg',
+      posting: [{ markup: `</h1><p>Hamburg</p>${MUCH}` }],
+    });
+  });
+
+  it('is headed by what its address says, else a link to it, else a title that’s known', () => {
+    const page = `<h2>Fleet Planner</h2><h2>Harbour Pilot</h2><h2>Night Pilot</h2>${MUCH}`;
+    expect(read(page)?.title).toBe('Night Pilot');
+    expect(read(page, { at: '104233', said: ['Harbour Pilot (Ystad)'] })?.title).toBe(
+      'Harbour Pilot',
+    );
+    // One word of a link can be the team's.
+    expect(read(page, { at: '104233', said: ['Pilot'] })?.title).toBe('Fleet Planner');
+    expect(read(page.replace('<h2>Fleet', '<h2>Our Fleet'), { at: '104233' })).toBeUndefined();
+  });
+
+  it('has a title that’s like those that are known', () => {
+    expect(titled('Lamp Trimmer', { at: 'lamp-trimmer' })).toBeUndefined();
+    expect(titled('Harbour Pilot', { at: 'harbour-pilot' })).toBe('Harbour Pilot');
+  });
+
+  it.each([
+    ['early-careers', 'Early careers'],
+    ['open-positions', 'Open Positions'],
+    ['career-opportunities', 'Career opportunities at Kelpline'],
+    ['aktuelle-stellenangebote', 'Aktuelle Stellenangebote'],
+    ['pilots', 'Why pilots join us'],
+    ['pilots', 'Meet our pilots'],
+    ['pilots', 'I’m one of the pilots'],
+    ['pilots', 'About pilots'],
+  ])('isn’t on a page about jobs or people: %s, “%s”', (at, heading) => {
+    // The links to it say as much.
+    expect(titled(heading, { at, said: [heading] })).toBeUndefined();
+  });
+
+  it.each([
+    ['careers-adviser', 'Careers Adviser'],
+    ['meet-and-greet-pilot', 'Meet and Greet Pilot'],
+    ['meet-greet-pilot', 'Meet &amp; Greet Pilot'],
+    ['welder-pilot', 'Welder Pilot'],
+    ['jobsharing-pilot-ystad', 'Jobsharing Pilot, Ystad'],
+    ['pilot-in-deckjobs', 'Pilot in Deckjobs'],
+  ])('can have such a word in its title: %s', (at, heading) => {
+    expect(titled(heading, { at })).toBe(heading.replace('&amp;', '&'));
+  });
+
+  it.each([
+    'Apply now',
+    'Send your application to the crew',
+    'For applicants',
+    'We look forward to your résumé',
+    'Jetzt bewerben',
+    'Bewirb dich',
+    'Solliciteer direct',
+    'Postulez',
+    'Envía tu currículum',
+    'Ansök senast 2 maj',
+    'Søknadsfrist',
+    'Ansøg nu',
+    'Candidatar-se',
+    'Aplica ahora',
+    'Aplikuj teraz',
+    'Kandidatura',
+    'Wyślij CV',
+    'Hakemus',
+    'Jelentkezés',
+    'Başvuru',
+    'この求人に応募する',
+  ])('is one that asks for whoever wants the job: “%s”', (asks) => {
+    const page = `<h1>Night Pilot</h1><p>${'You sail our boats at night. '.repeat(14)}</p>`;
+    expect(read(page)).toBeUndefined();
+    expect(read(`${page}<p>${asks}</p>`)).toBeDefined();
+    // Its button can be above the title, or below all the rest.
+    expect(read(`<button>${asks}</button>${page}`)).toBeDefined();
+    expect(read(`<main>${page}</main><form>${asks}</form>`)).toBeDefined();
+    // Every page of a site can have as much around it.
+    expect(read(`<header>${asks}</header><nav>${asks}</nav>${page}`)).toBeUndefined();
+    expect(read(`${page}<footer>${asks}</footer>`)).toBeUndefined();
+  });
+
+  it.each(['As applicable', 'An applied art', 'The CVT gearbox', 'We reapply it', 'Wettbewerb'])(
+    'isn’t one that says something like it: “%s”',
+    (words) => {
+      const page = `<h1>Night Pilot</h1><p>${'You sail our boats at night. '.repeat(14)}</p>`;
+      expect(read(`${page}<p>${words}</p>`)).toBeUndefined();
+    },
+  );
+
+  it('isn’t where there’s little to say of it', () => {
+    const page = (length: number) => `<h1>Night Pilot</h1><p>CV ${'a'.repeat(length - 3)}</p>`;
+    expect(read(page(399))).toBeUndefined();
+    expect(read(page(400))).toBeDefined();
+    // What's beside it doesn't count.
+    expect(read(`${page(300)}<aside>${'a'.repeat(300)}</aside>`)).toBeUndefined();
+  });
+
+  it.each(['Lorem ipsum dolor sit amet.', 'This is placeholder text. Click to change it.'])(
+    'isn’t where nobody has written of it yet: “%s”',
+    (words) => {
+      expect(read(`${PILOT}<p>${words}</p>`)).toBeUndefined();
+    },
+  );
+
+  it('has a posting without what the page has around it', () => {
+    const around = [
+      '<nav>Boats</nav>',
+      '<form><label>Your name</label></form>',
+      '<select><option>Oslo</option></select>',
+      '<button>Apply</button>',
+      '<aside>Fleet Planner</aside>',
+    ];
+    const posting = wordsOf(`${PILOT}${around.join('')}<p>Ahoy</p>`);
+    expect(posting).toContain('Ahoy');
+    for (const words of ['Boats', 'Your name', 'Oslo', 'Apply', 'Fleet Planner']) {
+      expect(posting).not.toContain(words);
+    }
+    expect(wordsOf(`${PILOT}<nav>Ahoy`)).not.toContain('Ahoy');
+    expect(wordsOf(`${PILOT}<footer>Ahoy</footer>`)).not.toContain('Ahoy');
+    expect(wordsOf(`<main>${PILOT}</main><p>Ahoy</p>`)).not.toContain('Ahoy');
+  });
+
+  it('has its place in a few lines after its title, beside it, or right before it', () => {
+    const lines = (count: number) => '<li>Rope</li>'.repeat(count);
+    const at = (after: string, before = '') =>
+      read(`${before}<h1>Night Pilot</h1>${after}${MUCH}`)?.place;
+    expect(at(`${lines(13)}<li>Hamburg</li>`)).toBe('Hamburg');
+    expect(at(`${lines(14)}<li>Hamburg</li>`)).toBe('');
+    expect(at('<aside><b>Location</b><span>Hamburg</span></aside>')).toBe('Hamburg');
+    expect(at('', `<p>Hamburg</p>${lines(2)}`)).toBe('Hamburg');
+    expect(at('', `<p>Hamburg</p>${lines(3)}`)).toBe('');
+    expect(at('<nav><a>Hamburg</a></nav>')).toBe('');
+  });
+
+  it('has the place that a link to it says', () => {
+    expect(read(PILOT, { said: ['Night Pilot', 'Hamburg'] })?.place).toBe('Hamburg');
+  });
+
+  it.each([
+    ['', ['SE']],
+    ['Remote', ['SE']],
+    ['Location: quay 4', ['SE']],
+    ['Location: Pellworth', ['NO']],
+    // What names a country, or a part of the world, is read as any other place is.
+    ['Hamburg', undefined],
+    ['Remote, Europe', undefined],
+  ])('is in its place’s country, else the site’s own: %s', (line, countries) => {
+    expect(read(PILOT, { country: 'SE', said: [line] })?.countries).toEqual(countries);
+  });
+
+  it('has no country where neither its place nor the site says one', () => {
+    expect(read(PILOT)).not.toHaveProperty('countries');
+    expect(read(PILOT, { said: ['Remote'] })).toMatchObject({ place: 'Remote' });
+    expect(read(PILOT, { said: ['Remote'] })).not.toHaveProperty('countries');
+  });
+
+  it.each([
+    'Closed',
+    'Closed Now',
+    'This role is now closed.',
+    'The position has been filled!',
+    'Applications are closed',
+    'Vacature vervuld',
+    'Closed · 12 May',
+  ])('isn’t one that’s taken: “%s”', (line) => {
+    const words = line.replace('Vacature ', '');
+    expect(read(`${PILOT}<p>${words}</p>`)).toBeUndefined();
+    expect(read(PILOT, { said: ['Night Pilot', words] })).toBeUndefined();
+    expect(titled(`Night Pilot (${words})`)).toBeUndefined();
+  });
+
+  it.each(['Closed on Sundays', 'The harbour is closed', 'Filled with boats'])(
+    'can say something else of that: “%s”',
+    (line) => {
+      expect(read(`${PILOT}<p>${line}</p>`)).toBeDefined();
+    },
+  );
+
+  it('is read in no more time on a broken page', () => {
+    const began = performance.now();
+    for (const broken of [
+      '<nav>',
+      '<header>',
+      '<aside',
+      '<form ',
+      '<p',
+      '</main',
+      '<footer',
+      '<',
+    ]) {
+      read(PILOT + broken.repeat(300_000 / broken.length));
+    }
+    expect(performance.now() - began).toBeLessThan(3000);
+  });
+});
