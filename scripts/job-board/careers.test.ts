@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { partNamed } from '../../src/job-board/places';
 import { OUT_OF_TIME, type Answer } from './ask';
 import { onCareers, readCareers } from './careers';
+import { careersAt, isIn } from './careers-shares';
 import type { Site } from './careers-site';
 import { readEntries, writeEntries } from './kept-files';
 
@@ -483,6 +484,25 @@ describe('a run over careers sites', () => {
     expect(jobsOn(kept[site])).toBe(1);
   });
 
+  it('reads one share of them where it’s given one, and leaves the rest as they are', async () => {
+    const hosts = Array.from({ length: 12 }, (_, i) => `careers.harbour-${String(i)}.example`);
+    know(hosts);
+    writeEntries(careersAt(folder), [[hosts[0] ?? '', { jobs: {} }]]);
+    const asked = new Set<string>();
+    const share = { at: 2, of: 3 };
+    const ask = (address: string): Promise<Answer> => {
+      asked.add(new URL(address).host);
+      return Promise.resolve({ kind: 'gone' });
+    };
+    const said = await readCareers(folder, ask, NOW, share);
+    const theirs = hosts.filter((host) => isIn(share, host));
+    expect(theirs.length).toBeGreaterThan(1);
+    expect([...asked]).toEqual(theirs);
+    expect([...readEntries(careersAt(folder, share)).keys()].toSorted()).toEqual(theirs.toSorted());
+    expect([...readKept().keys()]).toEqual(hosts.slice(0, 1));
+    expect(said).toContain(` careers sites of ${String(theirs.length)},`);
+  });
+
   it('goes on where something goes wrong with a site, and says what', async () => {
     know(['a.example', 'b.example']);
     const said = await readCareers(folder, (address) => {
@@ -578,6 +598,13 @@ describe('the jobs on careers sites', () => {
     const web = { ...hiring(BUSY, remoteIn('latam')), ...hiring(QUIET, remoteIn('eu')) };
     await read(web, [BUSY, QUIET]);
     expect(after(0)).toHaveLength(2);
+  });
+
+  it('are none on a site that’s left out since it was read', async () => {
+    await read(hiring(BUSY), [BUSY]);
+    expect(after(0)).toHaveLength(1);
+    writeEntries(careersAt(folder), [['northwind.breezy.hr', readKept().get(BUSY)]]);
+    expect(after(0)).toEqual([]);
   });
 
   it('are left out where the extension couldn’t keep one by its site’s name', async () => {

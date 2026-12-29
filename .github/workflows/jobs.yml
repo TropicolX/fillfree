@@ -100,8 +100,9 @@ jobs:
 
   # Employers' boards, their own careers sites, and those on job systems, beside each other as they're
   # other hosts. Each has a machine to itself, as the three are more than one has memory for, and a
-  # machine that's lost takes all that was read on it. Where one fails, the others go on, and the jobs
-  # it had are still in the files for a few days.
+  # machine that's lost takes all that was read on it. Employers' own sites are tens of thousands of
+  # hosts, more than one machine reads in two hours, so four share them (`careers-shares.ts`). Where
+  # one fails, the others go on, and the jobs it had are still in the files for a few days.
   read:
     name: Read ${{ matrix.what }}
     needs: start
@@ -113,8 +114,21 @@ jobs:
             what: the boards
             writes: employers.json held himalayas.json himalayas-jobs leads.json new-grad.json
           - script: careers
-            what: employers’ own sites
-            writes: careers
+            share: 1-of-4
+            what: employers’ own sites, 1 of 4
+            writes: careers-1-of-4
+          - script: careers
+            share: 2-of-4
+            what: employers’ own sites, 2 of 4
+            writes: careers-2-of-4
+          - script: careers
+            share: 3-of-4
+            what: employers’ own sites, 3 of 4
+            writes: careers-3-of-4
+          - script: careers
+            share: 4-of-4
+            what: employers’ own sites, 4 of 4
+            writes: careers-4-of-4
           - script: systems
             what: the sites on job systems
             writes: systems
@@ -133,7 +147,7 @@ jobs:
         with:
           name: start
           path: jobs
-      - run: pnpm jobs:${{ matrix.script }} jobs
+      - run: pnpm jobs:${{ matrix.script }} jobs ${{ matrix.share }}
         # Short of the job's own limit, which would leave no time to keep what was read.
         timeout-minutes: 300
       # What it had read by then, where it failed: each file is written whole or not at all. Never where
@@ -149,7 +163,7 @@ jobs:
       - if: ${{ !cancelled() && steps.apart.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: read-${{ matrix.script }}
+          name: read-${{ matrix.script }}${{ matrix.share && '-' }}${{ matrix.share }}
           path: read
           retention-days: 1
 
@@ -175,6 +189,7 @@ jobs:
           pattern: read-*
           merge-multiple: true
           path: jobs
+      - run: pnpm jobs:careers-together jobs
       # Not where too many of the jobs are gone, unless whoever runs this says that's right.
       - run: pnpm jobs:files jobs ${{ inputs.fewer && '--fewer' || '' }}
       # Before anything's put up: read as the extension will.
