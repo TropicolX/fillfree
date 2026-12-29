@@ -2,6 +2,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { writeTitles } from './known-titles';
+import { writeHeadings } from './page-heading';
 import { careersAmong, findSites, readSites } from './sites';
 import { PARTS, type Seen } from './web-data';
 import { jobsPage, webOf } from './web-data.fixture';
@@ -179,9 +181,13 @@ describe('finding them', () => {
     await add();
     expect(said).toEqual([
       'CC-MAIN-2027-05: 1 careers sites, 2 in all',
+      'CC-MAIN-2027-05, by a heading: 0 careers sites, 2 in all',
       'CC-MAIN-2027-09: 2 careers sites, 3 in all',
+      'CC-MAIN-2027-09, by a heading: 0 careers sites, 3 in all',
       'CC-MAIN-2027-05: 1 careers sites, 3 in all',
+      'CC-MAIN-2027-05, by a heading: 0 careers sites, 3 in all',
       'CC-MAIN-2027-09: 3 careers sites, 4 in all',
+      'CC-MAIN-2027-09, by a heading: 0 careers sites, 4 in all',
     ]);
     expect(asked).toEqual([]);
     // How its pages are written now comes first, and how they were still tells one of its jobs.
@@ -190,6 +196,46 @@ describe('finding them', () => {
       'kelpline.example': ['jobs/*'],
       'tidewater.example': ['jobs/*'],
       'brightwater.example': [],
+    });
+  });
+
+  it('adds those with a page there whose heading is like a title on the board', async () => {
+    const crawl = 'CC-MAIN-2027-09';
+    writeFileSync(join(folder, 'sites.json'), JSON.stringify({ read: PARTS, sites: {} }));
+    mkdirSync(join(folder, 'crawled'));
+    writeFileSync(join(folder, 'crawled', `${crawl}.json`), '{"northwind.example":["crew/*"]}');
+    const headed = (
+      host: string,
+      heading: string,
+      address = `https://${host}/jobs/1`,
+    ): [string, [string, string]] => [host, [address, heading]];
+    writeHeadings(
+      join(folder, 'crawled'),
+      crawl,
+      Object.fromEntries([
+        headed('kelpline.example', 'Night Pilot'),
+        headed('www.kelpline.example', 'Night Pilot'),
+        // Its lists for search engines have jobs, written as they were.
+        headed('www.northwind.example', 'Night Pilot'),
+        headed('tidewater.example', 'Our boats'),
+        headed(
+          'jobs.lever.co',
+          'Night Pilot',
+          'https://jobs.lever.co/kelpline/1f2e3d4c-0000-4000-8000-000000000000',
+        ),
+      ]),
+    );
+    const said: string[] = [];
+    const add = () => findSites(folder, (line) => said.push(line), webOf({}).send);
+    // There's nothing to tell a title by yet.
+    await add();
+    expect(said.at(-1)).toBe(`${crawl}, by a heading: 0 careers sites, 1 in all`);
+    writeTitles(folder, { titles: new Set(['night pilot']), roles: new Set() });
+    await add();
+    expect(said.at(-1)).toBe(`${crawl}, by a heading: 2 careers sites, 2 in all`);
+    expect(readSites(folder).sites).toEqual({
+      'northwind.example': ['crew/*'],
+      'www.kelpline.example': [],
     });
   });
 
