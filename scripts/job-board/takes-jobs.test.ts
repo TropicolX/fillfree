@@ -11,6 +11,7 @@ describe('a site that takes other companies’ jobs', () => {
     'Post a job',
     'Post a Job for free',
     'Post your free vacancy',
+    'Post a job (free)',
     'List Your Job',
     'Advertise a position',
     'Post jobs',
@@ -30,6 +31,9 @@ describe('a site that takes other companies’ jobs', () => {
     expect(takesJobs(page('About us', says))).toBe(true);
     expect(isForOthers(page(says))).toBe(true);
     expect(takesJobs(`<button type="button"><span> ${says} </span></button>`)).toBe(true);
+    for (const beside of [`+ ${says}`, `${says} →`, `🚨 ${says}!`, `${says} (1)`]) {
+      expect(takesJobs(page(beside)), beside).toBe(true);
+    }
     // In a sentence, or where nobody sees it, it's something else.
     expect(takesJobs(`<p>${says}</p>`)).toBe(false);
     expect(takesJobs(page(`How to ${says}`, `${says} well`))).toBe(false);
@@ -42,6 +46,10 @@ describe('a site that takes other companies’ jobs', () => {
     ['I’m an employer', 'I’m a jobseeker'],
     ['Für Arbeitgeber', 'Für Bewerber'],
     ['Arbeitgeber', 'Für Kandidaten'],
+    ['Arbeitgeber:innen', 'Bewerber:innen'],
+    ['ArbeitgeberInnen', 'BewerberInnen'],
+    ['Arbeitgeber', 'Kandidat*innen'],
+    ['Arbeitgeber', 'KandidatInnen'],
     ['Werkgevers', 'Werkzoekenden'],
     ['Voor werkgevers', 'Voor kandidaten'],
     ['Recruteurs', 'Candidats'],
@@ -53,9 +61,21 @@ describe('a site that takes other companies’ jobs', () => {
     expect(takesJobs(page(seekers))).toBe(false);
   });
 
+  it('is told by a link with a picture in it, and whatever its tag says', () => {
+    const picture = (size: number) => `<svg><path d="${'M1 1'.repeat(size / 4)}"/></svg>`;
+    const link = (tag: string, inside = '') => `<${tag}>${inside}Post a job</a>`;
+    expect(takesJobs(link('a', picture(3600)))).toBe(true);
+    expect(takesJobs(link('a class="[&>svg]:h-4"'))).toBe(true);
+    expect(takesJobs(link("a data-go='() => post()'"))).toBe(true);
+    // One that's never closed is no part of the next, nor is what only starts as one does.
+    expect(takesJobs(`<a href="/"><b>Kelpline</b>${link('a')}`)).toBe(true);
+    expect(takesJobs(link('a-menu'))).toBe(false);
+    expect(takesJobs(`<a><a-menu>${link('i')}`)).toBe(true);
+  });
+
   it('is told in no more time on a broken page', () => {
     const began = performance.now();
-    for (const broken of ['<a>', '<a ', '<button>', '<a></button>']) {
+    for (const broken of ['<a>', '<a ', '<a "', '<button>', '<a></button>', '<a>a']) {
       takesJobs(broken.repeat(600_000 / broken.length));
     }
     expect(performance.now() - began).toBeLessThan(3000);

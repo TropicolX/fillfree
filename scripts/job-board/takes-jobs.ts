@@ -6,8 +6,11 @@ import { seenOf } from './page-heading';
  * agency has "Post a job", or a way in for employers beside one for who's looking for work.
  */
 
-/** What there is to press on a page, with what's in it. */
-const PRESSED = /<(a|button)\b[^<>]*>([\s\S]{0,400}?)<\/\1\s*>/gi;
+/** What there is to press on a page, with what's in it: a picture too, as often as not. */
+const PRESSED =
+  /<(a|button)(?![\w-])(?:[^<>"']|"[^"<]*"|'[^'<]*')*>((?:(?!<(?:a|button)(?![\w-]))[\s\S]){0,4000}?)<\/\1\s*>/gi;
+/** What's beside its words, or between them: an arrow, "Post a job (free)", "Bewerber:innen". */
+const NO_WORDS = /[^\p{L}'’]+/gu;
 
 const only = (...words: readonly string[]) => new RegExp(`^(?:${words.join('|')})$`, 'iu');
 /** What asks for a company's job. */
@@ -27,14 +30,14 @@ const POSTS = only(
  */
 const EMPLOYERS = only(
   "(?:for |i['’]m an )?employers?",
-  '(?:für )?arbeitgeber',
+  '(?:für )?arbeitgeber(?: ?innen)?',
   '(?:voor )?werkgevers?',
   '(?:pour les )?(?:employeurs|recruteurs)',
   '(?:dla )?pracodawc(?:y|ów)',
 );
 const SEEKERS = only(
   "(?:for |i['’]m a )?(?:candidates?|job ?seekers?)",
-  '(?:für )?(?:bewerber(?:innen)?|jobsuchende|kandidat(?:en|innen))',
+  '(?:für )?(?:bewerber(?: ?innen)?|jobsuchende|kandidat(?:en| ?innen))',
   '(?:voor )?(?:kandidaten|werkzoekenden)',
   '(?:pour les )?candidats',
   '(?:dla )?kandydat(?:a|ów)',
@@ -43,7 +46,7 @@ const SEEKERS = only(
 /** Whether a front page asks other companies for their jobs. */
 export function takesJobs(page: string): boolean {
   const pressed = [...seenOf(page).matchAll(PRESSED)].map(([, , inside = '']) =>
-    plainWords(inside),
+    plainWords(inside).replace(NO_WORDS, ' ').trim(),
   );
   const has = (what: RegExp) => pressed.some((words) => what.test(words));
   return has(POSTS) || (has(EMPLOYERS) && has(SEEKERS));
