@@ -137,13 +137,17 @@ function EndedStage({
 function Companies({ cards }: { cards: readonly Card[] }) {
   return (
     <span className={styles['companies']} aria-hidden="true">
-      {cards.map(({ id, company, title }) => (
+      {cards.map(({ id, company, title, employers }) => (
         <span
           key={id}
           data-glide={id}
           className={`${styles['tile'] ?? ''} ${landed['lands'] ?? ''}`}
         >
-          <CompanyMark of={{ company: company ?? title }} size="card" />
+          {/* A logo is looked for by its company's name, so by none where that isn't known. */}
+          <CompanyMark
+            of={company === undefined ? { company: title } : { company, employers }}
+            size="card"
+          />
         </span>
       ))}
     </span>

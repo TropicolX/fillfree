@@ -1,4 +1,6 @@
+import { postingAt } from '../../boards/posting';
 import type { KeptInterview } from '../../calendars/kept-interviews';
+import { employerKey, type LogoOf, logoOfJob } from '../../job-board/logo-packs';
 import type { Job } from '../../jobs/job';
 import {
   applicationName,
@@ -50,6 +52,8 @@ export interface Card {
   title: string;
   /** The company it's for, where that's known. */
   company?: string;
+  /** Its employer's names where the job is listed, to find its logo by (`LogoOf`). */
+  employers?: LogoOf['employers'];
   /**
    * The day it was sent, or the day they gave for it (a move to a stage that says it went gives
    * one), where there's one; else the day it came in.
@@ -99,13 +103,21 @@ export function cameAt(
   return createdAt;
 }
 
+/** The employer whose job is at an address: by its name on its board, or by its own site. */
+function employerAt(address: string): string[] {
+  const posting = postingAt(address);
+  if (posting === undefined) return [employerKey('careers', new URL(address).hostname)];
+  const { board, company } = posting;
+  return company === undefined ? [] : [employerKey(board, company)];
+}
+
 /**
  * An application as its card shows it, by the job it's for where the feed has the job, with the
  * interviews on it where they're given.
  */
 export function cardOf(
   record: ApplicationRecord,
-  job?: Pick<Job, 'title' | 'company'>,
+  job?: Pick<Job, 'title' | 'company'> & Partial<Pick<Job, 'listed'>>,
   interviews?: readonly When[],
 ): Card {
   const company = (job?.company ?? record.company ?? '').trim();
@@ -115,6 +127,10 @@ export function cardOf(
     ...(record.jobId === undefined ? {} : { jobId: record.jobId }),
     title: job === undefined ? applicationName(record) : job.title,
     ...(company === '' ? {} : { company }),
+    employers: [
+      ...(logoOfJob({ company, listed: job?.listed ?? [] }).employers ?? []),
+      ...(record.address === undefined ? [] : employerAt(record.address)),
+    ],
     day:
       record.sentAt === undefined
         ? { sent: false, at: record.createdAt }
