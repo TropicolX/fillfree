@@ -31,11 +31,18 @@ export interface ListAsLeft {
 
 /**
  * Tells whether a list is still for the same: the profile, what they want next, the places they look
- * in, and the version of fillfree. Hashed, as nothing of a profile deleted since should stay here.
+ * in, the countries they can work in, as its rows say where they'd need a visa, and the version of
+ * fillfree. Hashed, as nothing of a profile deleted since should stay here.
  */
-function stampOf(fit: FitInUse | undefined, places: readonly string[], version: string) {
+function stampOf(
+  fit: FitInUse | undefined,
+  { places, theirs }: Pick<Opening['known'], 'places' | 'theirs'>,
+  version: string,
+) {
   const { profile, wants } = fit?.against ?? {};
-  return sha256(JSON.stringify([FORM, version, profile, wants, places.toSorted()]));
+  return sha256(
+    JSON.stringify([FORM, version, profile, wants, places.toSorted(), theirs.toSorted()]),
+  );
 }
 
 /** What's kept, as jobs the page can ask. */
@@ -82,20 +89,28 @@ class JobsAsLeft implements AskedJobs {
 export function listAsLeft({
   db,
   places,
+  theirs,
   version,
 }: {
   db: Pick<AppDb, 'board'>;
   /** The places whose jobs they see now. */
   places: () => Promise<readonly string[]>;
+  /** The countries they can work in now, or nothing where that can't be read. */
+  theirs: () => Promise<readonly string[] | undefined>;
   /** The version of fillfree, as another may have it otherwise. */
   version: string;
 }): ListAsLeft {
   return {
     async read(fit, now) {
       try {
-        const [kept, seen] = await Promise.all([db.board.get(LIST_AS_LEFT), places()]);
+        const [kept, seen, them] = await Promise.all([
+          db.board.get(LIST_AS_LEFT),
+          places(),
+          theirs(),
+        ]);
         if (kept?.name !== LIST_AS_LEFT) return undefined;
-        const isTheSame = kept.of === (await stampOf(fit, seen, version));
+        const isTheSame =
+          kept.of === (await stampOf(fit, { places: seen, theirs: them ?? [] }, version));
         return isTheSame ? new JobsAsLeft(kept, now) : undefined;
       } catch (error) {
         logger.warn('Jobs: the list as it was left couldn’t be read', error);
@@ -109,7 +124,7 @@ export function listAsLeft({
       const rows = page.rows?.map((row) => ({ ...row, isNew: false })) ?? [];
       try {
         await db.board.put({
-          ...{ name: LIST_AS_LEFT, of: await stampOf(fit, places, version), all, order },
+          ...{ name: LIST_AS_LEFT, of: await stampOf(fit, known, version), all, order },
           page: {
             ...{ at: page.at, rows, found, fresh: 0, elsewhere },
             ...(best !== undefined && { best, ...(why && { why }) }),

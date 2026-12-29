@@ -60,8 +60,15 @@ const OPENING: Opening = {
 const ASKED = { search: {}, order: 'fit', page: 1, size: 25, sent: new Set<string>() } as const;
 const NEVER = new Promise<AskedJobs>(() => undefined);
 
-const leftIn = (places: readonly string[] = ['NO', 'SE'], version = '1.2.0') =>
-  listAsLeft({ db, places: () => Promise.resolve(places), version });
+const leftIn = (
+  places: readonly string[] = ['NO', 'SE'],
+  version = '1.2.0',
+  theirs: readonly string[] | undefined = ['SE'],
+) =>
+  listAsLeft({
+    ...{ db, places: () => Promise.resolve(places), theirs: () => Promise.resolve(theirs) },
+    version,
+  });
 
 describe('the list as it was left', () => {
   it('is there the next time, with nothing in it new', async () => {
@@ -99,8 +106,24 @@ describe('the list as it was left', () => {
       leftIn().read(undefined, NEVER),
       leftIn(['SE']).read(FIT, NEVER),
       leftIn(undefined, '1.3.0').read(FIT, NEVER),
+      // Its rows would say they need a visa where they don't.
+      leftIn(undefined, undefined, ['SE', 'NO']).read(FIT, NEVER),
     ];
     expect(await Promise.all(others)).toEqual(others.map(() => undefined));
+  });
+
+  it('is for the countries they can work in, in any order, or none where that can’t be read', async () => {
+    const known = { ...OPENING.known, theirs: ['SE', 'NO'] };
+    await leftIn().keep(FIT, { ...OPENING, known });
+    expect(await leftIn(undefined, undefined, ['NO', 'SE']).read(FIT, NEVER)).toBeDefined();
+    const unread = listAsLeft({
+      ...{ db, version: '1.2.0' },
+      places: () => Promise.resolve(['NO', 'SE']),
+      theirs: () => Promise.resolve(undefined),
+    });
+    expect(await unread.read(FIT, NEVER)).toBeUndefined();
+    await leftIn().keep(FIT, { ...OPENING, known: { ...known, theirs: [] } });
+    expect(await unread.read(FIT, NEVER)).toBeDefined();
   });
 
   it('is there with no profile, the newest first', async () => {
@@ -165,7 +188,7 @@ describe('the list as it was left', () => {
     const logged: [LogLevel, string][] = [];
     onTestFinished(setLogSink((level, message) => logged.push([level, message])));
     const unread = listAsLeft({
-      ...{ db, version: '1.2.0' },
+      ...{ db, version: '1.2.0', theirs: () => Promise.resolve([]) },
       places: () => Promise.reject(new Error('No settings')),
     });
     expect(await unread.read(FIT, NEVER)).toBeUndefined();

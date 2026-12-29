@@ -75,7 +75,10 @@ interface Opened extends Partial<FeedServices> {
 }
 
 const kept = (): ListAsLeft =>
-  listAsLeft({ db, places: () => Promise.resolve([]), version: '1.2.0' });
+  listAsLeft({
+    ...{ db, places: () => Promise.resolve([]), theirs: () => Promise.resolve([]) },
+    version: '1.2.0',
+  });
 
 function open({
   jobs = [PILOT, DIVER],

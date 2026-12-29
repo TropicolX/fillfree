@@ -8,8 +8,9 @@ import { UsageLog } from '../../ai/usage-log';
 import { NoRouteError } from '../../ai/run-task';
 import { runOnYourAi } from '../../ai/your-ai';
 import { browser } from 'wxt/browser';
+import { profileInUse } from '../../app/answers';
 import { listAsLeft } from '../../app/feed/as-left';
-import { placesSeen } from '../../app/feed/board-for';
+import { placesSeen, theirCountries } from '../../app/feed/board-for';
 import { fitKeeper } from '../../app/feed/fit-scores';
 import { withJobsInWorker } from '../../app/feed/jobs-worker';
 import { listAhead } from '../../app/feed/list-ahead';
@@ -66,6 +67,7 @@ async function start() {
         read,
         asLeft: listAsLeft({
           ...{ db, places: () => placesSeen(settings) },
+          theirs: () => theirCountries(() => profileInUse({ settings, profiles }), settings),
           version: browser.runtime.getManifest().version,
         }),
         seenAt: () => settings.get('feedSeenAt'),
