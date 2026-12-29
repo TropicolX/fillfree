@@ -8,12 +8,18 @@ const TOWNS: Record<string, string> = {
   Pay: 'PH',
   Peachquay: 'US',
   Saltmarsh: 'US',
+  Ogden: 'US',
 };
 const named: Places['named'] = (name) => {
   const country = TOWNS[name];
   return country === undefined ? undefined : { country, size: 1000 };
 };
-const SWEDISH: Places = { country: 'SE', named };
+const titles: Places['titles'] = {
+  // Some name a job by its town alone.
+  titles: new Set(['night diver', 'oslo', 'remote']),
+  roles: new Set(['diver']),
+};
+const SWEDISH: Places = { country: 'SE', named, titles };
 const place = (around: Partial<Around>, places = SWEDISH) =>
   placeAround({ before: [], after: [], said: [], ...around }, places);
 const inLine = (line: string, places?: Places) => place({ after: [line] }, places);
@@ -23,6 +29,9 @@ describe('the place that lines around a title say', () => {
     ['Location: Kelpwick', 'Kelpwick'],
     ['Where: Kelpwick', 'Kelpwick'],
     ['Location: US', 'US'],
+    ['Location: Pellworth · Remote', 'Pellworth · Remote'],
+    ['Location: Pellworth / Remote possible', 'Pellworth / Remote possible'],
+    ['Location: Remote', 'Remote'],
     ['Job location : Pellworth harbour, quay 4', 'Pellworth harbour, quay 4'],
     ['Standort: Hamburg', 'Hamburg'],
     ['Einsatzorte: Hamburg, Bremen', 'Hamburg, Bremen'],
@@ -37,6 +46,10 @@ describe('the place that lines around a title say', () => {
     expect(place({ said: ['Oslo'], after: ['Pay', 'Good', 'LOCATION', 'Pellworth'] })).toBe(
       'Pellworth',
     );
+    expect(place({ after: ['Oslo'], before: ['Location: Pellworth'] })).toBe('Pellworth');
+    expect(place({ after: ['Oslo'], said: ['Location', 'Pellworth'] })).toBe('Pellworth');
+    expect(place({ after: ['Location'], said: ['Pellworth'] })).toBe('');
+    expect(place({ after: ['Where: Pellworth'], said: ['Where: Pellmoor'] })).toBe('Pellworth');
     // A label with nothing after it, or with more than a place, is none.
     expect(place({ said: ['Oslo'], after: ['Location'] })).toBe('Oslo');
     expect(place({ said: ['Oslo'], after: ['Where:', 'word '.repeat(17)] })).toBe('Oslo');
@@ -52,9 +65,23 @@ describe('the place that lines around a title say', () => {
     ['Saltmarsh, OR', 'Saltmarsh, OR'],
     ['Ogden, Utah or Boise, Idaho', 'Ogden, Utah or Boise, Idaho'],
     ['Hamburg und Pellworth', 'Hamburg und Pellworth'],
+    ['Hamburg or remote', 'Hamburg or remote'],
+    ['Hamburg oder hybrid', 'Hamburg oder hybrid'],
+    ['Oslo and (Pellworth)', 'Oslo and (Pellworth)'],
     ['Hamburg, Old Harbour Quarter', 'Hamburg, Old Harbour Quarter'],
     [`Oslo${', Hamburg'.repeat(8)}`, `Oslo${', Hamburg'.repeat(8)}`],
     ['Utah', 'Utah'],
+    ['St. Louis, MO', 'St. Louis, MO'],
+    ['SF Bay Area', 'SF Bay Area'],
+    ['Aix-en-Provence, France', 'Aix-en-Provence, France'],
+    ['Isle of Man', 'Isle of Man'],
+    ['Trinidad & Tobago', 'Trinidad & Tobago'],
+    ['Pellworth, Oslo', 'Pellworth, Oslo'],
+    ['Bosnia & Herzegovina', 'Bosnia & Herzegovina'],
+    ['Norway & Pellworth', 'Norway & Pellworth'],
+    ['Norway. Pellworth', 'Norway. Pellworth'],
+    ['Kelpwick, Oslo', 'Kelpwick, Oslo'],
+    ['Hybrid, Oslo', 'Hybrid, Oslo'],
     ['Remote', 'Remote'],
     ['Fully remote', 'Fully remote'],
     ['Remote (Norway)', 'Remote (Norway)'],
@@ -69,6 +96,14 @@ describe('the place that lines around a title say', () => {
     ['Hamburg |', 'Hamburg'],
     ['Full-time • Remote • Norway', 'Remote / Norway'],
     ['Remote / Full-time', 'Remote'],
+    ['Remote · US', 'Remote / US'],
+    ['US / Canada', 'US / Canada'],
+    ['Night Diver, Oslo', 'Oslo'],
+    ['Diver – Oslo, Norway', 'Oslo, Norway'],
+    ['Diver (Oslo)', 'Oslo'],
+    ['Oslo - Relief Diver', 'Oslo'],
+    ['Hybrid (Oslo', 'Hybrid Oslo'],
+    ['Remote, Oslo', 'Remote, Oslo'],
     ['Location: Engineering · Oslo', 'Oslo'],
   ])('is without what else a line says: %s', (line, said) => {
     expect(inLine(line)).toBe(said);
@@ -79,7 +114,10 @@ describe('the place that lines around a title say', () => {
     'Hybrid',
     'NO',
     'US',
+    'US | UK',
     'Our crews (OR)',
+    'Reading and writing charts',
+    'Pellhaven Norway',
     'Alex Rivera, MA',
     'OR',
     'IN, a team',
@@ -94,9 +132,9 @@ describe('the place that lines around a title say', () => {
 
   it('is a town few know only in the site’s own country', () => {
     expect(inLine('Kelpwick')).toBe('Kelpwick');
-    expect(inLine('Kelpwick', { country: 'NO', named })).toBe('');
-    expect(inLine('Kelpwick', { named })).toBe('');
-    expect(inLine('Our crew', { named })).toBe('');
+    expect(inLine('Kelpwick', { country: 'NO', named, titles })).toBe('');
+    expect(inLine('Kelpwick', { named, titles })).toBe('');
+    expect(inLine('Our crew', { named, titles })).toBe('');
   });
 
   it('is what the links to the page say, before what’s after its title and then before it', () => {
