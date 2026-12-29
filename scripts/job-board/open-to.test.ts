@@ -131,6 +131,7 @@ describe('a country’s name in such a list', () => {
     ['China, Kelpwick', undefined],
     ['Antarctica', undefined],
     ['Virgin Islands', undefined],
+    ['constructor', undefined],
   ])('is known: %s', (name, code) => {
     expect(countryNamed(name)).toBe(code);
   });

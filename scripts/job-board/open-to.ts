@@ -98,7 +98,7 @@ const oneWay = (name: string) =>
 /** A country's code from its name in such a list: "Bolivia (Plurinational State of)" is Bolivia. */
 export function countryNamed(name: string): string | undefined {
   const whole = oneWay(name);
-  const known = (one: string) => OTHERS[one] ?? countryCodeOf(one);
+  const known = (one: string) => (Object.hasOwn(OTHERS, one) ? OTHERS[one] : countryCodeOf(one));
   // Anything else after a comma can be the country itself: "China, Hong Kong", "Lebanon, US".
   const [, short = ''] = SHORT.exec(whole) ?? [];
   return countryCodeOf(name) ?? known(whole) ?? known(short);

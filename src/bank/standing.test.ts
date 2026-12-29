@@ -139,6 +139,7 @@ describe("a country's code from its name", () => {
     expect(countryCodeOf("Côte d'Ivoire")).toBe('CI');
     expect(countryCodeOf('Cote d’Ivoire')).toBe('CI');
     expect(countryCodeOf('Czech Republic')).toBe('CZ');
+    expect(countryCodeOf('constructor')).toBeUndefined();
   });
 
   it('reads each short form the resume reader takes for a country', () => {
