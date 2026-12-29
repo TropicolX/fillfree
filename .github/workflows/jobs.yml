@@ -78,20 +78,23 @@ jobs:
           last=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=jobs&per_page=100" \
             --jq "$LEFT"' | .workflow_run.id // empty')
           if [ -n "$last" ]; then gh run download "$last" --name jobs --dir jobs; fi
-      # What `crawled.yml` has found so far in the newest crawls.
-      - name: Take up what was found in newer crawls
+      # What `crawled.yml` has found so far in the newest crawls, and `linking.yml` by the newest graphs.
+      - name: Take up what was found in newer crawls and graphs
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           # Some of the same are there from the last run, and `gh` doesn't write over a file.
           rm -rf jobs/crawled
-          crawls=$(curl -fsS --retry 5 --retry-all-errors https://index.commoncrawl.org/collinfo.json \
-            | jq -r '.[:4][].id')
-          for crawl in $crawls; do
-            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=crawled-$crawl&per_page=100" \
+          newest() {
+            curl -fsS --retry 5 --retry-all-errors "https://index.commoncrawl.org/$1.json" | jq -r '.[:4][].id'
+          }
+          take() {
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$1&per_page=100" \
               --jq "$LEFT"' | .workflow_run.id // empty')
-            if [ -n "$run" ]; then gh run download "$run" --name "crawled-$crawl" --dir jobs/crawled; fi
-          done
+            if [ -n "$run" ]; then gh run download "$run" --name "$1" --dir "$2"; fi
+          }
+          for crawl in $(newest collinfo); do take "crawled-$crawl" jobs/crawled; done
+          for graph in $(newest graphinfo); do take "linking-$graph" jobs/crawled/links; done
         continue-on-error: true
       # The employers already known can still be read on a day the crawls can't.
       - run: pnpm jobs:find jobs

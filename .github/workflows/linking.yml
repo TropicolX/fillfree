@@ -1,0 +1,76 @@
+# Finds the employers on a board that other sites link to, for the runs of `jobs.yml` on main to read. The
+# newest web graph has which sites those are (`scripts/job-board/graph-links.ts`), and a few pages of
+# each are read for whom it links to (`linking-sites.ts`). A graph comes out about once a month: a day on
+# which main has the newest one's already does nothing. By hand it reads any there is
+# (`gh workflow run linking.yml -f graph=cc-main-2027-jan-feb-mar`).
+#
+# Who's found is an artifact by the graph's name, `linking-…`.
+name: Linking
+
+on:
+  schedule:
+    # Not on the hour, when GitHub has the most to start.
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+    inputs:
+      graph:
+        description: The web graph, by its name, where it isn't the newest
+        type: string
+        default: ''
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: linking
+
+jobs:
+  due:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      # None where main has the newest one's already, and it wasn't asked for by hand.
+      graph: ${{ steps.due.outputs.graph }}
+    steps:
+      - id: due
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GRAPH: ${{ inputs.graph }}
+          # Never one from a pull request, whose fork can have a `main` of its own.
+          FOUND: >-
+            [.artifacts[] | select((.expired | not) and (.workflow_run
+            | .head_branch == "main" and .head_repository_id == .repository_id))] | length
+        run: |
+          if [ -z "$GRAPH" ]; then
+            GRAPH=$(curl -fsS --retry 5 --retry-all-errors https://index.commoncrawl.org/graphinfo.json | jq -r '.[0].id')
+          fi
+          if ! grep -qE '^cc-main-[0-9]{4}-[a-z0-9-]+$' <<< "$GRAPH"; then echo "::error::No graph."; exit 1; fi
+          found=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=linking-$GRAPH&per_page=100" \
+            --jq "$FOUND")
+          if [ "$found" != 0 ] && [ "$GITHUB_EVENT_NAME" = schedule ]; then exit 0; fi
+          echo "graph=$GRAPH" >> "$GITHUB_OUTPUT"
+
+  read:
+    name: Read the sites
+    needs: due
+    if: needs.due.outputs.graph != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      GRAPH: ${{ needs.due.outputs.graph }}
+      # Node looks up where a site is on at most half of its thread pool, which has four threads, and
+      # over a hundred sites are asked for at once.
+      UV_THREADPOOL_SIZE: 256
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: ./.github/actions/setup
+      - run: pnpm jobs:graph-links linking "$GRAPH"
+      - run: pnpm jobs:linking-sites linking "$GRAPH"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linking-${{ env.GRAPH }}
+          path: linking/links
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 90
