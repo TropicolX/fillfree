@@ -84,6 +84,7 @@ describe('an employer’s page on its board', () => {
       'https://northwind.applytojob.com/apply',
       'page',
     ],
+    ['Gem', on('careers', 'jobs.gem.com/northwind'), 'https://jobs.gem.com/northwind', 'page'],
   ])('is where %s has it', (_, its, address, what) => {
     expect(pageOf(its)).toMatchObject({ address, what });
   });
@@ -212,6 +213,17 @@ describe('what an employer’s page has of it', () => {
     expect(placesFrom(jazz, jazzhrs + theirs)).toEqual({ logo });
     expect(placesFrom(jazz, theirs + page)).toEqual({ logo, site: 'https://northwind.example/' });
     expect(placesFrom(jazz, jazzhrs)).toEqual({});
+  });
+
+  it('is its picture on Gem, unless that’s Gem’s own', () => {
+    const its = on('careers', 'jobs.gem.com/northwind');
+    const page = (picture: string) =>
+      `<meta property="og:title" content="Northwind"/><meta property="og:image" content="${picture}"/>`;
+    const logo = 'https://logos.example/assets/1.png?a=1&b=2';
+    expect(placesFrom(its, page(logo.replace('&', '&amp;')))).toEqual({ logo });
+    expect(placesFrom(its, page('https://gem.com/img/gem-logo.png'))).toEqual({});
+    expect(placesFrom(its, page(logo), 'https://www.gem.com/')).toEqual({});
+    expect(placesFrom(its, '<title>Page not found</title>')).toEqual({});
   });
 
   it('is only its website where its page on the board leads there', () => {

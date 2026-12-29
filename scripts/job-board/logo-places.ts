@@ -54,7 +54,7 @@ function saidIn(page: string, name: string): string | undefined {
 const BOARDS = new Set([
   ...['greenhouse.io', 'greenhouse.com', 'lever.co', 'ashbyhq.com', 'workable.com', 'personio.de'],
   ...['personio.com', 'recruitee.com', 'tellent.com', 'teamtailor.com', 'bamboohr.com'],
-  ...['applytojob.com', 'jazzhr.com', 'pinpointhq.com'],
+  ...['applytojob.com', 'jazzhr.com', 'gem.com', 'pinpointhq.com'],
 ]);
 /** Sites with a page for every company, beside the ones `pointedAt` knows. */
 const PROFILES = new Set([
@@ -156,6 +156,12 @@ const onJazzHR = (came: unknown) => {
   };
 };
 
+const onGem = (came: unknown) => {
+  const logo = givenBy(tagIn(String(came), /<meta\s[^<>]*"og:image"[^<>]*>/), 'content');
+  // Where an employer hasn't given one, it's Gem's own.
+  return { logo: logo?.startsWith('https://gem.com/') === true ? undefined : logo };
+};
+
 /** The page that has an employer's logo or its website, on the boards that have one. */
 export function pageOf(on: On): Page | undefined {
   const { board, name, eu, company } = on;
@@ -194,6 +200,7 @@ export function pageOf(on: On): Page | undefined {
       if (name.endsWith('.bamboohr.com')) {
         return list(`https://${name}/careers/company-info`, onBambooHR);
       }
+      if (name.startsWith('jobs.gem.com/')) return page(`https://${name}`, onGem);
       return name.endsWith('.applytojob.com') ? page(`https://${name}/apply`, onJazzHR) : undefined;
     case 'himalayas':
     case 'new-grad':

@@ -77,7 +77,7 @@ function found(...all: On[]) {
     join(folder, 'careers'),
     [...sites].map(([host, its]) => {
       const pages = its.flatMap(([, , company, count]) =>
-        jobs(count, host, `${companyAsked(company).replaceAll(' ', '-')}-`).map(
+        jobs(count, host, `${company.replaceAll(' ', '-')}-`).map(
           (job) => [job.job, { company, readAt: NOW, job }] as const,
         ),
       );
@@ -193,6 +193,7 @@ describe('the packs of a folder’s logos', () => {
     const many = 'jobs.tidewater.example';
     const list = 'pilots.example';
     const alone = 'kpl.example';
+    const same = 'jobs.saltmarsh.example';
     found(
       ['careers', group, 'Harbour Ferries', 1, 'A'],
       ['careers', group, 'Kelpline', 1, 'A'],
@@ -204,6 +205,8 @@ describe('the packs of a folder’s logos', () => {
       ['careers', list, 'Studio Nord', 1, 'C'],
       ['careers', list, 'Quiet Harbour', 1, 'C'],
       ['careers', alone, 'Kelp & Line', 1, 'D'],
+      ['careers', same, 'Saltmarsh Pilots', 1, 'E'],
+      ['careers', same, 'Saltmarsh Pilots AB', 1, 'E'],
     );
     const its = (host: string, ...companies: string[]) =>
       companies.map((company) => shown(company, `careers:${host}`));
@@ -213,6 +216,8 @@ describe('the packs of a folder’s logos', () => {
     // Other companies' jobs, though they're only two.
     expect(its(list, 'Studio Nord', 'Quiet Harbour')).toEqual([undefined, undefined]);
     expect(its(alone, 'Kelp & Line')).toEqual(['D']);
+    // One company, written in two ways.
+    expect(its(same, 'Saltmarsh Pilots', 'Saltmarsh Pilots AB')).toEqual(['E', 'E']);
   });
 
   describe('leave out a picture', () => {

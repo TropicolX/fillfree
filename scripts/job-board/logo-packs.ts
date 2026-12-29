@@ -17,7 +17,7 @@ import {
   type LogosOfName,
 } from '../../src/job-board/logo-packs';
 import { companyAsked } from '../../src/jobs/company-asked';
-import { hiringIn } from './hiring';
+import { hiringIn, type Hiring } from './hiring';
 import { writeWhole } from './kept-files';
 import { StockPictures, type WithLogo } from './logo-stock';
 import { readLogos } from './logos';
@@ -48,6 +48,18 @@ function ofName(its: readonly WithLogo[]): LogosOfName {
   return { images, of: Object.fromEntries(of) as LogosOfName['of'] };
 }
 
+/** What the extension knows an employer by, where it looks for its logo. */
+const toldBy = ({ employer: { board, name, company } }: Pick<Hiring, 'employer'>) =>
+  `${employerKey(board, name)} ${companyAsked(company)}`;
+
+/** The ones it can't tell apart: a few of one name on a host they share, which may be anyone's. */
+function namesakes(hiring: readonly Hiring[]): ReadonlySet<string> {
+  const all = [...Map.groupBy(hiring, toldBy)];
+  return new Set(
+    all.flatMap(([told, its]) => (new Set(its.map(({ goesBy }) => goesBy)).size > 1 ? [told] : [])),
+  );
+}
+
 /** What's said of the packs beside them, for the next time and to see that they're up. */
 interface Packed {
   at: number;
@@ -64,7 +76,10 @@ function before(folder: string): Packed | undefined {
 export function logoPacks(folder: string, { fewer = false } = {}) {
   const found = readLogos(folder);
   const hiring = hiringIn(folder);
-  const shown = new StockPictures(folder).shownIn(hiring, (key) => found.get(key)?.logo);
+  const alike = namesakes(hiring);
+  const shown = new StockPictures(folder)
+    .shownIn(hiring, (key) => found.get(key)?.logo)
+    .filter((one) => !alike.has(toldBy(one)));
   const packs = Array.from({ length: LOGO_PACKS }, (): Record<string, LogosOfName> => ({}));
   let logos = 0;
   const byName = Map.groupBy(shown, ({ employer }) => companyAsked(employer.company));

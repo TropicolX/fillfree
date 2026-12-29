@@ -1,11 +1,9 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { BoardEmployer } from '../../src/job-board/job';
 import { companyAsked } from '../../src/jobs/company-asked';
 import { domainOf } from '../../src/research/site';
-import { keyOf } from './collect';
-import type { Hiring } from './hiring';
+import { hiringKey, type Hiring } from './hiring';
 import { writeWhole } from './kept-files';
 import { isNamedFor } from './logo-whose';
 import type { Logo } from './logos';
@@ -16,9 +14,7 @@ import type { Logo } from './logos';
  */
 
 /** An employer that has jobs, with the logo that was found for it. */
-export interface WithLogo {
-  employer: BoardEmployer;
-  jobs: number;
+export interface WithLogo extends Omit<Hiring, 'job'> {
   logo: Logo;
 }
 
@@ -34,7 +30,7 @@ const hostOf = (address: string) => domainOf(new URL(address).hostname);
  */
 function isStock(its: readonly WithLogo[]): boolean {
   const names = [...new Set(its.map(({ employer }) => companyAsked(employer.company)))];
-  const isOfOne = new Set(its.map(({ employer }) => keyOf(employer))).size === 1;
+  const isOfOne = new Set(its.map(hiringKey)).size === 1;
   if (isOfOne) return false;
   const first = Map.groupBy(names, (name) => name.split(' ')[0]);
   if (Math.max(...[...first.values()].map((some) => some.length)) * 2 >= names.length) return false;
@@ -108,12 +104,10 @@ export class StockPictures {
   }
 
   #byPicture(hiring: readonly Hiring[], logoOf: (key: string) => Logo | undefined) {
-    const all = [...Map.groupBy(hiring, ({ employer }) => keyOf(employer))].flatMap(
-      ([key, its]): WithLogo[] => {
-        const logo = logoOf(key);
-        return logo === undefined ? [] : onTheirOwn(its).map((one) => ({ ...one, logo }));
-      },
-    );
+    const all = [...Map.groupBy(hiring, hiringKey)].flatMap(([key, its]): WithLogo[] => {
+      const logo = logoOf(key);
+      return logo === undefined ? [] : onTheirOwn(its).map((one) => ({ ...one, logo }));
+    });
     return Map.groupBy(all, ({ logo }) => logo.image);
   }
 }
