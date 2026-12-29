@@ -1,7 +1,10 @@
 import { z } from 'zod';
 import { manyTitles } from '../jobs/fit/titles';
+import type { ManyWords } from '../jobs/many-words';
+import { once } from '../lib/once';
 import { FiledEmployers, NumberColumn, TableFile } from './table';
 import type { TitledTable } from './table-fit';
+import { wordsIn, wordsOfEach } from './table-words';
 
 /*
  * A table as it's kept in the browser (DESIGN 7, "Every job there is"). A file is unzipped, checked
@@ -10,10 +13,10 @@ import type { TitledTable } from './table-fit';
  */
 
 /**
- * The form below, and the words that `titleWords` finds. When either changes this gets the next
- * number, and the tables that are here are kept again.
+ * The form below, and the words that `titleWords` and `plainWords` find. When any of them changes
+ * this gets the next number, and the tables that are here are kept again.
  */
-export const FORM = 1;
+export const FORM = 2;
 
 const Packed = z.union([
   z.instanceof(Uint8Array),
@@ -22,6 +25,9 @@ const Packed = z.union([
 ]);
 type Packed = z.infer<typeof Packed>;
 
+/** Many texts' words (`ManyWords`). */
+const Words = z.object({ words: z.instanceof(Uint8Array), counts: Packed, places: Packed });
+
 export const KeptTable = z.object({
   /** Its lists, as JSON: read back quicker so than as they are. All its texts are in UTF-8. */
   lists: z.instanceof(Uint8Array),
@@ -29,8 +35,10 @@ export const KeptTable = z.object({
   job: z.instanceof(Uint8Array),
   title: z.instanceof(Uint8Array),
   numbers: z.record(NumberColumn, Packed),
-  /** The titles' main words (`ManyTitles`). */
-  titles: z.object({ words: z.instanceof(Uint8Array), counts: Packed, places: Packed }),
+  /** The titles' main words. */
+  titles: Words,
+  /** The words its jobs are found by, which one in the form before this hasn't. */
+  words: z.object({ titles: Words, companies: Words }).optional(),
 });
 export type KeptTable = z.infer<typeof KeptTable>;
 
@@ -50,10 +58,30 @@ function packed(numbers: ArrayLike<number>): Packed {
   return most < 2 ** 16 ? new Uint16Array(all) : all;
 }
 
-const wordsIn = (titles: readonly string[]): KeptTable['titles'] => {
-  const { words, counts, places } = manyTitles(titles);
-  return { words: inOne(words), counts: packed(counts), places: packed(places) };
-};
+const keptWords = ({ words, counts, places }: ManyWords): z.infer<typeof Words> => ({
+  ...{ words: inOne(words), counts: packed(counts), places: packed(places) },
+});
+const readWords = (kept: z.infer<typeof Words>): ManyWords => ({
+  ...kept,
+  words: textsIn(kept.words),
+});
+
+/** The names of a file's employers, with those on a board this copy doesn't know. */
+const Companies = z.array(
+  z.object({ company: z.string().catch('') }).transform(({ company }) => company),
+);
+
+/** The words of a table's titles, and of its employers as its file has them. */
+function wordsKept(
+  titles: readonly string[],
+  employers: unknown,
+): Pick<KeptTable, 'titles' | 'words'> {
+  const words = wordsOfEach(titles, Companies.parse(employers));
+  return {
+    titles: keptWords(manyTitles(titles)),
+    words: { titles: keptWords(words.titles), companies: keptWords(words.companies) },
+  };
+}
 
 /** A table's file in the form it's kept in. One that isn't a table's is an error. */
 export function keptTable(file: unknown): KeptTable {
@@ -68,29 +96,42 @@ export function keptTable(file: unknown): KeptTable {
     numbers: Object.fromEntries(
       NumberColumn.options.map((name) => [name, packed(jobs[name])]),
     ) as KeptTable['numbers'],
-    titles: wordsIn(jobs.title),
+    ...wordsKept(jobs.title, employers),
   };
 }
+
+type Lists = Omit<TableFile, 'version' | 'jobs'>;
+const listsIn = ({ lists }: KeptTable) => JSON.parse(read(lists)) as Lists;
 
 /** Reads a kept table. One that isn't whole is an error. */
-export function readKept({ lists, job, title, numbers, titles }: KeptTable): TitledTable {
+export function readKept(kept: KeptTable): TitledTable {
+  const { job, title, numbers, titles, words } = kept;
   const [names, theirs] = [textsIn(job), textsIn(title)];
   const { length } = names;
-  if (![theirs, titles.counts, ...Object.values(numbers)].every((its) => its.length === length)) {
+  const its = listsIn(kept);
+  const each = [theirs, titles.counts, words?.titles.counts ?? theirs, ...Object.values(numbers)];
+  const companies = words?.companies.counts ?? its.employers;
+  const isWhole = each.every((one) => one.length === length);
+  if (!isWhole || companies.length !== its.employers.length) {
     throw new Error('a column of a kept table is short');
   }
-  const its = JSON.parse(read(lists)) as Omit<TableFile, 'version' | 'jobs'>;
+  const table = {
+    ...{ ...its, employers: FiledEmployers.parse(its.employers) },
+    jobs: { ...numbers, job: names, title: theirs },
+  };
   return {
-    table: {
-      ...{ ...its, employers: FiledEmployers.parse(its.employers) },
-      jobs: { ...numbers, job: names, title: theirs },
-    },
-    titles: { ...titles, words: textsIn(titles.words) },
+    table,
+    titles: readWords(titles),
+    // Asked for by the first search with words, which a look at the jobs can go without.
+    words:
+      words === undefined
+        ? wordsIn(table)
+        : once(() => ({ titles: readWords(words.titles), companies: readWords(words.companies) })),
   };
 }
 
-/** A kept table with its titles' words as they're found now. One that isn't whole is an error. */
+/** A kept table with its words as they're found now. One that isn't whole is an error. */
 export const keptAgain = (kept: KeptTable): KeptTable => ({
   ...kept,
-  titles: wordsIn(readKept(kept).table.jobs.title),
+  ...wordsKept(readKept(kept).table.jobs.title, listsIn(kept).employers),
 });

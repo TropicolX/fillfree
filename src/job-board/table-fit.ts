@@ -1,17 +1,21 @@
 import type { Scorer } from '../jobs/fit/score';
-import { type ManyTitles, manyTitles } from '../jobs/fit/titles';
+import { manyTitles } from '../jobs/fit/titles';
+import type { ManyWords } from '../jobs/many-words';
 import { needsIn, type TableOf } from './table';
+import { type TableWords, wordsIn } from './table-words';
 
-/** A table, and its titles' main words. */
+/** A table with what's read of its texts: its titles' main words, and those its jobs are found by. */
 export interface TitledTable {
   table: TableOf<ArrayLike<number>>;
-  titles: ManyTitles;
+  titles: ManyWords;
+  words: () => TableWords;
 }
 
-/** Reads the main words of a table's titles, which takes longer than all the rest of its fits. */
+/** Reads the words of a table's texts, which takes longer than all the rest that's read of it. */
 export const withTitles = (table: TitledTable['table']): TitledTable => ({
   table,
   titles: manyTitles(table.jobs.title),
+  words: wordsIn(table),
 });
 
 /**

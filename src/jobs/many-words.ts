@@ -1,0 +1,50 @@
+/*
+ * The words of many texts, such as every job's title, read once for all the times they're gone
+ * through: finding them takes far longer than going through them, and each is only a number here.
+ */
+
+/** Many texts' words, in their order. */
+export interface ManyWords {
+  /** Every word there is among them, once. */
+  words: readonly string[];
+  /** How many each text has. */
+  counts: ArrayLike<number>;
+  /** Their places in `words`, one text's after another's. */
+  places: ArrayLike<number>;
+}
+
+export function manyWords(
+  texts: readonly string[],
+  wordsOf: (text: string) => readonly string[],
+): ManyWords {
+  const known = new Map<string, number>();
+  const counts: number[] = [];
+  const places: number[] = [];
+  for (const text of texts) {
+    const its = wordsOf(text);
+    counts.push(its.length);
+    for (const word of its) {
+      const place = known.get(word) ?? known.size;
+      known.set(word, place);
+      places.push(place);
+    }
+  }
+  return { words: [...known.keys()], counts, places };
+}
+
+/** 1 for each of the texts with a word that's one of these, and 0 for the others. */
+export function textsWith(
+  { words, counts, places }: ManyWords,
+  isOne: (word: string) => boolean,
+): Uint8Array {
+  const isIn = Uint8Array.from(words, (word) => Number(isOne(word)));
+  const has = new Uint8Array(counts.length);
+  let its = 0;
+  for (let at = 0; at < has.length; at += 1) {
+    const to = its + (counts[at] ?? 0);
+    let is = 0;
+    for (; its < to; its += 1) is |= isIn[places[its] ?? 0] ?? 0;
+    has[at] = is;
+  }
+  return has;
+}

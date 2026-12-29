@@ -109,6 +109,12 @@ export const plain = (text: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 
+/** The words of a text so. Most are in plain letters, whose words are found in half the time. */
+export const plainWords = (text: string): string[] =>
+  /^[ -~\s]*$/.test(text)
+    ? (text.toLowerCase().match(/[a-z\d]+/g) ?? [])
+    : plain(text).split(' ').filter(Boolean);
+
 /** Words that only ask for a choice, or none at all: "Select…", "--", "Choose an option". */
 export const asksToChoose = (words: string) =>
   plain(words) === '' || /^(select|choose|pick|please select)\b/.test(plain(words));

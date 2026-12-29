@@ -1,5 +1,5 @@
 import { COUNTRY_CODES } from '../bank/standing';
-import { plain } from '../engine/fit';
+import { plain, plainWords } from '../engine/fit';
 import { listedName } from '../feed/names';
 import { Workplace, type Pay } from './facts';
 import type { ListedJob, Said } from '../job-board/listed';
@@ -107,9 +107,6 @@ export const namedAfterAt = (role = ''): Required<Pick<AskedSearch, 'role' | 'co
     }))
     .filter(({ company }) => company !== '');
 
-/** The words of a title or a place, as words are compared: no case, no accents. */
-const wordsOf = (text: string): string[] => plain(text).split(' ').filter(Boolean);
-
 /** Whether each word asked for starts a word of the text: "design" finds "Product Designer". */
 const starts = (asked: readonly string[], words: readonly string[]) =>
   asked.every((word) => words.some((one) => one.startsWith(word)));
@@ -165,7 +162,7 @@ export function levelOf(title: string, years?: number): Level {
 /** How a job is worked: as its source says, or where it doesn't, as its place does. */
 export function workingOf({ workplace, place }: Pick<Job, 'workplace' | 'place'>) {
   if (workplace !== undefined) return workplace;
-  const words = wordsOf(place);
+  const words = plainWords(place);
   if (words.includes('remote')) return 'remote';
   return words.includes('hybrid') ? 'hybrid' : undefined;
 }
@@ -218,8 +215,8 @@ function readOf(job: ListedJob): Read {
   if (known !== undefined) return known;
   const working = workingOf(job);
   const made = {
-    role: wordsOf(`${job.title} ${job.company}`),
-    place: wordsOf(job.place),
+    role: plainWords(`${job.title} ${job.company}`),
+    place: plainWords(job.place),
     working,
     remote: working === 'remote' || job.said?.remote === true,
     level: levelIn(
@@ -283,7 +280,7 @@ function isThere(
 }
 
 /** The words a search looks for in a title and its company. */
-export const roleWords = ({ role = '' }: JobSearch): string[] => wordsOf(role);
+export const roleWords = ({ role = '' }: JobSearch): string[] => plainWords(role);
 
 type Check = (job: ListedJob) => boolean;
 /** What a search asks of a job, each by what it reads of one: only those it asks for. */

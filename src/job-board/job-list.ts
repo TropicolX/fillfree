@@ -15,12 +15,14 @@ import {
   sourcesAmong,
 } from '../jobs/search';
 import { ALL_COUNTRIES } from '../jobs/place-asked';
+import { once } from '../lib/once';
 import { type PageOf as Paged, pageOf } from '../lib/pages';
 import { isOnBoard, listedFrom, type ListedJob } from './listed';
 import { STARTUP_JOBS } from './startup-jobs';
 import { type BoardTable, HOUR } from './table';
 import { AWAY, placesOf, THERE } from './table-kept';
 import { type OfItsKind, searchTable, type TableSearch } from './table-search';
+import type { Saying } from './table-words';
 
 /*
  * The Jobs page's list (DESIGN 7, "Every job there is"): the board's jobs in their table with the
@@ -205,15 +207,12 @@ function newestOrder(listed: Uint8Array, hourOf: (at: number) => number): Uint32
 const fitOrder = (places: Uint32Array, fits: Uint8Array): Uint32Array =>
   byHighest(places, (at) => fits[at] ?? 0, 255);
 
-/** Works something out the first time it's asked for. */
-function once<T>(work: () => T): () => T {
-  let made: { is: T } | undefined;
-  return () => (made ??= { is: work() }).is;
-}
-
-/** Makes lists over a table, as often as what's kept or seen changes: it's read for them once. */
-export function listsOver(table: BoardTable): (of: ListOf) => JobList {
-  const search = searchTable(table);
+/**
+ * Makes lists over a table, as often as what's kept or seen changes: it's read for them once. Its
+ * words are too, where whoever has them doesn't give what they say of its jobs (`saying`).
+ */
+export function listsOver(table: BoardTable, saying?: Saying): (of: ListOf) => JobList {
+  const search = searchTable(table, saying);
   return (of) => jobList(table, search, of);
 }
 
