@@ -361,6 +361,64 @@ describe('a busy host', () => {
     expect(await askAll(send, ['a'])).toEqual([{ kind: 'failed', why: 'HTTP 403' }]);
   });
 
+  /** One that sends its answer in pieces, each so long after the last, until it's stopped. */
+  const inPieces = (...pieces: [after: number, piece: string][]) => {
+    const times: number[] = [];
+    const send = (_: unknown, { signal }: RequestInit = {}) => {
+      times.push(Date.now() - START);
+      const body = new ReadableStream<Uint8Array>({
+        async start(to) {
+          signal?.addEventListener('abort', () => {
+            to.error(signal.reason);
+          });
+          for (const [after, piece] of pieces) {
+            await new Promise((go) => setTimeout(go, after));
+            if (signal?.aborted === true) return;
+            to.enqueue(new TextEncoder().encode(piece));
+          }
+          to.close();
+        },
+      });
+      return Promise.resolve(new Response(body));
+    };
+    return { send, times };
+  };
+  /** So many pieces with nothing in them, each this long after the last. */
+  const more = (count: number, after: number) =>
+    Array.from({ length: count }, (): [number, string] => [after, ' ']);
+
+  it('is waited for while a long answer goes on coming', async () => {
+    const { send, times } = inPieces([0, '{"jobs":['], ...more(9, 29_000), [29_000, ']}']);
+    expect(await askAll(send, ['a'])).toEqual([{ kind: 'answered', data: { jobs: [] } }]);
+    expect(times).toEqual([0]);
+  });
+
+  it.each([
+    ['stops part-way', inPieces([10_000, '{'], [31_000, '}']), 40_000],
+    ['never ends', inPieces(...more(1000, 20_000)), 5 * 60_000],
+  ])('isn’t waited for where an answer %s', async (_, { send, times }, each) => {
+    expect(await askAll(send, ['a'])).toEqual([{ kind: 'failed', why: 'TimeoutError' }]);
+    expect(times).toEqual([0, each + 2000, 2 * each + 12_000, 3 * each + 42_000]);
+  });
+
+  it.each([
+    ['refuses', 'list', { status: 403 }],
+    ['leads elsewhere', 'lead', { status: 302, headers: { location: '/harbour' } }],
+  ] as const)(
+    'isn’t left sending an answer that’s not read, where it %s',
+    async (_, what, init) => {
+      const signals: (AbortSignal | null | undefined)[] = [];
+      const ask = boardAsker((_address, { signal } = {}) => {
+        signals.push(signal);
+        return Promise.resolve(new Response('a long page', init));
+      });
+      const answer = ask(at('a'), what);
+      await vi.runAllTimersAsync();
+      await answer;
+      expect(signals.map((signal) => signal?.aborted)).toEqual([true]);
+    },
+  );
+
   it('is left alone for good once it goes on not answering', async () => {
     const { send, asked } = host(status(429));
     const answers = await askAll(
