@@ -631,15 +631,17 @@ export function JobsPage({
   const pageLine = pages > 1 ? `Page ${figure(page)} of ${figure(pages)}` : undefined;
   const hasMore = isOfSearch && page === pages && elsewhere > 0;
   const moreLine = hasMore ? elsewhereWords(elsewhere, ' more') : undefined;
+  // That it can be looked for comes with the list. The rest follows a press.
+  const whereItStands = looking?.is === 'offered' ? undefined : looking?.is;
   const mayLook = found > 0 ? looking : undefined;
-  const lookLine = mayLook && mayLook.is !== 'offered' ? lookWords(mayLook) : undefined;
+  const lookLine = mayLook && whereItStands ? lookWords(mayLook) : undefined;
   const said = useSaidOnceSettled(
     awaited
       ? ''
       : found === 0
         ? [aside, noneFound(none).said].filter(Boolean).join('. ')
         : [countLine, pageLine, aside, moreLine, lookLine].filter(Boolean).join('. '),
-    `${String(searchQuery(search))} ${String(asked)} ${looking?.is ?? ''}`,
+    `${String(searchQuery(search))} ${String(asked)} ${whereItStands ?? ''}`,
   );
   useFirstShown(now !== undefined && all.count === 0 ? waiting : 0, showNew);
 

@@ -2069,11 +2069,17 @@ describe('a company fillfree doesn’t know, on the Jobs page', () => {
     expect(location.hash).toBe('#/settings/jobs?focus=feed');
   });
 
-  it('is read out as it’s looked for, on a page that opened with the search', async () => {
+  it('is read out as it’s looked for, on a page that opened with the search, and not before', async () => {
     history.replaceState(null, '', '#/jobs?role=kelpline');
     await settings.set('boardPlaces', ['SE']);
     await kept(2000, { SE: [job('1')] });
     show({ emptyBoardOf: () => Promise.resolve(undefined) });
+    await expect.element(text(OFFER)).toBeVisible();
+    // Longer than what's said waits to be.
+    await new Promise((done) => {
+      setTimeout(done, 900);
+    });
+    expect(said()).toBe('');
     await press('Look for them').click();
     const none = 'fillfree couldn’t find Kelpline on the job boards it reads.';
     await expect.element(text(none)).toBeVisible();
