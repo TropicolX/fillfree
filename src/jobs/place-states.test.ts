@@ -215,8 +215,15 @@ describe('a town asked for with its state', () => {
       'North Kelpwick',
     ]);
     all('Mesa, AZ', ['Mesa', 'East Mesa', 'Costa Mesa, Mesa Office, AZ', 'Greater Mesa Area']);
-    all('San Francisco, California', ['San Francisco Bay Area', 'South San Francisco', 'SF Hub']);
+    all('San Francisco, California', [
+      'San Francisco Bay Area',
+      'SF Bay Area',
+      'South San Francisco',
+      'SF Hub',
+    ]);
     all('New York, NY', ['New York', 'New York City Office']);
+    all('Vienna, VA', ['Vienna', 'Vienna Office']);
+    all('California', ['Bay Area', 'SF Bay Area Office', 'Bay Area, Denver, CO']);
     all('Reno, NV', ['Boise, Reno', 'Boise, Ogden and Reno', 'Reno, New Orleans']);
   });
 
@@ -253,6 +260,47 @@ describe('a town asked for with its state', () => {
     all('St Kelp, NV', ['Saint Kelp Office', 'St. Kelp Hub']);
     all('Reno Harbour, NV', ['Reno, Harbour', 'Harbour Reno']);
     none('Reno Harbour, NV', ['Reno']);
+  });
+
+  it('is found in a name it shares with the town beside it', () => {
+    all('Raleigh, NC', ['Raleigh-Durham', 'Raleigh Durham, United States', 'Raleigh-Durham Area']);
+    all('Dallas, TX', ['Dallas-Fort Worth', 'Dallas-Ft. Worth Area']);
+    all('Fort Worth, TX', ['Dallas-Fort Worth']);
+    all('Minneapolis, MN', ['Minneapolis-St. Paul', 'Greater Minneapolis-Saint Paul Area']);
+    all('Kitchener, ON', ['Kitchener-Waterloo'], ['CA']);
+    all('North Carolina', ['Raleigh-Durham']);
+  });
+
+  it('is in its own state beside “New York”, which is a town there', () => {
+    const lists = [
+      'Austin, New York',
+      'New York, Austin',
+      'Boise, New York, Austin',
+      'NYC, Austin',
+    ];
+    all('Austin, TX', lists);
+    all('Texas', lists);
+    all('New York, NY', lists);
+    all('New York State', lists);
+    all('Austin, TX', ['New York, Austin, TX', 'Austin, New York, NY', 'Austin Office, New York']);
+    all('Austin, TX', ['OH, Austin', 'Ogden, UT, NY, Austin Hub']);
+    // One that isn't known to be elsewhere is in the state.
+    all('Albany, NY', ['Albany, New York', 'Albany, New York, Austin, TX', 'New York, Albany']);
+    none('Albany, GA', ['Albany, New York', 'New York, Albany']);
+    none('New York State', ['Boise, Kelpwick']);
+  });
+
+  it('is in its own state where the last of a list is in another', () => {
+    const lists = ['Austin, Denver, CO', 'Austin, Boise, Denver, Colorado', 'Austin, Denver CO'];
+    all('Austin, TX', [...lists, 'Austin, Kelpwick, CO', 'Austin HQ, Denver, CO']);
+    all('Denver, CO', lists);
+    none('Austin, CO', lists);
+    all('Austin, TX', ['Austin, Kelpwick, WA'], ['US', 'AU']);
+    all('Kelpwick, CO', ['Kelpwick, Denver, CO', 'Austin, Kelpwick, CO']);
+    // The last one is where the place says, even with the name of one that's elsewhere.
+    none('Austin, TX', ['Austin, MN', 'Downtown, Austin, MN', 'Austin MN']);
+    all('Austin, MN', ['Austin, MN', 'Downtown, Austin, MN', 'Austin MN']);
+    all('Reno, NV', ['Reno, Austin, MN / Pellworth, OH', 'Kelpwick / Reno, Austin, MN']);
   });
 
   it('is in the state that ends a list it’s in', () => {
@@ -302,7 +350,7 @@ describe('a town asked for with its state', () => {
       ['Kelpwick, USA; Oslo', 'Kelpwick USA; Oslo', 'Kelpwick United States; Oslo'],
       ['US', 'NO'],
     );
-    all('Reno, NV', ['Reno; Oslo', 'Reno Office; Oslo'], ['US', 'NO']);
+    all('Reno, NV', ['Reno; Oslo', 'Reno Office; Oslo', 'North Reno; Oslo'], ['US', 'NO']);
     none('Reno, NV', ['Reno, NO; Kelpwick, US'], ['US', 'NO']);
     all('Sydney, NSW', ['Sydney; Oslo'], ['AU', 'NO']);
   });
@@ -341,11 +389,15 @@ describe('a state asked for alone', () => {
       'Remote; Boise',
       'US-Boise',
       'Boise-HQ, US',
-      'Boise [HQ]',
+      'Boise [Harbour]',
       'Boise, Reno',
       'Boise, New Orleans',
-      'Boise > HQ',
-      'Boise – HQ',
+      'Boise > Harbour',
+      'Boise – Harbour',
+      'Boise - Harbour',
+      'Boise Office, United States',
+      'Greater Boise Area',
+      'Remote Boise',
       'Boise 83702',
       'Boise 83702-1234, USA',
       'Ogden, UT; Boise, ID',
@@ -360,6 +412,7 @@ describe('a state asked for alone', () => {
 
   it('is no other state, country or word that’s like it', () => {
     none('Idaho', ['Kelpwick, UT', 'Kelpwick', 'United States', 'Kidahov', 'Boise, UT']);
+    none('Idaho', ['Office', 'Boise Harbour', 'Boise Rd']);
     none('Idaho', ['Boise'], ['FR']);
     none('Idaho', ['Boise'], []);
     // Indonesia's code.
@@ -368,7 +421,11 @@ describe('a state asked for alone', () => {
   });
 
   it('is found with accents or none, and with an “and” in its name', () => {
-    all('Quebec', ['Kelpwick, Québec', 'Kelpwick, QC', 'Kelpwick, Quebec', 'Lévis'], ['CA']);
+    const quebecs = ['Kelpwick, Québec', 'Kelpwick, QC', 'Kelpwick, Quebec', 'Lévis'];
+    all('Quebec', quebecs, ['CA']);
+    all('Québec', quebecs, ['CA']);
+    all('Que\u0301bec', quebecs, ['CA']);
+    all('Kelpwick, Québec', ['Kelpwick, QC', 'Kelpwick'], ['CA']);
     all('NL', ['Kelpwick, Newfoundland and Labrador', 'Kelpwick, NL, Canada'], ['CA']);
     all('PE', ['Kelpwick Prince Edward Island'], ['CA']);
     all('Newfoundland and Labrador', ['Kelpwick, NL', 'Newfoundland and Labrador'], ['CA']);

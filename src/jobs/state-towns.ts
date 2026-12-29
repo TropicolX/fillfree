@@ -2,7 +2,7 @@
  * The towns that employers write with no state beside them, by the state each is in: someone looking
  * in Washington means the jobs in "Seattle" too (SPEC 4.3). They're the ones with a dozen jobs or
  * more so on the board. One that's in another state for more than one job in twenty is left out, as
- * Portland is.
+ * Portland is. Two that are written as one, such as "Raleigh-Durham", are there by that name too.
  */
 
 /** In plain letters, by country and state. */
@@ -12,11 +12,12 @@ export const TOWNS: Readonly<Record<string, Readonly<Record<string, string>>>> =
     AR: 'little rock|bentonville',
     AZ: 'phoenix|mesa|scottsdale|tempe',
     CA:
-      'san francisco|sf|san francisco bay area|sf bay area|bay area|south san francisco|san jose|' +
-      'palo alto|mountain view|san mateo|santa clara|redwood city|menlo park|oakland|san carlos|' +
-      'alameda|hayward|emeryville|milpitas|cupertino|foster city|los angeles|el segundo|torrance|' +
-      'santa monica|century city|culver city|long beach|gardena|seal beach|irvine|san diego|oxnard|' +
-      'ventura|goleta|san bernardino|sacramento|rancho cordova|stockton|bakersfield|truckee',
+      'san francisco|sf|san francisco bay area|san francisco bay|sf bay area|sf bay|bay area|' +
+      'south san francisco|san jose|palo alto|mountain view|san mateo|santa clara|' +
+      'redwood city|menlo park|oakland|san carlos|alameda|hayward|emeryville|milpitas|' +
+      'cupertino|foster city|los angeles|el segundo|torrance|santa monica|century city|' +
+      'culver city|long beach|gardena|seal beach|irvine|san diego|oxnard|ventura|goleta|' +
+      'san bernardino|sacramento|rancho cordova|stockton|bakersfield|truckee',
     CO: 'denver|boulder|colorado springs',
     CT: 'meriden',
     FL:
@@ -33,22 +34,25 @@ export const TOWNS: Readonly<Record<string, Readonly<Record<string, string>>>> =
     MA: 'boston|framingham|woburn|hopkinton|waltham',
     MD: 'baltimore|bethesda|annapolis junction|frederick',
     MI: 'detroit|ann arbor|grand rapids',
-    MN: 'minneapolis|cloquet|shakopee',
+    MN: 'minneapolis|minneapolis st paul|minneapolis saint paul|cloquet|shakopee',
     MO: 'st louis|saint louis',
-    NC: 'charlotte|raleigh|durham|research triangle park|apex|huntersville|winston salem',
+    NC:
+      'charlotte|raleigh|durham|raleigh durham|raleigh durham chapel hill|' +
+      'research triangle park|apex|huntersville|winston salem',
     NE: 'omaha',
     NJ: 'jersey city',
     NM: 'albuquerque',
     NV: 'las vegas|reno',
-    NY: 'new york city|nyc|manhattan|brooklyn|queens|bronx|staten island|melville',
+    NY: 'new york|new york city|nyc|manhattan|brooklyn|queens|bronx|staten island|melville',
     OH: 'cincinnati',
     OK: 'oklahoma city',
     PA: 'philadelphia|pittsburgh',
     SC: 'sumter|fort mill',
     TN: 'nashville|memphis|knoxville|chattanooga',
     TX:
-      'austin|dallas|dfw|fort worth|houston|the woodlands|sugar land|san antonio|el paso|frisco|' +
-      'mckinney|plano|lewisville|amarillo|bastrop|hutto|lockhart|san juan|texas city',
+      'austin|dallas|dfw|dallas fort worth|dallas ft worth|fort worth|houston|the woodlands|' +
+      'sugar land|san antonio|el paso|frisco|mckinney|plano|lewisville|amarillo|bastrop|' +
+      'hutto|lockhart|san juan|texas city',
     UT: 'salt lake city|draper',
     VA: 'herndon|chantilly|mclean|reston|falls church|virginia beach',
     WA: 'seattle|spokane|spokane valley|mercer island|woodinville',
@@ -65,8 +69,8 @@ export const TOWNS: Readonly<Record<string, Readonly<Record<string, string>>>> =
       'halifax|dartmouth|sydney|north sydney|truro|yarmouth|kentville|bedford|antigonish|digby|' +
       'new glasgow|liverpool|lower sackville|port hawkesbury|eskasoni|canso|berwick',
     ON:
-      'toronto|ottawa|mississauga|brampton|markham|oakville|hamilton|kitchener|waterloo|windsor|' +
-      'london|peterborough',
+      'toronto|ottawa|mississauga|brampton|markham|oakville|hamilton|kitchener|waterloo|' +
+      'kitchener waterloo|windsor|london|peterborough',
     QC:
       'montreal|quebec city|laval|longueuil|brossard|boucherville|boisbriand|pointe claire|dorval|' +
       'saint laurent|gatineau|sherbrooke|saguenay|levis|trois rivieres|drummondville|granby|' +

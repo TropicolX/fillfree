@@ -313,6 +313,8 @@ describe('what “Where” asks for', () => {
     for (const where of [
       'Reno, NV',
       'reno nv',
+      'Reno, Nv',
+      'Reno, nV',
       'RENO, NEVADA',
       'Reno, NV 89501',
       'Reno, Nevada, United States',
@@ -330,6 +332,8 @@ describe('what “Where” asks for', () => {
     expect(inState('Newfoundland and Labrador')[0]).toEqual(['CA-NL', '']);
     expect(inState('Gander, Newfoundland and Labrador')[0]).toEqual(['CA-NL', 'gander']);
     expect(inState('Gander, Newfoundland & Labrador')[0]).toEqual(['CA-NL', 'gander']);
+    expect(inState('Québec')).toEqual([['CA-QC', '']]);
+    expect(inState('Laval, QUÉBEC')).toEqual([['CA-QC', 'laval']]);
     expect(inState('Peru, IN')).toEqual([['US-IN', 'peru']]);
     expect(inState('USA, Texas')).toEqual([['US-TX', '']]);
     expect(inState('NYC, NY')).toEqual([['US-NY', 'new york']]);

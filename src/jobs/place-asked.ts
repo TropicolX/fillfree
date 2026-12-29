@@ -171,9 +171,12 @@ function stateBefore(typed: readonly string[], end: number) {
     const name = typed
       .slice(end - long, end)
       .join(' ')
-      .replace(' & ', ' and ');
+      .replace(' & ', ' and ')
+      // "Québec".
+      .normalize('NFD')
+      .replace(/\p{M}/gu, '');
     // A code in small letters is one after a town: "reno, nv". By itself it's a word begun.
-    const isCode = end > 1 && /^[a-z]{2,3}$/.test(name);
+    const isCode = end > 1 && /^[a-z]{2,3}$/i.test(name);
     const states = statesNamed(isCode ? name.toUpperCase() : name);
     // The District of Columbia is a town, by all of its names.
     const its = states.filter(({ code }) => code !== 'DC');
