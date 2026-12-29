@@ -9,10 +9,19 @@ import type { AppDb } from '../storage/db';
 import type { BoardJob, EmployerJobs, Region } from './job';
 import { sharesOf } from './job-asks';
 import { type JobList, type ListOf, listsOver } from './job-list';
-import { fileIn, filesOf, type KeptShelves, packsHere, shelvesHere, tableIn } from './kept-shelves';
+import {
+  fileIn,
+  filesOf,
+  type HereShelf,
+  type KeptShelves,
+  packsHere,
+  shelvesAmong,
+  shelvesHere,
+  tableIn,
+} from './kept-shelves';
 import { sourceOf } from './listed';
 import { EVERYWHERE, isLeftOut, leftOutOf, placesFor, placesOf } from './places';
-import { GoneFile, type Part, type Shelf, tableFile } from './shelf-index';
+import { GoneFile, type Part, tableFile } from './shelf-index';
 import { type KeptStartupJob, STARTUP_JOBS, startupJobsChangedAt } from './startup-jobs';
 import { type BoardTable, readTable, tableOf } from './table';
 import { tableFits, type TitledTable, withTitles } from './table-fit';
@@ -36,12 +45,14 @@ export interface BoardHere {
   table: BoardTable;
   /** Makes lists over it: one maker, as it reads the table once for them all. */
   lists: (of: ListOf) => JobList;
-  /** How many shelves are here, one that can't be read among them. */
+  /** How many shelves are here (`shelvesAmong`), one that can't be read among them. */
   shelves: number;
-  /** The shelves whose files haven't come: none is known before the first index has. */
+  /** The shelves whose files haven't all come: none is known before the first index has. */
   coming: ReadonlySet<string> | undefined;
   /** Whether every shelf's jobs are here, to know that one that isn't is gone. */
   isWhole: boolean;
+  /** The shelves here in part, the newest of their jobs. */
+  inPart: ReadonlySet<string>;
   /** Which of `written` each job came from, by its place in the table, and its place in that. */
   from: Uint32Array;
   within: Uint32Array;
@@ -115,7 +126,10 @@ export async function boardHere(db: AppDb, before?: BoardHere): Promise<BoardHer
       lists: listsOver(table, (word) =>
         together(written.map((one) => sayingIn(one.table, one.words)(word))),
       ),
-      shelves: shelves.length,
+      shelves: shelvesAmong(Object.fromEntries(shelves)),
+      inPart: new Set(
+        shelves.flatMap(([name, { without }]) => (without === undefined ? [] : [name])),
+      ),
       coming,
       written,
       together,
@@ -146,13 +160,13 @@ const lengthOf = ({ table }: Written) => new Uint32Array(table.jobs.job.length);
 
 /** A shelf's parts, from their files. */
 async function sourcesOf(
-  { parts, gone }: Shelf,
+  { parts, gone, without = 0 }: HereShelf,
   files: ReadonlyMap<string, KeptShelves>,
 ): Promise<PartRead[]> {
   const places = gone === undefined ? [] : GoneFile.parse(await fileIn(files.get(gone)));
   return Promise.all(
     parts.map(async (part, at) => ({
-      ...{ part, gone: places[at] ?? [] },
+      ...{ part, gone: places[without + at] ?? [] },
       ...(await tableIn(files.get(tableFile(part.name)))),
     })),
   );

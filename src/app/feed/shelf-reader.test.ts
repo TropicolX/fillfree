@@ -2,7 +2,9 @@ import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { BoardEmployer, BoardJob, EmployerJobs } from '../../job-board/job';
+import { shelvesHere } from '../../job-board/kept-shelves';
 import { keepBoard } from '../../job-board/kept-shelves.fixture';
+import { SHELF_INDEX } from '../../job-board/shelf-index';
 import type { FitAgainst } from '../../jobs/fit/against';
 import { fitter } from '../../jobs/fit/fit';
 import type { JobInput } from '../../jobs/job';
@@ -325,6 +327,30 @@ describe('the fits of the board’s jobs', () => {
     expect(await lacks(['SE', 'DE'])).toEqual([true, true, false]);
     // With no profile there's none to wait for.
     expect(await lacks(['SE'], {})).toEqual([false, false, false]);
+  });
+
+  it('are waited for too where a shelf in the places chosen is here in part', async () => {
+    await keepBoard(db, { SE, DE }, { at: 8, coming: ['SE'] });
+    const here = await shelvesHere(db);
+    const shelves = here?.shelves ?? {};
+    const inPart = { ...(shelves['SE'] ?? { jobs: 0, parts: [] }), without: 1 };
+    await db.shelves.put({
+      ...{ name: SHELF_INDEX, at: 0, coming: ['SE'] },
+      shelves: { ...shelves, SE: inPart },
+    });
+    const readAs = async (chosen: string[], as: Partial<ReadAs> = { fit }) => {
+      await settings.set('boardPlaces', chosen);
+      const { read } = await reader()({ since: 0, ...as });
+      return [read.lacksFits, read.hasFits, read.here];
+    };
+    expect(await readAs(['SE'])).toEqual([true, true, 1.5]);
+    expect(await readAs(['SE'], { fit, lastly: true })).toEqual([false, true, 1.5]);
+    // One whole beside it is all there is to those places, whatever else is to come.
+    expect(await readAs(['DE'])).toEqual([false, true, 1.5]);
+    expect(await readAs(['SE', 'DE'])).toEqual([true, true, 1.5]);
+    // There are none here to measure, nor a profile to measure them by.
+    expect(await readAs(['FR'])).toEqual([false, false, 1.5]);
+    expect(await readAs(['SE'], {})).toEqual([false, false, 1.5]);
   });
 
   it('go on in their order while the fit of one they’ve kept since is still to come', async () => {

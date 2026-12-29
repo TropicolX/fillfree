@@ -23,7 +23,7 @@ const Part = z.object({
 });
 export type Part = z.infer<typeof Part>;
 
-const Shelf = z.object({
+export const Shelf = z.object({
   /** How many jobs there are on it. */
   jobs: z.number(),
   /** The one or two it was last written whole in, the biggest first, then one for each day since. */

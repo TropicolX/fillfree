@@ -143,6 +143,20 @@ describe('the job board kept in the browser', () => {
     expect(logged).toEqual([]);
   });
 
+  it('has a shelf’s newest parts where the rest of it is still to come, less the ones gone from them', async () => {
+    const { SE, others } = await keepSome();
+    const part = { ...SE, parts: SE.parts.slice(1), without: 1 };
+    await say(7, { SE: part, others }, ['SE']);
+    const here = await boardHere(db);
+    expect(namesIn(here)).toEqual(['harbour/4', 'northwind/5', ...STARTUPS]);
+    // Half of one, so the rest of it is told from none.
+    expect(here).toMatchObject({ shelves: 1.5, inPart: new Set(['SE']), isWhole: false });
+    await say(7, { SE, others });
+    const now = await boardHere(db, here);
+    expect(namesIn(now)).toEqual([...ALL, ...STARTUPS]);
+    expect(now).toMatchObject({ shelves: 2, inPart: new Set(), isWhole: true });
+  });
+
   it('is searched by the words of every table it came from, each job in its own place', async () => {
     await keepSome();
     const here = await boardHere(db);

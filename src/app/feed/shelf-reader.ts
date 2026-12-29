@@ -117,7 +117,10 @@ export function shelfReader({
       every: {
         ...{ jobs: [...kept], places, coming: comingTo(here.coming, places) },
         ...{ here: here.shelves, lacks: here.coming && [...here.coming] },
-        ...{ lacksFits: hasAny(THERE, 0), hasFits: hasAny(THERE, 1) },
+        // Those of a shelf in these places that's here in part are measured with more to come.
+        lacksFits:
+          hasAny(THERE, 0) || (comingTo(here.inPart, places).length > 0 && hasAny(THERE, 1)),
+        hasFits: hasAny(THERE, 1),
         lacksFitsElsewhere: hasAny(AWAY, 0),
         theirs: them ?? [],
         newest: newestFound(kept),
