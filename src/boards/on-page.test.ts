@@ -80,6 +80,32 @@ describe('the employers a page’s addresses name', () => {
     ]);
   });
 
+  it.each([
+    ['a value in an attribute', '<div data-props="{&quot;to&quot;:&quot;AT&quot;}">'],
+    [
+      'a value in an attribute, by number',
+      '<div data-to="[&#34;AT&#34;]" data-at="[&#x27;AT&#x27;]">',
+    ],
+    ['markup in an attribute', '<div data-html="&lt;a&gt;AT&lt;/a&gt;">'],
+    ['a value escaped twice', '<div data-props="{&amp;quot;to&amp;quot;:&amp;quot;AT&amp;quot;}">'],
+  ])('ends an address where it ends in %s', (_, page) => {
+    expect(employersOn(page.replaceAll('AT', 'https://jobs.lever.co/kelpline'))).toStrictEqual([
+      { board: 'lever', company: 'kelpline' },
+    ]);
+    expect(employersOn(page.replaceAll('AT', 'https://kelpline.recruitee.com'))).toStrictEqual([
+      { board: 'recruitee', company: 'kelpline' },
+    ]);
+  });
+
+  it('finds none in an address a script fills in', () => {
+    const filled = [
+      'https://api.lever.co/v0/postings/${site}?mode=json',
+      'https://jobs.ashbyhq.com/${name}/embed',
+      'https://${site}.recruitee.com/api/offers',
+    ];
+    expect(employersOn(filled.map((at) => `fetch(\`${at}\`)`).join(';'))).toEqual([]);
+  });
+
   it('gives each once, whatever its capitals, the one named most often first', () => {
     const links = [
       'https://jobs.lever.co/tidewater',
@@ -135,10 +161,25 @@ describe('the pages of a site a page links to for its jobs', () => {
     expect(pagesOn(`<a class="x" href='/a/people'>${said}</a>`)).toEqual([`${HOME}a/people`]);
   });
 
-  it('goes by a host of the site’s own for them', () => {
+  it('goes by a host of the site’s own for them, but not once it’s there', () => {
     expect(pagesOn('<a href="https://jobs.kelpline.example">See</a>')).toEqual([
       'https://jobs.kelpline.example/',
     ]);
+    const paths = ['/', '/faq', '/life', '/team', '/open-positions'];
+    const page = paths.map((href) => `<a href="${href}">See</a>`).join('');
+    expect(pagesOn(page, 'https://careers.kelpline.example/start')).toEqual([
+      'https://careers.kelpline.example/open-positions',
+    ]);
+  });
+
+  it.each([
+    ['with no quotes', '<a class=nav href=/careers>Careers</a>'],
+    [
+      'with a like attribute before it',
+      '<a data-href="/x" x:href="/y" href="/careers">Careers</a>',
+    ],
+  ])('reads a link %s', (_, page) => {
+    expect(pagesOn(page)).toEqual([`${HOME}careers`]);
   });
 
   it('leaves out other sites, other kinds of link, and the page they’re on', () => {

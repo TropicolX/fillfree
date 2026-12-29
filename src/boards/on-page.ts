@@ -9,17 +9,18 @@ import { type Posting, postingAt } from './posting';
 /** An employer on a board, as the board's addresses name it. */
 export type OnBoard = Required<Pick<Posting, 'board' | 'company'>> & Pick<Posting, 'eu'>;
 
-/** An address with a host of its own, up to what can't be in one. */
-const ADDRESS = /(?:https?:)?\/\/[^\s"'`<>\\|()[\]{},;]+/giu;
+/** An address with a host of its own, up to what can't be in one, or what a script fills in. */
+const ADDRESS = /(?:https?:)?\/\/[^\s"'`<>\\|()[\]{},;$]+/giu;
 
 /**
- * Markup with its addresses as they're read: scripts escape a slash or an "&", and attributes an
- * "&".
+ * Markup with its addresses as they're read. Scripts escape a slash or an "&"; attributes an "&",
+ * and the quotes and tags around an address in what they hold.
  */
 const unescaped = (markup: string): string =>
   markup
     .replace(/\\\/|\\u002f|&#(?:x2f|47);/giu, '/')
-    .replace(/\\u0026|&(?:amp|#x26|#38);/giu, '&');
+    .replace(/\\u0026|&(?:amp|#x26|#38);/giu, '&')
+    .replace(/&(?:quot|apos|lt|gt|#x(?:22|27|3c|3e)|#(?:34|39|60|62));/giu, ' ');
 
 /**
  * The addresses a page's scripts ask a board at, and the ones it had before, each with the
@@ -60,8 +61,9 @@ export function employersOn(markup: string): OnBoard[] {
 /** What the words of a link to a company's jobs start with, in its address or in what it says. */
 const JOBS =
   /(?<!\p{L})(?:careers?|jobs?|join[ _-]?(?:us|our|the)|work[ _-]?(?:with|for|at)[ _-]?us|(?:we[ _’'-]?(?:a?re)?[ _-]?)?hiring|vacanc|open[ _-]?(?:roles|positions)|karriere|stellen|vacature|werken[ _-]?bij|carri[eè]res?|emploi|recrut|empleo|trabaj|carreira|vagas|lavora|karier|praca)/iu;
-/** A link's address and what it says. */
-const LINK = /<a\s[^>]*?href\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*>([\s\S]*?)<\/a>/giu;
+/** A link's address, in quotes or not, and what it says. */
+const LINK =
+  /<a\s[^>]*?(?<![\w:-])href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))[^>]*>([\s\S]*?)<\/a>/giu;
 
 /** How many of a site's links to its jobs are worth following. */
 const MOST = 3;
@@ -78,15 +80,17 @@ export function jobsPagesOn(
   const pages = new Set<string>();
   const here = new URL(at);
   here.hash = '';
-  for (const [, quoted, single, said = ''] of markup.matchAll(LINK)) {
-    const href = unescaped(quoted ?? single ?? '');
+  for (const [, quoted, single, bare, said = ''] of markup.matchAll(LINK)) {
+    const href = unescaped(quoted ?? single ?? bare ?? '');
     if (!URL.canParse(href, at)) continue;
     const page = new URL(href, at);
     page.hash = '';
     // An email address or a phone number has no host.
     if (!isOnSite(page.hostname) || page.href === here.href) continue;
     const words = said.replace(/<[^>]*>/gu, ' ');
-    if (JOBS.test(`${page.hostname}${page.pathname}`) || JOBS.test(words)) pages.add(page.href);
+    // Every page is on a host such as "careers.", once the one they're linked from is.
+    const where = page.hostname === here.hostname ? page.pathname : page.hostname + page.pathname;
+    if (JOBS.test(where) || JOBS.test(words)) pages.add(page.href);
   }
   return [...pages].sort((one, other) => one.length - other.length).slice(0, MOST);
 }
