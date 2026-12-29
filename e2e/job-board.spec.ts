@@ -42,6 +42,39 @@ test('the job board’s jobs come to the Jobs page once countries are chosen in 
   expect(asked).toHaveLength(before);
 });
 
+test('a company whose job board is empty is said to be, with nothing asked that says its name', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  const asked = await hostBoard(
+    context,
+    { SE: madeUp(30, 'Ystad, Sweden', { countries: ['SE'] }) },
+    { none: ['Kelpline B.V.', 'Pilot & Söner'] },
+  );
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await putSetting(page, 'boardPlaces', ['SE']);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
+  await expect(page.getByText('30 jobs', { exact: true })).toBeVisible();
+  const role = page.getByRole('textbox', { name: 'Role or company' });
+  await role.fill('harbour ferries');
+  await expect(page.getByText('3 of 30 jobs')).toBeVisible();
+
+  asked.length = 0;
+  await role.fill('kelpline');
+  await expect(
+    page.getByText('Kelpline B.V. has nothing on its job board right now.'),
+  ).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+  await role.fill('pilot soner');
+  await expect(page.getByText('No jobs match this search.')).toBeVisible();
+  await role.fill('PILOT & soner');
+  await expect(
+    page.getByText('Pilot & Söner has nothing on its job board right now.'),
+  ).toBeVisible();
+  expect(asked).toEqual(['index.json', 'none-0123456789ab.json.gz']);
+});
+
 test('a country named in “Where” has its jobs, whether or not it’s one they look in', async ({
   context,
   page,

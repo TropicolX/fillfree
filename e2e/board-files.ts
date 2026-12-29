@@ -146,11 +146,20 @@ function shelvesOf(lists: readonly EmployerJobs[][]): Map<string, HostedShelf> {
   );
 }
 
-/** Hosts the board with these jobs: gives what was asked for, and a way to hold or fail the files. */
+/** The file of the companies with nothing open. */
+const NONE = 'none-0123456789ab.json.gz';
+
+/** Hosts the board with these jobs, and the names of companies with `none`: gives what was asked for, and a way to hold or fail the files. */
 export async function hostBoard(
   context: BrowserContext,
   jobs: Record<string, EmployerJobs[]>,
-  { until }: { until?: (name: string) => Promise<'fails' | undefined> } = {},
+  {
+    until,
+    none = [],
+  }: {
+    until?: (name: string) => Promise<'fails' | undefined>;
+    none?: readonly string[];
+  } = {},
 ): Promise<string[]> {
   const asked: string[] = [];
   const places = Object.fromEntries(
@@ -161,9 +170,10 @@ export async function hostBoard(
   );
   const hosted = shelvesOf(Object.values(jobs));
   const files = new Map([...hosted.values()].flatMap((shelf) => [...shelf.files]));
+  files.set(NONE, gzipSync(JSON.stringify(none)));
   const shelves = Object.fromEntries([...hosted].map(([name, { shelf }]) => [name, shelf]));
   const indexes: Record<string, unknown> = {
-    '/2/index.json': { at: NOW, jobs: ALL, shelves, places },
+    '/2/index.json': { at: NOW, jobs: ALL, shelves, places, none: NONE },
   };
   await context.route(JOB_BOARD, async (route) => {
     const { pathname } = new URL(route.request().url());

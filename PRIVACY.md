@@ -50,6 +50,10 @@ or more in each, and fillfree asks for the packs yours are in. A request says wh
 and nothing else about you, so it doesn't say which word it's for. All of them together do say which
 packs your words are in, which could tell your profile from someone else's.
 
+Where the words you search for find few jobs or none, it also downloads the list of companies whose
+job boards are empty, to see if you named one. It's one list of them all, the same for everyone, and
+what you typed isn't sent. The request does say that a search found little.
+
 No code of mine runs there, and I keep no log of who asks for a file. Cloudflare, which hosts them,
 sees your address and the files you ask for, to deliver them. The jobs in your countries are asked
 for first, so the order can suggest which those are. If you open that part of Settings before any
