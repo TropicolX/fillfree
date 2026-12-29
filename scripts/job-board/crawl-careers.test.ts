@@ -1,0 +1,228 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { GIVEN_UP, OUT_OF_TIME, type Answer, type Ask } from './ask';
+import { findCareers } from './crawl-careers';
+import type { WithJobs } from './crawl-pages';
+import { readEntries } from './kept-files';
+
+let folder = '';
+beforeEach(() => {
+  folder = mkdtempSync(join(tmpdir(), 'crawl-careers-'));
+});
+afterEach(() => {
+  rmSync(folder, { recursive: true });
+});
+
+const CRAWL = 'CC-MAIN-2027-09';
+const FILE = `crawl-data/${CRAWL}/0.warc.gz`;
+
+/** A page with a job at a company on it, none where it's not said. */
+const jobAt = (company?: string) => {
+  const hiringOrganization = company === undefined ? undefined : { name: company };
+  const job = { '@type': 'JobPosting', title: 'Night Pilot', hiringOrganization };
+  return `<script type="application/ld+json">${JSON.stringify(job)}</script>`;
+};
+const NO_JOB = '<h1>Night Pilot</h1>';
+
+/** What each page of the web had when the crawl read it, by its address. */
+type Web = Record<string, string>;
+
+/**
+ * Has the folder say where a crawl has some pages, three of a site at most, and gives what the
+ * archive answers. Each page is by itself there, 100 bytes on from the one before.
+ */
+function crawled(web: Web, share = '1-of-1', pages: Record<string, number> = {}) {
+  const all = Object.entries(web);
+  const sites = [...Map.groupBy(all.keys(), (i) => new URL(all[i]?.[0] ?? '').host)].map(
+    ([host, theirs]): WithJobs => ({
+      host,
+      pages: pages[host] ?? [...theirs].length,
+      some: [...theirs]
+        .slice(0, 3)
+        .map((i) => ({ address: all[i]?.[0] ?? '', file: FILE, from: i * 100, length: 90 })),
+    }),
+  );
+  mkdirSync(join(folder, 'pages'), { recursive: true });
+  writeFileSync(join(folder, 'pages', `${share}.json`), JSON.stringify(sites));
+  const asked: string[] = [];
+  const ask: Ask = (address, what, { bytes: [from, to] = [0, 0] } = {}) => {
+    expect([address, what, to - from]).toEqual([
+      `https://data.commoncrawl.org/${FILE}`,
+      'file',
+      89,
+    ]);
+    const [url = '', page] = all[from / 100] ?? [];
+    asked.push(url.replace('https://', ''));
+    const record = `WARC/1.0\r\nWARC-Type: response\r\n\r\nHTTP/1.1 200 OK\r\n\r\n${page ?? ''}`;
+    return Promise.resolve({ kind: 'answered', data: record });
+  };
+  return { ask, asked };
+}
+
+const found = (): unknown => JSON.parse(readFileSync(join(folder, `${CRAWL}.json`), 'utf8'));
+/** The hosts of the careers sites among some pages. */
+const hosts = async (web: Web) => {
+  await findCareers(folder, CRAWL, crawled(web).ask);
+  return Object.keys(found() as object).toSorted();
+};
+const left = () => [...readEntries(join(folder, 'waiting')).keys()].toSorted();
+
+describe('the careers sites in a crawl', () => {
+  it('are those with a job on a page that looks like one’s, with how its address is written', async () => {
+    const { ask } = crawled({
+      'https://brightwater.example/careers/night-pilot': NO_JOB,
+      'https://northwind.example/jobs/night-pilot-104233': jobAt('Northwind Freight'),
+      'https://northwind.example/jobs/purser-104232': NO_JOB,
+      'https://northwind.example/jobs/ships-cook-104235': jobAt('Northwind Freight'),
+    });
+    expect(await findCareers(folder, CRAWL, ask)).toBe(
+      `${CRAWL}: 1 careers sites; 2 of the 2 sites that waited were looked at`,
+    );
+    expect(found()).toEqual({ 'northwind.example': ['jobs/*'] });
+  });
+
+  it('are one employer’s, or its site’s own among others', async () => {
+    const on = (host: string, ...companies: (string | undefined)[]): Web =>
+      Object.fromEntries(
+        companies.map((name, i) => [`https://${host}/jobs/pilot-${String(i)}`, jobAt(name)]),
+      );
+    const its = {
+      ...on('careers.kelpline.example', 'Kelpline', 'Kelpline Ports', 'Tidewater'),
+      ...on('klp.example', 'QUIET HARBOUR', 'Quiet Harbour GmbH'),
+      ...on('tidewater.co.uk', 'Tidewater Nets', 'Brightwater'),
+    };
+    const others = {
+      ...on('harbourjobs.example', 'Kelpline', 'Tidewater', 'Brightwater'),
+      ...on('nobody.example', undefined, undefined),
+      ...on('pilots.example', 'Kelpline', 'Tidewater', 'Kelpline'),
+      // The page between has no job by now.
+      ...on('quiet.example', 'Kelpline'),
+      'https://quiet.example/jobs/pilot-1': NO_JOB,
+      'https://quiet.example/jobs/pilot-2': jobAt('Tidewater'),
+      // The boards themselves are read already.
+      'https://jobs.lever.co/kelpline/3f2b8c1e-5a7d-4e90-9b16-2c8d7f4a1e05': jobAt('Kelpline'),
+    };
+    expect(await hosts({ ...its, ...others })).toEqual([
+      'careers.kelpline.example',
+      'klp.example',
+      'tidewater.co.uk',
+    ]);
+  });
+
+  it('are found with as few pages opened as tell, those with the most first', async () => {
+    const pages = ['night-pilot', 'purser-2', 'ships-cook'];
+    const on = (host: string, page: string) =>
+      Object.fromEntries(pages.map((name) => [`https://${host}/jobs/${name}`, page]));
+    const web = {
+      ...on('few.example', NO_JOB),
+      ...on('www.kelpline.example', jobAt('Kelpline')),
+      ...on('kelpline.example', jobAt('Kelpline')),
+    };
+    const many = { 'www.kelpline.example': 40, 'kelpline.example': 5 };
+    const { ask, asked } = crawled(web, '1-of-1', many);
+    // One after another, to see the order: the first answers before the next is asked for.
+    let last: Promise<unknown> = Promise.resolve();
+    const inTurn: Ask = (...what) => {
+      const answer = last.then(() => ask(...what));
+      last = answer;
+      return answer;
+    };
+    await findCareers(folder, CRAWL, inTurn);
+    // Nothing more of a site without a job on its first page.
+    expect(asked.filter((page) => page.startsWith('few'))).toEqual([
+      'few.example/jobs/night-pilot',
+    ]);
+    expect(asked[0]).toBe('www.kelpline.example/jobs/night-pilot');
+    expect(Object.keys(found() as object)).toHaveLength(1);
+  });
+
+  it('are opened once, where a site’s pages are in two files of the index', async () => {
+    const on = (host: string, ...pages: string[]) =>
+      Object.fromEntries(pages.map((page) => [`https://${host}/jobs/${page}`, jobAt('Kelpline')]));
+    const web = {
+      ...on('tidewater.example', 'ships-boy', 'ships-cook', 'ships-diver'),
+      ...on('klp.example', 'night-pilot'),
+      ...on('klp.example', 'purser-2', 'ships-cook', 'ships-diver'),
+    };
+    const { ask, asked } = crawled(web);
+    // As one share of the index has it, and as the next does.
+    const [other, site] = JSON.parse(
+      readFileSync(join(folder, 'pages', '1-of-1.json'), 'utf8'),
+    ) as [WithJobs, WithJobs];
+    const at = (i: number) => ({
+      address: Object.keys(web)[i],
+      file: FILE,
+      from: i * 100,
+      length: 90,
+    });
+    const write = (share: string, sites: unknown[]) => {
+      writeFileSync(join(folder, 'pages', `${share}.json`), JSON.stringify(sites));
+    };
+    write('1-of-1', [other, { ...site, pages: 1, some: [at(3)] }]);
+    write('2-of-2', [{ ...site, pages: 3, some: [at(4), at(5), at(6)] }]);
+    expect(await findCareers(folder, CRAWL, ask)).toContain('2 of the 2 sites that waited');
+    // It has four, one more than the other.
+    expect(asked[0]).toBe('klp.example/jobs/night-pilot');
+    expect(asked.filter((page) => page.startsWith('klp')).toSorted()).toEqual([
+      'klp.example/jobs/night-pilot',
+      'klp.example/jobs/purser-2',
+      'klp.example/jobs/ships-cook',
+    ]);
+  });
+
+  it('wait for the next run where this one has no time for them, or can’t read them', async () => {
+    const web = {
+      'https://brightwater.example/jobs/night-pilot': jobAt('Brightwater'),
+      'https://kelpline.example/jobs/night-pilot': jobAt('Kelpline'),
+      'https://northwind.example/jobs/night-pilot': jobAt('Northwind Freight'),
+      'https://northwind.example/jobs/ships-cook': jobAt('Northwind Freight'),
+      'https://tidewater.example/jobs/ships-cook': jobAt('Tidewater'),
+    };
+    const { ask, asked } = crawled(web);
+    const failed = (why: string): Answer => ({ kind: 'failed', why });
+    const cutShort: Ask = async (address, what, within) => {
+      const answer = await ask(address, what, within);
+      if (within?.bytes?.[0] === 0) return answer;
+      return failed(within?.bytes?.[0] === 100 ? GIVEN_UP : OUT_OF_TIME);
+    };
+    const said = await findCareers(folder, CRAWL, cutShort);
+    expect(said.split('\n')).toEqual([
+      `${CRAWL}: 1 careers sites; 1 of the 4 sites that waited were looked at`,
+      `  ${OUT_OF_TIME}: 2`,
+      `  ${GIVEN_UP}: 1`,
+    ]);
+    expect(found()).toEqual({ 'brightwater.example': ['jobs/*'] });
+    expect(left()).toEqual(['kelpline.example', 'northwind.example', 'tidewater.example']);
+    expect(existsSync(join(folder, 'pages'))).toBe(false);
+
+    asked.length = 0;
+    expect(await findCareers(folder, CRAWL, ask)).toBe(
+      `${CRAWL}: 4 careers sites; 3 of the 3 sites that waited were looked at`,
+    );
+    expect(asked.some((page) => page.startsWith('brightwater'))).toBe(false);
+    // Nothing's left, so there's nothing to go on with.
+    expect(existsSync(join(folder, 'waiting'))).toBe(false);
+  });
+
+  it('are found once, with “www.” and without', async () => {
+    const web = (...sites: string[]): Web =>
+      Object.fromEntries(
+        sites.map((site) => [`https://${site}/jobs/night-pilot`, jobAt('Kelpline')]),
+      );
+    const names = ['klp.example', 'www.kelpline.example'];
+    await findCareers(folder, CRAWL, crawled(web(...names)).ask);
+    const again = crawled(web('www.klp.example', 'kelpline.example'));
+    await findCareers(folder, CRAWL, again.ask);
+    expect(again.asked).toEqual([]);
+    expect(Object.keys(found() as object)).toEqual(names);
+  });
+
+  it('are none where the archive hasn’t the page any more', async () => {
+    crawled({ 'https://kelpline.example/jobs/night-pilot': '' });
+    const gone: Ask = () => Promise.resolve({ kind: 'gone' });
+    expect(await findCareers(folder, CRAWL, gone)).toContain('1 of the 1 sites');
+    expect(found()).toEqual({});
+  });
+});
