@@ -9,15 +9,8 @@
 name: Crawled
 
 on:
-  schedule:
-    # Not on the hour, when GitHub has the most to start.
-    - cron: '53 1,9,17 * * *'
-  workflow_dispatch:
-    inputs:
-      crawl:
-        description: The crawl, by its name, where it isn't the newest
-        type: string
-        default: ''
+  push:
+    branches: [try-crawled]
 
 permissions:
   actions: read
@@ -31,7 +24,7 @@ env:
   # from a pull request, whose fork can have a `main` of its own.
   LEFT: >-
     [.artifacts[] | select((.expired | not) and (.workflow_run
-    | .head_branch == "main" and .head_repository_id == .repository_id))]
+    | .head_branch == "try-crawled" and .head_repository_id == .repository_id))]
     | max_by(.created_at) | .workflow_run.id // empty
 
 jobs:
@@ -47,7 +40,7 @@ jobs:
       - id: due
         env:
           GH_TOKEN: ${{ github.token }}
-          CRAWL: ${{ inputs.crawl }}
+          CRAWL: ''
         run: |
           if [ -z "$CRAWL" ]; then
             CRAWL=$(curl -fsS --retry 5 --retry-all-errors https://index.commoncrawl.org/collinfo.json | jq -r '.[0].id')
@@ -72,16 +65,7 @@ jobs:
       max-parallel: 5
       matrix:
         share:
-          - 1-of-10
-          - 2-of-10
-          - 3-of-10
-          - 4-of-10
-          - 5-of-10
-          - 6-of-10
-          - 7-of-10
-          - 8-of-10
-          - 9-of-10
-          - 10-of-10
+          - 9-of-99
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:

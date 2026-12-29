@@ -23,7 +23,7 @@ import type { Seen } from './web-data';
 
 const HOUR = 60 * 60 * 1000;
 /** How long a run goes on opening pages. */
-const LONGEST = 5 * HOUR;
+const LONGEST = 0.12 * HOUR;
 /** How many sites' pages are opened at once, all of them at the archive's pace. */
 const AT_ONCE = 4;
 /** How often what's been found is written, in case the run is cut short. */
