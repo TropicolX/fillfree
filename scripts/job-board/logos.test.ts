@@ -543,7 +543,7 @@ describe('looking for an employer’s logo', () => {
       // The board gives the name that the feed's led to.
       const led: Web = {
         [BOARD]: boardPage(www),
-        [`${SITE}/robots.txt`]: answered('', `${www}/x`),
+        [`${SITE}/robots.txt`]: answered('', `${www}/robots.txt`),
       };
       const other = (await looked(led, undefined, lead)).addresses;
       expect(other.filter((one) => one === `${www}/`)).toHaveLength(1);

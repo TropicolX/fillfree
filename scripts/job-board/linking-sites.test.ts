@@ -85,6 +85,18 @@ describe('the sites that link to a board', () => {
     expect(asked.some((page) => page.startsWith('harbour'))).toBe(false);
   });
 
+  it('are followed to the board they lead everything to, their robots.txt too', async () => {
+    const all = leading('https://jobs.lever.co/kelpline');
+    const { employers } = await linking(['careers.kelpline.example'], {
+      'https://careers.kelpline.example/robots.txt': {
+        ...all,
+        data: '<h1>Kelpline</h1>',
+      } as Answer,
+      'https://careers.kelpline.example/': all,
+    });
+    expect(employers).toEqual(['kelpline']);
+  });
+
   it('are followed to where a page of theirs is now, by the rules of the website it’s on', async () => {
     const shut = 'User-agent: *\nDisallow: /jobs';
     const { said, asked, employers } = await linking(

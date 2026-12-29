@@ -39,10 +39,12 @@ export class RulesOfWebsites {
     if (had !== undefined) return had;
     const answer = await this.#ask(`${origin}/robots.txt`, 'file', ONCE);
     if (answer.kind === 'failed') return undefined;
-    // With none, everything may be asked for.
+    // With none, everything may be asked for. A page is none: some hosts lead every address of
+    // theirs to the one, whatever's asked for.
     const { data, from = origin } = answer.kind === 'answered' ? answer : { data: '' };
-    const there = new URL(from).origin;
-    const { mayAsk, gap = 0 } = rulesIn(String(data), there);
+    const isPage = from !== origin && new URL(from).pathname !== '/robots.txt';
+    const there = isPage ? origin : new URL(from).origin;
+    const { mayAsk, gap = 0 } = rulesIn(isPage ? '' : String(data), there);
     const rules = { there, mayAsk, gap };
     this.#read.set(origin, rules).set(there, rules);
     return rules;
