@@ -70,7 +70,7 @@ async function rested(page: Page): Promise<void> {
  * Where axe can't tell a text's contrast, as where its ground is drawn by a pseudo-element, its
  * words have a shadow, its letters are copies drawn by a pseudo-element, or something is laid
  * over it: measured from what's drawn, against WCAG 2.2's 1.4.3 (4.5:1, or 3:1 for text of 24px,
- * or bold of 18.66px). The text's box is taken as it is, and again with its letters' fill made
+ * or bold of 18.66px). The place its words are is taken as it is, and again with their fill made
  * clear (only that, so a disc or a line drawn in the text's colour stays), so the pixels that
  * changed are its letters and what was under them is their ground. Letters are held against each
  * ground under a twentieth of them or more, by the contrast of their pixels at the 90th
@@ -119,6 +119,14 @@ async function measured(page: Page, selector: string): Promise<string | null> {
         if (Number(alpha) >= 1) return null;
       }
     }
+    const lines: DOMRect[] = [];
+    const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (let node = texts.nextNode(); node !== null; node = texts.nextNode()) {
+      if ((node.textContent ?? '').trim() === '') continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      lines.push(...Array.from(range.getClientRects()));
+    }
     // Where every line of it is drawn straight on one solid ground that holds it, with nothing
     // between, nothing fading or blending it and nothing drawn over its letters, its contrast is
     // its colours' (WCAG's own measure), as axe finds it when it can. Axe gives up where the
@@ -134,14 +142,6 @@ async function measured(page: Page, selector: string): Promise<string | null> {
           const { content } = getComputedStyle(on, part);
           return content !== 'none' && content !== 'normal';
         });
-      const lines: DOMRect[] = [];
-      const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-      for (let node = texts.nextNode(); node !== null; node = texts.nextNode()) {
-        if ((node.textContent ?? '').trim() === '') continue;
-        const range = document.createRange();
-        range.selectNodeContents(node);
-        lines.push(...Array.from(range.getClientRects()));
-      }
       // Everything is hit for the look, as above: a ground or a layer that takes no clicks is
       // drawn all the same.
       const hittable = document.createElement('style');
@@ -192,9 +192,14 @@ async function measured(page: Page, selector: string): Promise<string | null> {
       }
       return { text: style.color, ground: getComputedStyle(ground).backgroundColor };
     })();
-    const { left, top, right, bottom } = element.getBoundingClientRect();
-    const x = Math.max(0, Math.floor(left));
-    const y = Math.max(0, Math.floor(top));
+    // Where its words are, within it: the round corners of a small ground can be drawn a little
+    // differently once the letters on it are clear, and beside a letter or two they'd count.
+    const own = element.getBoundingClientRect();
+    const within = lines.length === 0 ? [own] : lines;
+    const x = Math.max(0, Math.floor(Math.max(own.left, Math.min(...within.map((at) => at.left)))));
+    const y = Math.max(0, Math.floor(Math.max(own.top, Math.min(...within.map((at) => at.top)))));
+    const right = Math.min(own.right, Math.max(...within.map((at) => at.right)));
+    const bottom = Math.min(own.bottom, Math.max(...within.map((at) => at.bottom)));
     const style = getComputedStyle(element);
     const size = Number.parseFloat(style.fontSize);
     return {

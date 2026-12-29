@@ -176,3 +176,33 @@ test('text a layer leaves as the end comes into sight is measured once it has go
 </script>`);
   expect(await violations(page)).toEqual([]);
 });
+
+/** A single letter on a small rounded ground, swept in from its left behind it, on a dark card. */
+const chip = (colour: string) => `<!doctype html>
+<html lang="en">
+<title>Made up</title>
+<style>
+  body { margin: 0; font-family: sans-serif; background: #0b0f2a; }
+  p { margin: 40.3px; color: #fff; font-size: 17px; }
+  b {
+    position: relative; z-index: 0; padding: 2px 8px 3px; border-radius: 6px;
+    color: ${colour}; font-weight: 400;
+  }
+  b::before {
+    position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: #ffe500;
+    content: ''; transform-origin: left center; animation: sweep 0.1s both;
+  }
+  @keyframes sweep { from { transform: scaleX(0); } }
+</style>
+<p>Documents <b>1</b></p>`;
+
+test('a letter on a rounded highlight is measured where it is, not at the highlight’s corners', async ({
+  page,
+}) => {
+  await page.setContent(chip('#111'));
+  expect(await violations(page)).toEqual([]);
+  await page.setContent(chip('#b8a500'));
+  expect(await violations(page)).toEqual([
+    expect.stringMatching(/^color-contrast \(measured\): b .* on rgb\(255, 229, 0\)/u),
+  ]);
+});

@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { CURRENT_SCHEMA_VERSION } from '../src/storage/backup';
+import { violations } from './accessibility';
 import { hostBoard, madeUp } from './board-files';
 import { expect, test, withMotion } from './fixtures';
 import { backUp } from './agent-setup';
@@ -241,6 +242,7 @@ test('a backup with things in it is welcomed back by name, with how many of each
   const came = page.getByRole('region', { name: 'Your backup' });
   await expect(came.getByRole('term')).toHaveText(['Documents']);
   await expect(came.getByRole('definition')).toHaveText(['1']);
+  expect(await violations(page)).toEqual([]);
   // Its count on its label's line, whole, in the narrowest window with the card beside the words
   // and on a phone, where it's under them.
   const count = came.getByRole('definition');
