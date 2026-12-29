@@ -1,22 +1,26 @@
 // Finds employers' own careers sites among those with pages that look like jobs' in a crawl of the
-// web, for `pnpm jobs:sites` to add to the ones there are.
+// web, for `pnpm jobs:sites` to add to the ones there are, and the employers with a board that those
+// pages link to, for `pnpm jobs:find`.
 //
 // Run: pnpm jobs:crawl-careers <folder> <crawl>
 // The folder's `pages/` has the sites (`crawl-index.ts`). A few of each one's pages are opened as the
 // crawl read them, to see whether they have a job, whose, and how their addresses are written: no
 // site is asked for anything here. The archive's pace for that (`ask.ts`) makes it hours, so a run
 // opens as many as it has time for, the sites with the most pages first. The rest wait in the folder's
-// `waiting/` for the next, and what's been found so far is in its "CC-MAIN-2027-09.json".
+// `waiting/` for the next, and what's been found so far is in its "CC-MAIN-2027-09.json" and, for the
+// employers linked to, in its `links/` (`page-links.ts`).
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { addressesOn } from '../../src/boards/on-page';
 import { boardAsker, type Ask } from './ask';
 import { domainOf } from './careers-shares';
-import { ARCHIVE } from './crawl';
+import { ARCHIVE, whoseAre } from './crawl';
 import type { PageAt, WithJobs } from './crawl-pages';
 import { jobOnPage } from './job-page';
 import { readEntries, writeEntries, writeWhole } from './kept-files';
 import { isNamedFor } from './logo-whose';
+import { readLinks, writeLinks } from './page-links';
 import { shapeOf } from './site-pages';
 import { bare, careersAmong, goesBy, type Sites } from './sites';
 import type { Seen } from './web-data';
@@ -57,8 +61,15 @@ async function opened({ file, from, length }: PageAt, ask: Ask): Promise<string 
   return answer.kind === 'answered' ? String(answer.data) : '';
 }
 
-/** What a few of a site's pages have of its jobs. Without one on the first, no more are opened. */
-async function seenOn({ host, some }: WithJobs, ask: Ask): Promise<Seen | Unread> {
+/**
+ * What a few of a site's pages have of its jobs. Without one on the first, no more are opened. Each
+ * address on them goes to `linked`.
+ */
+async function seenOn(
+  { host, some }: WithJobs,
+  ask: Ask,
+  linked: (address: string) => void,
+): Promise<Seen | Unread> {
   const seen: Seen = { host, page: '', jobs: 0, companies: new Map(), shapes: new Map() };
   const count = (counts: Map<string, number>, name: string) => {
     counts.set(name, (counts.get(name) ?? 0) + 1);
@@ -66,6 +77,7 @@ async function seenOn({ host, some }: WithJobs, ask: Ask): Promise<Seen | Unread
   for (const page of some) {
     const read = await opened(page, ask);
     if (typeof read !== 'string') return read;
+    for (const address of addressesOn(read)) linked(address);
     const job = jobOnPage(read);
     if (job === undefined && seen.jobs === 0) return seen;
     if (job === undefined) continue;
@@ -98,12 +110,14 @@ export async function findCareers(folder: string, crawl: string, ask: Ask): Prom
     ? (JSON.parse(readFileSync(at, 'utf8')) as Sites['sites'])
     : ({} satisfies Sites['sites']);
   const known = new Set(Object.keys(found).map(bare));
+  const links = whoseAre(readLinks(folder, crawl));
   const waiting = readWaiting(folder);
   const all = waiting.size;
   const reasons = new Map<string, number>();
 
   const save = () => {
     writeWhole(at, found);
+    writeLinks(folder, crawl, links.seen());
     writeEntries(join(folder, 'waiting'), waiting);
     rmSync(join(folder, 'pages'), { recursive: true, force: true });
   };
@@ -113,7 +127,7 @@ export async function findCareers(folder: string, crawl: string, ask: Ask): Prom
   const look = async (site: WithJobs) => {
     // Answered with "www." and without, it's one site: the other can be found while this one is read.
     const isKnown = () => known.has(bare(site.host));
-    const seen = isKnown() ? undefined : await seenOn(site, ask).catch(broken);
+    const seen = isKnown() ? undefined : await seenOn(site, ask, links.add).catch(broken);
     if (seen !== undefined && 'why' in seen) {
       reasons.set(seen.why, (reasons.get(seen.why) ?? 0) + 1);
       if (seen.isForGood) waiting.delete(site.host);
@@ -136,9 +150,12 @@ export async function findCareers(folder: string, crawl: string, ask: Ask): Prom
   save();
   // So that a folder with nothing left to open says so.
   if (waiting.size === 0) rmSync(join(folder, 'waiting'), { recursive: true });
+  const { employers, sites } = links.seen();
   return [
     `${crawl}: ${String(Object.keys(found).length)} careers sites; ${String(all - waiting.size)} ` +
       `of the ${String(all)} sites that waited were looked at`,
+    `  Their pages link to ${String(employers.length)} employers with a board, and to ` +
+      `${String(sites.length)} on job systems`,
     ...[...reasons].map(([why, many]) => `  ${why}: ${String(many)}`),
   ].join('\n');
 }

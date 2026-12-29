@@ -3,9 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GIVEN_UP, OUT_OF_TIME, type Answer, type Ask } from './ask';
+import type { Seen } from './crawl';
 import { findCareers } from './crawl-careers';
 import type { WithJobs } from './crawl-pages';
 import { readEntries } from './kept-files';
+import { readLinks } from './page-links';
 
 let folder = '';
 beforeEach(() => {
@@ -67,6 +69,7 @@ const hosts = async (web: Web) => {
   await findCareers(folder, CRAWL, crawled(web).ask);
   return Object.keys(found() as object).toSorted();
 };
+const LINKS_NOBODY = '  Their pages link to 0 employers with a board, and to 0 on job systems';
 const left = () => [...readEntries(join(folder, 'waiting')).keys()].toSorted();
 
 describe('the careers sites in a crawl', () => {
@@ -77,9 +80,10 @@ describe('the careers sites in a crawl', () => {
       'https://northwind.example/jobs/purser-104232': NO_JOB,
       'https://northwind.example/jobs/ships-cook-104235': jobAt('Northwind Freight'),
     });
-    expect(await findCareers(folder, CRAWL, ask)).toBe(
+    expect((await findCareers(folder, CRAWL, ask)).split('\n')).toEqual([
       `${CRAWL}: 1 careers sites; 2 of the 2 sites that waited were looked at`,
-    );
+      LINKS_NOBODY,
+    ]);
     expect(found()).toEqual({ 'northwind.example': ['jobs/*'] });
   });
 
@@ -190,6 +194,7 @@ describe('the careers sites in a crawl', () => {
     const said = await findCareers(folder, CRAWL, cutShort);
     expect(said.split('\n')).toEqual([
       `${CRAWL}: 1 careers sites; 1 of the 4 sites that waited were looked at`,
+      LINKS_NOBODY,
       `  ${OUT_OF_TIME}: 2`,
       `  ${GIVEN_UP}: 1`,
     ]);
@@ -198,7 +203,7 @@ describe('the careers sites in a crawl', () => {
     expect(existsSync(join(folder, 'pages'))).toBe(false);
 
     asked.length = 0;
-    expect(await findCareers(folder, CRAWL, ask)).toBe(
+    expect(await findCareers(folder, CRAWL, ask)).toContain(
       `${CRAWL}: 4 careers sites; 3 of the 3 sites that waited were looked at`,
     );
     expect(asked.some((page) => page.startsWith('brightwater'))).toBe(false);
@@ -218,6 +223,7 @@ describe('the careers sites in a crawl', () => {
         : Promise.resolve({ kind: 'answered', data: Object.create(null) as unknown });
     expect((await findCareers(folder, CRAWL, breaking)).split('\n')).toEqual([
       `${CRAWL}: 1 careers sites; 3 of the 3 sites that waited were looked at`,
+      LINKS_NOBODY,
       '  TypeError: Cannot convert object to primitive value: 2',
     ]);
     expect(found()).toEqual({ 'kelpline.example': ['jobs/*'] });
@@ -236,6 +242,46 @@ describe('the careers sites in a crawl', () => {
     await findCareers(folder, CRAWL, again.ask);
     expect(again.asked).toEqual([]);
     expect(Object.keys(found() as object)).toEqual(names);
+  });
+
+  it('have the employers with a board that their pages link to noted, with a job there or none', async () => {
+    const link = (at: string) => `<a href="https://${at}">Night Pilot</a>`;
+    const first = {
+      'https://harbours.example/jobs/night-pilot':
+        NO_JOB +
+        link('jobs.ashbyhq.com/Northwind/3f2b8c1e-5a7d-4e90-9b16-2c8d7f4a1e05') +
+        link('brightwater.bamboohr.com/careers/12') +
+        // One the collector doesn't read, and one that's nobody's.
+        link('tidewater.wd3.myworkdayjobs.com/Pilots/job/Ystad/Night-Pilot_104233') +
+        link('www.bamboohr.com/pricing'),
+      'https://kelpline.example/jobs/night-pilot': jobAt('Kelpline'),
+      'https://kelpline.example/jobs/purser-2': `${jobAt(
+        'Kelpline',
+      )}<script>fetch("https:\\/\\/boards-api.greenhouse.io\\/v1\\/boards\\/kelpline\\/jobs")</script>`,
+    };
+    expect((await findCareers(folder, CRAWL, crawled(first).ask)).split('\n')[1]).toBe(
+      '  Their pages link to 2 employers with a board, and to 1 on job systems',
+    );
+    const linked = {
+      employers: [
+        { board: 'ashby', name: 'northwind' },
+        { board: 'greenhouse', name: 'kelpline' },
+      ],
+      sites: ['brightwater.bamboohr.com'],
+    };
+    const byName = (links: Seen) => ({
+      ...links,
+      employers: links.employers.toSorted((a, b) => a.board.localeCompare(b.board)),
+    });
+    expect(byName(readLinks(folder, CRAWL))).toEqual(linked);
+
+    // The next run adds to them.
+    const next = { 'https://klp.example/jobs/night-pilot': link('jobs.lever.co/klp') };
+    await findCareers(folder, CRAWL, crawled(next).ask);
+    expect(byName(readLinks(folder, CRAWL))).toEqual({
+      ...linked,
+      employers: [...linked.employers, { board: 'lever', name: 'klp' }],
+    });
   });
 
   it('are none where the archive hasn’t the page any more', async () => {

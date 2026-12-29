@@ -48,11 +48,16 @@ function asPage(address: string): string {
   return `https://${at === undefined || page === undefined ? rest : rest.replace(at, page)}`;
 }
 
+/** The addresses a page links to, holds or asks, one on a board as the employer's page there. */
+export function* addressesOn(markup: string): Generator<string> {
+  for (const [address] of unescaped(markup).matchAll(ADDRESS)) yield asPage(address);
+}
+
 /** The employers whose boards a page links to, holds or asks, the one it names most often first. */
 export function employersOn(markup: string): OnBoard[] {
   const found = new Map<string, { on: OnBoard; times: number }>();
-  for (const [address] of unescaped(markup).matchAll(ADDRESS)) {
-    const { board, company, eu } = postingAt(asPage(address)) ?? {};
+  for (const address of addressesOn(markup)) {
+    const { board, company, eu } = postingAt(address) ?? {};
     if (board === undefined || company === undefined) continue;
     const key = `${board}:${company.toLowerCase()}`;
     const one = found.get(key) ?? { on: { board, company, ...(eu && { eu }) }, times: 0 };

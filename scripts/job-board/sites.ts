@@ -114,10 +114,13 @@ export function careersAmong(seen: readonly Seen[]): Sites['sites'] {
 function crawledIn(folder: string): [crawl: string, sites: Sites['sites']][] {
   const from = join(folder, 'crawled');
   const files = existsSync(from) ? readdirSync(from).toSorted() : [];
-  return files.map((file) => [
-    file.replace(/\.json$/, ''),
-    Sites.shape.sites.parse(JSON.parse(readFileSync(join(from, file), 'utf8'))),
-  ]);
+  // Beside them are the links in their pages, for `find.ts`.
+  return files
+    .filter((file) => file.endsWith('.json'))
+    .map((file) => [
+      file.replace(/\.json$/, ''),
+      Sites.shape.sites.parse(JSON.parse(readFileSync(join(from, file), 'utf8'))),
+    ]);
 }
 
 /**

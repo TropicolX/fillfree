@@ -140,10 +140,13 @@ export interface Seen {
   sites: string[];
 }
 
-/** Who the addresses added to it are of, each once. */
-export function whoseAre(): { add: (address: string) => void; seen: () => Seen } {
-  const found = new Map<string, OnBoard>();
-  const sites = new Set<string>();
+/** Who the addresses added to it are of, each once, with those `before` them. */
+export function whoseAre(before: Seen = { employers: [], sites: [] }): {
+  add: (address: string) => void;
+  seen: () => Seen;
+} {
+  const found = new Map(before.employers.map((employer) => [keyOf(employer), employer]));
+  const sites = new Set(before.sites);
   return {
     add: (address) => {
       const site = siteOf(address);

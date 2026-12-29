@@ -1,9 +1,10 @@
 import { gzipSync } from 'node:zlib';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { find } from './find';
+import { writeLinks } from './page-links';
 import { webGraph } from './web-graph.fixture';
 
 const ASHBY = 'com,ashbyhq,jobs)/';
@@ -62,7 +63,7 @@ function web(all: Record<string, string[] | 'down'>, linked: Record<string, stri
   };
   return { send, asked };
 }
-const on = (...names: string[]) => names.map((name) => ({ board: 'ashby', name }));
+const on = (...names: string[]) => names.map((name) => ({ board: 'ashby' as const, name }));
 /** Finds the employers on Ashby alone, or on other hosts. */
 const findOn = (
   send: typeof fetch,
@@ -152,6 +153,36 @@ describe('find', () => {
     expect(asked).toEqual([]);
     await findOn(send, [BAMBOOHR]);
     expect(asked).toEqual(names.slice(0, 12));
+  });
+
+  it('adds those that a crawl’s pages link to, each once, on a day the crawls can’t be read too', async () => {
+    const said: string[] = [];
+    const say = (line: string) => said.push(line);
+    const links = (crawl: string, names: string[], sites: string[] = []) => {
+      mkdirSync(join(folder, 'crawled'), { recursive: true });
+      writeLinks(join(folder, 'crawled'), crawl, { employers: on(...names), sites });
+    };
+    writeFileSync(join(folder, 'employers.json'), JSON.stringify(on('northwind')));
+    links('first', ['northwind', 'harbour'], ['kelpline.bamboohr.com']);
+    links('second', ['harbour', 'tidewater']);
+    const { send } = web({ third: 'down' });
+    await expect(findOn(send, [ASHBY], say)).rejects.toThrow('HTTP 503');
+    expect(read('employers.json')).toEqual(on('northwind', 'harbour', 'tidewater'));
+    expect(read('on-systems.json')).toEqual(['kelpline.bamboohr.com']);
+
+    // One that's taken out once its board is gone stays out, and what's found since is added.
+    writeFileSync(join(folder, 'employers.json'), JSON.stringify(on('northwind', 'tidewater')));
+    links('first', ['northwind', 'harbour'], ['kelpline.bamboohr.com', 'klp.bamboohr.com']);
+    links('second', ['harbour', 'tidewater', 'klp']);
+    await expect(findOn(send, [ASHBY], say)).rejects.toThrow('HTTP 503');
+    expect(read('employers.json')).toEqual(on('northwind', 'tidewater', 'klp'));
+    expect(read('on-systems.json')).toEqual(['kelpline.bamboohr.com', 'klp.bamboohr.com']);
+    expect(said).toEqual([
+      'links in first: 1 new, 2 in all; on job systems, 1 and 1',
+      'links in second: 1 new, 3 in all; on job systems, 0 and 1',
+      'links in first: 0 new, 2 in all; on job systems, 1 and 2',
+      'links in second: 1 new, 3 in all; on job systems, 0 and 2',
+    ]);
   });
 
   it('takes a list of crawls alone as read for the first four boards', async () => {
