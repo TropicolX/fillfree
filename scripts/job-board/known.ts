@@ -49,11 +49,18 @@ export const writeOnSystems = (folder: string, sites: readonly string[]): void =
   writeWhole(onSystemsAt(folder), sites);
 };
 
+/** When the boards were first read for every kind of job: before, only software ones were kept. */
+const EVERY_KIND_FROM = Date.parse('2026-12-28T17:24:00Z');
+/** A reading, or where it found nothing but there may have been jobs it didn't keep, a long old one. */
+const asKept = (held: Held): Held =>
+  held.jobs.length === 0 && held.readAt < EVERY_KIND_FROM ? { ...held, readAt: 0 } : held;
+
 /**
  * What a folder's last run held, by `keyOf`, or nothing where there hasn't been one. Written by
  * these scripts alone. One that can't be read is an error: going on would lose it.
  */
-export const readHeld = (folder: string): Map<string, Held> => readEntries(join(folder, 'held'));
+export const readHeld = (folder: string): Map<string, Held> =>
+  new Map([...readEntries<Held>(join(folder, 'held'))].map(([key, held]) => [key, asKept(held)]));
 
 export const writeHeld = (folder: string, held: ReadonlyMap<string, Held>): void => {
   writeEntries(join(folder, 'held'), held);

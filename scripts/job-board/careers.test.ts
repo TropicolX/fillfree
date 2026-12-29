@@ -146,6 +146,24 @@ describe('the careers sites of a folder', () => {
     expect(await at(NOW + 6 * DAY)).toEqual([BUSY, QUIET]);
   });
 
+  it('are left for ten hours with none, where only software jobs were looked for', async () => {
+    const first = Date.parse('2026-12-28T19:29:00Z');
+    const [last, refused] = ['careers.kelpline.example', 'careers.tidewater.example'];
+    const none = { triedAt: first, jobs: {}, others: {}, refused: {} };
+    writeEntries(join(folder, 'careers'), [
+      [last, { ...none, readAt: first - 1 }],
+      [QUIET, { ...none, readAt: first }],
+      // Never read, however often it's been tried.
+      [refused, { ...none, readAt: 0 }],
+    ]);
+    const web = { [`https://${last}/sitemap.xml`]: pages(`https://${last}/`) };
+    const at = async (now: number) => (await read(web, [last, QUIET, refused], now)).hosts;
+    expect(await at(first + 9 * HOUR)).toEqual([]);
+    expect(await at(first + 10 * HOUR)).toEqual([last]);
+    // It's been read for every kind since.
+    expect(await at(first + 20 * HOUR)).toEqual([]);
+  });
+
   it('are read from the one it’s longest since it was tried', async () => {
     const other = 'careers.kelpline.example';
     await read(WEB, [QUIET]);

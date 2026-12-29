@@ -97,6 +97,10 @@ const readKnown = (folder: string): Map<string, Known> => readEntries(at(folder)
 const jobsOf = (site: Known | undefined) => Object.values(site?.jobs ?? {});
 /** Whether there are pages of a site, or lists of them, that there was no time for: jobs, maybe. */
 const isInPart = ({ more, lists }: Site) => more === true || lists !== undefined;
+/** When these were first read for every kind of job: before, only software ones were looked for. */
+const EVERY_KIND_FROM = Date.parse('2026-12-28T19:29:00Z');
+/** Whether a site was last read before then: it may have jobs that weren't. */
+const isOldReading = ({ readAt }: Site) => readAt > 0 && readAt < EVERY_KIND_FROM;
 
 /** The sites to read now: those with jobs, then the rest, each from the longest untried. */
 function dueNow(hosts: readonly string[], known: ReadonlyMap<string, Known>, now: number) {
@@ -107,7 +111,7 @@ function dueNow(hosts: readonly string[], known: ReadonlyMap<string, Known>, now
     if (site.whose === 'others') return OTHERS_FOR;
     // One that couldn't be read since waits as long as any, though it has pages left to read.
     if (site.more === true && site.readAt === site.triedAt) return 0;
-    return hasJobs(host) || isInPart(site) ? LEFT_FOR : QUIET_FOR;
+    return hasJobs(host) || isInPart(site) || isOldReading(site) ? LEFT_FOR : QUIET_FOR;
   };
   return hosts
     .filter((host) => now - triedAt(host) >= leftFor(host))
