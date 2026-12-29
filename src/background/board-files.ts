@@ -1,11 +1,13 @@
 import { keepJobsByPlace } from '../job-board/kept';
 import { hostedIndex, refreshShelves } from '../job-board/kept-shelves';
+import { deleteBoardsLeft } from '../job-board/list-as-left';
 import { EVERYWHERE, leftOutOf, NOWHERE_SAID, partNamed } from '../job-board/places';
 import type { AppDb } from '../storage/db';
 
 /*
  * What's kept of the job board (DESIGN 7, "Every job there is"): how many jobs each country has, for
- * choosing them, and every shelf. No shelf where they turned the board off.
+ * choosing them, and every shelf. Where they turned the board off, no shelf, and no list left with its
+ * jobs.
  */
 
 /** Brings how many jobs each country has up to what's hosted. */
@@ -35,6 +37,7 @@ export const boardFiles =
     const chosen = await places();
     if (chosen.length === 0) {
       await db.shelves.clear();
+      await deleteBoardsLeft(db);
       return true;
     }
     const hosted = await hostedIndex(send);

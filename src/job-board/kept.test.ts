@@ -3,6 +3,7 @@ import { Dexie } from 'dexie';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppDb } from '../storage/db';
 import { jobsByPlace, keepJobsByPlace, type KeptBoard } from './kept';
+import { type KeptAsLeft, LIST_AS_LEFT } from './list-as-left';
 import type { ShelfIndex } from './shelf-index';
 import { STARTUP_JOBS, STARTUP_JOBS_CHANGED } from './startup-jobs';
 
@@ -40,14 +41,18 @@ describe('how many jobs each place has', () => {
     expect(written).not.toHaveBeenCalled();
   });
 
-  it('is alone but for how the reading of Startup Jobs stands, with an earlier version’s rows gone', async () => {
+  it('is with how the reading of Startup Jobs stands and the list as it was left, an earlier version’s rows gone', async () => {
     await keepJobsByPlace(db, indexAt(1));
     const reading = { name: STARTUP_JOBS, read: { SE: { wholeAt: 7 } }, refused: false } as const;
     const index = { name: 'index.json', index: { places: {} } } as unknown as KeptBoard;
     const file = { name: 'SE-1.json.gz', bytes: new Uint8Array(1) } as unknown as KeptBoard;
-    await db.board.bulkPut([reading, { name: STARTUP_JOBS_CHANGED, changedAt: 9 }, index, file]);
+    const left = { name: LIST_AS_LEFT } as KeptAsLeft;
+    const changed = { name: STARTUP_JOBS_CHANGED, changedAt: 9 } as const;
+    await db.board.bulkPut([reading, changed, left, index, file]);
     await keepJobsByPlace(db, indexAt(1));
-    expect(await names()).toEqual(['jobs by place', STARTUP_JOBS, STARTUP_JOBS_CHANGED]);
+    expect(await names()).toEqual([
+      ...['jobs by place', LIST_AS_LEFT, STARTUP_JOBS, STARTUP_JOBS_CHANGED],
+    ]);
     expect(await db.board.get(STARTUP_JOBS)).toEqual(reading);
   });
 });

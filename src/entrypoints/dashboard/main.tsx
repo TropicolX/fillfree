@@ -67,7 +67,8 @@ import { railAsk } from '../../asks/rail-ask';
 import { letters } from '../../app/documents/letters';
 import { tailorings } from '../../app/documents/tailorings';
 import { closerReads } from '../../app/feed/closer-reads';
-import { placesInUse } from '../../app/feed/board-for';
+import { listAsLeft } from '../../app/feed/as-left';
+import { placesInUse, placesSeen } from '../../app/feed/board-for';
 import { jobBoard } from '../../app/feed/job-board';
 import { employerLookUp } from '../../app/feed/look-for';
 import { fitKeeper, type PostingsOf } from '../../app/feed/fit-scores';
@@ -677,6 +678,10 @@ async function start() {
     }),
     feed: {
       read: jobsInWorker(browser.runtime.getURL('/job-list.js')),
+      asLeft: listAsLeft({
+        ...{ db: getDb(), places: () => placesSeen(inUse, settings) },
+        version: browser.runtime.getManifest().version,
+      }),
       jobBoard: board,
       seenAt: () => settings.get('feedSeenAt'),
       fresh,

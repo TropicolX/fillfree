@@ -5,10 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished } from 'vit
 import type { BoardJob } from '../job-board/job';
 import { jobsByPlace } from '../job-board/kept';
 import { shelvesHere } from '../job-board/kept-shelves';
+import { type KeptAsLeft, LIST_AS_LEFT } from '../job-board/list-as-left';
 import { packFile, tableFile } from '../job-board/shelf-index';
 import { tableOf } from '../job-board/table';
 import { packOf, wordPacksOf } from '../job-board/word-index';
 import { type LogLevel, setLogSink } from '../lib/logger';
+import { pageOf } from '../lib/pages';
 import { AppDb } from '../storage/db';
 import { boardCounts, boardFiles } from './board-files';
 
@@ -129,6 +131,30 @@ describe('the job board’s files', () => {
     expect([all, asked]).toEqual([true, []]);
     expect(await db.shelves.count()).toBe(0);
     expect(await db.board.toCollection().primaryKeys()).toEqual(['jobs by place']);
+  });
+
+  it('go with the list left with their jobs, but not one of the feed’s own', async () => {
+    const left = (places: readonly string[]): KeptAsLeft => ({
+      ...{ name: LIST_AS_LEFT, of: '', order: 'newest' },
+      known: {
+        ...{ places, theirs: [], here: 1, newest: 1 },
+        ...{ at: { files: 7, startupJobs: 0 }, look: { feed: 1, files: 7, startupJobs: 0 } },
+      },
+      all: {
+        ...{ count: 1, everywhere: 1, hasKept: false, boards: 1 },
+        ...{ sources: [], currencies: [], languages: [] },
+      },
+      page: { at: pageOf(1, 1, 25), rows: [], found: 1, fresh: 0, elsewhere: 0 },
+    });
+    const kept = async () => (await db.board.get(LIST_AS_LEFT)) !== undefined;
+    await db.board.put(left([]));
+    await refreshed([]);
+    expect(await kept()).toBe(true);
+    await db.board.put(left(['SE']));
+    await refreshed(['SE']);
+    expect(await kept()).toBe(true);
+    await refreshed([]);
+    expect(await kept()).toBe(false);
   });
 
   it('are asked for no more once the board is turned off, and go the next time', async () => {

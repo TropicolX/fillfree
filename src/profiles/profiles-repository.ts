@@ -1,6 +1,7 @@
 import type { BankEntry } from '../bank/entry';
 import { BankRepository } from '../bank/repository';
 import type { KeptFile } from '../files/kept-file';
+import { LIST_AS_LEFT } from '../job-board/list-as-left';
 import type { KeptLetter } from '../letters/kept-letters';
 import type { AppDb } from '../storage/db';
 import {
@@ -61,14 +62,15 @@ export class ProfilesRepository extends EntityRepository<Profile, ProfileInput> 
   /**
    * Deletes the profile, the answer-bank entries kept to it alone, the resume file kept for it, the
    * drafts they changed under it and its cover letters, all at once; entries offered under every
-   * profile stay. Where forms got it, they get the one made most recently of the rest, in the same
-   * go, so forms never get a profile that's gone.
+   * profile stay. The Jobs list as it was left goes too, as it can say why a job fits them. Where
+   * forms got it, they get the one made most recently of the rest, in the same go, so forms never
+   * get a profile that's gone.
    * Resolves with all of it, to put back; nothing where it's already gone.
    */
   async takeOut(id: string): Promise<TakenOut | undefined> {
-    const { profiles, bank, files, changes, letters, settings } = this.db;
+    const { profiles, bank, files, changes, letters, board, settings } = this.db;
     const kept = new SettingsRepository(this.db);
-    const tables = [profiles, bank, files, changes, letters, settings];
+    const tables = [profiles, bank, files, changes, letters, board, settings];
     return this.db.transaction('rw', tables, async () => {
       const profile = await profiles.get(id);
       if (profile === undefined) return undefined;
@@ -81,6 +83,7 @@ export class ProfilesRepository extends EntityRepository<Profile, ProfileInput> 
       await files.bulkDelete(itsFiles.map((file) => file.id));
       await changes.bulkDelete(itsChanges.map((change) => change.id));
       await letters.bulkDelete(itsLetters.map((letter) => letter.key));
+      await board.delete(LIST_AS_LEFT);
       await profiles.delete(id);
       const taken = {
         profile,

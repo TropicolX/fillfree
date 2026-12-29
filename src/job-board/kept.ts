@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { AppDb } from '../storage/db';
+import { LIST_AS_LEFT } from './list-as-left';
 import type { JobsByPlace } from './places';
 import { ShelfIndex } from './shelf-index';
 import {
@@ -36,7 +37,7 @@ export async function keepJobsByPlace(db: AppDb, { at, jobs, places }: ShelfInde
   // An earlier version of fillfree kept another index here, or each place's jobs in files.
   const older = await db.board
     .where('name')
-    .noneOf([BY_PLACE, STARTUP_JOBS, STARTUP_JOBS_CHANGED])
+    .noneOf([BY_PLACE, STARTUP_JOBS, STARTUP_JOBS_CHANGED, LIST_AS_LEFT])
     .primaryKeys();
   // Whoever is showing them would read them all again.
   const isSame = before !== undefined && 'places' in before && before.at === at;
