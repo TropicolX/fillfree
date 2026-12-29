@@ -717,6 +717,25 @@ describe('the logos of a folder’s employers', () => {
     expect(addresses().filter((address) => address === fed)).toHaveLength(times);
   });
 
+  it('are looked for once more on JazzHR, where a run before found none on its pages', async () => {
+    hiring([[northwind(), 1]]);
+    const site = 'harbour.applytojob.com';
+    const job = { job: 'apply/7', title: 'Diver', places: [], countries: ['SE'], regions: [] };
+    const jobs = { 'apply/7': { said: '', readAt: NOW, job: { ...job, remote: false } } };
+    const kept = { readAt: NOW, triedAt: NOW, company: 'Harbour Ferries', jobs };
+    writeEntries(join(folder, 'systems'), [[site, kept]]);
+    writeFiles(folder, NOW);
+    /** The boards' pages that were asked for, that many days after the last run without it. */
+    const later = async (days: number) => {
+      const { ask, addresses } = asker({});
+      await findLogos(folder, ask, Date.parse('2026-12-29T14:39:00Z') + days * DAY);
+      return addresses().filter((address) => [BOARD, `https://${site}/apply`].includes(address));
+    };
+    expect((await later(0)).toSorted()).toEqual([`https://${site}/apply`, BOARD]);
+    expect(await later(1)).toEqual([`https://${site}/apply`]);
+    expect(await later(2)).toEqual([]);
+  });
+
   it('are looked for on a careers site’s jobs too, where a run before that found none', async () => {
     hiring([[HARBOUR, 2]]);
     const site = (name: string, company: string) => {

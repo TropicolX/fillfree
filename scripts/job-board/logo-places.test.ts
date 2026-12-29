@@ -193,7 +193,7 @@ describe('what an employer’s page has of it', () => {
     });
   });
 
-  it('is its logo on BambooHR, and its website on JazzHR', () => {
+  it('is its logo on BambooHR, and on JazzHR its website and its logo', () => {
     const bamboo = on('careers', 'northwind.bamboohr.com');
     const said = (logoUrl: unknown) => ({ result: { name: 'Northwind', logoUrl } });
     expect(placesFrom(bamboo, said('https://logos.example/cropped.jpg?v=3'))).toEqual({
@@ -206,6 +206,12 @@ describe('what an employer’s page has of it', () => {
     expect(placesFrom(jazz, page)).toEqual({ site: 'https://northwind.example/' });
     expect(placesFrom(jazz, page.replace('https://northwind.example/', '/apply/jobs'))).toEqual({});
     expect(placesFrom(jazz, '<a href="/apply/jobs">Jobs</a>')).toEqual({});
+    const theirs = '<img src="//files.example/resumator/customer_1/logos/2.png" alt="brand logo"/>';
+    const jazzhrs = '<img alt="JazzHr" src="/img/v1.1/logos/jazzhr-logo.png" />';
+    const logo = 'https://files.example/resumator/customer_1/logos/2.png';
+    expect(placesFrom(jazz, jazzhrs + theirs)).toEqual({ logo });
+    expect(placesFrom(jazz, theirs + page)).toEqual({ logo, site: 'https://northwind.example/' });
+    expect(placesFrom(jazz, jazzhrs)).toEqual({});
   });
 
   it('is only its website where its page on the board leads there', () => {

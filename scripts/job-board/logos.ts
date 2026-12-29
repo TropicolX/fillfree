@@ -50,6 +50,11 @@ const KEPT_FOR = 180 * DAY;
  * employer with no good logo from before then may have one.
  */
 const MORE_FROM = Date.parse('2026-12-29T12:00:00Z');
+/** When more was first looked at on a board or a job system, by its lane (`laneOf`). */
+const MORE_ON: ReadonlyMap<string, number> = new Map([
+  // The logo on an employer's page.
+  ['applytojob.com', Date.parse('2026-12-29T16:00:00Z')],
+]);
 
 /** A logo that was found. */
 export interface Logo {
@@ -109,9 +114,10 @@ function dueNow(
   now: number,
 ) {
   const triedAt = ({ key }: Looked) => found.get(key)?.triedAt ?? 0;
-  const leftFor = ({ key }: Looked) => {
+  const leftFor = ({ key, employer }: Looked) => {
     const { triedAt: last = 0, logo, unanswered, site } = found.get(key) ?? {};
-    const isNews = last < MORE_FROM || leads.get(key)?.site !== site;
+    const moreFrom = MORE_ON.get(laneOf(employer)) ?? MORE_FROM;
+    const isNews = last < moreFrom || leads.get(key)?.site !== site;
     if (isNews && (logo?.rank ?? 0) < SQUARE) return 0;
     if (logo !== undefined && stock.has(logo.image)) return 0;
     if (unanswered === true) return UNANSWERED_FOR;
