@@ -236,8 +236,65 @@ describe('what “Where” asks for', () => {
     expect(placesAsked('Kiel')).toEqual([expect.not.objectContaining({ every: true })]);
   });
 
+  /** Each place's towns, by the first of their names, and the words left. */
+  const townsIn = (where: string) =>
+    placesAsked(where).map(({ countries, towns = [], words, remote }) => [
+      ...towns.map(([first = []]) => first.join(' ')),
+      ...countries.map(({ code }) => code),
+      ...words.map((word) => `“${word}”`),
+      ...(remote ? ['remote'] : []),
+    ]);
+
+  it('reads a town with other names as all of them, and the words beside it as its own', () => {
+    const cologne = [['cologne'], ['koln'], ['koeln']];
+    expect(placesAsked('Köln')).toStrictEqual([
+      { countries: [], parts: [], towns: [cologne], words: [], remote: false },
+    ]);
+    expect(townsIn('Cologne, Germany')).toEqual([['cologne', 'DE']]);
+    expect(townsIn('Naples, FL')).toEqual([['naples', '“fl”']]);
+    expect(townsIn('Washington, D.C., USA')).toEqual([['washington dc', 'US']]);
+    expect(townsIn('Frankfurt am Main')).toEqual([['frankfurt']]);
+    expect(townsIn('Frankfurt-am-Main')).toEqual([['frankfurt']]);
+    expect(townsIn('Remote or NYC')).toEqual([['remote'], ['new york']]);
+    expect(townsIn('Remote NYC or Kiel')).toEqual([
+      ['new york', 'remote'],
+      ['“kiel”', 'remote'],
+    ]);
+    expect(townsIn('remote, Milano and Torino')).toEqual([
+      ['milan', 'remote'],
+      ['turin', 'remote'],
+    ]);
+    // One that has no other name is its words.
+    expect(townsIn('Kelpwick')).toEqual([['“kelpwick”']]);
+  });
+
+  it('takes a town’s name over a country’s inside it, and none after a “new” not its own', () => {
+    expect(townsIn('Mexico City')).toEqual([['mexico city']]);
+    expect(townsIn('Mexico City, Mexico')).toEqual([['mexico city', 'MX']]);
+    expect(townsIn('Panama City, FL')).toEqual([['panama city', '“fl”']]);
+    expect(townsIn('Panama')).toEqual([['PA']]);
+    expect(townsIn('Ho Chi Minh City, Vietnam')).toEqual([['ho chi minh', 'VN']]);
+    expect(townsIn('N.Y.C.')).toEqual([['new york']]);
+    expect(townsIn('New Delhi')).toEqual([['delhi']]);
+    expect(townsIn('New Bern')).toEqual([['“new”', '“bern”']]);
+  });
+
+  it('takes a short name as a town only where no other place is said', () => {
+    expect(townsIn('LA')).toEqual([['los angeles']]);
+    expect(townsIn('L.A. or D.C.')).toEqual([['los angeles'], ['dc']]);
+    expect(townsIn('LA, USA')).toEqual([['los angeles', 'US']]);
+    expect(townsIn('remote LA')).toEqual([['los angeles', 'remote']]);
+    expect(townsIn('KL or DC')).toEqual([['kuala lumpur'], ['dc']]);
+    expect(townsIn('Kelpwick, LA')).toEqual([['“kelpwick”', '“la”']]);
+    expect(townsIn('Naples, LA')).toEqual([['naples', '“la”']]);
+    expect(placesAsked('Southern England, LA')[0]?.words).toContain('la');
+  });
+
   it('is somewhere for any place named, and not for “remote” alone', () => {
-    const named = ['Kiel', 'Germany', 'Asia', 'worldwide', ALL_COUNTRIES, 'remote or Norway'];
+    const named = [
+      ...['Kiel', 'Cologne', 'Germany', 'Asia', 'worldwide'],
+      ...[ALL_COUNTRIES, 'remote or Norway'],
+    ];
     expect(named.filter((where) => !isSomewhere(placesAsked(where)))).toEqual([]);
     const none = ['', ' , ', 'Remote', '(remote)'];
     expect(none.filter((where) => isSomewhere(placesAsked(where)))).toEqual([]);

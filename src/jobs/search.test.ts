@@ -235,6 +235,55 @@ describe('what the Jobs page’s search finds', () => {
     expect(found(jobs, { where: 'remote,' })).toEqual(['In Ystad', 'At home']);
   });
 
+  it('finds a town by any of its names, whichever a job’s place has', () => {
+    const jobs = [
+      job({ title: 'By one name', place: 'Cologne, Germany' }),
+      job({ title: 'By another', place: 'Köln' }),
+      job({ title: 'In two places', place: 'Kiel; Koeln / Bonn' }),
+      job({ title: 'In a town like it', place: 'Kölnerberg' }),
+      job({ title: 'In Florida', place: 'Naples, FL' }),
+      job({ title: 'In Italy', place: 'Napoli' }),
+      job({ title: 'In Romania', place: 'Bucharest, Romania' }),
+      job({ title: 'In Louisiana', place: 'Kelpwick, LA' }),
+      job({ title: 'In Los Angeles', place: 'Los Angeles, CA' }),
+      job({ title: 'In LA', place: 'LA, CA' }),
+      job({ title: 'In a town by its start', place: 'Lafjord, CA' }),
+      job({ title: 'By its two halves', place: 'Angeles; Los Kelpwick' }),
+    ];
+    const cologne = ['By one name', 'By another', 'In two places'];
+    for (const where of ['Cologne', 'köln', 'Koeln, Germany or Köln']) {
+      expect(found(jobs, { where }), where).toEqual(cologne);
+    }
+    expect(found(jobs, { where: 'Naples' })).toEqual(['In Florida', 'In Italy']);
+    expect(found(jobs, { where: 'Naples, FL' })).toEqual(['In Florida']);
+    expect(found(jobs, { where: 'Rome' })).toEqual([]);
+    for (const where of ['LA', 'L.A.', 'LA, CA', 'Los Angeles', 'Los Angeles, CA']) {
+      expect(found(jobs, { where }), where).toEqual(['In Los Angeles', 'In LA']);
+    }
+    expect(found(jobs, { where: 'Kelpwick, LA' })).toEqual(['In Louisiana']);
+  });
+
+  it('finds “St”, “Ft” and “Mt” before a name written out, and the other way about', () => {
+    const jobs = [
+      job({ title: 'Short', place: 'St. Kelp, MN' }),
+      job({ title: 'Written out', place: 'Saint Kelp, Minnesota' }),
+      job({ title: 'A fort', place: 'Ft Kelp, TX' }),
+      job({ title: 'A mount', place: 'Mount Kelp, NJ' }),
+      job({ title: 'In Montana', place: 'Fjordvik, MT' }),
+      job({ title: 'In Montana’s Kelp', place: 'Kelp, MT' }),
+    ];
+    const find = (where: string) => found(jobs, { where });
+    expect(find('Saint Kelp')).toEqual(['Short', 'Written out']);
+    expect(find('St. Kelp, MN')).toEqual(['Short']);
+    expect(find('Fort Kelp')).toEqual(['A fort']);
+    expect(find('Mt. Kelp')).toEqual(['A mount', 'In Montana’s Kelp']);
+    // Alone, or before another word, one is a state's or only being typed.
+    expect(find('MT')).toEqual(['In Montana', 'In Montana’s Kelp']);
+    expect(find('Mount')).toEqual(['A mount']);
+    expect(find('Mount Kelp')).toEqual(['A mount']);
+    expect(find('Kelp MT')).toEqual(['In Montana’s Kelp']);
+  });
+
   it('finds a place with a country’s name that isn’t the country, by its own words', () => {
     const jobs = [
       job({ title: 'In the state', place: 'Macon, Georgia', countries: ['US'] }),
