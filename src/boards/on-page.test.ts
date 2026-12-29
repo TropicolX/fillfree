@@ -1,0 +1,180 @@
+import { describe, expect, it } from 'vitest';
+import { employersOn, jobsPagesOn } from './on-page';
+
+describe('the employers a page’s addresses name', () => {
+  it.each([
+    ['Greenhouse', 'https://job-boards.greenhouse.io/kelpline', 'greenhouse'],
+    ['Lever', 'https://jobs.lever.co/kelpline/', 'lever'],
+    ['Ashby', 'https://jobs.ashbyhq.com/kelpline?utm_source=site', 'ashby'],
+    ['Workable', 'https://apply.workable.com/kelpline/', 'workable'],
+    ['Recruitee', 'https://kelpline.recruitee.com/', 'recruitee'],
+    ['Teamtailor', 'https://kelpline.teamtailor.com/jobs', 'teamtailor'],
+    ['Personio', 'https://kelpline.jobs.personio.de', 'personio'],
+  ])('reads a link to its page on %s', (_, address, board) => {
+    const page = `<p>Kelpline</p><a class="b" href="${address}">Open roles</a>`;
+    expect(employersOn(page)).toStrictEqual([{ board, company: 'kelpline' }]);
+  });
+
+  it.each([
+    ['Greenhouse’s', 'https://boards-api.greenhouse.io/v1/boards/kelpline/jobs', 'greenhouse'],
+    ['Lever’s', 'https://api.lever.co/v0/postings/kelpline?mode=json', 'lever'],
+    ['Ashby’s', 'https://api.ashbyhq.com/posting-api/job-board/kelpline', 'ashby'],
+    ['Workable’s', 'https://apply.workable.com/api/v3/accounts/kelpline/jobs', 'workable'],
+    [
+      'Workable’s widget’s',
+      'https://apply.workable.com/api/v1/widget/accounts/kelpline',
+      'workable',
+    ],
+  ])('reads what a script asks %s API for', (_, address, board) => {
+    const page = `<script>fetch('${address}').then((answer) => answer.json())</script>`;
+    expect(employersOn(page)).toStrictEqual([{ board, company: 'kelpline' }]);
+  });
+
+  it('says which are on a board’s EU instance, by its page or by its API', () => {
+    const inEu = (address: string) => employersOn(`<a href="${address}">Jobs</a>`);
+    const greenhouse = [{ board: 'greenhouse', company: 'kelpline', eu: true }];
+    const lever = [{ board: 'lever', company: 'kelpline', eu: true }];
+    expect(inEu('https://job-boards.eu.greenhouse.io/kelpline')).toStrictEqual(greenhouse);
+    const asked = 'https://boards-api.eu.greenhouse.io/v1/boards/kelpline/jobs';
+    expect(inEu(asked)).toStrictEqual(greenhouse);
+    expect(inEu('https://jobs.eu.lever.co/kelpline')).toStrictEqual(lever);
+    expect(inEu('https://api.eu.lever.co/v0/postings/kelpline')).toStrictEqual(lever);
+  });
+
+  it('reads the script that draws a board in the page, with no scheme of its own', () => {
+    const page = `<script src="//boards.greenhouse.io/embed/job_board/js?for=kelpline"></script>`;
+    expect(employersOn(page)).toStrictEqual([{ board: 'greenhouse', company: 'kelpline' }]);
+  });
+
+  it('reads an employer’s old address on Workable, but not Workable’s own', () => {
+    expect(employersOn('<a href="https://kelpline.workable.com">Jobs</a>')).toStrictEqual([
+      { board: 'workable', company: 'kelpline' },
+    ]);
+    expect(employersOn('<a href="https://kelpline.workable.com/j/0A1B2C">Diver</a>')).toStrictEqual(
+      [{ board: 'workable', company: 'kelpline' }],
+    );
+    const own = ['www', 'help', 'resources', 'get', 'jobs'].map((name) => `${name}.workable.com`);
+    expect(employersOn(own.map((host) => `<a href="https://${host}/x">x</a>`).join(''))).toEqual(
+      [],
+    );
+  });
+
+  it.each([
+    ['slashes escaped in a script', String.raw`{"url":"https:\/\/jobs.lever.co\/kelpline"}`],
+    [
+      'slashes by number in a script',
+      String.raw`{"url":"https:\u002F\u002Fjobs.lever.co\u002fkelpline"}`,
+    ],
+    ['slashes by number in markup', 'href="https:&#x2F;&#x2F;jobs.lever.co&#47;kelpline"'],
+  ])('reads %s', (_, page) => {
+    expect(employersOn(page)).toStrictEqual([{ board: 'lever', company: 'kelpline' }]);
+  });
+
+  it.each([
+    ['an attribute', 'embed/job_app?token=41&amp;for=kelpline'],
+    ['an attribute, by number', 'embed/job_app?token=41&#38;for=kelpline'],
+    ['a script', String.raw`embed/job_app?token=41\u0026for=kelpline`],
+  ])('reads an “&” escaped in %s', (_, rest) => {
+    expect(employersOn(`"https://boards.greenhouse.io/${rest}"`)).toStrictEqual([
+      { board: 'greenhouse', company: 'kelpline' },
+    ]);
+  });
+
+  it('gives each once, whatever its capitals, the one named most often first', () => {
+    const links = [
+      'https://jobs.lever.co/tidewater',
+      'https://jobs.ashbyhq.com/Kelpline',
+      'https://jobs.ashbyhq.com/kelpline/0a1b',
+    ];
+    const page = links.map((href) => `<li><a href='${href}'>Job</a></li>`).join('\n');
+    expect(employersOn(page)).toStrictEqual([
+      { board: 'ashby', company: 'Kelpline' },
+      { board: 'lever', company: 'tidewater' },
+    ]);
+  });
+
+  it('finds none in other addresses, nor in a board’s that names no employer', () => {
+    const others = ['https://kelpline.example/careers', 'https://apply.workable.com/j/0A1B2C'];
+    expect(employersOn(others.map((href) => `<a href="${href}">Jobs</a>`).join(''))).toEqual([]);
+    expect(employersOn('Kelpline is on jobs.lever.co, they say.')).toEqual([]);
+  });
+});
+
+describe('the pages of a site a page links to for its jobs', () => {
+  const HOME = 'https://www.kelpline.example/';
+  const isOnSite = (host: string) => /(?:^|\.)kelpline\.example$/u.test(host);
+  const pagesOn = (markup: string, at = HOME) => jobsPagesOn(markup, at, isOnSite);
+
+  it.each([
+    '/careers',
+    '/company/jobs',
+    '/join-us',
+    '/work-with-us',
+    '/we-are-hiring',
+    '/open-positions',
+    '/karriere',
+    '/stellenangebote',
+    '/vacatures',
+    '/recrutement',
+    '/empleo',
+    '/vagas',
+  ])('goes by a link’s address: %s', (path) => {
+    expect(pagesOn(`<a href="${path}">More</a>`)).toEqual([new URL(path, HOME).href]);
+  });
+
+  it.each([
+    'Careers',
+    '<span>We’re</span> hiring',
+    'Join our team',
+    'Work with us',
+    'Offene Stellen',
+    'Nous rejoindre : recrutement',
+    'Trabaja con nosotros',
+    'Lavora con noi',
+  ])('goes by what a link says: %s', (said) => {
+    expect(pagesOn(`<a class="x" href='/a/people'>${said}</a>`)).toEqual([`${HOME}a/people`]);
+  });
+
+  it('goes by a host of the site’s own for them', () => {
+    expect(pagesOn('<a href="https://jobs.kelpline.example">See</a>')).toEqual([
+      'https://jobs.kelpline.example/',
+    ]);
+  });
+
+  it('leaves out other sites, other kinds of link, and the page they’re on', () => {
+    const links = [
+      'https://tidewater.example/careers',
+      'mailto:jobs@kelpline.example',
+      'https://www.kelpline.example/jobs#open',
+      'https://[/careers',
+    ];
+    const page = links.map((href) => `<a href="${href}">Careers</a>`).join('');
+    expect(pagesOn(page, 'https://www.kelpline.example/jobs#all')).toEqual([]);
+  });
+
+  it('leaves out links that aren’t about jobs, though a word in them is like it', () => {
+    const page = `
+      <a href="/about"><img src="/careers.webp" alt="">About us</a>
+      <a href="/blog/rejoin-us">Our work with ports</a>
+      <a href="/shop/subcareer">Rejoin</a>`;
+    expect(pagesOn(page)).toEqual([]);
+  });
+
+  it('gives each once, three at most, the shortest first', () => {
+    const paths = [
+      '/careers/night-diver',
+      '/careers/purser',
+      '/careers#top',
+      '/careers',
+      '/jobs/9',
+    ];
+    const page = paths.map((href) => `<a href="${href}">Job</a>`).join('');
+    expect(pagesOn(page)).toEqual(['jobs/9', 'careers', 'careers/purser'].map((to) => HOME + to));
+  });
+
+  it('reads an escaped address', () => {
+    expect(pagesOn('<a href="/careers?a=1&amp;b=2">Careers</a>')).toEqual([
+      `${HOME}careers?a=1&b=2`,
+    ]);
+  });
+});
