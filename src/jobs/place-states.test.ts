@@ -384,6 +384,21 @@ describe('a town asked for with its state', () => {
     none('Kelpwick, NV', ['Kelpwick, Norway / Pellworth, NV'], ['NO', 'US']);
   });
 
+  it('is in the state whose code is written with one capital', () => {
+    const places = ['Kelpwick, Tx', 'Kelpwick, Tx 78701', 'Kelpwick (Tx)', 'Kelpwick, Tx, USA'];
+    all('Kelpwick, TX', places);
+    all('Texas', places);
+    none('Kelpwick, OH', places);
+    none('Columbus, OH', ['Columbus, Ga']);
+    all('Kelpwick, QLD', ['Kelpwick, Qld', 'Kelpwick, Qld, Australia'], ['AU']);
+    all('Queensland', ['Kelpwick, Qld'], ['AU']);
+    none('Kelpwick, NSW', ['Kelpwick, Qld'], ['AU']);
+    all('Québec', ['Kelpwick, Qc'], ['CA']);
+    // Of another country's state, it's a word like any other, and so is one in small letters.
+    all('Kelpwick, NV', ['Kelpwick, On', 'Kelpwick, tx', 'Kelpwick, Tide']);
+    none('Texas', ['Kelpwick, tx', 'Kelpwick, Txa']);
+  });
+
   it('is read by the states of the job’s own country', () => {
     const canadas = ['Kelpwick, Ontario, CA', 'Kelpwick, CA', 'CA-Kelpwick', 'Kelpwick Canada'];
     all('Kelpwick, ON', canadas, ['CA']);
@@ -398,7 +413,12 @@ describe('a town asked for with its state', () => {
     none('Kelpwick, NV', ['Kelpwick; Oslo'], ['US', 'NO']);
     all(
       'Kelpwick, NV',
-      ['Kelpwick, USA; Oslo', 'Kelpwick USA; Oslo', 'Kelpwick United States; Oslo'],
+      [
+        'Kelpwick, USA; Oslo',
+        'Kelpwick USA; Oslo',
+        'Kelpwick United States; Oslo',
+        'Kelpwick, United States of America; Oslo',
+      ],
       ['US', 'NO'],
     );
     all('Reno, NV', ['Reno; Oslo', 'Reno Office; Oslo', 'North Reno; Oslo'], ['US', 'NO']);

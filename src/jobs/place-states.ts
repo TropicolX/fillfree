@@ -37,8 +37,12 @@ const ZIP = /\s\d{4,5}(?:-\d{4})?$/;
  * "LA Office" is in Los Angeles.
  */
 const CODES = /(?:(?<=\s)|^(?!LA\s)(?=\S+\s))(?:[A-Z]{2,3}|(?:[A-Z]\.){2,3})(?!\S)/g;
-/** The most words a state's name or a country's is written in: "Australian Capital Territory". */
-const LONGEST_NAME = 3;
+/** The most words a state's name is written in: "Australian Capital Territory". */
+const LONGEST_STATE = 3;
+/** And a country's: "United States of America". */
+const LONGEST_COUNTRY = 4;
+/** A code with only its first letter in capitals, as a part of its own: "Austin, Tx". */
+const SMALL_CODE = /^[A-Z][a-z]{1,2}$/;
 /** A town whose name has a state's in it, by the word after that or before: "Kansas City". */
 const TOWNS_AFTER =
   /^(?:city|beach|springs|heights|falls|park|township|county|valley|university|college)$/;
@@ -175,7 +179,7 @@ class Reading {
     if (last !== undefined || isBeforeOne) return last ?? [];
     const words = plainWords(part);
     for (let end = words.length; end > 0; end -= 1) {
-      for (let long = Math.min(LONGEST_NAME, end); long > 0; long -= 1) {
+      for (let long = Math.min(LONGEST_STATE, end); long > 0; long -= 1) {
         const isTown =
           TOWNS_AFTER.test(words[end] ?? '') || TOWNS_BEFORE.test(words[end - long - 1] ?? '');
         const named = isTown ? [] : this.#named(words.slice(end - long, end).join(' '));
@@ -188,7 +192,7 @@ class Reading {
   /** The country a part is, or ends with: "Toronto Canada". */
   #country(part: string, codes = this.#countries): readonly string[] {
     const words = part.split(/\s+/);
-    for (let long = Math.min(LONGEST_NAME, words.length); long > 0; long -= 1) {
+    for (let long = Math.min(LONGEST_COUNTRY, words.length); long > 0; long -= 1) {
       const last = words.slice(-long).join(' ');
       const code = codes.includes(last) ? last : countryCodeOf(last);
       if (code !== undefined) return this.#isTheirs(code) ? [code] : [];
@@ -218,7 +222,10 @@ class Reading {
 
   /** Reads what's between two commas or none as places: each ends where it says its state. */
   places(said: string): Written[] {
-    const parts = said.split(PARTS).flatMap((part) => this.#pieces(part));
+    const parts = said
+      .split(PARTS)
+      .flatMap((part) => this.#pieces(part))
+      .map((part) => (SMALL_CODE.test(part) ? part.toUpperCase() : part));
     const places: Written[] = [];
     let now: string[][] = [];
     let countries: string[] = [];
@@ -289,7 +296,8 @@ function placesOf(job: ListedJob): readonly Written[] {
  * first word of its name or of a town of its.
  */
 function mayBeIn({ country, code }: State): (place: string, words: readonly string[]) => boolean {
-  const asCode = new RegExp(`(?<![A-Za-z])${code.replace(/\B/g, '\\.?')}(?![A-Za-z])`);
+  const small = `${code.charAt(0)}${code.slice(1).toLowerCase()}`;
+  const asCode = new RegExp(`(?<![A-Za-z])(?:${code.replace(/\B/g, '\\.?')}|${small})(?![A-Za-z])`);
   const names = [plain(stateName({ country, code })), ...townsOf(country, code)];
   const firsts = new Set(names.map((name) => name.split(' ', 1)[0]));
   return (place, words) => words.some((word) => firsts.has(word)) || asCode.test(place);
