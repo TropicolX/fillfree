@@ -14,6 +14,17 @@ describe('whose a site is', () => {
     ['careers.kelpline.example', page('Careers', 'Kelpline Ports Careers'), 'Kelpline Ports'],
     // The name that's its address's goes before the one it has for itself.
     ['kelpline.example', page('Night Boats', 'Night Boats - Kelpline Ports'), 'Kelpline Ports'],
+    // And the one that's all of it before one that only starts so, or is on many sites.
+    ['kelpline.example', page('', 'Kelpline Ports by night | Kelpline'), 'Kelpline'],
+    [
+      'kelpline.example',
+      page('', 'Kelpline Ports and Night Boats'),
+      'Kelpline Ports and Night Boats',
+    ],
+    ['kelpline.example', page('', 'Kelpline takes you home by night'), 'Kelpline'],
+    ['homeharbour.example', page('', 'Home | Homeharbour'), 'Homeharbour'],
+    ['kelpline.example', page('Kelpline Ports Career Site', 'Jobs'), 'Kelpline Ports'],
+    ['xn--fjrdvik-r1a.example', page('', 'Night boats | Fjørdvik'), 'Fjørdvik'],
   ])('is by the name its address has too: %s, %s', (host, front, owner) => {
     expect(ownerOf(host, front)).toBe(owner);
   });
@@ -31,6 +42,7 @@ describe('whose a site is', () => {
       expect(ownerOf('www.pike-and-harrow.example', page(nobody, nobody))).toBe('Pike And Harrow');
     }
     expect(ownerOf('pike.example', '')).toBe('Pike');
+    expect(ownerOf('xn--fjrdvik-r1a.example', '')).toBe('Fjørdvik');
   });
 
   it('is told in no more time on a broken page', () => {
@@ -50,6 +62,7 @@ describe('the country a site’s address ends in', () => {
     ['careers.kelpline.com.au', 'AU'],
     ['kelpline.io', undefined],
     ['kelpline.co', undefined],
+    ['kelpline.ml', undefined],
     ['kelpline.eu', undefined],
     ['kelpline.example', undefined],
     ['kelpline.zz', undefined],
