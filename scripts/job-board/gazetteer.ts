@@ -26,11 +26,13 @@ const REGIONS = `${GEONAMES}admin1CodesASCII.txt`;
 
 /**
  * When they were read, and the names that mean each country, as `plain` writes them, with how many
- * people each counts for.
+ * people each counts for. A name that several countries' towns have, and that means none of them,
+ * is among the shared ones.
  */
 const Gazetteer = z.object({
   readAt: z.number(),
   names: z.record(z.string(), z.record(z.string(), z.number())),
+  shared: z.array(z.string()).optional(),
 });
 
 /** What a name means: the country, and how many people it counts for. */
@@ -125,11 +127,14 @@ export const regionsIn = (lines: string): Map<string, string[]> =>
     }),
   );
 
-/** The names that mean one country, its regions or its towns, by its code, each with its size. */
+/**
+ * The names that mean one country, its regions or its towns, by its code, each with its size. And
+ * the ones that mean none, as several countries have them.
+ */
 export function namesIn(
   towns: readonly string[][],
   regions: ReadonlyMap<string, readonly string[]>,
-): z.infer<typeof Gazetteer>['names'] {
+): Required<Omit<z.infer<typeof Gazetteer>, 'readAt'>> {
   const sizes = new Map<string, Map<string, number>>();
   const add = (name: string, country: string, size: number) => {
     if (name.length < 3 || OTHER_WORDS.has(name)) return;
@@ -157,45 +162,63 @@ export function namesIn(
     }
   }
   const names: Record<string, Record<string, number>> = {};
+  const shared: string[] = [];
   for (const [name, by] of sizes) {
     const all = [...by.values()].reduce((sum, size) => sum + size, 0);
-    for (const [country, size] of by) {
-      if (size >= FAR_BIGGER * (all - size)) (names[country] ??= {})[name] = size;
-    }
+    const its = [...by].find(([, size]) => size >= FAR_BIGGER * (all - size));
+    if (its === undefined) shared.push(name);
+    else (names[its[0]] ??= {})[name] = its[1];
   }
-  return names;
+  return { names, shared };
 }
 
 const at = (folder: string) => join(folder, 'gazetteer.json');
 
-const readBack = (folder: string) =>
+const readBack = (folder: string): z.infer<typeof Gazetteer> =>
   existsSync(at(folder))
     ? Gazetteer.parse(JSON.parse(readFileSync(at(folder), 'utf8')))
     : { readAt: 0, names: {} };
 
-/** What a name means, alone and in full, from a folder's: nothing where it has none. */
-export function readTowns(folder: string): (name: string) => Named | undefined {
-  const named = new Map(
-    Object.entries(readBack(folder).names).flatMap(([country, names]) =>
-      Object.entries(names).map(([name, size]): [string, Named] => [name, { country, size }]),
-    ),
-  );
-  return (name) => named.get(plain(name));
+/** What's known of names, each alone and in full: nothing where a folder has no towns. */
+export interface Towns {
+  /** The country that a name means. */
+  named: (name: string) => Named | undefined;
+  /** Whether it's a place's, also where several countries have one: "Cambridge". */
+  isTown: (name: string) => boolean;
 }
 
-/** Reads the towns where they're a week old or more, and says how many there are. */
+/** The towns in a folder's. */
+export function readTowns(folder: string): Towns {
+  const { names, shared = [] } = readBack(folder);
+  const named = new Map(
+    Object.entries(names).flatMap(([country, its]) =>
+      Object.entries(its).map(([name, size]): [string, Named] => [name, { country, size }]),
+    ),
+  );
+  const ofSeveral = new Set(shared);
+  return {
+    named: (name) => named.get(plain(name)),
+    isTown: (name) => named.has(plain(name)) || ofSeveral.has(plain(name)),
+  };
+}
+
+/**
+ * Reads the towns where they're a week old or more, or were read without the shared names, and says
+ * how many there are.
+ */
 export async function refreshTowns(
   folder: string,
   say: (line: string) => void,
   { send = fetch, now = Date.now(), fewest = FEWEST } = {},
 ): Promise<void> {
-  if (now - readBack(folder).readAt < A_WEEK) return;
+  const { readAt, shared } = readBack(folder);
+  if (shared !== undefined && now - readAt < A_WEEK) return;
   try {
     const zip = new Uint8Array(await (await ask(TOWNS, send)).arrayBuffer());
     const towns = townsIn(new TextDecoder().decode(await readZipEntry(zip, FILE)));
     if (towns.length < fewest) throw new Error(`only ${String(towns.length)} in it`);
     const names = namesIn(towns, regionsIn(await (await ask(REGIONS, send)).text()));
-    writeWhole(at(folder), { readAt: now, names } satisfies z.infer<typeof Gazetteer>);
+    writeWhole(at(folder), { readAt: now, ...names } satisfies z.infer<typeof Gazetteer>);
     say(`${String(towns.length)} towns`);
   } catch (error) {
     say(`The towns weren’t read: ${error instanceof Error ? error.message : 'unknown'}`);

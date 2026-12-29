@@ -1,6 +1,7 @@
 import { countryCodeOf } from '../../src/bank/standing';
 import { namesState } from '../../src/bank/states';
-import type { Named } from './gazetteer';
+import { groupNamed, regionNamed } from '../../src/job-board/regions';
+import type { Towns } from './gazetteer';
 import { isLikeTitle, type Titles } from './known-titles';
 import { countryOfTown } from './towns';
 
@@ -49,27 +50,31 @@ export interface Around {
   said: readonly string[];
 }
 
-/** What's known of where a site's jobs can be: its own country, what names mean, and titles. */
-export interface Places {
+/** What's known of where a site's jobs can be, and of titles. */
+export interface Places extends Towns {
+  /** The site's own country. */
   country?: string | undefined;
-  named: (name: string) => Named | undefined;
   titles: Titles;
 }
 
 /** Whether some words are the name of a place. One that few know has to be in the site's country. */
 function isPlace(words: string, { country, named }: Places): boolean {
-  if (countryOfTown(words) !== undefined || countryCodeOf(words) !== undefined) return true;
-  return country !== undefined && named(words)?.country === country;
+  const isIts = country !== undefined && named(words)?.country === country;
+  return isIts || [countryOfTown, countryCodeOf, regionNamed, groupNamed].some((of) => of(words));
 }
 
 /** Some words without how much of the work is there, and without numbers. */
 const bare = (words: string): string =>
-  words.replace(HOW, ' ').replace(NUMBERED, ' ').replace(/\s+/g, ' ').trim();
+  words
+    .replace(HOW, ' ')
+    .replace(NUMBERED, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s-]+|[\s-]+$/g, '');
 const hasLetters = (words: string): boolean => /\p{L}/u.test(words);
 
 /** Whether a part of some words is a state: by its code alone, only after a town ("Ogden, UT"). */
-const isState = (part: string, before: string | undefined, { named }: Places) =>
-  namesState(part) && (part.length > 2 || (before !== undefined && named(before) !== undefined));
+const isState = (part: string, before: string | undefined, { isTown }: Places) =>
+  namesState(part) && (part.length > 2 || (before !== undefined && isTown(before)));
 
 /** A part of some words: how it's written, with what stands before it, and what it says. */
 interface Part {
@@ -98,22 +103,20 @@ function partsOf(words: string, places: Places): Part[] {
  */
 function placesIn(words: string, places: Places): string {
   if (words.length > LONGEST) return '';
-  const parts = partsOf(words, places);
+  const all = partsOf(words, places);
+  // Some jobs are named for their town alone, so one that's known isn't a title.
+  const isTitle = ({ says }: Part) => isLikeTitle(places.titles, says) && !isPlace(says, places);
+  const isIts = (part: Part) => hasLetters(part.text) && !isTitle(part);
+  const parts = all.slice(Math.max(all.findIndex(isIts), 0), all.findLastIndex(isIts) + 1);
+  const text = parts.map(({ before, text }, at) => (at === 0 ? text : before + text)).join('');
   const said = parts.filter(({ says }) => hasLetters(says));
-  if (said.length === 0) return IS_REMOTE.test(words) ? words : '';
+  if (said.length === 0) return IS_REMOTE.test(text) ? text.trim() : '';
   const others = said.filter(
     ({ says }, at) => !isState(says, said[at - 1]?.says, places) && !isPlace(says, places),
   );
   // Beside one that's known there can be one that isn't, such as a quarter or a small town.
   if (others.length * 2 > said.length) return '';
-  if (others.some(({ says }) => says.split(' ').length > MOST_WORDS)) return '';
-  // Some jobs are named for their town alone, so one that's known isn't a title.
-  const isIts = (part: Part) => !others.includes(part) || !isLikeTitle(places.titles, part.says);
-  return parts
-    .slice(parts.findIndex(isIts), parts.findLastIndex(isIts) + 1)
-    .map(({ before, text }, at) => (at === 0 ? text : before + text))
-    .join('')
-    .trim();
+  return others.some(({ says }) => says.split(' ').length > MOST_WORDS) ? '' : text.trim();
 }
 
 /** What of a line is places, less what else it says: "London" of "Engineering · London". */
@@ -121,25 +124,29 @@ function placesOf(line: string, places: Places): string {
   const pieces = line.split(BETWEEN).map((words) => ({
     // By themselves "US" and "DE" choose a page's country or its language.
     isCode: /^\p{Lu}{2}$/u.test(words),
-    // Half of a pair of brackets is left where a page breaks a line inside them.
-    says: placesIn(words, places)
-      .replace(/^([^(]*)\)/, '$1')
-      .replace(/\(([^)]*)$/, '$1'),
+    // A page can break a line inside a pair of brackets.
+    says: placesIn(words, places).replace(/\([^)]*$/, '$&)'),
   }));
   const found = pieces.filter(({ says }) => says !== '');
   return found.every(({ isCode }) => isCode) ? '' : found.map(({ says }) => says).join(' / ');
 }
+
+/** What a site's menu calls a page about where the company is, which has another link after it. */
+const IN_MENU = /^(?:lieux|locations|standorte|where)$/i;
 
 /** What a label says the place is, among some lines: beside it, or on the line after it. */
 function labelledIn(lines: readonly string[], places: Places): string {
   for (const [at, line] of lines.entries()) {
     const label = LABEL.exec(line)?.[0];
     if (label === undefined) continue;
-    const words = line.slice(label.length).trim() || (lines[at + 1] ?? '');
+    const beside = line.slice(label.length).trim();
+    const words = beside || (lines[at + 1] ?? '');
     const found = placesOf(words, places);
-    // What the employer says there is a place, also where it isn't known for one.
-    const place = hasLetters(bare(found)) ? found : words;
-    if (place.length <= LONGEST && hasLetters(place)) return place;
+    if (hasLetters(bare(found))) return found;
+    // What the employer says there is a place, also where it isn't known for one. A menu's next
+    // link isn't, nor another thing with its own label: "Hours: 40 a week".
+    if (words.length > LONGEST || IN_MENU.test(line) || words.includes(':')) continue;
+    if (IS_REMOTE.test(words) || hasLetters(bare(words))) return words;
   }
   return '';
 }

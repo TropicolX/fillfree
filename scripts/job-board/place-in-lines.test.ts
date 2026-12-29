@@ -19,7 +19,9 @@ const titles: Places['titles'] = {
   titles: new Set(['night diver', 'oslo', 'remote']),
   roles: new Set(['diver']),
 };
-const SWEDISH: Places = { country: 'SE', named, titles };
+/** One that several countries have. */
+const isTown = (name: string) => name === 'Harbourside' || named(name) !== undefined;
+const SWEDISH: Places = { country: 'SE', named, isTown, titles };
 const place = (around: Partial<Around>, places = SWEDISH) =>
   placeAround({ before: [], after: [], said: [], ...around }, places);
 const inLine = (line: string, places?: Places) => place({ after: [line] }, places);
@@ -50,6 +52,15 @@ describe('the place that lines around a title say', () => {
     expect(place({ after: ['Oslo'], said: ['Location', 'Pellworth'] })).toBe('Pellworth');
     expect(place({ after: ['Location'], said: ['Pellworth'] })).toBe('');
     expect(place({ after: ['Where: Pellworth'], said: ['Where: Pellmoor'] })).toBe('Pellworth');
+    // A menu's link, another label, or how much of the work is there, isn't one.
+    for (const menu of ['Locations', 'Standorte', 'Lieux', 'Where']) {
+      expect(place({ after: ['Oslo'], before: ['About', menu, 'Contact'] })).toBe('Oslo');
+      expect(place({ before: [menu, 'Hamburg'], after: ['Oslo'] })).toBe('Hamburg');
+    }
+    expect(place({ after: ['Location:', 'Hours: 40 a week', 'Oslo'] })).toBe('Oslo');
+    expect(place({ after: ['Location:', 'Hours:', 'Oslo'] })).toBe('Oslo');
+    expect(place({ after: ['Location: Hybrid', 'Oslo'] })).toBe('Oslo');
+    expect(place({ after: ['Where we sail', 'Oslo'] })).toBe('Oslo');
     // A label with nothing after it, or with more than a place, is none.
     expect(place({ said: ['Oslo'], after: ['Location'] })).toBe('Oslo');
     expect(place({ said: ['Oslo'], after: ['Where:', 'word '.repeat(17)] })).toBe('Oslo');
@@ -63,6 +74,7 @@ describe('the place that lines around a title say', () => {
     ['Peachquay, GA 30301', 'Peachquay, GA 30301'],
     ['Peachquay, GA)', 'Peachquay, GA'],
     ['Saltmarsh, OR', 'Saltmarsh, OR'],
+    ['Harbourside, MA', 'Harbourside, MA'],
     ['Ogden, Utah or Boise, Idaho', 'Ogden, Utah or Boise, Idaho'],
     ['Hamburg und Pellworth', 'Hamburg und Pellworth'],
     ['Hamburg or remote', 'Hamburg or remote'],
@@ -102,7 +114,15 @@ describe('the place that lines around a title say', () => {
     ['Diver – Oslo, Norway', 'Oslo, Norway'],
     ['Diver (Oslo)', 'Oslo'],
     ['Oslo - Relief Diver', 'Oslo'],
-    ['Hybrid (Oslo', 'Hybrid Oslo'],
+    ['Hybrid (Oslo', 'Hybrid (Oslo)'],
+    ['Remote (US-based)', 'Remote (US-based)'],
+    ['Remote — Europe', 'Remote — Europe'],
+    ['Diver, DACH', 'DACH'],
+    ['Diver (80-100%), Oslo', 'Oslo'],
+    ['Oslo – Relief Diver (80%)', 'Oslo'],
+    ['Oslo (Diver)', 'Oslo'],
+    ['Diver (Remote)', 'Remote'],
+    ['Diver, Remote', 'Remote'],
     ['Remote, Oslo', 'Remote, Oslo'],
     ['Location: Engineering · Oslo', 'Oslo'],
   ])('is without what else a line says: %s', (line, said) => {
@@ -132,9 +152,9 @@ describe('the place that lines around a title say', () => {
 
   it('is a town few know only in the site’s own country', () => {
     expect(inLine('Kelpwick')).toBe('Kelpwick');
-    expect(inLine('Kelpwick', { country: 'NO', named, titles })).toBe('');
-    expect(inLine('Kelpwick', { named, titles })).toBe('');
-    expect(inLine('Our crew', { named, titles })).toBe('');
+    expect(inLine('Kelpwick', { country: 'NO', named, isTown, titles })).toBe('');
+    expect(inLine('Kelpwick', { named, isTown, titles })).toBe('');
+    expect(inLine('Our crew', { named, isTown, titles })).toBe('');
   });
 
   it('is what the links to the page say, before what’s after its title and then before it', () => {
