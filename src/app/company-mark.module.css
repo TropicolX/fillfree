@@ -1,6 +1,8 @@
-/* A company's logo on its tile, or its initials on a tinted one where there's none. */
+/* A company's logo on its tile, or its initials on a tinted one where there's none. Its
+   layers are its own, so the link that covers a whole row is over its logo too. */
 .mark {
   position: relative;
+  isolation: isolate;
   flex: none;
   overflow: hidden;
   inline-size: var(--feed-mark);
@@ -22,8 +24,7 @@
   line-height: var(--card-mark);
 }
 
-/* Covers the initials until it's known that there's no logo, so letters never turn into a picture.
-   It lifts by itself where that takes long. */
+/* Covers the initials until there's no logo to wait for, so letters seldom turn into a picture. */
 .mark::after {
   content: '';
   position: absolute;
@@ -33,12 +34,7 @@
   transition: opacity var(--duration-quick) var(--ease-out);
 }
 
-.mark[data-has='nothing-yet']::after {
-  opacity: 1;
-  animation: lift var(--duration-base) var(--ease-out) var(--logo-wait) forwards;
-}
-
-.mark[data-has='logo']::after {
+.mark:is([data-has='nothing-yet'], [data-has='logo'])::after {
   opacity: 1;
 }
 
@@ -56,12 +52,6 @@
 
 .logo[data-awaited] {
   animation: come var(--duration-base) var(--ease-out);
-}
-
-@keyframes lift {
-  100% {
-    opacity: 0;
-  }
 }
 
 @keyframes come {

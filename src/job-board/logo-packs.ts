@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SAVED_FROM_PAGE } from '../jobs/job';
 import { packOf } from './word-index';
 
 /*
@@ -56,11 +57,15 @@ export function logoIn(
   return image === undefined ? undefined : `data:image/webp;base64,${image}`;
 }
 
-/** Whose logo a listed job has, by its listings' names (`listedKey`). */
+/**
+ * Whose logo a listed job has, by its listings' names (`listedKey`): those of an employer on a board,
+ * and not the address of the page a job was saved from.
+ */
 export const logoOfJob = (job: { company: string; listed: readonly string[] }): LogoOf => ({
   company: job.company,
   employers: job.listed.flatMap((listing) => {
     const [, board, name] = /^([^|]+)\|([^/]+)\//.exec(listing) ?? [];
-    return board === undefined || name === undefined ? [] : [employerKey(board, name)];
+    if (board === undefined || name === undefined || board === SAVED_FROM_PAGE) return [];
+    return [employerKey(board, name)];
   }),
 });

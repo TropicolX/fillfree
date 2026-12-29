@@ -17,8 +17,11 @@ import { logger } from '../lib/logger';
  * browser keeps; what's kept here is the logos of the names that were asked for.
  */
 
-/** The logos of a name: none where its pack has none, or `failed` where it didn't come. */
-type Had = LogosOfName | 'none' | 'failed';
+/** The logos of a name: none where its pack has none, or `not-here` where it didn't come, or not yet. */
+type Had = LogosOfName | 'none' | 'not-here';
+
+/** How long a name's logo is waited for before it's as good as not there. */
+const WAIT = 1000;
 
 /** Where the pages look for logos. */
 export interface CompanyLogos {
@@ -32,11 +35,23 @@ export interface CompanyLogos {
 
 export function hostedLogos(send: typeof fetch): CompanyLogos {
   const had = new Map<string, Had>();
-  const wanted = new Map<number, Set<string>>();
+  /** The packs that were asked for and haven't come, each with the names it's wanted for. */
+  const wanted = new Map<number, { names: Set<string>; isLate: boolean }>();
   const listeners = new Set<() => void>();
   let isDown = false;
 
-  async function bring(pack: number, names: ReadonlySet<string>) {
+  function tell(names: Iterable<string>, known: (name: string) => Had) {
+    for (const name of names) had.set(name, known(name));
+    for (const heard of listeners) heard();
+  }
+
+  async function bring(pack: number, first: string) {
+    const its = { names: new Set([first]), isLate: false };
+    wanted.set(pack, its);
+    const late = setTimeout(() => {
+      its.isLate = true;
+      tell(its.names, () => 'not-here');
+    }, WAIT);
     let came: LogoPack | undefined;
     try {
       came = LogoPack.parse(await askLogos(send, logoPackFile(pack)));
@@ -46,28 +61,27 @@ export function hostedLogos(send: typeof fetch): CompanyLogos {
       if (!isDown) logger.warn('Logos: a pack of them didn’t come', error);
       isDown = true;
     }
+    clearTimeout(late);
     wanted.delete(pack);
-    for (const name of names) {
-      had.set(name, came === undefined ? 'failed' : (logosNamed(came, name) ?? 'none'));
-    }
-    for (const heard of listeners) heard();
+    tell(its.names, (name) =>
+      came === undefined ? 'not-here' : (logosNamed(came, name) ?? 'none'),
+    );
   }
 
   return {
     now: (asked) => had.get(asked),
     want: (asked) => {
       const known = had.get(asked);
-      // One that failed is asked for again by the next that wants it, and stays as it is until then.
-      if (known !== undefined && known !== 'failed') return;
+      // One that didn't come is asked for again by the next that wants it.
+      if (known !== undefined && known !== 'not-here') return;
       const pack = logoPackOf(asked);
-      const names = wanted.get(pack);
-      if (names !== undefined) {
-        names.add(asked);
+      const its = wanted.get(pack);
+      if (its === undefined) {
+        void bring(pack, asked);
         return;
       }
-      const first = new Set([asked]);
-      wanted.set(pack, first);
-      void bring(pack, first);
+      its.names.add(asked);
+      if (its.isLate) tell([asked], () => 'not-here');
     },
     subscribe: (heard) => {
       listeners.add(heard);
@@ -93,7 +107,7 @@ export function useCompanyLogo({ company, employers = [] }: LogoOf) {
   const logos = employers.length > 0 ? from : NOWHERE;
   const asked = companyAsked(company);
   const had = useSyncExternalStore(logos.subscribe, () => logos.now(asked));
-  const [wasAwaited] = useState(had === undefined);
+  const [wasAwaited] = useState(typeof had !== 'object');
   useEffect(() => {
     logos.want(asked);
   }, [logos, asked]);

@@ -28,4 +28,9 @@ test('has a job’s logo beside it, or its company’s initials where there’s 
   // Each pack once, though each company has two jobs here, and by its number alone.
   expect(new Set(asked).size).toBe(asked.length);
   for (const path of asked) expect(path).toMatch(/^1\/\d{1,4}\.json\.gz$/);
+  // The row is one target, its logo with it: pressed where it is, whatever's on top there.
+  const box = await logo.boundingBox();
+  if (box === null) throw new Error('The logo isn’t drawn');
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page).toHaveURL(/#\/jobs\/./);
 });

@@ -4,7 +4,6 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import '../ui/tokens.css';
 import '../ui/base.css';
-import { withMotion } from '../ui/browser-test-motion';
 import { type LogoOf, logoPackFile, logoPackOf } from '../job-board/logo-packs';
 import { setLogSink } from '../lib/logger';
 import { CompanyLogosFrom, hostedLogos } from './company-logos';
@@ -62,6 +61,9 @@ const cover = (tile: HTMLElement | undefined) =>
 
 const HARBOUR = { company: 'Harbour Ferries', employers: ['lever:harbour'] };
 const TIDEWATER = { company: 'Tidewater', employers: ['lever:tidewater'] };
+/** Two that share a pack. */
+const CHARTS = { company: 'Kelpline Charts', employers: ['lever:charts'] };
+const NETS = { company: 'Tidewater Nets', employers: ['ashby:nets'] };
 const LOGOS = { 'harbour ferries': { images: [IMAGE], of: { 'lever:harbour': 0 } } };
 
 describe('a company’s tile', () => {
@@ -76,8 +78,9 @@ describe('a company’s tile', () => {
     const image = tiles[0]?.querySelector('img');
     expect(image?.getAttribute('src')).toBe(`data:image/webp;base64,${IMAGE}`);
     expect(image?.hasAttribute('data-awaited')).toBe(true);
-    // The initials stay covered, as a logo can be see-through as it comes in.
-    expect(cover(tiles[0])).toBe(1);
+    // The initials stay covered, as a logo can be see-through as it comes in, and it stays.
+    await new Promise((done) => setTimeout(done, 1100));
+    expect([shown(tiles), cover(tiles[0])]).toEqual([['logo'], 1]);
   });
 
   it('has it at once the next time, without asking again', async () => {
@@ -116,16 +119,15 @@ describe('a company’s tile', () => {
   });
 
   it('asks once for two companies in one pack', async () => {
-    const one = { company: 'Kelpline Charts', employers: ['lever:charts'] };
-    const other = { company: 'Tidewater Nets', employers: ['ashby:nets'] };
     expect(logoPackOf('kelpline charts')).toBe(logoPackOf('tidewater nets'));
     const { logos, asked, answer } = host();
-    const tiles = show(logos, one, other);
+    const tiles = show(logos, CHARTS, NETS);
     await expect.poll(() => asked).toHaveLength(1);
+    expect(shown(tiles)).toEqual(['nothing-yet', 'nothing-yet']);
     answer({ 'tidewater nets': { images: [IMAGE], of: { 'ashby:nets': 0 } } });
     await expect.poll(() => shown(tiles)).toEqual(['initials', 'logo']);
     // Nor again for the one it has none of.
-    const again = show(logos, one, HARBOUR);
+    const again = show(logos, CHARTS, HARBOUR);
     expect(shown(again)).toEqual(['initials', 'nothing-yet']);
     await expect.poll(() => asked).toHaveLength(2);
     expect(asked[1]).toBe(address(logoPackFile(logoPackOf('harbour ferries'))));
@@ -161,13 +163,19 @@ describe('a company’s tile', () => {
     }
   });
 
-  it('shows the initials by itself where a logo takes long', async () => {
-    await withMotion();
-    const { logos } = host();
-    const tiles = show(logos, HARBOUR);
-    expect(cover(tiles[0])).toBe(1);
-    await expect.poll(() => cover(tiles[0]), { timeout: 3000 }).toBe(0);
-    expect(shown(tiles)).toEqual(['nothing-yet']);
+  it('shows the initials where a logo takes long, and the logo once it’s there', async () => {
+    const { logos, asked, answer } = host();
+    const tiles = show(logos, NETS);
+    expect([shown(tiles), cover(tiles[0])]).toEqual([['nothing-yet'], 1]);
+    await expect.poll(() => shown(tiles), { timeout: 3000 }).toEqual(['initials']);
+    await expect.poll(() => cover(tiles[0])).toBe(0);
+    // One of the same pack that comes later doesn't start waiting afresh, nor ask again.
+    const again = show(logos, NETS, CHARTS);
+    await expect.poll(() => shown(again)).toEqual(['initials', 'initials']);
+    expect(asked).toHaveLength(1);
+    answer({ 'tidewater nets': { images: [IMAGE], of: { 'ashby:nets': 0 } } });
+    await expect.poll(() => shown(again)).toEqual(['logo', 'initials']);
+    expect(again[0]?.querySelector('img')?.hasAttribute('data-awaited')).toBe(true);
   });
 
   it('shows the initials at once where the company’s name alone is known, and asks for nothing', async () => {

@@ -46,7 +46,12 @@ it('is in one of the packs there are, whatever the name', () => {
 });
 
 it('is looked for by each of a job’s listings that says its employer', () => {
-  const listed = ['lever|harbour/12', 'careers|jobs.harbour.example/jobs/7', 'startup-jobs|99'];
+  const listed = [
+    'lever|harbour/12',
+    'careers|jobs.harbour.example/jobs/7',
+    'startup-jobs|99',
+    'page|https://harbour.example/jobs/7',
+  ];
   expect(logoOfJob({ company: 'Harbour Ferries', listed })).toEqual({
     company: 'Harbour Ferries',
     employers: ['lever:harbour', 'careers:jobs.harbour.example'],
