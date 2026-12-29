@@ -8,7 +8,8 @@
 // Workable's employers come from its feed (`workable.ts`), new ones too, and only the boards of those
 // not in it are asked. Himalayas, where many employers share one board, is read beside them into
 // `himalayas.json` (`himalayas.ts`), and so is the New Grad list, into `new-grad.json`
-// (`new-grad.ts`). What the feeds say of employers besides is written to `leads.json` (`leads.ts`).
+// (`new-grad.ts`). What the feeds say of employers besides is written to `leads.json` (`leads.ts`), and
+// what employers' own sites on a board say of being read to `robots-boards.json` (`robots-first.ts`).
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { boardAsker, type Ask } from './ask';
@@ -18,6 +19,7 @@ import { readHimalayas } from './himalayas';
 import { addLeads, readLeads } from './leads';
 import { memorySaid } from './memory';
 import { readNewGrad } from './new-grad';
+import { robotsFirst } from './robots-first';
 import { readHeld, readKnown, stillKnown, withNames, writeHeld, writeKnown } from './known';
 import { fromWorkable, workableFeed, type Fed, type Feed } from './workable';
 
@@ -27,13 +29,14 @@ const LONGEST = 3 * 60 * 60 * 1000;
 /** Reads the boards of a folder's employers, writes what they hold, and says how it went. */
 export async function run(
   folder: string,
-  ask: Ask = boardAsker(),
+  asker: Ask = boardAsker(),
   now = Date.now(),
   feed: Feed = workableFeed,
 ): Promise<string> {
   const known = readKnown(folder);
   // Going on with none would empty what's held.
   if (known === undefined) throw new Error('No employers.json there: pnpm jobs:find makes it');
+  const { ask, save } = robotsFirst(asker, folder, 'robots-boards.json', now);
   // One that's no longer among them wouldn't be read again, and its jobs would never close.
   const listed = new Set(known.map(keyOf));
   const before = new Map([...readHeld(folder)].filter(([key]) => listed.has(key)));
@@ -83,6 +86,7 @@ export async function run(
     ask,
   );
   writeKnown(folder, still);
+  save();
   const fromTheFeed = [...fed].flatMap(([key, { site }]) =>
     site === undefined ? [] : [[key, site] as const],
   );
