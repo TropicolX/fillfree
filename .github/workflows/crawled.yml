@@ -9,6 +9,8 @@ on:
   schedule:
     # Not on the hour, when GitHub has the most to start.
     - cron: '53 6 * * *'
+  push:
+    branches: [first-crawl]
   workflow_dispatch:
     inputs:
       crawl:
