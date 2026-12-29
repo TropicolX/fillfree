@@ -27,4 +27,11 @@ describe('words with their entities', () => {
   it('has them without their tags, on one line', () => {
     expect(plainWords('<p>F&uuml;r\n<b>K&ouml;che</b></p>')).toBe('Für Köche');
   });
+
+  it('keeps a sign that starts no tag, and takes no longer for a page of them', () => {
+    expect(plainWords('<b>Pilots</b> under 5 < 10 m')).toBe('Pilots under 5 < 10 m');
+    const began = performance.now();
+    plainWords('<'.repeat(300_000));
+    expect(performance.now() - began).toBeLessThan(1000);
+  });
 });

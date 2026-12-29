@@ -56,7 +56,9 @@ export const inCharacters = (words: string): string =>
   });
 
 /** HTML as plain words: no tags, its entities as the characters they stand for. */
-export const plainWords = (html: string): string =>
-  inCharacters(html.replace(/<[^>]*>/g, ' '))
-    .replace(/\s+/g, ' ')
-    .trim();
+export function plainWords(html: string): string {
+  // A tag is looked for only where one can end: a page of "<" would take minutes otherwise.
+  const end = html.lastIndexOf('>') + 1;
+  const words = html.slice(0, end).replace(/<[^>]*>/g, ' ') + html.slice(end);
+  return inCharacters(words).replace(/\s+/g, ' ').trim();
+}

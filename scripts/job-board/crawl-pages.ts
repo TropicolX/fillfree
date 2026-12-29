@@ -35,6 +35,7 @@ const JOBS_HOST = [
   'werkenbij|emploi|empleo|vagas|jobb|rekrytering|kariera|praca',
 ].join('|');
 const IS_JOBS_HOST = new RegExp(`^(?:www\\.)?(?:${JOBS_HOST})\\.`);
+export const isJobsHost = (host: string): boolean => IS_JOBS_HOST.test(host);
 /** A page's name anywhere on one, up to three folders down. */
 const ON_JOBS_HOST = /^\/(?:[^/?#]{2,60}\/){0,3}([^/?#]{4,}?)(?:\.\w+)?\/?$/;
 
