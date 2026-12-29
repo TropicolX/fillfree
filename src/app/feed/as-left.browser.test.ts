@@ -226,7 +226,7 @@ describe('the list as it was left', () => {
     const watch = new MutationObserver(() => seen.add(titles().join()));
     watch.observe(document.body, { subtree: true, childList: true, characterData: true });
     // What was left is there first.
-    await expect.poll(() => read.mock.settledResults[0]?.value).toBeDefined();
+    await expect.poll(() => read.mock.settledResults[0]?.type).toBe('fulfilled');
     await new Promise((done) => setTimeout(done, 200));
     reading.resolve(undefined);
     await new Promise((done) => setTimeout(done, 300));
