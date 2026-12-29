@@ -375,7 +375,7 @@ const CODES: ReadonlyMap<string, string> = (() => {
  */
 export function countryCodeOf(name: string): string | undefined {
   const plain = plainName(name);
-  return OTHER_NAMES[plain] ?? CODES.get(plain);
+  return Object.hasOwn(OTHER_NAMES, plain) ? OTHER_NAMES[plain] : CODES.get(plain);
 }
 
 /**
