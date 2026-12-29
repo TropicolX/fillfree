@@ -3,6 +3,7 @@ import type { Asked } from './ask';
 import { bamboohr } from './bamboohr';
 import { gem } from './gem';
 import { jazzhr } from './jazzhr';
+import { pinpoint } from './pinpoint';
 
 /*
  * The systems employers keep their jobs on that aren't boards the extension reads for itself
@@ -69,7 +70,7 @@ export interface ListingAll extends Any, Postings {
 export type System = ListingEach | ListingAll;
 export const listsAll = (system: System): system is ListingAll => 'lists' in system;
 
-export const SYSTEMS: readonly System[] = [bamboohr, gem, jazzhr];
+export const SYSTEMS: readonly System[] = [bamboohr, gem, jazzhr, pinpoint];
 
 /** The system a site is on. */
 export const systemOf = (site: string): System | undefined =>

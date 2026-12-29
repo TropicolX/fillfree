@@ -54,7 +54,7 @@ function saidIn(page: string, name: string): string | undefined {
 const BOARDS = new Set([
   ...['greenhouse.io', 'greenhouse.com', 'lever.co', 'ashbyhq.com', 'workable.com', 'personio.de'],
   ...['personio.com', 'recruitee.com', 'tellent.com', 'teamtailor.com', 'bamboohr.com'],
-  ...['applytojob.com', 'jazzhr.com'],
+  ...['applytojob.com', 'jazzhr.com', 'pinpointhq.com'],
 ]);
 /** Sites with a page for every company, beside the ones `pointedAt` knows. */
 const PROFILES = new Set([

@@ -242,6 +242,31 @@ describe('reading sites on job systems', () => {
     },
   );
 
+  it('asks a site for nothing else where its robots.txt keeps programs out', async () => {
+    const sites = ['harbour.pinpointhq.com', 'pilots.pinpointhq.com'];
+    writeFileSync(join(folder, 'on-systems.json'), JSON.stringify(sites));
+    const asked: string[] = [];
+    const ask: Ask = (address) => {
+      const { hostname, pathname } = new URL(address);
+      if (hostname.endsWith('.pinpointhq.com'))
+        asked.push(`${hostname.split('.', 1).join()}${pathname}`);
+      const robots = `User-Agent: *\nDisallow: ${hostname.startsWith('harbour') ? '/' : '/admin'}`;
+      const data = pathname === '/robots.txt' ? robots : { data: [] };
+      return Promise.resolve({ kind: 'answered', data });
+    };
+    const said = await readSystems(folder, ask, NOW);
+    expect(said).toContain(`  its robots.txt keeps programs out: 1, such as ${String(sites[0])}`);
+    expect(asked.toSorted()).toEqual([
+      'harbour/robots.txt',
+      'pilots/postings.json',
+      'pilots/robots.txt',
+    ]);
+    asked.length = 0;
+    // What they said is kept for the next run.
+    await readSystems(folder, ask, NOW + 4 * DAY);
+    expect(asked).toEqual(['pilots/postings.json']);
+  });
+
   it('says why sites couldn’t be read, and doesn’t count them as read', async () => {
     const down: Answer = { kind: 'failed', why: 'HTTP 503' };
     const all = { [NORTHWIND]: down, [HARBOUR]: down, 'kelpline.bamboohr.com': northwind({}) };

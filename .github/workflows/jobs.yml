@@ -133,7 +133,7 @@ jobs:
             writes: careers-4-of-4
           - script: systems
             what: the sites on job systems
-            writes: systems
+            writes: systems robots-systems.json
     runs-on: ubuntu-latest
     timeout-minutes: 330
     env:
