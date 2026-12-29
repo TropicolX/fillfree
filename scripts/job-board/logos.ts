@@ -142,6 +142,8 @@ class Search {
   readonly #seen = new Set<string>();
   /** What each website it has asked lets a program do, by its origin. */
   readonly #rules = new Map<string, Rules>();
+  /** The logos at the top of the pages it has read, and the pause before each. */
+  readonly #tops: { address: string; gap: number }[] = [];
 
   constructor(employer: BoardEmployer, ask: Ask) {
     this.#employer = employer;
@@ -185,9 +187,20 @@ class Search {
     }
   }
 
-  /** Looks at the logo at the top of a page, where the website's icons are no good. */
-  async #header({ data, from }: { data: string; from: string }, gap: number) {
-    if (!this.isGood) await this.images([logoOn(data, from)], { gap });
+  /** Keeps the logo at the top of a page for later. */
+  #keepTop({ data, from }: { data: string; from: string }, gap: number) {
+    const address = logoOn(data, from);
+    if (address !== undefined) this.#tops.push({ address, gap });
+  }
+
+  /**
+   * Looks at the logos at the top of the pages it has read, where there's no good icon. They're only
+   * said to be logos by the words there, so one the employer gave its board goes first.
+   */
+  async tops(): Promise<void> {
+    for (const { address, gap } of this.#tops) {
+      if (!this.isGood) await this.images([address], { gap });
+    }
   }
 
   /** What a website has at an address, and where that was: nothing where there's no such page. */
@@ -251,7 +264,7 @@ class Search {
       origin = new URL(front.from).origin;
       if (origin === there) {
         await this.images(iconsOn(front.data, front.from), { gap });
-        await this.#header(front, gap);
+        this.#keepTop(front, gap);
         return;
       }
       // It led somewhere with rules of its own, such as to "www.", so it's read from there.
@@ -285,7 +298,7 @@ class Search {
     const icons = isOpen ? iconsOn(page.data, page.from) : [];
     const pause = Math.max(gap, isOpen ? its.gap : 0);
     await this.images([logo, ...icons], { gap: pause });
-    if (isOpen) await this.#header(page, pause);
+    if (isOpen) this.#keepTop(page, pause);
   }
 
   /** Looks at an employer's page on its board, at its website by that, and at the logo it has there. */
@@ -336,7 +349,9 @@ export async function look(
   const { board, name } = employer;
   const isOwn = board === 'careers' && systemAt(name) === undefined;
   if (isOwn && !search.isGood) await search.site(`https://${name}/`);
+  await search.tops();
   if (isOwn && !search.isGood && job !== undefined) await search.job(`https://${name}/${job}`);
+  await search.tops();
   return search;
 }
 

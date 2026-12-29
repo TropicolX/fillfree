@@ -137,6 +137,24 @@ describe('looking for an employer’s logo', () => {
     expect([small.colour, small.addresses]).toEqual(['green', ['https://logos.example/fed']]);
   });
 
+  it('takes the picture at the top of its website only after what it gave its board', async () => {
+    const wide = await icon('#c21', 200, 100);
+    const logo = 'https://logos.example/given';
+    const web = {
+      [`${SITE}/`]: answered('<img class="logo" src="/top.png">'),
+      [`${SITE}/top.png`]: wide,
+      [BOARD]: boardPage(SITE, logo),
+    };
+    for (const lead of [undefined, { site: SITE }]) {
+      const only = await looked(web, undefined, lead);
+      expect([only.colour, only.addresses.at(-1)]).toEqual(['red', `${SITE}/top.png`]);
+      const given = await looked({ ...web, [logo]: BLUE }, undefined, lead);
+      expect([given.colour, given.addresses.at(-1)]).toEqual(['blue', logo]);
+      const alike = { ...web, [logo]: await icon('#1a4', 200, 100) };
+      expect((await looked(alike, undefined, lead)).colour).toBe('green');
+    }
+  });
+
   it('asks nothing of a website that’s everybody’s, whoever said it was the employer’s', async () => {
     const site = 'https://www.linkedin.com/company/northwind';
     expect((await looked({}, undefined, { site })).addresses).toEqual([BOARD]);

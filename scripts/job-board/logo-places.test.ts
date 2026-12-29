@@ -384,6 +384,31 @@ describe('the logo at the top of a website’s page', () => {
     expect(logoOn(`${theirs}<img alt="Boxing and flagship logo" src="a.png">`, AT)).toBe(LOGO);
   });
 
+  it.each([
+    ...['catalogo/sea.jpg', 'Dialogo-1.jpg', 'analogo.jpg', 'logout.svg'],
+    ...['Logopädie.jpg', 'logopaedie.jpg', 'logopedia.jpg'],
+  ])('is no picture with the word in another, as in %s', (path) => {
+    const other = `<img src="/${path}">`;
+    expect(logoOn(other, AT)).toBeUndefined();
+    expect(logoOn(`${other}<img src="/medialogo.png">`, AT)).toBe(
+      'https://northwind.example/medialogo.png',
+    );
+  });
+
+  it('is by nothing in the site’s own name', () => {
+    const at = 'https://www.logo-works.example/';
+    const sea =
+      '<img src="https://www.logo-works.example/sea.jpg" alt="Logo-Works"><img src="//files.logo-works.example/b.jpg">';
+    expect(logoOn(sea, at)).toBeUndefined();
+    expect(logoOn(`${sea}<img src="/logo-works-logo.png">`, at)).toBe(`${at}logo-works-logo.png`);
+    const flag = 'https://flag.example/logo.png';
+    expect(logoOn(`<img src="${flag}">`, 'https://flag.example/')).toBe(flag);
+    // It's no word of its own here.
+    for (const short of ['https://go.example/', 'https://log.example/']) {
+      expect(logoOn('<img src="/logo.png">', short)).toBe(`${short}logo.png`);
+    }
+  });
+
   it('is what’s shown once the page has been scrolled to it', () => {
     const waiting = 'data:image/gif;base64,AAAA';
     for (const later of ['data-src', 'data-lazy-src']) {

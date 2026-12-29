@@ -258,19 +258,27 @@ export function iconsOn(page: string, address: string): string[] {
 
 /** Where a picture's address is, before its page has been scrolled to it and after. */
 const SOURCES = ['data-src', 'data-lazy-src', 'src'];
+/** What's said of a picture that's a logo, and not of a "catalogo", a "logout" or a "Logopädie". */
+const LOGO = /(?<!cata|(?<![a-z])(?:ana|dia))logo(?!ut|p(?:ae|ä|e)d)/i;
 /** What's said of a picture that's a link to the company's page elsewhere, or a choice of country. */
 const ELSEWHERE =
   /(?<![a-z])(?:facebook|instagram|linkedin|twitter|youtube|whatsapp|tiktok|xing|kununu|flags?)(?![a-z])/i;
 
 /**
  * The logo at the top of a website's page: the first picture that's said to be one, by its address,
- * its words or its style. Those further down are of whoever else the page speaks of.
+ * its words or its style. Those further down are of whoever else the page speaks of. The site's own
+ * name says nothing of a picture: it can have any of these words in it, as "logoworks.example" has.
  */
 export function logoOn(page: string, address: string): string | undefined {
+  const { name = '' } = domainOf(new URL(address).hostname) ?? {};
+  const its = new RegExp(`(?<![a-z0-9])${name}(?![a-z0-9])`, 'gi');
   const pictures = page.matchAll(/<img\s[^<>]*>/gi).map(([tag]) => tag);
-  const tag = pictures.find((one) => /logo/i.test(one) && !ELSEWHERE.test(one));
+  const tag = pictures.find((one) => {
+    const said = one.replaceAll(its, '');
+    return LOGO.test(said) && !ELSEWHERE.test(said);
+  });
   const said = SOURCES.map((name) => givenBy(tag, name) ?? '');
   const from = baseOf(page, address);
-  const its = said.find((one) => one !== '' && URL.canParse(one, from));
-  return its === undefined ? undefined : webAddress(new URL(its, from).href);
+  const src = said.find((one) => one !== '' && URL.canParse(one, from));
+  return src === undefined ? undefined : webAddress(new URL(src, from).href);
 }
