@@ -769,9 +769,50 @@ describe('the logos of a folder’s employers', () => {
       const web = { [fed]: await icon('#1a4', 24), [`${SITE}/robots.txt`]: failed(why) };
       await findLogos(folder, asker(web).ask, NOW);
       const { logo, ...rest } = readLogos(folder).get('greenhouse:northwind') ?? {};
-      expect([logo?.from, rest]).toEqual([fed, { triedAt: NOW }]);
+      expect([logo?.from, rest]).toEqual([fed, { triedAt: NOW, site: SITE }]);
     },
   );
+
+  it('are looked for again where a website is named since, unless there’s a good one', async () => {
+    const good = northwind({ name: 'tidewater', company: 'Tidewater Nets' });
+    hiring([
+      [northwind(), 3],
+      [HARBOUR, 2],
+      [good, 1],
+    ]);
+    const tidewater = 'https://job-boards.greenhouse.io/tidewater';
+    const web = {
+      [BOARD]: boardPage(null, 'https://logos.example/small'),
+      'https://logos.example/small': await icon('#c21', 24),
+      [tidewater]: boardPage(null, LOGO),
+      [LOGO]: RED,
+    };
+    await findLogos(folder, asker(web).ask, NOW);
+    const site = (name: string) => `https://${name}.example/`;
+    const at = (name: string, to = name) => [`greenhouse:${name}`, { site: site(to) }] as const;
+    /** Whose website was asked in a run a while later, by their icon there. */
+    const asked = async (days: number, ...leads: (readonly [string, { site: string }])[]) => {
+      addLeads(folder, new Map(leads));
+      const icons = ['northwind', 'harbour', 'tidewater'].map(
+        (name) => `${site(name)}apple-touch-icon.png`,
+      );
+      const { ask, addresses } = asker({ ...web, [icons[0] ?? '']: GREEN });
+      await findLogos(folder, ask, NOW + days * DAY);
+      return icons.map((one) => addresses().includes(one));
+    };
+    expect(await asked(1, at('northwind'), at('tidewater'))).toEqual([true, false, false]);
+    const found = readLogos(folder).get('greenhouse:northwind');
+    expect(found).toMatchObject({ site: site('northwind'), triedAt: NOW + DAY });
+    expect(await colourOf(found?.logo?.image)).toBe('green');
+    // Harbour's gave none, so it's left until another is named.
+    expect(await asked(2, at('harbour'))).toEqual([false, true, false]);
+    expect(await asked(3)).toEqual([false, false, false]);
+    expect(await asked(4, at('harbour', 'harbour-ferries'))).toEqual([false, false, false]);
+    expect(readLogos(folder).get('greenhouse:harbour')).toEqual({
+      triedAt: NOW + 4 * DAY,
+      site: site('harbour-ferries'),
+    });
+  });
 
   it('keep the one there was where there’s none any more', async () => {
     hiring([[northwind(), 1]]);
@@ -784,32 +825,26 @@ describe('the logos of a folder’s employers', () => {
   });
 
   it.each([
-    ['TypeError', NOW + 90 * DAY, true],
-    [OUT_OF_TIME, NOW, undefined],
-  ])(
-    'keep a better one where not all of it answered later: %s',
-    async (why, triedAt, unanswered) => {
-      hiring([[northwind(), 1]]);
-      await findLogos(folder, asker(WEB).ask, NOW);
-      const { logo } = readLogos(folder).get('greenhouse:northwind') ?? {};
-      const lead = 'https://logos.example/tiny';
-      addLeads(folder, new Map([['greenhouse:northwind', { logo: lead, site: SITE }]]));
-      const tiny = { [lead]: await icon('#1a4', 24) };
-      const partly = { ...tiny, [`${SITE}/robots.txt`]: failed(why) };
-      await findLogos(folder, asker(partly).ask, NOW + 90 * DAY);
-      expect(readLogos(folder).get('greenhouse:northwind')).toEqual({
-        ...{ logo, triedAt },
-        ...(unanswered && { unanswered }),
-      });
-      // One that all of it gave is the best there is now.
-      await findLogos(folder, asker(tiny).ask, NOW + 190 * DAY);
-      expect(readLogos(folder).get('greenhouse:northwind')?.logo).toMatchObject({ rank: 1 });
-      // One as good is taken either way.
-      await findLogos(folder, asker(partly).ask, NOW + 280 * DAY);
-      expect(readLogos(folder).get('greenhouse:northwind')?.triedAt).toBe(NOW + 280 * DAY);
-      expect(readLogos(folder).get('greenhouse:northwind')).not.toHaveProperty('unanswered');
-    },
-  );
+    ['TypeError', { triedAt: NOW + 90 * DAY, site: SITE, unanswered: true }],
+    [OUT_OF_TIME, { triedAt: NOW }],
+  ])('keep a better one where not all of it answered later: %s', async (why, how) => {
+    hiring([[northwind(), 1]]);
+    await findLogos(folder, asker(WEB).ask, NOW);
+    const { logo } = readLogos(folder).get('greenhouse:northwind') ?? {};
+    const lead = 'https://logos.example/tiny';
+    addLeads(folder, new Map([['greenhouse:northwind', { logo: lead, site: SITE }]]));
+    const tiny = { [lead]: await icon('#1a4', 24) };
+    const partly = { ...tiny, [`${SITE}/robots.txt`]: failed(why) };
+    await findLogos(folder, asker(partly).ask, NOW + 90 * DAY);
+    expect(readLogos(folder).get('greenhouse:northwind')).toEqual({ logo, ...how });
+    // One that all of it gave is the best there is now.
+    await findLogos(folder, asker(tiny).ask, NOW + 190 * DAY);
+    expect(readLogos(folder).get('greenhouse:northwind')?.logo).toMatchObject({ rank: 1 });
+    // One as good is taken either way.
+    await findLogos(folder, asker(partly).ask, NOW + 280 * DAY);
+    expect(readLogos(folder).get('greenhouse:northwind')?.triedAt).toBe(NOW + 280 * DAY);
+    expect(readLogos(folder).get('greenhouse:northwind')).not.toHaveProperty('unanswered');
+  });
 
   it.each(['HTTP 429', OUT_OF_TIME])(
     'are looked for again soon where there’s one that’s only better than none: %s',

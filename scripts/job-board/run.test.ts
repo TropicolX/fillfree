@@ -196,6 +196,33 @@ describe('a run', () => {
     });
   });
 
+  it('keeps the websites that postings name, and the feed’s where it has the employer', async () => {
+    const employers = [
+      { board: 'ashby', name: 'harbour', company: 'Harbour Ferries' },
+      { board: 'workable', name: 'northwind', company: 'Northwind Freight' },
+      { board: 'workable', name: 'tidewater', company: 'Tidewater Nets' },
+    ];
+    writeFileSync(join(folder, 'employers.json'), JSON.stringify(employers));
+    const diver = { title: 'Diver', location: 'Ystad, Sweden' };
+    const ashbys = { ...diver, id: '1', descriptionHtml: '<p>We are at www.harbour.example</p>' };
+    const workables = {
+      ...diver,
+      shortcode: '1',
+      description: '<p>We are at tidewater.example</p>',
+    };
+    const boards: Ask = (address, what) => {
+      const jobs = [address.includes('ashby') ? ashbys : workables];
+      const data = what === 'lead' ? 'https://apply.workable.com/northwind/j/1' : { jobs };
+      return Promise.resolve({ kind: 'answered', data });
+    };
+    await run(folder, boards, NOW, feedOf({ AAA1: 'Northwind Freight' }));
+    expect([...readLeads(folder)]).toEqual([
+      ['ashby:harbour', { site: 'https://www.harbour.example/' }],
+      ['workable:tidewater', { site: 'https://tidewater.example/' }],
+      ['workable:northwind', { site: 'https://northwind.example/' }],
+    ]);
+  });
+
   it('asks the other boards while it finds whose jobs are in the feed', async () => {
     let boardAsked = (): void => undefined;
     const board = new Promise<void>((resolve) => {

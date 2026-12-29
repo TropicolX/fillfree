@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import { writeWhole } from './kept-files';
 
 /*
- * What the feeds that list many employers say of each besides its jobs: where its logo is, or its
- * website, which has one. No page of the feed's own is asked for it then.
+ * Where an employer's logo is, or its website, which has one, by what's read for its jobs: the feeds
+ * that list many employers say it of each, and so do an employer's own postings (`site-said.ts`).
  */
 
 export interface Lead {

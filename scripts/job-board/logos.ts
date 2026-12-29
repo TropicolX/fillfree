@@ -67,6 +67,8 @@ interface Found {
   logo?: Logo;
   /** Whether something that could have had one didn't answer. */
   unanswered?: true;
+  /** The website it was said to have then (`leads.json`). */
+  site?: string;
 }
 
 const at = (folder: string) => join(folder, 'logos', 'found');
@@ -97,18 +99,20 @@ function lookedAt(hiring: readonly Hiring[]): Looked[] {
 
 /**
  * Those to look at now: the ones never looked at, and then the ones longest ago. One that has only a
- * stock picture may have a logo that was never looked for, as that seemed good enough.
+ * stock picture may have a logo that was never looked for, as that seemed good enough. One with no
+ * good logo may have it on a website it's been said to have since.
  */
 function dueNow(
   employers: readonly Looked[],
   found: ReadonlyMap<string, Found>,
-  stock: StockPictures,
+  { stock, leads }: { stock: StockPictures; leads: ReadonlyMap<string, Lead> },
   now: number,
 ) {
   const triedAt = ({ key }: Looked) => found.get(key)?.triedAt ?? 0;
   const leftFor = ({ key }: Looked) => {
-    const { triedAt: last = 0, logo, unanswered } = found.get(key) ?? {};
-    if (last < MORE_FROM && (logo?.rank ?? 0) < SQUARE) return 0;
+    const { triedAt: last = 0, logo, unanswered, site } = found.get(key) ?? {};
+    const isNews = last < MORE_FROM || leads.get(key)?.site !== site;
+    if (isNews && (logo?.rank ?? 0) < SQUARE) return 0;
     if (logo !== undefined && stock.has(logo.image)) return 0;
     if (unanswered === true) return UNANSWERED_FOR;
     return logo === undefined ? NONE_FOR : LASTS;
@@ -405,7 +409,8 @@ export async function findLogos(folder: string, ask: Ask, now = Date.now()): Pro
     stock.save();
   };
   const lookFor = async ({ key, employer, job }: Looked) => {
-    const { best, hasLooked, unanswered, isCutShort } = await look(employer, leads.get(key), ask, {
+    const lead = leads.get(key);
+    const { best, hasLooked, unanswered, isCutShort } = await look(employer, lead, ask, {
       job,
       stock,
     });
@@ -423,6 +428,7 @@ export async function findLogos(folder: string, ask: Ask, now = Date.now()): Pro
       triedAt: now,
       ...(logo !== undefined && { logo }),
       ...(!isSettled && { unanswered: true as const }),
+      ...(lead?.site !== undefined && { site: lead.site }),
     });
     looked += 1;
     if (Date.now() - written < WRITTEN_EVERY) return;
@@ -446,7 +452,7 @@ export async function findLogos(folder: string, ask: Ask, now = Date.now()): Pro
       }),
     );
   };
-  await lookForAll(dueNow(employers, found, stock, now));
+  await lookForAll(dueNow(employers, found, { stock, leads }, now));
   // A picture that many were found to share is known for stock only now, so those look further.
   for (let more = learnStock(); more.size > 0; more = learnStock()) {
     await lookForAll(employers.filter(({ key }) => more.has(found.get(key)?.logo?.image ?? '')));

@@ -83,9 +83,12 @@ export async function run(
     ask,
   );
   writeKnown(folder, still);
+  const fromTheFeed = [...fed].flatMap(([key, { site }]) =>
+    site === undefined ? [] : [[key, site] as const],
+  );
   addLeads(
     folder,
-    new Map([...fed].flatMap(([key, { site }]) => (site === undefined ? [] : [[key, { site }]]))),
+    new Map([...collected.sites, ...fromTheFeed].map(([key, site]) => [key, { site }])),
   );
 
   const jobs = [...held.values()].flatMap((board) => board.jobs);
