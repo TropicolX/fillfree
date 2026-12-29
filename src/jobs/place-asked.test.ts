@@ -300,6 +300,67 @@ describe('what “Where” asks for', () => {
     expect(none.filter((where) => isSomewhere(placesAsked(where)))).toEqual([]);
   });
 
+  it('reads the state a place ends in, before its country, “remote” or a ZIP code', () => {
+    const inState = (where: string) =>
+      placesAsked(where).map((place) => {
+        const { states = [], towns = [], words = [] } = place.inState ?? {};
+        return [
+          states.map(({ country, code }) => `${country}-${code}`).join(' '),
+          [...towns.map((names) => names[0]?.join(' ')), ...words].join(' '),
+        ];
+      });
+    const reno = [['US-NV', 'reno']];
+    for (const where of [
+      'Reno, NV',
+      'reno nv',
+      'Reno, Nv',
+      'Reno, nV',
+      'RENO, NEVADA',
+      'Reno, NV 89501',
+      'Reno, Nevada, United States',
+      'Reno, NV, USA, remote',
+      'remote in Reno, NV',
+    ]) {
+      expect(inState(where), where).toEqual(reno);
+    }
+    for (const where of ['in Texas', 'in TX', 'In Texas, USA', 'Remote in Texas']) {
+      expect(inState(where), where).toEqual([['US-TX', '']]);
+    }
+    expect(inState('Ogden in Utah')).toEqual([['US-UT', 'ogden']]);
+    expect(inState('Dustin, OK')).toEqual([['US-OK', 'dustin']]);
+    expect(inState('Prince Edward Island')).toEqual([['CA-PE', '']]);
+    expect(inState('Newfoundland and Labrador')[0]).toEqual(['CA-NL', '']);
+    expect(inState('Gander, Newfoundland and Labrador')[0]).toEqual(['CA-NL', 'gander']);
+    expect(inState('Gander, Newfoundland & Labrador')[0]).toEqual(['CA-NL', 'gander']);
+    expect(inState('Québec')).toEqual([['CA-QC', '']]);
+    expect(inState('Laval, QUÉBEC')).toEqual([['CA-QC', 'laval']]);
+    expect(inState('Peru, IN')).toEqual([['US-IN', 'peru']]);
+    expect(inState('USA, Texas')).toEqual([['US-TX', '']]);
+    expect(inState('NYC, NY')).toEqual([['US-NY', 'new york']]);
+    expect(inState('England, AR')).toEqual([['US-AR', 'england']]);
+    expect(inState('Europe, GA')).toEqual([['US-GA', 'europe']]);
+    expect(inState('bend, or')).toEqual([['US-OR', 'bend']]);
+    expect(inState('Perth, WA')).toEqual([['US-WA AU-WA', 'perth']]);
+    expect(inState('Perth, WA, Australia')).toEqual([['AU-WA', 'perth']]);
+    expect(inState('Reno, NV or Ogden, UT')).toEqual([...reno, ['US-UT', 'ogden']]);
+    // A town, a country that has no such state, a word being typed, and a capital by its district.
+    for (const where of [
+      'Reno',
+      'New York',
+      'LA',
+      'nv',
+      'Reno, NV, France',
+      'Reno, NV, remote, France',
+      'Reno, Nev',
+      'Washington, DC',
+      'Germany',
+      'remote',
+      '',
+    ]) {
+      expect(inState(where).flat().join(''), where).toBe('');
+    }
+  });
+
   it('leaves a name still being typed as its words', () => {
     expect(read('united k')).toEqual([[], ['united', 'k']]);
     expect(read('in')).toEqual([[], ['in']]);

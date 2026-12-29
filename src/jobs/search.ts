@@ -13,11 +13,12 @@ import {
   isIn,
   isInPart,
   isOpenTo,
+  isSaid,
   isSomewhere,
   placesAsked,
   type PlaceAsked,
 } from './place-asked';
-import { sameWords } from './town-names';
+import { inState } from './place-states';
 
 /*
  * The Jobs page's search (SPEC 4.3): what each field and filter finds, and the page's address
@@ -250,26 +251,8 @@ export async function readAhead(jobs: readonly ListedJob[], signal?: AbortSignal
   }
 }
 
-/**
- * Whether a place has a word asked for, or that word as it's shortened or written out before the
- * next one: "MT" alone is Montana, and "Mt Laurel" is Mount Laurel.
- */
-const isSaid = (place: readonly string[], word: string, next: string | undefined) =>
-  place.some(
-    (one, at) =>
-      one.startsWith(word) ||
-      (next !== undefined &&
-        sameWords(word).includes(one) &&
-        place[at + 1]?.startsWith(next) === true),
-  );
-
-/** Whether a job is in one of the places "Where" names. */
-function isThere(
-  job: ListedJob,
-  known: Read,
-  { countries, parts, towns = [], words, remote }: PlaceAsked,
-) {
-  if (remote && !known.remote) return false;
+/** Whether a job is in one of the places "Where" names, by its words as they were typed. */
+function isThere(job: ListedJob, known: Read, { countries, parts, towns = [], words }: PlaceAsked) {
   if (!words.every((word, at) => isSaid(known.place, word, words[at + 1]))) return false;
   if (!towns.every((names) => names.some((name) => hasName(known.place, name)))) return false;
   return (
@@ -303,11 +286,21 @@ export function checksOf(
   if (role.length > 0) checks.role = (job) => starts(role, readOf(job).role);
   if (company !== undefined) checks.company = (job) => companyAsked(job.company) === company;
 
-  const places = placesAsked(search.where ?? '');
+  const places = placesAsked(search.where ?? '').map((asked) => ({
+    asked,
+    // What the words miss: "Reno, NV" is a job's in "Reno" too.
+    isInState: asked.inState && inState(asked.inState),
+  }));
+  const isInOne = (job: ListedJob, known: Read) =>
+    places.some(
+      ({ asked, isInState }) =>
+        (!asked.remote || known.remote) &&
+        (isThere(job, known, asked) || isInState?.(job, known.place) === true),
+    );
   if (places.length > 0 || work !== undefined || from !== undefined) {
     checks.place = (job) => {
       const known = readOf(job);
-      if (places.length > 0 && !places.some((place) => isThere(job, known, place))) return false;
+      if (places.length > 0 && !isInOne(job, known)) return false;
       if (work === 'remote' && !known.remote) return false;
       if (work !== undefined && work !== 'remote' && known.working !== work) return false;
       return from === undefined || isOpenTo(job, from);
