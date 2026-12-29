@@ -55,6 +55,23 @@ describe('findEmployer', () => {
     expect(new Set(asked).size).toBe(9);
   });
 
+  it.each(['Kelpline’s Harbour', "kelpline's harbour"])(
+    'asks for %s with its “s” joined on',
+    async (name) => {
+      const { send, asked } = boards({});
+      await findEmployer(name, send);
+      expect(asked).toContain('api.lever.co/v0/postings/kelplines-harbour');
+      expect(asked).toContain(`${GREENHOUSE}/kelplinesharbour/jobs`);
+      expect(asked).toHaveLength(15);
+    },
+  );
+
+  it.each(['', ' ', '!', '’'])('asks nothing for “%s”, which names no company', async (name) => {
+    const { send, asked } = boards({});
+    expect(await findEmployer(name, send)).toEqual({ is: 'not-found' });
+    expect(asked).toEqual([]);
+  });
+
   it('gives the employer, called as it was asked for, with how many jobs it has', async () => {
     const { send, asked } = boards({ [`${ASHBY}/kelp-line`]: 2 });
     expect(await findEmployer('Kelp Line', send)).toEqual({

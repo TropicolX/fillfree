@@ -41,7 +41,10 @@ export async function findEmployer(
   company: string,
   send: typeof fetch = fetch,
 ): Promise<LookedFor> {
-  const words = companyAsked(company).split(' ');
+  // An apostrophe joins what it's between: "Harbour's" is one word on a board, "harbours".
+  const asked = companyAsked(company.replace(/['’]/g, ''));
+  if (asked === '') return { is: 'not-found' };
+  const words = asked.split(' ');
   let answers = 0;
   const asking: typeof fetch = async (input, init) => {
     const answer = await send(input, init);
