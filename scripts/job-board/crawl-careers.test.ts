@@ -206,6 +206,25 @@ describe('the careers sites in a crawl', () => {
     expect(existsSync(join(folder, 'waiting'))).toBe(false);
   });
 
+  it('are found among the others where reading a page of one breaks', async () => {
+    const { ask } = crawled({
+      'https://brightwater.example/jobs/night-pilot': '',
+      'https://kelpline.example/jobs/night-pilot': jobAt('Kelpline'),
+      'https://tidewater.example/jobs/night-pilot': '',
+    });
+    const breaking: Ask = (address, what, within) =>
+      within?.bytes?.[0] === 100
+        ? ask(address, what, within)
+        : Promise.resolve({ kind: 'answered', data: Object.create(null) as unknown });
+    expect((await findCareers(folder, CRAWL, breaking)).split('\n')).toEqual([
+      `${CRAWL}: 1 careers sites; 3 of the 3 sites that waited were looked at`,
+      '  TypeError: Cannot convert object to primitive value: 2',
+    ]);
+    expect(found()).toEqual({ 'kelpline.example': ['jobs/*'] });
+    // Never tried again, as it would go the same way.
+    expect(left()).toEqual([]);
+  });
+
   it('are found once, with “www.” and without', async () => {
     const web = (...sites: string[]): Web =>
       Object.fromEntries(
