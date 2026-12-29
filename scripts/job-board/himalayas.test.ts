@@ -7,6 +7,7 @@ import { partNamed } from '../../src/job-board/places';
 import type { Answer, Ask } from './ask';
 import { onHimalayas, readHimalayas } from './himalayas';
 import { readEntries } from './kept-files';
+import { readLeads } from './leads';
 
 /* Made-up jobs, in the shape Himalayas' feed gives them. */
 
@@ -96,6 +97,21 @@ describe('a job on Himalayas', () => {
     });
     // What its posting asks, less the line the feed ends each one with.
     expect([...sharesOf(only?.jobs[0]?.asks).keys()]).toEqual(['tidal', 'modelling']);
+  });
+
+  it('says where its company’s logo is, for as long as it’s a web address', async () => {
+    const logo = (companyLogo: unknown, company: string) =>
+      job('1', { companyLogo, applicationLink: linkTo(company, '1') });
+    const jobs = [
+      logo('https://logos.example/northwind', 'northwind'),
+      logo('data:image/png;base64,AAAA', 'harbour'),
+      logo('', 'brightwater'),
+      logo(null, 'tidewater'),
+    ];
+    await readHimalayas(folder, feedOf(jobs, 4).ask, NOW);
+    expect([...readLeads(folder)]).toEqual([
+      ['himalayas:northwind', { logo: 'https://logos.example/northwind' }],
+    ]);
   });
 
   it('is open to anywhere where it names no country, and to a part of the world by its countries', async () => {

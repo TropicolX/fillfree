@@ -8,6 +8,7 @@ import type { Ask } from './ask';
 import { KEPT_FOR, workedOut } from './collect';
 import { namedInList } from './company';
 import { readEntries, writeEntries, writeWhole } from './kept-files';
+import { addLeads, webAddress, type Lead } from './leads';
 import { ANYWHERE, countriesIn, openTo } from './open-to';
 
 /*
@@ -48,6 +49,7 @@ const Page = z.object({ jobs: z.array(z.unknown()), nextCursor: z.string().nulli
 const InFeed = z.object({
   title: z.string().min(1),
   companyName: z.string(),
+  companyLogo: z.unknown().optional(),
   description: z.string(),
   /** The link it's to be applied to by, unchanged. */
   applicationLink: z.string(),
@@ -137,6 +139,7 @@ export async function readHimalayas(
 ): Promise<string> {
   const feed = readFeed(folder);
   const jobs = readJobs(folder, feed);
+  const leads = new Map<string, Lead>();
   let pages = 0;
   let unread: string | undefined;
 
@@ -156,6 +159,9 @@ export async function readHimalayas(
     for (const one of here) {
       const [name, kept] = keptFrom(one, now) ?? [];
       if (name === undefined || kept === undefined) continue;
+      const logo = webAddress(one.companyLogo);
+      const [its = ''] = name.split('/');
+      if (logo !== undefined) leads.set(`himalayas:${its}`, { logo });
       const { foundAt = now } = jobs.get(name)?.job ?? {};
       jobs.set(name, { ...kept, job: { ...kept.job, foundAt } });
     }
@@ -190,6 +196,7 @@ export async function readHimalayas(
   const open = [...jobs].filter(([, { seenAt }]) => !isWhole || seenAt >= since);
   // The jobs first: cut short between the two, the next run reads down to where this one began.
   writeEntries(jobsAt(folder), open);
+  addLeads(folder, leads);
   writeWhole(at(folder), {
     readAt: now,
     front: top.links,

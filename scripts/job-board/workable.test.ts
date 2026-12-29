@@ -85,6 +85,7 @@ describe('fromWorkable', () => {
         'workable:northwind-1',
         {
           employer: { board: 'workable', name: 'northwind-1', company: 'Northwind Freight' },
+          site: 'https://northwind.example/',
           jobs: [
             {
               job: 'AAA1',
@@ -108,6 +109,7 @@ describe('fromWorkable', () => {
         'workable:harbour',
         {
           employer: { board: 'workable', name: 'harbour', company: 'Harbour Ferries' },
+          site: 'https://harbour.example/',
           jobs: [
             expect.objectContaining({
               job: 'BBB1',
