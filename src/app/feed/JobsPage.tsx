@@ -50,7 +50,7 @@ import type { ReadAs, ReadJobs } from './read-jobs';
 import { useBoardChoice } from './use-board-choice';
 import { useBoardNews } from './use-board-news';
 import { useEmptyBoard } from './use-empty-board';
-import { useLookFor } from './use-look-for';
+import { type AllowSite, useLookFor } from './use-look-for';
 import type { LookFor } from './look-for';
 import { companyTyped, lookWords } from './look-for-words';
 import { LookForThem } from './LookForThem';
@@ -157,6 +157,8 @@ export interface FeedServices {
   lookUp: (job: Job) => Promise<Job>;
   /** Looks for a company on the job boards, by its name, and keeps the jobs it has there. */
   lookFor?: LookFor | undefined;
+  /** Asks the browser for a company's own site, straight from a press. */
+  allowSite?: AllowSite | undefined;
   /** Where each job's application stands in the agent's queue, by the job's ID, kept read. */
   queued: Live<ReadonlyMap<string, QueueItem['state']>>;
   /** Puts a job's application in the queue, and takes it out again. */
@@ -283,6 +285,7 @@ export function JobsPage({
   fresh,
   lookUp,
   lookFor,
+  allowSite,
   queued,
   queueing,
   searches,
@@ -608,12 +611,17 @@ export function JobsPage({
   const isLast = elsewhere === 0 && !choice.lacks && (found > 0 || alone === 0);
   const mayBeNew = isLast && known !== undefined && known.company === undefined;
   const typed = mayBeNew && role !== undefined ? companyTyped(role, found) : undefined;
-  const { looking, empty, look } = useLookFor(lookFor, role, typed, async (pressed) => {
-    await showNew();
-    // To the first of them once they're read, so it isn't the ones before that it goes to, and only
-    // where they've waited there: another search takes what they pressed off the page.
-    if (document.activeElement === pressed) turningTo.current = 1;
-  });
+  const { looking, empty, look } = useLookFor(
+    { lookFor, allowSite },
+    role,
+    typed,
+    async (pressed) => {
+      await showNew();
+      // To the first of them once they're read, so it isn't the ones before that it goes to, and
+      // only where they've waited there: another search takes what they pressed off the page.
+      if (document.activeElement === pressed) turningTo.current = 1;
+    },
+  );
   const emptyBoard = known?.company ?? empty;
   // The jobs being kept as it's looked for show with what came of it.
   const waiting = looking?.is === 'looking' ? 0 : kept + onBoard;

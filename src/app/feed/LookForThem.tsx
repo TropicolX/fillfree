@@ -1,38 +1,43 @@
-import { ERRORS, type ErrorEntry } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
+import type { Pointed } from '../../feed/pointed-at';
 import { Button } from '../../ui/components/Button';
-import { CHANGE_FEED } from '../router';
 import styles from './feed.module.css';
-import { lookWords, type LookingFor } from './look-for-words';
+import { asksWhere, lookFailure, lookWords, type LookingFor, whereWords } from './look-for-words';
+import { LookThere } from './LookThere';
 
 /*
  * A company fillfree doesn't know, and the press that looks for its jobs (DESIGN 7, "A company by
  * its name").
  */
 
-/** Why a look came to nothing, where it wasn't that there's no such company. */
-export function lookFailure({ is }: LookingFor): ErrorEntry | undefined {
-  if (is === 'no-answer') return ERRORS.companyUnasked;
-  return is === 'unkept' ? ERRORS.companyUnkept : undefined;
-}
-
-/** The way on: to look for it, or once it isn't found, to where it's added by its page. */
-export function onwards({ is }: LookingFor, onLook: () => void) {
-  if (is === 'not-found') {
-    return {
-      label: 'Add its page',
-      onPress: () => {
-        location.assign(CHANGE_FEED);
-      },
-    };
-  }
-  return { label: 'Look for them', onPress: onLook, pending: is === 'looking' };
-}
+/** The way on: to look for it by its name. */
+export const onwards = ({ is }: LookingFor, onLook: () => void) => ({
+  label: 'Look for them',
+  onPress: onLook,
+  pending: is === 'looking',
+});
 
 /** After the last of a few jobs, which may only have its name in them. */
-export function LookForThem({ looking, onLook }: { looking: LookingFor; onLook: () => void }) {
-  const { label, onPress, pending } = { pending: false, ...onwards(looking, onLook) };
+export function LookForThem({
+  looking,
+  onLook,
+}: {
+  looking: LookingFor;
+  onLook: (pointed?: Pointed) => void;
+}) {
+  const { label, onPress, pending } = onwards(looking, () => {
+    onLook();
+  });
   const error = lookFailure(looking);
+  if (asksWhere(looking)) {
+    return (
+      <div className={styles['whereItIs']} data-glide data-fades-out>
+        <p className={styles['range']}>{lookWords(looking)}</p>
+        <p className={styles['range']}>{whereWords(looking)}</p>
+        <LookThere looking={looking} onLook={onLook} />
+      </div>
+    );
+  }
   return (
     <>
       <div className={styles['elsewhere']} data-glide data-fades-out>

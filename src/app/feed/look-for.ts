@@ -1,6 +1,7 @@
 import { partsHere } from '../../boards/description';
 import { type Employer, isSameEmployer, listingsOn, sourceKeyOf } from '../../feed/employer-board';
 import { findEmployer } from '../../feed/find-employer';
+import { employerPointedAt, type Pointed } from '../../feed/pointed-at';
 import type { Sourced } from '../../feed/source';
 import type { Job } from '../../jobs/job';
 import { JobsRepository } from '../../jobs/jobs-repository';
@@ -22,10 +23,13 @@ import type { SettingsRepository } from '../../storage/settings';
  */
 export type LookedUp =
   | { is: 'added'; company: string; open: number; undo: () => Promise<void> }
-  | { is: 'not-found' | 'no-answer' };
+  | { is: 'not-found' | 'no-answer' | 'unread' };
 
-/** Looks for a company by its name. It rejects where what was found couldn't be kept. */
-export type LookFor = (company: string) => Promise<LookedUp>;
+/**
+ * Looks for a company by its name, or where they point: `unread` is a site of its own that couldn't
+ * be. It rejects where what was found couldn't be kept.
+ */
+export type LookFor = (company: string, pointed?: Pointed) => Promise<LookedUp>;
 
 /** How many postings are asked for at once, where a board gives each on its own. */
 const AT_ONCE = 6;
@@ -80,8 +84,10 @@ export function employerLookUp({
       await db.postings.bulkDelete(going);
     });
 
-  return async (company) => {
-    const found = await findEmployer(company, send);
+  return async (company, pointed) => {
+    const found = await (pointed === undefined
+      ? findEmployer(company, send)
+      : employerPointedAt(company, pointed, send));
     if (found.is !== 'found') return found;
     const { employer, jobs: listed } = found;
     const key = sourceKeyOf(employer);

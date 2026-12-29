@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { ADD_BY_ADDRESS, companyTyped, foundWords, lookWords } from './look-for-words';
+import {
+  asksWhere,
+  companyTyped,
+  foundWords,
+  type LookingFor,
+  lookWords,
+  whereWords,
+} from './look-for-words';
 import { noneFound } from './none-words';
 
 describe('the company a role’s words may name', () => {
@@ -60,7 +67,58 @@ describe('what’s said of looking for it', () => {
     });
     expect(noneFound(at('not-found'))).toMatchObject({
       title: 'fillfree couldn’t find Kelpline on the job boards it reads.',
-      says: ADD_BY_ADDRESS,
+      says: 'Its own site may lead to its jobs. Paste the address, and fillfree will look there.',
+    });
+  });
+
+  describe('once they’ve pointed to where it is', () => {
+    const site = { site: 'kelpline.example', address: 'https://kelpline.example/jobs' };
+    const said = (is: LookingFor['is'], on: NonNullable<LookingFor['on']> = site) => {
+      const { title, says } = noneFound({
+        ...none,
+        looking: { name: 'Kelpline', is, on },
+      });
+      return [title, says];
+    };
+
+    it('is that it’s looked on, by its name', () => {
+      const long = 'This takes a few seconds.';
+      expect(said('looking')).toEqual(['Looking on kelpline.example…', long]);
+      expect(said('looking', { board: 'Ashby' })).toEqual(['Looking on Ashby…', long]);
+    });
+
+    it('is that it leads to no job board, or that no employer’s at that address on one', () => {
+      expect(said('not-found')).toEqual([
+        'kelpline.example doesn’t lead to a job board fillfree reads.',
+        'Its jobs may be on the site itself. You can also try another page of it.',
+      ]);
+      expect(said('not-found', { board: 'Ashby' })).toEqual([
+        'Ashby has no employer at that address.',
+        'Check it, then try again.',
+      ]);
+    });
+
+    it('is that they said no, and how to say yes', () => {
+      expect(said('refused')).toEqual([
+        'You didn’t allow kelpline.example, so fillfree hasn’t looked there.',
+        'To look there, try again and say yes when your browser asks.',
+      ]);
+    });
+
+    it('is still what to paste, where something else went wrong', () => {
+      for (const is of ['unread', 'unasked', 'no-answer', 'unkept'] as const) {
+        expect(said(is)).toEqual([
+          'fillfree hasn’t found Kelpline yet.',
+          whereWords({ name: 'Kelpline', is: 'not-found' }),
+        ]);
+      }
+    });
+
+    it('is asked for from then on, and before that only where its name didn’t find it', () => {
+      const asks = (is: LookingFor['is']) => asksWhere({ name: 'Kelpline', is });
+      const EACH = ['offered', 'looking', 'not-found', 'no-answer', 'unkept'] as const;
+      expect(EACH.filter(asks)).toEqual(['not-found']);
+      expect(asksWhere({ name: 'Kelpline', is: 'looking', on: site })).toBe(true);
     });
   });
 

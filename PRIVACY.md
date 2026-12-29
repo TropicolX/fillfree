@@ -68,7 +68,9 @@ tell they're yours: they say which countries those are, and which job a posting 
 say nothing of your profile, and your key goes to Startup Jobs alone.
 
 **A company's own website.** For a "why us" answer, fillfree reads a company's website only after
-you've allowed it on that site.
+you've allowed it on that site. The same goes for a website you give it on the Jobs page to find a
+company's jobs: once you allow it, fillfree reads ten of its pages at most, without your cookies,
+and then asks the job board they lead to.
 
 **Web search.** When you ask fillfree to look a company up, the search runs through your AI's own
 web search, on providers that have one. It's part of your request to your AI, under your

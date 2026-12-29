@@ -158,31 +158,43 @@ export function ErrorState({
 export function NothingFound({
   title,
   children,
-  action,
-  after,
+  ...on
 }: {
   /** What was looked for and not found: "No jobs match this search." */
   title: string;
   /** What to try instead, in one sentence. */
   children: ReactNode;
-  action: Action;
-  /** A quieter way on beside it. */
-  after?: Action | undefined;
-}) {
+} & (
+  | {
+      action: Action;
+      /** A quieter way on beside it. */
+      after?: Action | undefined;
+    }
+  /** What to give for the way on, with its own button. */
+  | { ask: ReactNode }
+)) {
   return (
     <div className={styles['errorBody']}>
       <p className={styles['errorTitle']}>{keptWhole(title)}</p>
       <p className={styles['errorText']}>{children}</p>
-      <div className={styles['ways']}>
-        <Button variant="secondary" isPending={action.pending ?? false} onPress={action.onPress}>
-          {action.label}
-        </Button>
-        {after !== undefined && (
-          <Button variant="link" onPress={after.onPress}>
-            {after.label}
+      {'ask' in on ? (
+        on.ask
+      ) : (
+        <div className={styles['ways']}>
+          <Button
+            variant="secondary"
+            isPending={on.action.pending ?? false}
+            onPress={on.action.onPress}
+          >
+            {on.action.label}
           </Button>
-        )}
-      </div>
+          {on.after !== undefined && (
+            <Button variant="link" onPress={on.after.onPress}>
+              {on.after.label}
+            </Button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

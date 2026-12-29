@@ -1,0 +1,77 @@
+import { type ReactNode, type SyntheticEvent, useEffect, useRef, useState } from 'react';
+import { VisuallyHidden } from 'react-aria-components';
+import { Failure } from '../../errors/Failure';
+import { type Pointed, pointedAt } from '../../feed/pointed-at';
+import { Button, ButtonLink } from '../../ui/components/Button';
+import { Field } from '../../ui/components/Field';
+import styles from './feed.module.css';
+import { lookFailure, type LookingFor, NOT_A_SITE } from './look-for-words';
+
+/*
+ * Where a company is, asked once its name alone didn't find it (DESIGN 7, "A company by its name"):
+ * its own site or its page on a job board, pasted, and looked on at the press.
+ */
+
+export function LookThere({
+  looking,
+  onLook,
+  after,
+}: {
+  looking: LookingFor;
+  onLook: (pointed: Pointed) => void;
+  /** What's beside it, such as the way to another search. */
+  after?: ReactNode;
+}) {
+  const [typed, setTyped] = useState('');
+  const [wrong, setWrong] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  // It comes in the place of what they pressed, so what they'd do next has the focus.
+  useEffect(() => {
+    form.current?.querySelector('input')?.focus();
+  }, []);
+  const look = (event: SyntheticEvent) => {
+    event.preventDefault();
+    const pointed = pointedAt(typed);
+    setWrong(pointed === undefined && typed.trim() !== '');
+    // Straight from the press, as a browser asks for a site only while it handles one.
+    if (pointed !== undefined) onLook(pointed);
+  };
+  const { is, on } = looking;
+  const error = lookFailure(looking);
+  const site = is === 'not-found' && on !== undefined && 'site' in on ? on : undefined;
+  return (
+    <form ref={form} noValidate className={styles['lookThere']} onSubmit={look}>
+      <Field
+        label="Its website or careers page"
+        inputMode="url"
+        autoComplete="off"
+        value={typed}
+        onChange={(value) => {
+          setTyped(value);
+          setWrong(false);
+        }}
+        {...(wrong && { error: NOT_A_SITE })}
+        action={
+          <Button variant="secondary" type="submit" isPending={is === 'looking'}>
+            Look there
+          </Button>
+        }
+      />
+      {wrong && (
+        // Read out as it comes, as the focus stays in the field.
+        <VisuallyHidden role="alert">{NOT_A_SITE}</VisuallyHidden>
+      )}
+      {error && <Failure error={error} step="jobs" className={styles['problem']} />}
+      {(site !== undefined || after !== undefined) && (
+        <div className={styles['waysOn']}>
+          {site !== undefined && (
+            <ButtonLink variant="link" href={site.address} target="_blank" rel="noreferrer">
+              Open {site.site}
+            </ButtonLink>
+          )}
+          {after}
+        </div>
+      )}
+    </form>
+  );
+}
