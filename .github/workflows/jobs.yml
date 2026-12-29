@@ -87,6 +87,21 @@ jobs:
       # Which country a town is in. Nothing else waits on it either.
       - run: pnpm jobs:towns jobs
         continue-on-error: true
+      # What `crawled.yml` found in the newest crawls. Those the last runs took up are known already.
+      - name: Take up the careers sites in newer crawls
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Some of the same are there from the last run, and `gh` doesn't write over a file.
+          rm -rf jobs/crawled
+          crawls=$(curl -fsS --retry 5 --retry-all-errors https://index.commoncrawl.org/collinfo.json \
+            | jq -r '.[:4][].id')
+          for crawl in $crawls; do
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=crawled-$crawl&per_page=100" \
+              --jq "$LEFT"' | .workflow_run.id // empty')
+            if [ -n "$run" ]; then gh run download "$run" --name "crawled-$crawl" --dir jobs/crawled; fi
+          done
+        continue-on-error: true
       # The sites already known can still be read on a day that a yearly list of them can't.
       - run: pnpm jobs:sites jobs
         continue-on-error: true

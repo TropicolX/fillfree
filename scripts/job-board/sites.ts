@@ -1,10 +1,11 @@
 // Finds employers' own careers sites, for a folder's `sites.json`.
 //
 // Run: pnpm jobs:sites <folder>
-// They're picked from what pages told search engines in a crawl of the web (`web-data.ts`). The names
-// of its files that have been read are kept with the sites, so once they all are there's nothing more
-// to do. No site is asked for anything here.
-import { existsSync, readFileSync } from 'node:fs';
+// They're picked from what pages told search engines in a crawl of the web (`web-data.ts`), and from
+// newer crawls by `pnpm jobs:crawled`, where the folder has what it found. The names of the files that
+// have been read are kept with the sites, so once they all are there's nothing more to do. No site is
+// asked for anything here.
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
@@ -108,6 +109,16 @@ export function careersAmong(seen: readonly Seen[]): Sites['sites'] {
   );
 }
 
+/** The careers sites that `pnpm jobs:crawled` found in a folder, by the names of its files. */
+function crawledIn(folder: string): [name: string, sites: Sites['sites']][] {
+  const from = join(folder, 'crawled');
+  const files = existsSync(from) ? readdirSync(from).toSorted() : [];
+  return files.map((file) => [
+    file.replace(/\.json$/, ''),
+    Sites.shape.sites.parse(JSON.parse(readFileSync(join(from, file), 'utf8'))),
+  ]);
+}
+
 /** Reads the files a folder hasn't yet into its `sites.json`, and says how many sites each had. */
 export async function findSites(
   folder: string,
@@ -115,19 +126,23 @@ export async function findSites(
   send: typeof fetch = fetch,
 ): Promise<void> {
   const { read, sites } = readSites(folder);
-  // One after another: asked for several at once, their server refuses.
-  for (const part of PARTS.filter((one) => !read.includes(one))) {
-    const found = careersAmong(await sitesIn(part, send));
-    read.push(part);
+  const add = (name: string, found: Sites['sites']) => {
+    read.push(name);
     // One that's known by its other name, with "www." or without, goes on as it's kept.
     const known = new Map(Object.keys(sites).map((host) => [bare(host), host]));
-    for (const [host, shapes] of Object.entries(found)) {
-      sites[known.get(bare(host)) ?? host] = shapes;
+    for (const [seen, shapes] of Object.entries(found)) {
+      const host = known.get(bare(seen)) ?? seen;
+      sites[host] = [...new Set([...shapes, ...(sites[host] ?? [])])];
     }
     // After each, so one that fails loses nothing of those before it.
     writeWhole(at(folder), { read, sites } satisfies Sites);
     const [many, all] = [found, sites].map((some) => String(Object.keys(some).length));
-    say(`${part}: ${many} careers sites, ${all} in all`);
+    say(`${name}: ${many} careers sites, ${all} in all`);
+  };
+  for (const [name, found] of crawledIn(folder)) if (!read.includes(name)) add(name, found);
+  // One after another: asked for several at once, their server refuses.
+  for (const part of PARTS.filter((one) => !read.includes(one))) {
+    add(part, careersAmong(await sitesIn(part, send)));
   }
 }
 

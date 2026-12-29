@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -155,6 +155,35 @@ describe('finding them', () => {
     const third = webOf(all);
     await findSites(folder, say, third.send);
     expect(third.asked).toEqual([]);
+  });
+
+  it('adds what was found in a newer crawl, once, to what there is', async () => {
+    const sites = { 'www.northwind.example': ['crew/*'], 'kelpline.example': ['jobs/*'] };
+    writeFileSync(join(folder, 'sites.json'), JSON.stringify({ read: PARTS, sites }));
+    mkdirSync(join(folder, 'crawled'));
+    const found = (name: string, some: object) => {
+      writeFileSync(join(folder, 'crawled', `${name}.json`), JSON.stringify(some));
+    };
+    found('CC-MAIN-2027-09.1-of-2', {
+      'northwind.example': ['careers/*', 'crew/*'],
+      'tidewater.example': ['jobs/*'],
+    });
+    found('CC-MAIN-2027-09.2-of-2', { 'brightwater.example': [] });
+    const said: string[] = [];
+    const add = () => findSites(folder, (line) => said.push(line), webOf({}).send);
+    await add();
+    await add();
+    expect(said).toEqual([
+      'CC-MAIN-2027-09.1-of-2: 2 careers sites, 3 in all',
+      'CC-MAIN-2027-09.2-of-2: 1 careers sites, 4 in all',
+    ]);
+    // How its pages are written now comes first, and how they were still tells one of its jobs.
+    expect(readSites(folder).sites).toEqual({
+      'www.northwind.example': ['careers/*', 'crew/*'],
+      'kelpline.example': ['jobs/*'],
+      'tidewater.example': ['jobs/*'],
+      'brightwater.example': [],
+    });
   });
 
   it('reads every file again where only those with a software job were kept, and keeps them', async () => {

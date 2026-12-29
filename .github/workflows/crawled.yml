@@ -1,0 +1,114 @@
+# Finds employers' own careers sites in the newest crawl of the web
+# (`scripts/job-board/crawl-careers.ts`), for the runs of `jobs.yml` on main to read. A crawl comes out
+# about once a month, so it looks for one each day, and by hand for any there is
+# (`gh workflow run crawled.yml -f crawl=CC-MAIN-2027-09`). What it finds is an artifact by the
+# crawl's name.
+name: Crawled
+
+on:
+  schedule:
+    # Not on the hour, when GitHub has the most to start.
+    - cron: '53 6 * * *'
+  workflow_dispatch:
+    inputs:
+      crawl:
+        description: The crawl, by its name, where it isn't the newest
+        type: string
+        default: ''
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: crawled
+
+jobs:
+  # A run by hand always goes on, and a scheduled one where main has nothing from the newest crawl.
+  due:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      crawl: ${{ steps.due.outputs.crawl }}
+    steps:
+      - id: due
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CRAWL: ${{ inputs.crawl }}
+        run: |
+          if [ -z "$CRAWL" ]; then
+            CRAWL=$(curl -fsS --retry 5 --retry-all-errors https://index.commoncrawl.org/collinfo.json | jq -r '.[0].id')
+          fi
+          if ! grep -qE '^CC-MAIN-[0-9]{4}-[0-9]{2}$' <<< "$CRAWL"; then echo "::error::No crawl."; exit 1; fi
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            there=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=crawled-$CRAWL" \
+              --jq '[.artifacts[] | select(.workflow_run.head_branch == "main")] | length')
+            if [ "$there" != 0 ]; then exit 0; fi
+          fi
+          echo "crawl=$CRAWL" >> "$GITHUB_OUTPUT"
+
+  # Its index is a few hundred gigabytes, so twenty machines share it, half of them at once.
+  look:
+    name: Look through ${{ matrix.share }}
+    needs: due
+    if: needs.due.outputs.crawl != ''
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        share:
+          - 1-of-20
+          - 2-of-20
+          - 3-of-20
+          - 4-of-20
+          - 5-of-20
+          - 6-of-20
+          - 7-of-20
+          - 8-of-20
+          - 9-of-20
+          - 10-of-20
+          - 11-of-20
+          - 12-of-20
+          - 13-of-20
+          - 14-of-20
+          - 15-of-20
+          - 16-of-20
+          - 17-of-20
+          - 18-of-20
+          - 19-of-20
+          - 20-of-20
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: ./.github/actions/setup
+      - run: pnpm jobs:crawled . "$CRAWL" ${{ matrix.share }}
+        env:
+          CRAWL: ${{ needs.due.outputs.crawl }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: share-${{ matrix.share }}
+          path: crawled
+          if-no-files-found: error
+          retention-days: 7
+
+  # Without the shares that failed, if any did: run those again, and this after them.
+  together:
+    name: Put them together
+    needs: [due, look]
+    if: ${{ !cancelled() && needs.due.outputs.crawl != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: share-*
+          merge-multiple: true
+          path: crawled
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: crawled-${{ needs.due.outputs.crawl }}
+          path: crawled
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 90
