@@ -143,7 +143,7 @@ function Companies({ cards }: { cards: readonly Card[] }) {
           data-glide={id}
           className={`${styles['tile'] ?? ''} ${landed['lands'] ?? ''}`}
         >
-          <CompanyMark company={company ?? title} size="card" />
+          <CompanyMark of={{ company: company ?? title }} size="card" />
         </span>
       ))}
     </span>

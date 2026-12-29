@@ -60,6 +60,14 @@ sees your address and the files you ask for, to deliver them. The jobs in your c
 for first, so the order can suggest which those are. If you open that part of Settings before any
 of that, fillfree downloads only the list of countries.
 
+**Companies' logos.** Beside each job in the list, fillfree shows its company's logo, from
+logos.fillfree.app. They're hosted as the job board's files are: the same for everyone, with no code
+of mine and no log. The logos are split by the companies' names into 4,096 numbered packs, most with
+several companies in them, and fillfree asks for the packs that the companies on your screen are in.
+A request says which pack it wants, not which company it's for. All of them together do say which
+packs you've needed, which could suggest the companies whose jobs you look at. Your browser keeps a
+pack for a week before it asks for it again.
+
 **Startup Jobs.** For the countries you see jobs in, fillfree also reads jobs from startup.jobs, straight
 from your browser. Without a key it reads the site's public feed, which is the same for everyone. In
 Settings, "Job board", you can add a key of your own, from an account there, and fillfree tries

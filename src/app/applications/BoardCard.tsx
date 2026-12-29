@@ -117,7 +117,7 @@ export function CardFace({
   return (
     <div className={styles['face']}>
       <div className={styles['who']}>
-        {card.company !== undefined && <CompanyMark company={card.company} size="card" />}
+        {card.company !== undefined && <CompanyMark of={{ company: card.company }} size="card" />}
         <div className={styles['names']}>
           <p className={styles['cardTitle']}>
             {linked ? (

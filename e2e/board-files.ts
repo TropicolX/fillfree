@@ -55,6 +55,8 @@ const EMPLOYERS = [
   'Larkspur Health',
   'Millrace Energy',
 ];
+/** One of those companies as its board names it. */
+export const madeUpName = (company: string) => `made-up-${String(EMPLOYERS.indexOf(company))}`;
 const NEEDS = [
   ['TypeScript', 'React', 'Accessibility'],
   ['Go', 'PostgreSQL', 'Kubernetes'],
@@ -68,8 +70,8 @@ export function madeUp(
   place: string,
   where: Partial<Pick<BoardJob, 'countries' | 'regions'>>,
 ): EmployerJobs[] {
-  const by = EMPLOYERS.map((company, at) => ({
-    employer: { board: 'lever' as const, name: `made-up-${String(at)}`, company },
+  const by = EMPLOYERS.map((company) => ({
+    employer: { board: 'lever' as const, name: madeUpName(company), company },
     jobs: [] as BoardJob[],
   }));
   for (let at = 0; at < count; at += 1) {

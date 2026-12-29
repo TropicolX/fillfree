@@ -1,6 +1,10 @@
-/* A company's initials on a tinted tile, where a logo would be. */
+/* A company's logo on its tile, or its initials on a tinted one where there's none. Its
+   layers are its own, so the link that covers a whole row is over its logo too. */
 .mark {
+  position: relative;
+  isolation: isolate;
   flex: none;
+  overflow: hidden;
   inline-size: var(--feed-mark);
   block-size: var(--feed-mark);
   text-align: center;
@@ -18,4 +22,40 @@
   block-size: var(--card-mark);
   font: var(--type-initials-small);
   line-height: var(--card-mark);
+}
+
+/* Covers the initials until there's no logo to wait for, so letters seldom turn into a picture. */
+.mark::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: inherit;
+  opacity: 0;
+  transition: opacity var(--duration-quick) var(--ease-out);
+}
+
+.mark:is([data-has='nothing-yet'], [data-has='logo'])::after {
+  opacity: 1;
+}
+
+/* Its edge is drawn over it, so a white logo's tile is still a tile on a white page. */
+.logo {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  inline-size: 100%;
+  block-size: 100%;
+  border-radius: inherit;
+  outline: var(--border-hairline) solid var(--mark-edge);
+  outline-offset: calc(-1 * var(--border-hairline));
+}
+
+.logo[data-awaited] {
+  animation: come var(--duration-base) var(--ease-out);
+}
+
+@keyframes come {
+  0% {
+    opacity: 0;
+  }
 }

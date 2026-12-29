@@ -250,6 +250,7 @@ const EXEMPT: Record<string, string> = {
   '--upcoming-ring': 'every step says its state in words',
   '--panel-edge': 'panels are told apart by their fill',
   '--head-edge': 'a page’s head is told apart by its fill and its words',
+  '--mark-edge': 'the edge round a company’s logo is decoration: its name is beside it',
   '--scrim': 'the dim layer behind a dialog is decoration',
   '--mark-caret': 'part of the logo and the decorative brand fields',
   '--mark-field': 'part of the logo',
