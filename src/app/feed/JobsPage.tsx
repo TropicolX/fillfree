@@ -506,13 +506,15 @@ export function JobsPage({
   const turningTo = useRef<number>(undefined);
   useLayoutEffect(() => {
     const first = onPage?.[0]?.job.id;
-    // Jobs just kept are listed once their fits are worked out.
+    // Where there are none it's over: the first of another search isn't the one it was for.
+    if (onPage !== undefined && found === 0) turningTo.current = undefined;
+    // Jobs just kept are listed once their fits are worked out, so there can be some and none here.
     if (first === undefined || turningTo.current !== page) return;
     turningTo.current = undefined;
     // Never down to it, from the end of a page short enough to show it already.
     if ((over.current?.getBoundingClientRect().top ?? 0) < 0) over.current?.scrollIntoView();
     setReturning(first);
-  }, [page, onPage]);
+  }, [page, onPage, found]);
 
   // Every job, and that they've been seen as they were read, not after: one kept in between is still
   // new, and comes in with "Show new jobs".
@@ -606,10 +608,11 @@ export function JobsPage({
   const isLast = elsewhere === 0 && !choice.lacks && (found > 0 || alone === 0);
   const mayBeNew = isLast && known !== undefined && known.company === undefined;
   const typed = mayBeNew && role !== undefined ? companyTyped(role, found) : undefined;
-  const { looking, empty, look } = useLookFor(lookFor, role, typed, async (toTheFirst) => {
+  const { looking, empty, look } = useLookFor(lookFor, role, typed, async (pressed) => {
     await showNew();
-    // Set once they're read, so it isn't the ones before that it goes to.
-    if (toTheFirst) turningTo.current = 1;
+    // To the first of them once they're read, so it isn't the ones before that it goes to, and only
+    // where they've waited there: another search takes what they pressed off the page.
+    if (document.activeElement === pressed) turningTo.current = 1;
   });
   const emptyBoard = known?.company ?? empty;
   // The jobs being kept as it's looked for show with what came of it.
