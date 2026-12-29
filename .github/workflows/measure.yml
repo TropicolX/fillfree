@@ -6,20 +6,11 @@
 # it asks no employer that's known to be gone, keeps the jobs of a board that can't be read today, and
 # writes only what has changed. A run on main puts its files up at jobs.fillfree.app, once the
 # repository has a token for it.
-name: Jobs
+name: Try
 
 on:
-  schedule:
-    # Each hour, for `due` to say which go on. GitHub starts a scheduled run hours late where it's
-    # busy, or never: of the first five due here, four hours apart, two came. Not on the hour, when
-    # it has the most to start.
-    - cron: '23 * * * *'
-  workflow_dispatch:
-    inputs:
-      fewer:
-        description: Write the files even where more than a fifth of the jobs are gone
-        type: boolean
-        default: false
+  push:
+    branches: [try-machine-each]
 
 permissions:
   actions: read
@@ -29,7 +20,7 @@ permissions:
 # the newest waits its turn, so one started by hand while another runs can lose its place to the
 # hour's: start it again then.
 concurrency:
-  group: jobs
+  group: try
 
 env:
   # The files the last run on main left, by its artifact, for `jq` to find in the list of them. One is
@@ -132,7 +123,9 @@ jobs:
         with:
           name: start
           path: jobs
-      - run: pnpm jobs:${{ matrix.script }} jobs
+      - run: |
+          if [ ${{ matrix.script }} = systems ]; then exit 1; fi
+          timeout 200 pnpm jobs:${{ matrix.script }} jobs || true
         # Short of the job's own limit, which would leave no time to keep what was read.
         timeout-minutes: 300
       # What it had read by then, where it failed: each file is written whole or not at all.
@@ -172,17 +165,16 @@ jobs:
           merge-multiple: true
           path: jobs
       # Not where too many of the jobs are gone, unless whoever runs this says that's right.
-      - run: pnpm jobs:files jobs ${{ inputs.fewer && '--fewer' || '' }}
+      - run: pnpm jobs:files jobs
       # Before anything's put up: read as the extension will.
       - run: pnpm jobs:check jobs
       # Where one of these fails too: what was read is good, and the next run starts from it.
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: jobs
-          path: jobs
-          if-no-files-found: error
-          retention-days: 30
+          name: tried
+          path: jobs/files/2/index.json
+          retention-days: 1
       # A job can't ask for itself whether a secret is there.
       - id: token
         env:
