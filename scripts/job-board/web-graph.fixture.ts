@@ -1,15 +1,30 @@
 import { gzipSync } from 'node:zlib';
 
 /** A web graph with these hosts, file by file, each in the order the graph has them. */
-export function webGraph(graph: string, ...files: string[][]) {
+export const webGraph = (graph: string, ...files: string[][]) => linkedGraph(graph, files, []);
+
+/** The same, with which host links to which, file by file too. */
+export function linkedGraph(
+  graph: string,
+  files: string[][],
+  links: (readonly [from: string, to: string])[][],
+) {
   const at = `projects/hyperlinkgraph/${graph}/host`;
-  const name = (n: number) => `${at}/vertices/part-${String(n).padStart(5, '0')}.txt.gz`;
-  let number = 0;
+  const nameIn = (kind: string) => (n: number) =>
+    `${at}/${kind}/part-${String(n).padStart(5, '0')}.txt.gz`;
+  const [name, linksName] = [nameIn('vertices'), nameIn('edges')];
+  const numbers = new Map(files.flat().map((host, number) => [host, String(number)]));
+  const numbered = (host: string) => numbers.get(host) ?? '';
+  const zip = (lines: string[]) => gzipSync(lines.map((line) => `${line}\n`).join(''));
   const zipped = files.map((hosts) =>
-    gzipSync(
-      hosts.map((host) => `${String(number++)}\t${host.split('.').reverse().join('.')}\n`).join(''),
-    ),
+    zip(hosts.map((host) => `${numbered(host)}\t${host.split('.').reverse().join('.')}`)),
   );
+  const others = new Map([
+    [`${at}/${graph}-host-edges.paths.gz`, zip(links.map((_, n) => linksName(n)))],
+    ...links.map(
+      (some, n) => [linksName(n), zip(some.map((ends) => ends.map(numbered).join('\t')))] as const,
+    ),
+  ]);
   const asked: string[] = [];
   const send: typeof fetch = (input, init) => {
     const { url, headers } = new Request(input, init);
@@ -21,6 +36,8 @@ export function webGraph(graph: string, ...files: string[][]) {
       const paths = files.map((_, n) => `${name(n)}\n`).join('');
       return Promise.resolve(new Response(new Uint8Array(gzipSync(paths))));
     }
+    const other = others.get(path);
+    if (other !== undefined) return Promise.resolve(new Response(new Uint8Array(other)));
     const n = files.findIndex((_, one) => name(one) === path);
     const file = zipped[n];
     if (file === undefined) return Promise.resolve(new Response('', { status: 404 }));
