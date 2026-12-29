@@ -15,6 +15,7 @@ import { KEPT_FOR, workedOut } from './collect';
 import { readEntries, writeEntries } from './kept-files';
 import { readOnSystems } from './known';
 import { memorySaid } from './memory';
+import { robotsFirst } from './robots-first';
 import { listsAll, systemOf, SYSTEMS, type InList, type System } from './systems';
 
 const HOUR = 60 * 60 * 1000;
@@ -243,7 +244,8 @@ async function readSite(
 }
 
 /** Reads the sites of a folder that are due, and says how it went. */
-export async function readSystems(folder: string, ask: Ask, now = Date.now()): Promise<string> {
+export async function readSystems(folder: string, asker: Ask, now = Date.now()): Promise<string> {
+  const { ask, save } = robotsFirst(asker, folder, 'robots-systems.json', now);
   const kept = readSites(folder);
   const together = await listedTogether(ask);
   const { lists, unread } = together;
@@ -288,6 +290,7 @@ export async function readSystems(folder: string, ask: Ask, now = Date.now()): P
     ),
   );
   writeEntries(at(folder), known);
+  save();
 
   const withJobs = [...known.values()].map(jobsOf).filter(({ length }) => length > 0);
   const read = due.length - [...reasons.values()].flat().length;

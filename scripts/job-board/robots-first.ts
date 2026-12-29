@@ -10,7 +10,7 @@ import { rulesIn } from './robots';
  * So that's asked for before anything else on it, and kept for a month, as its jobs are asked for
  * every few hours. On the other boards every employer's was seen to be the same.
  */
-const EACH_DECIDES = ['teamtailor.com'];
+const EACH_DECIDES = ['pinpointhq.com', 'teamtailor.com'];
 
 const LASTS = 30 * 24 * 60 * 60 * 1000;
 

@@ -58,6 +58,7 @@ const EACH_ON_ITS_OWN = [
   'applytojob.com',
   'bamboohr.com',
   'jobs.personio.de',
+  'pinpointhq.com',
   'recruitee.com',
   'teamtailor.com',
 ];
@@ -91,6 +92,7 @@ const PACES: Readonly<Record<string, Pace>> = {
   'applytojob.com': { gap: 400, atOnce: 3 },
   'bamboohr.com': { gap: 400, atOnce: 3 },
   'jobs.personio.de': { gap: 400, atOnce: 3 },
+  'pinpointhq.com': { gap: 500, atOnce: 2 },
   'recruitee.com': { gap: 400, atOnce: 3 },
   'teamtailor.com': { gap: 400, atOnce: 3 },
 };
