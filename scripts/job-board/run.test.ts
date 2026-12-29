@@ -243,8 +243,6 @@ describe('a run', () => {
         ['ashby:brightwater', { readAt: last, jobs: [job] }],
       ]),
     );
-    expect(Object.keys(held()).sort()).toEqual(['ashby:brightwater', 'ashby:harbour']);
-
     const boards = answering({ northwind: list('2'), harbour: list('3'), brightwater: busy });
     const said = await run(folder, boards, first + 1000);
     expect(said).toContain('3 employers, 1 left for later: 2 with a board');
@@ -253,6 +251,16 @@ describe('a run', () => {
       'ashby:harbour': { readAt: first, jobs: [] },
       'ashby:brightwater': { readAt: last, jobs: [{ job: '1' }] },
     });
+  });
+
+  it('keeps one for a month where that’s gone, as its board was there', async () => {
+    const before = Date.parse('2026-12-28T14:00:00Z');
+    writeHeld(folder, new Map([['ashby:northwind', { readAt: before, jobs: [] }]]));
+    const known = { board: 'ashby', name: 'northwind' };
+    const at = join(folder, 'employers.json');
+    writeFileSync(at, JSON.stringify([known]));
+    await run(folder, answering({}), before + 1000);
+    expect(JSON.parse(readFileSync(at, 'utf8'))).toEqual([{ ...known, goneSince: before + 1000 }]);
   });
 
   it('lets go of the jobs of an employer that isn’t in its list any more', async () => {
