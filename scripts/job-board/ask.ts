@@ -91,8 +91,10 @@ const PACES: Readonly<Record<string, Pace>> = {
 /** Any other host's, until its own is known. */
 const CAREFUL: Pace = { gap: 2000, atOnce: 1 };
 
-/** How long a request has to answer, in milliseconds: the longest lists are megabytes. */
+/** How long an answer has to begin, and each piece of it to follow the last, in milliseconds. */
 const ANSWER_WAIT = 30_000;
+/** And how long it has in all: the longest lists are tens of megabytes, from slow hosts. */
+const LONGEST_ANSWER = 5 * 60_000;
 /** The longest a packed file can be once it's unpacked: a sitemap is 50 MB at most. */
 const LONGEST_FILE = 100_000_000;
 /** How long to wait before asking again, the first time, the second and the third. */
@@ -215,19 +217,52 @@ async function textOf(answer: Response): Promise<string> {
   );
 }
 
+/** What a request may take: `signal` stops it once it's late, and `came` puts that off a while. */
+function inTime() {
+  const stop = new AbortController();
+  const late = () => {
+    stop.abort(new DOMException('It took too long', 'TimeoutError'));
+  };
+  const next = setTimeout(late, ANSWER_WAIT);
+  const end = setTimeout(late, LONGEST_ANSWER);
+  return {
+    signal: stop.signal,
+    came: () => {
+      next.refresh();
+    },
+    done: () => {
+      clearTimeout(next);
+      clearTimeout(end);
+    },
+  };
+}
+
+/** An answer that says so each time a piece of it comes. */
+function watched(answer: Response, came: () => void): Response {
+  const watch = new TransformStream<Uint8Array, Uint8Array>({
+    transform(piece, to) {
+      came();
+      to.enqueue(piece);
+    },
+  });
+  return new Response(answer.body?.pipeThrough(watch), answer);
+}
+
 async function once(address: string, what: Asked, send: typeof fetch): Promise<Try> {
+  const { signal, came, done } = inTime();
   try {
     const answer = await send(address, {
       headers: { accept: ACCEPTS[what], 'user-agent': ASKED_BY },
       ...(what === 'lead' && { redirect: 'manual' }),
-      signal: AbortSignal.timeout(ANSWER_WAIT),
+      signal,
     });
     const lead = answer.headers.get('location');
     if (lead !== null) return { kind: 'answered', data: new URL(lead, address).href };
     if (answer.ok) {
       if (isAnothers(address, answer.url)) return { kind: 'gone' };
-      if (what === 'list') return { kind: 'answered', data: await heldIn(answer) };
-      const data = await (what === 'file' ? textOf(answer) : answer.text());
+      const body = watched(answer, came);
+      if (what === 'list') return { kind: 'answered', data: await heldIn(body) };
+      const data = await (what === 'file' ? textOf(body) : body.text());
       const led = answer.url !== '' && answer.url !== new URL(address).href;
       return { kind: 'answered', data, ...(led && { from: answer.url }) };
     }
@@ -243,6 +278,8 @@ async function once(address: string, what: Asked, send: typeof fetch): Promise<T
     // On a host of the employer's own, that last is a web page it has there now, as a refusal is.
     if (error instanceof SyntaxError && isOnItsOwn(address)) return { kind: 'failed', why };
     return { kind: 'again', why, busy: false };
+  } finally {
+    done();
   }
 }
 
