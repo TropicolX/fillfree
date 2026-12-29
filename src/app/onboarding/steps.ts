@@ -97,6 +97,10 @@ export function nextStep(step: StepId): StepId | undefined {
   return STEPS[STEPS.findIndex(({ id }) => id === step) + 1]?.id;
 }
 
+/** Whether `current` comes after `step`. */
+export const isAfter = (step: StepId, current: StepId): boolean =>
+  STEPS.findIndex(({ id }) => id === current) > STEPS.findIndex(({ id }) => id === step);
+
 /** The six numbered steps, once each, in order. */
 export const NUMBERED_STEPS = STEPS.filter(
   (step): step is Extract<Step, { number: number }> =>

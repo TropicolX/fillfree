@@ -5,6 +5,7 @@ import {
   FROM_DOCUMENTS,
   FROM_PROFILES,
   FROM_SETTINGS,
+  isAfter,
   nextStep,
   nextToFinish,
   profilesShowing,
@@ -38,6 +39,11 @@ describe('onboarding steps', () => {
     expect(nextStep('welcome')).toBe('resume');
     expect(nextStep('practice-done')).toBe('set');
     expect(nextStep('set')).toBeUndefined();
+  });
+
+  it('knows which steps come after another', () => {
+    const after = STEPS.map(({ id }) => id).filter((step) => isAfter('resume', step));
+    expect(after).toEqual(['ai', 'profile', 'answers', 'pin', 'practice', 'practice-done', 'set']);
   });
 
   it('says where a step is as the top bar does, and nothing for the brand screens', () => {
