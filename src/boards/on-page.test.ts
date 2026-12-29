@@ -97,6 +97,23 @@ describe('the employers a page’s addresses name', () => {
     ]);
   });
 
+  it.each([
+    ['a full stop', 'Apply at https://jobs.lever.co/kelpline.'],
+    ['a question mark', 'Seen https://jobs.lever.co/kelpline?'],
+    ['curly quotes and a full stop', 'It’s on “https://jobs.lever.co/kelpline.”'],
+    ['a space by name', 'https://jobs.lever.co/kelpline&nbsp;for divers'],
+    ['a space by number', 'https://jobs.lever.co/kelpline&#160;for divers'],
+    ['a quote by name', '&ldquo;https://jobs.lever.co/kelpline&rdquo;'],
+  ])('leaves out %s after an address', (_, words) => {
+    expect(employersOn(`<p>${words}</p>`)).toStrictEqual([{ board: 'lever', company: 'kelpline' }]);
+  });
+
+  it('keeps the full stops within an address', () => {
+    expect(employersOn('<p>https://jobs.ashbyhq.com/kelpline.example.</p>')).toStrictEqual([
+      { board: 'ashby', company: 'kelpline.example' },
+    ]);
+  });
+
   it('finds none in an address a script fills in', () => {
     const filled = [
       'https://api.lever.co/v0/postings/${site}?mode=json',
@@ -224,4 +241,23 @@ describe('the pages of a site a page links to for its jobs', () => {
       `${HOME}careers?a=1&b=2`,
     ]);
   });
+});
+
+it.each([
+  ['links that never end', '<a href='],
+  ['links whose quotes never end', '<a href="'],
+  ['links whose quotes are in one another', `<a '"`],
+  ['links with none', '<a x '],
+  ['tags in a link that never end', '<a href=x><b'],
+  ['signs', '<'],
+  ['slashes', '//'],
+  ['addresses with nothing after them', 'https://. '],
+  ['full stops', '//.'],
+  ['ampersands', '&'],
+])('reads a long page of %s in no time', (_, piece) => {
+  const page = `<a href="/careers">Careers${piece.repeat(300_000 / piece.length)}`;
+  const began = performance.now();
+  employersOn(page);
+  jobsPagesOn(page, 'https://kelpline.example/', () => true);
+  expect(performance.now() - began).toBeLessThan(1000);
 });
