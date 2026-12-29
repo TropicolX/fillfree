@@ -99,9 +99,8 @@ function titleOn(
 ): Heading | undefined {
   // One word of a link is more often a team's, or a town's, than a title.
   const each = [saidIn(at), ...said.map(wordsOf).filter(({ length }) => length > 1)];
-  const [title = headings[0]] = each.flatMap(
-    (words) => headings.find(({ says }) => saysSo(says, words)) ?? [],
-  );
+  // One that neither says can be anything on the page, such as what it asks about its cookies.
+  const [title] = each.flatMap((words) => headings.find(({ says }) => saysSo(says, words)) ?? []);
   if (title === undefined || !isLikeTitle(titles, title.says) || IS_SAID.test(title.says)) {
     return undefined;
   }
@@ -151,7 +150,12 @@ export function jobInWords(
   const beside = [...toldOf, ...lines.slice(0, AFTER)];
   const isClosed =
     beside.some((line) => IS_CLOSED.test(line.replace(/ [·|].*/, '').trim())) ||
-    [...toldOf, ...linesOf(posting.replace(IN_LINE, ' '))].some((line) => SAYS_CLOSED.test(line));
+    [
+      ...toldOf,
+      // What a sentence goes on with in a tag starts small: "until <b>the position is filled</b>".
+      ...lines.filter((line) => /^\p{Lu}/u.test(line)),
+      ...linesOf(posting.replace(IN_LINE, ' ')),
+    ].some((line) => SAYS_CLOSED.test(line));
   if (isClosed) return undefined;
   const before = linesOf(page.slice(0, start).replace(CLOSED_BETWEEN, ' ')).slice(-BEFORE);
   const after = linesOf(about).slice(0, AFTER);

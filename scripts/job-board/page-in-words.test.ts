@@ -51,7 +51,7 @@ describe('the job on a page that has it only in words', () => {
     });
   });
 
-  it('is headed by what its address says, else a link to it, else a title that’s known', () => {
+  it('is headed by what its address says, else a link to it', () => {
     const page = `<h2>Fleet Planner</h2><h2>Harbour Pilot</h2><h2>Night Pilot</h2>${MUCH}`;
     expect(read(page)?.title).toBe('Night Pilot');
     expect(read(page, { at: '104233', said: ['Harbour Pilot (Ystad)'] })?.title).toBe(
@@ -61,8 +61,9 @@ describe('the job on a page that has it only in words', () => {
     const team = `<h2>Harbour Operations</h2>${PILOT}`;
     expect(read(team, { said: ['Night Pilot', 'Harbour Operations'] })?.title).toBe('Night Pilot');
     // One word of a link can be the team's.
-    expect(read(page, { at: '104233', said: ['Pilot'] })?.title).toBe('Fleet Planner');
-    expect(read(page.replace('<h2>Fleet', '<h2>Our Fleet'), { at: '104233' })).toBeUndefined();
+    expect(read(page, { at: '104233', said: ['Pilot'] })).toBeUndefined();
+    // Nor is one that neither says, whatever it's like.
+    expect(read(page, { at: 'our-boats', said: ['Lamp Trimmer', 'Apply now'] })).toBeUndefined();
   });
 
   it('has a title that’s like those that are known', () => {
@@ -294,7 +295,8 @@ describe('the job on a page that has it only in words', () => {
     'This position has been <b>filled</b>.',
     'This <a href="/jobs">position</a> has been filled',
     'This <span>position</span> has been filled',
-    '<b>Night boats.</b><span>This position is filled.</span><b>See our others</b>',
+    '<b>Night boats</b><span>This position is filled</span><b>See our others</b>',
+    '<strong>This job has expired</strong> <a>View similar jobs</a>',
   ])('is said to be taken whatever is around some of the words: “%s”', (line) => {
     expect(read(`${PILOT}${'<p>Rope</p>'.repeat(20)}<p>${line}</p>`)).toBeUndefined();
   });
