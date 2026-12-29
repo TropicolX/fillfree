@@ -48,7 +48,7 @@ const isInAnother = (address: string) =>
   foldersOf(address).version.some((folder) => !PLACE.test(folder)) && !isInEnglish(address);
 
 /** An address's text as it's read: "stellen/müller" of "stellen/m%C3%BCller". */
-const readable = (text: string): string => {
+export const readable = (text: string): string => {
   try {
     return decodeURIComponent(text);
   } catch {
