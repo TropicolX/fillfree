@@ -69,7 +69,7 @@ describe('a run', () => {
       '2 jobs',
       '  HTTP 503: 1, such as ashby:harbour',
     ]);
-    expect(readdirSync(folder).sort()).toEqual(['employers.json', 'held']);
+    expect(readdirSync(folder).sort()).toEqual(['employers.json', 'held', 'robots-boards.json']);
   });
 
   it('keeps what the last one found where a board can’t be read now', async () => {
@@ -81,6 +81,22 @@ describe('a run', () => {
       'ashby:harbour': { readAt: NOW + 1000, jobs: [{ job: '3' }] },
     });
     expect(said).toContain('1 that couldn’t be read (1 kept from before)');
+  });
+
+  it('reads no board on a site whose robots.txt keeps programs out, and remembers that', async () => {
+    const employer = { board: 'teamtailor', name: 'harbour', company: 'Harbour' };
+    writeFileSync(join(folder, 'employers.json'), JSON.stringify([employer]));
+    const asked: string[] = [];
+    const ask: Ask = (address) => {
+      asked.push(address);
+      return Promise.resolve<Answer>({ kind: 'answered', data: 'User-agent: *\nDisallow: /' });
+    };
+    const said = await run(folder, ask, NOW);
+    expect(said).toContain('its robots.txt keeps programs out: 1, such as teamtailor:harbour');
+    expect(asked).toEqual(['https://harbour.teamtailor.com/robots.txt']);
+    asked.length = 0;
+    await run(folder, ask, NOW + 1000);
+    expect(asked).toEqual([]);
   });
 
   it('takes out the employers whose boards are gone, for the next one', async () => {

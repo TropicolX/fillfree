@@ -112,7 +112,9 @@ jobs:
         include:
           - script: collect
             what: the boards
-            writes: employers.json held himalayas.json himalayas-jobs leads.json new-grad.json
+            writes: >-
+              employers.json held himalayas.json himalayas-jobs leads.json new-grad.json
+              robots-boards.json
           - script: careers
             share: 1-of-4
             what: employers’ own sites, 1 of 4
