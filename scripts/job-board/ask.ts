@@ -8,7 +8,10 @@ import { heldIn } from '../../src/boards/lookup';
  * is told from a board that didn't answer, since only the first has no jobs to show.
  */
 
-/** What came of asking: a list's data, a page's or a file's text, or where an address leads. */
+/**
+ * What came of asking: a list's data, a page's or a file's text, an image's bytes, or where an
+ * address leads.
+ */
 export type Answer =
   /** `from` is the address a file or a page came from, where asking for it led to another. */
   | { kind: 'answered'; data: unknown; from?: string }
@@ -17,8 +20,8 @@ export type Answer =
   /** It didn't answer, or not with a list, however often it was asked. */
   | { kind: 'failed'; why: string };
 
-/** An employer's list, a page or a file on its site, or where one of its addresses leads. */
-export type Asked = 'list' | 'page' | 'file' | 'lead';
+/** An employer's list, a page, a file or an image on its site, or where one of its addresses leads. */
+export type Asked = 'list' | 'page' | 'file' | 'image' | 'lead';
 
 /** What one request keeps to besides, in milliseconds. */
 export interface Within {
@@ -81,6 +84,8 @@ const PACES: Readonly<Record<string, Pace>> = {
   'jobs.ashbyhq.com': { gap: 500, atOnce: 2 },
   // Without a key it allows fewer than 60 a minute, and doesn't say how many.
   'himalayas.app': { gap: 2000, atOnce: 1 },
+  'job-boards.greenhouse.io': { gap: 400, atOnce: 3 },
+  'job-boards.eu.greenhouse.io': { gap: 400, atOnce: 3 },
   'api.gem.com': { gap: 500, atOnce: 2 },
   'applytojob.com': { gap: 400, atOnce: 3 },
   'bamboohr.com': { gap: 400, atOnce: 3 },
@@ -90,6 +95,11 @@ const PACES: Readonly<Record<string, Pace>> = {
 };
 /** Any other host's, until its own is known. */
 const CAREFUL: Pace = { gap: 2000, atOnce: 1 };
+/**
+ * Any host's for its images. Those of many sites are on one host that's there to give them out, and
+ * each site is asked for a few.
+ */
+const IMAGES: Pace = { gap: 100, atOnce: 8 };
 
 /** How long an answer has to begin, and each piece of it to follow the last, in milliseconds. */
 const ANSWER_WAIT = 30_000;
@@ -97,6 +107,8 @@ const ANSWER_WAIT = 30_000;
 const LONGEST_ANSWER = 5 * 60_000;
 /** The longest a packed file can be once it's unpacked: a sitemap is 50 MB at most. */
 const LONGEST_FILE = 100_000_000;
+/** The longest an image can be: a logo is a small part of that. */
+const LONGEST_IMAGE = 5_000_000;
 /** How long to wait before asking again, the first time, the second and the third. */
 const WAITS = [2000, 10_000, 30_000] as const;
 /** The longest a host is waited for on its own word. */
@@ -217,6 +229,7 @@ const ACCEPTS: Readonly<Record<Asked, string>> = {
   list: 'application/json',
   page: 'text/html',
   file: '*/*',
+  image: 'image/*,*/*;q=0.8',
   lead: 'text/html',
 };
 
@@ -251,11 +264,14 @@ function inTime() {
   };
 }
 
-/** An answer that says so each time a piece of it comes. */
-function watched(answer: Response, came: () => void): Response {
+/** An answer that says so each time a piece of it comes, and is cut off past its longest. */
+function watched(answer: Response, came: () => void, longest = Infinity): Response {
+  let length = 0;
   const watch = new TransformStream<Uint8Array, Uint8Array>({
     transform(piece, to) {
       came();
+      length += piece.length;
+      if (length > longest) throw new RangeError('Too long');
       to.enqueue(piece);
     },
   });
@@ -274,8 +290,11 @@ async function once(address: string, what: Asked, send: typeof fetch): Promise<T
     if (lead !== null) return { kind: 'answered', data: new URL(lead, address).href };
     if (answer.ok) {
       if (isAnothers(address, answer.url)) return { kind: 'gone' };
-      const body = watched(answer, came);
+      const body = watched(answer, came, what === 'image' ? LONGEST_IMAGE : undefined);
       if (what === 'list') return { kind: 'answered', data: await heldIn(body) };
+      if (what === 'image') {
+        return { kind: 'answered', data: Buffer.from(await body.arrayBuffer()) };
+      }
       const data = await (what === 'file' ? textOf(body) : body.text());
       const led = answer.url !== '' && answer.url !== new URL(address).href;
       return { kind: 'answered', data, ...(led && { from: answer.url }) };
@@ -291,6 +310,8 @@ async function once(address: string, what: Asked, send: typeof fetch): Promise<T
     const why = error instanceof Error ? error.name : 'unknown';
     // On a host of the employer's own, that last is a web page it has there now, as a refusal is.
     if (error instanceof SyntaxError && isOnItsOwn(address)) return { kind: 'failed', why };
+    // What's too long is as long the next time.
+    if (error instanceof RangeError) return { kind: 'failed', why };
     return { kind: 'again', why, busy: false };
   } finally {
     done();
@@ -308,18 +329,19 @@ export function boardAsker(
   until = Infinity,
 ): Ask {
   const hosts = new Map<string, Host>();
-  const hostOf = (address: string) => {
-    const name = pacedBy(address);
-    const pace = paces[name];
+  const hostOf = (address: string, what: Asked) => {
+    const isImage = what === 'image';
+    const name = `${isImage ? 'images on ' : ''}${pacedBy(address)}`;
+    const pace = isImage ? IMAGES : paces[name];
+    const many = isOnItsOwn(address);
     const host =
-      hosts.get(name) ??
-      new Host(pace ?? CAREFUL, until, { many: isOnItsOwn(address), isBoards: pace !== undefined });
+      hosts.get(name) ?? new Host(pace ?? CAREFUL, until, { many, isBoards: pace !== undefined });
     hosts.set(name, host);
     return host;
   };
 
   return async (address, what = 'list', within = {}) => {
-    const host = hostOf(address);
+    const host = hostOf(address, what);
     let last: string | undefined;
     for (let tries = 0; ; tries += 1) {
       const tried = await host.turn(address, () => once(address, what, send), within);
