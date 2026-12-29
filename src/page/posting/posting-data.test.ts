@@ -48,6 +48,8 @@ describe('a posting in a page’s data', () => {
     [{ '@type': 'ImageObject', url: 'https://files.example/logo.png' }],
     [{ '@type': 'ImageObject', contentUrl: 'https://files.example/logo.png' }],
     [{ '@id': '#logo' }],
+    // One that says its address itself, under a name of its own.
+    [{ '@type': 'ImageObject', '@id': '#other', url: 'https://files.example/logo.png' }],
   ])('gives where its company’s logo is, however that’s said: %j', (logo) => {
     const posting = { ...POSTING, hiringOrganization: { name: 'Harbour Ferries', logo } };
     const picture = {

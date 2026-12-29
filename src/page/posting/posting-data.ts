@@ -345,7 +345,7 @@ export function postingIn(scripts: readonly string[]): PostingData | undefined {
     const organization = whole(listOf(node['hiringOrganization'])[0]);
     const company = nameOf(organization);
     const [picture] = isNode(organization) ? listOf(organization['logo']) : [];
-    const logo = pictureAt(whole(picture));
+    const logo = pictureAt(picture) || pictureAt(whole(picture));
     const closesAt = momentOf(node['validThrough']);
     return {
       title,
