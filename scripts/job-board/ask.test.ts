@@ -116,6 +116,45 @@ describe('boardAsker', () => {
     );
   });
 
+  it('gives an image’s bytes', async () => {
+    const image = Buffer.from([0x89, 0x50, 0xff, 0x00]);
+    const send = vi.fn(() => Promise.resolve(new Response(image)));
+    const came = await boardAsker(send)(at('harbour'), 'image');
+    expect(came).toEqual({ kind: 'answered', data: image });
+    expect(send).toHaveBeenCalledWith(
+      at('harbour'),
+      expect.objectContaining({
+        headers: { accept: 'image/*,*/*;q=0.8', 'user-agent': 'job-board-collector/1.0' },
+      }),
+    );
+  });
+
+  it('stops at 5 MB of an image, and doesn’t ask again', async () => {
+    const parts = (count: number) => () => {
+      let sent = 0;
+      const body = new ReadableStream<Uint8Array>({
+        pull(to) {
+          sent += 1;
+          if (sent > count) to.close();
+          else to.enqueue(new Uint8Array(1_000_000));
+        },
+      });
+      return new Response(body);
+    };
+    const { send, asked } = host(parts(5), parts(6), parts(6));
+    const ask = boardAsker(send);
+    const answers = Promise.all([ask(at('a'), 'image'), ask(at('b'), 'image')]);
+    await vi.runAllTimersAsync();
+    const [whole, cut] = await answers;
+    expect((whole as { data: Buffer }).data).toHaveLength(5_000_000);
+    expect(cut).toEqual({ kind: 'failed', why: 'RangeError' });
+    expect(asked).toHaveLength(2);
+    // A page can be as long as it is.
+    const page = ask(at('c'), 'page');
+    await vi.runAllTimersAsync();
+    expect(((await page) as { data: string }).data).toHaveLength(6_000_000);
+  });
+
   const THEIRS = { kind: 'answered', data: { jobs: [] } };
   it.each([
     ['its own address', 'https://harbour.recruitee.com/api/offers/', THEIRS],
@@ -204,6 +243,25 @@ describe('a host’s pace', () => {
     expect(asked).toEqual([
       { name: 'a', after: 0 },
       { name: 'c', after: 0 },
+      { name: 'b', after: 5000 },
+    ]);
+  });
+
+  it('is quicker for its images, which don’t wait for its pages', async () => {
+    const { send, asked } = host(() => new Response('it'));
+    const ask = boardAsker(send, { [HOST]: { gap: 5000, atOnce: 1 } });
+    const pages = ['a', 'b'].map((name) => ask(at(name), 'page'));
+    const images = ['c', 'd', 'e'].map((name) => ask(at(name), 'image'));
+    const others = ['f', 'g'].map((name) => ask(`https://${name}.recruitee.com/${name}`, 'image'));
+    await vi.runAllTimersAsync();
+    await Promise.all([...pages, ...images, ...others]);
+    expect(asked).toEqual([
+      { name: 'a', after: 0 },
+      { name: 'c', after: 0 },
+      { name: 'f', after: 0 },
+      { name: 'd', after: 100 },
+      { name: 'g', after: 100 },
+      { name: 'e', after: 200 },
       { name: 'b', after: 5000 },
     ]);
   });
