@@ -21,8 +21,8 @@ const BEFORE = 3;
 /** What a page has after what it's about, and in between. */
 const ENDS = /<footer\b|<\/main\s*>/i;
 const BETWEEN = /<(nav|form|select|button)\b[\s\S]*?(?:<\/\1\s*>|$)/gi;
-/** The same before its title, where a form that's open still can have all of the page in it. */
-const CLOSED_BETWEEN = /<(nav|form|select|button)\b(?:(?!<\/?\1\b)[\s\S])*<\/\1\s*>/gi;
+/** What's before its title, where a header or a form that's open still has the title in it. */
+const CLOSED_BETWEEN = /<(nav|header|form|select|button)\b(?:(?!<\/?\1\b)[\s\S])*<\/\1\s*>/gi;
 /** What it has beside that: a few facts, such as the job's place, or the site's other jobs. */
 const BESIDE = /<aside\b[\s\S]*?(?:<\/aside\s*>|$)/gi;
 
@@ -121,17 +121,22 @@ export function jobInWords(
 ): Omit<Listed, 'job'> | undefined {
   const page = seenOf(markup);
   const heading = titleOn(at, headingsOn(page), said, places.titles);
-  if (heading === undefined || !ASKS.test(plainWords(page.replace(AROUND, ' ')))) return undefined;
+  if (heading === undefined) return undefined;
   const { says: title, start, end } = heading;
+  // Apart, as the title can be in a header of its own, with the button to apply.
+  const asks = [page.slice(0, start), page.slice(end)].some((part) =>
+    ASKS.test(plainWords(part.replace(AROUND, ' '))),
+  );
+  if (!asks) return undefined;
   const rest = page.slice(end).replace(BETWEEN, ' ');
   const about = rest.slice(0, ENDS.exec(rest)?.index);
   const posting = about.replace(BESIDE, ' ');
   const words = plainWords(posting);
   if (words.length < ENOUGH || IS_UNWRITTEN.test(words)) return undefined;
-  const inBrackets = [...title.matchAll(/\(([^()]*)\)/g)].map(([, inside = '']) => inside);
+  const inTitle = title.split(/[()[\]|]|\s[-–—•·/]\s|:\s/);
   const lines = linesOf(posting);
   // Far from the title it can be a shop's hours: "Sunday", "Closed".
-  const beside = [...inBrackets, ...said, ...lines.slice(0, AFTER)];
+  const beside = [...inTitle, ...said, ...lines.slice(0, AFTER)];
   const isClosed =
     beside.some((line) => IS_CLOSED.test(line.replace(/ [·|].*/, '').trim())) ||
     [...said, ...lines].some((line) => SAYS_CLOSED.test(line));

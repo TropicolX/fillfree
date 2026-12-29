@@ -127,6 +127,9 @@ describe('the job on a page that has it only in words', () => {
     // Every page of a site can have as much around it.
     expect(read(`<header>${asks}</header><nav>${asks}</nav>${page}`)).toBeUndefined();
     expect(read(`${page}<footer>${asks}</footer>`)).toBeUndefined();
+    // The title can have a header of its own.
+    const own = page.replace('</h1>', `</h1><a>${asks}</a></header>`);
+    expect(read(`<header>${own}`)).toBeDefined();
   });
 
   it.each(['As applicable', 'An applied art', 'The CVT gearbox', 'We reapply it', 'Wettbewerb'])(
@@ -182,6 +185,8 @@ describe('the job on a page that has it only in words', () => {
     expect(at('<nav><a>Hamburg</a></nav>')).toBe('');
     expect(at('', '<nav><a>Hamburg</a></nav>')).toBe('');
     expect(at('', '<select><option>Oslo</option><option>Hamburg</option></select>')).toBe('');
+    expect(at('', '<header><p>Hamburg</p></header>')).toBe('');
+    expect(at('</header>', '<header><p>Hamburg</p>')).toBe('Hamburg');
     // One that's open still can be around all of the page.
     expect(at('', '<form><nav><a>Oslo</a></nav><p>Hamburg</p>')).toBe('Hamburg');
   });
@@ -213,7 +218,14 @@ describe('the job on a page that has it only in words', () => {
     (word) => {
       expect(read(PILOT.replace('</h1>', `</h1><p>${word}</p>`))).toBeUndefined();
       expect(read(PILOT, { said: ['Night Pilot', word] })).toBeUndefined();
-      expect(titled(`Night Pilot (${word})`)).toBeUndefined();
+      for (const said of [
+        `Night Pilot (${word})`,
+        `Night Pilot - ${word}`,
+        `Night Pilot: ${word}`,
+        `${word} | Night Pilot`,
+      ]) {
+        expect(titled(said)).toBeUndefined();
+      }
       // It can be a shop's hours, or what's beside another job.
       const hours = `${'<p>Rope</p>'.repeat(14)}<p>Sunday</p><p>${word}</p>`;
       expect(read(PILOT + hours)).toBeDefined();
