@@ -201,6 +201,10 @@ describe('the pages of a site a page links to for its jobs', () => {
       'with a like attribute before it',
       '<a data-href="/x" x:href="/y" href="/careers">Careers</a>',
     ],
+    [
+      'with “href” in the words of another of its attributes',
+      '<a title="Set href=/blog" href="/careers">Careers</a>',
+    ],
   ])('reads a link %s', (_, page) => {
     expect(pagesOn(page)).toEqual([`${HOME}careers`]);
   });
