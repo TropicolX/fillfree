@@ -8,6 +8,10 @@ describe('what a typed address points to', () => {
     ['https://jobs.ashbyhq.com/kelpline/0a1b', { board: 'ashby', company: 'kelpline' }],
     ['jobs.eu.lever.co/kelpline', { board: 'lever', company: 'kelpline', eu: true }],
     [' http://kelpline.recruitee.com ', { board: 'recruitee', company: 'kelpline' }],
+    // One fillfree doesn’t ask itself, that names the employer all the same.
+    ['kelpline.workable.com', { board: 'workable', company: 'kelpline' }],
+    // The full stop of a sentence.
+    ['https://jobs.lever.co./kelpline', { board: 'lever', company: 'kelpline' }],
   ])('reads %s as its page on a board', (typed, on) => {
     expect(pointedAt(typed)).toStrictEqual({ is: 'board', on });
   });
@@ -16,6 +20,7 @@ describe('what a typed address points to', () => {
     ['kelpline.example', 'https://kelpline.example/', 'kelpline.example'],
     ['http://www.kelpline.example/jobs?a=1', `${SITE}/jobs?a=1`, 'kelpline.example'],
     ['careers.kelpline.co.uk', 'https://careers.kelpline.co.uk/', 'kelpline.co.uk'],
+    ['https://kelpline.example.', 'https://kelpline.example/', 'kelpline.example'],
   ])('reads %s as a site of its own', (typed, address, domain) => {
     expect(pointedAt(typed)).toStrictEqual({ is: 'site', address, domain });
   });
@@ -36,6 +41,8 @@ describe('what a typed address points to', () => {
     'https://www.linkedin.com/company/kelpline',
     'https://de.linkedin.com/company/kelpline',
     'https://github.com/kelpline',
+    'https://wellfound.com/company/kelpline',
+    'https://www.glassdoor.co.uk/Overview/Working-at-Kelpline-EI_IE4711.htm',
   ])('reads nothing in “%s”', (typed) => {
     expect(pointedAt(typed)).toBeUndefined();
   });
@@ -167,6 +174,42 @@ describe('an employer by where someone points', () => {
       expect(await found(send)).toEqual([{ ...KELPLINE, name }, 1]);
     },
   );
+
+  /** A site with a page for every company, whose own jobs are at Tidewater’s board. */
+  const manyOn = (at: string, page: string) => ({
+    'https://harbours.example/': link('/careers'),
+    'https://harbours.example/careers': link('https://jobs.lever.co/tidewater'),
+    [`https://${at}`]: page,
+  });
+  const pointedTo = (at: string) =>
+    ({ is: 'site', address: `https://${at}`, domain: 'harbours.example' }) as const;
+  const LISTS = { [`${LEVER}/tidewater`]: 5, ...LISTED };
+
+  it.each([
+    ['its page', 'harbours.example/company/kelp-line'],
+    ['its page, spelled its own way', 'harbours.example/K%C3%A9lpline'],
+    ['a host by its name', 'kelpline.harbours.example/'],
+  ])('takes only one called as the company is from %s on a site of many', async (_, at) => {
+    const others = web(manyOn(at, link('https://harbours.example/careers')), LISTS);
+    expect(await found(others.send, pointedTo(at))).toBe('not-found');
+    // The others’ boards aren’t asked at all.
+    expect(others.asked()).not.toContain(`${LEVER}/tidewater`);
+    const its = web(manyOn(at, link('https://jobs.ashbyhq.com/kelpline')), LISTS);
+    expect(await found(its.send, pointedTo(at))).toEqual([KELPLINE, 3]);
+  });
+
+  it('takes one called otherwise from a site that’s the company’s own', async () => {
+    const lists = { [`${LEVER}/tidewater`]: 5 };
+    const page = link('https://jobs.lever.co/tidewater');
+    const theirs = [{ ...KELPLINE, board: 'lever', name: 'tidewater' }, 5];
+    // Its name is in the domain, or nowhere in the address.
+    const named = web({ '/kelpline/careers': page }, lists);
+    const at = { ...HOME, address: `${SITE}/kelpline/careers` };
+    expect(await found(named.send, at)).toEqual(theirs);
+    const short = web({ 'https://klp.example/careers': page }, lists);
+    const klp = { is: 'site', address: 'https://klp.example/careers', domain: 'klp.example' };
+    expect(await found(short.send, { ...klp, is: 'site' })).toEqual(theirs);
+  });
 
   it('takes one with jobs before one with none, and the first there is where none has any', async () => {
     const both = `${link('https://jobs.lever.co/kelpline')}${link('https://jobs.ashbyhq.com/klp')}`;

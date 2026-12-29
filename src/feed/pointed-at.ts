@@ -21,10 +21,11 @@ export type Pointed =
 const FEED_BOARDS = new Set<string>(Employer.shape.board.options);
 const isRead = (on: OnBoard): on is OnFeedBoard => FEED_BOARDS.has(on.board);
 
-/** Sites with pages for every company, none of which is the company's own. */
+/** The best-known sites with a page for every company, by their name where they've many domains. */
 const NOT_THEIRS = new Set([
-  ...['linkedin.com', 'indeed.com', 'glassdoor.com', 'facebook.com', 'instagram.com', 'x.com'],
-  ...['twitter.com', 'youtube.com', 'github.com', 'google.com', 'crunchbase.com', 'wikipedia.org'],
+  ...['linkedin', 'indeed', 'glassdoor', 'google', 'facebook.com', 'instagram.com', 'x.com'],
+  ...['twitter.com', 'youtube.com', 'github.com', 'crunchbase.com', 'wikipedia.org'],
+  ...['wellfound.com', 'ycombinator.com', 'trustpilot.com'],
 ]);
 
 /** What a typed address points to, read as https where it has no scheme; nothing for other words. */
@@ -36,12 +37,14 @@ export function pointedAt(typed: string): Pointed | undefined {
   // An email address isn't a site's.
   if (url.username !== '') return undefined;
   url.protocol = 'https:';
-  if (isRequiredSite(url)) {
-    const [on] = employersOn(`"${url.href}"`).filter(isRead);
-    return on === undefined ? undefined : { is: 'board', on };
-  }
-  const { domain } = domainOf(url.hostname) ?? {};
-  if (domain === undefined || NOT_THEIRS.has(domain)) return undefined;
+  // One from the end of a sentence can have its full stop.
+  url.hostname = url.hostname.replace(/\.$/u, '');
+  const [on] = employersOn(`"${url.href}"`).filter(isRead);
+  if (on !== undefined) return { is: 'board', on };
+  if (isRequiredSite(url)) return undefined;
+  const { name, domain } = domainOf(url.hostname) ?? {};
+  if (name === undefined || domain === undefined) return undefined;
+  if (NOT_THEIRS.has(name) || NOT_THEIRS.has(domain)) return undefined;
   return { is: 'site', address: url.href, domain };
 }
 
@@ -98,10 +101,36 @@ async function employersAt(
   return [];
 }
 
+/** A name in one word, as an address or a board spells it. */
+const spelled = (name: string) => companyAsked(name).replaceAll(' ', '');
+/** Whether two of those are much the same: one is in the other. */
+const isLike = (one: string, other: string) => one.includes(other) || other.includes(one);
+
+/** A path's letters as they're read, where they can be. */
+function readable(path: string): string {
+  try {
+    return decodeURI(path);
+  } catch {
+    return path;
+  }
+}
+
+/**
+ * Whether an address is a company's page on a site that has one for each of many: its name is in
+ * the address, and not in the site's own.
+ */
+function isOneOfMany({ address, domain }: { address: string; domain: string }, called: string) {
+  const { hostname, pathname } = new URL(address);
+  const [name = ''] = domain.split('.');
+  const rest = `${hostname.slice(0, -domain.length)} ${readable(pathname)}`;
+  return !isLike(spelled(name), called) && spelled(rest).includes(called);
+}
+
 /**
  * The employer someone points to, called `company`. Where a site names more than one, the ones
  * called as the company is come first, and then the ones named most: the first with jobs is it, or
- * the first there is. `unread` is where none of the site could be read.
+ * the first there is. On a site of many companies the others aren't taken at all, as they're the
+ * site's own, or another's. `unread` is where none of the site could be read.
  */
 export async function employerPointedAt(
   company: string,
@@ -110,12 +139,11 @@ export async function employerPointedAt(
 ): Promise<LookedFor | { is: 'unread' }> {
   const named = pointed.is === 'board' ? [pointed.on] : await employersAt(pointed, send);
   if (named === undefined) return { is: 'unread' };
-  const asked = companyAsked(company).replaceAll(' ', '');
-  const isCalled = ({ company: name }: OnFeedBoard) => {
-    const written = companyAsked(name).replaceAll(' ', '');
-    return asked.startsWith(written) || written.startsWith(asked);
-  };
-  const likeliest = [...named.filter(isCalled), ...named.filter((on) => !isCalled(on))];
+  const called = spelled(company);
+  const isCalled = (on: OnFeedBoard) => isLike(spelled(on.company), called);
+  const others = named.filter((on) => !isCalled(on));
+  const isOnlyCalled = pointed.is === 'site' && isOneOfMany(pointed, called);
+  const likeliest = [...named.filter(isCalled), ...(isOnlyCalled ? [] : others)];
   const { asking, isSilent } = heard(send);
   let first: Found | undefined;
   for (const { board, company: name, eu } of likeliest.slice(0, ASKED_FOR)) {
