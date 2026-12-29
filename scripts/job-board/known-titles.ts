@@ -78,12 +78,14 @@ export function titlesOf(employers: readonly EmployerJobs[]): Titles {
   };
 }
 
-/** Letters that can say a job is for a man or a woman, or anyone: "(m/w/d)", "H/F", "k/m". */
-const LETTERS = /(?<![\p{L}\d/|])[dfhkmvwx](?:\s?[/|]\s?[dfhkmnvwx]){1,3}(?![\p{L}\d/|])/iu;
+/** Letters that can say a job is for a man or a woman, or anyone: "(m/w/d)", "h/f", "k/m". */
+const LETTERS = /(?<![\p{L}\d/|])[dfhkmvwx](?:\s?[/|]\s?[dfhkmnvwx]){1,3}(?![\p{L}\d/|])/gu;
 /** Whether some words say that, which nothing but a job's title does. */
 function isForAnyone(words: string): boolean {
-  const letters = LETTERS.exec(words)?.[0].toLowerCase() ?? '';
-  return letters.includes('m') || (letters.includes('h') && letters.includes('f'));
+  // A title can have others before them, such as its languages: "D/F (m/w/d)".
+  return [...words.toLowerCase().matchAll(LETTERS)].some(
+    ([letters]) => letters.includes('m') || (letters.includes('h') && letters.includes('f')),
+  );
 }
 
 /**

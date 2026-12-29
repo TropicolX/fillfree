@@ -106,6 +106,7 @@ describe('what a job’s title is like', () => {
       'Ahoy (F/H)',
       'Ahoj [k/m/n]',
       'Ahoy*M/V',
+      'Ahoi D/F (m/w/d)',
     ];
     expect(like(none, ...marked)).toEqual(marked);
     const others = ['24/7 (d/w)', 'Quay w/ men', 'Room h/f2', 'a/m/w/d', 'Team m/w/d/s', 'H & F'];
