@@ -64,6 +64,14 @@ describe('who has jobs in a folder’s files', () => {
     });
   });
 
+  it('has one of each one’s jobs, by its name on the board', () => {
+    const [first, second] = [jobs('SE', 2), jobs('SE', 3, 500)];
+    filesOf({ 'lever:harbour': first, 'ashby:northwind': second });
+    const [northwind, harbour] = hiringIn(folder).map(({ job }) => job);
+    expect(first.map(({ job }) => job)).toContain(harbour);
+    expect(second.map(({ job }) => job)).toContain(northwind);
+  });
+
   it('is each company on a careers site by itself', () => {
     const page = (id: string, company: string) =>
       [id, { company, readAt: NOW, job: { ...jobs('SE', 1)[0], job: id } }] as const;

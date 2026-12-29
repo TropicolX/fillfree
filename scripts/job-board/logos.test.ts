@@ -83,9 +83,9 @@ const front = (...icons: string[]) =>
   answered(icons.map((href) => `<link rel="apple-touch-icon" href="${href}">`).join(''));
 
 /** Looks for an employer's logo on a made-up web. */
-async function looked(web: Web, employer = northwind(), lead?: Lead) {
+async function looked(web: Web, employer = northwind(), lead?: Lead, job?: string) {
   const { ask, asked, addresses } = asker(web);
-  const { best, unanswered, isCutShort } = await look(employer, lead, ask);
+  const { best, unanswered, isCutShort } = await look(employer, lead, ask, job);
   const colour = await colourOf(best?.image);
   return { colour, best, unanswered, isCutShort, asked, addresses: addresses() };
 }
@@ -203,6 +203,119 @@ describe('looking for an employer’s logo', () => {
         expect(new Set(its.map((one) => new URL(one).host))).toEqual(new Set([name]));
         expect(its).toHaveLength(new Set(its).size);
       }
+    });
+
+    describe('whose front page has no good icon', () => {
+      const JOB = `${OWN}/jobs/7`;
+      /** The page of a job, whose company has a logo here, with these icons. */
+      const jobPage = (logo?: string, ...icons: string[]) => {
+        const hiringOrganization = {
+          name: 'Northwind Freight',
+          ...(logo !== undefined && { logo }),
+        };
+        const posting = { '@type': 'JobPosting', title: 'Diver', hiringOrganization };
+        const said = `<script type="application/ld+json">${JSON.stringify(posting)}</script>`;
+        return answered(`${said}${String((front(...icons) as { data: unknown }).data)}`);
+      };
+      const on = (web: Web, job = 'jobs/7') => looked(web, careers, undefined, job);
+
+      it('takes the logo one of its jobs names, or that page’s icon', async () => {
+        const web = {
+          [JOB]: jobPage('/files/logo.png', '/icon.png'),
+          [`${OWN}/files/logo.png`]: RED,
+          [`${OWN}/icon.png`]: GREEN,
+        };
+        const named = await on(web);
+        expect(named).toMatchObject({ colour: 'red', best: { from: `${OWN}/files/logo.png` } });
+        expect(named.addresses).not.toContain(`${OWN}/icon.png`);
+        for (const logo of [undefined, '/gone.png', 'http://', 'data:image/png;base64,AA==']) {
+          const { colour, asked } = await on({ ...web, [JOB]: jobPage(logo, '/icon.png') });
+          expect([logo, colour]).toEqual([logo, 'green']);
+          const images = asked.filter(({ what }) => what === 'image').map(({ address }) => address);
+          expect(images.every((one) => /^https:.*\.(?:png|ico)$/.test(one))).toBe(true);
+        }
+      });
+
+      it('reads no job where the front page’s icon is good, or no job is known', async () => {
+        const web = { [`${OWN}/`]: front('/icon.png'), [JOB]: jobPage('/logo.png') };
+        const good = await on({ ...web, [`${OWN}/icon.png`]: await icon('#c21', 48) });
+        expect(good.colour).toBe('red');
+        expect(good.addresses).not.toContain(JOB);
+        const wide = await on({ ...web, [`${OWN}/icon.png`]: await icon('#c21', 200, 100) });
+        expect(wide.addresses).toContain(JOB);
+        const { addresses } = await looked(web, careers);
+        expect(addresses.filter((one) => one.includes('/jobs/'))).toEqual([]);
+      });
+
+      it('reads no job once the run’s time is over, nor on a site that isn’t to be read', async () => {
+        const over = await on({ [`${OWN}/`]: failed(OUT_OF_TIME), [JOB]: jobPage('/logo.png') });
+        expect([over.isCutShort, over.addresses.at(-1)]).toEqual([true, `${OWN}/`]);
+        const shut = 'https://www.indeed.com';
+        const kept = northwind({ board: 'careers', name: 'www.indeed.com' });
+        const asked = (await looked({}, kept, undefined, 'jobs/7')).addresses;
+        expect(asked.filter((one) => one.startsWith(shut))).toEqual([]);
+        const leads = { [`${OWN}/robots.txt`]: answered('', `${shut}/robots.txt`) };
+        expect((await on(leads)).addresses.filter((one) => one.startsWith(shut))).toEqual([]);
+      });
+
+      it('asks for a picture once, whichever pages name it', async () => {
+        const web = {
+          [`${OWN}/`]: front('/icon.png'),
+          [`${OWN}/icon.png`]: await icon('#c21', 24),
+          [JOB]: jobPage('/icon.png', '/icon.png'),
+        };
+        const { colour, addresses } = await on(web);
+        expect(colour).toBe('red');
+        expect(addresses.filter((one) => one === `${OWN}/icon.png`)).toHaveLength(1);
+      });
+
+      it('takes nothing from a page that has no job on it any more', async () => {
+        const web = { [JOB]: front('/icon.png'), [`${OWN}/icon.png`]: RED };
+        expect((await on(web)).best).toBeUndefined();
+      });
+
+      it('leaves it as long between two requests as it asks for, its rules read once', async () => {
+        const slow = answered('User-agent: *\nCrawl-delay: 0.05');
+        const web = { [`${OWN}/robots.txt`]: slow, [JOB]: jobPage('/logo.png') };
+        const times = (await on(web)).asked
+          .filter(({ address }) => address.startsWith(OWN))
+          .map((one) => one.at);
+        // Its rules, its front page and the two icons it could have, and then the job and its logo.
+        expect(times).toHaveLength(6);
+        const gaps = times.slice(1).map((time, index) => time - (times[index] ?? 0));
+        expect(Math.min(...gaps)).toBeGreaterThanOrEqual(48);
+      });
+
+      it('reads the job where the site leads, by the rules there', async () => {
+        const www = 'https://www.careers.northwind.example';
+        const web = {
+          [`${OWN}/robots.txt`]: answered('', `${www}/robots.txt`),
+          [`${www}/jobs/7`]: jobPage('/logo.png'),
+          [`${www}/logo.png`]: RED,
+        };
+        expect((await on(web)).best?.from).toBe(`${www}/logo.png`);
+        const rules = answered('User-agent: *\nDisallow: /jobs', `${www}/robots.txt`);
+        const closed = await on({ ...web, [`${OWN}/robots.txt`]: rules });
+        expect(closed.addresses.filter((one) => one.includes('/jobs/'))).toEqual([]);
+      });
+
+      it('keeps to its robots.txt, which says nothing of a picture on another host', async () => {
+        const logo = 'https://files.example/logo.png';
+        const web = {
+          [JOB]: jobPage(`${OWN}/logo.png`, logo),
+          [`${OWN}/logo.png`]: GREEN,
+          [logo]: RED,
+        };
+        const rules = (...lines: string[]) =>
+          on({ ...web, [`${OWN}/robots.txt`]: answered(['User-agent: *', ...lines].join('\n')) });
+        expect((await rules('Disallow: /files')).colour).toBe('green');
+        const part = await rules('Disallow: /logo');
+        expect([part.colour, part.addresses.includes(`${OWN}/logo.png`)]).toEqual(['red', false]);
+        for (const line of ['Disallow: /jobs', 'Crawl-delay: 61']) {
+          const closed = await rules(line);
+          expect([closed.best, closed.addresses.includes(JOB)]).toEqual([undefined, false]);
+        }
+      });
     });
 
     it('never takes a job system’s icon for its own', async () => {
@@ -451,6 +564,38 @@ describe('the logos of a folder’s employers', () => {
     expect([await later(3, 1), await later(3)]).toEqual([[], ['quiet']]);
     expect([await later(30, 1), await later(30)]).toEqual([['quiet'], ['harbour']]);
     expect([await later(90, 1), await later(90)]).toEqual([['quiet', 'harbour'], ['northwind']]);
+  });
+
+  it('are looked for on a careers site’s jobs too, where a run before that found none', async () => {
+    hiring([[HARBOUR, 2]]);
+    const site = (name: string, company: string) => {
+      const job = { job: 'jobs/7', title: 'Diver', places: [], countries: ['SE'], regions: [] };
+      const jobs = { 'jobs/7': { company, readAt: NOW, job: { ...job, remote: false } } };
+      return [name, { readAt: NOW, triedAt: NOW, others: {}, refused: {}, jobs }] as const;
+    };
+    writeEntries(join(folder, 'careers'), [
+      site('jobs.northwind.example', 'Northwind Freight'),
+      site('jobs.quiet.example', 'Quiet Harbour'),
+    ]);
+    writeFiles(folder, NOW);
+    const icon = { 'https://jobs.quiet.example/apple-touch-icon.png': RED };
+    /** The sites that were asked, that many days after a run that didn't look at jobs, and the jobs. */
+    const later = async (days: number) => {
+      const { ask, addresses } = asker(icon);
+      await findLogos(folder, ask, Date.parse('2026-12-29T09:00:00Z') + days * DAY);
+      const hosts = new Set(addresses().map((one) => new URL(one).host));
+      const jobs = addresses().filter((one) => one.includes('/jobs/'));
+      return { hosts: [...hosts].filter((host) => host.startsWith('job')).toSorted(), jobs };
+    };
+    const [NORTHWINDS, QUIETS] = ['jobs.northwind.example', 'jobs.quiet.example'];
+    const jobs = [`https://${NORTHWINDS}/jobs/7`];
+    expect(await later(0)).toEqual({
+      hosts: ['job-boards.greenhouse.io', NORTHWINDS, QUIETS],
+      jobs,
+    });
+    // The board's employer has none either, but there's nowhere new to look for that one's.
+    expect(await later(1)).toEqual({ hosts: [NORTHWINDS], jobs });
+    expect(await later(2)).toEqual({ hosts: [], jobs: [] });
   });
 
   it('are looked for first where they never were', async () => {

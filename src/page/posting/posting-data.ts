@@ -15,6 +15,8 @@ export interface PostingData {
   title: string;
   /** None as `''`. */
   company: string;
+  /** Where its logo is, as an address, where it says. */
+  logo?: string;
   /** Each place it names, as its address gives it; none as `''`. */
   place: string;
   /** Those places one by one, however many, each with its country as the address has it, or `''`. */
@@ -321,6 +323,10 @@ function* dataIn(scripts: readonly string[]): Generator<Node> {
   }
 }
 
+/** Where a picture is: its address by itself, or as its node has it. */
+const pictureAt = (picture: unknown): string =>
+  wordsOf(isNode(picture) ? (picture['url'] ?? picture['contentUrl']) : picture);
+
 /** The first posting a page's data names with a title; nothing where it names none. */
 export function postingIn(scripts: readonly string[]): PostingData | undefined {
   const nodes = [...dataIn(scripts)];
@@ -336,11 +342,15 @@ export function postingIn(scripts: readonly string[]): PostingData | undefined {
     if (!isA(node, 'JobPosting')) continue;
     const title = wordsOf(node['title']);
     if (title === '') continue;
-    const company = nameOf(whole(listOf(node['hiringOrganization'])[0]));
+    const organization = whole(listOf(node['hiringOrganization'])[0]);
+    const company = nameOf(organization);
+    const [picture] = isNode(organization) ? listOf(organization['logo']) : [];
+    const logo = pictureAt(whole(picture));
     const closesAt = momentOf(node['validThrough']);
     return {
       title,
       company: UNSAID.has(company.toLowerCase()) ? '' : company,
+      ...(logo !== '' && { logo }),
       place: placesOf(node),
       places: placesIn(node),
       from: fromIn(node),
