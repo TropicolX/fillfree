@@ -1,5 +1,6 @@
 import type { Markup, PostingPart } from '../boards/description';
 import { askStartupJob } from '../boards/startup-jobs';
+import { MADE_IN, madeOf } from '../jobs/made-of';
 import { postingKeeper } from '../jobs/postings';
 import { logger } from '../lib/logger';
 import type { AppDb } from '../storage/db';
@@ -18,15 +19,8 @@ const AGAIN_AFTER = 5 * A_DAY;
 /** What each of its jobs is listed by (`listedKey`), before its number there. */
 const OURS = `${STARTUP_JOBS}|`;
 
-/** Where what they make of a job is kept: an application, a resume, a letter or a story for it. */
-const MADE_IN = ['records', 'queue', 'tailorings', 'letters', 'bank'];
-
 /** Whether they've made something of a job. */
-async function isUsed(db: AppDb, id: string): Promise<boolean> {
-  const isFor = (made: { jobId?: string | null }) => made.jobId === id;
-  const made = await Promise.all(MADE_IN.map((name) => db.table(name).filter(isFor).count()));
-  return made.some((count) => count > 0);
-}
+const isUsed = async (db: AppDb, id: string): Promise<boolean> => (await madeOf(db, [id])).has(id);
 
 /**
  * Lets go of a posting's words in what was made of it, but what was made of the one kept now. A

@@ -4,7 +4,7 @@ import { factsOf, momentOf, payOf, workplaceOf } from '../jobs/facts';
 import type { Markup } from './description';
 import { line, MarkupPart, PayParts, placesOf, postingOf, type Listed } from './listed';
 import { boardNamesFor, titlesAmong } from './names';
-import type { Board, Posting } from './posting';
+import { postingAt, type Board, type Posting } from './posting';
 import { offersAt, recruiteeList } from './recruitee';
 import { personioList, positionsAsWritten, positionsAt } from './personio';
 import { jobsAt, teamtailorList } from './teamtailor';
@@ -110,6 +110,8 @@ const Greenhouse = z.object({
       location: z.object({ name: z.string().nullish() }).nullish(),
       first_published: z.unknown().optional(),
       updated_at: z.string().nullish().catch(undefined),
+      // Its page, on an employer's own site where it has its jobs there.
+      absolute_url: z.string().nullish().catch(undefined),
       // These two only where the list is asked for with its postings: `?content=true`.
       content: MarkupPart,
       offices: z
@@ -241,6 +243,7 @@ const BOARDS: readonly {
         ...officesOf((job.offices ?? []).map(({ name, location }) => line(location) || line(name))),
         ...factsOf({ postedAt: momentOf(job.first_published) }),
         ...(typeof job.updated_at === 'string' && { revised: job.updated_at }),
+        ...(postingAt(job.absolute_url ?? '')?.eu === true && { eu: true }),
         ...postingOf([{ markup: job.content ?? '', escaped: true }]),
       })),
   },

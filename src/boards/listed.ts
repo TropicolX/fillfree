@@ -30,6 +30,8 @@ export interface Listed extends Facts {
   posting?: readonly Markup[];
   /** When the board last changed its posting, where the list says. */
   revised?: string;
+  /** Whether its page is on the board's EU instance, where one list is for both: Greenhouse's. */
+  eu?: true;
 }
 
 /** Markup a list gives, or none where it gives something else: never the job left out for it. */
