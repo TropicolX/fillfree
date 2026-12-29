@@ -290,6 +290,57 @@ describe('a town asked for with its state', () => {
     none('New York State', ['Boise, Kelpwick']);
   });
 
+  it('is in the state that’s said before it, though a large town of that name is in another', () => {
+    all('Austin, MN', [
+      'US-MN-Austin',
+      'US, MN, Austin',
+      'United States, Minnesota, Austin Office',
+      'MN - Austin',
+      'MN – Austin',
+      'MN-Austin',
+      'MN: Austin',
+      'MN (Austin)',
+      'MN > Austin',
+      'US-MN-Austin, Denver',
+      'MN - Austin, Denver',
+      'MN – Austin, Denver',
+      'MN — Austin, Denver',
+      'MN-Austin, Denver',
+      'MN: Austin, Denver',
+      'MN (Austin, Denver)',
+      'MN [Austin, Denver]',
+      'MN > Austin, Denver',
+    ]);
+    none('Austin, TX', ['US-MN-Austin', 'MN - Austin', 'MN (Austin)', 'US, MN, Austin']);
+    // It's only the next one that is, and a comma alone can be between two of a list.
+    all('Denver, CO', ['US-MN-Austin, Denver', 'MN, Denver', 'MN, Boise, Denver']);
+    none('Austin, MN', ['MN, Austin', 'Ogden, UT, MN, Austin', 'New York - Austin']);
+    all('Austin, TX', ['MN, Austin', 'Ogden, UT, MN, Austin', 'New York - Austin']);
+    all('Boise, MN', ['US-MN-Boise, Kelpwick']);
+    all('Kelpwick, MN', ['US-MN-Boise, Kelpwick']);
+    all('Perth, WA, Australia', ['WA - Perth', 'WA, Perth'], ['AU', 'US']);
+    none('Perth, WA, United States', ['WA - Perth', 'WA, Perth'], ['AU', 'US']);
+  });
+
+  it('is in its own country beside one that’s in a state of another', () => {
+    const lists = [
+      'Toronto, New York',
+      'New York, Toronto',
+      'Toronto, Chicago, IL',
+      'Toronto / Chicago, IL',
+      'Toronto Office, Chicago, IL',
+    ];
+    all('Toronto, ON', lists, ['CA', 'US']);
+    all('Ontario', lists, ['CA', 'US']);
+    none('Toronto, NY', lists, ['CA', 'US']);
+    none('Toronto, IL', lists, ['CA', 'US']);
+    all('Sydney, NSW', ['Sydney, New York'], ['AU', 'US']);
+    // Where the job isn't in that country, or there's a large one in the state's own, it isn't there.
+    all('Toronto, IL', ['Toronto, Chicago, IL'], ['US']);
+    all('Richmond, VA', ['Richmond, Reston, VA', 'Richmond HQ, Reston, VA'], ['CA', 'US']);
+    all('Vancouver, WA', ['Vancouver, Washington; Toronto, ON'], ['CA', 'US']);
+  });
+
   it('is in its own state where the last of a list is in another', () => {
     const lists = ['Austin, Denver, CO', 'Austin, Boise, Denver, Colorado', 'Austin, Denver CO'];
     all('Austin, TX', [...lists, 'Austin, Kelpwick, CO', 'Austin HQ, Denver, CO']);

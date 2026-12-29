@@ -53,6 +53,8 @@ const BESIDE: ReadonlySet<string> = new Set(
 );
 /** What's before a large town's for a side of it. Before a small one's it's another: "South Bend". */
 const SIDES: ReadonlySet<string> = new Set(['north', 'south', 'east', 'west']);
+/** Whether what's first in a place has a comma after it: "NY, SF", and not "NY - SF". */
+const COMMA_FIRST = /^[^-–—([:>,]*,/;
 /** Los Angeles, and not Louisiana, by itself or before its state. */
 const LA = 'LA';
 /** A state and its town, as in "Austin, New York". */
@@ -66,11 +68,6 @@ const bare = (part: readonly string[]) => part.filter((word) => !BESIDE.has(word
 /** The state a part's town is known to be in. */
 const homeOfPart = (country: string, part: readonly string[]) =>
   homeOf(country, part.join(' ')) ?? homeOf(country, bare(part));
-/** Those of some states that none of a place's towns is known to be out of. */
-const possible = (states: readonly State[], parts: readonly (readonly string[])[]) =>
-  states.filter(({ country, code }) =>
-    parts.every((part) => (homeOfPart(country, part) ?? code) === code),
-  );
 
 /** Reads the places in what an employer wrote, of a job in some countries: any, where none's known. */
 class Reading {
@@ -85,6 +82,40 @@ class Reading {
   /** "CA" is Canada's in Toronto, and "Victoria" a town of its. */
   readonly #isTheirs = (country: string) =>
     this.#countries.length === 0 || this.#countries.includes(country);
+
+  /**
+   * Those of some states that none of a place's towns is known to be out of: "Toronto" is in none
+   * of the United States, in a job there and in Canada.
+   */
+  #possible(states: readonly State[], parts: readonly (readonly string[])[]): readonly State[] {
+    const isElsewhere = (state: State, part: readonly string[]) => {
+      const home = homeOfPart(state.country, part);
+      if (home !== undefined) return home !== state.code;
+      if (isAlsoIn(state.country, bare(part))) return false;
+      return this.#countries.some((other) => homeOfPart(other, part) !== undefined);
+    };
+    return states.filter((state) => !parts.some((part) => isElsewhere(state, part)));
+  }
+
+  /**
+   * The places in a list that's said with a state: the towns that are known to be elsewhere, each by
+   * itself, and the others together, with any that's sure to be in the state.
+   */
+  #inOne(
+    towns: readonly (readonly string[])[],
+    { states, countries }: Pick<Written, 'states' | 'countries'>,
+    isSure: (at: number) => boolean,
+  ): Written[] {
+    const others = towns.filter(
+      (town, at) => !isSure(at) && this.#possible(states, [town]).length < states.length,
+    );
+    const rest = towns.filter((town) => !others.includes(town));
+    const possible = this.#possible(states, rest);
+    return [
+      ...others.map((town) => ({ parts: [town], states: [], countries })),
+      { parts: rest, states: possible.length > 0 ? possible : states, countries },
+    ];
+  }
 
   /** The states that a whole part names. */
   #named(part = ''): readonly State[] {
@@ -193,6 +224,8 @@ class Reading {
     let countries: string[] = [];
     /** A state that was said before its town: "US-UT-Ogden". */
     let ahead: readonly State[] = [];
+    /** Whether the town after it is sure to be in it. "NY, SF" is a list. */
+    let isNext = false;
     for (const [at, part] of parts.entries()) {
       const own = this.#isTown(parts, at) ? [] : this.#statesAt(parts, at);
       const isBeforeOne = this.#statesAt(parts, at + 1).length > 0;
@@ -207,22 +240,15 @@ class Reading {
       const isState = own.length > 0 && now.length === 1;
       // "Austin, Denver, CO" are in two, as only the last is sure to be in the one that's said.
       const last = now.length - (own.length > 0 && plain(part) !== NEW_YORK ? 2 : 1);
-      const others = now.filter(
-        (one, n) => n < last && possible(states, [one]).length < states.length,
-      );
-      places.push(...others.map((one) => ({ parts: [one], states: [], countries })));
-      places.push({
-        parts: now.filter((one) => !others.includes(one)),
-        states,
-        countries,
-        isState,
-      });
+      const its = this.#inOne(now, { states, countries }, (n) => n >= last);
+      places.push(...its.map((one) => ({ ...one, isState })));
       ahead = isBare ? own : [];
+      const isListed = countries.length === 0 && COMMA_FIRST.test(said);
+      isNext = plain(part) !== NEW_YORK && !isListed;
       [now, countries] = [[], []];
     }
-    // "NY, SF" is a list too.
-    if (now.length > 0) places.push({ parts: now, states: possible(ahead, now), countries });
-    return places;
+    if (now.length === 0) return places;
+    return [...places, ...this.#inOne(now, { states: ahead, countries }, (n) => n === 0 && isNext)];
   }
 
   /** Reads a list of places, where the last one's state is said for all: "Reno & Elko, NV". */
@@ -239,7 +265,7 @@ class Reading {
           next = first.isState === true ? [] : first.states;
           return places;
         }
-        return [{ ...first, states: possible(next, first.parts) }];
+        return [{ ...first, states: this.#possible(next, first.parts) }];
       })
       .toReversed()
       .flat();
