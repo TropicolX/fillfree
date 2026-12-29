@@ -201,9 +201,30 @@ describe('a drawn logo', () => {
       '<clipPath id="a"><rect width="180" height="180" rx="40"/></clipPath>',
       90,
     ];
-    const halves = box(BLUE, 0, 0, other, 180) + box('rgb(0,60,150)', other, 0, 90, 180);
-    const logo = await shown(await png(180, 180, `${cut}<g clip-path="url(#a)">${halves}</g>`));
-    expect(logo?.at(0, 0)).toBe('blue');
+    const icon = (left: string, right: string) => {
+      const halves = box(left, 0, 0, other, 180) + box(right, other, 0, 90, 180);
+      return png(180, 180, `${cut}<g clip-path="url(#a)">${halves}</g>`);
+    };
+    expect((await shown(await icon(BLUE, 'rgb(0,60,150)')))?.at(0, 0)).toBe('blue');
+    // With no colour that most of them have, it's between those there are.
+    const halves = await shown(await icon(BLUE, RED));
+    expect([halves?.at(0, 0), halves?.at(20, 20), halves?.at(70, 20)]).not.toContain('white');
+  });
+
+  it('fills its tile where an icon is mostly white, and has something at its edge', async () => {
+    const inside =
+      box('#fff', 0, 0, 180, 180) + box(BLUE, 0, 0, 180, 40) + oval(RED, 70, 90, 40, 40);
+    const logo = await shown(await png(180, 180, inside));
+    expect([logo?.at(2, 2), logo?.at(2, 85)]).toEqual(['blue', 'white']);
+  });
+
+  it('is on white where it’s wide and has no colour behind it', async () => {
+    const stripes = [BLUE, RED, 'rgb(28,28,40)'].map((fill, at) =>
+      box(fill, 100 * at, 0, 100, 150),
+    );
+    const logo = await shown(await png(300, 150, stripes.join('')));
+    const across = [12, MIDDLE, 76].map((x) => logo?.at(x, MIDDLE));
+    expect([logo?.at(2, 2), ...across]).toEqual(['white', 'blue', 'red', 'dark']);
   });
 
   it('keeps its shape where that comes to its edges', async () => {
@@ -244,9 +265,9 @@ describe('a drawn logo', () => {
   });
 
   it('is on white where it’s no square and has something at its edges', async () => {
-    const page = box('#fff', 0, 0, 400, 200) + oval('#eee', 90, 40, 160, 80);
+    const page = box('#fff', 0, 0, 400, 200) + oval(RED, 90, 40, 160, 80);
     const logo = await shown(await png(400, 200, page + box(BLUE, 0, 150, 400, 50)));
-    expect([logo?.at(MIDDLE, 2), logo?.at(MIDDLE, 60)]).toEqual(['white', 'blue']);
+    expect([logo?.at(MIDDLE, 2), logo?.at(MIDDLE, 54)]).toEqual(['white', 'blue']);
   });
 
   it('is never drawn much larger than it was', async () => {
@@ -313,6 +334,34 @@ describe('a drawn logo', () => {
     // One that fills two of its corners is on what's in the others.
     const square = await shown(await png(width, 100, ground + inside + box(RED, 0, 0, 100, 100)));
     expect([square?.rank, square?.at(12, 12), square?.at(2, 2)]).toEqual([3, 'red', 'dark']);
+  });
+
+  it('is its symbol, as large as it comes, wherever the picture is cut', async () => {
+    // Close above and below it, with room at its sides.
+    for (const room of [0, 20, 60]) {
+      const { width, inside } = withName(100);
+      const whole = width + 2 * room;
+      const moved = `<svg x="${String(room)}" width="${String(width)}" height="100">${inside}</svg>`;
+      const square = box(RED, room, 0, 100, 100);
+      const ground = box('rgb(28,28,40)', 0, 0, whole, 100);
+      const logo = await shown(await png(whole, 100, ground + moved + square));
+      expect([logo?.at(9, MIDDLE), logo?.at(78, MIDDLE), logo?.at(9, 9)]).toEqual([
+        'red',
+        'red',
+        'red',
+      ]);
+    }
+  });
+
+  it.each([10, 40, 60])('is its symbol on a ground with corners cut %i px round', async (round) => {
+    const { width, inside } = withName(100, 20);
+    const badge = `<rect width="${String(width)}" height="140" rx="${String(round)}" fill="rgb(28,28,40)"/>`;
+    const plain = await shown(await png(width, 140, badge + inside));
+    expect([plain?.at(MIDDLE, 9), plain?.at(2, 2)]).toEqual(['red', 'dark']);
+    // With something at its edge too.
+    const line = box(BLUE, 0.6 * width, 130, 0.2 * width, 10);
+    const lined = await shown(await png(width, 140, badge + inside + line));
+    expect([lined?.at(MIDDLE, 9), lined?.at(2, 2)]).toEqual(['red', 'dark']);
   });
 
   it('is its symbol where the whole of it would be too wide', async () => {

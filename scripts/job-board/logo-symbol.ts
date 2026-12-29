@@ -58,7 +58,8 @@ function piecesOf({ data, width }: Pixels, within: Box, isBare: (pixel: number) 
   return pieces;
 }
 
-const middleOf = (all: readonly number[]) =>
+/** The one in the middle, by size. */
+export const middleOf = (all: readonly number[]) =>
   all.toSorted((a, b) => a - b)[Math.floor(all.length / 2)] ?? 0;
 /** Whether two colours are plainly not the same. */
 const areApart = (one: Colour, other: Colour) =>
