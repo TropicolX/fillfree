@@ -10,6 +10,7 @@ import { indexIn, jobsOn } from './check';
 import { writeFiles } from './files';
 import { writeEntries } from './kept-files';
 import { writeHeld, writeOnSystems } from './known';
+import { readTitles } from './known-titles';
 
 const NOW = Date.parse('2027-03-01T09:00:00Z');
 const EMPLOYERS = [
@@ -448,6 +449,14 @@ describe('the board’s files', () => {
     expect(() => writeFiles(folder, NOW + 1)).toThrow('jobs:find and jobs:collect make them');
     expect(readdirSync(at('2'))).toEqual(before);
     expect(indexIn(folder).at).toBe(NOW);
+  });
+
+  it('have beside them what the titles of the jobs in them are like', () => {
+    const titled = (...titles: string[]) => titles.map((title, id) => inSweden(String(id), title));
+    const both = ['Night Pilot (Ystad)', 'General Application', 'Talent Pool: Divers'];
+    filesOf(titled(...both, 'Cargo Lead'), titled(...both));
+    expect([...(readTitles(folder)?.titles ?? [])]).toEqual(['night pilot']);
+    expect(readdirSync(at())).not.toContain('titles.json');
   });
 
   it('take away what’s left of the layout before the shelves', () => {
