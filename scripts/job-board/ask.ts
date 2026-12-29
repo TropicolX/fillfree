@@ -23,7 +23,7 @@ export type Answer =
 /** An employer's list, a page, a file or an image on its site, or where one of its addresses leads. */
 export type Asked = 'list' | 'page' | 'file' | 'image' | 'lead';
 
-/** What one request keeps to besides, in milliseconds. */
+/** What one request keeps to besides, its times in milliseconds. */
 export interface Within {
   /** How long its host asks to be left between two requests, where that's longer than its pace. */
   gap?: number | undefined;
@@ -31,6 +31,8 @@ export interface Within {
   until?: number;
   /** Whether it's asked for once alone: one that goes unanswered is otherwise asked for again. */
   once?: boolean;
+  /** The part of a file that's asked for, by its first byte and its last. */
+  bytes?: readonly [from: number, to: number];
 }
 
 /** Asks a board for one of those. */
@@ -90,6 +92,9 @@ const PACES: Readonly<Record<string, Pace>> = {
   'api.gem.com': { gap: 500, atOnce: 2 },
   'applytojob.com': { gap: 400, atOnce: 3 },
   'bamboohr.com': { gap: 400, atOnce: 3 },
+  // For parts of its files it asks for fewer than ten a second, but after five minutes of seven it
+  // refused.
+  'data.commoncrawl.org': { gap: 250, atOnce: 4 },
   'jobs.personio.de': { gap: 400, atOnce: 3 },
   'recruitee.com': { gap: 400, atOnce: 3 },
   'teamtailor.com': { gap: 400, atOnce: 3 },
@@ -288,11 +293,20 @@ function watched(answer: Response, came: () => void, longest: number): Response 
   return new Response(answer.body?.pipeThrough(watch), answer);
 }
 
-async function once(address: string, what: Asked, send: typeof fetch): Promise<Try> {
+async function once(
+  address: string,
+  what: Asked,
+  { bytes }: Within,
+  send: typeof fetch,
+): Promise<Try> {
   const { signal, came, done } = inTime();
   try {
     const answer = await send(address, {
-      headers: { accept: ACCEPTS[what], 'user-agent': ASKED_BY },
+      headers: {
+        accept: ACCEPTS[what],
+        'user-agent': ASKED_BY,
+        ...(bytes !== undefined && { range: `bytes=${bytes.join('-')}` }),
+      },
       ...(what === 'lead' && { redirect: 'manual' }),
       signal,
     });
@@ -354,7 +368,7 @@ export function boardAsker(
     const host = hostOf(address, what);
     let last: string | undefined;
     for (let tries = 0; ; tries += 1) {
-      const tried = await host.turn(address, () => once(address, what, send), within);
+      const tried = await host.turn(address, () => once(address, what, within, send), within);
       if (tried.kind !== 'again') {
         // One that was sent once, and couldn't be again, has failed as it did.
         return !wasAsked(tried) && last !== undefined ? { kind: 'failed', why: last } : tried;
