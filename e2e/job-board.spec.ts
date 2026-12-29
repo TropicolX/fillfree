@@ -1,9 +1,11 @@
 import type { BrowserContext } from '@playwright/test';
 
+import { type KeptAsLeft, LIST_AS_LEFT } from '../src/job-board/list-as-left';
 import { violations } from './accessibility';
 import { hostBoard, madeUp } from './board-files';
 import { expect, test } from './fixtures';
 import { putSetting, settled } from './onboarding-steps';
+import { putRecord, readStore } from './storage';
 
 test('the job board’s jobs come to the Jobs page once countries are chosen in Settings', async ({
   context,
@@ -427,4 +429,40 @@ test('every country’s jobs come with the first one chosen, and none again as t
 
   // The indexes are asked about again, and no file is.
   expect(asked.filter((name) => name !== 'index.json')).toEqual([]);
+});
+
+test('the list is there as the page opens again, before its jobs have been gone over', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  await hostBoard(context, { SE: madeUp(30, 'Ystad, Sweden', { countries: ['SE'] }) });
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await putSetting(page, 'boardPlaces', ['SE']);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
+  await expect(page.getByText('30 jobs', { exact: true })).toBeVisible();
+  const leftNow = () => readStore(page, 'fillfree', 'board', LIST_AS_LEFT);
+  await expect.poll(leftNow).toBeDefined();
+  // With a count of its own, to tell it from the one that takes its place.
+  const left = (await leftNow()) as KeptAsLeft;
+  const page_ = { ...left.page, found: 29 };
+  await putRecord(page, 'fillfree', 'board', {
+    ...left,
+    page: page_,
+    all: { ...left.all, count: 29 },
+  });
+
+  // What the head has counted since the page opened.
+  await page.addInitScript(() => {
+    const counts: string[] = [];
+    Object.assign(globalThis, { counts });
+    new MutationObserver(() => {
+      const said = /^\d+ jobs/.exec(document.querySelector('main p')?.textContent ?? '')?.[0];
+      if (said !== undefined && counts.at(-1) !== said) counts.push(said);
+    }).observe(document, { childList: true, subtree: true, characterData: true });
+  });
+  await page.reload();
+  await expect(page.getByText('30 jobs', { exact: true })).toBeVisible();
+  const counts = await page.evaluate(() => (globalThis as unknown as { counts: string[] }).counts);
+  expect(counts).toEqual(['29 jobs', '30 jobs']);
 });

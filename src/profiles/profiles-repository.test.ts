@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ZodError } from 'zod';
 import { BankRepository } from '../bank/repository';
 import { FilesRepository } from '../files/files-repository';
+import { type KeptAsLeft, LIST_AS_LEFT } from '../job-board/list-as-left';
 import { KeptLetters } from '../letters/kept-letters';
 import { AppDb } from '../storage/db';
 import { RecordNotFoundError } from '../storage/entity-repository';
@@ -219,6 +220,13 @@ describe('taking a profile out, and putting it back', () => {
     expect(await db.changes.count()).toBe(2);
     expect(await db.letters.count()).toBe(2);
     expect(await settings().get('profileInUse')).toBe(deck.profile.id);
+  });
+
+  it('leaves nothing of the Jobs list as it was left, which says why a job fits them', async () => {
+    const pilot = await kept('Pilotage roles');
+    await db.board.put({ name: LIST_AS_LEFT } as KeptAsLeft);
+    await profiles.takeOut(pilot.profile.id);
+    expect(await db.board.toArray()).toEqual([]);
   });
 
   it('gives forms the one made most recently of the rest, and the first back with it', async () => {

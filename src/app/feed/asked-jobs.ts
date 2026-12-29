@@ -31,6 +31,8 @@ export interface ReadOf extends Omit<EveryJob, 'jobs' | 'seenAt'> {
   look: LastLook;
   /** When they were read, which "Posted" counts back from. */
   readAt: number;
+  /** Whether they're the list as it was left (`as-left.ts`), until the ones there are now are read. */
+  isAsLeft?: boolean;
 }
 
 /** A page of the list, and why the best of those found fits, the strongest point first. */
