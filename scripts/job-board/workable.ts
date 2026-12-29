@@ -11,6 +11,7 @@ import { factsOf, momentOf } from '../../src/jobs/facts';
 import { ASKED_BY, type Ask } from './ask';
 import { keyOf, workedOut, type Held } from './collect';
 import { namedInList } from './company';
+import { webAddress } from './leads';
 
 /*
  * Workable's feed: every job on its own job board, in one file it makes for other boards to read.
@@ -34,12 +35,15 @@ export type Feed = () => Promise<AsyncIterable<string>>;
 interface InFeed {
   company: string;
   jobs: BoardJob[];
+  /** Its website, where the feed has one. */
+  site?: string;
 }
 
 /** The same, once it's known by its board's name too. */
 export interface Fed {
   employer: Employer;
   jobs: BoardJob[];
+  site?: string;
 }
 
 /** A file's text, a piece at a time, and the folder it's in gone once it's been read. */
@@ -114,7 +118,10 @@ const alsoAt = (one: BoardJob, other: BoardJob): BoardJob => ({
  * as it comes, as all their postings together would fill the memory (`collect`).
  */
 async function employersIn(feed: AsyncIterable<string>): Promise<InFeed[]> {
-  const employers = new Map<string, { company: string; jobs: Map<string, BoardJob> }>();
+  const employers = new Map<
+    string,
+    { company: string; site?: string; jobs: Map<string, BoardJob> }
+  >();
   for await (const part of partsOf(feed)) {
     const title = said(part, 'title');
     const job = said(part, 'referencenumber');
@@ -127,9 +134,12 @@ async function employersIn(feed: AsyncIterable<string>): Promise<InFeed[]> {
       .filter((one) => one !== '')
       .join(', ');
     // Two employers can go by one name, and each has a site of its own.
-    const key = `${company}\n${said(part, 'website')}`;
+    const website = said(part, 'website');
+    const key = `${company}\n${website}`;
+    const site = webAddress(website);
     const employer = employers.get(key) ?? {
       company: structuredClone(company),
+      ...(site !== undefined && { site }),
       jobs: new Map<string, BoardJob>(),
     };
     employers.set(key, employer);
@@ -151,10 +161,7 @@ async function employersIn(feed: AsyncIterable<string>): Promise<InFeed[]> {
     employer.jobs.set(job, before === undefined ? found : alsoAt(before, found));
   }
   if (employers.size === 0) throw new Error('it had no job in it that could be read');
-  return [...employers.values()].map(({ company, jobs }) => ({
-    company,
-    jobs: [...jobs.values()],
-  }));
+  return [...employers.values()].map(({ jobs, ...its }) => ({ ...its, jobs: [...jobs.values()] }));
 }
 
 /** When an employer's newest job was posted. */
@@ -192,15 +199,17 @@ export async function fromWorkable(
   const employers = (await employersIn(await feed())).sort((a, b) => newestOf(b) - newestOf(a));
   const names = await Promise.all(employers.map(nameOf));
   const fed = new Map<string, Fed>();
-  employers.forEach(({ company, jobs }, at) => {
+  employers.forEach(({ company, jobs, site }, at) => {
     const name = names[at];
     if (name === undefined) return;
     const employer: Employer = { board: 'workable', name, company };
     const same = fed.get(keyOf(employer));
-    fed.set(
-      keyOf(employer),
-      same ? { ...same, jobs: [...same.jobs, ...jobs] } : { employer, jobs },
-    );
+    const its = same?.site ?? site;
+    fed.set(keyOf(employer), {
+      employer: same?.employer ?? employer,
+      jobs: [...(same?.jobs ?? []), ...jobs],
+      ...(its !== undefined && { site: its }),
+    });
   });
   return fed;
 }

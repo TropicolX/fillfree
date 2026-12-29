@@ -8,13 +8,14 @@
 // Workable's employers come from its feed (`workable.ts`), new ones too, and only the boards of those
 // not in it are asked. Himalayas, where many employers share one board, is read beside them into
 // `himalayas.json` (`himalayas.ts`), and so is the New Grad list, into `new-grad.json`
-// (`new-grad.ts`).
+// (`new-grad.ts`). What the feeds say of employers besides is written to `leads.json` (`leads.ts`).
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { boardAsker, type Ask } from './ask';
 import { collect, heldNow, keyOf, together } from './collect';
 import { dueNow } from './due';
 import { readHimalayas } from './himalayas';
+import { addLeads } from './leads';
 import { memorySaid } from './memory';
 import { readNewGrad } from './new-grad';
 import { readHeld, readKnown, stillKnown, withNames, writeHeld, writeKnown } from './known';
@@ -82,6 +83,10 @@ export async function run(
     ask,
   );
   writeKnown(folder, still);
+  addLeads(
+    folder,
+    new Map([...fed].flatMap(([key, { site }]) => (site === undefined ? [] : [[key, { site }]]))),
+  );
 
   const jobs = [...held.values()].flatMap((board) => board.jobs);
   const kept = [...failed.keys()].filter((key) => held.has(key)).length;

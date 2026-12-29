@@ -85,6 +85,7 @@ describe('fromWorkable', () => {
         'workable:northwind-1',
         {
           employer: { board: 'workable', name: 'northwind-1', company: 'Northwind Freight' },
+          site: 'https://northwind.example/',
           jobs: [
             {
               job: 'AAA1',
@@ -108,6 +109,7 @@ describe('fromWorkable', () => {
         'workable:harbour',
         {
           employer: { board: 'workable', name: 'harbour', company: 'Harbour Ferries' },
+          site: 'https://harbour.example/',
           jobs: [
             expect.objectContaining({
               job: 'BBB1',
@@ -238,6 +240,25 @@ describe('fromWorkable', () => {
       ['workable:northwind', ['AAA1', 'CCC1']],
       ['workable:northwind-2', ['BBB1']],
     ]);
+  });
+
+  it('has the newest website given for one, whichever of its jobs that’s with', async () => {
+    const siteOf = async (...websites: string[]) => {
+      const jobs = websites.map((website, at) => {
+        const date = `Mon, 0${String(9 - at)} Mar 2027 09:00:00 UTC`;
+        return { referencenumber: `AAA${String(at)}`, website, date };
+      });
+      const leads = Object.fromEntries(
+        jobs.map(({ referencenumber }) => [referencenumber, 'northwind']),
+      );
+      const fed = await fromWorkable(feedOf(...jobs), NONE, leading(leads));
+      return fed.get('workable:northwind')?.site;
+    };
+    const [site, older] = ['https://northwind.example/', 'https://older.example/'];
+    expect(await siteOf(site, older)).toBe(site);
+    expect(await siteOf('', site, older)).toBe(site);
+    expect(await siteOf(site, '')).toBe(site);
+    expect(await siteOf('', 'n/a')).toBeUndefined();
   });
 
   it('keeps the jobs, and lets go of the feed they came in', async () => {

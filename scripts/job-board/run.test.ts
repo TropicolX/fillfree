@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Answer, Ask } from './ask';
+import { readLeads } from './leads';
 import { run as runWith } from './run';
 import type { Feed } from './workable';
 import { readHeld, writeHeld } from './known';
@@ -47,7 +48,8 @@ const feedOf =
     const parts = Object.entries(jobs).map(
       ([job, company]) =>
         `<job><title><![CDATA[Software Engineer]]></title><referencenumber><![CDATA[${job}]]>` +
-        `</referencenumber><company><![CDATA[${company}]]></company></job>`,
+        `</referencenumber><company><![CDATA[${company}]]></company>` +
+        `<website><![CDATA[${company.split(' ', 1).join('')}.example]]></website></job>`,
     );
     const feed = new Blob([`<source>${parts.join('')}</source>`]).stream();
     return Promise.resolve(feed.pipeThrough(new TextDecoderStream()));
@@ -168,6 +170,10 @@ describe('a run', () => {
       { ...onWorkable('northwind'), company: 'Northwind Freight' },
       onWorkable('harbour'),
       { ...onWorkable('brightwater'), company: 'Brightwater' },
+    ]);
+    expect([...readLeads(folder)]).toEqual([
+      ['workable:northwind', { site: 'https://northwind.example/' }],
+      ['workable:brightwater', { site: 'https://brightwater.example/' }],
     ]);
     const jobOf = (job: string, foundAt: number): unknown[] => [
       expect.objectContaining({ job, foundAt }),
