@@ -24,6 +24,8 @@ const BEFORE = 3;
  */
 const ENDS = /<footer(?![\w-])|<\/main\s*>/i;
 const BETWEEN = /<(nav|form|select|button)(?![\w-])[\s\S]*?(?:<\/\1\s*>|$)/gi;
+/** Who said what's quoted there, which is a footer of its own. */
+const CITED = /<footer(?![\w-])(?:(?!<footer(?![\w-]))[\s\S])*?<\/footer\s*>(?=\s*<\/blockquote)/gi;
 /** What's before its title, where a header or a form that's open still has the title in it. */
 const CLOSED_BETWEEN =
   /<(nav|header|form|select|button)(?![\w-])(?:(?!<\/?\1(?![\w-]))[\s\S])*<\/\1\s*>/gi;
@@ -51,6 +53,8 @@ const ASKS = new RegExp(
 /** Where a line of a page starts or ends. */
 const LINE =
   /<\/?(?:a|address|article|b|br|button|dd|div|dl|dt|figure|h[1-6]|header|hr|label|li|main|ol|p|section|span|strong|table|td|th|time|tr|ul)\b[^<>]*>/gi;
+/** What can be around a few words of one, which goes on after it. */
+const IN_LINE = /<\/?(?:a|b|span|strong)(?![\w-])[^<>]*>/gi;
 const linesOf = (markup: string): string[] =>
   markup
     .split(LINE)
@@ -72,7 +76,7 @@ const CLOSED = 'closed|expired|filled|besetzt|geschlossen|gesloten|vergeben|verv
 const IS_CLOSED = new RegExp(`^(?:${CLOSED})(?: now)?[.!]?$`, 'i');
 /** And what does as a sentence, wherever it is: "This role is now closed." */
 const JOB = [
-  "(?:(?:sorry|unfortunately),? )?(?:(?:the|this|die|diese|de|deze|ce|cette) |l['’])?",
+  "(?:(?:(?:we(?: a|['’])re )?sorry|unfortunately),? (?:but )?)?(?:(?:the|this|die|diese|de|deze|ce|cette) |l['’])?",
   '(?:applications?|job|listing|opening|position|posting|role|vacancy',
   '|stelle|functie|vacature|offre|poste)(?: (?:advert|listing|opening|posting))?',
 ].join('');
@@ -80,8 +84,8 @@ const IS = 'already|are|been|currently|has|have|is|now|ist|bereits|reeds|est|dé
 const GOES_ON = 'accepting|active|available|(?:being )?accepted|open';
 const SAYS_CLOSED = new RegExp(
   [
-    `^${JOB}(?: (?:${IS}))* (?:${CLOSED})(?: now)?(?: (?:for|to) (?:new )?applica(?:nts|tions))?(?:[.!]|$)`,
-    `^(?:${JOB} (?:is|are)|we(?: a|['’])re)(?: currently)? no longer (?:${GOES_ON})`,
+    `(?:^|[.!?] )${JOB}(?: (?:${IS}))* (?:${CLOSED})(?: now)?(?: (?:for|to) (?:new )?applica(?:nts|tions))?(?: ?[.!]|$)`,
+    `(?:^|[.!?] )(?:${JOB} (?:is|are)|we(?: a|['’])re)(?: currently)? no longer (?:${GOES_ON})`,
   ].join('|'),
   'i',
 );
@@ -133,7 +137,7 @@ export function jobInWords(
     ASKS.test(plainWords(part.replace(AROUND, ' '))),
   );
   if (!asks) return undefined;
-  const rest = page.slice(end).replace(BETWEEN, ' ');
+  const rest = page.slice(end).replace(BETWEEN, ' ').replace(CITED, ' ');
   const about = rest.slice(0, ENDS.exec(rest)?.index);
   const posting = about.replace(BESIDE, ' ');
   const words = plainWords(posting);
@@ -145,7 +149,9 @@ export function jobInWords(
   const beside = [...toldOf, ...lines.slice(0, AFTER)];
   const isClosed =
     beside.some((line) => IS_CLOSED.test(line.replace(/ [·|].*/, '').trim())) ||
-    [...toldOf, ...lines].some((line) => SAYS_CLOSED.test(line));
+    [...toldOf, ...lines, ...linesOf(posting.replace(IN_LINE, ' '))].some((line) =>
+      SAYS_CLOSED.test(line),
+    );
   if (isClosed) return undefined;
   const before = linesOf(page.slice(0, start).replace(CLOSED_BETWEEN, ' ')).slice(-BEFORE);
   const after = linesOf(about).slice(0, AFTER);

@@ -243,6 +243,10 @@ describe('the job on a page that has it only in words', () => {
     'This vacancy is now closed for applications.',
     'This job is closed to new applicants! See our others.',
     'Applications are no longer accepted',
+    'Thank you for your interest. This position has been filled.',
+    'Thank you. We are no longer accepting applications.',
+    'We’re sorry, but this job is no longer available.',
+    'We are sorry, this job has closed',
     'Applications are no longer being accepted.',
     'This job has expired!',
     'Job expired',
@@ -276,6 +280,25 @@ describe('the job on a page that has it only in words', () => {
     expect(read(PILOT.replace('</h1>', `</h1><p>${line}</p>`))).toBeDefined();
   });
 
+  it.each([
+    'This position is <strong>no longer available</strong>.',
+    'This position has been <b>filled</b>.',
+    'This <a href="/jobs">position</a> has been filled',
+    'This <span>position</span> has been filled',
+    '<b>Night boats</b><span>This position is filled</span><b>See our others</b>',
+  ])('is said to be taken whatever is around some of the words: “%s”', (line) => {
+    expect(read(`${PILOT}${'<p>Rope</p>'.repeat(20)}<p>${line}</p>`)).toBeUndefined();
+  });
+
+  it('goes on after what’s quoted there, with who said it', () => {
+    const said = '<blockquote><p>I like it.</p><footer>A pilot</footer> </blockquote>';
+    expect(read(PILOT.replace('</h1>', `</h1>${said}`))).toBeDefined();
+    expect(wordsOf(`${PILOT}${said}<p>Ahoy</p>`)).toContain('Ahoy');
+    expect(wordsOf(`${PILOT}<footer-top>Ahoy</footer></blockquote>`)).toContain('Ahoy');
+    // The page's own is where it ends, whatever's in it.
+    expect(wordsOf(`${PILOT}<footer>Kelp</footer>${said}<p>Ahoy</p>`)).not.toContain('Ahoy');
+  });
+
   it('has parts of its own, whose names only start as others’ do', () => {
     const own = (name: string) => `<${name}-menu>Share</${name}-menu>`;
     for (const name of ['nav', 'header', 'form', 'select', 'button', 'footer', 'aside']) {
@@ -301,6 +324,7 @@ describe('the job on a page that has it only in words', () => {
       '<p',
       '</main',
       '<footer',
+      '<footer>',
       '<',
     ]) {
       const many = broken.repeat(600_000 / broken.length);
