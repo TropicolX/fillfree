@@ -121,7 +121,7 @@ const spellings = (company: string) => {
 const isLike = (one: string, other: string) =>
   Math.min(one.length, other.length) > 3
     ? one.includes(other) || other.includes(one)
-    : isNamed(one, other);
+    : isNamed(one, other) || isNamed(other, one);
 
 /** What says where someone came from, or their language, in an address. */
 const SENT = /^(?:utm_|gh_src$|ref$|source$|lang$|locale$)/iu;

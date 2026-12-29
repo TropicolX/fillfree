@@ -214,6 +214,7 @@ describe('an employer by where someone points', () => {
     ['Kelp & Line', 'kelpandline'],
     ['Klp', 'klp'],
     ['Klp', 'klp-hq'],
+    ['Klp Labs', 'klp'],
   ])('finds %s as “%s” on its page there, past the site’s own jobs', async (company, name) => {
     const at = 'harbours.example/company/4711';
     const pages = {
