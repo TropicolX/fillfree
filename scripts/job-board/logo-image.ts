@@ -8,8 +8,8 @@ import { aspectOf, middleOf, symbolIn, type Box, type Colour } from './logo-symb
 
 /** How wide and high it's kept, in pixels: the tile it's shown on, on a screen with two to each. */
 export const LOGO_SIZE = 88;
-/** The room left around one that isn't made to fill a tile. */
-const MARGIN = 8;
+/** The room left around one that isn't made to fill a tile, and around one that's wide: it's small. */
+const [MARGIN, WIDE_MARGIN] = [8, 4];
 /** What one that's light with nothing behind it is put on, as it was made for a dark page. */
 const DARK: Colour = [0x1c, 0x1c, 0x28];
 const WHITE: Colour = [255, 255, 255];
@@ -24,7 +24,7 @@ const MOST_GROWN = 2;
 export interface DrawnLogo {
   /** The picture, as a WebP file. */
   webp: Buffer;
-  /** How well what it was made from suits a tile: the higher, the better, from 1 to `BEST`. */
+  /** How well what it was made from suits a tile: the higher, the better, from `LAST` to `BEST`. */
   rank: number;
 }
 /** The rank of one that's square, and as large as it's shown: no other would do better. */
@@ -32,16 +32,24 @@ export const BEST = 5;
 /** The least rank of a square one that isn't tiny. Those that are wider than high are below it. */
 export const SQUARE = 4;
 
+/**
+ * The rank of one that's only better than none: a very wide one, whose name is tiny on a tile, or a
+ * small one that isn't square. Anything else a company has is better, so it's still looked for.
+ */
+export const LAST = 0.5;
 /** The rank of the symbol of a wide one, and the least it is long. */
 const [SYMBOL, LEAST_SYMBOL] = [3, 32];
 
+/** How many times as wide as high one is that's wide. */
+const WIDE = 2.5;
 /** How well a logo so long, and so much longer than it's high, suits a tile, if it does at all. */
 function rankOf(longest: number, aspect: number): number | undefined {
   if (aspect <= 1.4)
     return longest >= 60 ? BEST : longest >= 32 ? 4 : longest >= 24 ? 1 : undefined;
-  // Its name can't be read once it's as small as a tile makes it.
-  if (aspect > 4.5 || longest < 60) return undefined;
-  return aspect <= 2.5 ? 3 : 2;
+  // Past this its name can't be read once it's as small as a tile makes it.
+  if (aspect > 9 || longest < (aspect > WIDE ? 60 : 32)) return undefined;
+  if (aspect > 4.5 || longest < 60) return LAST;
+  return aspect > WIDE ? 2 : 3;
 }
 
 /** Opens a file, whatever kind of picture it is. One that's drawn in lines is made as large as needed. */
@@ -236,7 +244,8 @@ async function drawn(file: Buffer): Promise<DrawnLogo | undefined> {
   const seenThrough = isLight(picture) ? DARK : WHITE;
   const itsOwn = fills ? edge.colour : (ground ?? WHITE);
   const behind = edge.isOpaque ? itsOwn : seenThrough;
-  const room = fills ? LOGO_SIZE : LOGO_SIZE - 2 * MARGIN;
+  const margin = aspectOf(part) > WIDE ? WIDE_MARGIN : MARGIN;
+  const room = fills ? LOGO_SIZE : LOGO_SIZE - 2 * margin;
   // One with a scene to its edges would show where it ends.
   const size = fills && !edge.isPlain ? room : Math.min(room, MOST_GROWN * longest);
   const logo = await sharp(data, { raw: { width, height, channels: 4 } })

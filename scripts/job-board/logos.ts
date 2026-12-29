@@ -17,7 +17,7 @@ import { hiringIn } from './hiring';
 import { jobOnPage } from './job-page';
 import { readEntries, writeEntries } from './kept-files';
 import { readLeads, webAddress, type Lead } from './leads';
-import { BEST, drawLogo, SQUARE } from './logo-image';
+import { BEST, drawLogo, LAST, SQUARE } from './logo-image';
 import { domainFor, iconsOn, logoOn, pageOf, placesOn } from './logo-places';
 import { isNamedFor } from './logo-whose';
 import { memorySaid } from './memory';
@@ -153,9 +153,19 @@ class Search {
     };
   }
 
+  /** The rank of the best there is so far: less than any logo's where there's none. */
+  get #rank() {
+    return this.best?.rank ?? 0;
+  }
+
+  /** Whether there's nothing so far, or nothing that anything else wouldn't be better than. */
+  get isPoor() {
+    return this.#rank <= LAST;
+  }
+
   /** Whether it's as good as an icon is: square, and not tiny. */
   get isGood() {
-    return (this.best?.rank ?? 0) >= SQUARE;
+    return this.#rank >= SQUARE;
   }
 
   /** Whether there's nothing left to find that's better. */
@@ -174,7 +184,7 @@ class Search {
   }
 
   /** Looks at images, until one can't be bettered, after a pause before each. */
-  async images(addresses: readonly (string | undefined)[], { least = 1, gap = 0 } = {}) {
+  async images(addresses: readonly (string | undefined)[], { least = 0, gap = 0 } = {}) {
     for (const address of addresses) {
       if (address === undefined || this.isDone || this.#seen.has(address)) continue;
       if (!this.#mayAsk(address)) continue;
@@ -182,7 +192,7 @@ class Search {
       if (gap > 0) await sleep(gap);
       const came = this.#answered(await this.#ask(address, 'image', ONCE));
       const logo = came && (await drawLogo(came.data as Buffer));
-      if (logo === undefined || logo.rank < Math.max(least, (this.best?.rank ?? 0) + 1)) continue;
+      if (logo === undefined || logo.rank < least || logo.rank <= this.#rank) continue;
       this.best = { image: logo.webp.toString('base64'), rank: logo.rank, from: address };
     }
   }
@@ -342,7 +352,7 @@ export async function look(
   await search.images([lead?.logo]);
   await search.site(lead?.site);
   // Workable answers for a few hundred accounts a run, so it's asked where there's nothing else.
-  if (search.best === undefined) await search.board();
+  if (search.isPoor) await search.board();
   // A careers site on a host of its own often has the icon of whoever made it, and its company's
   // website never does.
   if (!search.isGood) await search.site(parentOf(employer));
@@ -392,10 +402,12 @@ export async function findLogos(folder: string, ask: Ask, now = Date.now()): Pro
     // There was no time for all of it, or no feed has said where to look yet: it's as due as it was.
     if (!isTaken && (isCutShort || !hasLooked)) return;
     const logo = isTaken ? best : before;
+    // What didn't answer may well have better than one that's only better than none.
+    const isSettled = isAll || (isTaken && best.rank > LAST);
     found.set(key, {
       triedAt: now,
       ...(logo !== undefined && { logo }),
-      ...(!isTaken && unanswered && { unanswered }),
+      ...(!isSettled && { unanswered: true as const }),
     });
     looked += 1;
     if (Date.now() - written < WRITTEN_EVERY) return;

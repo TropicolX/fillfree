@@ -137,6 +137,30 @@ describe('looking for an employer’s logo', () => {
     expect([small.colour, small.addresses]).toEqual(['green', ['https://logos.example/fed']]);
   });
 
+  it('goes on from one that’s only better than none, to its board and to a tiny icon', async () => {
+    const [long, given] = [await icon('#c21', 200, 30), 'https://logos.example/given'];
+    const web = {
+      [`${SITE}/`]: front('/icon.png'),
+      [`${SITE}/icon.png`]: long,
+      [BOARD]: boardPage(null, given),
+    };
+    const lead = { site: SITE };
+    expect(await looked(web, undefined, lead)).toMatchObject({
+      colour: 'red',
+      best: { rank: 0.5 },
+    });
+    const board = await looked({ ...web, [given]: BLUE }, undefined, lead);
+    expect(board).toMatchObject({ colour: 'blue', best: { rank: 5 } });
+    const tiny = { ...web, [`${SITE}/favicon.ico`]: await icon('#1a4', 24) };
+    expect(await looked(tiny, undefined, lead)).toMatchObject({
+      colour: 'green',
+      best: { rank: 1 },
+    });
+    // It takes the place of none that's better.
+    const after = { ...tiny, [`${SITE}/icon.png`]: await icon('#c21', 24), [given]: long };
+    expect((await looked(after)).colour).toBe('red');
+  });
+
   it('takes the picture at the top of its website only after what it gave its board', async () => {
     const wide = await icon('#c21', 200, 100);
     const logo = 'https://logos.example/given';
@@ -781,6 +805,24 @@ describe('the logos of a folder’s employers', () => {
       await findLogos(folder, asker(partly).ask, NOW + 280 * DAY);
       expect(readLogos(folder).get('greenhouse:northwind')?.triedAt).toBe(NOW + 280 * DAY);
       expect(readLogos(folder).get('greenhouse:northwind')).not.toHaveProperty('unanswered');
+    },
+  );
+
+  it.each(['HTTP 429', OUT_OF_TIME])(
+    'are looked for again soon where there’s one that’s only better than none: %s',
+    async (why) => {
+      hiring([[northwind(), 1]]);
+      const lead = 'https://logos.example/long';
+      addLeads(folder, new Map([['greenhouse:northwind', { logo: lead }]]));
+      const web = { ...WEB, [lead]: await icon('#13c', 200, 30) };
+      await findLogos(folder, asker({ ...web, [BOARD]: failed(why) }).ask, NOW);
+      const { logo, ...how } = readLogos(folder).get('greenhouse:northwind') ?? {};
+      expect([logo?.from, how]).toEqual([lead, { triedAt: NOW, unanswered: true }]);
+      await findLogos(folder, asker(web).ask, NOW + 3 * DAY);
+      expect(readLogos(folder).get('greenhouse:northwind')).toEqual({
+        ...{ triedAt: NOW + 3 * DAY },
+        ...{ logo: expect.objectContaining({ from: LOGO }) as unknown },
+      });
     },
   );
 
