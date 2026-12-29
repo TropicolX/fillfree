@@ -6,6 +6,7 @@
 // next time, so an employer is looked at again only after months. It asks for three hours at most,
 // those with the most jobs first: the rest wait for the next run.
 import { join, resolve } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import type { BoardEmployer } from '../../src/job-board/job';
 import { domainOf } from '../../src/research/site';
@@ -100,19 +101,30 @@ function dueNow(employers: readonly Looked[], found: ReadonlyMap<string, Found>,
 
 /** Asked for once: an employer that doesn't answer is looked at again in a few days. */
 const ONCE = { once: true };
+/** A refusal, which would be the same in a few days. A busy or slow host's answer isn't one. */
+const REFUSED = /^HTTP 4(?!08|29)/;
+/** The longest pause between two requests that a website is left. One that asks for more isn't read. */
+const LONGEST_GAP = 60 * 1000;
+/** How many times a website can lead to another, such as from its old name to its new. */
+const MOST_HOPS = 3;
 
 /** Looks for one employer's logo. */
 class Search {
   readonly #employer: BoardEmployer;
   readonly #ask: Ask;
   best: Logo | undefined;
+  /** Whether there was anywhere to look. */
+  hasLooked = false;
   /** Whether something wasn't answered, and whether something wasn't even asked. */
   unanswered = false;
   isCutShort = false;
 
   constructor(employer: BoardEmployer, ask: Ask) {
     this.#employer = employer;
-    this.#ask = ask;
+    this.#ask = (...asked) => {
+      this.hasLooked = true;
+      return ask(...asked);
+    };
   }
 
   /** Whether there's nothing left to find that's better. */
@@ -125,16 +137,16 @@ class Search {
     if (answer.kind === 'answered') return answer;
     if (answer.kind === 'failed') {
       if (!wasAsked(answer)) this.isCutShort = true;
-      // A refusal is an answer: it would be the same in a few days.
-      else if (!answer.why.startsWith('HTTP 4')) this.unanswered = true;
+      else if (!REFUSED.test(answer.why)) this.unanswered = true;
     }
     return undefined;
   }
 
-  /** Looks at images, until one can't be bettered. */
-  async images(addresses: readonly (string | undefined)[], least = 1): Promise<void> {
+  /** Looks at images, until one can't be bettered, after a pause before each. */
+  async images(addresses: readonly (string | undefined)[], { least = 1, gap = 0 } = {}) {
     for (const address of addresses) {
       if (address === undefined || this.isDone) continue;
+      if (gap > 0) await sleep(gap);
       const came = this.#answered(await this.#ask(address, 'image', ONCE));
       const logo = came && (await drawLogo(came.data as Buffer));
       if (logo === undefined || logo.rank < Math.max(least, (this.best?.rank ?? 0) + 1)) continue;
@@ -143,29 +155,40 @@ class Search {
   }
 
   /** What a website has at an address, and where that was: nothing where there's no such page. */
-  async #read(address: string, what: 'file' | 'page', gap = 0) {
-    const came = await this.#ask(address, what, { ...ONCE, gap });
+  async #read(address: string, what: 'file' | 'page') {
+    const came = await this.#ask(address, what, ONCE);
     if (came.kind === 'gone') return { data: '', from: address };
     const answer = this.#answered(came);
     return answer && { data: String(answer.data), from: answer.from ?? address };
   }
 
+  /** Whether an address can be the employer's website, and one whose terms let a program read it. */
+  #isTheirs = (address: string) =>
+    domainFor(address, this.#employer.company) !== undefined &&
+    !keepsOut(new URL(address).hostname);
+
   /** Looks at a website's own icons, where its robots.txt lets a program. */
   async site(address: string | undefined): Promise<void> {
     if (address === undefined || this.isDone) return;
-    const { hostname, host } = new URL(address);
-    if (domainFor(address, this.#employer.company) === undefined || keepsOut(hostname)) return;
-    const origin = `https://${host}`;
-    const robots = await this.#read(`${origin}/robots.txt`, 'file');
-    if (robots === undefined) return;
-    // Some answer at "www." alone.
-    const there = new URL(robots.from).origin;
-    const { mayAsk, gap } = rulesIn(robots.data, there);
-    if (!mayAsk(`${there}/`)) return;
-    const front = await this.#read(`${there}/`, 'page', gap);
-    if (front === undefined) return;
-    const icons = iconsOn(front.data, front.from);
-    await this.images(icons.filter((icon) => new URL(icon).origin !== there || mayAsk(icon)));
+    let origin = `https://${new URL(address).host}`;
+    for (let hops = 0; hops < MOST_HOPS && this.#isTheirs(origin); hops += 1) {
+      const robots = await this.#read(`${origin}/robots.txt`, 'file');
+      if (robots === undefined) return;
+      const there = new URL(robots.from).origin;
+      const { mayAsk, gap = 0 } = rulesIn(robots.data, there);
+      if (!this.#isTheirs(there) || !mayAsk(`${there}/`) || gap > LONGEST_GAP) return;
+      if (gap > 0) await sleep(gap);
+      const front = await this.#read(`${there}/`, 'page');
+      if (front === undefined) return;
+      origin = new URL(front.from).origin;
+      if (origin === there) {
+        const icons = iconsOn(front.data, front.from);
+        const allowed = icons.filter((icon) => new URL(icon).origin !== there || mayAsk(icon));
+        await this.images(allowed, { gap });
+        return;
+      }
+      // It led somewhere with rules of its own, such as to "www.", so it's read from there.
+    }
   }
 
   /** Looks at an employer's page on its board, at its website by that, and at the logo it has there. */
@@ -176,7 +199,7 @@ class Search {
     if (came === undefined) return;
     const { icon, logo, site } = placesOn(page, came.data, came.from);
     // One that isn't square was cut from something wider, through a word more often than not.
-    await this.images([icon], SQUARE);
+    await this.images([icon], { least: SQUARE });
     await this.site(site);
     await this.images([logo]);
   }
@@ -236,15 +259,18 @@ export async function findLogos(folder: string, ask: Ask, now = Date.now()): Pro
     writeEntries(at(folder), found);
   };
   const lookFor = async ({ key, employer }: Looked) => {
-    const { best, unanswered, isCutShort } = await look(employer, leads.get(key), ask);
-    // The run had no time for all of it, so it's as due as it was.
-    if (isCutShort && best === undefined) return;
+    const { best, hasLooked, unanswered, isCutShort } = await look(employer, leads.get(key), ask);
     const before = found.get(key)?.logo;
-    const logo = best ?? before;
+    // Where not all of it answered, a worse one than there was may not be the best there is now.
+    const isAll = !unanswered && !isCutShort;
+    const isTaken = best !== undefined && (isAll || best.rank >= (before?.rank ?? 0));
+    // There was no time for all of it, or no feed has said where to look yet: it's as due as it was.
+    if (!isTaken && (isCutShort || !hasLooked)) return;
+    const logo = isTaken ? best : before;
     found.set(key, {
       triedAt: now,
       ...(logo !== undefined && { logo }),
-      ...(best === undefined && unanswered && { unanswered }),
+      ...(!isTaken && unanswered && { unanswered }),
     });
     looked += 1;
     if (Date.now() - written < WRITTEN_EVERY) return;
