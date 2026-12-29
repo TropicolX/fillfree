@@ -1,0 +1,277 @@
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { BoardEmployer, BoardJob } from '../../src/job-board/job';
+import {
+  LOGO_PACKS,
+  logoIn,
+  LogoPack,
+  logoPackFile,
+  logoPackOf,
+  logosNamed,
+} from '../../src/job-board/logo-packs';
+import { companyAsked } from '../../src/jobs/company-asked';
+import { keyOf } from './collect';
+import { writeFiles } from './files';
+import { writeEntries } from './kept-files';
+import { writeHeld } from './known';
+import { writeLogoPacks } from './logo-packs';
+
+const NOW = Date.parse('2027-03-01T09:00:00Z');
+
+let folder = '';
+beforeEach(() => {
+  folder = mkdtempSync(join(tmpdir(), 'job-board-'));
+});
+afterEach(() => {
+  rmSync(folder, { recursive: true });
+});
+
+/** An employer on a board with so many jobs, and its picture and where that was from. */
+type On = readonly [board: string, name: string, company: string, jobs: number, ...Drawn];
+type Drawn = readonly [image?: string, from?: string];
+
+/**
+ * Writes a folder's files with these employers' jobs, and the logos found of them. Those on a
+ * careers site have one between them.
+ */
+function found(...all: On[]) {
+  // One job on two boards is on the shelves once, so each employer's have a title of their own.
+  const jobs = (count: number, title: string, id = ''): BoardJob[] =>
+    Array.from({ length: count }, (_, at) => ({
+      job: `${id}${String(at)}`,
+      title: `Diver on the ${title}`,
+      places: [],
+      countries: ['SE'],
+      regions: [],
+      remote: false,
+    }));
+  const boards = all
+    .filter(([board]) => board !== 'careers' && board !== 'himalayas')
+    .map(([board, name, company, count]) => ({
+      employer: { board, name, company } as BoardEmployer,
+      count,
+    }));
+  // A folder has a board or it isn't one.
+  const quiet = { employer: { board: 'lever', name: 'quiet', company: 'Quiet Harbour' }, count: 0 };
+  const every = [...boards, quiet as (typeof boards)[number]];
+  writeFileSync(join(folder, 'employers.json'), JSON.stringify(every.map((one) => one.employer)));
+  writeHeld(
+    folder,
+    new Map(
+      every.map(({ employer, count }) => [
+        keyOf(employer),
+        { readAt: NOW, jobs: jobs(count, keyOf(employer)) },
+      ]),
+    ),
+  );
+  const sites = Map.groupBy(
+    all.filter(([board]) => board === 'careers'),
+    ([, host]) => host,
+  );
+  writeEntries(
+    join(folder, 'careers'),
+    [...sites].map(([host, its]) => {
+      const pages = its.flatMap(([, , company, count]) =>
+        jobs(count, host, `${companyAsked(company).replaceAll(' ', '-')}-`).map(
+          (job) => [job.job, { company, readAt: NOW, job }] as const,
+        ),
+      );
+      const read = { readAt: NOW, triedAt: NOW, others: {}, refused: {} };
+      return [host, { ...read, jobs: Object.fromEntries(pages) }];
+    }),
+  );
+  writeFileSync(join(folder, 'himalayas.json'), JSON.stringify({ readAt: NOW, front: [] }));
+  writeEntries(
+    join(folder, 'himalayas-jobs'),
+    all
+      .filter(([board]) => board === 'himalayas')
+      .flatMap(([, name, company, count]) =>
+        jobs(count, 'line').map((job) => [`${name}/${job.job}`, { company, seenAt: NOW, job }]),
+      ),
+  );
+  writeFiles(folder, NOW, { fewer: true });
+  writeEntries(
+    join(folder, 'logos', 'found'),
+    all.map(([board, name, , , image, from = `https://${name}.example/icon.png`]) => [
+      `${board}:${name}`,
+      { triedAt: NOW, ...(image !== undefined && { logo: { image, rank: 5, from } }) },
+    ]),
+  );
+}
+const packs = (
+  ...how: Parameters<typeof writeLogoPacks> extends [string, ...infer R] ? R : never
+) => writeLogoPacks(folder, ...how);
+const hosted = (name: string) => readFileSync(join(folder, 'logos', 'files', name));
+/** The picture a job shows of a company, by its employer on a board, as the extension finds it. */
+function shown(company: string, ...employers: string[]): string | undefined {
+  const asked = companyAsked(company);
+  const pack = JSON.parse(
+    gunzipSync(hosted(logoPackFile(logoPackOf(asked)))).toString(),
+  ) as unknown;
+  const its = logosNamed(LogoPack.parse(pack), asked);
+  return its && logoIn(its, employers)?.replace('data:image/webp;base64,', '');
+}
+
+describe('the packs of a folder’s logos', () => {
+  it('have each company’s, by its name and by its employer’s', () => {
+    found(
+      ['lever', 'harbour', 'Harbour Ferries AB', 3, 'A'],
+      ['careers', 'jobs.tidewater.example', 'Tidewater', 1, 'B'],
+      ['ashby', 'kelpline', 'Kelpline', 4],
+    );
+    expect(packs(NOW)).toMatch(
+      /^2 logos for 2 of 3 employers, with 50% of the jobs, in 4096 packs of 0\.\d kB on average$/,
+    );
+    expect(shown('Harbour Ferries', 'lever:harbour')).toBe('A');
+    expect(shown('harbour ferries', 'lever:harbour')).toBe('A');
+    expect(shown('Tidewater', 'careers:jobs.tidewater.example')).toBe('B');
+    expect(shown('Kelpline', 'ashby:kelpline')).toBeUndefined();
+    expect(readdirSync(join(folder, 'logos', 'files', '1'))).toHaveLength(LOGO_PACKS);
+    expect(JSON.parse(hosted('index.json').toString())).toEqual({ at: NOW, logos: 2 });
+    expect(hosted('_headers').toString()).toContain('Access-Control-Allow-Origin: *');
+    expect(hosted('robots.txt').toString()).toContain('Disallow: /');
+  });
+
+  it('are the same where the logos are', () => {
+    const pack = logoPackOf('kelpline charts');
+    expect(logoPackOf('tidewater nets')).toBe(pack);
+    const packed = (charts: number, nets: number) => {
+      found(
+        ['lever', 'charts', 'Kelpline Charts', charts, 'A'],
+        ['ashby', 'nets', 'Tidewater Nets', nets, 'B'],
+      );
+      packs(NOW);
+      return hosted(logoPackFile(pack));
+    };
+    // Whoever has more jobs.
+    expect(packed(3, 4)).toEqual(packed(4, 3));
+  });
+
+  it('have each employer’s own, where several go by one name', () => {
+    found(
+      ['lever', 'pilot', 'Pilot', 1, 'A'],
+      ['careers', 'pilot.example', 'Pilot', 1, 'B'],
+      ['recruitee', 'pilot', 'Pilot GmbH', 1],
+      ['himalayas', 'pilot', 'Pilot', 1, 'B'],
+    );
+    expect(packs(NOW)).toMatch(/^2 logos for 3 of 4 employers/);
+    expect(shown('Pilot', 'lever:pilot')).toBe('A');
+    expect(shown('Pilot', 'careers:pilot.example')).toBe('B');
+    expect(shown('Pilot', 'himalayas:pilot')).toBe('B');
+    expect(shown('Pilot', 'recruitee:pilot')).toBeUndefined();
+  });
+
+  it('take a careers site’s for the company it’s named for, and the few others of its group', () => {
+    const group = 'jobs.harbour.example';
+    const many = 'jobs.tidewater.example';
+    const list = 'pilots.example';
+    const alone = 'kpl.example';
+    found(
+      ['careers', group, 'Harbour Ferries', 1, 'A'],
+      ['careers', group, 'Kelpline', 1, 'A'],
+      ['careers', group, 'Nordhamn', 1, 'A'],
+      ['careers', many, 'Tidewater', 1, 'B'],
+      ['careers', many, 'Tidewater Ports', 1, 'B'],
+      ['careers', many, 'Brightwater', 1, 'B'],
+      ['careers', many, 'Inkwell Maps', 1, 'B'],
+      ['careers', list, 'Studio Nord', 1, 'C'],
+      ['careers', list, 'Quiet Harbour', 1, 'C'],
+      ['careers', alone, 'Kelp & Line', 1, 'D'],
+    );
+    packs(NOW);
+    const its = (host: string, ...companies: string[]) =>
+      companies.map((company) => shown(company, `careers:${host}`));
+    expect(its(group, 'Harbour Ferries', 'Kelpline', 'Nordhamn')).toEqual(['A', 'A', 'A']);
+    expect(its(many, 'Tidewater', 'Tidewater Ports')).toEqual(['B', 'B']);
+    expect(its(many, 'Brightwater', 'Inkwell Maps')).toEqual([undefined, undefined]);
+    // Other companies' jobs, though they're only two.
+    expect(its(list, 'Studio Nord', 'Quiet Harbour')).toEqual([undefined, undefined]);
+    expect(its(alone, 'Kelp & Line')).toEqual(['D']);
+  });
+
+  describe('leave out a picture', () => {
+    const maker = 'https://files.maker.example/icon.png';
+    const NAMES = ['Harbour Ferries', 'Kelpline', 'Tidewater'];
+    const three = (from?: string, names = NAMES): On[] =>
+      names.map((company, at) => ['teamtailor', `made-up-${String(at)}`, company, 1, 'A', from]);
+    const has = (at: number) => shown(NAMES[at] ?? '', `teamtailor:made-up-${String(at)}`);
+
+    it('that three companies have from wherever, as their sites’ maker gave it', () => {
+      for (const from of [maker, undefined]) {
+        found(...three(from));
+        packs(NOW, { fewer: true });
+        expect([has(0), has(1), has(2)], from).toEqual([undefined, undefined, undefined]);
+      }
+    });
+
+    it('as much where one of them has it on three boards', () => {
+      const again = (company: string, at: number): On => [
+        ...(['lever', `kelp-${String(at)}`, company, 1, 'A', maker] as const),
+      ];
+      found(...three(maker), ...['Kelpline', 'Kelpline GmbH'].map(again));
+      packs(NOW);
+      expect([has(1), has(2)]).toEqual([undefined, undefined]);
+    });
+
+    it('but not where only two have it, though one has it twice', () => {
+      found(...three(maker).slice(1), ['lever', 'kelpline', 'Kelpline BV', 1, 'A', maker]);
+      packs(NOW);
+      expect([has(1), has(2)]).toEqual(['A', 'A']);
+    });
+
+    it('but not where at least half go by one name', () => {
+      const more = (...names: string[]) =>
+        names.map((name, at): On => ['lever', `kelp-${String(at)}`, name, 1, 'A', maker]);
+      found(...three(maker), ...more('Kelpline Ports', 'Kelpline Air'));
+      packs(NOW);
+      expect(has(2)).toBe('A');
+      found(...three(maker), ...more('Kelpline Ports'));
+      packs(NOW);
+      expect(has(2)).toBe('A');
+      found(...three(maker), ...more('Kelpline Ports', 'Inkwell Maps'));
+      packs(NOW, { fewer: true });
+      expect([has(1), has(2)]).toEqual([undefined, undefined]);
+    });
+
+    it('but not where it’s from the website of one of them, whose the others are', () => {
+      const [icon, other] = ['icon', 'other'].map(
+        (name) => `https://www.tidewater.example/${name}`,
+      );
+      const [first, ...rest] = three(icon);
+      found(...rest, [...(first?.slice(0, 5) ?? []), other] as unknown as On);
+      packs(NOW);
+      expect([has(0), has(1)]).toEqual(['A', 'A']);
+      // One that has it from elsewhere says it's no more theirs than anyone's.
+      found(...rest, [...(first?.slice(0, 5) ?? []), maker] as unknown as On);
+      packs(NOW, { fewer: true });
+      expect([has(1), has(2)]).toEqual([undefined, undefined]);
+    });
+
+    it('but not where they’re all on one careers site', () => {
+      const host = 'jobs.tidewater.example';
+      found(...NAMES.map((name): On => ['careers', host, name, 1, 'A', maker]));
+      packs(NOW);
+      expect(NAMES.map((name) => shown(name, `careers:${host}`))).toEqual(['A', 'A', 'A']);
+    });
+  });
+
+  it('aren’t written where more than a fifth of the logos are gone, unless that’s right', () => {
+    const all: On[] = Array.from(
+      { length: 10 },
+      (_, at) =>
+        ['lever', `made-up-${String(at)}`, `Kelpline ${String(at)}`, 1, `A${String(at)}`] as const,
+    );
+    found(...all);
+    packs(NOW);
+    found(...all.slice(2));
+    packs(NOW + 1);
+    found(...all.slice(4));
+    expect(() => packs(NOW + 2)).toThrow('There are 6 logos where there were 8');
+    expect(shown('Kelpline 2', 'lever:made-up-2')).toBe('A2');
+    packs(NOW + 2, { fewer: true });
+    expect(shown('Kelpline 2', 'lever:made-up-2')).toBeUndefined();
+  });
+});

@@ -1,0 +1,120 @@
+# Finds the logos of the companies with jobs on the board (`scripts/job-board/logos.ts`), from the files
+# that the last run of `jobs.yml` on main left, and packs them for the extension to ask for
+# (`logo-packs.ts`). It runs once a day, and by hand on any branch (Actions > Logos > Run workflow, or
+# `gh workflow run logos.yml --ref <branch>`). A run goes on from what the last one on main found, so it
+# looks only for those that are new or due again. One on main puts its files up at logos.fillfree.app,
+# once the repository has a token for it.
+name: Logos
+
+on:
+  schedule:
+    # Not on the hour, when GitHub has the most to start.
+    - cron: '41 3 * * *'
+  workflow_dispatch:
+    inputs:
+      from:
+        description: The run to go on from, by its number, where it isn't the last one on main
+        type: string
+        default: ''
+      fewer:
+        description: Pack the logos even where more than a fifth of them are gone
+        type: boolean
+        default: false
+
+permissions:
+  actions: read
+  contents: read
+
+# One at a time: two at once would start from the same logos, and one's findings would be lost.
+concurrency:
+  group: logos
+
+env:
+  # The run that left the newest of an artifact on main, for `jq` to find in the list of them. Never one
+  # from a pull request, whose fork can have a `main` of its own.
+  LEFT: >-
+    [.artifacts[] | select((.expired | not) and (.workflow_run
+    | .head_branch == "main" and .head_repository_id == .repository_id))]
+    | max_by(.created_at) | .workflow_run.id // empty
+
+jobs:
+  find:
+    name: Find the logos
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    outputs:
+      has-token: ${{ steps.token.outputs.there }}
+    env:
+      # What the extension downloads is read whole, to see who has jobs.
+      NODE_OPTIONS: --max-old-space-size=8192
+      # Node looks up where a site is on at most half of its thread pool, which has four threads, and
+      # over a hundred sites are asked for at once.
+      UV_THREADPOOL_SIZE: 256
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: ./.github/actions/setup
+      - name: Take up who has jobs, and the logos found before
+        id: last
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FROM: ${{ inputs.from }}
+        run: |
+          last() { gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$1&per_page=100" --jq "$LEFT"; }
+          jobs=$(last jobs)
+          # Given no run, `gh` would take the newest there is, a pull request's among them.
+          if [ -z "$jobs" ]; then echo "::error::Main has no jobs to take up."; exit 1; fi
+          gh run download "$jobs" --name jobs --dir jobs
+          from=${FROM:-$(last logos)}
+          if [ -n "$from" ]; then gh run download "$from" --name logos --dir jobs/logos; fi
+      - run: pnpm jobs:logos jobs
+        # Short of the job's own limit, which would leave no time to keep what was found.
+        timeout-minutes: 220
+      - run: pnpm jobs:logo-packs jobs ${{ inputs.fewer && '--fewer' || '' }}
+      # What it had found by then, where one of these failed. Never where the last run's couldn't be fetched, as
+      # this would replace it.
+      - if: ${{ !cancelled() && steps.last.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: logos
+          path: jobs/logos
+          if-no-files-found: error
+          retention-days: 30
+      # A job can't ask for itself whether a secret is there.
+      - id: token
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -n "$TOKEN" ]; then echo "there=yes" >> "$GITHUB_OUTPUT"
+          else echo "::notice::There's no CLOUDFLARE_API_TOKEN, so the logos aren't put up."; fi
+
+  put-up:
+    name: Put the logos up
+    needs: find
+    # Main's alone: a run on another branch is for looking at.
+    if: github.ref == 'refs/heads/main' && needs.find.outputs.has-token == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: logos
+          path: logos
+      # Cloudflare's tool is the Worker's own, from its own lockfile.
+      - run: pnpm install --frozen-lockfile
+        working-directory: worker
+      - run: pnpm exec wrangler deploy --config logos/wrangler.jsonc --assets "$GITHUB_WORKSPACE/logos/files"
+        working-directory: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+      # What's said of them there is this run's, or the deploy did nothing. It takes a few seconds.
+      - name: See that they're up
+        run: |
+          for wait in 0 5 10 20 40; do
+            sleep "$wait"
+            if curl -fsS https://logos.fillfree.app/index.json | cmp - logos/files/index.json; then exit 0; fi
+          done
+          exit 1
