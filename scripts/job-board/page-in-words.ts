@@ -68,11 +68,11 @@ const CLOSED = 'closed|expired|filled|besetzt|geschlossen|gesloten|vergeben|verv
 const IS_CLOSED = new RegExp(`^(?:${CLOSED})(?: now)?[.!]?$`, 'i');
 /** And what does as a sentence, wherever it is: "This role is now closed." */
 const JOB = [
-  "(?:sorry,? )?(?:(?:the|this|die|diese|de|deze|ce|cette) |l['’])?",
-  '(?:applications?|job|position|role|vacancy|stelle|functie|vacature|offre|poste)',
-  '(?: (?:advert|listing|opening|posting))?',
+  "(?:(?:sorry|unfortunately),? )?(?:(?:the|this|die|diese|de|deze|ce|cette) |l['’])?",
+  '(?:applications?|job|listing|opening|position|posting|role|vacancy',
+  '|stelle|functie|vacature|offre|poste)(?: (?:advert|listing|opening|posting))?',
 ].join('');
-const IS = 'are|been|currently|has|have|is|now|ist|bereits|reeds|est|déjà';
+const IS = 'already|are|been|currently|has|have|is|now|ist|bereits|reeds|est|déjà';
 const SAYS_CLOSED = new RegExp(
   [
     `^${JOB}(?: (?:${IS}))* (?:${CLOSED})(?: now)?[.!]?$`,
@@ -133,13 +133,14 @@ export function jobInWords(
   const posting = about.replace(BESIDE, ' ');
   const words = plainWords(posting);
   if (words.length < ENOUGH || IS_UNWRITTEN.test(words)) return undefined;
-  const inTitle = title.split(/[()[\]|]|\s[-–—•·/]\s|:\s/);
+  const inTitle = title.split(/[()[\]|]|\s[-–—•·/]\s|:\s/).map((part) => part.trim());
+  const toldOf = [...inTitle, ...said];
   const lines = linesOf(posting);
   // Far from the title it can be a shop's hours: "Sunday", "Closed".
-  const beside = [...inTitle, ...said, ...lines.slice(0, AFTER)];
+  const beside = [...toldOf, ...lines.slice(0, AFTER)];
   const isClosed =
     beside.some((line) => IS_CLOSED.test(line.replace(/ [·|].*/, '').trim())) ||
-    [...said, ...lines].some((line) => SAYS_CLOSED.test(line));
+    [...toldOf, ...lines].some((line) => SAYS_CLOSED.test(line));
   if (isClosed) return undefined;
   const before = linesOf(page.slice(0, start).replace(CLOSED_BETWEEN, ' ')).slice(-BEFORE);
   const after = linesOf(about).slice(0, AFTER);

@@ -236,6 +236,8 @@ describe('the job on a page that has it only in words', () => {
   it.each([
     'This role is now closed.',
     'The position has been filled!',
+    'This position has already been filled',
+    'Unfortunately, this posting has expired.',
     'Applications are closed',
     'This job has expired!',
     'Job expired',
@@ -250,6 +252,8 @@ describe('the job on a page that has it only in words', () => {
   ])('isn’t one that’s said to be taken, wherever that is: “%s”', (line) => {
     expect(read(`${PILOT}${'<p>Rope</p>'.repeat(20)}<p>${line}</p>`)).toBeUndefined();
     expect(read(PILOT, { said: ['Night Pilot', line] })).toBeUndefined();
+    expect(titled(`Night Pilot (${line})`)).toBeUndefined();
+    expect(titled(`Night Pilot | ${line}`)).toBeUndefined();
   });
 
   it.each([
