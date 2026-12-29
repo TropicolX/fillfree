@@ -8,7 +8,8 @@
 // site is asked for anything here. The archive's pace for that (`ask.ts`) makes it hours, so a run
 // opens as many as it has time for, the sites with the most pages first. The rest wait in the folder's
 // `waiting/` for the next, and what's been found so far is in its "CC-MAIN-2027-09.json" and, for the
-// employers linked to, in its `links/` (`page-links.ts`).
+// employers linked to, in its `links/` (`page-links.ts`). A site whose page may have a job in its words
+// alone is noted in its `headings/`, with what the page says it's about (`page-heading.ts`).
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,6 +21,7 @@ import type { PageAt, WithJobs } from './crawl-pages';
 import { jobOnPage } from './job-page';
 import { readEntries, writeEntries, writeWhole } from './kept-files';
 import { isNamedFor } from './logo-whose';
+import { headingAt, readHeadings, writeHeadings } from './page-heading';
 import { readLinks, writeLinks } from './page-links';
 import { shapeOf } from './site-pages';
 import { bare, careersAmong, goesBy, type Sites } from './sites';
@@ -61,14 +63,19 @@ async function opened({ file, from, length }: PageAt, ask: Ask): Promise<string 
   return answer.kind === 'answered' ? String(answer.data) : '';
 }
 
-/**
- * What a few of a site's pages have of its jobs. Without one on the first, no more are opened. Each
- * address on them goes to `linked`.
- */
+/** What's to be noted of a site's pages, beside its jobs. */
+interface Noted {
+  /** Each address on them. */
+  linked: (address: string) => void;
+  /** The heading of the first, where that has no job by its data and says what its address says. */
+  headed: (address: string, heading: string) => void;
+}
+
+/** What a few of a site's pages have of its jobs. Without one on the first, no more are opened. */
 async function seenOn(
   { host, some }: WithJobs,
   ask: Ask,
-  linked: (address: string) => void,
+  { linked, headed }: Noted,
 ): Promise<Seen | Unread> {
   const seen: Seen = { host, page: '', jobs: 0, companies: new Map(), shapes: new Map() };
   const count = (counts: Map<string, number>, name: string) => {
@@ -79,7 +86,11 @@ async function seenOn(
     if (typeof read !== 'string') return read;
     for (const address of addressesOn(read)) linked(address);
     const job = jobOnPage(read);
-    if (job === undefined && seen.jobs === 0) return seen;
+    if (job === undefined && seen.jobs === 0) {
+      const heading = headingAt(page.address, read);
+      if (heading !== undefined) headed(page.address, heading);
+      return seen;
+    }
     if (job === undefined) continue;
     seen.page = page.address;
     seen.jobs += 1;
@@ -111,6 +122,7 @@ export async function findCareers(folder: string, crawl: string, ask: Ask): Prom
     : ({} satisfies Sites['sites']);
   const known = new Set(Object.keys(found).map(bare));
   const links = whoseAre(readLinks(folder, crawl));
+  const headings = readHeadings(folder, crawl);
   const waiting = readWaiting(folder);
   const all = waiting.size;
   const reasons = new Map<string, number>();
@@ -118,6 +130,7 @@ export async function findCareers(folder: string, crawl: string, ask: Ask): Prom
   const save = () => {
     writeWhole(at, found);
     writeLinks(folder, crawl, links.seen());
+    writeHeadings(folder, crawl, headings);
     writeEntries(join(folder, 'waiting'), waiting);
     rmSync(join(folder, 'pages'), { recursive: true, force: true });
   };
@@ -127,7 +140,13 @@ export async function findCareers(folder: string, crawl: string, ask: Ask): Prom
   const look = async (site: WithJobs) => {
     // Answered with "www." and without, it's one site: the other can be found while this one is read.
     const isKnown = () => known.has(bare(site.host));
-    const seen = isKnown() ? undefined : await seenOn(site, ask, links.add).catch(broken);
+    const noted = {
+      linked: links.add,
+      headed: (address: string, heading: string) => {
+        headings[site.host] = [address, heading];
+      },
+    };
+    const seen = isKnown() ? undefined : await seenOn(site, ask, noted).catch(broken);
     if (seen !== undefined && 'why' in seen) {
       reasons.set(seen.why, (reasons.get(seen.why) ?? 0) + 1);
       if (seen.isForGood) waiting.delete(site.host);
@@ -156,6 +175,8 @@ export async function findCareers(folder: string, crawl: string, ask: Ask): Prom
       `of the ${String(all)} sites that waited were looked at`,
     `  Their pages link to ${String(employers.length)} employers with a board, and to ` +
       `${String(sites.length)} on job systems`,
+    `  ${String(Object.keys(headings).length)} with no job by their data have a page whose heading ` +
+      'says what its address says',
     ...[...reasons].map(([why, many]) => `  ${why}: ${String(many)}`),
   ].join('\n');
 }

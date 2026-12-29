@@ -144,6 +144,7 @@ jobs:
           path: |
             crawled/${{ env.CRAWL }}.json
             crawled/links
+            crawled/headings
           if-no-files-found: error
           overwrite: true
           retention-days: 90

@@ -25,6 +25,10 @@ const IN_JOBS = new RegExp(
   'i',
 );
 
+/** A folder that says no more than that there are jobs in it, or in which language. */
+const SAYS_NONE = new RegExp(`^(?:${JOBS}|[a-z]{2}(?:[-_][a-z]{2})?)$`, 'i');
+export const saysNoJob = (folder: string): boolean => SAYS_NONE.test(folder);
+
 /** How a host starts that has nothing but jobs. */
 const JOBS_HOST = [
   'careers?|jobs?|hiring|join|work|workwithus|recruiting|recruitment|karriere|stellen|vacatures',

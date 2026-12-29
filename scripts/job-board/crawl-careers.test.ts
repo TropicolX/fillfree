@@ -7,6 +7,7 @@ import type { Seen } from './crawl';
 import { findCareers } from './crawl-careers';
 import type { WithJobs } from './crawl-pages';
 import { readEntries } from './kept-files';
+import { readHeadings } from './page-heading';
 import { readLinks } from './page-links';
 
 let folder = '';
@@ -70,6 +71,8 @@ const hosts = async (web: Web) => {
   return Object.keys(found() as object).toSorted();
 };
 const LINKS_NOBODY = '  Their pages link to 0 employers with a board, and to 0 on job systems';
+const headed = (many: number) =>
+  `  ${String(many)} with no job by their data have a page whose heading says what its address says`;
 const left = () => [...readEntries(join(folder, 'waiting')).keys()].toSorted();
 
 describe('the careers sites in a crawl', () => {
@@ -83,6 +86,7 @@ describe('the careers sites in a crawl', () => {
     expect((await findCareers(folder, CRAWL, ask)).split('\n')).toEqual([
       `${CRAWL}: 1 careers sites; 2 of the 2 sites that waited were looked at`,
       LINKS_NOBODY,
+      headed(1),
     ]);
     expect(found()).toEqual({ 'northwind.example': ['jobs/*'] });
   });
@@ -195,6 +199,7 @@ describe('the careers sites in a crawl', () => {
     expect(said.split('\n')).toEqual([
       `${CRAWL}: 1 careers sites; 1 of the 4 sites that waited were looked at`,
       LINKS_NOBODY,
+      headed(0),
       `  ${OUT_OF_TIME}: 2`,
       `  ${GIVEN_UP}: 1`,
     ]);
@@ -224,6 +229,7 @@ describe('the careers sites in a crawl', () => {
     expect((await findCareers(folder, CRAWL, breaking)).split('\n')).toEqual([
       `${CRAWL}: 1 careers sites; 3 of the 3 sites that waited were looked at`,
       LINKS_NOBODY,
+      headed(0),
       '  TypeError: Cannot convert object to primitive value: 2',
     ]);
     expect(found()).toEqual({ 'kelpline.example': ['jobs/*'] });
@@ -281,6 +287,29 @@ describe('the careers sites in a crawl', () => {
     expect(byName(readLinks(folder, CRAWL))).toEqual({
       ...linked,
       employers: [...linked.employers, { board: 'lever', name: 'klp' }],
+    });
+  });
+
+  it('have a page without a job’s data noted, where its heading says what its address says', async () => {
+    const first = {
+      'https://brightwater.example/careers/night-pilot': NO_JOB,
+      'https://brightwater.example/careers/purser': '<h1>Purser</h1>',
+      'https://kelpline.example/jobs/night-pilot': jobAt('Kelpline'),
+      'https://kelpline.example/jobs/purser': '<h1>Purser</h1>',
+      'https://quiet.example/careers/our-harbour': '<h1>Working here</h1>',
+    };
+    await findCareers(folder, CRAWL, crawled(first).ask);
+    const its = {
+      'brightwater.example': ['https://brightwater.example/careers/night-pilot', 'Night Pilot'],
+    };
+    expect(readHeadings(folder, CRAWL)).toEqual(its);
+
+    // The next run adds to them.
+    const next = { 'https://klp.example/jobs/diver': '<h1>Diver</h1>' };
+    expect(await findCareers(folder, CRAWL, crawled(next).ask)).toContain(headed(2));
+    expect(readHeadings(folder, CRAWL)).toEqual({
+      ...its,
+      'klp.example': ['https://klp.example/jobs/diver', 'Diver'],
     });
   });
 
