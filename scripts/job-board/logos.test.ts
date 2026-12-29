@@ -631,6 +631,22 @@ describe('the logos of a folder’s employers', () => {
     expect([await later(90, 1), await later(90)]).toEqual([['quiet', 'harbour'], ['northwind']]);
   });
 
+  it.each([
+    [24, 1],
+    [180, 0],
+  ])('are looked for once more where the one from long ago is %i wide', async (width, times) => {
+    hiring([[northwind(), 1]]);
+    const fed = 'https://logos.example/fed';
+    addLeads(folder, new Map([['greenhouse:northwind', { logo: fed }]]));
+    const web = { [fed]: await icon('#1a4', width) };
+    const before = Date.parse('2026-12-29T09:00:00Z');
+    await findLogos(folder, asker(web).ask, before);
+    const { ask, addresses } = asker(web);
+    await findLogos(folder, ask, before + DAY);
+    await findLogos(folder, ask, before + 2 * DAY);
+    expect(addresses().filter((address) => address === fed)).toHaveLength(times);
+  });
+
   it('are looked for on a careers site’s jobs too, where a run before that found none', async () => {
     hiring([[HARBOUR, 2]]);
     const site = (name: string, company: string) => {
@@ -658,8 +674,7 @@ describe('the logos of a folder’s employers', () => {
       hosts: ['job-boards.greenhouse.io', NORTHWINDS, QUIETS],
       jobs,
     });
-    // The board's employer has none either, but there's nowhere new to look for that one's.
-    expect(await later(1)).toEqual({ hosts: [NORTHWINDS], jobs });
+    expect(await later(1)).toEqual({ hosts: ['job-boards.greenhouse.io', NORTHWINDS], jobs });
     expect(await later(2)).toEqual({ hosts: [], jobs: [] });
   });
 

@@ -1,5 +1,6 @@
 import sharp, { type Sharp } from 'sharp';
 import { isIco, largestIn, type Pixels } from './logo-ico';
+import { aspectOf, middleOf, symbolIn, type Box, type Colour } from './logo-symbol';
 
 /*
  * A company's logo as it's shown beside its jobs: a small square picture, made from whatever it has.
@@ -20,8 +21,6 @@ const MOST_PIXELS = 50_000_000;
 /** The most a small one is drawn larger than it is: past this it's a blur. */
 const MOST_GROWN = 2;
 
-type Colour = readonly [number, number, number];
-
 export interface DrawnLogo {
   /** The picture, as a WebP file. */
   webp: Buffer;
@@ -32,6 +31,9 @@ export interface DrawnLogo {
 export const BEST = 5;
 /** The least rank of a square one that isn't tiny. Those that are wider than high are below it. */
 export const SQUARE = 4;
+
+/** The rank of the symbol of a wide one, and the least it is long. */
+const [SYMBOL, LEAST_SYMBOL] = [3, 32];
 
 /** How well a logo so long, and so much longer than it's high, suits a tile, if it does at all. */
 function rankOf(longest: number, aspect: number): number | undefined {
@@ -73,22 +75,14 @@ function isCutRound(x: number, y: number): boolean {
   return Math.hypot(into(x), into(y)) > ROUNDEST;
 }
 
-/** What's known of a picture's edge: its colour, whether it has only one, and whether it's a ground. */
+/** What's known of a picture's edge. */
 function edgeOf({ data, width, height }: Pixels) {
   const at: number[] = [];
   for (let x = 0; x < width; x += 1) at.push(x, (height - 1) * width + x);
   for (let y = 0; y < height; y += 1) at.push(y * width, y * width + width - 1);
-  const sum = [0, 0, 0];
-  let opaque = 0;
-  for (const pixel of at) {
-    const alpha = data[4 * pixel + 3] ?? 0;
-    opaque += alpha;
-    for (const part of [0, 1, 2]) {
-      sum[part] = (sum[part] ?? 0) + (data[4 * pixel + part] ?? 0) * alpha;
-    }
-  }
-  const [red = 0, green = 0, blue = 0] = sum.map((one) => Math.round(one / Math.max(opaque, 1)));
-  const colour: Colour = [red, green, blue];
+  const solid = at.filter((pixel) => (data[4 * pixel + 3] ?? 0) > SOLID);
+  const partOf = (part: number) => middleOf(solid.map((pixel) => data[4 * pixel + part] ?? 0));
+  const colour: Colour = [partOf(0), partOf(1), partOf(2)];
   const like = at.filter((pixel) => isLike(data, pixel, colour)).length;
   let missing = 0;
   for (let pixel = 0; pixel < width * height; pixel += 1) {
@@ -96,11 +90,16 @@ function edgeOf({ data, width, height }: Pixels) {
     const isThere = (data[4 * pixel + 3] ?? 0) > SOLID;
     if (!isThere && !isCutRound((across + 0.5) / width, (down + 0.5) / height)) missing += 1;
   }
+  // What's see-through but in its corners is a part of the logo's shape.
+  const isOpaque = missing <= 0.005 * width * height;
   return {
+    /** The colour that most of it has, where most of it has one. */
     colour,
+    /** Whether it's that colour all along. */
     isPlain: like > at.length * 0.9,
-    // What's see-through but in its corners is a part of the logo's shape.
-    isOpaque: missing <= 0.005 * width * height,
+    isOpaque,
+    /** What the logo is on, where that's one colour: the logo can still touch the edge in places. */
+    ground: isOpaque && like > at.length / 2 ? colour : undefined,
   };
 }
 
@@ -114,13 +113,9 @@ function isLike(data: Uint8Array, pixel: number, colour: Colour): boolean {
 /** How far apart two colours' parts can be and still look the same, as in a JPEG's white. */
 const NOTICED = 24;
 
-/** A part of a picture, by where it is on it. */
-interface Box {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-}
+/** Whether a pixel is as good as `behind`, or where nothing is, as faint as `faint`. */
+const isBare = (data: Uint8Array, pixel: number, behind?: Colour, faint = NOTICED) =>
+  behind === undefined ? (data[4 * pixel + 3] ?? 0) <= faint : isLike(data, pixel, behind);
 
 /**
  * The part of a picture that has something on it: all but what's as good as `behind`, or where
@@ -131,10 +126,7 @@ function boxOf(picture: Pixels, behind?: Colour, faint = NOTICED): Box | undefin
   let [left, top, right, bottom] = [width, height, -1, -1];
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
-      const pixel = y * width + x;
-      const isEmpty =
-        behind === undefined ? (data[4 * pixel + 3] ?? 0) <= faint : isLike(data, pixel, behind);
-      if (isEmpty) continue;
+      if (isBare(data, y * width + x, behind, faint)) continue;
       left = Math.min(left, x);
       right = Math.max(right, x);
       top = Math.min(top, y);
@@ -223,19 +215,26 @@ async function drawn(file: Buffer): Promise<DrawnLogo | undefined> {
   const { data, width, height } = picture;
 
   const edge = edgeOf(picture);
-  const box = boxOf(picture, edge.isOpaque && edge.isPlain ? edge.colour : undefined);
+  const { ground } = edge;
+  const box = boxOf(picture, ground);
   if (box === undefined) return undefined;
   const isWhite = edge.isPlain && edge.colour.every((part) => part > 235);
   if (isWhite && isBlock(picture, box)) return undefined;
   // One made as an app's icon fills the tile as it does its own square.
-  const fills = edge.isOpaque && !isWhite && Math.max(width / height, height / width) < 1.1;
-  const part = fills ? { left: 0, top: 0, width, height } : box;
+  const fills = edge.isOpaque && !isWhite && aspectOf(picture) < 1.1;
+  const symbol =
+    !fills && box.width > 1.8 * box.height
+      ? symbolIn(picture, box, (pixel) => isBare(data, pixel, ground))
+      : undefined;
+  const isSymbol = symbol !== undefined && Math.max(symbol.width, symbol.height) >= LEAST_SYMBOL;
+  const itself = fills ? { left: 0, top: 0, width, height } : box;
+  const part = isSymbol ? symbol : itself;
   const longest = Math.max(part.width, part.height);
-  const rank = rankOf(longest, Math.max(part.width / part.height, part.height / part.width));
+  const rank = isSymbol ? SYMBOL : rankOf(longest, aspectOf(part));
   if (rank === undefined) return undefined;
 
   const seenThrough = isLight(picture) ? DARK : WHITE;
-  const itsOwn = edge.isPlain || fills ? edge.colour : WHITE;
+  const itsOwn = fills ? edge.colour : (ground ?? WHITE);
   const behind = edge.isOpaque ? itsOwn : seenThrough;
   const room = fills ? LOGO_SIZE : LOGO_SIZE - 2 * MARGIN;
   // One with a scene to its edges would show where it ends.

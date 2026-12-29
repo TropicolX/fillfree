@@ -44,8 +44,11 @@ const NONE_FOR = 30 * DAY;
 const UNANSWERED_FOR = 3 * DAY;
 /** How long what's found is kept of an employer that has no jobs any more. */
 const KEPT_FOR = 180 * DAY;
-/** When a careers site's job was first looked at too: one with no logo from before then may have one. */
-const JOBS_FROM = Date.parse('2026-12-29T12:00:00Z');
+/**
+ * When a careers site's jobs were first looked at too, and a wide logo first cut to its symbol: an
+ * employer with no good logo from before then may have one.
+ */
+const MORE_FROM = Date.parse('2026-12-29T12:00:00Z');
 
 /** A logo that was found. */
 export interface Logo {
@@ -94,9 +97,9 @@ function lookedAt(folder: string): Looked[] {
 /** Those to look at now: the ones never looked at, and then the ones longest ago. */
 function dueNow(employers: readonly Looked[], found: ReadonlyMap<string, Found>, now: number) {
   const triedAt = ({ key }: Looked) => found.get(key)?.triedAt ?? 0;
-  const leftFor = ({ key, employer }: Looked) => {
+  const leftFor = ({ key }: Looked) => {
     const { triedAt: last = 0, logo, unanswered } = found.get(key) ?? {};
-    if (logo === undefined && employer.board === 'careers' && last < JOBS_FROM) return 0;
+    if (last < MORE_FROM && (logo?.rank ?? 0) < SQUARE) return 0;
     if (unanswered === true) return UNANSWERED_FOR;
     return logo === undefined ? NONE_FOR : LASTS;
   };
