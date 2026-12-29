@@ -66,8 +66,8 @@ jobs:
     outputs:
       has-token: ${{ steps.token.outputs.there }}
     env:
-      # Hundreds of thousands of jobs, as they were and as they are now, are several gigabytes: more
-      # than Node takes by itself, and less than this machine has.
+      # More than a million jobs, as they were and as they are now, are several gigabytes: more than
+      # Node takes by itself, and less than the 16 this machine has.
       NODE_OPTIONS: --max-old-space-size=12288
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -96,13 +96,15 @@ jobs:
         timeout-minutes: 30
       # Employers' own sites, and those on job systems, are asked for two hours each, beside the
       # boards, as they're other hosts. Where either fails, the jobs they had are still in the files
-      # for a few days.
+      # for a few days. Node lets what it's done with pile up until near its limit, so the three have
+      # one each that the machine has room for together. Past it one ends, and the others go on.
       - name: Read the boards, and employers' own sites
         run: |
-          pnpm jobs:careers jobs & careers=$!
-          pnpm jobs:systems jobs & systems=$!
+          within() { NODE_OPTIONS="--max-old-space-size=$1" pnpm "$2" jobs; }
+          within 4096 jobs:careers & careers=$!
+          within 2048 jobs:systems & systems=$!
           boards=0
-          pnpm jobs:collect jobs || boards=$?
+          within 6144 jobs:collect || boards=$?
           wait $careers || echo "::warning::The careers sites weren't all read."
           wait $systems || echo "::warning::The sites on job systems weren't all read."
           exit $boards
