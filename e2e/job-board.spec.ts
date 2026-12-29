@@ -75,6 +75,52 @@ test('a company whose job board is empty is said to be, with nothing asked that 
   expect(asked).toEqual(['index.json', 'none-0123456789ab.json.gz']);
 });
 
+test('a company fillfree doesn’t know is looked for when asked, and its jobs are listed', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  await hostBoard(context, { SE: madeUp(30, 'Ystad, Sweden', { countries: ['SE'] }) });
+  const boards: string[] = [];
+  const BOARDS =
+    /^https:\/\/[^/]*(greenhouse|lever|ashbyhq|workable|recruitee|teamtailor|personio)\./;
+  await context.route(BOARDS, async (route) => {
+    const address = route.request().url();
+    boards.push(address);
+    if (!address.includes('ashbyhq') || !address.includes('/kelpline?')) {
+      await route.fulfill({ status: 404 });
+      return;
+    }
+    const jobs = ['Purser', 'Lamplighter'].map((title, at) => ({
+      ...{ id: String(at), title, location: 'Ystad, Sweden', isListed: true },
+      descriptionHtml: `<p>${title}, at sea.</p>`,
+    }));
+    await route.fulfill({ json: { jobs } });
+  });
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await putSetting(page, 'boardPlaces', ['SE']);
+  await putSetting(page, 'feedEmployers', []);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
+  await expect(page.getByText('30 jobs', { exact: true })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Role or company' }).fill('kelpline');
+  await expect(
+    page.getByText('If Kelpline is a company, fillfree can look for its jobs.'),
+  ).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+  expect(boards).toEqual([]);
+
+  await page.getByRole('button', { name: 'Look for them' }).click();
+  const rows = page.getByRole('list', { name: 'Jobs' }).getByRole('listitem');
+  await expect(rows).toHaveCount(2);
+  await expect(page.getByText('Kelpline added. Its 2 open jobs are in your list.')).toBeVisible();
+  await expect(page.getByText('2 of 32 jobs')).toBeVisible();
+  expect(boards).toHaveLength(9);
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(rows).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Look for them' })).toBeVisible();
+});
+
 test('a country named in “Where” has its jobs, whether or not it’s one they look in', async ({
   context,
   page,

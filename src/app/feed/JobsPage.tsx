@@ -50,6 +50,10 @@ import type { ReadAs, ReadJobs } from './read-jobs';
 import { useBoardChoice } from './use-board-choice';
 import { useBoardNews } from './use-board-news';
 import { useEmptyBoard } from './use-empty-board';
+import { useLookFor } from './use-look-for';
+import type { LookFor } from './look-for';
+import { companyTyped, lookWords } from './look-for-words';
+import { LookForThem } from './LookForThem';
 import { JobFilters } from './JobFilters';
 import { elsewhereWords, jobsCount } from './jobs-count';
 import { MoreElsewhere } from './MoreElsewhere';
@@ -151,6 +155,8 @@ export interface FeedServices {
   fresh: NewJobs;
   /** Looks for a job's own page on the employers' boards, keeps it, and gives the job as kept. */
   lookUp: (job: Job) => Promise<Job>;
+  /** Looks for a company on the job boards, by its name, and keeps the jobs it has there. */
+  lookFor?: LookFor | undefined;
   /** Where each job's application stands in the agent's queue, by the job's ID, kept read. */
   queued: Live<ReadonlyMap<string, QueueItem['state']>>;
   /** Puts a job's application in the queue, and takes it out again. */
@@ -276,6 +282,7 @@ export function JobsPage({
   seenAt,
   fresh,
   lookUp,
+  lookFor,
   queued,
   queueing,
   searches,
@@ -498,11 +505,13 @@ export function JobsPage({
   const over = useRef<HTMLDivElement>(null);
   const turningTo = useRef<number>(undefined);
   useLayoutEffect(() => {
-    if (onPage === undefined || turningTo.current !== page) return;
+    const first = onPage?.[0]?.job.id;
+    // Jobs just kept are listed once their fits are worked out.
+    if (first === undefined || turningTo.current !== page) return;
     turningTo.current = undefined;
     // Never down to it, from the end of a page short enough to show it already.
     if ((over.current?.getBoundingClientRect().top ?? 0) < 0) over.current?.scrollIntoView();
-    setReturning(onPage[0]?.job.id);
+    setReturning(first);
   }, [page, onPage]);
 
   // Every job, and that they've been seen as they were read, not after: one kept in between is still
@@ -583,21 +592,31 @@ export function JobsPage({
     [readEvery, fit, hadSome],
   );
   const onBoard = useBoardNews(jobBoard, asks, showNew);
-  const waiting = kept + onBoard;
   const choice = useBoardChoice(jobBoard, asks?.read, search, all.everywhere);
   // Nothing's said of what a search finds before the jobs it's for are here.
   const awaited = found === 0 && choice.lacks === 'coming';
   // How many more there are in other countries, said once there's no more in theirs.
   const elsewhere = listed?.elsewhere ?? 0;
   // A company called what was typed: whose jobs others are listed with, or whose board is empty.
-  const company = listed?.company;
-  const emptyBoard = useEmptyBoard(
-    jobBoard,
-    listed?.isRare === true ? listed.search.role : undefined,
-  );
+  const { alone, company } = listed ?? {};
+  const role = alone === undefined ? undefined : listed?.search.role;
+  const known = useEmptyBoard(jobBoard, role);
+  // Offered once there's nothing more to come that could have it, and never where the words find some
+  // that the rest of the search leaves out.
+  const isLast = elsewhere === 0 && !choice.lacks && (found > 0 || alone === 0);
+  const mayBeNew = isLast && known !== undefined && known.company === undefined;
+  const typed = mayBeNew && role !== undefined ? companyTyped(role, found) : undefined;
+  const { looking, empty, look } = useLookFor(lookFor, role, typed, async (toTheFirst) => {
+    await showNew();
+    // Set once they're read, so it isn't the ones before that it goes to.
+    if (toTheFirst) turningTo.current = 1;
+  });
+  const emptyBoard = known?.company ?? empty;
+  // The jobs being kept as it's looked for show with what came of it.
+  const waiting = looking?.is === 'looking' ? 0 : kept + onBoard;
   const none = {
     ...{ places: asks?.read.places ?? [], isSearch: isOfSearch, elsewhere },
-    ...{ isSaved: inUse !== undefined, company, emptyBoard },
+    ...{ isSaved: inUse !== undefined, company, emptyBoard, looking },
   };
   const isNone = found === 0 && elsewhere === 0;
   const theirs = found > 0 && company?.isMixed === true ? company : undefined;
@@ -609,13 +628,15 @@ export function JobsPage({
   const pageLine = pages > 1 ? `Page ${figure(page)} of ${figure(pages)}` : undefined;
   const hasMore = isOfSearch && page === pages && elsewhere > 0;
   const moreLine = hasMore ? elsewhereWords(elsewhere, ' more') : undefined;
+  const mayLook = found > 0 ? looking : undefined;
+  const lookLine = mayLook && mayLook.is !== 'offered' ? lookWords(mayLook) : undefined;
   const said = useSaidOnceSettled(
     awaited
       ? ''
       : found === 0
         ? [aside, noneFound(none).said].filter(Boolean).join('. ')
-        : [countLine, pageLine, aside, moreLine].filter(Boolean).join('. '),
-    `${String(searchQuery(search))} ${String(asked)}`,
+        : [countLine, pageLine, aside, moreLine, lookLine].filter(Boolean).join('. '),
+    `${String(searchQuery(search))} ${String(asked)} ${looking?.is ?? ''}`,
   );
   useFirstShown(now !== undefined && all.count === 0 ? waiting : 0, showNew);
 
@@ -793,7 +814,15 @@ export function JobsPage({
         <GlideScope
           className={styles['feed']}
           ready={onPage !== undefined}
-          of={[...listedAs, beside, searching, inQueue, choice.line === undefined, aside]}
+          of={[
+            ...listedAs,
+            beside,
+            searching,
+            inQueue,
+            choice.line === undefined,
+            aside,
+            looking?.is,
+          ]}
         >
           {choice.line}
           {/* The filters, then a line of the list's own: how many it has, what to do with a search,
@@ -872,7 +901,13 @@ export function JobsPage({
               <div />
             ) : found === 0 ? (
               <div data-glide>
-                <NoneFound of={none} search={search} onSearch={showInstead} onClear={clear} />
+                <NoneFound
+                  of={none}
+                  search={search}
+                  onSearch={showInstead}
+                  onClear={clear}
+                  onLook={look}
+                />
               </div>
             ) : onPage === undefined ? (
               <Rows
@@ -908,6 +943,7 @@ export function JobsPage({
                   }}
                 />
                 {hasMore && <MoreElsewhere count={elsewhere} onShow={showElsewhere} />}
+                {mayLook && <LookForThem looking={mayLook} onLook={look} />}
               </div>
             )}
             {beside && detail(open)}

@@ -35,7 +35,8 @@ LinkedIn, fillfree fills Easy Apply only when you ask it to.
 
 **Job boards.** To find jobs, fillfree reads public job listings from the boards listed in
 Settings, "Sites fillfree may use". Those requests ask only for listings. To find a job's own
-page, fillfree asks a board for the company by name.
+page, fillfree asks a board for the company by name. Where a search may name a company fillfree
+doesn't know, it asks seven boards for one by that name, but only when you press "Look for them".
 
 **The job board.** As you finish setting up or restore a backup, or else the first time you open the
 Jobs page, fillfree downloads every country's open jobs from jobs.fillfree.app, and works out which

@@ -1,7 +1,10 @@
+import { Failure } from '../../errors/Failure';
 import { inEveryCountry, type JobSearch } from '../../jobs/search';
 import { figure } from '../../lib/written-in';
 import { NothingFound } from '../../ui/components/States';
+import { lookFailure, onwards } from './LookForThem';
 import { noneFound, type NoneOf } from './none-words';
+import styles from './feed.module.css';
 
 /*
  * The list's place with no job in it (DESIGN 7, "Every job there is" and "A company by its name"):
@@ -13,15 +16,18 @@ export function NoneFound({
   search,
   onSearch,
   onClear,
+  onLook,
 }: {
   of: NoneOf;
   search: JobSearch;
   /** Looks for something else in its place. */
   onSearch: (search: JobSearch) => void;
   onClear: () => void;
+  /** Looks for the company they may have named. */
+  onLook: () => void;
 }) {
   const { title, says } = noneFound(of);
-  const { elsewhere, company, isSearch } = of;
+  const { elsewhere, company, isSearch, looking } = of;
   const clear = { label: 'Clear search', onPress: onClear };
   const show = (label: string, search: JobSearch) => ({
     label,
@@ -40,18 +46,33 @@ export function NoneFound({
       </NothingFound>
     );
   }
-  if (company === undefined) {
+  if (company !== undefined) {
+    const { name, count } = company;
+    const all = count === 1 ? 'Show it' : `Show all ${figure(count)}`;
+    return (
+      <NothingFound title={title} action={show(all, { role: `at ${name}` })} after={clear}>
+        {says}
+      </NothingFound>
+    );
+  }
+  if (looking === undefined) {
     return (
       <NothingFound title={title} action={clear}>
         {says}
       </NothingFound>
     );
   }
-  const { name, count } = company;
-  const all = count === 1 ? 'Show it' : `Show all ${figure(count)}`;
+  const error = lookFailure(looking);
   return (
-    <NothingFound title={title} action={show(all, { role: `at ${name}` })} after={clear}>
-      {says}
-    </NothingFound>
+    <>
+      <NothingFound title={title} action={onwards(looking, onLook)} after={clear}>
+        {says}
+      </NothingFound>
+      {error && (
+        <div className={styles['unlooked']}>
+          <Failure error={error} step="jobs" className={styles['problem']} />
+        </div>
+      )}
+    </>
   );
 }

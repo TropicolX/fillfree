@@ -28,6 +28,10 @@ const NOT_ERRORS = new Map([
     'asks them to tell more of the story (Stories)',
   ],
   [
+    'fillfree couldn’t find … on the job boards it reads.',
+    'the Jobs page: no job board has a company of the name they looked for, and what to do instead',
+  ],
+  [
     'Something not working? Tell the person who makes fillfree.',
     'Settings’ way to report a problem',
   ],

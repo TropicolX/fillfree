@@ -656,6 +656,18 @@ export const ERRORS = {
       '“Allow this site” was pressed in the side panel beside a form on a site fillfree may not use yet, and the browser’s ask failed with an error, not an answer. Nothing was read.',
     words: 'fillfree couldn’t ask your browser about this site. Try again.',
   },
+  companyUnasked: {
+    code: 'E317',
+    cause:
+      '“Look for them” was pressed on the Jobs page, for a company’s jobs, and none of the job boards could be asked: there’s no connection, or each took too long.',
+    words: 'The job boards couldn’t be reached. Check your connection, then try again.',
+  },
+  companyUnkept: {
+    code: 'E318',
+    cause:
+      '“Look for them” was pressed on the Jobs page, and the company’s job board was found, but it couldn’t be put among the ones fillfree reads: the database refused it, or there are 500 already.',
+    words: 'fillfree found its job board but couldn’t add it. Try again.',
+  },
   backupRead: {
     code: 'E401',
     cause: 'A backup chosen to restore couldn’t be read, or restoring it failed.',

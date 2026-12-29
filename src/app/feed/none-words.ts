@@ -1,6 +1,7 @@
 import type { CompanyNamed, PageOf } from '../../job-board/job-list';
 import { placesWords } from './board-places';
 import { elsewhereWords, hasOpen } from './jobs-count';
+import { ADD_BY_ADDRESS, lookWords, type LookingFor } from './look-for-words';
 
 /** What was found in place of none. */
 export interface NoneOf extends Pick<PageOf, 'elsewhere'> {
@@ -12,6 +13,8 @@ export interface NoneOf extends Pick<PageOf, 'elsewhere'> {
   /** The company they named, with the jobs it has, or its name where its job board is empty. */
   company?: PageOf['company'] | undefined;
   emptyBoard?: string | undefined;
+  /** The one they may have named that fillfree doesn't know. */
+  looking?: LookingFor | undefined;
 }
 
 /** What's said of a company whose job board has nothing now. */
@@ -31,10 +34,18 @@ export const ofCompany = (company: CompanyNamed): string =>
 
 /**
  * That nothing matches, and what to try, or that the company they named has jobs that don't match
- * the rest, or has none at all; or that nothing does in their countries, and how many do in others.
- * `said` is what's read out of it.
+ * the rest, or has none at all, or can be looked for; or that nothing does in their countries, and how
+ * many do in others. `said` is what's read out of it.
  */
-export function noneFound({ places, isSearch, isSaved, elsewhere, company, emptyBoard }: NoneOf): {
+export function noneFound({
+  places,
+  isSearch,
+  isSaved,
+  elsewhere,
+  company,
+  emptyBoard,
+  looking,
+}: NoneOf): {
   title: string;
   says: string;
   said: string;
@@ -49,6 +60,11 @@ export function noneFound({ places, isSearch, isSaved, elsewhere, company, empty
       `${isEmptyNow(emptyBoard)}.`,
       `fillfree keeps looking${shows} when it has something.`,
     );
+  }
+  if (elsewhere === 0 && looking !== undefined) {
+    return looking.is === 'not-found'
+      ? whole(lookWords(looking), ADD_BY_ADDRESS)
+      : whole(NOTHING_FOUND, lookWords(looking));
   }
   if (elsewhere === 0) {
     const says = 'Try fewer words, or fewer filters.';
