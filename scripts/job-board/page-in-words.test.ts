@@ -66,6 +66,24 @@ describe('the job on a page that has it only in words', () => {
     expect(read(page, { at: 'our-boats', said: ['Lamp Trimmer', 'Apply now'] })).toBeUndefined();
   });
 
+  it('is headed by one word of a link only where that’s all of a title', () => {
+    const from = { at: '104233', said: ['Pilot', 'Ystad'] };
+    expect(titled('Pilot', from)).toBe('Pilot');
+    expect(titled('Pilot (m/f)', from)).toBe('Pilot (m/f)');
+    expect(titled('Night Pilot', from)).toBeUndefined();
+    expect(titled('Pilot', { at: '104233', said: ['Pilot boats for sale'] })).toBeUndefined();
+    // What says more goes before it.
+    const page = `<h2>Pilot</h2><h2>Ystad</h2>${PILOT}`;
+    expect(read(page, { at: '104233', said: ['Pilot', 'Night Pilot'] })?.title).toBe('Night Pilot');
+  });
+
+  it('is headed by the next that’s said where one isn’t like a title', () => {
+    const page = `<h2>Ropes and Sails</h2>${PILOT}`;
+    const said = ['Ropes and Sails', 'Night Pilot'];
+    expect(read(page, { at: 'ropes-and-sails', said })?.title).toBe('Night Pilot');
+    expect(read(page, { at: '104233', said })?.title).toBe('Night Pilot');
+  });
+
   it('has a title that’s like those that are known', () => {
     expect(titled('Lamp Trimmer', { at: 'lamp-trimmer' })).toBeUndefined();
     expect(titled('Harbour Pilot', { at: 'harbour-pilot' })).toBe('Harbour Pilot');
@@ -221,25 +239,34 @@ describe('the job on a page that has it only in words', () => {
     expect(read(PILOT, { said: ['Remote'] })).not.toHaveProperty('countries');
   });
 
-  it.each(['Closed', 'Closed Now', 'Vervuld', 'Geschlossen!', 'Closed · 12 May'])(
-    'isn’t one that’s marked as taken beside its title: “%s”',
-    (word) => {
-      expect(read(PILOT.replace('</h1>', `</h1><p>${word}</p>`))).toBeUndefined();
-      expect(read(PILOT, { said: ['Night Pilot', word] })).toBeUndefined();
-      for (const said of [
-        `Night Pilot (${word})`,
-        `Night Pilot - ${word}`,
-        `Night Pilot: ${word}`,
-        `${word} | Night Pilot`,
-      ]) {
-        expect(titled(said)).toBeUndefined();
-      }
-      // It can be a shop's hours, or what's beside another job.
-      const hours = `${'<p>Rope</p>'.repeat(14)}<p>Sunday</p><p>${word}</p>`;
-      expect(read(PILOT + hours)).toBeDefined();
-      expect(read(PILOT.replace('</h1>', `</h1><aside>${word}</aside>`))).toBeDefined();
-    },
-  );
+  it.each([
+    'Closed',
+    'Closed Now',
+    'Vervuld',
+    'Geschlossen!',
+    'Closed · 12 May',
+    'Status: Closed',
+    'Job status:filled',
+  ])('isn’t one that’s marked as taken beside its title: “%s”', (word) => {
+    expect(read(PILOT.replace('</h1>', `</h1><p>${word}</p>`))).toBeUndefined();
+    expect(read(PILOT, { said: ['Night Pilot', word] })).toBeUndefined();
+    for (const said of [
+      `Night Pilot (${word})`,
+      `Night Pilot - ${word}`,
+      `Night Pilot: ${word}`,
+      `${word} | Night Pilot`,
+    ]) {
+      expect(titled(said)).toBeUndefined();
+    }
+    // It can be a shop's hours, or what's beside another job.
+    const hours = `${'<p>Rope</p>'.repeat(14)}<p>Sunday</p><p>${word}</p>`;
+    expect(read(PILOT + hours)).toBeDefined();
+    expect(read(PILOT.replace('</h1>', `</h1><aside>${word}</aside>`))).toBeDefined();
+  });
+
+  it('is one whose status says it’s open', () => {
+    expect(read(PILOT.replace('</h1>', '</h1><p>Status: Open</p>'))?.title).toBe('Night Pilot');
+  });
 
   it.each([
     'This role is now closed.',

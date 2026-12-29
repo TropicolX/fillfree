@@ -71,9 +71,9 @@ const IS_SAID =
 /** What stands on a page for the words that nobody has put there yet, as a site's makers give it. */
 const IS_UNWRITTEN = /lorem ipsum|this is placeholder text/i;
 
-/** What says that a job is taken, alone on a line beside its title: "Closed". */
+/** What says that a job is taken, alone on a line beside its title: "Closed", "Status: Closed". */
 const CLOSED = 'closed|expired|filled|besetzt|geschlossen|gesloten|vergeben|vervuld|pourvue?';
-const IS_CLOSED = new RegExp(`^(?:${CLOSED})(?: now)?[.!]?$`, 'i');
+const IS_CLOSED = new RegExp(`^(?:(?:\\p{L}+ )?status: ?)?(?:${CLOSED})(?: now)?[.!]?$`, 'iu');
 /** And what does as a sentence, wherever it is: "This role is now closed." */
 const JOB = [
   "(?:(?:(?:we(?: a|['’])re )?sorry|unfortunately),? (?:but )?)?(?:(?:the|this|die|diese|de|deze|ce|cette) |l['’])?",
@@ -97,13 +97,18 @@ function titleOn(
   said: readonly string[],
   titles: Titles,
 ): Heading | undefined {
-  // One word of a link is more often a team's, or a town's, than a title.
-  const each = [saidIn(at), ...said.map(wordsOf).filter(({ length }) => length > 1)];
+  const known = headings.filter(({ says }) => isLikeTitle(titles, says));
+  const links = said.map(wordsOf);
   // One that neither says can be anything on the page, such as what it asks about its cookies.
-  const [title] = each.flatMap((words) => headings.find(({ says }) => saysSo(says, words)) ?? []);
-  if (title === undefined || !isLikeTitle(titles, title.says) || IS_SAID.test(title.says)) {
-    return undefined;
-  }
+  const found = [saidIn(at), ...links.filter(({ length }) => length > 1)].map((words) =>
+    known.find(({ says }) => saysSo(says, words)),
+  );
+  // One word of a link is more often a team's, or a town's, so it has to be all of a title.
+  const whole = links.flatMap(([word = '', ...more]) =>
+    more.length > 0 ? [] : known.find(({ says }) => mainOf(says) === word),
+  );
+  const title = [...found, ...whole].find((one) => one !== undefined);
+  if (title === undefined || IS_SAID.test(title.says)) return undefined;
   // "Careers Adviser" is a job, as it ends with who does it, and so is one with a title of its own
   // before that: "Fleet Planner | Careers at Kelpline". A word alone is a kind of work: "Sales Jobs".
   const main = mainOf(title.says);
