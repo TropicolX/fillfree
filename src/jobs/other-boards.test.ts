@@ -157,6 +157,7 @@ describe('the search on other boards', () => {
     for (const [where, place] of [
       ['Everywhere in Germany', 'Germany'],
       ['Kiel, all countries', 'Kiel'],
+      ['Cologne, all countries', 'Cologne'],
       ['Remote, everywhere in Germany', 'Germany, remote'],
       // Either will do, and one of them is everywhere.
       ['Germany or everywhere', ''],

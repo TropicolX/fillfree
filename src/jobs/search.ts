@@ -9,6 +9,7 @@ import { companyAsked } from './company-asked';
 import {
   ALL_COUNTRIES,
   countriesNamed,
+  hasName,
   isIn,
   isInPart,
   isOpenTo,
@@ -16,6 +17,7 @@ import {
   placesAsked,
   type PlaceAsked,
 } from './place-asked';
+import { sameWords } from './town-names';
 
 /*
  * The Jobs page's search (SPEC 4.3): what each field and filter finds, and the page's address
@@ -251,9 +253,19 @@ export async function readAhead(jobs: readonly ListedJob[], signal?: AbortSignal
   }
 }
 
+/** Whether a place has a word asked for, or that word as it's shortened or written out. */
+const isSaid = (place: readonly string[], word: string) =>
+  place.some((one) => one.startsWith(word)) || sameWords(word).some((one) => place.includes(one));
+
 /** Whether a job is in one of the places "Where" names. */
-function isThere(job: ListedJob, known: Read, { countries, parts, words, remote }: PlaceAsked) {
-  if ((remote && !known.remote) || !starts(words, known.place)) return false;
+function isThere(
+  job: ListedJob,
+  known: Read,
+  { countries, parts, towns = [], words, remote }: PlaceAsked,
+) {
+  if (remote && !known.remote) return false;
+  if (!words.every((word) => isSaid(known.place, word))) return false;
+  if (!towns.every((names) => names.some((name) => hasName(known.place, name)))) return false;
   return (
     countries.length + parts.length === 0 ||
     countries.some((country) => isIn(job, known.place, country)) ||

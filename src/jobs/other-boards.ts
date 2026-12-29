@@ -56,8 +56,8 @@ const DAY = 24 * 60 * 60;
 const tidy = (words: string) => words.replace(/["“”]/g, ' ').replace(/\s+/g, ' ').trim();
 
 /** Whether a place is every country, with nothing beside it: "All countries". */
-const isAll = ({ every, countries, parts, words }: PlaceAsked) =>
-  every === true && countries.length + parts.length + words.length === 0;
+const isAll = ({ every, countries, parts, towns = [], words }: PlaceAsked) =>
+  every === true && countries.length + parts.length + towns.length + words.length === 0;
 
 /** "All countries" beside a place, which says nothing more of it: "Everywhere in Germany". */
 const EVERY = /\b(?:(?:all|any|every) countr(?:y|ies)|everywhere)(?: in)?\b/gi;

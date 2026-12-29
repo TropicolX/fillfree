@@ -4,12 +4,13 @@ import type { Where } from '../job-board/job';
 import type { ListedJob } from '../job-board/listed';
 import { partNamed, takesIn } from '../job-board/places';
 import { groupNamed, groupsIn, regionsIn } from '../job-board/regions';
+import { LONGEST_TOWN, townAlone, townNamed, type TownNames } from './town-names';
 
 /*
  * What "Where" asks for on the Jobs page (SPEC 4.3). Employers write a place their own way ("Berlin",
  * "London, UK", "Remote, USA"), so a country asked for by name is looked for among a job's countries,
  * a part of the world as each of its countries, and only a town, or a part of a name still being
- * typed, in its place's words.
+ * typed, in its place's words. A town with other names is looked for by each of them.
  */
 
 /** A country "Where" names. */
@@ -34,6 +35,8 @@ export interface PlaceAsked {
   /** The countries it names, any one of which will do, or any of `parts`. */
   countries: readonly CountryAsked[];
   parts: readonly PartAsked[];
+  /** The towns it names that have other names, each by all of them: a place has to have one. */
+  towns?: readonly TownNames[];
   /** The words left, all of which a place has to have. */
   words: readonly string[];
   /** Whether it's to be remote: one of the words, but said of the job and not in every place. */
@@ -71,12 +74,13 @@ const STATE =
 
 /** A place as it's typed, and whether it's on one side of an "or". */
 interface TypedPlace extends Pick<PlaceAsked, 'countries' | 'parts' | 'words' | 'every'> {
+  towns: readonly TownNames[];
   isEither: boolean;
 }
 
 /**
  * What's typed in "Where", parted at each "or" and "and". A longer name wins over one inside it, as
- * in "South Sudan".
+ * in "South Sudan" and "Mexico City".
  */
 function typedPlaces(where: string): TypedPlace[] {
   // With a full stop, it's a word of the place and joins nothing.
@@ -87,15 +91,22 @@ function typedPlaces(where: string): TypedPlace[] {
   const places: TypedPlace[] = [];
   let countries: CountryAsked[] = [];
   let parts: PartAsked[] = [];
+  let towns: TownNames[] = [];
   let left: string[] = [];
   let every = false;
   let isEither = false;
   const end = (isOr: boolean) => {
     const last = places.at(-1);
-    const words = wordsOf(left.join(' '));
-    if (every || countries.length + parts.length + words.length > 0) {
-      places.push({ countries, parts, words, every, isEither: isEither || isOr });
-      [countries, parts, left, every, isEither] = [[], [], [], false, isOr];
+    const said = wordsOf(left.join(' '));
+    const alone =
+      parts.length + towns.length > 0
+        ? undefined
+        : townAlone(said.filter((word) => word !== 'remote').join(' '));
+    if (alone !== undefined) towns.push(alone);
+    const words = alone === undefined ? said : said.filter((word) => word === 'remote');
+    if (every || countries.length + parts.length + towns.length + words.length > 0) {
+      places.push({ countries, parts, towns, words, every, isEither: isEither || isOr });
+      [countries, parts, towns, left, every, isEither] = [[], [], [], [], false, isOr];
     } else if (isOr && last !== undefined) {
       // "Kiel and/or Bend".
       last.isEither = isEither = true;
@@ -109,7 +120,15 @@ function typedPlaces(where: string): TypedPlace[] {
       at++;
       continue;
     }
-    const named = AFTER_NEW.test(left.join(' ')) ? undefined : namedAt(typed, at);
+    const isNew = AFTER_NEW.test(left.join(' '));
+    // Before a country's, whose name is only ever inside a town's: "Mexico City".
+    const town = isNew ? undefined : townAt(typed, at);
+    if (town !== undefined) {
+      towns.push(town.names);
+      at += town.long;
+      continue;
+    }
+    const named = isNew ? undefined : namedAt(typed, at);
     countries.push(...(named?.countries ?? []));
     parts.push(...(named?.parts ?? []));
     every ||= named?.every === true;
@@ -123,9 +142,9 @@ function typedPlaces(where: string): TypedPlace[] {
 }
 
 /** Whether nothing's said of a place but that it's remote. */
-const isAnyRemote = ({ countries, parts, words, every }: TypedPlace) =>
+const isAnyRemote = ({ countries, parts, towns, words, every }: TypedPlace) =>
   every !== true &&
-  countries.length + parts.length === 0 &&
+  countries.length + parts.length + towns.length === 0 &&
   words.every((word) => word === 'remote');
 
 /** Reads what's typed in "Where" as the places it names, any one of which will do. */
@@ -135,9 +154,10 @@ export function placesAsked(where: string): PlaceAsked[] {
   const isOne = typed.some((place) => isAnyRemote(place) && place.isEither);
   const isOfAll = !isOne && typed.some(({ words }) => words.includes('remote'));
   const named = isOfAll ? typed.filter((place) => !isAnyRemote(place)) : typed;
-  return (named.length > 0 ? named : typed).map(({ countries, parts, words, every }) => ({
+  return (named.length > 0 ? named : typed).map(({ countries, parts, towns, words, every }) => ({
     countries,
     parts,
+    ...(towns.length > 0 && { towns }),
     words: words.filter((word) => word !== 'remote'),
     remote: isOfAll || words.includes('remote'),
     ...(every === true && { every }),
@@ -169,11 +189,20 @@ function namedAt(typed: readonly string[], at: number) {
   return undefined;
 }
 
+/** The town with other names that's named from one word on, and in how many words. */
+function townAt(typed: readonly string[], at: number) {
+  for (let long = LONGEST_TOWN; long > 0; long--) {
+    const names = townNamed(typed.slice(at, at + long).join(' '));
+    if (names !== undefined) return { names, long };
+  }
+  return undefined;
+}
+
 /** Whether some places name anywhere, or only say that it's to be remote. */
 export const isSomewhere = (places: readonly PlaceAsked[]): boolean =>
   places.some(
-    ({ countries, parts, words, every }) =>
-      every === true || countries.length + parts.length + words.length > 0,
+    ({ countries, parts, towns = [], words, every }) =>
+      every === true || countries.length + parts.length + towns.length + words.length > 0,
   );
 
 /** The countries of all that's named, by their codes. */
@@ -241,7 +270,7 @@ function isAnywhere(job: ListedJob): boolean {
 }
 
 /** Whether a place has a name in it, its words one after another. */
-const hasName = (placeWords: readonly string[], name: readonly string[]): boolean =>
+export const hasName = (placeWords: readonly string[], name: readonly string[]): boolean =>
   name.every((word) => placeWords.includes(word)) &&
   ` ${placeWords.join(' ')} `.includes(` ${name.join(' ')} `);
 
