@@ -95,7 +95,7 @@ The Jobs workflow does all of this every four hours, and puts main's files up wh
 
 A third Worker, set up in `logos/wrangler.jsonc`, serves the logos of the companies with jobs on the board at `logos.fillfree.app`. It has no code either. It's apart from the jobs' files because a deploy puts up a whole folder, and each has a run of its own.
 
-`pnpm jobs:logos <folder>` looks for the logos, from the `files/` that the job board's run left in that folder, and keeps them in `logos/found/`. `pnpm jobs:logo-packs <folder>` writes them as `logos/files/`, which is put up as the others are, from this folder:
+`pnpm jobs:logos <folder>` looks for the logos, from the `files/` that the job board's run left in that folder, and keeps them in `logos/found/`, with the icons it has learnt are only a site builder's in `logos/stock.json`. `pnpm jobs:logo-packs <folder>` writes them as `logos/files/`, which is put up as the others are, from this folder:
 
 ```sh
 pnpm exec wrangler deploy --config logos/wrangler.jsonc --assets <folder>/logos/files

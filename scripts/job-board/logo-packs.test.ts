@@ -15,9 +15,11 @@ import {
 import { companyAsked } from '../../src/jobs/company-asked';
 import { keyOf } from './collect';
 import { writeFiles } from './files';
+import { hiringIn } from './hiring';
 import { writeEntries } from './kept-files';
 import { writeHeld } from './known';
 import { writeLogoPacks } from './logo-packs';
+import { StockPictures } from './logo-stock';
 
 const NOW = Date.parse('2027-03-01T09:00:00Z');
 
@@ -205,6 +207,19 @@ describe('the packs of a folder’s logos', () => {
         packs(NOW, { fewer: true });
         expect([has(0), has(1), has(2)], from).toEqual([undefined, undefined, undefined]);
       }
+    });
+
+    it('that was one, though all but two of them have a logo of their own now', () => {
+      found(...three(maker));
+      const stock = new StockPictures(folder);
+      const logo = { image: 'A', rank: 5, from: maker };
+      const learned = stock.learnFrom(hiringIn(folder), () => logo);
+      expect([...learned]).toEqual(['A']);
+      expect(stock.learnFrom(hiringIn(folder), () => logo).size).toBe(0);
+      stock.save();
+      found(['teamtailor', 'made-up-0', 'Harbour Ferries', 1, 'B'], ...three(maker).slice(1));
+      packs(NOW);
+      expect([has(0), has(1), has(2)]).toEqual(['B', undefined, undefined]);
     });
 
     it('as much where one of them has it on three boards', () => {
