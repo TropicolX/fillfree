@@ -14,8 +14,9 @@ import { boardAsker, wasAsked, type Answer, type Ask } from './ask';
 import { keepsOut } from './careers';
 import { keyOf } from './collect';
 import { hiringIn } from './hiring';
+import { jobOnPage } from './job-page';
 import { readEntries, writeEntries } from './kept-files';
-import { readLeads, type Lead } from './leads';
+import { readLeads, webAddress, type Lead } from './leads';
 import { BEST, drawLogo, SQUARE } from './logo-image';
 import { domainFor, iconsOn, pageOf, placesOn } from './logo-places';
 import { isNamedFor } from './logo-whose';
@@ -43,6 +44,8 @@ const NONE_FOR = 30 * DAY;
 const UNANSWERED_FOR = 3 * DAY;
 /** How long what's found is kept of an employer that has no jobs any more. */
 const KEPT_FOR = 180 * DAY;
+/** When a careers site's job was first looked at too: one with no logo from before then may have one. */
+const JOBS_FROM = Date.parse('2026-12-29T12:00:00Z');
 
 /** A logo that was found. */
 export interface Logo {
@@ -72,15 +75,17 @@ interface Looked {
   /** Who it's for, the one with the most jobs first. */
   employer: BoardEmployer;
   jobs: number;
+  /** One of them, by its name on the employer's board. */
+  job: string;
 }
 
 /** Who has jobs, each once, by the most jobs. */
 function lookedAt(folder: string): Looked[] {
   const all = new Map<string, Looked>();
-  for (const { employer, jobs } of hiringIn(folder)) {
+  for (const { employer, jobs, job } of hiringIn(folder)) {
     const key = keyOf(employer);
     const before = all.get(key);
-    if (before === undefined) all.set(key, { key, employer, jobs });
+    if (before === undefined) all.set(key, { key, employer, jobs, job });
     else before.jobs += jobs;
   }
   return [...all.values()].toSorted((a, b) => b.jobs - a.jobs);
@@ -89,8 +94,9 @@ function lookedAt(folder: string): Looked[] {
 /** Those to look at now: the ones never looked at, and then the ones longest ago. */
 function dueNow(employers: readonly Looked[], found: ReadonlyMap<string, Found>, now: number) {
   const triedAt = ({ key }: Looked) => found.get(key)?.triedAt ?? 0;
-  const leftFor = ({ key }: Looked) => {
-    const { logo, unanswered } = found.get(key) ?? {};
+  const leftFor = ({ key, employer }: Looked) => {
+    const { triedAt: last = 0, logo, unanswered } = found.get(key) ?? {};
+    if (logo === undefined && employer.board === 'careers' && last < JOBS_FROM) return 0;
     if (unanswered === true) return UNANSWERED_FOR;
     return logo === undefined ? NONE_FOR : LASTS;
   };
@@ -108,6 +114,15 @@ const LONGEST_GAP = 60 * 1000;
 /** How many times a website can lead to another, such as from its old name to its new. */
 const MOST_HOPS = 3;
 
+/** What a website lets a program do. */
+interface Rules {
+  /** The origin whose rules they are. */
+  there: string;
+  mayAsk: (address: string) => boolean;
+  /** How long it asks for between two requests. */
+  gap: number;
+}
+
 /** Looks for one employer's logo. */
 class Search {
   readonly #employer: BoardEmployer;
@@ -120,6 +135,10 @@ class Search {
   isCutShort = false;
   /** The websites it has been to: a feed and a board can both give the same one. */
   readonly #been = new Set<string>();
+  /** The images it has looked at: a site's pages can all name the same ones. */
+  readonly #seen = new Set<string>();
+  /** What each website it has asked lets a program do, by its origin. */
+  readonly #rules = new Map<string, Rules>();
 
   constructor(employer: BoardEmployer, ask: Ask) {
     this.#employer = employer;
@@ -147,7 +166,9 @@ class Search {
   /** Looks at images, until one can't be bettered, after a pause before each. */
   async images(addresses: readonly (string | undefined)[], { least = 1, gap = 0 } = {}) {
     for (const address of addresses) {
-      if (address === undefined || this.isDone) continue;
+      if (address === undefined || this.isDone || this.#seen.has(address)) continue;
+      if (!this.#mayAsk(address)) continue;
+      this.#seen.add(address);
       if (gap > 0) await sleep(gap);
       const came = this.#answered(await this.#ask(address, 'image', ONCE));
       const logo = came && (await drawLogo(came.data as Buffer));
@@ -164,10 +185,39 @@ class Search {
     return answer && { data: String(answer.data), from: answer.from ?? address };
   }
 
-  /** Whether an address can be the employer's website, and one whose terms let a program read it. */
-  #isTheirs = (address: string) =>
-    domainFor(address, this.#employer.company) !== undefined &&
-    !keepsOut(new URL(address).hostname);
+  /**
+   * What a website lets a program do, asked once: by the rules of the one it leads to, where it does.
+   * Nothing where it didn't answer.
+   */
+  async #rulesOf(origin: string): Promise<Rules | undefined> {
+    const had = this.#rules.get(origin);
+    if (had !== undefined) return had;
+    const robots = await this.#read(`${origin}/robots.txt`, 'file');
+    if (robots === undefined) return undefined;
+    const there = new URL(robots.from).origin;
+    const { mayAsk, gap = 0 } = rulesIn(robots.data, there);
+    const rules = { there, mayAsk, gap };
+    this.#rules.set(origin, rules).set(there, rules);
+    return rules;
+  }
+
+  /** Whether a picture may be asked for: by its site's rules where those were read, and its terms. */
+  #mayAsk(address: string): boolean {
+    const { origin, hostname } = new URL(address);
+    return !keepsOut(hostname) && (this.#rules.get(origin)?.mayAsk(address) ?? true);
+  }
+
+  /**
+   * Whether an address can be the employer's website, and one whose terms let a program read it. A
+   * job system's isn't, even one that has the employer's name in it.
+   */
+  #isTheirs(address: string): boolean {
+    const { hostname } = new URL(address);
+    const isSystems = systemAt(hostname) !== undefined;
+    return (
+      domainFor(address, this.#employer.company) !== undefined && !isSystems && !keepsOut(hostname)
+    );
+  }
 
   /** Looks at a website's own icons, where its robots.txt lets a program. */
   async site(address: string | undefined): Promise<void> {
@@ -176,25 +226,50 @@ class Search {
     for (let hops = 0; hops < MOST_HOPS && this.#isTheirs(origin); hops += 1) {
       if (this.#been.has(origin)) return;
       this.#been.add(origin);
-      const robots = await this.#read(`${origin}/robots.txt`, 'file');
-      if (robots === undefined) return;
-      const there = new URL(robots.from).origin;
+      const rules = await this.#rulesOf(origin);
+      if (rules === undefined) return;
+      const { there, mayAsk, gap } = rules;
       if (there !== origin && this.#been.has(there)) return;
       this.#been.add(there);
-      const { mayAsk, gap = 0 } = rulesIn(robots.data, there);
       if (!this.#isTheirs(there) || !mayAsk(`${there}/`) || gap > LONGEST_GAP) return;
       if (gap > 0) await sleep(gap);
       const front = await this.#read(`${there}/`, 'page');
       if (front === undefined) return;
       origin = new URL(front.from).origin;
       if (origin === there) {
-        const icons = iconsOn(front.data, front.from);
-        const allowed = icons.filter((icon) => new URL(icon).origin !== there || mayAsk(icon));
-        await this.images(allowed, { gap });
+        await this.images(iconsOn(front.data, front.from), { gap });
         return;
       }
       // It led somewhere with rules of its own, such as to "www.", so it's read from there.
     }
+  }
+
+  /**
+   * Looks at the page of a job on an employer's own site: the logo the job names, and the page's icons.
+   * A site can keep its front page from programs, or have none of its own, and still show its jobs.
+   */
+  async job(address: string): Promise<void> {
+    if (this.isDone) return;
+    const { origin } = new URL(address);
+    const rules = this.#isTheirs(origin) ? await this.#rulesOf(origin) : undefined;
+    if (rules === undefined) return;
+    const { there, mayAsk, gap } = rules;
+    const at = address.replace(origin, there);
+    if (!this.#isTheirs(there) || !mayAsk(at) || gap > LONGEST_GAP) return;
+    if (gap > 0) await sleep(gap);
+    const page = await this.#read(at, 'page');
+    if (page === undefined) return;
+    const job = jobOnPage(page.data);
+    // One that has closed can lead to whatever else is there now.
+    if (job === undefined) return;
+    // One that's posted elsewhere can lead there: to a job system, whose icons are its own.
+    const landed = new URL(page.from).origin;
+    const its = this.#isTheirs(landed) ? await this.#rulesOf(landed) : undefined;
+    const named = job.logo !== undefined && URL.canParse(job.logo, page.from);
+    const logo = named ? webAddress(new URL(job.logo ?? '', page.from).href) : undefined;
+    const isOpen = its !== undefined && its.gap <= LONGEST_GAP;
+    const icons = isOpen ? iconsOn(page.data, page.from) : [];
+    await this.images([logo, ...icons], { gap: Math.max(gap, isOpen ? its.gap : 0) });
   }
 
   /** Looks at an employer's page on its board, at its website by that, and at the logo it has there. */
@@ -224,11 +299,15 @@ function parentOf({ name, company }: BoardEmployer): string | undefined {
 /** The job system a careers site is on: each of its employers', or the one site it has for them all. */
 const systemAt = (name: string) => systemOf(name) ?? systemOf(`${name}/`);
 
-/** Looks for an employer's logo in all the places it can be, the likeliest to be good first. */
+/**
+ * Looks for an employer's logo in all the places it can be, the likeliest to be good first. `job` is
+ * one it has, by its name on the employer's board.
+ */
 export async function look(
   employer: BoardEmployer,
   lead: Lead | undefined,
   ask: Ask,
+  job?: string,
 ): Promise<Search> {
   const search = new Search(employer, ask);
   await search.images([lead?.logo]);
@@ -242,6 +321,7 @@ export async function look(
   const { board, name } = employer;
   const isOwn = board === 'careers' && systemAt(name) === undefined;
   if (isOwn && !isGood()) await search.site(`https://${name}/`);
+  if (isOwn && !isGood() && job !== undefined) await search.job(`https://${name}/${job}`);
   return search;
 }
 
@@ -263,12 +343,18 @@ export async function findLogos(folder: string, ask: Ask, now = Date.now()): Pro
   const leads = readLeads(folder);
   const due = dueNow(employers, found, now);
   let [looked, written] = [0, Date.now()];
+  const wentWrong: string[] = [];
 
   const save = () => {
     writeEntries(at(folder), found);
   };
-  const lookFor = async ({ key, employer }: Looked) => {
-    const { best, hasLooked, unanswered, isCutShort } = await look(employer, leads.get(key), ask);
+  const lookFor = async ({ key, employer, job }: Looked) => {
+    const { best, hasLooked, unanswered, isCutShort } = await look(
+      employer,
+      leads.get(key),
+      ask,
+      job,
+    );
     const before = found.get(key)?.logo;
     // Where not all of it answered, a worse one than there was may not be the best there is now.
     const isAll = !unanswered && !isCutShort;
@@ -286,11 +372,16 @@ export async function findLogos(folder: string, ask: Ask, now = Date.now()): Pro
     written = Date.now();
     save();
   };
+  /** What goes wrong with one is said, and the others are still looked for. */
+  const orSay = (key: string) => (error: unknown) => {
+    wentWrong.push(String(error));
+    found.set(key, { ...found.get(key), triedAt: now, unanswered: true });
+  };
   await Promise.all(
     [...Map.groupBy(due, ({ employer }) => laneOf(employer))].flatMap(([lane, waiting]) => {
       const work = async () => {
         for (let one = waiting.shift(); one !== undefined; one = waiting.shift())
-          await lookFor(one);
+          await lookFor(one).catch(orSay(one.key));
       };
       return Array.from({ length: lane === 'careers' ? SITES_AT_ONCE : AT_ONCE }, work);
     }),
@@ -310,6 +401,9 @@ export async function findLogos(folder: string, ask: Ask, now = Date.now()): Pro
       `${String(some.length)}, with ${String(share)}% of the jobs`
     );
   });
+  if (wentWrong.length > 0) {
+    lines.push(`  ${String(wentWrong.length)} went wrong, such as ${wentWrong[0] ?? ''}`);
+  }
   return [`${String(looked)} of the ${String(due.length)} due looked at`, ...lines].join('\n');
 }
 

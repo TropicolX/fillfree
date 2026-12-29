@@ -42,6 +42,25 @@ describe('a posting in a page’s data', () => {
     });
   });
 
+  it.each([
+    ['https://files.example/logo.png'],
+    [['https://files.example/logo.png', 'https://files.example/other.png']],
+    [{ '@type': 'ImageObject', url: 'https://files.example/logo.png' }],
+    [{ '@type': 'ImageObject', contentUrl: 'https://files.example/logo.png' }],
+    [{ '@id': '#logo' }],
+    // One that says its address itself, under a name of its own.
+    [{ '@type': 'ImageObject', '@id': '#other', url: 'https://files.example/logo.png' }],
+  ])('gives where its company’s logo is, however that’s said: %j', (logo) => {
+    const posting = { ...POSTING, hiringOrganization: { name: 'Harbour Ferries', logo } };
+    const picture = {
+      '@type': 'ImageObject',
+      '@id': '#logo',
+      url: 'https://files.example/logo.png',
+    };
+    const data = { '@context': 'https://schema.org', '@graph': [picture, posting] };
+    expect(postingIn([script(data)])?.logo).toBe('https://files.example/logo.png');
+  });
+
   it('finds it in a graph, by a type’s full address, its company named by its id', () => {
     const data = {
       '@context': 'https://schema.org',

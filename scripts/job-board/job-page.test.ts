@@ -37,6 +37,11 @@ describe('the job on a page of an employer’s own site', () => {
     });
   });
 
+  it('has the address of its company’s logo, where that’s said', () => {
+    const hiringOrganization = { name: 'Northwind Freight', logo: '/logo.png' };
+    expect(jobOnPage(pageOf({ ...POSTING, hiringOrganization }))?.logo).toBe('/logo.png');
+  });
+
   it.each([
     "<script type='application/ld+json'>",
     '<SCRIPT id="job" TYPE = "application/ld+json; charset=utf-8" defer>',

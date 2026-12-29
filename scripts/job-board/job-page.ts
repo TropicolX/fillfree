@@ -20,6 +20,8 @@ export interface JobPage {
   regions?: Region[];
   /** Whose it is, as the page says it; none as `''`. */
   company: string;
+  /** Where that company's logo is, as an address, where it says. */
+  logo?: string;
   /** When it closes, where it says. */
   until?: number;
 }
@@ -139,7 +141,7 @@ function fromMany(from: readonly { country: string }[]) {
 export function jobOnPage(page: string): JobPage | undefined {
   const said = postingIn(dataOn(page)) ?? postingIn(markedOn(page));
   if (said === undefined) return undefined;
-  const { title, company, place, places, from, facts, closesAt, description } = said;
+  const { title, company, logo, place, places, from, facts, closesAt, description } = said;
   // A remote one is where people may apply from, whichever office it's under.
   const many = fromMany(from);
   const { countries, places: each } = many ?? {
@@ -149,6 +151,7 @@ export function jobOnPage(page: string): JobPage | undefined {
   return {
     ...(many && { regions: many.regions }),
     company: SAYS_NOTHING.test(company) ? siteOn(page) : company,
+    ...(logo !== undefined && { logo }),
     listed: {
       title,
       place,
