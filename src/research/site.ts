@@ -47,7 +47,9 @@ export function domainOf(host: string): { name: string; domain: string } | undef
   const parts = host.toLowerCase().replace(/\.$/, '').split('.');
   const last = parts.at(-1) ?? '';
   if (/^\d*$/.test(last)) return undefined;
-  const twoPart = parts.length >= 3 && /^[a-z]{2}$/.test(last) && SECOND.has(parts.at(-2) ?? '');
+  // Nobody is called "www": "www.ne.se" is the site of "ne.se".
+  const before = parts.at(-3) ?? 'www';
+  const twoPart = before !== 'www' && /^[a-z]{2}$/.test(last) && SECOND.has(parts.at(-2) ?? '');
   const at = parts.length - (twoPart ? 3 : 2);
   const name = parts[at];
   return name === undefined ? undefined : { name, domain: parts.slice(at).join('.') };
