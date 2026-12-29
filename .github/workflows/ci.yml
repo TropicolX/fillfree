@@ -62,6 +62,10 @@ jobs:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
       - uses: ./.github/actions/setup
       - run: pnpm ci:changed node
+        env:
+          # Their files are made in memory. The job board’s tests write thousands, and on a slow disk
+          # some took longer than a test may.
+          TMPDIR: /dev/shm
 
   worker:
     name: Totals Worker
