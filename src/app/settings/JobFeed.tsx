@@ -3,7 +3,7 @@ import { VisuallyHidden } from 'react-aria-components';
 import type { Added } from '../../feed/add-employer';
 import { ERRORS, withCode } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
-import type { Employer } from '../../feed/employer-board';
+import { type Employer, isSameEmployer } from '../../feed/employer-board';
 import { sourceName } from '../../feed/names';
 import { Button } from '../../ui/components/Button';
 import { Field } from '../../ui/components/Field';
@@ -195,7 +195,7 @@ export function JobFeed({
         ? NOT_A_BOARD
         : found.is === 'no-answer'
           ? NO_ANSWER
-          : now.some((each) => same(each, found.employer))
+          : now.some((each) => isSameEmployer(each, found.employer))
             ? ALREADY
             : undefined;
     setWrong(why);

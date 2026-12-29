@@ -178,6 +178,32 @@ describe('settings’ “Job feed”', () => {
     await expect.element(said).toHaveTextContent('');
   });
 
+  it('knows one it has by an address with other capitals, on a board that takes any', async () => {
+    const TIDE: Employer = { board: 'lever', name: 'tide', company: 'Tide' };
+    const answers: Record<string, Employer> = {
+      'job-boards.greenhouse.io/Northwind': { ...NORTHWIND, name: 'Northwind' },
+      'jobs.lever.co/Tide': { ...TIDE, name: 'Tide' },
+    };
+    const { kept } = show([NORTHWIND, TIDE], {
+      at: (address) => {
+        const employer = answers[address];
+        return Promise.resolve(
+          employer === undefined ? { is: 'no-answer' } : { is: 'employer', employer, open: 3 },
+        );
+      },
+    });
+    await userEvent.fill(field(), 'job-boards.greenhouse.io/Northwind');
+    await userEvent.click(page.getByRole('button', { name: 'Add' }));
+    await expect
+      .element(field())
+      .toHaveAccessibleDescription('That employer’s already in your feed.');
+    expect(kept).toEqual([]);
+    // On Lever that’s another’s.
+    await userEvent.fill(field(), 'jobs.lever.co/Tide');
+    await userEvent.click(page.getByRole('button', { name: 'Add' }));
+    await expect.element(listed()).toHaveLength(3);
+  });
+
   it.each([
     [1, 'Tidewater added. Its one open job is coming into your feed.'],
     [0, 'Tidewater added. It has no jobs open right now.'],
