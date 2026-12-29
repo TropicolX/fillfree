@@ -40,10 +40,9 @@ doesn't know, it asks seven boards for one by that name, but only when you press
 
 **The job board.** As you finish setting up or restore a backup, or else the first time you open the
 Jobs page, fillfree downloads every country's open jobs from jobs.fillfree.app, and works out which
-fit you in your browser. They're files, the same for everyone. It lists the ones where you said you
-can work, or else where your profile says you live, or else everywhere. You can change that there or
-in Settings, "Job board". Choosing no country turns it off: nothing more is downloaded, and what's
-here is deleted, but for jobs you've opened.
+fit you in your browser. They're files, the same for everyone. It lists all of them until you choose
+countries, there or in Settings, "Job board". Choosing no country turns it off: nothing more is
+downloaded, and what's here is deleted, but for jobs you've opened.
 
 To score them, it also downloads which jobs ask for the words in your profile. Neither your profile
 nor any word in it is sent. The words of all the jobs are split into numbered packs, dozens of words
@@ -56,9 +55,10 @@ job boards are empty, to see if you named one. It's one list of them all, the sa
 what you typed isn't sent. The request does say that a search found little.
 
 No code of mine runs there, and I keep no log of who asks for a file. Cloudflare, which hosts them,
-sees your address and the files you ask for, to deliver them. The jobs in your countries are asked
-for first, so the order can suggest which those are. If you open that part of Settings before any
-of that, fillfree downloads only the list of countries.
+sees your address and the files you ask for, to deliver them. The jobs in the countries you've chosen
+are asked for first. Where that's everywhere, as it is until you choose, those where you said you can
+work come first, or else where your profile says you live. So the order can suggest which those are.
+If you open that part of Settings before any of that, fillfree downloads only the list of countries.
 
 **Companies' logos.** Beside each job in the list, and on each of your applications' cards, fillfree
 shows the company's logo, from logos.fillfree.app. They're hosted as the job board's files are: the

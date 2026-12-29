@@ -141,21 +141,20 @@ describe('every job there is, with the board’s on its shelves', () => {
     expect((await here.jobAt(PILOT))?.job.id).toBe(PILOT);
   });
 
-  it('starts with where they can work, else where they live, else everywhere', async () => {
+  it('starts with every job, and tells which are where they can work, or else live', async () => {
     await keepBoard(db, { SE, DE }, { at: 7 });
     const read = reader();
     const here = await read({ since: 0 });
-    expect(here.read).toMatchObject({ places: ['SE'], coming: [], theirs: ['SE'] });
-    expect(await idsOf(here)).toEqual(new Set([PILOT, COOK]));
+    expect(here.read).toMatchObject({ places: ['everywhere'], coming: [], theirs: ['SE'] });
+    expect((await idsOf(here)).size).toBeGreaterThan(2);
 
     await settings.set('workIn', ['DE']);
-    expect((await read({ since: 0 })).read.places).toEqual(['DE']);
+    const inGermany = { places: ['everywhere'], theirs: ['DE'] };
+    expect((await read({ since: 0 })).read).toMatchObject(inGermany);
 
     await settings.set('workIn', null);
     profile = undefined;
-    const anywhere = await read({ since: 0 });
-    expect(anywhere.read).toMatchObject({ places: ['everywhere'], theirs: [] });
-    expect((await idsOf(anywhere)).size).toBeGreaterThan(2);
+    expect((await read({ since: 0 })).read).toMatchObject({ places: ['everywhere'], theirs: [] });
   });
 
   it('lists none of the board’s where they turned it off', async () => {

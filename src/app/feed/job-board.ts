@@ -15,7 +15,6 @@ import { foundOnBoard, type Job } from '../../jobs/job';
 import { JobsRepository } from '../../jobs/jobs-repository';
 import { postingKeeper, type KeptPosting, type PostingToFetch } from '../../jobs/postings';
 import { logger } from '../../lib/logger';
-import type { Profile } from '../../profiles/profile';
 import type { AppDb } from '../../storage/db';
 import type { SettingsRepository } from '../../storage/settings';
 import { live, type Live } from '../live';
@@ -139,14 +138,11 @@ export function jobBoard(
   settings: Pick<SettingsRepository, 'get' | 'set'>,
   {
     ask,
-    profile,
     startupJobsKey,
     send = fetch,
   }: {
     /** Asks the background for the files, or the counts alone. */
     ask: (only?: 'counts') => Promise<boolean>;
-    /** The profile in use, where there's one. */
-    profile: () => Promise<Profile | undefined>;
     /** Their key for Startup Jobs, where they've given one. */
     startupJobsKey: () => Promise<string | undefined>;
     send?: typeof fetch;
@@ -186,7 +182,7 @@ export function jobBoard(
   return {
     now: live<BoardNow | undefined>(async () => {
       const [places, counts, shelves, startupJobs] = await Promise.all([
-        placesSeen(profile, settings),
+        placesSeen(settings),
         jobsByPlace(db),
         shelvesHere(db),
         startupJobsChangedAt(db),
@@ -218,7 +214,7 @@ export function jobBoard(
     },
     async emptyBoardOf(role) {
       // Nothing's asked for where they turned the board off.
-      if ((await placesSeen(profile, settings)).length === 0) return undefined;
+      if ((await placesSeen(settings)).length === 0) return undefined;
       return emptyBoardIn(role).catch((error: unknown) => {
         logger.warn('Jobs: the companies with nothing open couldn’t be read', error);
         return undefined;

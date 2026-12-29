@@ -202,37 +202,39 @@ test('a country named in “Where” has its jobs, whether or not it’s one the
   await expect(where).toHaveValue('All countries');
 });
 
-test('the first visit to the Jobs page lists the jobs where they can work', async ({
+test('the first visit to the Jobs page lists every job, those where they can work first', async ({
   context,
   page,
   extensionId,
 }) => {
+  // A few, as each row is measured by the scan below.
   const files = {
-    SE: madeUp(30, 'Ystad, Sweden', { countries: ['SE'] }),
-    DE: madeUp(20, 'Kiel, Germany', { countries: ['DE'] }),
+    SE: madeUp(3, 'Ystad, Sweden', { countries: ['SE'] }),
+    DE: madeUp(2, 'Kiel, Germany', { countries: ['DE'] }),
   };
   let up = false;
   const asked = await hostBoard(context, files, {
     until: async (name) => {
-      if (name.startsWith('SE')) await expect.poll(() => up, { timeout: 20_000 }).toBe(true);
+      if (name.startsWith('DE')) await expect.poll(() => up, { timeout: 20_000 }).toBe(true);
       return undefined;
     },
   });
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/jobs`);
   await putSetting(page, 'workIn', ['SE']);
   await page.reload();
-  // Settings says which those are, and downloads no job.
-  await expect(page.getByText('Sweden', { exact: true })).toBeVisible();
+  // Settings says which they see, and downloads no job.
+  await expect(page.getByText('Everywhere', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Change countries' })).toBeEnabled();
   expect(new Set(asked)).toEqual(new Set(['index.json']));
 
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
-  await expect(page.getByText('Getting the jobs in Sweden…')).toBeVisible();
+  await expect(page.getByText('3 jobs', { exact: true })).toBeVisible();
+  await expect(page.getByText('Getting the 39,805 jobs in all countries…')).toBeVisible();
   await expect(page.getByText('no jobs yet.')).toHaveCount(0);
   expect(await violations(page)).toEqual([]);
   up = true;
-  await expect(page.getByText('30 jobs', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Sweden', exact: true })).toBeVisible();
+  await expect(page.getByText('5 jobs', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'all countries', exact: true })).toBeVisible();
   await expect(page.getByText(/^Getting the/)).toHaveCount(0);
 });
 

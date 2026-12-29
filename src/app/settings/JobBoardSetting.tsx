@@ -45,7 +45,7 @@ export function JobBoardSetting({
     <SettingsSection
       id="settings-job-board"
       title="Job board"
-      lead="Open jobs from thousands of employers, in the countries you’d work in. They’re matched to your profile in this browser, so your profile isn’t sent."
+      lead="Open jobs from thousands of employers, in every country or the ones you choose. They’re matched to your profile in this browser, so your profile isn’t sent."
     >
       {now !== undefined && (
         <>

@@ -31,8 +31,8 @@ function broughtWords({ isRead, jobs, coming }: StartupJobsNow): string {
   if (coming)
     return jobs === 0 ? 'Its jobs are on their way.' : `${count} so far, with more coming.`;
   return jobs === 0
-    ? 'It has no jobs in your countries from the last two weeks.'
-    : `${count} in your countries, from the last two weeks.`;
+    ? 'It has no jobs from the last two weeks in the countries above.'
+    : `${count} from the last two weeks.`;
 }
 
 export function StartupJobs({

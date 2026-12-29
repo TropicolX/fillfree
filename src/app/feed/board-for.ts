@@ -1,4 +1,3 @@
-import { REGIONS } from '../../bank/standing';
 import { shelvesHere } from '../../job-board/kept-shelves';
 import { EVERYWHERE } from '../../job-board/places';
 import { countryOfProfile } from '../../jobs/other-boards';
@@ -35,21 +34,13 @@ export async function theirCountries(
 }
 
 /**
- * The places whose jobs they see until they choose some: where they can work, a region as each of
- * its countries, or everywhere where nothing says.
+ * The places whose jobs they see, as things are kept now: everywhere until they choose some, and none
+ * where they turned the board off.
  */
-export function placesUntilChosen(theirs: readonly string[] = []): readonly string[] {
-  const countries = new Set(theirs.flatMap((one) => REGIONS[one]?.members ?? [one]));
-  return countries.size === 0 ? [EVERYWHERE] : [...countries];
-}
-
-/** The places whose jobs they see, as things are kept now: none where they turned the board off. */
 export async function placesSeen(
-  profile: () => Promise<Profile | undefined>,
   settings: Pick<SettingsRepository, 'get'>,
 ): Promise<readonly string[]> {
-  const chosen = await settings.get('boardPlaces');
-  return chosen ?? placesUntilChosen(await theirCountries(profile, settings));
+  return (await settings.get('boardPlaces')) ?? [EVERYWHERE];
 }
 
 /** Whether the board is kept up to date: they've chosen countries for it, or it's been asked for. */
@@ -64,7 +55,5 @@ export async function isBoardInUse(
 /** The places whose jobs they see, where the board is in use: none where it isn't. */
 export const placesInUse = async (
   db: AppDb,
-  profile: () => Promise<Profile | undefined>,
   settings: Pick<SettingsRepository, 'get'>,
-): Promise<readonly string[]> =>
-  (await isBoardInUse(db, settings)) ? placesSeen(profile, settings) : [];
+): Promise<readonly string[]> => ((await isBoardInUse(db, settings)) ? placesSeen(settings) : []);

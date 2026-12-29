@@ -8,7 +8,7 @@ import { readStore } from './storage';
 async function chooseSweden(page: Page, extensionId: string) {
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/jobs`);
   await page.getByRole('button', { name: 'Change countries' }).click();
-  // With no profile it's every country, until they say.
+  // It's every country, until they say.
   await page.getByRole('option', { name: /^Everywhere/ }).click();
   await page.getByRole('option', { name: /^Sweden/ }).click();
   await page.getByRole('button', { name: 'Done' }).click();
@@ -81,7 +81,7 @@ test('a job with no posting leads to the field for a key, which brings it', asyn
   await expect(page.getByLabel('Your key')).toHaveAccessibleDescription(/didn’t accept this key/);
   await page.getByLabel('Your key').fill('sj_harbour');
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Your key is saved. 1 job in your countries')).toBeVisible();
+  await expect(page.getByText('Your key is saved. 1 job from the last two weeks.')).toBeVisible();
   expect(asked.slice(0, 3)).toEqual([
     { key: 'Bearer sj_old', country: null },
     { key: 'Bearer sj_harbour', country: null },

@@ -265,7 +265,6 @@ const boardHere = () =>
       asks += 1;
       return came();
     },
-    profile: () => Promise.resolve(inUse),
     startupJobsKey: () => Promise.resolve(startupJobsKey),
     send,
   });
@@ -2498,7 +2497,7 @@ describe('the countries their jobs are in, on the Jobs page', () => {
   /** How many rows hold the list's place. */
   const held = () => document.querySelectorAll('[class*="skeletonRow"]').length;
 
-  it('are the ones they can work in from the first look, listed as they come with nothing asked', async () => {
+  it('are all of them from the first look, listed as they come with nothing asked', async () => {
     const places = { SE: [job('1'), job('2')], DE: [job('3')] };
     await settings.set('workIn', ['SE']);
     let arrive: (() => void) | undefined;
@@ -2506,6 +2505,7 @@ describe('the countries their jobs are in, on the Jobs page', () => {
       await new Promise<void>((resolve) => {
         arrive = resolve;
       });
+      // The background brings the ones they can work in first.
       await kept(2000, places, ['SE']);
       return true;
     };
@@ -2517,16 +2517,19 @@ describe('the countries their jobs are in, on the Jobs page', () => {
     watching.observe(document.body, { childList: true, subtree: true });
     try {
       show();
-      await expect.element(getting('Sweden')).toBeVisible();
+      await expect.element(getting('all countries')).toBeVisible();
       await expect.element(page.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible();
       expect(held()).toBeGreaterThan(0);
       await expect.poll(() => arrive).toBeDefined();
       arrive?.();
 
       await expect.poll(titles).toEqual(['Software Engineer 1', 'Software Engineer 2']);
-      await expect.element(getting('Sweden')).not.toBeInTheDocument();
-      await expect.element(page.getByText('2 jobs', { exact: true })).toBeVisible();
-      await expect.element(page.getByText(/^Of 2 jobs in Sweden, /)).toBeVisible();
+      await expect.element(page.getByText('Getting the 9 jobs in all countries…')).toBeVisible();
+      await kept(2000, places);
+      await expect.poll(titles).toHaveLength(3);
+      await expect.element(page.getByText(/^Getting the/)).not.toBeInTheDocument();
+      await expect.element(page.getByText('3 jobs', { exact: true })).toBeVisible();
+      await expect.element(page.getByText(/^Of 3 jobs in all countries, /)).toBeVisible();
       expect([...seen]).toEqual([]);
     } finally {
       watching.disconnect();
@@ -2538,7 +2541,6 @@ describe('the countries their jobs are in, on the Jobs page', () => {
 
   it('come under what the feed has already, which stays', async () => {
     await fromFeed(NOW - 2 * HOUR);
-    await settings.set('workIn', ['SE']);
     came = async () => {
       await new Promise((resolve) => setTimeout(resolve, 300));
       await kept(2000, { SE: [job('1')] });
@@ -2546,22 +2548,26 @@ describe('the countries their jobs are in, on the Jobs page', () => {
     };
     show();
     await expect.poll(titles).toEqual(['Fleet Planner']);
-    await expect.element(getting('Sweden')).toBeVisible();
+    await expect.element(getting('all countries')).toBeVisible();
     await expect.poll(titles).toHaveLength(2);
-    await expect.element(page.getByText(/in Sweden, and from your feed/)).toBeVisible();
+    await expect.element(page.getByText(/in all countries, and from your feed/)).toBeVisible();
   });
 
-  it('are where they live where they’ve said none, and all of them with no profile', async () => {
+  it('are all of them wherever they can work or live, until they choose some', async () => {
     await kept(2000, { SE: [job('1')], DE: [job('2')] });
     inUse = Profile.parse({ ...PROFILE, contact: { location: { country: 'Sweden' } } });
-    show();
-    await expect.poll(titles).toEqual(['Software Engineer 1']);
-    root?.unmount();
-    document.body.innerHTML = '';
-    inUse = undefined;
+    await settings.set('workIn', ['SE']);
     show();
     await expect.poll(titles).toHaveLength(2);
-    await expect.element(page.getByRole('button', { name: 'all countries' })).toBeVisible();
+    await page.getByRole('button', { name: 'all countries' }).click();
+    await expect
+      .element(page.getByRole('option', { name: /^Everywhere/ }))
+      .toHaveAttribute('aria-selected', 'true');
+    await page.getByRole('option', { name: /^Everywhere/ }).click();
+    await page.getByRole('option', { name: /^Germany/ }).click();
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect.poll(titles).toEqual(['Software Engineer 2']);
+    expect(await settings.get('boardPlaces')).toEqual(['DE']);
   });
 
   it('say where they couldn’t be had, and try again', async () => {
@@ -2583,12 +2589,11 @@ describe('the countries their jobs are in, on the Jobs page', () => {
 
   it('stay off where they turned the board off, which it says where to undo', async () => {
     await kept(2000, { SE: [job('1')] });
-    await settings.set('workIn', ['SE']);
     await fromFeed(NOW);
     show();
     await expect.poll(titles).toHaveLength(2);
-    await page.getByRole('button', { name: 'Sweden', exact: true }).click();
-    await page.getByRole('option', { name: /^Sweden/ }).click();
+    await page.getByRole('button', { name: 'all countries', exact: true }).click();
+    await page.getByRole('option', { name: /^Everywhere/ }).click();
     await page.getByRole('button', { name: 'Done' }).click();
     await expect
       .element(
