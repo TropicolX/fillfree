@@ -28,7 +28,7 @@ const BETWEEN = /<(nav|form|select|button)(?![\w-])[\s\S]*?(?:<\/\1\s*>|$)/gi;
 const CITED = /<footer(?![\w-])(?:(?!<footer(?![\w-]))[\s\S])*?<\/footer\s*>(?=\s*<\/blockquote)/gi;
 /** What's before its title, where a header or a form that's open still has the title in it. */
 const CLOSED_BETWEEN =
-  /<(nav|header|form|select|button)(?![\w-])(?:(?!<\/?\1(?![\w-]))[\s\S])*<\/\1\s*>/gi;
+  /<(nav|header|form|select|button)(?![\w-])(?:(?!<\/?\1(?![\w-]))[\s\S])*?<\/\1\s*>/gi;
 /** What it has beside that: a few facts, such as the job's place, or the site's other jobs. */
 const BESIDE = /<aside(?![\w-])[\s\S]*?(?:<\/aside\s*>|$)/gi;
 
@@ -105,10 +105,12 @@ function titleOn(
   if (title === undefined || !isLikeTitle(titles, title.says) || IS_SAID.test(title.says)) {
     return undefined;
   }
-  // "Careers Adviser" is a job, as it ends with who does it.
-  const who = mainOf(title.says).split(' ').at(-1) ?? '';
-  const isOfJobs = OF_JOBS.test(title.says) && !titles.roles.has(who);
-  return isOfJobs ? undefined : title;
+  // "Careers Adviser" is a job, as it ends with who does it, and so is one with a title of its own
+  // before that: "Fleet Planner | Careers at Kelpline". A word alone is a kind of work: "Sales Jobs".
+  const main = mainOf(title.says);
+  const isTitle =
+    titles.roles.has(main.split(' ').at(-1) ?? '') || (main.includes(' ') && !OF_JOBS.test(main));
+  return OF_JOBS.test(title.says) && !isTitle ? undefined : title;
 }
 
 /**
@@ -149,9 +151,7 @@ export function jobInWords(
   const beside = [...toldOf, ...lines.slice(0, AFTER)];
   const isClosed =
     beside.some((line) => IS_CLOSED.test(line.replace(/ [·|].*/, '').trim())) ||
-    [...toldOf, ...lines, ...linesOf(posting.replace(IN_LINE, ' '))].some((line) =>
-      SAYS_CLOSED.test(line),
-    );
+    [...toldOf, ...linesOf(posting.replace(IN_LINE, ' '))].some((line) => SAYS_CLOSED.test(line));
   if (isClosed) return undefined;
   const before = linesOf(page.slice(0, start).replace(CLOSED_BETWEEN, ' ')).slice(-BEFORE);
   const after = linesOf(about).slice(0, AFTER);

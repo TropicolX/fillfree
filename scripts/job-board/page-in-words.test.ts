@@ -12,6 +12,8 @@ const TITLES: Titles = {
     'open positions',
     'career opportunities at kelpline',
     'aktuelle stellenangebote',
+    // And this, which is as often a kind of work.
+    'sailing',
   ]),
   roles: new Set(['pilot', 'pilots', 'adviser']),
 };
@@ -66,6 +68,7 @@ describe('the job on a page that has it only in words', () => {
   it('has a title that’s like those that are known', () => {
     expect(titled('Lamp Trimmer', { at: 'lamp-trimmer' })).toBeUndefined();
     expect(titled('Harbour Pilot', { at: 'harbour-pilot' })).toBe('Harbour Pilot');
+    expect(titled('Sailing', { at: 'sailing' })).toBe('Sailing');
   });
 
   it.each([
@@ -73,6 +76,8 @@ describe('the job on a page that has it only in words', () => {
     ['open-positions', 'Open Positions'],
     ['career-opportunities', 'Career opportunities at Kelpline'],
     ['aktuelle-stellenangebote', 'Aktuelle Stellenangebote'],
+    ['sailing', 'Sailing / Rope Jobs: 12 open positions'],
+    ['sailing', 'Sailing | Careers at Kelpline'],
     ['pilots', 'Why pilots join us'],
     ['pilots', 'Meet our pilots'],
     ['pilots', 'I’m one of the pilots'],
@@ -86,6 +91,8 @@ describe('the job on a page that has it only in words', () => {
     ['careers-adviser', 'Careers Adviser'],
     ['careers-adviser-ystad', 'Careers Adviser, Ystad'],
     ['careers-adviser', 'Careers Adviser (m/f/d)'],
+    ['fleet-planner', 'Fleet Planner | Careers at Kelpline'],
+    ['fleet-planner', 'Fleet Planner (2 vacancies)'],
     ['meet-and-greet-pilot', 'Meet and Greet Pilot'],
     ['meet-greet-pilot', 'Meet &amp; Greet Pilot'],
     ['welder-pilot', 'Welder Pilot'],
@@ -272,6 +279,8 @@ describe('the job on a page that has it only in words', () => {
     'The harbour is closed',
     'Filled with boats',
     'Open until filled',
+    'Open until <strong>the position is filled</strong>.',
+    '<b>Closing date:</b> until <b>position is filled</b>',
     'The job is filled with boats',
     'The position is closed to the wind',
     'The harbour is no longer open',
@@ -285,7 +294,7 @@ describe('the job on a page that has it only in words', () => {
     'This position has been <b>filled</b>.',
     'This <a href="/jobs">position</a> has been filled',
     'This <span>position</span> has been filled',
-    '<b>Night boats</b><span>This position is filled</span><b>See our others</b>',
+    '<b>Night boats.</b><span>This position is filled.</span><b>See our others</b>',
   ])('is said to be taken whatever is around some of the words: “%s”', (line) => {
     expect(read(`${PILOT}${'<p>Rope</p>'.repeat(20)}<p>${line}</p>`)).toBeUndefined();
   });
@@ -312,6 +321,10 @@ describe('the job on a page that has it only in words', () => {
       const unopened = `${own(name)}<p>Hamburg</p></${name}><h1>`;
       expect(read(PILOT.replace('<h1>', unopened))?.place, name).toBe('Hamburg');
     }
+  });
+
+  it('can have as long a menu as any page that’s read', () => {
+    expect(read(`<nav>${'a'.repeat(15_000_000)}</nav>${PILOT}`)).toBeDefined();
   });
 
   it('is read in no more time on a broken page', () => {
