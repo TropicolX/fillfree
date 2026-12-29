@@ -613,7 +613,7 @@ export function JobsPage({
     awaited
       ? ''
       : found === 0
-        ? noneFound(none).said
+        ? [aside, noneFound(none).said].filter(Boolean).join('. ')
         : [countLine, pageLine, aside, moreLine].filter(Boolean).join('. '),
     `${String(searchQuery(search))} ${String(asked)}`,
   );

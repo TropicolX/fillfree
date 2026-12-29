@@ -1816,7 +1816,7 @@ describe('a company whose own job board is empty, on the Jobs page', () => {
     expect(looked).toEqual(['cook at kelpline', 'harbour']);
   });
 
-  it('is said to be over the few jobs with its name in them, here or in other countries', async () => {
+  it('is said to be over the few jobs with its name in them', async () => {
     await showWith(job('1'), job('2', { title: 'Kelpline Planner' }));
     await userEvent.fill(role(), 'kelpline');
     await expect.poll(titles).toEqual(['Kelpline Planner']);
@@ -1827,6 +1827,15 @@ describe('a company whose own job board is empty, on the Jobs page', () => {
     await userEvent.fill(page.getByRole('textbox', { name: 'Where' }), 'Ystad remote');
     await expect.element(page.getByText('No jobs match this search.')).not.toBeInTheDocument();
     await expect.element(page.getByText(EMPTY, { exact: true })).toBeVisible();
+  });
+
+  it('is said to be where the few jobs with its name are all in other countries', async () => {
+    await showWith(job('1'));
+    await userEvent.fill(role(), 'kelpline');
+    await expect.element(page.getByText('No jobs in Sweden match this search.')).toBeVisible();
+    await expect.element(page.getByText(EMPTY, { exact: true })).toBeVisible();
+    const none = 'No jobs in Sweden match this search. 1 in another country does.';
+    await expect.poll(said).toBe(`${EMPTY} ${none}`);
   });
 
   it('is asked of the host, and not where they turned the board off', async () => {
