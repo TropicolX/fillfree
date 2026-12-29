@@ -36,6 +36,8 @@ const NAMES: Readonly<Record<string, readonly number[]>> = {
   dark: [28, 28, 40],
   blue: [0, 60, 200],
   red: [200, 30, 40],
+  'pale blue': [153, 177, 233],
+  'pale red': [233, 165, 169],
 };
 const nameOf = (colour: number[]) =>
   Object.keys(NAMES).find((name) =>
@@ -97,11 +99,35 @@ describe('a drawn logo', () => {
     }
   });
 
+  it('has its mark in the middle where a white icon has a shadow', async () => {
+    const shadow = '<feDropShadow dx="0" dy="3" stdDeviation="3" flood-opacity="0.4"/>';
+    const icon = `<filter id="a">${shadow}</filter><rect x="8" y="8" width="164" height="164" rx="36" fill="#fff" filter="url(#a)"/>`;
+    const logo = await shown(await png(180, 180, icon + oval(RED, 60, 60, 60, 60)));
+    expect(logo?.rank).toBe(BEST);
+    const down = [4, 10, MIDDLE, 77, 83].map((y) => logo?.at(MIDDLE, y));
+    expect(down).toEqual(['white', 'red', 'red', 'red', 'white']);
+  });
+
+  it('keeps the paler parts of a logo that’s solid in one', async () => {
+    const pale = (x: number, y: number) =>
+      box(BLUE, x, y, 80, 80).replace('/>', ' opacity="0.4"/>');
+    const grid = box(BLUE, 0, 0, 80, 80) + pale(100, 0) + pale(0, 100) + pale(100, 100);
+    const logo = await shown(await png(180, 180, grid));
+    expect([logo?.at(20, 20), logo?.at(MIDDLE, 20), logo?.at(20, 68)]).toEqual([
+      'blue',
+      'white',
+      'pale blue',
+    ]);
+  });
+
   it('keeps what’s faint of a logo with nothing behind it', async () => {
     const faint = oval(RED, 10, 60, 50, 60).replace('/>', ' opacity="0.4"/>');
     const logo = await shown(await png(180, 180, faint + oval(BLUE, 110, 60, 60, 60)));
     // As wide as both together, so neither comes to the middle of the tile.
     expect([logo?.at(MIDDLE, MIDDLE), logo?.at(70, MIDDLE)]).toEqual(['white', 'blue']);
+    const small = oval(RED, 10, 75, 30, 30).replace('/>', ' opacity="0.4"/>');
+    const mostly = await shown(await png(180, 180, small + oval(BLUE, 60, 60, 110, 60)));
+    expect([mostly?.at(15, MIDDLE), mostly?.at(70, MIDDLE)]).toEqual(['pale red', 'blue']);
   });
 
   it('is turned as its file says it’s shown', async () => {

@@ -126,8 +126,8 @@ function boxOf(picture: Pixels, behind?: Colour, faint = NOTICED): Box | undefin
   return { left, top, width: right - left + 1, height: bottom - top + 1 };
 }
 
-/** A picture less the see-through border it has, if any, so that its edge is the logo's own. */
-function withoutBorder(picture: Pixels, faint?: number): Pixels | undefined {
+/** A picture cut to what's less faint than `faint`, so that its edge is the logo's own. */
+function cutTo(picture: Pixels, faint: number): Pixels | undefined {
   const box = boxOf(picture, undefined, faint);
   if (box === undefined) return undefined;
   const { left, top, width, height } = box;
@@ -139,6 +139,23 @@ function withoutBorder(picture: Pixels, faint?: number): Pixels | undefined {
   return { data, width, height };
 }
 
+/**
+ * The icon a picture is of, if it's one, less any shadow it has: cut to what's solid, with what's
+ * left of the shadow in its corners cleared. Any other logo keeps what's faint of it.
+ */
+function iconIn(whole: Pixels): Pixels | undefined {
+  const [seen, solid] = [boxOf(whole), cutTo(whole, 127)];
+  if (seen === undefined || solid === undefined || !edgeOf(solid).isOpaque) return undefined;
+  // A shadow is only a little more than its icon, where a logo's paler parts can be most of it.
+  if (solid.width * solid.height < 0.6 * seen.width * seen.height) return undefined;
+  const { data } = solid;
+  for (let alpha = 3; alpha < data.length; alpha += 4) {
+    // Where the icon meets its shadow, a pixel is most of the way to opaque and still part grey.
+    if ((data[alpha] ?? 0) <= 230) data[alpha] = 0;
+  }
+  return solid;
+}
+
 /** Whether a part of a picture is one plain square: a colour, and no logo. */
 function isBlock({ data, width }: Pixels, box: Box): boolean {
   const pixels = Array.from({ length: box.width * box.height }, (_, at) => {
@@ -147,9 +164,7 @@ function isBlock({ data, width }: Pixels, box: Box): boolean {
   });
   const middle = pixels[Math.floor(pixels.length / 2)] ?? 0;
   const [red = 0, green = 0, blue = 0] = data.subarray(4 * middle, 4 * middle + 3);
-  const like = pixels.filter(
-    (pixel) => (data[4 * pixel + 3] ?? 0) > 200 && isLike(data, pixel, [red, green, blue]),
-  );
+  const like = pixels.filter((pixel) => isLike(data, pixel, [red, green, blue]));
   return like.length > pixels.length * 0.97;
 }
 
@@ -186,11 +201,7 @@ async function drawn(file: Buffer): Promise<DrawnLogo | undefined> {
     .raw()
     .toBuffer({ resolveWithObject: true });
   const whole: Pixels = { data: all, width: info.width, height: info.height };
-  // An icon can have a shadow round it too. Any other logo keeps what's faint of it.
-  const solid = withoutBorder(whole, 127);
-  const isIcon = solid !== undefined && edgeOf(solid).isOpaque;
-  const picture = isIcon ? solid : withoutBorder(whole);
-  if (picture === undefined) return undefined;
+  const picture = iconIn(whole) ?? whole;
   const { data, width, height } = picture;
 
   const edge = edgeOf(picture);
