@@ -62,6 +62,15 @@ async function opened(file: Buffer): Promise<Sharp | undefined> {
  */
 const SOLID = 230;
 
+/** How round an icon's corners are at most, by the length of its side. A circle's are half of it. */
+const ROUNDEST = 0.36;
+/** Whether a place on a picture is one that's cut off where its corners are that round. */
+function isCutRound(x: number, y: number): boolean {
+  /** How far into a corner it is, from where that begins on each side. */
+  const into = (at: number) => Math.max(0, ROUNDEST - Math.min(at, 1 - at));
+  return Math.hypot(into(x), into(y)) > ROUNDEST;
+}
+
 /** What's known of a picture's edge: its colour, whether it has only one, and whether it's a ground. */
 function edgeOf({ data, width, height }: Pixels) {
   const at: number[] = [];
@@ -79,18 +88,17 @@ function edgeOf({ data, width, height }: Pixels) {
   const [red = 0, green = 0, blue = 0] = sum.map((one) => Math.round(one / Math.max(opaque, 1)));
   const colour: Colour = [red, green, blue];
   const like = at.filter((pixel) => isLike(data, pixel, colour)).length;
-  let inside = 0;
+  let missing = 0;
   for (let pixel = 0; pixel < width * height; pixel += 1) {
-    const [x, y] = [(pixel % width) / width, Math.floor(pixel / width) / height];
-    const isInside = Math.min(x, 1 - x, y, 1 - y) > 0.1;
-    if (isInside && (data[4 * pixel + 3] ?? 0) <= SOLID) inside += 1;
+    const [across, down] = [pixel % width, Math.floor(pixel / width)];
+    const isThere = (data[4 * pixel + 3] ?? 0) > SOLID;
+    if (!isThere && !isCutRound((across + 0.5) / width, (down + 0.5) / height)) missing += 1;
   }
   return {
     colour,
     isPlain: like > at.length * 0.9,
-    // An icon's corners can be cut round, and that comes no further in than a tenth of the way from
-    // two sides. What's see-through past there is cut out of the logo.
-    isOpaque: inside <= 0.005 * width * height,
+    // What's see-through but in its corners is a part of the logo's shape.
+    isOpaque: missing <= 0.005 * width * height,
   };
 }
 
@@ -153,7 +161,7 @@ function cutTo(picture: Pixels, faint: number): Pixels | undefined {
  * left of the shadow in its corners cleared. Any other logo keeps what's faint of it.
  */
 function iconIn(whole: Pixels): Pixels | undefined {
-  const [seen, solid] = [boxOf(whole), cutTo(whole, 127)];
+  const [seen, solid] = [boxOf(whole), cutTo(whole, SOLID)];
   if (seen === undefined || solid === undefined || !edgeOf(solid).isOpaque) return undefined;
   // A shadow is only a little more than its icon, where a logo's paler parts can be most of it.
   if (solid.width * solid.height < 0.6 * seen.width * seen.height) return undefined;

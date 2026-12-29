@@ -127,6 +127,39 @@ describe('a drawn logo', () => {
     expect([side?.at(21, MIDDLE), side?.at(MIDDLE, MIDDLE)]).toEqual(['white', 'red']);
   });
 
+  it('keeps a round logo round', async () => {
+    const round = await shown(
+      await png(180, 180, oval(BLUE, 0, 0, 180, 180) + box(RED, 60, 60, 60, 60)),
+    );
+    expect([round?.at(14, 14), round?.at(MIDDLE, 14), round?.at(MIDDLE, MIDDLE)]).toEqual([
+      'white',
+      'blue',
+      'red',
+    ]);
+  });
+
+  it('keeps the shape of a logo that’s nearly square', async () => {
+    // A speech bubble with a short tail, and a chip with pins all round.
+    const bubble = box(BLUE, 0, 0, 180, 164) + box(BLUE, 30, 164, 20, 16);
+    const pins = [20, 60, 100, 140].map(
+      (at) => box(BLUE, at, 0, 20, 180) + box(BLUE, 0, at, 180, 20),
+    );
+    const chip = box(BLUE, 16, 16, 148, 148) + pins.join('');
+    // The tile has 8 pixels of room, and 72 for the logo.
+    const tail = await shown(await png(180, 180, bubble));
+    expect([tail?.at(24, 77), tail?.at(40, 77), tail?.at(12, 77)]).toEqual([
+      'blue',
+      'white',
+      'white',
+    ]);
+    const pinned = await shown(await png(180, 180, chip));
+    expect([pinned?.at(20, 10), pinned?.at(28, 10), pinned?.at(10, 28)]).toEqual([
+      'blue',
+      'white',
+      'white',
+    ]);
+  });
+
   it('keeps the paler parts of a logo that’s solid in one', async () => {
     const pale = (x: number, y: number) =>
       box(BLUE, x, y, 80, 80).replace('/>', ' opacity="0.4"/>');
