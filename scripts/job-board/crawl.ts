@@ -140,9 +140,12 @@ export interface Seen {
   sites: string[];
 }
 
-/** Who the addresses added to it are of, each once, with those `before` them. */
+/**
+ * Who the addresses added to it are of, each once, with those `before` them. Adding one says whether
+ * it's somebody's.
+ */
 export function whoseAre(before: Seen = { employers: [], sites: [] }): {
-  add: (address: string) => void;
+  add: (address: string) => boolean;
   seen: () => Seen;
 } {
   const found = new Map(before.employers.map((employer) => [keyOf(employer), employer]));
@@ -152,10 +155,11 @@ export function whoseAre(before: Seen = { employers: [], sites: [] }): {
       const site = siteOf(address);
       if (site !== undefined) sites.add(site);
       const employer = employerOf(address);
-      if (employer === undefined) return;
+      if (employer === undefined) return site !== undefined;
       // One of Greenhouse's EU employers has pages on its main site too.
       const key = keyOf(employer);
       if (employer.eu === true || !found.has(key)) found.set(key, employer);
+      return true;
     },
     seen: () => ({ employers: [...found.values()], sites: [...sites] }),
   };
