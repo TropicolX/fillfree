@@ -1,6 +1,12 @@
 import { companyAsked } from '../../src/jobs/company-asked';
 import { named, spelled } from '../../src/research/site';
 
+/** Whether a domain is by a company's whole name, less its legal form. */
+export function isCalled(domainName: string, company: string): boolean {
+  const name = spelled(companyAsked(company));
+  return name !== '' && named(domainName, name);
+}
+
 /** The shortest name that tells a company by its start: "northwind" for Northwind Freight. */
 const TELLING = 4;
 
@@ -10,7 +16,6 @@ const TELLING = 4;
  */
 export function isNamedFor(domainName: string, company: string): boolean {
   const [domain, name] = [spelled(domainName), spelled(companyAsked(company))];
-  if (name === '') return false;
   const [short, long] = domain.length < name.length ? [domain, name] : [name, domain];
-  return named(domainName, name) || (short.length >= TELLING && long.startsWith(short));
+  return isCalled(domainName, company) || (short.length >= TELLING && long.startsWith(short));
 }

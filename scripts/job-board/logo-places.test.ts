@@ -257,7 +257,16 @@ describe('a website that can be an employer’s', () => {
     expect(domainFor('https://boards.greenhouse.io/greenhouse', 'Greenhouse')).toBe(
       'greenhouse.io',
     );
+    expect(domainFor('https://www.google.com/', 'Google LLC')).toBe('google.com');
     expect(domainFor('https://127.0.0.1/', 'Northwind')).toBeUndefined();
+  });
+
+  it('isn’t one of those where the names only start the same', () => {
+    expect(domainFor('https://www.linkedin.com/company/link', 'Link')).toBeUndefined();
+    expect(domainFor('https://jobs.lever.co/harbour', 'Lever Harbour')).toBeUndefined();
+    const its = on('lever', 'link', 'Link');
+    const page = LEVER('https://link.example/') + links('https://www.linkedin.com/company/link');
+    expect(placesFrom(its, page)?.site).toBe('https://link.example/');
   });
 });
 

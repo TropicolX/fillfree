@@ -4,7 +4,7 @@ import { pointedAt } from '../../src/feed/pointed-at';
 import type { BoardEmployer } from '../../src/job-board/job';
 import { domainOf } from '../../src/research/site';
 import { webAddress } from './leads';
-import { isNamedFor } from './logo-whose';
+import { isCalled, isNamedFor } from './logo-whose';
 
 /*
  * Where an employer's logo is. Each board shows one on the employer's page there, or links to its
@@ -68,7 +68,7 @@ const PROFILES = new Set([
 export function domainFor(address: string, company: string): string | undefined {
   const { name = '', domain = '' } = domainOf(new URL(address).hostname) ?? {};
   const isAnyones = pointedAt(address)?.is !== 'site' || BOARDS.has(domain) || PROFILES.has(domain);
-  return isAnyones && !isNamedFor(name, company) ? undefined : domain;
+  return isAnyones && !isCalled(name, company) ? undefined : domain;
 }
 
 /**

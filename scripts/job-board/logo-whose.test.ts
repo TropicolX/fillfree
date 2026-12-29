@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isNamedFor } from './logo-whose';
+import { isCalled, isNamedFor } from './logo-whose';
 
 describe('whether a domain is by a company’s name', () => {
   it.each([
@@ -27,5 +27,17 @@ describe('whether a domain is by a company’s name', () => {
     ['jobs', '東風'],
   ])('it isn’t: %s, of %s', (domain, company) => {
     expect(isNamedFor(domain, company)).toBe(false);
+  });
+});
+
+describe('whether a domain is by all of a company’s name', () => {
+  it.each([
+    ['northwind', 'Northwind GmbH', true],
+    ['getnorthwind', 'Northwind', true],
+    ['northwind', 'Northwind Freight', false],
+    ['northwindfreight', 'Northwind', false],
+    ['jobs', '東風', false],
+  ])('%s, of %s: %s', (domain, company, is) => {
+    expect(isCalled(domain, company)).toBe(is);
   });
 });
