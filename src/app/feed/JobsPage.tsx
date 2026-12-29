@@ -14,6 +14,7 @@ import { Failure } from '../../errors/Failure';
 import type { AllOf, CompanyNamed, JobsOrder, RowOf } from '../../job-board/job-list';
 import { isOnBoard, type ListedJob } from '../../job-board/listed';
 import type { Job } from '../../jobs/job';
+import { companyAsked } from '../../jobs/company-asked';
 import { savedAs, searchOf } from '../../jobs/saved-searches';
 import { takesWords } from '../../jobs/other-boards';
 import {
@@ -52,7 +53,7 @@ import { useBoardNews } from './use-board-news';
 import { useEmptyBoard } from './use-empty-board';
 import { type AllowSite, useLookFor } from './use-look-for';
 import type { LookFor } from './look-for';
-import { companyTyped, lookWords } from './look-for-words';
+import { companyTyped, lookWords, roleAt } from './look-for-words';
 import { LookForThem } from './LookForThem';
 import { JobFilters } from './JobFilters';
 import { elsewhereWords, jobsCount } from './jobs-count';
@@ -615,11 +616,18 @@ export function JobsPage({
     { lookFor, allowSite },
     role,
     typed,
-    async (pressed) => {
+    async (added) => {
       await showNew();
       // To the first of them once they're read, so it isn't the ones before that it goes to, and
       // only where they've waited there: another search takes what they pressed off the page.
-      if (document.activeElement === pressed) turningTo.current = 1;
+      if (added === undefined) return;
+      const { company, pressed } = added;
+      if (document.activeElement !== pressed) return;
+      turningTo.current = 1;
+      // Their feed may have it by another name than was typed, which wouldn't find its jobs.
+      if (role !== undefined && companyAsked(company) !== companyAsked(typed ?? '')) {
+        setSearch({ ...search, role: roleAt(role, company) });
+      }
     },
   );
   const emptyBoard = known?.company ?? empty;

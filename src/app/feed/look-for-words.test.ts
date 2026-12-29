@@ -2,12 +2,22 @@ import { describe, expect, it } from 'vitest';
 import {
   asksWhere,
   companyTyped,
+  roleAt,
   foundWords,
   type LookingFor,
   lookWords,
   whereWords,
 } from './look-for-words';
 import { noneFound } from './none-words';
+
+describe('a role at a company by the name it’s kept by', () => {
+  it('has the name in place of what was typed, after the last “at”', () => {
+    expect(roleAt('kelpline', 'KLP')).toBe('at KLP');
+    expect(roleAt('at Kelpline', 'KLP')).toBe('at KLP');
+    expect(roleAt('night cook at sea At Kelpline Ports', 'KLP')).toBe('night cook at sea at KLP');
+    expect(roleAt('Seat Kelpline', 'KLP')).toBe('at KLP');
+  });
+});
 
 describe('the company a role’s words may name', () => {
   it('is all of them where nothing has them, or what’s after the last “at”', () => {

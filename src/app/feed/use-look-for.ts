@@ -33,14 +33,15 @@ const saidOf = (pointed: Pointed): LookingFor['on'] =>
 
 /**
  * Looks for the company a role's words may name, as they ask, by its name or where they point to,
- * and says what came of it. `show` reads the jobs again. Where some were found it's given what had
- * the focus as they pressed, to take them to the first unless they've gone on to something else.
+ * and says what came of it. `show` reads the jobs again. Where some were found it's given the name
+ * they're kept by, and what had the focus as they pressed, to take them to the first unless they've
+ * gone on to something else.
  */
 export function useLookFor(
   { lookFor, allowSite }: { lookFor: LookFor | undefined; allowSite: AllowSite | undefined },
   role: string | undefined,
   name: string | undefined,
-  show: (pressed?: Element | null) => Promise<void>,
+  show: (found?: { company: string; pressed: Element | null }) => Promise<void>,
 ): {
   /** What to say, where there's a company to look for. */
   looking: LookingFor | undefined;
@@ -72,7 +73,9 @@ export function useLookFor(
     setTold({ role, is: 'looking', ...to });
     // Unless they've asked for another since.
     const tell = (is: Stands) => {
-      setTold((now) => (now?.role === role ? { role, is, ...to } : now));
+      // Once it's found, where they pointed was right.
+      const on = is === 'offered' ? undefined : to;
+      setTold((now) => (now?.role === role ? { role, is, ...on } : now));
     };
     const allowed = await asked;
     if (allowed !== true) {
@@ -88,7 +91,7 @@ export function useLookFor(
       return;
     }
     const { company, open, undo } = found;
-    if (open > 0) await show(pressed);
+    if (open > 0) await show({ company, pressed });
     tell(open > 0 ? 'offered' : 'empty');
     showToast({ text: foundWords(company, open), undo: () => putBack(undo) });
   };

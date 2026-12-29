@@ -28,7 +28,7 @@ export const asksWhere = ({ is, on }: LookingFor): boolean =>
 const LONGEST_NAME = 4;
 
 /** What's typed after the last "at", as in "purser at Kelpline". */
-const AFTER_AT = /^(?:.*\s)?at\s+(\S.*)$/iu;
+const AT = /^(.*\s)?at\s+(\S.*)$/iu;
 
 /**
  * The company a role's words may name, as it's written, by how many jobs they find by themselves.
@@ -37,7 +37,7 @@ const AFTER_AT = /^(?:.*\s)?at\s+(\S.*)$/iu;
  */
 export function companyTyped(role: string, found: number): string | undefined {
   const typed = role.trim().replace(/\s+/gu, ' ');
-  const afterAt = AFTER_AT.exec(typed)?.[1];
+  const afterAt = AT.exec(typed)?.[2];
   const name = afterAt ?? typed;
   const words = name.split(' ');
   if (words.length > LONGEST_NAME || companyAsked(name) === '') return undefined;
@@ -45,6 +45,10 @@ export function companyTyped(role: string, found: number): string | undefined {
   if (/\p{Lu}/u.test(name)) return name;
   return words.map((word) => `${word.charAt(0).toUpperCase()}${word.slice(1)}`).join(' ');
 }
+
+/** The same role at a company by the name it's kept by: "purser at Kelpline" at KLP. */
+export const roleAt = (role: string, company: string): string =>
+  `${AT.exec(role)?.[1] ?? ''}at ${company}`;
 
 /** What's said of looking for it, with the press beside it. */
 export function lookWords({ name, is, on }: LookingFor): string {

@@ -25,8 +25,10 @@ export function LookThere({
   const [typed, setTyped] = useState('');
   const [wrong, setWrong] = useState(false);
   const form = useRef<HTMLFormElement>(null);
-  // It comes in the place of what they pressed, so what they'd do next has the focus.
+  // Where it comes in the place of what they pressed, what they'd do next has the focus. Whatever
+  // else they've gone on to keeps it.
   useEffect(() => {
+    if (document.activeElement !== document.body) return;
     form.current?.querySelector('input')?.focus();
   }, []);
   const look = (event: SyntheticEvent) => {

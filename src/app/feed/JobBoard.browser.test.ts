@@ -2140,6 +2140,66 @@ describe('a company fillfree doesn’t know, on the Jobs page', () => {
     }
   });
 
+  it('takes the focus to where its site is pasted only from what they pressed', async () => {
+    await showWith(job('1'));
+    await notFound();
+    await expect.element(where()).toHaveFocus();
+    // The same search typed again has it there again, and they're still typing.
+    await userEvent.fill(role(), 'tidewater');
+    await expect.element(press('Look for them')).toBeVisible();
+    await userEvent.fill(role(), 'kelpline');
+    await expect.element(where()).toBeVisible();
+    await expect.element(role()).toHaveFocus();
+    // Gone on to something else while it's looked for.
+    const answer = Promise.withResolvers<undefined>();
+    await userEvent.fill(role(), 'tidewater');
+    held = answer.promise;
+    await press('Look for them').click();
+    await expect.element(text('Looking for Tidewater on the job boards…')).toBeVisible();
+    await userEvent.click(role());
+    answer.resolve(undefined);
+    await expect.element(where()).toBeVisible();
+    await expect.element(role()).toHaveFocus();
+  });
+
+  it.each([
+    ['KLP', 'kelpline', 'at KLP'],
+    ['KLP', 'purser at Kelpline', 'purser at KLP'],
+    // What they typed finds it.
+    ['Kelpline AB', 'kelpline', 'kelpline'],
+  ])('is shown by the name their feed has it by: %s for “%s”', async (company, typed, asks) => {
+    listed('Purser');
+    await showWith(job('1'));
+    await settings.set('feedEmployers', [{ board: 'ashby', name: 'kelpline', company }]);
+    await userEvent.fill(role(), typed);
+    await press('Look for them').click();
+    const added = `${company} added. Its one open job is in your list.`;
+    await expect.element(text(added)).toBeVisible();
+    await expect.element(role()).toHaveValue(asks);
+    await expect.poll(titles).toEqual(['Purser']);
+    await expect.poll(() => document.activeElement?.textContent).toBe('Purser');
+  });
+
+  it('isn’t asked for again once it’s found by another name on the site they pasted', async () => {
+    await showWith(job('1'));
+    await settings.set('feedEmployers', [{ board: 'ashby', name: 'klp', company: 'KLP' }]);
+    postings.set(SITE, '<a href="https://jobs.ashbyhq.com/klp">Careers</a>');
+    const its = 'https://api.ashbyhq.com/posting-api/job-board/klp?includeCompensation=true';
+    postings.set(its, { jobs: [{ id: '1', title: 'Purser', location: 'Ystad', isListed: true }] });
+    await notFound();
+    const answer = Promise.withResolvers<boolean>();
+    browserSays = () => answer.promise;
+    await userEvent.type(where(), 'klp.example{Enter}');
+    await expect.element(text('Looking on klp.example…')).toBeVisible();
+    await userEvent.click(role());
+    answer.resolve(true);
+    await expect.element(text('KLP added. Its one open job is in your list.')).toBeVisible();
+    // They've gone back to what they typed, which is theirs to change.
+    await expect.element(role()).toHaveValue('kelpline');
+    await expect.element(text(OFFER)).toBeVisible();
+    expect(where().elements()).toEqual([]);
+  });
+
   it('is looked for by its page on a job board with nothing asked of the browser', async () => {
     await showWith(job('1'));
     await notFound();
