@@ -126,9 +126,10 @@ jobs:
       - id: open
         run: pnpm jobs:crawl-careers crawled "$CRAWL"
         timeout-minutes: 315
-      # What it had by then is kept where it failed too. The sites that are left go first, so that
-      # there's never a run with nothing left that isn't done.
-      - if: ${{ !cancelled() && steps.open.outcome != 'skipped' }}
+      # What it had by then is kept where it failed too. The sites that are left go first, and nothing
+      # goes without them, so that there's never a run with nothing left that isn't done.
+      - id: left
+        if: ${{ !cancelled() && steps.open.outcome != 'skipped' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: waiting-${{ env.CRAWL }}
@@ -136,7 +137,7 @@ jobs:
           if-no-files-found: ignore
           overwrite: true
           retention-days: 30
-      - if: ${{ !cancelled() && steps.open.outcome != 'skipped' }}
+      - if: ${{ !cancelled() && steps.left.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: crawled-${{ env.CRAWL }}
