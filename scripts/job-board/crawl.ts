@@ -14,8 +14,9 @@ import { listsAll, SYSTEMS } from './systems';
  */
 
 const CRAWLS = 'https://index.commoncrawl.org/collinfo.json';
-const indexOf = (crawl: string) =>
-  `https://data.commoncrawl.org/cc-index/collections/${crawl}/indexes`;
+/** Where the crawls' own files are. */
+export const ARCHIVE = 'https://data.commoncrawl.org';
+const indexOf = (crawl: string) => `${ARCHIVE}/cc-index/collections/${crawl}/indexes`;
 
 /**
  * The boards' hosts, as the index has them: from the end, and in order. On Personio, Recruitee and

@@ -78,6 +78,10 @@ export function isOneEmployers({ jobs, companies }: Pick<Seen, 'jobs' | 'compani
 /** A host without the "www." that many answer with and without. */
 export const bare = (host: string): string => host.replace(/^www\./, '');
 
+/** Whether a page is on a hiring board there's a reader for. */
+export const isOnBoard = (address: string): boolean =>
+  postingAt(address.replace(/^http:/, 'https:')) !== undefined;
+
 /** How many ways of writing its jobs' pages are kept of a site. */
 const MOST_KEPT = 3;
 /** The ways most of a site's jobs' pages were written, less any that's one page's own: "cook". */
@@ -94,10 +98,7 @@ const mostWritten = ({ shapes }: Seen): string[] =>
  * without is the one that had more jobs.
  */
 export function careersAmong(seen: readonly Seen[]): Sites['sites'] {
-  const theirs = seen.filter(
-    (site) =>
-      isOneEmployers(site) && postingAt(site.page.replace(/^http:/, 'https:')) === undefined,
-  );
+  const theirs = seen.filter((site) => isOneEmployers(site) && !isOnBoard(site.page));
   return Object.fromEntries(
     [...Map.groupBy(theirs, ({ host }) => bare(host)).values()].flatMap((twins) =>
       twins

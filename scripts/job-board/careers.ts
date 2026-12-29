@@ -88,7 +88,7 @@ const isOn = (host: string, domains: readonly string[]) =>
 /** Whether a site's terms keep programs out of it. */
 export const keepsOut = (host: string) => isOn(host, LEFT_OUT);
 /** Whether a site is one of those, or on a job system whose sites are read by its own lists. */
-const isLeftOut = (host: string) =>
+export const isLeftOut = (host: string) =>
   isOn(host, LEFT_OUT) ||
   isOn(
     host,
