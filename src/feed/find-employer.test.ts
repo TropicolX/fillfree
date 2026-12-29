@@ -97,6 +97,31 @@ describe('findEmployer', () => {
     });
   });
 
+  it('gives one on Greenhouse’s EU instance as there, where its jobs’ pages are', async () => {
+    const found = async (page: string) => {
+      const jobs = [{ id: 7, title: 'Purser', absolute_url: page }];
+      const send: typeof fetch = (input) =>
+        Promise.resolve(
+          (input instanceof Request ? input.url : input.toString()).includes('/kelpline/jobs')
+            ? Response.json({ jobs })
+            : new Response(null, { status: 404 }),
+        );
+      const looked = await findEmployer('Kelpline', send);
+      return looked.is === 'found' ? looked.employer : undefined;
+    };
+    const kelpline = { board: 'greenhouse', name: 'kelpline', company: 'Kelpline' };
+    const eu = 'https://job-boards.eu.greenhouse.io/kelpline/jobs/7';
+    expect(await found(eu)).toEqual({ ...kelpline, eu: true });
+    expect(await found(eu.replace('.eu', ''))).toEqual(kelpline);
+    expect(await found('https://kelpline.example/jobs?gh_jid=7')).toEqual(kelpline);
+  });
+
+  it('asks for none too long to be a board’s name', async () => {
+    const { send, asked } = boards({});
+    expect(await findEmployer('kelp'.repeat(26), send)).toEqual({ is: 'not-found' });
+    expect(asked).toEqual([]);
+  });
+
   it('goes on to a board’s other names past one with nothing on it', async () => {
     const lists = { [`${ASHBY}/kelpline`]: 0, [`${GREENHOUSE}/kelpline/jobs`]: 0 };
     const { send } = boards({ ...lists, [`${GREENHOUSE}/kelplineinc/jobs`]: 1 });

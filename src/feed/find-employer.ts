@@ -46,7 +46,9 @@ export async function findEmployer(
   if (asked === '') return { is: 'not-found' };
   const words = asked.split(' ');
   let answers = 0;
+  let requests = 0;
   const asking: typeof fetch = async (input, init) => {
+    requests += 1;
     const answer = await send(input, init);
     answers += 1;
     return answer;
@@ -54,11 +56,13 @@ export async function findEmployer(
   const lookOn = async (board: FeedBoard, eu = false): Promise<Found[]> => {
     const found: Found[] = [];
     for (const name of new Set(NAMES[board](words))) {
-      const employer = Employer.safeParse({ board, name, company, ...(eu && { eu }) }).data;
+      const employer = Employer.safeParse({ board, name, company }).data;
       if (employer === undefined) continue;
-      const open = (await listedOn(board, name, asking, eu, WAIT))?.length;
-      if (open !== undefined) found.push({ employer, open });
-      if (open !== undefined && open > 0) break;
+      const jobs = await listedOn(board, name, asking, eu, WAIT);
+      if (jobs === undefined) continue;
+      const isInEu = eu || jobs.some((job) => job.eu === true);
+      found.push({ employer: isInEu ? { ...employer, eu: true } : employer, open: jobs.length });
+      if (jobs.length > 0) break;
     }
     return found;
   };
@@ -66,5 +70,5 @@ export async function findEmployer(
   const found = await Promise.all([...boards.map((board) => lookOn(board)), lookOn('lever', true)]);
   const [most] = found.flat().sort((one, other) => other.open - one.open);
   if (most !== undefined) return { is: 'found', ...most };
-  return { is: answers > 0 ? 'not-found' : 'no-answer' };
+  return { is: requests > 0 && answers === 0 ? 'no-answer' : 'not-found' };
 }
