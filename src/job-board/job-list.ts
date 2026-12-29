@@ -126,9 +126,14 @@ export interface PageOf {
   elsewhere: number;
   /** The company the search names, where it has jobs. */
   company?: CompanyNamed;
+  /** Whether its words alone find few jobs or none, in any country, and name no company with some. */
+  isRare?: boolean;
   /** The best of them best fit first, where it fits well: the id of the first they haven't sent. */
   best?: string;
 }
+
+/** How few jobs words find for it to be worth saying more of what they may name. */
+const FEW = 25;
 
 /** What there is among all the jobs, for the head and what the filters offer. */
 export interface AllOf {
@@ -317,6 +322,12 @@ function jobList(
       mine.find((job) => companyAsked(job.company) === company);
     return { name: its?.company.trim() ?? '', count, isMixed, ...(foundAt && { foundAt }) };
   };
+  /** Whether a search has words, and they alone find few jobs or none. */
+  const isRarelySaid = ({ role = '' }: JobSearch, now: number): boolean => {
+    if (companyAsked(role) === '') return false;
+    const { found, elsewhere } = lookFor({ role }, now);
+    return countIn(found) + elsewhere <= FEW;
+  };
   /** Whether one on a board came to it since they last looked, which on a first look none did. */
   const cameTo = (board: string | undefined, foundAt = 0) => {
     const seenAt = board === STARTUP_JOBS ? look.startupJobs : look.files;
@@ -451,9 +462,12 @@ function jobList(
       const its = countIn(isFound);
       const on = pageOf(page, its, each);
       const company = companyIn(search, isFound);
+      // Most find more than a few by themselves, and need no second look.
+      const isRare = company === undefined && its + elsewhere <= FEW && isRarelySaid(search, now);
       const found = {
         ...{ at: on, found: its, elsewhere },
         ...(company && { company }),
+        ...(isRare && { isRare }),
         fresh: tellsApart ? countOf(isFound, (at) => isNew[at] === 1) : 0,
       };
       const inOrder =

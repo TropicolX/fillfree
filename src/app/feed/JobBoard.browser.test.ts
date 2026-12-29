@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { ShownAt } from '../../errors/Failure';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { inApi } from '../../boards/startup-jobs.fixture';
@@ -20,6 +20,7 @@ import { languagesOf } from '../../jobs/fit/against';
 import { fitter } from '../../jobs/fit/fit';
 import type { Job } from '../../jobs/job';
 import { JobsRepository } from '../../jobs/jobs-repository';
+import { setLogSink } from '../../lib/logger';
 import { Profile } from '../../profiles/profile';
 import { AppDb } from '../../storage/db';
 import { SettingsRepository } from '../../storage/settings';
@@ -1776,6 +1777,80 @@ describe('the job board on the Jobs page', () => {
     await expect.poll(() => settings.get('boardSeenAt')).toBe(3000);
     await expect.element(page.getByRole('button', { name: /new job/ })).not.toBeInTheDocument();
     expect(titles()).toEqual(['Software Engineer 1']);
+  });
+});
+
+describe('a company whose own job board is empty, on the Jobs page', () => {
+  const EMPTY = 'Kelpline has nothing on its job board right now.';
+  const role = () => page.getByRole('textbox', { name: 'Role or company' });
+  const said = () => page.getByRole('status').first().element().textContent;
+  /** The page with these jobs in Sweden, and the roles it asked of the companies with none open. */
+  async function showWith(...jobs: BoardJob[]) {
+    await settings.set('boardPlaces', ['SE']);
+    await kept(2000, { SE: jobs, DE: [job('9', { title: 'Kelpline Fitter' })] });
+    const looked: string[] = [];
+    show({
+      emptyBoardOf: (typed) => {
+        looked.push(typed);
+        return Promise.resolve(/kelpline$/i.test(typed) ? 'Kelpline' : undefined);
+      },
+    });
+    await expect.poll(titles).toHaveLength(jobs.length);
+    return looked;
+  }
+
+  it('is said to be, where nothing has the words, and how they’ll know when it isn’t', async () => {
+    const looked = await showWith(job('1'));
+    await userEvent.fill(role(), 'cook at kelpline');
+    await expect.element(page.getByText(EMPTY, { exact: true })).toBeVisible();
+    const how = 'fillfree keeps looking. Save this search to see when it has something.';
+    await expect.element(page.getByText(how, { exact: true })).toBeVisible();
+    await expect.poll(said).toBe(`${EMPTY} ${how}`);
+    expect(looked).toEqual(['cook at kelpline']);
+
+    // Another's not said to be, nor asked about where there are jobs with its words, or none are.
+    await userEvent.fill(role(), 'harbour');
+    await expect.element(page.getByText('No jobs match this search.')).toBeVisible();
+    await userEvent.click(page.getByRole('button', { name: 'Clear search' }));
+    await expect.poll(titles).toEqual(['Software Engineer 1']);
+    expect(looked).toEqual(['cook at kelpline', 'harbour']);
+  });
+
+  it('is said to be over the few jobs with its name in them', async () => {
+    await showWith(job('1'), job('2', { title: 'Kelpline Planner' }));
+    await userEvent.fill(role(), 'kelpline');
+    await expect.poll(titles).toEqual(['Kelpline Planner']);
+    await expect.element(page.getByText(EMPTY, { exact: true })).toBeVisible();
+    expect(page.getByRole('button', { name: 'Show only theirs' }).elements()).toHaveLength(0);
+    await expect.poll(said).toBe(`1 of 2 jobs. ${EMPTY.slice(0, -1)}. 1 more in another country`);
+
+    await userEvent.fill(page.getByRole('textbox', { name: 'Where' }), 'Ystad remote');
+    await expect.element(page.getByText('No jobs match this search.')).not.toBeInTheDocument();
+    await expect.element(page.getByText(EMPTY, { exact: true })).toBeVisible();
+  });
+
+  it('is said to be where the few jobs with its name are all in other countries', async () => {
+    await showWith(job('1'));
+    await userEvent.fill(role(), 'kelpline');
+    await expect.element(page.getByText('No jobs in Sweden match this search.')).toBeVisible();
+    await expect.element(page.getByText(EMPTY, { exact: true })).toBeVisible();
+    const none = 'No jobs in Sweden match this search. 1 in another country does.';
+    await expect.poll(said).toBe(`${EMPTY} ${none}`);
+  });
+
+  it('is asked of the host, and not where they turned the board off', async () => {
+    const INDEX = 'https://jobs.fillfree.app/2/index.json';
+    await settings.set('boardPlaces', []);
+    expect(await boardHere().emptyBoardOf('kelpline')).toBeUndefined();
+    expect(asked).toEqual([]);
+    await settings.set('boardPlaces', ['SE']);
+    // One that can't be had is none, and is logged.
+    const lines: string[] = [];
+    const restore = setLogSink((_level, message) => lines.push(message));
+    expect(await boardHere().emptyBoardOf('kelpline')).toBeUndefined();
+    restore();
+    expect(asked).toEqual([INDEX]);
+    expect(lines).toEqual(['Jobs: the companies with nothing open couldn’t be read']);
   });
 });
 

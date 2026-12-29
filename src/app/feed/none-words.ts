@@ -3,12 +3,20 @@ import { placesWords } from './board-places';
 import { elsewhereWords, hasOpen } from './jobs-count';
 
 /** What was found in place of none. */
-export interface NoneOf extends Pick<PageOf, 'elsewhere' | 'company'> {
+export interface NoneOf extends Pick<PageOf, 'elsewhere'> {
   /** Where they look, as the head says it. */
   places: readonly string[];
-  /** Whether anything's asked for. */
+  /** Whether anything's asked for, and whether the search is one they saved. */
   isSearch: boolean;
+  isSaved?: boolean;
+  /** The company they named, with the jobs it has, or its name where its job board is empty. */
+  company?: PageOf['company'] | undefined;
+  emptyBoard?: string | undefined;
 }
+
+/** What's said of a company whose job board has nothing now. */
+export const isEmptyNow = (company: string): string =>
+  `${company} has nothing on its job board right now`;
 
 /** What a search that finds nothing says. */
 const NOTHING_FOUND = 'No jobs match this search.';
@@ -23,10 +31,10 @@ export const ofCompany = (company: CompanyNamed): string =>
 
 /**
  * That nothing matches, and what to try, or that the company they named has jobs that don't match
- * the rest; or that nothing does in their countries, and how many do in others. `said` is what's
- * read out of it.
+ * the rest, or has none at all; or that nothing does in their countries, and how many do in others.
+ * `said` is what's read out of it.
  */
-export function noneFound({ places, isSearch, elsewhere, company }: NoneOf): {
+export function noneFound({ places, isSearch, isSaved, elsewhere, company, emptyBoard }: NoneOf): {
   title: string;
   says: string;
   said: string;
@@ -34,6 +42,13 @@ export function noneFound({ places, isSearch, elsewhere, company }: NoneOf): {
   const whole = (title: string, says: string) => ({ title, says, said: `${title} ${says}` });
   if (elsewhere === 0 && company !== undefined) {
     return whole(NOTHING_FOUND, `${noneMatch(company)}.`);
+  }
+  if (elsewhere === 0 && emptyBoard !== undefined) {
+    const shows = isSaved === true ? ', and your saved search shows' : '. Save this search to see';
+    return whole(
+      `${isEmptyNow(emptyBoard)}.`,
+      `fillfree keeps looking${shows} when it has something.`,
+    );
   }
   if (elsewhere === 0) {
     const says = 'Try fewer words, or fewer filters.';

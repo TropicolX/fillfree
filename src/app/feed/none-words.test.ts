@@ -32,9 +32,20 @@ describe('what’s said where a search finds no job', () => {
     );
   });
 
+  it('is that the company’s own board is empty, and how they’ll know when it isn’t', () => {
+    const title = 'Kelpline has nothing on its job board right now.';
+    const says = 'fillfree keeps looking. Save this search to see when it has something.';
+    expect(noneFound({ ...NONE, emptyBoard: 'Kelpline' })).toEqual({
+      ...{ title, says, said: `${title} ${says}` },
+    });
+    expect(noneFound({ ...NONE, emptyBoard: 'Kelpline', isSaved: true }).says).toBe(
+      'fillfree keeps looking, and your saved search shows when it has something.',
+    );
+  });
+
   it('is how many there are in other countries, for a search or for none, first', () => {
     const company = { name: 'Kelpline', count: 3, isMixed: false };
-    const two = noneFound({ ...NONE, elsewhere: 2, company });
+    const two = noneFound({ ...NONE, elsewhere: 2, company, emptyBoard: 'Kelpline' });
     expect(two).toMatchObject({
       ...{ title: 'No jobs in Sweden match this search.', says: '2 in other countries do.' },
       said: 'No jobs in Sweden match this search. 2 in other countries do.',

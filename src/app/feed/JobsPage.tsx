@@ -49,6 +49,7 @@ import type { JobBoard } from './job-board';
 import type { ReadAs, ReadJobs } from './read-jobs';
 import { useBoardChoice } from './use-board-choice';
 import { useBoardNews } from './use-board-news';
+import { useEmptyBoard } from './use-empty-board';
 import { JobFilters } from './JobFilters';
 import { elsewhereWords, jobsCount } from './jobs-count';
 import { MoreElsewhere } from './MoreElsewhere';
@@ -57,7 +58,7 @@ import { JobsHead } from './JobsHead';
 import { useAnswer } from './use-answer';
 import { YourSearches, type SavedSearchServices } from './SavedSearches';
 import { OrderPill } from './OrderPill';
-import { noneFound, ofCompany } from './none-words';
+import { isEmptyNow, noneFound, ofCompany } from './none-words';
 import { NoneFound } from './NoneFound';
 import { OfCompany } from './OfCompany';
 import { OtherBoards } from './OtherBoards';
@@ -588,13 +589,23 @@ export function JobsPage({
   const awaited = found === 0 && choice.lacks === 'coming';
   // How many more there are in other countries, said once there's no more in theirs.
   const elsewhere = listed?.elsewhere ?? 0;
-  // A company called what was typed, whose jobs others are listed with.
+  // A company called what was typed: whose jobs others are listed with, or whose board is empty.
   const company = listed?.company;
+  const emptyBoard = useEmptyBoard(
+    jobBoard,
+    listed?.isRare === true ? listed.search.role : undefined,
+  );
   const none = {
     ...{ places: asks?.read.places ?? [], isSearch: isOfSearch, elsewhere },
-    ...(company && { company }),
+    ...{ isSaved: inUse !== undefined, company, emptyBoard },
   };
+  const isNone = found === 0 && elsewhere === 0;
   const theirs = found > 0 && company?.isMixed === true ? company : undefined;
+  const aside = theirs
+    ? ofCompany(theirs)
+    : isNone
+      ? undefined
+      : emptyBoard && isEmptyNow(emptyBoard);
   const pageLine = pages > 1 ? `Page ${figure(page)} of ${figure(pages)}` : undefined;
   const hasMore = isOfSearch && page === pages && elsewhere > 0;
   const moreLine = hasMore ? elsewhereWords(elsewhere, ' more') : undefined;
@@ -602,8 +613,8 @@ export function JobsPage({
     awaited
       ? ''
       : found === 0
-        ? noneFound(none).said
-        : [countLine, pageLine, theirs && ofCompany(theirs), moreLine].filter(Boolean).join('. '),
+        ? [aside, noneFound(none).said].filter(Boolean).join('. ')
+        : [countLine, pageLine, aside, moreLine].filter(Boolean).join('. '),
     `${String(searchQuery(search))} ${String(asked)}`,
   );
   useFirstShown(now !== undefined && all.count === 0 ? waiting : 0, showNew);
@@ -782,14 +793,7 @@ export function JobsPage({
         <GlideScope
           className={styles['feed']}
           ready={onPage !== undefined}
-          of={[
-            ...listedAs,
-            beside,
-            searching,
-            inQueue,
-            choice.line === undefined,
-            theirs && ofCompany(theirs),
-          ]}
+          of={[...listedAs, beside, searching, inQueue, choice.line === undefined, aside]}
         >
           {choice.line}
           {/* The filters, then a line of the list's own: how many it has, what to do with a search,
@@ -847,11 +851,11 @@ export function JobsPage({
                 </div>
               )}
             </div>
-            {theirs !== undefined && (
+            {aside !== undefined && (
               <OfCompany
-                says={ofCompany(theirs)}
+                says={aside}
                 onShow={
-                  theirs.foundAt &&
+                  theirs?.foundAt &&
                   (() => {
                     showTheirs(theirs);
                   })

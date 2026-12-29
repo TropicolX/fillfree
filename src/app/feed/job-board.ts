@@ -20,6 +20,7 @@ import type { AppDb } from '../../storage/db';
 import type { SettingsRepository } from '../../storage/settings';
 import { live, type Live } from '../live';
 import { placesSeen } from './board-for';
+import { emptyBoards } from './empty-boards';
 
 /*
  * The job board's part of the Jobs page (DESIGN 7, "The job board on the Jobs page"): the countries
@@ -126,6 +127,11 @@ export interface JobBoard {
    * where the board couldn't be read.
    */
   open: (job: Job) => Promise<{ job: Job; posting: KeptPosting | undefined }>;
+  /**
+   * The company a role's words name whose job board is there and empty, as its name is written: none
+   * where there's no such company, or it can't be told now.
+   */
+  emptyBoardOf: (role: string) => Promise<string | undefined>;
 }
 
 export function jobBoard(
@@ -148,6 +154,7 @@ export function jobBoard(
 ): JobBoard {
   const jobs = new JobsRepository(db);
   const keepPosting = postingKeeper(db, (pieces) => Promise.resolve(partsHere(pieces)));
+  const emptyBoardIn = emptyBoards(send);
   /** Their key for Startup Jobs, unless it was refused the last time it was used. */
   const startupJobsKeyTaken = async () =>
     (await startupJobsRefused(db)) ? undefined : startupJobsKey();
@@ -208,6 +215,14 @@ export function jobBoard(
       // None gives it: only another source of the same job may have.
       const none = { jobId: kept.id, from: job.source, stamp: '', parts: [] };
       return { job: kept, posting: posting ?? (from.length === 0 ? none : undefined) };
+    },
+    async emptyBoardOf(role) {
+      // Nothing's asked for where they turned the board off.
+      if ((await placesSeen(profile, settings)).length === 0) return undefined;
+      return emptyBoardIn(role).catch((error: unknown) => {
+        logger.warn('Jobs: the companies with nothing open couldn’t be read', error);
+        return undefined;
+      });
     },
   };
 }
