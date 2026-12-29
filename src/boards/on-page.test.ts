@@ -248,6 +248,7 @@ describe('the pages of a site a page links to for its jobs', () => {
     ['an address that isn’t one', '<base href="https://[/">', 'team/careers'],
     ['a comment, which says nothing', '<!-- <base href="/en/"> -->', 'team/careers'],
     ['a comment, then a tag', '<!-- <base href="/en/"> --><base href="/no/">', 'no/careers'],
+    ['a script that never ends', `<script>'<base href="/en/">'`, 'team/careers'],
     ['a script, which says nothing', `<script>'<base href="/en/">'</script>`, 'team/careers'],
     [
       'a script, then a tag',
