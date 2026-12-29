@@ -325,7 +325,9 @@ export function JobsPage({
   // fits changing don't reorder the list under them: so by these jobs' own count, not one held on to.
   const worked = workedOut(now, all.count === 0 ? undefined : all.tally);
   const [own, setOwn] = useState<{ order: JobsOrder; isOfLeft: boolean }>();
-  // What the list as it was left opened in stands only until the jobs there are now settle it.
+  // What the list as it was left opened in stands only until the jobs there are now settle it, and for
+  // its own rows alone (`left`), so none of theirs show in one order and then in another.
+  const [left, setLeft] = useState<Listed>();
   const isOfLeft = asks?.read.isAsLeft === true;
   const isToSettle = own === undefined || (own.isOfLeft && !isOfLeft);
   if (isToSettle && worked !== undefined) setOwn({ order: worked, isOfLeft });
@@ -333,7 +335,8 @@ export function JobsPage({
   // Where their countries have none there's no fit to go by, and never will be: those elsewhere come
   // the newest first. That's no order to settle on, as theirs can still come.
   const unsettled = now !== undefined && all.count === 0 ? 'newest' : undefined;
-  const settled = chosen ?? own?.order ?? worked;
+  const opensIn = isToSettle && left === undefined ? undefined : own?.order;
+  const settled = chosen ?? opensIn ?? worked;
   const order: JobsOrder | undefined = settled ?? unsettled;
   // Best fit first only where there's a profile to measure.
   const byFit = order === 'fit' && now?.fit !== undefined;
@@ -372,7 +375,6 @@ export function JobsPage({
   // The list as it was left stays until there's another with its rows, in the order that's settled:
   // the first of what there is now can have none, while the fits of the jobs they've kept are worked
   // out, and those say the order.
-  const [left, setLeft] = useState<Listed>();
   const isLeft = lastListed?.jobs.read.isAsLeft === true;
   const isSettled = !isToSettle || (chosen ?? unsettled) !== undefined;
   const isInOrder = isSettled && lastListed?.inOrder === inOrder;

@@ -22,7 +22,8 @@ const FORM = 1;
 export interface ListAsLeft {
   /**
    * The jobs as they were left, where they're still for the same: they answer with what's kept, and
-   * have the ones read now (`now`) answer the rest.
+   * have the ones read now (`now`) answer the rest. Another page than theirs isn't answered at all, as
+   * it would be taken for what was left: it's asked of the ones there are now, once they're shown.
    */
   read: (fit: FitInUse | undefined, now: Promise<AskedJobs>) => Promise<AskedJobs | undefined>;
   keep: (fit: FitInUse | undefined, opening: Opening) => Promise<void>;
@@ -58,7 +59,7 @@ class JobsAsLeft implements AskedJobs {
   async page(asked: Omit<PageAsked, 'now'>): Promise<AskedPage> {
     const { order, page } = this.left;
     const isKept = !isSet(asked.search) && asked.page === 1 && asked.order === order;
-    if (!isKept) return (await this.now).page(asked);
+    if (!isKept) return new Promise(() => undefined);
     const { best, why, ...rest } = page;
     // One they've applied to since is no longer the best of them.
     if (best === undefined || asked.sent.has(best)) return rest;

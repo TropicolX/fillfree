@@ -207,6 +207,35 @@ describe('the list as it was left', () => {
     },
   );
 
+  it.each([
+    ['a search', '#/jobs?role=harbour+ferries', [COOK, PILOT, DIVER], ['Diver', 'Cook', 'Pilot']],
+    ['another page', '#/jobs?page=2', [...MANY, PILOT, DIVER], ['Pilot 0', 'Pilot']],
+  ])('gives %s no order of its own', async (_, hash, jobs, then) => {
+    await openAndLeave(fitBy({ pilot: 10, diver: 20 }));
+    const posting = Promise.withResolvers<undefined>();
+    const postings: PostingsOf = async (ids) => {
+      await posting.promise;
+      return POSTINGS(ids);
+    };
+    location.hash = hash;
+    const reading = Promise.withResolvers<undefined>();
+    const read = vi.fn(kept().read);
+    const asLeft = { ...kept(), read };
+    open({ ...fitBy({ diver: 95 }), jobs, postings, asLeft, until: reading.promise });
+    const seen = new Set<string>();
+    const watch = new MutationObserver(() => seen.add(titles().join()));
+    watch.observe(document.body, { subtree: true, childList: true, characterData: true });
+    // What was left is there first.
+    await expect.poll(() => read.mock.settledResults[0]?.value).toBeDefined();
+    await new Promise((done) => setTimeout(done, 200));
+    reading.resolve(undefined);
+    await new Promise((done) => setTimeout(done, 300));
+    posting.resolve(undefined);
+    await expect.poll(titles).toEqual(then);
+    watch.disconnect();
+    expect([...seen].filter(Boolean)).toEqual([then.join()]);
+  });
+
   it('is let go of where their places have no jobs now, for the newest elsewhere', async () => {
     const scored = fitBy({ pilot: 82, diver: 91 });
     await openAndLeave(scored);

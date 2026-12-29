@@ -141,7 +141,10 @@ describe('the list as it was left', () => {
       { ...ASKED, page: 2 },
       { ...ASKED, order: 'newest' },
     ] as const;
-    for (const other of others) expect(await jobs?.page(other)).toBe('page');
+    // Another page isn't, as it would be taken for the list as it was left.
+    const pages = others.map((other) => jobs?.page(other));
+    const rest = new Promise((done) => setTimeout(done, 20, 'none yet'));
+    expect(await Promise.race([...pages, rest])).toBe('none yet');
     expect(await jobs?.jobAt('pilot')).toEqual({ job, score: 82, isNew: false });
     expect(await jobs?.jobAt('diver')).toBe('jobAt');
     await jobs?.become('diver', job);
@@ -149,7 +152,6 @@ describe('the list as it was left', () => {
     expect(await jobs?.atCompanyOf(job, 3)).toBe('atCompanyOf');
     expect(await jobs?.newBeside()).toBe('newBeside');
     expect(asked).toEqual([
-      ...others.map((other) => ['page', other]),
       ...[
         ['jobAt', 'diver'],
         ['become', 'diver', job],
