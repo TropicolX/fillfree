@@ -177,38 +177,52 @@ describe('an employer by where someone points', () => {
 
   /** A site with a page for every company, whose own jobs are at Tidewater’s board. */
   const manyOn = (at: string, page: string) => ({
-    'https://harbours.example/': link('/careers'),
+    'https://harbours.example/': `${link('/careers')}${link('https://jobs.lever.co/tidewater')}`,
     'https://harbours.example/careers': link('https://jobs.lever.co/tidewater'),
+    'https://harbours.example/jobs/open': link('https://jobs.ashbyhq.com/kelpline'),
     [`https://${at}`]: page,
   });
-  const pointedTo = (at: string) =>
-    ({ is: 'site', address: `https://${at}`, domain: 'harbours.example' }) as const;
-  const LISTS = { [`${LEVER}/tidewater`]: 5, ...LISTED };
+  const onMany = (company: string, at: string, page: string) => {
+    const { send, asked } = web(manyOn(at, page), { [`${LEVER}/tidewater`]: 5, ...LISTED });
+    const site = { is: 'site', address: `https://${at}`, domain: 'harbours.example' } as const;
+    return { looked: employerPointedAt(company, site, send), asked };
+  };
 
   it.each([
-    ['its page', 'harbours.example/company/kelp-line'],
-    ['its page, spelled its own way', 'harbours.example/K%C3%A9lpline'],
-    ['a host by its name', 'kelpline.harbours.example/'],
-  ])('takes only one called as the company is from %s on a site of many', async (_, at) => {
-    const others = web(manyOn(at, link('https://harbours.example/careers')), LISTS);
-    expect(await found(others.send, pointedTo(at))).toBe('not-found');
+    ['Kelpline', 'harbours.example/company/kelpline'],
+    ['Kelpline Ports', 'harbours.example/company/kelpline'],
+    ['Kelpline', 'harbours.example/K%C3%A9lpline'],
+    ['Kelpline', 'harbours.example/company/4711'],
+    ['Kelp & Line', 'harbours.example/company/kelp-line'],
+    ['Kelpline', 'kelpline.harbours.example/'],
+    ['Kp', 'harbours.example/kp'],
+  ])('takes nobody else’s jobs for %s’s from %s, on a site of many', async (company, at) => {
+    const { looked, asked } = onMany(company, at, link('https://harbours.example/careers'));
+    expect(await looked).toEqual({ is: 'not-found' });
     // The others’ boards aren’t asked at all.
-    expect(others.asked()).not.toContain(`${LEVER}/tidewater`);
-    const its = web(manyOn(at, link('https://jobs.ashbyhq.com/kelpline')), LISTS);
-    expect(await found(its.send, pointedTo(at))).toEqual([KELPLINE, 3]);
+    expect(asked()).not.toContain(`${LEVER}/tidewater`);
   });
 
-  it('takes one called otherwise from a site that’s the company’s own', async () => {
-    const lists = { [`${LEVER}/tidewater`]: 5 };
+  it.each(['Kelpline', 'Kelp & Line'])(
+    'follows the links on %s’s page there, though the site’s own jobs are named first',
+    async (company) => {
+      const at = 'harbours.example/company/kelpline';
+      const { looked } = onMany(company, at, link('https://harbours.example/jobs/open'));
+      expect(await looked).toMatchObject({ is: 'found', employer: { ...KELPLINE, company } });
+    },
+  );
+
+  it.each([
+    ['the domain, with the company’s name in it', `${SITE}/ports/list`, 'kelpline.example'],
+    ['its front page', 'https://klp.example/', 'klp.example'],
+    ['its page of jobs', 'https://www.klp.example/en/careers.html', 'klp.example'],
+    ['its host for them', 'https://careers.klp.example/open-positions', 'klp.example'],
+  ])('takes one called otherwise by %s', async (_, address, domain) => {
     const page = link('https://jobs.lever.co/tidewater');
-    const theirs = [{ ...KELPLINE, board: 'lever', name: 'tidewater' }, 5];
-    // Its name is in the domain, or nowhere in the address.
-    const named = web({ '/kelpline/careers': page }, lists);
-    const at = { ...HOME, address: `${SITE}/kelpline/careers` };
-    expect(await found(named.send, at)).toEqual(theirs);
-    const short = web({ 'https://klp.example/careers': page }, lists);
-    const klp = { is: 'site', address: 'https://klp.example/careers', domain: 'klp.example' };
-    expect(await found(short.send, { ...klp, is: 'site' })).toEqual(theirs);
+    const pages = address.startsWith(SITE) ? { '/ports/list': page } : { [address]: page };
+    const { send } = web(pages, { [`${LEVER}/tidewater`]: 5 });
+    const theirs = { ...KELPLINE, board: 'lever', name: 'tidewater' };
+    expect(await found(send, { is: 'site', address, domain })).toEqual([theirs, 5]);
   });
 
   it('takes one with jobs before one with none, and the first there is where none has any', async () => {

@@ -58,9 +58,13 @@ const USUAL = ['/careers', '/jobs'];
 /** How many of the employers a site names are asked for. */
 const ASKED_FOR = 3;
 
-/** The employers named on a company's own site, or nothing where none of it could be read. */
+/**
+ * The first employers a site names that will do (`isTaken`), or nothing where none of it could be
+ * read.
+ */
 async function employersAt(
   { address, domain }: { address: string; domain: string },
+  isTaken: (on: OnFeedBoard) => boolean,
   send: typeof fetch,
 ): Promise<OnFeedBoard[] | undefined> {
   const isOnSite = (host: string) => host === domain || host.endsWith(`.${domain}`);
@@ -87,7 +91,8 @@ async function employersAt(
     // Where neither page they start from comes, no other will.
     if (depth === 0 && came.length === 0) return undefined;
     const employers = employersOn(came.map(({ at, markup }) => `"${at}" ${markup}`).join(' '));
-    if (employers.some(isRead)) return employers.filter(isRead);
+    const taken = employers.filter(isRead).filter(isTaken);
+    if (taken.length > 0) return taken;
     const links = came.flatMap(({ at, markup }) => jobsPagesOn(markup, at, isOnSite));
     const usual = USUAL.map((path) => new URL(path, front).href);
     turn = [];
@@ -103,47 +108,55 @@ async function employersAt(
 
 /** A name in one word, as an address or a board spells it. */
 const spelled = (name: string) => companyAsked(name).replaceAll(' ', '');
-/** Whether two of those are much the same: one is in the other. */
-const isLike = (one: string, other: string) => one.includes(other) || other.includes(one);
+/** The ways a company's own can be spelled: "Harbour & Pilot" is "harbourpilot" too. */
+const spellings = (company: string) => {
+  const words = companyAsked(company).split(' ');
+  const ways = [words, words.filter((word) => word !== 'and')].map((way) => way.join(''));
+  return ways.filter((way) => way !== '');
+};
 
-/** A path's letters as they're read, where they can be. */
-function readable(path: string): string {
-  try {
-    return decodeURI(path);
-  } catch {
-    return path;
-  }
-}
-
-/**
- * Whether an address is a company's page on a site that has one for each of many: its name is in
- * the address, and not in the site's own.
- */
-function isOneOfMany({ address, domain }: { address: string; domain: string }, called: string) {
-  const { hostname, pathname } = new URL(address);
-  const [name = ''] = domain.split('.');
-  const rest = `${hostname.slice(0, -domain.length)} ${readable(pathname)}`;
-  return !isLike(spelled(name), called) && spelled(rest).includes(called);
-}
+/** What a site's own address has beside its domain: the way to its front page, or to its jobs. */
+const ITS_OWN = new RegExp(
+  `^(?:${[
+    ...['', 'www', '[a-z]{2}', '[a-z]{2}[-_][a-z]{2}', 'index', 'home', 'html?', 'php', 'aspx?'],
+    ...['about', 'about[-_]?us', 'company', 'team', 'people', 'culture', 'life', 'careers?'],
+    ...['jobs?', 'join', 'join[-_]?us', 'work[-_]?with[-_]?us', 'hiring', 'recruiting'],
+    ...['vacanc(?:y|ies)', 'openings', '(?:open|current)[-_](?:roles|positions|jobs|openings)'],
+    ...['karriere', 'stellen(?:angebote)?', 'vacatures', 'carri[eè]res?', 'emplois?', 'empleos?'],
+  ].join('|')})$`,
+  'iu',
+);
 
 /**
  * The employer someone points to, called `company`. Where a site names more than one, the ones
  * called as the company is come first, and then the ones named most: the first with jobs is it, or
- * the first there is. On a site of many companies the others aren't taken at all, as they're the
- * site's own, or another's. `unread` is where none of the site could be read.
+ * the first there is. One called otherwise will do only on a site that's surely the company's own,
+ * by its name or by an address with nothing in it but the way to its jobs: many sites have a page
+ * for each of many companies, and jobs of their own. `unread` is where none of the site could be
+ * read.
  */
 export async function employerPointedAt(
   company: string,
   pointed: Pointed,
   send: typeof fetch = fetch,
 ): Promise<LookedFor | { is: 'unread' }> {
-  const named = pointed.is === 'board' ? [pointed.on] : await employersAt(pointed, send);
+  const called = spellings(company);
+  const isCalled = (name: string) =>
+    called.some((way) => way.includes(spelled(name)) || spelled(name).includes(way));
+  const isTheirs = ({ address, domain }: { address: string; domain: string }) => {
+    const { hostname, pathname } = new URL(address);
+    const beside = `${hostname.slice(0, -domain.length)}/${pathname}`.split(/[./]/u);
+    const isItsOwn = (word: string) => ITS_OWN.test(word) && !called.includes(spelled(word));
+    return isCalled(domain.split('.')[0] ?? '') || beside.every(isItsOwn);
+  };
+  const isAny = pointed.is === 'board' || isTheirs(pointed);
+  const isTaken = (on: OnFeedBoard) => isAny || isCalled(on.company);
+  const named = pointed.is === 'board' ? [pointed.on] : await employersAt(pointed, isTaken, send);
   if (named === undefined) return { is: 'unread' };
-  const called = spelled(company);
-  const isCalled = (on: OnFeedBoard) => isLike(spelled(on.company), called);
-  const others = named.filter((on) => !isCalled(on));
-  const isOnlyCalled = pointed.is === 'site' && isOneOfMany(pointed, called);
-  const likeliest = [...named.filter(isCalled), ...(isOnlyCalled ? [] : others)];
+  const likeliest = [
+    ...named.filter((on) => isCalled(on.company)),
+    ...named.filter((on) => !isCalled(on.company)),
+  ];
   const { asking, isSilent } = heard(send);
   let first: Found | undefined;
   for (const { board, company: name, eu } of likeliest.slice(0, ASKED_FOR)) {
