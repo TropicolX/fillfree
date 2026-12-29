@@ -21,8 +21,8 @@ import { domainFor, iconsOn, logoOn, pageOf, placesOn } from './logo-places';
 import { StockPictures } from './logo-stock';
 import { isNamedFor } from './logo-whose';
 import { memorySaid } from './memory';
-import { rulesIn } from './robots';
 import { systemOf } from './systems';
+import { LONGEST_GAP, ONCE, RulesOfWebsites } from './website-rules';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -128,23 +128,10 @@ function dueNow(
     .toSorted((a, b) => triedAt(a) - triedAt(b));
 }
 
-/** Asked for once: an employer that doesn't answer is looked at again in a few days. */
-const ONCE = { once: true };
 /** A refusal, which would be the same in a few days. A busy or slow host's answer isn't one. */
 const REFUSED = /^HTTP 4(?!08|29)/;
-/** The longest pause between two requests that a website is left. One that asks for more isn't read. */
-const LONGEST_GAP = 60 * 1000;
 /** How many times a website can lead to another, such as from its old name to its new. */
 const MOST_HOPS = 3;
-
-/** What a website lets a program do. */
-interface Rules {
-  /** The origin whose rules they are. */
-  there: string;
-  mayAsk: (address: string) => boolean;
-  /** How long it asks for between two requests. */
-  gap: number;
-}
 
 /** Looks for one employer's logo. */
 class Search {
@@ -161,8 +148,8 @@ class Search {
   readonly #been = new Set<string>();
   /** The images it has looked at: a site's pages can all name the same ones. */
   readonly #seen = new Set<string>();
-  /** What each website it has asked lets a program do, by its origin. */
-  readonly #rules = new Map<string, Rules>();
+  /** What each website it has asked lets a program do. */
+  readonly #rules: RulesOfWebsites;
   /** The logos at the top of the pages it has read, and the pause before each. */
   readonly #tops: { address: string; gap: number }[] = [];
 
@@ -173,6 +160,11 @@ class Search {
       this.hasLooked = true;
       return ask(...asked);
     };
+    this.#rules = new RulesOfWebsites(async (...asked) => {
+      const answer = await this.#ask(...asked);
+      this.#answered(answer);
+      return answer;
+    });
   }
 
   /** The rank of the best there is so far: less than any logo's where there's none. */
@@ -236,34 +228,18 @@ class Search {
     }
   }
 
-  /** What a website has at an address, and where that was: nothing where there's no such page. */
-  async #read(address: string, what: 'file' | 'page') {
-    const came = await this.#ask(address, what, ONCE);
+  /** The page a website has at an address, and where that was: nothing on it where there's none. */
+  async #read(address: string) {
+    const came = await this.#ask(address, 'page', ONCE);
     if (came.kind === 'gone') return { data: '', from: address };
     const answer = this.#answered(came);
     return answer && { data: String(answer.data), from: answer.from ?? address };
   }
 
-  /**
-   * What a website lets a program do, asked once: by the rules of the one it leads to, where it does.
-   * Nothing where it didn't answer.
-   */
-  async #rulesOf(origin: string): Promise<Rules | undefined> {
-    const had = this.#rules.get(origin);
-    if (had !== undefined) return had;
-    const robots = await this.#read(`${origin}/robots.txt`, 'file');
-    if (robots === undefined) return undefined;
-    const there = new URL(robots.from).origin;
-    const { mayAsk, gap = 0 } = rulesIn(robots.data, there);
-    const rules = { there, mayAsk, gap };
-    this.#rules.set(origin, rules).set(there, rules);
-    return rules;
-  }
-
   /** Whether a picture may be asked for: by its site's rules where those were read, and its terms. */
   #mayAsk(address: string): boolean {
     const { origin, hostname } = new URL(address);
-    return !keepsOut(hostname) && (this.#rules.get(origin)?.mayAsk(address) ?? true);
+    return !keepsOut(hostname) && (this.#rules.had(origin)?.mayAsk(address) ?? true);
   }
 
   /**
@@ -285,14 +261,14 @@ class Search {
     for (let hops = 0; hops < MOST_HOPS && this.#isTheirs(origin); hops += 1) {
       if (this.#been.has(origin)) return;
       this.#been.add(origin);
-      const rules = await this.#rulesOf(origin);
+      const rules = await this.#rules.of(origin);
       if (rules === undefined) return;
       const { there, mayAsk, gap } = rules;
       if (there !== origin && this.#been.has(there)) return;
       this.#been.add(there);
       if (!this.#isTheirs(there) || !mayAsk(`${there}/`) || gap > LONGEST_GAP) return;
       if (gap > 0) await sleep(gap);
-      const front = await this.#read(`${there}/`, 'page');
+      const front = await this.#read(`${there}/`);
       if (front === undefined) return;
       origin = new URL(front.from).origin;
       if (origin === there) {
@@ -311,20 +287,20 @@ class Search {
   async job(address: string): Promise<void> {
     if (this.isDone) return;
     const { origin } = new URL(address);
-    const rules = this.#isTheirs(origin) ? await this.#rulesOf(origin) : undefined;
+    const rules = this.#isTheirs(origin) ? await this.#rules.of(origin) : undefined;
     if (rules === undefined) return;
     const { there, mayAsk, gap } = rules;
     const at = address.replace(origin, there);
     if (!this.#isTheirs(there) || !mayAsk(at) || gap > LONGEST_GAP) return;
     if (gap > 0) await sleep(gap);
-    const page = await this.#read(at, 'page');
+    const page = await this.#read(at);
     if (page === undefined) return;
     const job = jobOnPage(page.data);
     // One that has closed can lead to whatever else is there now.
     if (job === undefined) return;
     // One that's posted elsewhere can lead there: to a job system, whose icons are its own.
     const landed = new URL(page.from).origin;
-    const its = this.#isTheirs(landed) ? await this.#rulesOf(landed) : undefined;
+    const its = this.#isTheirs(landed) ? await this.#rules.of(landed) : undefined;
     const named = job.logo !== undefined && URL.canParse(job.logo, page.from);
     const logo = named ? webAddress(new URL(job.logo ?? '', page.from).href) : undefined;
     const isOpen = its !== undefined && its.gap <= LONGEST_GAP;
