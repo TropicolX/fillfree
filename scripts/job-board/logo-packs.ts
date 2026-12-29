@@ -60,8 +60,8 @@ function before(folder: string): Packed | undefined {
   return existsSync(at) ? (JSON.parse(readFileSync(at, 'utf8')) as Packed) : undefined;
 }
 
-/** Writes a folder's packs, and says how it went. */
-export function writeLogoPacks(folder: string, now = Date.now(), { fewer = false } = {}): string {
+/** What's in each of a folder's packs, and the employers it's of. */
+export function logoPacks(folder: string, { fewer = false } = {}) {
   const found = readLogos(folder);
   const hiring = hiringIn(folder);
   const shown = new StockPictures(folder).shownIn(hiring, (key) => found.get(key)?.logo);
@@ -79,7 +79,16 @@ export function writeLogoPacks(folder: string, now = Date.now(), { fewer = false
   if (!fewer && logos < had * STILL_THERE) {
     throw new Error(`There are ${String(logos)} logos where there were ${String(had)}`);
   }
+  return { packs, logos, shown, hiring };
+}
 
+/** Writes a folder's packs, and says how it went. */
+export function writeLogoPacks(
+  folder: string,
+  now = Date.now(),
+  how?: Parameters<typeof logoPacks>[1],
+): string {
+  const { packs, logos, shown, hiring } = logoPacks(folder, how);
   let bytes = 0;
   for (const [at, pack] of packs.entries()) {
     const file = join(to(folder), logoPackFile(at));
