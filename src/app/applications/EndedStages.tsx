@@ -137,13 +137,13 @@ function EndedStage({
 function Companies({ cards }: { cards: readonly Card[] }) {
   return (
     <span className={styles['companies']} aria-hidden="true">
-      {cards.map(({ id, company, title }) => (
+      {cards.map(({ id, company, title, employers }) => (
         <span
           key={id}
           data-glide={id}
           className={`${styles['tile'] ?? ''} ${landed['lands'] ?? ''}`}
         >
-          <CompanyMark of={{ company: company ?? title }} size="card" />
+          <CompanyMark of={{ company: company ?? title, employers }} size="card" />
         </span>
       ))}
     </span>

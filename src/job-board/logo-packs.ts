@@ -44,7 +44,7 @@ export const logosNamed = (pack: LogoPack, asked: string): LogosOfName | undefin
 export interface LogoOf {
   company: string;
   /** Each by `employerKey`: none where it isn't known. */
-  employers?: readonly string[];
+  employers?: readonly string[] | undefined;
 }
 
 /** The logo of a company among those of its name, as an image's address. */

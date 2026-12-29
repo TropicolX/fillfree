@@ -60,6 +60,25 @@ describe('an application’s card', () => {
     expect(bare).not.toHaveProperty('company');
   });
 
+  it('says who the employer is on each board the job’s listed on, and by where it’s applied to', () => {
+    const job = {
+      title: 'Fleet Planner',
+      company: 'Northwind Freight',
+      listed: ['ashby|northwind-freight/7', 'startup-jobs|12'],
+    };
+    const on = (over: Partial<ApplicationRecord>, of?: typeof job) =>
+      cardOf(record(over), of).employers;
+    expect(on({}, job)).toEqual(['ashby:northwind-freight', 'lever:northwind']);
+    expect(on({ address: 'https://jobs.northwind.example/roles/4' })).toEqual([
+      'careers:jobs.northwind.example',
+    ]);
+    // A Workable job's short address doesn't say whose it is.
+    expect(on({ address: 'https://apply.workable.com/j/AB12' })).toEqual([]);
+    const { address, ...added } = record();
+    expect(address).toBeDefined();
+    expect(cardOf(added).employers).toEqual([]);
+  });
+
   it('says the day it came to the column it’s in, by one rule in every column', () => {
     const now = new Date(2026, 11, 16).getTime();
     const on = (day: number) => new Date(2026, 11, day).getTime();
