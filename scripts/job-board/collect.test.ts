@@ -6,6 +6,7 @@ import { sharesOf } from '../../src/job-board/job-asks';
 import type { Answer, Ask } from './ask';
 import { collect, keyOf, jobsFrom, type Held } from './collect';
 import { megabytes, memoryHeld } from './memory.fixture';
+import { readPosting } from './posting';
 
 const NOW = Date.parse('2027-03-01T09:00:00Z');
 const HOUR = 60 * 60 * 1000;
@@ -177,15 +178,40 @@ describe('jobsFrom', () => {
     expect(jobs[0]).not.toHaveProperty('asks');
   });
 
+  it.each([
+    ['a selector that is none', '<style><br/>tr th, tr td { color: red }</style>'],
+    [
+      'a selector that is none, twice',
+      '<style><p>a {}</style><STYLE type="text/css"><p>a {}</STYLE >',
+    ],
+    ['a selector jsdom doesn’t know', '<style>button::-moz-focus-inner { border: 0 }</style>'],
+    ['a border it can’t take apart', '<hr style="border:0.0;border-top:1.0px solid #d9d9d9">'],
+    ['the same in single quotes', "<hr STYLE = 'border:0.0;border-top:1.0px solid #d9d9d9'>"],
+  ])('is read where one of its styles is broken: %s', async (_, broken) => {
+    const posting = [{ markup: `${broken}<p>5 years of Kotlin</p>` }];
+    expect(() => readPosting(posting)).toThrow();
+    const listed = [{ job: '1', title, place: 'Ystad, Sweden', posting }];
+    const [first] = (await jobsFrom(listed, 'Northwind')).jobs;
+    expect(first?.asks?.years).toBe(5);
+  });
+
+  it('is read by its styles where none is broken: they can hide some of it', async () => {
+    const markup = '<p style="display: none">9 years of Java</p><p>5 years of Kotlin</p>';
+    const listed = [{ job: '1', title, place: 'Ystad, Sweden', posting: [{ markup }] }];
+    const [first] = (await jobsFrom(listed, 'Northwind')).jobs;
+    expect(first?.asks?.years).toBe(5);
+    expect(JSON.stringify(first?.asks)).not.toContain('java');
+  });
+
   it('says nothing of what it asks where its posting can’t be read, and goes on', async () => {
     const asks = '<p>5 years of Kotlin</p>';
-    // A style whose selector is no selector, as one site has them.
-    const broken = `<style><br/>tr th, tr td { color: red }</style>${asks}`;
+    // A style that nothing takes out, as the whole of it is escaped.
+    const broken = `<style><p>a {}</style>${asks}`.replaceAll('<', '&lt;');
     const listed = [broken, asks].map((markup, index) => ({
       job: String(index),
       title,
       place: 'Ystad, Sweden',
-      posting: [{ markup }],
+      posting: [{ markup, escaped: true as const }],
     }));
     const [first, second] = (await jobsFrom(listed, 'Northwind')).jobs;
     expect(first).toMatchObject({ job: '0', places: ['Ystad, Sweden'] });
