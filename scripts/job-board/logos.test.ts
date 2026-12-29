@@ -808,6 +808,24 @@ describe('the logos of a folder’s employers', () => {
     },
   );
 
+  it.each(['HTTP 429', OUT_OF_TIME])(
+    'are looked for again soon where there’s one that’s only better than none: %s',
+    async (why) => {
+      hiring([[northwind(), 1]]);
+      const lead = 'https://logos.example/long';
+      addLeads(folder, new Map([['greenhouse:northwind', { logo: lead }]]));
+      const web = { ...WEB, [lead]: await icon('#13c', 200, 30) };
+      await findLogos(folder, asker({ ...web, [BOARD]: failed(why) }).ask, NOW);
+      const { logo, ...how } = readLogos(folder).get('greenhouse:northwind') ?? {};
+      expect([logo?.from, how]).toEqual([lead, { triedAt: NOW, unanswered: true }]);
+      await findLogos(folder, asker(web).ask, NOW + 3 * DAY);
+      expect(readLogos(folder).get('greenhouse:northwind')).toEqual({
+        ...{ triedAt: NOW + 3 * DAY },
+        ...{ logo: expect.objectContaining({ from: LOGO }) as unknown },
+      });
+    },
+  );
+
   it('are as due as they were where the run had no time to ask', async () => {
     hiring([
       [northwind(), 2],

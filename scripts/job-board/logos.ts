@@ -402,10 +402,12 @@ export async function findLogos(folder: string, ask: Ask, now = Date.now()): Pro
     // There was no time for all of it, or no feed has said where to look yet: it's as due as it was.
     if (!isTaken && (isCutShort || !hasLooked)) return;
     const logo = isTaken ? best : before;
+    // What didn't answer may well have better than one that's only better than none.
+    const isSettled = isAll || (isTaken && best.rank > LAST);
     found.set(key, {
       triedAt: now,
       ...(logo !== undefined && { logo }),
-      ...(!isTaken && unanswered && { unanswered }),
+      ...(!isSettled && { unanswered: true as const }),
     });
     looked += 1;
     if (Date.now() - written < WRITTEN_EVERY) return;
