@@ -129,30 +129,46 @@ describe('boardAsker', () => {
     );
   });
 
-  it('stops at 5 MB of an image, and doesn’t ask again', async () => {
-    const parts = (count: number) => () => {
-      let sent = 0;
-      const body = new ReadableStream<Uint8Array>({
-        pull(to) {
-          sent += 1;
-          if (sent > count) to.close();
-          else to.enqueue(new Uint8Array(1_000_000));
-        },
-      });
-      return new Response(body);
+  /** An answer that comes a megabyte at a time, and how much of it has been read. */
+  const megabytes = (count: number, end: 'closes' | 'breaks' = 'closes') => {
+    const read = { sent: 0 };
+    const pull = (to: ReadableStreamDefaultController<Uint8Array>) => {
+      if (read.sent === count && end === 'closes') to.close();
+      else if (read.sent === count) to.error(new Error('Read too far'));
+      else to.enqueue(new Uint8Array(1_000_000));
+      read.sent += 1;
     };
-    const { send, asked } = host(parts(5), parts(6), parts(6));
-    const ask = boardAsker(send);
-    const answers = Promise.all([ask(at('a'), 'image'), ask(at('b'), 'image')]);
+    const answer = () => {
+      read.sent = 0;
+      return new Response(new ReadableStream({ pull }));
+    };
+    return { read, answer };
+  };
+  it.each([
+    ['image', 5],
+    ['page', 20],
+    ['file', 100],
+  ] as const)('gives the whole of an answer: %s, %i MB', async (what, most) => {
+    const came = boardAsker(host(megabytes(most).answer).send)(at('harbour'), what);
     await vi.runAllTimersAsync();
-    const [whole, cut] = await answers;
-    expect((whole as { data: Buffer }).data).toHaveLength(5_000_000);
-    expect(cut).toEqual({ kind: 'failed', why: 'RangeError' });
-    expect(asked).toHaveLength(2);
-    // A page can be as long as it is.
-    const page = ask(at('c'), 'page');
+    const { kind, data } = (await came) as { kind: string; data: Buffer | string };
+    expect([kind, data.length]).toEqual(['answered', most * 1_000_000]);
+  });
+
+  it.each([
+    ['image', 5],
+    ['page', 20],
+    ['lead', 20],
+    ['file', 100],
+    ['list', 100],
+  ] as const)('stops where one goes on, and doesn’t ask again: %s', async (what, most) => {
+    const { read, answer } = megabytes(most + 50, 'breaks');
+    const { send, asked } = host(answer);
+    const came = boardAsker(send)(at('harbour'), what);
     await vi.runAllTimersAsync();
-    expect(((await page) as { data: string }).data).toHaveLength(6_000_000);
+    expect(await came).toEqual({ kind: 'failed', why: 'RangeError' });
+    // A few more can have been on their way.
+    expect([asked.length, read.sent > most, read.sent < most + 10]).toEqual([1, true, true]);
   });
 
   const THEIRS = { kind: 'answered', data: { jobs: [] } };

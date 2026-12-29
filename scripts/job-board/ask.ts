@@ -106,10 +106,19 @@ const IMAGES: Pace = { gap: 100, atOnce: 8 };
 const ANSWER_WAIT = 30_000;
 /** And how long it has in all: the longest lists are tens of megabytes, from slow hosts. */
 const LONGEST_ANSWER = 5 * 60_000;
-/** The longest a packed file can be once it's unpacked: a sitemap is 50 MB at most. */
+/** The longest a file or a list can be, also once it's unpacked: a sitemap is 50 MB at most. */
 const LONGEST_FILE = 100_000_000;
-/** The longest an image can be: a logo is a small part of that. */
-const LONGEST_IMAGE = 5_000_000;
+/**
+ * The most bytes of an answer that are read, as one can go on for as long as it's listened to. A
+ * page that's any use is a small part of this, and so is a logo.
+ */
+const LONGEST: Readonly<Record<Asked, number>> = {
+  list: LONGEST_FILE,
+  file: LONGEST_FILE,
+  page: 20_000_000,
+  lead: 20_000_000,
+  image: 5_000_000,
+};
 /** How long to wait before asking again, the first time, the second and the third. */
 const WAITS = [2000, 10_000, 30_000] as const;
 /** The longest a host is waited for on its own word. */
@@ -266,7 +275,7 @@ function inTime() {
 }
 
 /** An answer that says so each time a piece of it comes, and is cut off past its longest. */
-function watched(answer: Response, came: () => void, longest = Infinity): Response {
+function watched(answer: Response, came: () => void, longest: number): Response {
   let length = 0;
   const watch = new TransformStream<Uint8Array, Uint8Array>({
     transform(piece, to) {
@@ -291,7 +300,7 @@ async function once(address: string, what: Asked, send: typeof fetch): Promise<T
     if (lead !== null) return { kind: 'answered', data: new URL(lead, address).href };
     if (answer.ok) {
       if (isAnothers(address, answer.url)) return { kind: 'gone' };
-      const body = watched(answer, came, what === 'image' ? LONGEST_IMAGE : undefined);
+      const body = watched(answer, came, LONGEST[what]);
       if (what === 'list') return { kind: 'answered', data: await heldIn(body) };
       if (what === 'image') {
         return { kind: 'answered', data: Buffer.from(await body.arrayBuffer()) };
