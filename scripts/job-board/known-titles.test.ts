@@ -101,6 +101,7 @@ describe('what a job’s title is like', () => {
     const none = titlesOf([]);
     const marked = [
       'Ahoi (m/w/d)',
+      'Ahoi (d/f/m/x)',
       'Ahoi (W | M | D), 80%',
       'Ahoy H/F',
       'Ahoy (F/H)',

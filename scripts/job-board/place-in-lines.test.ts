@@ -44,6 +44,20 @@ describe('the place that lines around a title say', () => {
     expect(inLine(line)).toBe(said);
   });
 
+  it('isn’t a small town whose name a page has for something else, but with its label or state', () => {
+    const country = 'US';
+    const everywhere = {
+      country,
+      named: () => ({ country, size: 900 }),
+      isTown: () => true,
+      titles,
+    };
+    expect(place({ before: ['English'], after: ['Kelpwick'] }, everywhere)).toBe('Kelpwick');
+    expect(place({ after: ['Start', 'Welcome', 'Kelpwick'] }, everywhere)).toBe('Kelpwick');
+    expect(inLine('Location: Commerce', everywhere)).toBe('Commerce');
+    expect(inLine('Commerce, CA', everywhere)).toBe('Commerce, CA');
+  });
+
   it('is what comes after a label that’s a line of its own, whatever else is said before', () => {
     expect(place({ said: ['Oslo'], after: ['Pay', 'Good', 'LOCATION', 'Pellworth'] })).toBe(
       'Pellworth',
@@ -118,6 +132,13 @@ describe('the place that lines around a title say', () => {
     ['Remote (US-based)', 'Remote (US-based)'],
     ['Remote — Europe', 'Remote — Europe'],
     ['Diver, DACH', 'DACH'],
+    ['Diver (m/w/d), Oslo', 'Oslo'],
+    ['Deckshand (h/f) - Oslo', 'Oslo'],
+    ['Diver (d/f/m), Remote', 'Remote'],
+    ['Oslo · Deckshand (m|w|d)', 'Oslo'],
+    ['Diver H/F - Oslo', 'Oslo'],
+    ['Diver (all genders), Oslo', 'Oslo'],
+    ['San Francisco Bay Area, CA', 'San Francisco Bay Area, CA'],
     ['Diver (80-100%), Oslo', 'Oslo'],
     ['Oslo – Relief Diver (80%)', 'Oslo'],
     ['Oslo (Diver)', 'Oslo'],

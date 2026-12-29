@@ -2,7 +2,7 @@ import { countryCodeOf } from '../../src/bank/standing';
 import { namesState } from '../../src/bank/states';
 import { groupNamed, regionNamed } from '../../src/job-board/regions';
 import type { Towns } from './gazetteer';
-import { isLikeTitle, type Titles } from './known-titles';
+import { FOR_ANYONE, isLikeTitle, type Titles } from './known-titles';
 import { countryOfTown } from './towns';
 
 /*
@@ -23,8 +23,11 @@ const LABEL = new RegExp(
   'iu',
 );
 
-/** What stands between two things a line says: "Engineering · London", "Remote / Full-time". */
-const BETWEEN = /\s*[·•|]\s*|\s+\/\s+/u;
+/**
+ * What stands between two things a line says: "Engineering · London", "Remote / Full-time". So does
+ * what says that a title is for anyone, which has some of the same signs: "Matros (m/w/d), Ystad".
+ */
+const BETWEEN = new RegExp(String.raw`${FOR_ANYONE}|all genders|\s*[·•|]\s*|\s+/\s+`, 'iu');
 /** What stands between two places, or the parts of one, but not in "St. Louis". */
 const APART = /([,;/()[\]]|\s[-–—]\s|(?<!(?<!\p{L})(?:St|Ste|Ft|Mt))\.\s)/u;
 /**
@@ -43,6 +46,16 @@ const NUMBERED = /[\p{L}\d-]*\d[\p{L}\d-]*/gu;
 const LONGEST = 80;
 const MOST_WORDS = 3;
 
+/** Small towns' names that a page has for something else, on a line of their own. */
+const ALSO_WORDS = new RegExp(
+  `^(?:${[
+    'bank|commerce|demo|energy|engineer|english|from|grain|industry|law|march|may|name|opportunity',
+    'pay|plan|portal|post|roles|run|send|share|spanish|start|success|talent|welcome',
+    'best|br[uü]cken|buchen|carri[eè]re|senden|stelle',
+  ].join('|')})$`,
+  'iu',
+);
+
 /** What's around a title: lines before it and after, and what the links to its page say. */
 export interface Around {
   before: readonly string[];
@@ -59,7 +72,8 @@ export interface Places extends Towns {
 
 /** Whether some words are the name of a place. One that few know has to be in the site's country. */
 function isPlace(words: string, { country, named }: Places): boolean {
-  const isIts = country !== undefined && named(words)?.country === country;
+  const isIts =
+    country !== undefined && !ALSO_WORDS.test(words) && named(words)?.country === country;
   return isIts || [countryOfTown, countryCodeOf, regionNamed, groupNamed].some((of) => of(words));
 }
 
