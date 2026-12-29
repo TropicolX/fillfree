@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { find } from './find';
+import { webGraph } from './web-graph.fixture';
 
 const ASHBY = 'com,ashbyhq,jobs)/';
 const WORKABLE = 'com,workable,apply)/';
@@ -18,13 +19,24 @@ afterEach(() => {
 });
 const read = (name: string) => JSON.parse(readFileSync(join(folder, name), 'utf8')) as unknown;
 
-/** Common Crawl with these crawls, newest first, each with employers on Ashby, Workable and BambooHR. */
-function web(all: Record<string, string[] | 'down'>) {
+/**
+ * Common Crawl with these crawls, newest first, each with employers on Ashby, Workable and BambooHR,
+ * and these web graphs, each with its hosts.
+ */
+function web(all: Record<string, string[] | 'down'>, linked: Record<string, string[]> = {}) {
   const asked: string[] = [];
-  const send: typeof fetch = (input) => {
+  const send: typeof fetch = (input, init) => {
     const { pathname } = new URL(new Request(input).url);
-    if (pathname === '/collinfo.json') {
-      return Promise.resolve(Response.json(Object.keys(all).map((id) => ({ id }))));
+    const [from] = [all, linked].filter(
+      (_, at) => pathname === ['/collinfo.json', '/graphinfo.json'][at],
+    );
+    if (from !== undefined) {
+      return Promise.resolve(Response.json(Object.keys(from).map((id) => ({ id }))));
+    }
+    const graph = /^\/projects\/hyperlinkgraph\/([\w-]+)\//.exec(pathname)?.[1];
+    if (graph !== undefined) {
+      if (pathname.endsWith('.paths.gz')) asked.push(graph);
+      return webGraph(graph, linked[graph] ?? []).send(input, init);
     }
     const [crawl = '', , file = ''] = pathname.split('/').slice(3);
     const names = all[crawl] ?? 'down';
@@ -117,6 +129,29 @@ describe('find', () => {
     expect(read('crawls.json')).toEqual({ second: both, first: both });
     await findOn(send, both);
     expect(asked).toHaveLength(4);
+  });
+
+  it('adds those a web graph has a host of too, and reads each graph once', async () => {
+    const said: string[] = [];
+    const linked = { 'jan-feb': ['kelpline.bamboohr.com', 'tidewater.bamboohr.com'] };
+    const { send, asked } = web({ first: ['kelpline'] }, linked);
+    await findOn(send, [ASHBY, BAMBOOHR], (line) => said.push(line));
+
+    expect(read('on-systems.json')).toEqual(['kelpline.bamboohr.com', 'tidewater.bamboohr.com']);
+    // Ashby's employers are all on one host, which a graph says nothing more of.
+    expect(read('crawls.json')).toEqual({ first: [ASHBY, BAMBOOHR], 'jan-feb': [BAMBOOHR] });
+    expect(said.at(-1)).toBe('jan-feb: 0 new, 1 in all; on job systems, 1 and 2');
+    await findOn(send, [ASHBY, BAMBOOHR]);
+    expect(asked).toEqual(['first', 'jan-feb']);
+  });
+
+  it('reads a year of web graphs at most, and none where no employer has a host of its own', async () => {
+    const names = Array.from({ length: 14 }, (_, index) => `graph-${String(index)}`);
+    const { send, asked } = web({}, Object.fromEntries(names.map((name) => [name, ['zoo.com']])));
+    await findOn(send);
+    expect(asked).toEqual([]);
+    await findOn(send, [BAMBOOHR]);
+    expect(asked).toEqual(names.slice(0, 12));
   });
 
   it('takes a list of crawls alone as read for the first four boards', async () => {

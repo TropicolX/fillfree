@@ -1,10 +1,12 @@
-// Adds the employers that new crawls of the web saw to a folder's `employers.json` (`known.ts`), and
-// the careers sites on job systems to its `on-systems.json` (`systems.ts`).
+// Adds the employers that new crawls of the web saw, and those that its pages lead to, to a folder's
+// `employers.json` (`known.ts`), and the careers sites on job systems to its `on-systems.json`
+// (`systems.ts`).
 //
 // Run: pnpm jobs:find <folder>
-// The crawls read are kept in `crawls.json` beside it, each with the boards' hosts it was read for:
-// the next time only newer ones are, and the others only for a board that's new here. An employer
-// isn't asked for here: `pnpm jobs:collect` does that, and takes out the ones that are gone.
+// What's read is kept in `crawls.json` beside it, crawls (`crawl.ts`) and web graphs (`web-graph.ts`),
+// each with the boards' hosts it was read for: the next time only newer ones are, and the others only
+// for a board that's new here. An employer isn't asked for here: `pnpm jobs:collect` does that, and
+// takes out the ones that are gone.
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,12 +15,15 @@ import { keyOf } from './collect';
 import { crawls, employersIn, HOSTS } from './crawl';
 import { writeWhole } from './kept-files';
 import { readOnSystems, readKnown, writeOnSystems, writeKnown } from './known';
+import { employersLinked, graphs } from './web-graph';
 
 /**
  * How many crawls to read, from the newest: two years of them. Each sees only some of the
  * employers, and those since the end of 2025 hardly any of Lever's.
  */
 const NEWEST = 24;
+/** And how many web graphs: a year of them, as most hosts only an older one has are gone. */
+const NEWEST_GRAPHS = 12;
 
 /** The hosts of the four boards there were when `crawls.json` named only its crawls. */
 const FIRST = [
@@ -31,16 +36,16 @@ const FIRST = [
   'io,greenhouse,eu,job-boards)/',
   'io,greenhouse,job-boards)/',
 ];
-/** The hosts each crawl has been read for. */
+/** The hosts each crawl and graph has been read for. */
 const Read = z.union([
   z.record(z.string(), z.array(z.string())),
   z.array(z.string()).transform((all) => Object.fromEntries(all.map((crawl) => [crawl, FIRST]))),
 ]);
 
 /**
- * Adds the employers in the crawls a folder hasn't read, and says how many each had. A crawl read
- * for some of the hosts is read only for the others: the employers taken out since, as their boards
- * are gone, would all come back.
+ * Adds the employers in the crawls and the web graphs a folder hasn't read, and says how many each
+ * had. One read for some of the hosts is read only for the others: the employers taken out since, as
+ * their boards are gone, would all come back.
  */
 export async function find(
   folder: string,
@@ -53,25 +58,31 @@ export async function find(
   const known = readKnown(folder) ?? [];
   const keys = new Set(known.map(keyOf));
   const sites = new Set(readOnSystems(folder));
-  for (const crawl of (await crawls(send)).slice(0, NEWEST)) {
-    const before = read[crawl] ?? [];
-    const unread = hosts.filter((host) => !before.includes(host));
-    if (unread.length === 0) continue;
-    const seen = await employersIn(crawl, send, unread);
+  const add = async (name: string, from: typeof employersLinked, of: readonly string[]) => {
+    const before = read[name] ?? [];
+    const unread = of.filter((host) => !before.includes(host));
+    if (unread.length === 0) return;
+    const seen = await from(name, send, unread);
     const fresh = seen.employers.filter((one) => !keys.has(keyOf(one)));
     known.push(...fresh);
     fresh.forEach((one) => keys.add(keyOf(one)));
     const had = sites.size;
     seen.sites.forEach((site) => sites.add(site));
-    read[crawl] = [...before, ...unread];
+    read[name] = [...before, ...unread];
     // After each, so one that fails loses nothing of those before it.
     writeKnown(folder, known);
     writeOnSystems(folder, [...sites]);
     writeWhole(at, read);
     say(
-      `${crawl}: ${String(fresh.length)} new, ${String(known.length)} in all; on job systems, ` +
+      `${name}: ${String(fresh.length)} new, ${String(known.length)} in all; on job systems, ` +
         `${String(sites.size - had)} and ${String(sites.size)}`,
     );
+  };
+  for (const crawl of (await crawls(send)).slice(0, NEWEST)) await add(crawl, employersIn, hosts);
+  // A graph has no pages, only hosts, which say who's there where each employer has its own.
+  const own = hosts.filter((host) => host.endsWith(','));
+  for (const graph of (await graphs(send)).slice(0, NEWEST_GRAPHS)) {
+    await add(graph, employersLinked, own);
   }
 }
 
