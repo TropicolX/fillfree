@@ -173,10 +173,10 @@ describe('a drawn logo', () => {
   });
 
   it('keeps what’s faint of a logo with nothing behind it', async () => {
-    const faint = oval(RED, 10, 60, 50, 60).replace('/>', ' opacity="0.4"/>');
-    const logo = await shown(await png(180, 180, faint + oval(BLUE, 110, 60, 60, 60)));
-    // As wide as both together, so neither comes to the middle of the tile.
-    expect([logo?.at(MIDDLE, MIDDLE), logo?.at(70, MIDDLE)]).toEqual(['white', 'blue']);
+    const faint = oval(RED, 60, 10, 60, 50).replace('/>', ' opacity="0.4"/>');
+    const logo = await shown(await png(180, 180, faint + oval(BLUE, 60, 110, 60, 60)));
+    // As high as both together, so neither comes to the middle of the tile.
+    expect([logo?.at(MIDDLE, MIDDLE), logo?.at(MIDDLE, 70)]).toEqual(['white', 'blue']);
     const small = oval(RED, 10, 75, 30, 30).replace('/>', ' opacity="0.4"/>');
     const mostly = await shown(await png(180, 180, small + oval(BLUE, 60, 60, 110, 60)));
     expect([mostly?.at(15, MIDDLE), mostly?.at(70, MIDDLE)]).toEqual(['pale red', 'blue']);
@@ -254,6 +254,92 @@ describe('a drawn logo', () => {
     expect(logo?.rank).toBe(1);
     const across = [18, 24, MIDDLE, 63, 69].map((x) => logo?.at(x, MIDDLE));
     expect(across).toEqual(['white', 'blue', 'blue', 'blue', 'white']);
+  });
+
+  /** A round symbol with a name after it, `height` high and `gap` apart, in a picture's middle. */
+  const withName = (height: number, room = 0, gap = 0.2 * height) => {
+    const letter = (at: number) =>
+      box(
+        BLUE,
+        room + (1 + 0.4 * at) * height + gap,
+        room + 0.2 * height,
+        0.3 * height,
+        0.6 * height,
+      );
+    const letters = Array.from({ length: 6 }, (_, at) => letter(at)).join('');
+    const width = Math.ceil(3.4 * height + gap) + 2 * room;
+    return { width, inside: oval(RED, room, room, height, height) + letters };
+  };
+
+  it('is its symbol where a wide one starts with it, whatever it’s on', async () => {
+    const { width, inside } = withName(100, 10);
+    const behind = [
+      ['', 'white'],
+      [box('#fff', 0, 0, width, 120), 'white'],
+      [box('rgb(28,28,40)', 0, 0, width, 120), 'dark'],
+    ] as const;
+    for (const [ground, colour] of behind) {
+      const logo = await shown(await png(width, 120, ground + inside));
+      expect(logo?.rank).toBe(3);
+      const places = [logo?.at(MIDDLE, 9), logo?.at(MIDDLE, 78), logo?.at(9, MIDDLE)];
+      expect([...places, logo?.at(78, MIDDLE)]).toEqual(['red', 'red', 'red', 'red']);
+      expect([logo?.at(2, 2), logo?.at(85, MIDDLE), logo?.at(12, 12)]).toEqual([
+        colour,
+        colour,
+        colour,
+      ]);
+    }
+  });
+
+  it('is its symbol where all of it is black too', async () => {
+    const { width, inside } = withName(100);
+    const black = inside.replaceAll(BLUE, '#000').replaceAll(RED, '#000');
+    const logo = await shown(await png(width, 100, black));
+    expect([logo?.rank, logo?.at(MIDDLE, 9), logo?.at(12, 12)]).toEqual([3, '0 0 0', 'white']);
+  });
+
+  it('is an app’s icon as it is, with whatever is on it', async () => {
+    const { width, inside } = withName(40, 10);
+    const ground = box('rgb(28,28,40)', 0, 0, width, width);
+    const logo = await shown(await png(width, width, ground + inside));
+    expect([logo?.rank, logo?.at(MIDDLE, MIDDLE)]).toEqual([BEST, 'dark']);
+  });
+
+  it('is its symbol on its own colour too where that’s cut close to it', async () => {
+    const { width, inside } = withName(100);
+    const ground = box('rgb(28,28,40)', 0, 0, width, 100);
+    const round = await shown(await png(width, 100, ground + inside));
+    expect([round?.rank, round?.at(MIDDLE, MIDDLE), round?.at(12, 12)]).toEqual([3, 'red', 'dark']);
+    // One that fills two of its corners is on what's in the others.
+    const square = await shown(await png(width, 100, ground + inside + box(RED, 0, 0, 100, 100)));
+    expect([square?.rank, square?.at(12, 12), square?.at(2, 2)]).toEqual([3, 'red', 'dark']);
+  });
+
+  it('is its symbol where the whole of it would be too wide', async () => {
+    const { width, inside } = withName(100);
+    const more = Array.from({ length: 5 }, (_, at) => box(BLUE, width + 10 + 40 * at, 20, 30, 60));
+    expect(await shown(await png(width + 210, 100, more.join('')))).toBeDefined();
+    const wide = await png(width + 210, 100, inside + more.join(''));
+    expect((await shown(wide))?.at(MIDDLE, 9)).toBe('red');
+  });
+
+  it('is all of it where the symbol is tiny, or it’s hardly wide', async () => {
+    for (const [height, isSymbol] of [
+      [31, false],
+      [32, true],
+    ] as const) {
+      const { width, inside } = withName(height);
+      const logo = await shown(await png(width, height, inside));
+      expect(logo?.at(MIDDLE, 20)).toBe(isSymbol ? 'red' : 'white');
+    }
+    for (const [name, isSymbol] of [
+      [68, false],
+      [72, true],
+    ] as const) {
+      const short = oval(RED, 0, 0, 100, 100) + box(BLUE, 110, 20, name, 60);
+      const logo = await shown(await png(110 + name, 100, short));
+      expect(logo?.at(MIDDLE, 12)).toBe(isSymbol ? 'red' : 'white');
+    }
   });
 
   it.each([10, 8000, 40_000])('is made from one drawn in lines, %i wide', async (size) => {
