@@ -102,7 +102,7 @@ export async function jobsFrom(listed: readonly Listed[], company: string): Prom
  * An employer's own key among all of them. A name on Lever's EU instance can be another employer's
  * on its main one; Greenhouse's EU employers are among all its others.
  */
-export const keyOf = ({ board, name, eu }: OnBoard) =>
+export const keyOf = ({ board, name, eu }: Omit<OnBoard, 'board'> & { board: string }) =>
   `${board}${eu === true && board !== 'greenhouse' ? '.eu' : ''}:${name}`;
 
 /** What came of reading the boards, each part in the order the employers came in. */

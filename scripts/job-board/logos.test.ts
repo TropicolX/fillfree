@@ -1,0 +1,467 @@
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import sharp from 'sharp';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { BoardEmployer, BoardJob } from '../../src/job-board/job';
+import { type Answer, type Asked, GIVEN_UP, OUT_OF_TIME, type Within } from './ask';
+import { keyOf } from './collect';
+import { writeFiles } from './files';
+import { writeEntries } from './kept-files';
+import { writeHeld } from './known';
+import { addLeads, type Lead } from './leads';
+import { findLogos, laneOf, look, readLogos } from './logos';
+
+/* Finding the logos of many employers. How each board's page is read is `logo-places.test.ts`'s. */
+
+const DAY = 24 * 60 * 60 * 1000;
+const NOW = Date.parse('2027-03-01T09:00:00Z');
+
+/** What there is on the web, by address; there's nothing at any other. */
+type Web = Readonly<Record<string, Answer>>;
+const answered = (data: unknown, from?: string): Answer => ({
+  kind: 'answered',
+  data,
+  ...(from !== undefined && { from }),
+});
+const failed = (why: string): Answer => ({ kind: 'failed', why });
+/** A made-up icon of a size, in a colour that tells it from the others. */
+const icon = async (fill: string, width = 180, height = width) =>
+  answered(
+    await sharp({ create: { width, height, channels: 3, background: '#fff' } })
+      .composite([
+        {
+          input: Buffer.from(
+            `<svg width="${String(width)}" height="${String(height)}"><ellipse cx="50%" cy="50%" rx="50%" ry="50%" fill="${fill}"/></svg>`,
+          ),
+        },
+      ])
+      .png()
+      .toBuffer(),
+  );
+/** Which of some icons a logo was drawn from, by the colour in its middle. */
+async function colourOf(image: string | undefined): Promise<string | undefined> {
+  if (image === undefined) return undefined;
+  const tile = sharp(Buffer.from(image, 'base64'));
+  const { data, info } = await tile.raw().toBuffer({ resolveWithObject: true });
+  const from = info.channels * (44 * info.width + 44);
+  const [red = 0, green = 0, blue = 0] = data.subarray(from, from + 3);
+  return red > blue && red > green ? 'red' : green > blue ? 'green' : 'blue';
+}
+const RED = await icon('#c21');
+const GREEN = await icon('#1a4');
+const BLUE = await icon('#13c');
+
+/** An asker of a made-up web, and what it was asked. */
+function asker(web: Web) {
+  const asked: { address: string; what: Asked | undefined; within: Within | undefined }[] = [];
+  const ask = async (address: string, what?: Asked, within?: Within) => {
+    asked.push({ address, what, within });
+    // As a real one does, it takes a while.
+    await Promise.resolve();
+    return web[address] ?? { kind: 'gone' as const };
+  };
+  return { ask, asked, addresses: () => asked.map(({ address }) => address) };
+}
+
+const northwind = (over: Partial<BoardEmployer> = {}): BoardEmployer => ({
+  board: 'greenhouse',
+  name: 'northwind',
+  company: 'Northwind Freight',
+  ...over,
+});
+const BOARD = 'https://job-boards.greenhouse.io/northwind';
+const boardPage = (site: string | null, logo: string | null = null) =>
+  answered(`"logo":${JSON.stringify({ href: site, url: logo })}`);
+const SITE = 'https://northwind.example';
+const front = (...icons: string[]) =>
+  answered(icons.map((href) => `<link rel="apple-touch-icon" href="${href}">`).join(''));
+
+/** Looks for an employer's logo on a made-up web. */
+async function looked(web: Web, employer = northwind(), lead?: Lead) {
+  const { ask, asked, addresses } = asker(web);
+  const { best, unanswered, isCutShort } = await look(employer, lead, ask);
+  const colour = await colourOf(best?.image);
+  return { colour, best, unanswered, isCutShort, asked, addresses: addresses() };
+}
+
+describe('looking for an employer’s logo', () => {
+  it('goes from its board to its website, and stops at an icon that can’t be bettered', async () => {
+    const web = {
+      [BOARD]: boardPage(`${SITE}/about`, 'https://logos.example/wide'),
+      [`${SITE}/`]: front('/icon.png'),
+      [`${SITE}/icon.png`]: RED,
+      'https://logos.example/wide': BLUE,
+    };
+    const { colour, best, addresses, asked, ...how } = await looked(web);
+    expect(colour).toBe('red');
+    expect(best).toMatchObject({ rank: 5, from: `${SITE}/icon.png` });
+    expect(how).toEqual({ unanswered: false, isCutShort: false });
+    expect(addresses).toEqual([BOARD, `${SITE}/robots.txt`, `${SITE}/`, `${SITE}/icon.png`]);
+    expect(asked.map(({ what }) => what)).toEqual(['page', 'file', 'page', 'image']);
+    expect(asked.every(({ within }) => within?.once === true)).toBe(true);
+  });
+
+  it('takes the logo it gave its board where its website has none as good', async () => {
+    const web = {
+      [BOARD]: boardPage(SITE, 'https://logos.example/wide'),
+      [`${SITE}/`]: front('/icon.png'),
+      [`${SITE}/icon.png`]: await icon('#c21', 24),
+      'https://logos.example/wide': BLUE,
+    };
+    expect(await looked(web)).toMatchObject({ colour: 'blue', best: { rank: 5 } });
+    const tiny = { ...web, 'https://logos.example/wide': await icon('#13c', 24) };
+    expect(await looked(tiny)).toMatchObject({ colour: 'red', best: { rank: 1 } });
+  });
+
+  it('starts from what a feed said, and asks its board only where that gives nothing', async () => {
+    const web = {
+      'https://logos.example/fed': GREEN,
+      [`${SITE}/`]: front('/icon.png'),
+      [`${SITE}/icon.png`]: RED,
+    };
+    const fed = await looked(web, undefined, { logo: 'https://logos.example/fed', site: SITE });
+    expect([fed.colour, fed.addresses]).toEqual(['green', ['https://logos.example/fed']]);
+    const site = await looked(web, undefined, { site: `${SITE}/` });
+    expect(site.colour).toBe('red');
+    expect(site.addresses).not.toContain(BOARD);
+    const gone = await looked({ [BOARD]: boardPage(null) }, undefined, { site: `${SITE}/` });
+    expect(gone.addresses).toContain(BOARD);
+    const poor = { ...web, 'https://logos.example/fed': await icon('#1a4', 24) };
+    const small = await looked(poor, undefined, { logo: 'https://logos.example/fed' });
+    expect([small.colour, small.addresses]).toEqual(['green', ['https://logos.example/fed']]);
+  });
+
+  it('asks nothing of a website that’s everybody’s, whoever said it was the employer’s', async () => {
+    const site = 'https://www.linkedin.com/company/northwind';
+    expect((await looked({}, undefined, { site })).addresses).toEqual([BOARD]);
+  });
+
+  it('takes a board’s icon only where it’s square', async () => {
+    const on = northwind({ board: 'ashby' });
+    const its = 'https://logos.example/square';
+    const page = {
+      'https://jobs.ashbyhq.com/northwind': answered(`"logoSquareImageUrl":"${its}"`),
+    };
+    expect((await looked({ ...page, [its]: RED }, on)).colour).toBe('red');
+    expect((await looked({ ...page, [its]: await icon('#c21', 200, 100) }, on)).best).toBe(
+      undefined,
+    );
+  });
+
+  describe('with a careers site', () => {
+    const careers = northwind({ board: 'careers', name: 'careers.northwind.example' });
+    const OWN = 'https://careers.northwind.example';
+
+    it('asks its company’s website first', async () => {
+      const web = {
+        [`${SITE}/`]: front('/icon.png'),
+        [`${SITE}/icon.png`]: RED,
+        [`${OWN}/`]: front('/icon.png'),
+        [`${OWN}/icon.png`]: BLUE,
+      };
+      const first = await looked(web, careers);
+      expect(first.colour).toBe('red');
+      expect(first.addresses.some((address) => address.startsWith(OWN))).toBe(false);
+      const { [`${SITE}/icon.png`]: _, ...without } = web;
+      expect((await looked(without, careers)).colour).toBe('blue');
+    });
+
+    it('goes on to it only from an icon that’s tiny or isn’t square', async () => {
+      const web = {
+        [`${SITE}/`]: front('/icon.png'),
+        [`${SITE}/icon.png`]: await icon('#c21', 48),
+        [`${OWN}/`]: front('/icon.png'),
+        [`${OWN}/icon.png`]: BLUE,
+        'https://logos.example/fed': await icon('#1a4', 48),
+        'https://logos.example/wide': await icon('#1a4', 200, 100),
+      };
+      const from = async (lead?: Lead) => {
+        const { colour, addresses } = await looked(web, careers, lead);
+        return [colour, new Set(addresses.map((one) => new URL(one).host)).size];
+      };
+      expect(await from()).toEqual(['red', 1]);
+      expect(await from({ logo: 'https://logos.example/fed' })).toEqual(['green', 1]);
+      expect(await from({ logo: 'https://logos.example/wide' })).toEqual(['red', 2]);
+      const small = { ...web, [`${SITE}/icon.png`]: await icon('#c21', 24) };
+      expect((await looked(small, careers)).colour).toBe('blue');
+    });
+
+    it('asks nothing of a domain that isn’t by its name, or that it’s on already', async () => {
+      const on = (name: string) => looked({}, northwind({ board: 'careers', name }));
+      const { addresses } = await on('northwind.harbour.example');
+      expect(new Set(addresses.map((one) => new URL(one).host))).toEqual(
+        new Set(['northwind.harbour.example']),
+      );
+      for (const name of ['northwind.example', 'www.northwind.example']) {
+        const its = (await on(name)).addresses;
+        expect(new Set(its.map((one) => new URL(one).host))).toEqual(new Set([name]));
+        expect(its).toHaveLength(new Set(its).size);
+      }
+    });
+
+    it('never takes a job system’s icon for its own', async () => {
+      const hosts = ['northwind.bamboohr.com', 'jobs.gem.com'];
+      const web = Object.fromEntries(
+        hosts.map((host) => [`https://${host}/apple-touch-icon.png`, RED]),
+      );
+      for (const name of hosts) {
+        const { best, addresses } = await looked(web, northwind({ board: 'careers', name }));
+        expect(best).toBeUndefined();
+        expect(addresses).not.toContain(`https://${name}/`);
+      }
+    });
+  });
+
+  describe('on a website', () => {
+    const page = { [BOARD]: boardPage(SITE) };
+    const site = { ...page, [`${SITE}/`]: front('/icon.png'), [`${SITE}/icon.png`]: RED };
+    const rules = (...lines: string[]) => answered(['User-agent: *', ...lines].join('\n'));
+
+    it('keeps to its robots.txt', async () => {
+      const at = `${SITE}/robots.txt`;
+      const closed = await looked({ ...site, [at]: rules('Disallow: /') });
+      expect(closed.addresses).toEqual([BOARD, at]);
+      const part = await looked({ ...site, [at]: rules('Disallow: /icon', 'Crawl-delay: 5') });
+      expect(part.addresses).not.toContain(`${SITE}/icon.png`);
+      expect(part.addresses).toContain(`${SITE}/favicon.ico`);
+      expect(part.asked.find(({ address }) => address === `${SITE}/`)?.within).toEqual({
+        once: true,
+        gap: 5000,
+      });
+      // Which says nothing of a host its pictures are on.
+      const elsewhere = 'https://files.example/icon.png';
+      const web = { ...page, [`${SITE}/`]: front(elsewhere), [elsewhere]: RED };
+      expect((await looked({ ...web, [at]: rules('Disallow: /icon') })).colour).toBe('red');
+    });
+
+    it('goes on where it answers at another name', async () => {
+      const www = 'https://www.northwind.example';
+      const web = {
+        ...page,
+        [`${SITE}/robots.txt`]: answered('', `${www}/robots.txt`),
+        [`${www}/`]: answered('<link rel="icon" href="icon.png">', `${www}/en/`),
+        [`${www}/en/icon.png`]: RED,
+      };
+      expect((await looked(web)).best?.from).toBe(`${www}/en/icon.png`);
+    });
+
+    it('asks nothing of one whose terms keep programs out', async () => {
+      const { addresses } = await looked({ [BOARD]: boardPage('https://www.tjx.com/') });
+      expect(addresses).toEqual([BOARD]);
+    });
+  });
+
+  it('says where something didn’t answer, but not where it refused', async () => {
+    const page = { [BOARD]: boardPage(SITE) };
+    const robots = `${SITE}/robots.txt`;
+    expect(await looked({ [BOARD]: failed('HTTP 502') })).toMatchObject({ unanswered: true });
+    expect(await looked({ ...page, [robots]: failed('TypeError') })).toMatchObject({
+      unanswered: true,
+      isCutShort: false,
+    });
+    expect(await looked({ ...page, [robots]: failed('HTTP 403') })).toMatchObject({
+      unanswered: false,
+      isCutShort: false,
+    });
+    expect((await looked({ ...page, [robots]: failed('HTTP 403') })).addresses).toHaveLength(2);
+  });
+
+  it.each([OUT_OF_TIME, GIVEN_UP])('stops where it can’t ask: %s', async (why) => {
+    const web = { [BOARD]: boardPage(SITE), [`${SITE}/robots.txt`]: failed(why) };
+    const careers = northwind({ board: 'careers', name: 'careers.northwind.example' });
+    expect(await looked(web)).toMatchObject({ isCutShort: true, unanswered: false });
+    expect((await looked(web, careers)).addresses).toEqual([`${SITE}/robots.txt`]);
+    expect((await looked(web, undefined, { site: SITE })).addresses).toHaveLength(1);
+    const image = { ...web, [`${SITE}/robots.txt`]: answered(''), [`${SITE}/`]: front('/a.png') };
+    const cut = await looked({ ...image, [`${SITE}/a.png`]: failed(why) });
+    expect([cut.isCutShort, cut.addresses.at(-1)]).toEqual([true, `${SITE}/a.png`]);
+  });
+});
+
+it('has the sites on a job system wait their turn together, and those on their own apart', () => {
+  const lane = (board: BoardEmployer['board'], name: string) => laneOf(northwind({ board, name }));
+  expect(lane('greenhouse', 'northwind')).toBe('greenhouse');
+  expect(lane('careers', 'northwind.bamboohr.com')).toBe('bamboohr.com');
+  expect(lane('careers', 'jobs.gem.com')).toBe('jobs.gem.com');
+  expect(lane('careers', 'careers.northwind.example')).toBe('careers');
+});
+
+describe('the logos of a folder’s employers', () => {
+  let folder = '';
+  beforeEach(() => {
+    folder = mkdtempSync(join(tmpdir(), 'job-board-'));
+  });
+  afterEach(() => {
+    rmSync(folder, { recursive: true });
+  });
+
+  /** Writes the files of a folder, in which each of these employers has this many jobs. */
+  function hiring(employers: readonly (readonly [BoardEmployer, number])[]) {
+    writeFileSync(join(folder, 'employers.json'), JSON.stringify(employers.map(([one]) => one)));
+    let made = 0;
+    const jobs = (count: number): BoardJob[] =>
+      Array.from({ length: count }, () => ({
+        job: String((made += 1)),
+        title: 'Software Engineer',
+        places: [],
+        countries: ['SE'],
+        regions: [],
+        remote: false,
+      }));
+    writeHeld(
+      folder,
+      new Map(employers.map(([one, count]) => [keyOf(one), { readAt: NOW, jobs: jobs(count) }])),
+    );
+    writeFiles(folder, NOW, { fewer: true });
+  }
+  const HARBOUR = northwind({ name: 'harbour', company: 'Harbour Ferries' });
+  const HARBOURS = 'https://job-boards.greenhouse.io/harbour';
+  const LOGO = 'https://logos.example/northwind';
+  const WEB = { [BOARD]: boardPage(null, LOGO), [LOGO]: RED };
+
+  it('are each kept with where they were found, and said by board', async () => {
+    hiring([
+      [HARBOUR, 1],
+      [northwind(), 3],
+    ]);
+    const { ask, addresses } = asker(WEB);
+    expect(await findLogos(folder, ask, NOW)).toBe(
+      [
+        '2 of the 2 due looked at',
+        '  greenhouse: 1 logos of 2 looked at of 2, with 75% of the jobs',
+        '  all: 1 logos of 2 looked at of 2, with 75% of the jobs',
+      ].join('\n'),
+    );
+    // The one with the most jobs first.
+    expect(addresses().slice(0, 2)).toEqual([BOARD, HARBOURS]);
+    const found = readLogos(folder);
+    expect(found.get('greenhouse:harbour')).toEqual({ triedAt: NOW });
+    expect(found.get('greenhouse:northwind')).toMatchObject({
+      triedAt: NOW,
+      logo: { rank: 5, from: LOGO },
+    });
+    expect(await colourOf(found.get('greenhouse:northwind')?.logo?.image)).toBe('red');
+  });
+
+  it('are looked for where a feed said, by the employer’s key', async () => {
+    hiring([[northwind(), 1]]);
+    addLeads(folder, new Map([['greenhouse:northwind', { logo: 'https://logos.example/fed' }]]));
+    const { ask, addresses } = asker({ 'https://logos.example/fed': GREEN });
+    await findLogos(folder, ask, NOW);
+    expect(addresses()).toEqual(['https://logos.example/fed']);
+  });
+
+  it('are left for 90 days, and for 30 where there was none, and 3 where one didn’t answer', async () => {
+    const quiet = northwind({ name: 'quiet', company: 'Quiet Harbour' });
+    hiring([
+      [northwind(), 3],
+      [HARBOUR, 2],
+      [quiet, 1],
+    ]);
+    const web = { ...WEB, 'https://job-boards.greenhouse.io/quiet': failed('TypeError') };
+    await findLogos(folder, asker(web).ask, NOW);
+    /** Who's looked at once that long has gone by, by the end of their page's address. */
+    const later = async (days: number, less = 0) => {
+      const { ask, addresses } = asker(web);
+      await findLogos(folder, ask, NOW + days * DAY - less);
+      const pages = addresses().filter((address) => address.includes('greenhouse'));
+      return pages.map((address) => address.split('/').at(-1));
+    };
+    expect([await later(3, 1), await later(3)]).toEqual([[], ['quiet']]);
+    expect([await later(30, 1), await later(30)]).toEqual([['quiet'], ['harbour']]);
+    expect([await later(90, 1), await later(90)]).toEqual([['quiet', 'harbour'], ['northwind']]);
+  });
+
+  it('are looked for first where they never were', async () => {
+    hiring([[northwind(), 3]]);
+    await findLogos(folder, asker(WEB).ask, NOW);
+    hiring([
+      [northwind(), 3],
+      [HARBOUR, 1],
+    ]);
+    const { ask, addresses } = asker(WEB);
+    await findLogos(folder, ask, NOW + 90 * DAY);
+    expect(addresses().slice(0, 2)).toEqual([HARBOURS, BOARD]);
+  });
+
+  it.each(['TypeError', OUT_OF_TIME])(
+    'are kept where the rest of the search was: %s',
+    async (why) => {
+      hiring([[northwind(), 1]]);
+      const fed = 'https://logos.example/fed';
+      addLeads(folder, new Map([['greenhouse:northwind', { logo: fed, site: SITE }]]));
+      const web = { [fed]: await icon('#1a4', 24), [`${SITE}/robots.txt`]: failed(why) };
+      await findLogos(folder, asker(web).ask, NOW);
+      const { logo, ...rest } = readLogos(folder).get('greenhouse:northwind') ?? {};
+      expect([logo?.from, rest]).toEqual([fed, { triedAt: NOW }]);
+    },
+  );
+
+  it('keep the one there was where there’s none any more', async () => {
+    hiring([[northwind(), 1]]);
+    await findLogos(folder, asker(WEB).ask, NOW);
+    const before = readLogos(folder).get('greenhouse:northwind');
+    // However long ago that was, as it has jobs.
+    await findLogos(folder, asker({}).ask, NOW + 200 * DAY);
+    const after = readLogos(folder).get('greenhouse:northwind');
+    expect(after).toEqual({ ...before, triedAt: NOW + 200 * DAY });
+  });
+
+  it('are as due as they were where the run had no time to ask', async () => {
+    hiring([
+      [northwind(), 2],
+      [HARBOUR, 1],
+    ]);
+    const { ask } = asker({ ...WEB, [HARBOURS]: failed(OUT_OF_TIME) });
+    expect(await findLogos(folder, ask, NOW)).toContain('1 of the 2 due looked at');
+    expect([...readLogos(folder).keys()]).toEqual(['greenhouse:northwind']);
+  });
+
+  it('are let go half a year after an employer’s last jobs', async () => {
+    hiring([[northwind(), 1]]);
+    await findLogos(folder, asker(WEB).ask, NOW);
+    hiring([[HARBOUR, 1]]);
+    const keys = async (days: number) => {
+      await findLogos(folder, asker({}).ask, NOW + days * DAY);
+      return [...readLogos(folder).keys()].toSorted();
+    };
+    expect(await keys(179)).toEqual(['greenhouse:harbour', 'greenhouse:northwind']);
+    expect(await keys(180)).toEqual(['greenhouse:harbour']);
+  });
+
+  it('are one for all the companies on a careers site', async () => {
+    hiring([[HARBOUR, 1]]);
+    /** A careers site with this many jobs at each company. */
+    const site = (name: string, companies: Readonly<Record<string, number>>) => {
+      const jobs = Object.entries(companies).flatMap(([company, count]) =>
+        Array.from({ length: count }, (_, at) => {
+          const id = `jobs/${company.length.toString()}-${String(at)}`;
+          const job = { job: id, title: 'Diver', places: [], countries: ['SE'], regions: [] };
+          return [id, { company, readAt: NOW, job: { ...job, remote: false } }] as const;
+        }),
+      );
+      const read = { readAt: NOW, triedAt: NOW, others: {}, refused: {} };
+      return [name, { ...read, jobs: Object.fromEntries(jobs) }] as const;
+    };
+    writeEntries(join(folder, 'careers'), [
+      site('jobs.quiet.example', { 'Quiet Harbour': 4 }),
+      site('jobs.northwind.example', { Tidewater: 2, 'Northwind Freight': 3 }),
+    ]);
+    writeFiles(folder, NOW);
+    const { ask, addresses } = asker({ [`${SITE}/apple-touch-icon.png`]: RED });
+    // Five of its nine jobs, which are the most on any site.
+    expect(await findLogos(folder, ask, NOW)).toContain(
+      '  careers: 1 logos of 2 looked at of 2, with 56% of the jobs',
+    );
+    // For the one with the most of them, which its domain is by the name of.
+    expect(addresses().find((one) => one.endsWith('/robots.txt'))).toBe(`${SITE}/robots.txt`);
+    expect(readLogos(folder).get('careers:jobs.northwind.example')?.logo).toBeDefined();
+  });
+
+  it('are none in a folder with nobody’s jobs, and nothing’s let go', async () => {
+    hiring([[northwind(), 0]]);
+    await expect(findLogos(folder, asker(WEB).ask, NOW)).rejects.toThrow('Nobody has jobs');
+    expect(existsSync(join(folder, 'logos'))).toBe(false);
+  });
+});

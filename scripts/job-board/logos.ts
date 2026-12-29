@@ -1,0 +1,289 @@
+// Finds the logos of the employers with jobs, and keeps each drawn as a tile (`logo-image.ts`).
+//
+// Run: pnpm jobs:logos <folder>
+// The folder is as the collector leaves it: its `files/` say who has jobs, and `leads.json` where the
+// feeds say some logos are. What's found is written to `logos/found/` beside them, and read back the
+// next time, so an employer is looked at again only after months. It asks for three hours at most,
+// those with the most jobs first: the rest wait for the next run.
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { BoardEmployer } from '../../src/job-board/job';
+import { domainOf } from '../../src/research/site';
+import { boardAsker, wasAsked, type Answer, type Ask } from './ask';
+import { keepsOut } from './careers';
+import { keyOf } from './collect';
+import { hiringIn } from './hiring';
+import { readEntries, writeEntries } from './kept-files';
+import { readLeads, type Lead } from './leads';
+import { BEST, drawLogo, SQUARE } from './logo-image';
+import { domainFor, iconsOn, pageOf, placesOn } from './logo-places';
+import { isNamedFor } from './logo-whose';
+import { memorySaid } from './memory';
+import { rulesIn } from './robots';
+import { systemOf } from './systems';
+
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
+
+/** How long a run goes on asking. */
+const LONGEST = 3 * HOUR;
+/**
+ * How many employers are looked at once: those on a site of their own, each asked by itself, and
+ * those of each board, which are held up by its pace.
+ */
+const SITES_AT_ONCE = 128;
+const AT_ONCE = 32;
+/** How often what's been found is written, in case the run is cut short. */
+const WRITTEN_EVERY = 10 * 60 * 1000;
+
+/** How long an employer is left before it's looked at again: with a logo, with none, or unanswered. */
+const LASTS = 90 * DAY;
+const NONE_FOR = 30 * DAY;
+const UNANSWERED_FOR = 3 * DAY;
+/** How long what's found is kept of an employer that has no jobs any more. */
+const KEPT_FOR = 180 * DAY;
+
+/** A logo that was found. */
+export interface Logo {
+  /** The tile, a WebP file, in base64. */
+  image: string;
+  /** How well what it was made from suits a tile (`DrawnLogo`). */
+  rank: number;
+  /** Where that was. */
+  from: string;
+}
+/** What came of looking for an employer's logo. */
+interface Found {
+  /** When it was last looked for. */
+  triedAt: number;
+  logo?: Logo;
+  /** Whether something that could have had one didn't answer. */
+  unanswered?: true;
+}
+
+const at = (folder: string) => join(folder, 'logos', 'found');
+/** What a folder has found, by each employer's key (`keyOf`). */
+export const readLogos = (folder: string): Map<string, Found> => readEntries(at(folder));
+
+/** An employer to look at: a careers site can be a few companies', whose logo is the same there. */
+interface Looked {
+  key: string;
+  /** Who it's for, the one with the most jobs first. */
+  employer: BoardEmployer;
+  jobs: number;
+}
+
+/** Who has jobs, each once, by the most jobs. */
+function lookedAt(folder: string): Looked[] {
+  const all = new Map<string, Looked>();
+  for (const { employer, jobs } of hiringIn(folder)) {
+    const key = keyOf(employer);
+    const before = all.get(key);
+    if (before === undefined) all.set(key, { key, employer, jobs });
+    else before.jobs += jobs;
+  }
+  return [...all.values()].toSorted((a, b) => b.jobs - a.jobs);
+}
+
+/** Those to look at now: the ones never looked at, and then the ones longest ago. */
+function dueNow(employers: readonly Looked[], found: ReadonlyMap<string, Found>, now: number) {
+  const triedAt = ({ key }: Looked) => found.get(key)?.triedAt ?? 0;
+  const leftFor = ({ key }: Looked) => {
+    const { logo, unanswered } = found.get(key) ?? {};
+    if (unanswered === true) return UNANSWERED_FOR;
+    return logo === undefined ? NONE_FOR : LASTS;
+  };
+  return employers
+    .filter((one) => now - triedAt(one) >= leftFor(one))
+    .toSorted((a, b) => triedAt(a) - triedAt(b));
+}
+
+/** Asked for once: an employer that doesn't answer is looked at again in a few days. */
+const ONCE = { once: true };
+
+/** Looks for one employer's logo. */
+class Search {
+  readonly #employer: BoardEmployer;
+  readonly #ask: Ask;
+  best: Logo | undefined;
+  /** Whether something wasn't answered, and whether something wasn't even asked. */
+  unanswered = false;
+  isCutShort = false;
+
+  constructor(employer: BoardEmployer, ask: Ask) {
+    this.#employer = employer;
+    this.#ask = ask;
+  }
+
+  /** Whether there's nothing left to find that's better. */
+  get isDone() {
+    return this.best?.rank === BEST || this.isCutShort;
+  }
+
+  /** What came of asking, where something did. */
+  #answered(answer: Answer) {
+    if (answer.kind === 'answered') return answer;
+    if (answer.kind === 'failed') {
+      if (!wasAsked(answer)) this.isCutShort = true;
+      // A refusal is an answer: it would be the same in a few days.
+      else if (!answer.why.startsWith('HTTP 4')) this.unanswered = true;
+    }
+    return undefined;
+  }
+
+  /** Looks at images, until one can't be bettered. */
+  async images(addresses: readonly (string | undefined)[], least = 1): Promise<void> {
+    for (const address of addresses) {
+      if (address === undefined || this.isDone) continue;
+      const came = this.#answered(await this.#ask(address, 'image', ONCE));
+      const logo = came && (await drawLogo(came.data as Buffer));
+      if (logo === undefined || logo.rank < Math.max(least, (this.best?.rank ?? 0) + 1)) continue;
+      this.best = { image: logo.webp.toString('base64'), rank: logo.rank, from: address };
+    }
+  }
+
+  /** What a website has at an address, and where that was: nothing where there's no such page. */
+  async #read(address: string, what: 'file' | 'page', gap = 0) {
+    const came = await this.#ask(address, what, { ...ONCE, gap });
+    if (came.kind === 'gone') return { data: '', from: address };
+    const answer = this.#answered(came);
+    return answer && { data: String(answer.data), from: answer.from ?? address };
+  }
+
+  /** Looks at a website's own icons, where its robots.txt lets a program. */
+  async site(address: string | undefined): Promise<void> {
+    if (address === undefined || this.isDone) return;
+    const { hostname, host } = new URL(address);
+    if (domainFor(address, this.#employer.company) === undefined || keepsOut(hostname)) return;
+    const origin = `https://${host}`;
+    const robots = await this.#read(`${origin}/robots.txt`, 'file');
+    if (robots === undefined) return;
+    // Some answer at "www." alone.
+    const there = new URL(robots.from).origin;
+    const { mayAsk, gap } = rulesIn(robots.data, there);
+    if (!mayAsk(`${there}/`)) return;
+    const front = await this.#read(`${there}/`, 'page', gap);
+    if (front === undefined) return;
+    const icons = iconsOn(front.data, front.from);
+    await this.images(icons.filter((icon) => new URL(icon).origin !== there || mayAsk(icon)));
+  }
+
+  /** Looks at an employer's page on its board, at its website by that, and at the logo it has there. */
+  async board(): Promise<void> {
+    const page = pageOf(this.#employer);
+    if (page === undefined || this.isDone) return;
+    const came = this.#answered(await this.#ask(page.address, page.what, ONCE));
+    if (came === undefined) return;
+    const { icon, logo, site } = placesOn(page, came.data, came.from);
+    // One that isn't square was cut from something wider, through a word more often than not.
+    await this.images([icon], SQUARE);
+    await this.site(site);
+    await this.images([logo]);
+  }
+}
+
+/** The website an employer's careers site belongs to, where it's by a name like the employer's. */
+function parentOf({ name, company }: BoardEmployer): string | undefined {
+  const { name: its = '', domain } = domainOf(name) ?? {};
+  const isApart = domain !== undefined && domain !== name && `www.${domain}` !== name;
+  return isApart && isNamedFor(its, company) ? `https://${domain}/` : undefined;
+}
+
+/** The job system a careers site is on: each of its employers', or the one site it has for them all. */
+const systemAt = (name: string) => systemOf(name) ?? systemOf(`${name}/`);
+
+/** Looks for an employer's logo in all the places it can be, the likeliest to be good first. */
+export async function look(
+  employer: BoardEmployer,
+  lead: Lead | undefined,
+  ask: Ask,
+): Promise<Search> {
+  const search = new Search(employer, ask);
+  await search.images([lead?.logo]);
+  await search.site(lead?.site);
+  // Workable answers for a few hundred accounts a run, so it's asked where there's nothing else.
+  if (search.best === undefined) await search.board();
+  // A careers site on a host of its own often has the icon of whoever made it, and its company's
+  // website never does.
+  const isGood = () => (search.best?.rank ?? 0) >= SQUARE;
+  if (!isGood()) await search.site(parentOf(employer));
+  const { board, name } = employer;
+  const isOwn = board === 'careers' && systemAt(name) === undefined;
+  if (isOwn && !isGood()) await search.site(`https://${name}/`);
+  return search;
+}
+
+/** What an employer waits its turn with: its board, or the job system its careers site is on. */
+export const laneOf = ({ board, name }: BoardEmployer) =>
+  board === 'careers' ? (systemAt(name)?.domain ?? board) : board;
+
+/** Looks for the logos of a folder's employers that are due, and says how it went. */
+export async function findLogos(folder: string, ask: Ask, now = Date.now()): Promise<string> {
+  const employers = lookedAt(folder);
+  // With none, it isn't a folder the collector has written, and what's kept would be let go.
+  if (employers.length === 0) throw new Error('Nobody has jobs in the files there');
+  const hiring = new Set(employers.map(({ key }) => key));
+  const found = new Map(
+    [...readLogos(folder)].filter(
+      ([key, { triedAt }]) => hiring.has(key) || now - triedAt < KEPT_FOR,
+    ),
+  );
+  const leads = readLeads(folder);
+  const due = dueNow(employers, found, now);
+  let [looked, written] = [0, Date.now()];
+
+  const save = () => {
+    writeEntries(at(folder), found);
+  };
+  const lookFor = async ({ key, employer }: Looked) => {
+    const { best, unanswered, isCutShort } = await look(employer, leads.get(key), ask);
+    // The run had no time for all of it, so it's as due as it was.
+    if (isCutShort && best === undefined) return;
+    const before = found.get(key)?.logo;
+    const logo = best ?? before;
+    found.set(key, {
+      triedAt: now,
+      ...(logo !== undefined && { logo }),
+      ...(best === undefined && unanswered && { unanswered }),
+    });
+    looked += 1;
+    if (Date.now() - written < WRITTEN_EVERY) return;
+    written = Date.now();
+    save();
+  };
+  await Promise.all(
+    [...Map.groupBy(due, ({ employer }) => laneOf(employer))].flatMap(([lane, waiting]) => {
+      const work = async () => {
+        for (let one = waiting.shift(); one !== undefined; one = waiting.shift())
+          await lookFor(one);
+      };
+      return Array.from({ length: lane === 'careers' ? SITES_AT_ONCE : AT_ONCE }, work);
+    }),
+  );
+  save();
+
+  const count = (some: readonly Looked[]) => some.reduce((sum, { jobs }) => sum + jobs, 0);
+  const lines = [
+    ...Map.groupBy(employers, ({ employer }) => laneOf(employer)),
+    ['all', employers] as const,
+  ].map(([lane, some]) => {
+    const tried = some.filter(({ key }) => found.has(key));
+    const has = some.filter(({ key }) => found.get(key)?.logo !== undefined);
+    const share = Math.round((100 * count(has)) / count(some));
+    return (
+      `  ${lane}: ${String(has.length)} logos of ${String(tried.length)} looked at of ` +
+      `${String(some.length)}, with ${String(share)}% of the jobs`
+    );
+  });
+  return [`${String(looked)} of the ${String(due.length)} due looked at`, ...lines].join('\n');
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [folder] = process.argv.slice(2);
+  if (folder === undefined) {
+    console.error('Which folder? It holds files/, as pnpm jobs:files writes it, and gets logos/.');
+    process.exit(2);
+  }
+  const said = await findLogos(folder, boardAsker(fetch, undefined, Date.now() + LONGEST));
+  console.log(`${said}\n  ${memorySaid()}`);
+}

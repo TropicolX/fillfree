@@ -30,6 +30,8 @@ export interface DrawnLogo {
 }
 /** The rank of one that's square, and as large as it's shown: no other would do better. */
 export const BEST = 5;
+/** The least rank of a square one that isn't tiny. Those that are wider than high are below it. */
+export const SQUARE = 4;
 
 /** How well a logo so long, and so much longer than it's high, suits a tile, if it does at all. */
 function rankOf(longest: number, aspect: number): number | undefined {
