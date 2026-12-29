@@ -37,7 +37,7 @@ const JOBS_HOST = /^(?:careers?|jobs?|apply|boards?|hiring|talent|recruiting)$/;
 const PAGE = /^[^.]*$|\.(?:html?|php|aspx?)$/;
 
 /** A name in letters and digits alone, as a domain spells it: "practicestudio". */
-const spelled = (name: string) => plain(name).replace(/[^a-z0-9]/g, '');
+export const spelled = (name: string) => plain(name).replace(/[^a-z0-9]/g, '');
 
 /**
  * A host's domain, and its name: the part before its ending, whatever the ending (".com", ".io",
