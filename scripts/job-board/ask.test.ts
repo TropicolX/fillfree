@@ -432,6 +432,56 @@ describe('a busy host', () => {
     expect(why).toEqual([...failed, ...Array.from({ length: 88 }, () => GIVEN_UP)]);
   });
 
+  it.each(['boards.example', 'boards.example, of which each has a host of its own'])(
+    'is asked for the others while a few next to each other go on not answering, on %s',
+    async (kind) => {
+      const isMany = kind !== 'boards.example';
+      const ask = boardAsker(
+        (address) => {
+          const asked = new URL(new Request(address).url);
+          return Promise.resolve(asked.href.includes('silent') ? status(500)() : list());
+        },
+        { [HOST]: { gap: 100, atOnce: 3 }, 'recruitee.com': { gap: 100, atOnce: 3 } },
+      );
+      const names = [
+        ...Array.from({ length: 11 }, (_, index) => `silent-${String(index)}`),
+        ...Array.from({ length: 30 }, (_, index) => `harbour-${String(index)}`),
+      ];
+      // They fill every place there is, so none that answers is asked in between.
+      const next = names.values();
+      const why: string[] = [];
+      const work = Array.from({ length: 8 }, async () => {
+        for (const name of next) {
+          const answer = await ask(isMany ? `https://${name}.recruitee.com/` : at(name));
+          why.push(answer.kind === 'failed' ? answer.why : answer.kind);
+        }
+      });
+      await vi.runAllTimersAsync();
+      await Promise.all(work);
+      const times = (one: string) => why.filter((each) => each === one).length;
+      expect({ failed: times('HTTP 500'), answered: times('answered') }).toEqual({
+        failed: 11,
+        answered: 30,
+      });
+    },
+  );
+
+  it('is left alone after as many tries where it’s one company’s own site', async () => {
+    const { send, asked } = host(status(500));
+    const ask = boardAsker(send, {});
+    const answers = (async () => {
+      const why: string[] = [];
+      for (const name of ['a', 'b', 'c', 'd']) {
+        const answer = await ask(at(name), 'page');
+        why.push(answer.kind === 'failed' ? answer.why : answer.kind);
+      }
+      return why;
+    })();
+    await vi.runAllTimersAsync();
+    expect(await answers).toEqual(['HTTP 500', 'HTTP 500', 'HTTP 500', GIVEN_UP]);
+    expect(asked).toHaveLength(12);
+  });
+
   it.each([
     ['answers', list],
     ['says they’re gone', status(404)],

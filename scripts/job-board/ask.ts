@@ -101,7 +101,10 @@ const LONGEST_FILE = 100_000_000;
 const WAITS = [2000, 10_000, 30_000] as const;
 /** The longest a host is waited for on its own word. */
 const LONGEST_WAIT = 120_000;
-/** How many requests in a row can go unanswered before a host is left alone for the run. */
+/**
+ * How much in a row can go unanswered before a host is left alone for the run: employers on a
+ * board's host, and requests on any other, one company's site.
+ */
 const ENOUGH = 12;
 /**
  * How many refusals in a row do, where each employer has a host of its own, an answer that isn't a
@@ -124,19 +127,23 @@ class Host {
   #next = 0;
   #running = 0;
   #waiting: (() => void)[] = [];
-  #unansweredInARow = 0;
+  /** The addresses that went unanswered in a row, each as often as it did. */
+  #unanswered: string[] = [];
   #refusedInARow = 0;
   /** Whether it stands for many, one an employer (`EACH_ON_ITS_OWN`). */
   #many: boolean;
+  /** Whether it's a board's, on which each address is another employer's. */
+  #isBoards: boolean;
 
-  constructor(pace: Pace, until: number, many: boolean) {
+  constructor(pace: Pace, until: number, { many = false, isBoards = false }) {
     this.#pace = pace;
     this.#until = until;
     this.#many = many;
+    this.#isBoards = isBoards;
   }
 
   /** Runs a request in its turn, or fails it where the host has been given up on. */
-  async turn(request: () => Promise<Try>, within: Within): Promise<Try> {
+  async turn(address: string, request: () => Promise<Try>, within: Within): Promise<Try> {
     const { gap = 0, until = Infinity } = within;
     const end = Math.min(this.#until, until);
     if (this.#running < this.#pace.atOnce) this.#running += 1;
@@ -152,7 +159,7 @@ class Host {
       if (Date.now() >= end) return { kind: 'failed', why: OUT_OF_TIME };
       this.#next = Date.now() + Math.max(this.#pace.gap, gap);
       const tried = await request();
-      this.#note(tried);
+      this.#note(address, tried);
       return tried;
     } finally {
       const go = this.#waiting.shift();
@@ -161,14 +168,19 @@ class Host {
     }
   }
 
+  /**
+   * A few employers that don't answer say nothing of the others on their board, and while all that
+   * are in hand are asked for again, none that would answer is asked in between.
+   */
   get #givenUp(): boolean {
-    return this.#unansweredInARow >= ENOUGH || this.#refusedInARow >= ENOUGH_REFUSED;
+    const unanswered = this.#isBoards ? new Set(this.#unanswered).size : this.#unanswered.length;
+    return unanswered >= ENOUGH || this.#refusedInARow >= ENOUGH_REFUSED;
   }
 
   /** Counts what goes unanswered, and leaves a busy host alone: longer each time in a row. */
-  #note(tried: Try): void {
+  #note(address: string, tried: Try): void {
     if (tried.kind === 'answered' || tried.kind === 'gone') {
-      this.#unansweredInARow = 0;
+      this.#unanswered = [];
       this.#refusedInARow = 0;
       return;
     }
@@ -176,8 +188,8 @@ class Host {
       this.#refusedInARow += 1;
       return;
     }
-    const wait = WAITS[Math.min(this.#unansweredInARow, WAITS.length - 1)] ?? 0;
-    this.#unansweredInARow += 1;
+    const wait = WAITS[Math.min(this.#unanswered.length, WAITS.length - 1)] ?? 0;
+    this.#unanswered.push(address);
     if (tried.kind === 'again' && tried.busy) {
       this.#next = Math.max(this.#next, Date.now() + (tried.wait ?? wait));
     }
@@ -298,7 +310,10 @@ export function boardAsker(
   const hosts = new Map<string, Host>();
   const hostOf = (address: string) => {
     const name = pacedBy(address);
-    const host = hosts.get(name) ?? new Host(paces[name] ?? CAREFUL, until, isOnItsOwn(address));
+    const pace = paces[name];
+    const host =
+      hosts.get(name) ??
+      new Host(pace ?? CAREFUL, until, { many: isOnItsOwn(address), isBoards: pace !== undefined });
     hosts.set(name, host);
     return host;
   };
@@ -307,7 +322,7 @@ export function boardAsker(
     const host = hostOf(address);
     let last: string | undefined;
     for (let tries = 0; ; tries += 1) {
-      const tried = await host.turn(() => once(address, what, send), within);
+      const tried = await host.turn(address, () => once(address, what, send), within);
       if (tried.kind !== 'again') {
         // One that was sent once, and couldn't be again, has failed as it did.
         return !wasAsked(tried) && last !== undefined ? { kind: 'failed', why: last } : tried;
