@@ -115,7 +115,7 @@ test('its words and the record sit level, in the middle of the space under the h
   expect(Math.abs(record.y + record.height / 2 - (words.y + words.height / 2))).toBeLessThan(1);
 });
 
-test('the job board’s jobs are on their way before they leave, for the Jobs page to open on', async ({
+test('the job board’s jobs come while setup goes on, for the Jobs page to open on', async ({
   context,
   page,
   extensionId,
@@ -123,14 +123,41 @@ test('the job board’s jobs are on their way before they leave, for the Jobs pa
   const asked = await hostBoard(context, {
     US: madeUp(90, 'Peachquay, GA', { countries: ['US'] }),
   });
-  await withResumeAndAnswers(page, extensionId);
-  // Not while setup is still asking: where they can work and what they do say what to get first.
+  const times = () => asked.filter((name) => name === 'index.json').length;
+  const step = async (name: string) => {
+    await page.goto(`chrome-extension://${extensionId}/onboarding.html#/${name}`);
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  };
+  await step('resume');
+  await giveResume(page, 'alex-rivera.pdf');
+  // Not before they're past it, as it says what to score by and where they live.
   expect(asked).toEqual([]);
-  await atSet(page, extensionId);
+  await page.getByRole('button', { name: 'continue' }).click();
   await expect
     .poll(() => readStore(page, 'fillfree', 'shelves'))
     .toContain('US-0123456789ab.json.gz');
-  expect(asked).toContain('index.json');
+  // Not again at each step, but once more at the end, for what they've said since.
+  for (const name of ['profile', 'answers', 'pin']) await step(name);
+  await page.waitForTimeout(300);
+  expect(times()).toBe(1);
+  await step('set');
+  await expect.poll(times).toBe(2);
+});
+
+test('adding a resume from Profiles doesn’t ask for the job board’s jobs', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  const asked = await hostBoard(context, {
+    US: madeUp(90, 'Peachquay, GA', { countries: ['US'] }),
+  });
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html?from=profiles#/resume`);
+  await giveResume(page, 'alex-rivera.pdf');
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html?from=profiles#/profile`);
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await page.waitForTimeout(300);
+  expect(asked).toEqual([]);
 });
 
 test('in a narrow window the record stands whole under the words, on their left edge', async ({

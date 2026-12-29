@@ -45,6 +45,7 @@ import type { Totals } from '../../totals/totals';
 import { Welcome } from './Welcome';
 import {
   addressOf,
+  isAfter,
   nextStep,
   profilesShowing,
   stepOf,
@@ -131,9 +132,9 @@ export function Onboarding({
   /** The day's totals (SPEC 2.9), for setup's steps, its resume and the kind of AI connected. */
   totals: Pick<Totals, 'countOnce'>;
   /**
-   * Has the job board's jobs downloaded. Asked for as setup's last screen shows, or a backup is in:
-   * by then it's known where they can work and what their profile says, and the jobs are most of
-   * the way here by the time the Jobs page opens.
+   * Has the job board's jobs downloaded, so they're here by the time the Jobs page opens. Asked for
+   * once setup is past the resume, which says where they live and what to score jobs by, and again on
+   * its last screen, for what they've said since. Also when a backup is in.
    */
   getJobs: () => void;
   /** Restores a backup file, or throws with what to tell the person. */
@@ -512,9 +513,12 @@ export function Onboarding({
       });
   }, [settings, bare]);
 
+  // Twice over the whole of setup, however many steps they go through or back to in between.
+  const isPastResume = visit === undefined && current !== undefined && isAfter('resume', current);
+  const isAtEnd = current === 'set';
   useEffect(() => {
-    if (current === 'set') getJobs();
-  }, [current, getJobs]);
+    if (isPastResume) getJobs();
+  }, [isPastResume, isAtEnd, getJobs]);
 
   const openDashboard = () => {
     void writes.kept(LEAVING_WAIT_MS).then(() => {
