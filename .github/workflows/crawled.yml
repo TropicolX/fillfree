@@ -1,0 +1,141 @@
+# Finds employers' own careers sites in the newest crawl of the web, for the runs of `jobs.yml` on main
+# to read. A crawl comes out about once a month. Its index is gone through once
+# (`scripts/job-board/crawl-index.ts`), and then a few pages of each site are opened at the archive's
+# pace (`crawl-careers.ts`), which takes a few runs: each goes on from the last. By hand it does so with
+# any crawl there is (`gh workflow run crawled.yml -f crawl=CC-MAIN-2027-09`).
+#
+# What a run has found so far is an artifact by the crawl's name, `crawled-…`, and `waiting-…` beside it
+# has the sites that are left, where some are.
+name: Crawled
+
+on:
+  schedule:
+    # Not on the hour, when GitHub has the most to start.
+    - cron: '53 1,9,17 * * *'
+  workflow_dispatch:
+    inputs:
+      crawl:
+        description: The crawl, by its name, where it isn't the newest
+        type: string
+        default: ''
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: crawled
+
+env:
+  # What the last run on main found, by its artifact, for `jq` to find in the list of them. Never one
+  # from a pull request, whose fork can have a `main` of its own.
+  LEFT: >-
+    [.artifacts[] | select((.expired | not) and (.workflow_run
+    | .head_branch == "main" and .head_repository_id == .repository_id))]
+    | max_by(.created_at) | .workflow_run.id // empty
+
+jobs:
+  due:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      # None where main has everything from the newest one, and it wasn't asked for by hand.
+      crawl: ${{ steps.due.outputs.crawl }}
+      # The run to go on from, where one has begun with it.
+      from: ${{ steps.due.outputs.from }}
+    steps:
+      - id: due
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CRAWL: ${{ inputs.crawl }}
+        run: |
+          if [ -z "$CRAWL" ]; then
+            CRAWL=$(curl -fsS --retry 5 --retry-all-errors https://index.commoncrawl.org/collinfo.json | jq -r '.[0].id')
+          fi
+          if ! grep -qE '^CC-MAIN-[0-9]{4}-[0-9]{2}$' <<< "$CRAWL"; then echo "::error::No crawl."; exit 1; fi
+          from=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=crawled-$CRAWL&per_page=100" \
+            --jq "$LEFT")
+          if [ -n "$from" ]; then
+            left=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$from/artifacts?name=waiting-$CRAWL" \
+              --jq '.artifacts | length')
+            if [ "$left" != 0 ]; then echo "from=$from" >> "$GITHUB_OUTPUT"
+            elif [ "$GITHUB_EVENT_NAME" = schedule ]; then exit 0; fi
+          fi
+          echo "crawl=$CRAWL" >> "$GITHUB_OUTPUT"
+
+  # Its index is a few hundred gigabytes, so ten machines share it, a few of them at once.
+  look:
+    name: Go through ${{ matrix.share }}
+    needs: due
+    if: needs.due.outputs.crawl != '' && needs.due.outputs.from == ''
+    strategy:
+      max-parallel: 5
+      matrix:
+        share:
+          - 1-of-10
+          - 2-of-10
+          - 3-of-10
+          - 4-of-10
+          - 5-of-10
+          - 6-of-10
+          - 7-of-10
+          - 8-of-10
+          - 9-of-10
+          - 10-of-10
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: ./.github/actions/setup
+      - run: pnpm jobs:crawl-index crawled "$CRAWL" ${{ matrix.share }}
+        env:
+          CRAWL: ${{ needs.due.outputs.crawl }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pages-${{ matrix.share }}
+          path: crawled/pages
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  # On one machine, as the archive's pace is for all that asks it.
+  open:
+    name: Open some of the pages
+    needs: [due, look]
+    if: ${{ !cancelled() && !failure() && needs.due.outputs.crawl != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    env:
+      CRAWL: ${{ needs.due.outputs.crawl }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: ./.github/actions/setup
+      - if: needs.due.outputs.from == ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: pages-*
+          merge-multiple: true
+          path: crawled/pages
+      - if: needs.due.outputs.from != ''
+        run: |
+          gh run download "$FROM" --name "crawled-$CRAWL" --dir crawled
+          gh run download "$FROM" --name "waiting-$CRAWL" --dir crawled/waiting
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FROM: ${{ needs.due.outputs.from }}
+      - run: pnpm jobs:crawl-careers crawled "$CRAWL"
+      # First, so that there's never a run with nothing left that isn't done.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: waiting-${{ env.CRAWL }}
+          path: crawled/waiting
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 30
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: crawled-${{ env.CRAWL }}
+          path: crawled/${{ env.CRAWL }}.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 90
