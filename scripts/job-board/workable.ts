@@ -192,8 +192,8 @@ export async function fromWorkable(
     if (newest === undefined || asked === most) return undefined;
     asked += 1;
     const led = await ask(`https://apply.workable.com/j/${newest.job}`, 'lead');
-    if (led.kind !== 'answered' || typeof led.data !== 'string') return undefined;
-    return Employer.shape.name.safeParse(postingAt(led.data)?.company).data;
+    if (led.kind !== 'answered' || led.from === undefined) return undefined;
+    return Employer.shape.name.safeParse(postingAt(led.from)?.company).data;
   };
   // Whoever posted last is asked for first, as the rest may have to wait for another run.
   const employers = (await employersIn(await feed())).sort((a, b) => newestOf(b) - newestOf(a));

@@ -173,8 +173,9 @@ describe('a run', () => {
     const boards: Ask = (address, what) => {
       asked.push(address.replace('https://apply.workable.com', ''));
       const name = address.endsWith('AAA1') ? 'northwind' : 'brightwater';
-      const data = what === 'lead' ? `https://apply.workable.com/${name}/j/1` : { jobs: [] };
-      return Promise.resolve({ kind: 'answered', data });
+      const from = `https://apply.workable.com/${name}/j/1`;
+      const answer = what === 'lead' ? { data: '', from } : { data: { jobs: [] } };
+      return Promise.resolve({ kind: 'answered', ...answer });
     };
 
     const both = feedOf({ AAA1: 'Northwind Freight', BBB1: 'Brightwater' });
@@ -228,8 +229,9 @@ describe('a run', () => {
     };
     const boards: Ask = (address, what) => {
       const jobs = [address.includes('ashby') ? ashbys : workables];
-      const data = what === 'lead' ? 'https://apply.workable.com/northwind/j/1' : { jobs };
-      return Promise.resolve({ kind: 'answered', data });
+      const from = 'https://apply.workable.com/northwind/j/1';
+      const answer = what === 'lead' ? { data: '', from } : { data: { jobs } };
+      return Promise.resolve({ kind: 'answered', ...answer });
     };
     await run(folder, boards, NOW, feedOf({ AAA1: 'Northwind Freight' }));
     expect([...readLeads(folder)]).toEqual([
@@ -259,7 +261,7 @@ describe('a run', () => {
         return list('1');
       }
       await board;
-      return { kind: 'answered', data: 'https://apply.workable.com/kelpline/j/AAA1' };
+      return { kind: 'answered', data: '', from: 'https://apply.workable.com/kelpline/j/AAA1' };
     };
     const said = await run(folder, ask, NOW, feedOf({ AAA1: 'Kelpline' }));
     expect(said).toContain('1 in Workable’s feed, 1 of them new\n4 jobs');

@@ -13,14 +13,20 @@ import { heldIn } from '../../src/boards/lookup';
  * address leads.
  */
 export type Answer =
-  /** `from` is the address a file or a page came from, where asking for it led to another. */
+  /**
+   * `from` is the address a file or a page came from, where asking for it led to another. Of a `lead`
+   * it's where that would be, and nothing has been read.
+   */
   | { kind: 'answered'; data: unknown; from?: string }
   /** The board has no such employer, or no longer. */
   | { kind: 'gone' }
   /** It didn't answer, or not with a list, however often it was asked. */
   | { kind: 'failed'; why: string };
 
-/** An employer's list, a page, a file or an image on its site, or where one of its addresses leads. */
+/**
+ * An employer's list, a page, a file or an image on its site, or a `lead`: a page that isn't followed
+ * where it leads elsewhere.
+ */
 export type Asked = 'list' | 'page' | 'file' | 'image' | 'lead';
 
 /** What one request keeps to besides, its times in milliseconds. */
@@ -312,8 +318,10 @@ async function once(
       ...(what === 'lead' && { redirect: 'manual' }),
       signal,
     });
+    const isLed = answer.status >= 300 && answer.status < 400;
     const lead = answer.headers.get('location');
-    if (lead !== null) return { kind: 'answered', data: new URL(lead, address).href };
+    if (isLed && lead !== null)
+      return { kind: 'answered', data: '', from: new URL(lead, address).href };
     if (answer.ok) {
       if (isAnothers(address, answer.url)) return { kind: 'gone' };
       const body = watched(answer, came, LONGEST[what]);

@@ -51,8 +51,10 @@ const KEPT_FOR = 180 * DAY;
 const MORE_FROM = Date.parse('2026-12-29T12:00:00Z');
 /** When more was first looked at on a board or a job system, by its lane (`laneOf`). */
 const MORE_ON: ReadonlyMap<string, number> = new Map([
-  // The logo on an employer's page.
-  ['applytojob.com', Date.parse('2026-12-29T16:00:00Z')],
+  // The website that an employer's page leads to.
+  ['greenhouse', Date.parse('2026-12-29T20:00:00Z')],
+  // The page of one whose name on the board has a dot in it.
+  ['teamtailor', Date.parse('2026-12-29T20:00:00Z')],
 ]);
 
 /** A logo that was found. */

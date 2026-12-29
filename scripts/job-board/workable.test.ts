@@ -50,7 +50,7 @@ const leading = (boards: Record<string, string>) =>
     return Promise.resolve(
       board === undefined
         ? { kind: 'failed', why: 'HTTP 429' }
-        : { kind: 'answered', data: `https://apply.workable.com/${board}/j/${job}` },
+        : { kind: 'answered', data: '', from: `https://apply.workable.com/${board}/j/${job}` },
     );
   });
 const NONE = new Map<string, Held>();
@@ -276,7 +276,8 @@ describe('fromWorkable', () => {
       held = memoryHeld() - before;
       return Promise.resolve({
         kind: 'answered',
-        data: 'https://apply.workable.com/northwind/j/AAA0',
+        data: '',
+        from: 'https://apply.workable.com/northwind/j/AAA0',
       });
     });
     const fed = await fromWorkable(() => Promise.resolve(long()), NONE, ask);
