@@ -82,6 +82,28 @@ describe('a drawn logo', () => {
     }
   });
 
+  it('fills its tile where an icon has a soft shadow', async () => {
+    const shadow = (blur: number, much: number) =>
+      `<filter id="a"><feDropShadow dx="0" dy="${String(blur)}" stdDeviation="${String(blur)}" flood-opacity="${String(much)}"/></filter>`;
+    const icon = (blur: number, much: number) =>
+      `${shadow(blur, much)}<rect x="8" y="8" width="164" height="164" rx="36" fill="${BLUE}" filter="url(#a)"/>`;
+    for (const drawn of [icon(2, 0.3), icon(4, 0.4)]) {
+      const logo = await shown(await png(180, 180, drawn + oval(RED, 60, 60, 60, 60)));
+      expect([logo?.at(0, 0), logo?.at(1, MIDDLE), logo?.at(MIDDLE, 87)]).toEqual([
+        'blue',
+        'blue',
+        'blue',
+      ]);
+    }
+  });
+
+  it('keeps what’s faint of a logo with nothing behind it', async () => {
+    const faint = oval(RED, 10, 60, 50, 60).replace('/>', ' opacity="0.4"/>');
+    const logo = await shown(await png(180, 180, faint + oval(BLUE, 110, 60, 60, 60)));
+    // As wide as both together, so neither comes to the middle of the tile.
+    expect([logo?.at(MIDDLE, MIDDLE), logo?.at(70, MIDDLE)]).toEqual(['white', 'blue']);
+  });
+
   it('is turned as its file says it’s shown', async () => {
     const halves = await png(180, 180, box(BLUE, 0, 0, 180, 90) + box(RED, 0, 90, 180, 90));
     const onItsSide = await sharp(halves).withMetadata({ orientation: 6 }).jpeg().toBuffer();
@@ -156,8 +178,10 @@ describe('a drawn logo', () => {
     expect(across).toEqual(['white', 'blue', 'blue', 'blue', 'white']);
   });
 
-  it('is made from one drawn in lines at any size', async () => {
-    const logo = await shown(svg(10, 10, box(BLUE, 0, 0, 10, 10) + box(RED, 3, 3, 4, 4)));
+  it.each([10, 8000, 40_000])('is made from one drawn in lines, %i wide', async (size) => {
+    const part = (share: number) => share * size;
+    const inside = box(RED, part(0.3), part(0.3), part(0.4), part(0.4));
+    const logo = await shown(svg(size, size, box(BLUE, 0, 0, size, size) + inside));
     expect(logo?.rank).toBe(BEST);
     expect([logo?.at(1, 1), logo?.at(MIDDLE, MIDDLE)]).toEqual(['blue', 'red']);
   });

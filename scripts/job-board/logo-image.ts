@@ -49,9 +49,11 @@ async function opened(file: Buffer): Promise<Sharp | undefined> {
     const { data, width, height } = largest;
     return sharp(data, { raw: { width, height, channels: 4 } });
   }
-  const { width, height } = await sharp(file, limits).metadata();
-  // Only one that's drawn in lines has a density to be opened at.
-  return sharp(file, { ...limits, density: (72 * LOOKED_AT) / Math.max(width, height) });
+  // Its size is only read here, so one too large to unfold can still say it's drawn in lines.
+  const { width, height } = await sharp(file, { limitInputPixels: false }).metadata();
+  // Only one that is has a density to be opened at, of 1 at the least.
+  const density = Math.max(1, (72 * LOOKED_AT) / Math.max(width, height));
+  return sharp(file, { ...limits, density });
 }
 
 /** How much of a picture is see-through where it's a square with its corners cut round, at most. */
@@ -101,15 +103,18 @@ interface Box {
   height: number;
 }
 
-/** The part of a picture that has something on it: all but what's as good as `behind`. */
-function boxOf(picture: Pixels, behind: Colour | undefined): Box | undefined {
+/**
+ * The part of a picture that has something on it: all but what's as good as `behind`, or where
+ * nothing is, all but what's as faint as `faint`.
+ */
+function boxOf(picture: Pixels, behind?: Colour, faint = NOTICED): Box | undefined {
   const { data, width, height } = picture;
   let [left, top, right, bottom] = [width, height, -1, -1];
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
       const pixel = y * width + x;
       const isEmpty =
-        behind === undefined ? (data[4 * pixel + 3] ?? 0) <= NOTICED : isLike(data, pixel, behind);
+        behind === undefined ? (data[4 * pixel + 3] ?? 0) <= faint : isLike(data, pixel, behind);
       if (isEmpty) continue;
       left = Math.min(left, x);
       right = Math.max(right, x);
@@ -122,8 +127,8 @@ function boxOf(picture: Pixels, behind: Colour | undefined): Box | undefined {
 }
 
 /** A picture less the see-through border it has, if any, so that its edge is the logo's own. */
-function withoutBorder(picture: Pixels): Pixels | undefined {
-  const box = boxOf(picture, undefined);
+function withoutBorder(picture: Pixels, faint?: number): Pixels | undefined {
+  const box = boxOf(picture, undefined, faint);
   if (box === undefined) return undefined;
   const { left, top, width, height } = box;
   const data = new Uint8Array(4 * width * height);
@@ -180,7 +185,11 @@ async function drawn(file: Buffer): Promise<DrawnLogo | undefined> {
     .ensureAlpha()
     .raw()
     .toBuffer({ resolveWithObject: true });
-  const picture = withoutBorder({ data: all, width: info.width, height: info.height });
+  const whole: Pixels = { data: all, width: info.width, height: info.height };
+  // An icon can have a shadow round it too. Any other logo keeps what's faint of it.
+  const solid = withoutBorder(whole, 127);
+  const isIcon = solid !== undefined && edgeOf(solid).isOpaque;
+  const picture = isIcon ? solid : withoutBorder(whole);
   if (picture === undefined) return undefined;
   const { data, width, height } = picture;
 
