@@ -263,6 +263,34 @@ describe('what the Jobs page’s search finds', () => {
     expect(found(jobs, { where: 'Kelpwick, LA' })).toEqual(['In Louisiana']);
   });
 
+  it('finds a town’s jobs with its state said another way or not at all, and a state’s', () => {
+    const jobs = [
+      job({ title: 'By its code', place: 'Kelpwick, NV', countries: ['US'] }),
+      job({ title: 'By its name', place: 'Kelpwick, Nevada', countries: ['US'] }),
+      job({ title: 'By its town', place: 'Kelpwick', countries: ['US'], workplace: 'remote' }),
+      job({ title: 'In another state', place: 'Kelpwick, UT', countries: ['US'] }),
+      job({ title: 'In another country', place: 'Kelpwick', countries: ['NO'] }),
+      job({ title: 'In the state', place: 'Reno', countries: ['US'], workplace: 'remote' }),
+    ];
+    const find = (where: string) => found(jobs, { where });
+    expect(find('Kelpwick, NV')).toEqual(['By its code', 'By its name', 'By its town']);
+    expect(find('Remote, Kelpwick, NV')).toEqual(['By its town']);
+    expect(find('Nevada')).toEqual(['By its code', 'By its name', 'In the state']);
+    expect(find('Remote, Nevada')).toEqual(['In the state']);
+    expect(find('Kelpwick, NV or Norway')).toEqual([
+      'By its code',
+      'By its name',
+      'By its town',
+      'In another country',
+    ]);
+    // A state's name can be a town's or a country's, which is found as before.
+    const both = [
+      job({ title: 'In the state', place: 'Macon, GA', countries: ['US'] }),
+      job({ title: 'In the country', place: 'Batumi', countries: ['GE'] }),
+    ];
+    expect(found(both, { where: 'Georgia' })).toEqual(['In the state', 'In the country']);
+  });
+
   it('finds “St”, “Ft” and “Mt” before a name written out, and the other way about', () => {
     const jobs = [
       job({ title: 'Short', place: 'St. Kelp, MN' }),
@@ -274,7 +302,7 @@ describe('what the Jobs page’s search finds', () => {
     ];
     const find = (where: string) => found(jobs, { where });
     expect(find('Saint Kelp')).toEqual(['Short', 'Written out']);
-    expect(find('St. Kelp, MN')).toEqual(['Short']);
+    expect(find('St. Kelp, MN')).toEqual(['Short', 'Written out']);
     expect(find('Fort Kelp')).toEqual(['A fort']);
     expect(find('Mt. Kelp')).toEqual(['A mount', 'In Montana’s Kelp']);
     // Alone, or before another word, one is a state's or only being typed.

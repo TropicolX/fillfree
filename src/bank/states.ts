@@ -130,6 +130,10 @@ export function statesNamed(words: string): readonly State[] {
   return named === undefined ? (BY_CODE.get(words.trim().replace(/\./g, '')) ?? []) : [named];
 }
 
+/** A state's name, by its country and its code. */
+export const stateName = ({ country, code }: State): string =>
+  STATES[country]?.find(([its]) => its === code)?.[1] ?? code;
+
 /** Whether words name a state, province or territory. */
 export const namesState = (words: string): boolean => statesNamed(words).length > 0;
 

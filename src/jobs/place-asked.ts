@@ -1,10 +1,11 @@
 import { countriesIn, countryCodeOf } from '../bank/standing';
+import { type State, statesNamed } from '../bank/states';
 import { plainWords } from '../engine/fit';
 import type { Where } from '../job-board/job';
 import type { ListedJob } from '../job-board/listed';
 import { partNamed, takesIn } from '../job-board/places';
 import { groupNamed, groupsIn, regionsIn } from '../job-board/regions';
-import { LONGEST_TOWN, townAlone, townNamed, type TownNames } from './town-names';
+import { LONGEST_TOWN, sameWords, townAlone, townNamed, type TownNames } from './town-names';
 
 /*
  * What "Where" asks for on the Jobs page (SPEC 4.3). Employers write a place their own way ("Berlin",
@@ -30,6 +31,15 @@ interface PartAsked {
   words: readonly string[];
 }
 
+/** A state or province "Where" names (`place-states.ts`). */
+export interface StateAsked {
+  /** Those it can be: "WA" is one in two countries. */
+  states: readonly State[];
+  /** The town before it, as in `PlaceAsked`: none where only the state is asked for. */
+  towns: readonly TownNames[];
+  words: readonly string[];
+}
+
 /** One of the places "Where" names, as "Leeds, UK" is in "Leeds, UK or Norway". */
 export interface PlaceAsked {
   /** The countries it names, any one of which will do, or any of `parts`. */
@@ -43,6 +53,8 @@ export interface PlaceAsked {
   remote: boolean;
   /** Whether it's every country there is: "All countries". */
   every?: boolean;
+  /** The same place by its state, where it names one: a job that's there by either will do. */
+  inState?: StateAsked;
 }
 
 /** What to say in "Where" to look in every country. */
@@ -73,6 +85,8 @@ const STATE =
 interface TypedPlace extends Pick<PlaceAsked, 'countries' | 'parts' | 'words' | 'every'> {
   towns: readonly TownNames[];
   isEither: boolean;
+  /** All its words, as they were typed. */
+  typed: readonly string[];
 }
 
 /**
@@ -92,7 +106,8 @@ function typedPlaces(where: string): TypedPlace[] {
   let left: string[] = [];
   let every = false;
   let isEither = false;
-  const end = (isOr: boolean) => {
+  let from = 0;
+  const end = (isOr: boolean, to: number) => {
     const last = places.at(-1);
     const said = plainWords(left.join(' '));
     const alone =
@@ -102,7 +117,11 @@ function typedPlaces(where: string): TypedPlace[] {
     if (alone !== undefined) towns.push(alone);
     const words = alone === undefined ? said : said.filter((word) => word === 'remote');
     if (every || countries.length + parts.length + towns.length + words.length > 0) {
-      places.push({ countries, parts, towns, words, every, isEither: isEither || isOr });
+      const its = typed.slice(from, to);
+      places.push({
+        ...{ countries, parts, towns, words, every, typed: its },
+        isEither: isEither || isOr,
+      });
       [countries, parts, towns, left, every, isEither] = [[], [], [], [], false, isOr];
     } else if (isOr && last !== undefined) {
       // "Kiel and/or Bend".
@@ -113,8 +132,9 @@ function typedPlaces(where: string): TypedPlace[] {
     const word = typed[at] ?? '';
     const next = typed[at + 1];
     if (next !== undefined && JOINS.test(word)) {
-      end(/^or$/i.test(word));
+      end(/^or$/i.test(word), at);
       at++;
+      from = at;
       continue;
     }
     const isNew = AFTER_NEW.test(left.join(' '));
@@ -134,8 +154,77 @@ function typedPlaces(where: string): TypedPlace[] {
     if (named === undefined && !(isBeforeOne && /^in$/i.test(word))) left.push(word);
     at += named?.long ?? 1;
   }
-  end(false);
+  end(false, typed.length);
   return places;
+}
+
+/** The most words a state's name is typed in: "Prince Edward Island". */
+const LONGEST_STATE = 3;
+/** What can come after a state: its country, "remote", a ZIP code, or "state" itself. */
+const AFTER_STATE = /^(?:remote|state|\d{5}(?:-\d{4})?)$/i;
+
+/** The state named by the words just before one, and in how many. */
+function stateBefore(typed: readonly string[], end: number) {
+  for (let long = Math.min(LONGEST_STATE, end); long > 0; long--) {
+    const name = typed.slice(end - long, end).join(' ');
+    // A code in small letters is one after a town: "reno, nv". By itself it's a word begun.
+    const isCode = end > 1 && /^[a-z]{2,3}$/.test(name);
+    const states = statesNamed(isCode ? name.toUpperCase() : name);
+    // The District of Columbia is a town, by all of its names.
+    const its = states.filter(({ code }) => code !== 'DC');
+    if (its.length > 0) return { states: its, long };
+  }
+  return undefined;
+}
+
+/** How many words name a country just before one. */
+function countryBefore(typed: readonly string[], end: number) {
+  for (let long = Math.min(LONGEST_NAME, end); long > 0; long--) {
+    const named = placeNamed(typed.slice(end - long, end).join(' '));
+    if (named !== undefined) return { codes: named.countries.map(({ code }) => code), long };
+  }
+  return undefined;
+}
+
+/** A place that's typed by its state, where it names one: "Reno, NV", "Texas", "Utah, USA". */
+function inStateTyped(typed: readonly string[]): StateAsked | undefined {
+  let end = typed.length;
+  let inCountry: readonly string[] | undefined;
+  let named = stateBefore(typed, end);
+  while (named === undefined && end > 0) {
+    const isAfter = AFTER_STATE.test(typed[end - 1] ?? '');
+    const country = isAfter ? undefined : countryBefore(typed, end);
+    if (!isAfter && country === undefined) return undefined;
+    inCountry ??= country?.codes;
+    end -= country?.long ?? 1;
+    named = stateBefore(typed, end);
+  }
+  if (named === undefined) return undefined;
+  const states = named.states.filter(({ country }) => inCountry?.includes(country) ?? true);
+  if (states.length === 0) return undefined;
+  const before = typed.slice(0, end - named.long).filter((word) => !/^remote$/i.test(word));
+  // "United States, Texas".
+  const said = before.length === 0 ? undefined : placeNamed(before.join(' '));
+  const isTheirs = states.some(({ country }) =>
+    said?.countries.some(({ code }) => code === country),
+  );
+  const [town] = isTheirs ? [] : typedPlaces(before.join(' '));
+  // By themselves "New York" and "LA" are towns, and "New York State" is none.
+  const name = plainWords(typed.slice(0, end).join(' ')).join(' ');
+  const isSaidState = /^state$/i.test(typed[end] ?? '');
+  if (town === undefined && !isSaidState && (townNamed(name) ?? townAlone(name)) !== undefined) {
+    return undefined;
+  }
+  return {
+    states,
+    towns: town?.towns ?? [],
+    // A town can have a country's name: "Peru, IN".
+    words: [
+      ...(town?.countries ?? []).flatMap(({ words }) => words),
+      ...(town?.parts ?? []).flatMap(({ words }) => words),
+      ...(town?.words ?? []),
+    ],
+  };
 }
 
 /** Whether nothing's said of a place but that it's remote. */
@@ -151,14 +240,19 @@ export function placesAsked(where: string): PlaceAsked[] {
   const isOne = typed.some((place) => isAnyRemote(place) && place.isEither);
   const isOfAll = !isOne && typed.some(({ words }) => words.includes('remote'));
   const named = isOfAll ? typed.filter((place) => !isAnyRemote(place)) : typed;
-  return (named.length > 0 ? named : typed).map(({ countries, parts, towns, words, every }) => ({
-    countries,
-    parts,
-    ...(towns.length > 0 && { towns }),
-    words: words.filter((word) => word !== 'remote'),
-    remote: isOfAll || words.includes('remote'),
-    ...(every === true && { every }),
-  }));
+  return (named.length > 0 ? named : typed).map((place) => {
+    const { countries, parts, towns, words, every } = place;
+    const inState = inStateTyped(place.typed);
+    return {
+      countries,
+      parts,
+      ...(towns.length > 0 && { towns }),
+      words: words.filter((word) => word !== 'remote'),
+      remote: isOfAll || words.includes('remote'),
+      ...(every === true && { every }),
+      ...(inState !== undefined && { inState }),
+    };
+  });
 }
 
 /** What words are the whole name of: a country, the few of a smaller part, or a part of the world. */
@@ -226,7 +320,7 @@ const readIn = (words: string): Places => ({
 const RULED_OUT = /\b(?:except|exclud(?:es|ing)|outside|not (?:available )?in)\b([^()[\];|]*)/i;
 const ruledOutBy = (place: string) => readIn(RULED_OUT.exec(place)?.[1] ?? '');
 /** What's left of a place's words without that. */
-const ruledIn = (place: string) => place.replace(RULED_OUT, '');
+export const ruledIn = (place: string) => place.replace(RULED_OUT, '');
 
 /** The places a job's own words name, kept: they're slow to read for thousands. */
 const named = new WeakMap<ListedJob, Places>();
@@ -270,6 +364,19 @@ function isAnywhere(job: ListedJob): boolean {
 export const hasName = (placeWords: readonly string[], name: readonly string[]): boolean =>
   name.every((word) => placeWords.includes(word)) &&
   ` ${placeWords.join(' ')} `.includes(` ${name.join(' ')} `);
+
+/**
+ * Whether a place has a word asked for, or that word as it's shortened or written out before the
+ * next one: "MT" alone is Montana, and "Mt Laurel" is Mount Laurel.
+ */
+export const isSaid = (place: readonly string[], word: string, next: string | undefined): boolean =>
+  place.some(
+    (one, at) =>
+      one.startsWith(word) ||
+      (next !== undefined &&
+        sameWords(word).includes(one) &&
+        place[at + 1]?.startsWith(next) === true),
+  );
 
 /**
  * Whether a job is in a part of the world: in one of its countries, or open to some of it or to all
