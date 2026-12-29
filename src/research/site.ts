@@ -26,6 +26,30 @@ export const MOST_PAGES = 4;
 const ADDED = ['hq', 'app', 'labs', 'inc', 'team', 'get', 'try', 'use', 'join', 'careers', 'jobs'];
 /** A domain's second part where its ending has two, as ".co.uk", ".com.au" and ".or.jp" have. */
 const SECOND = new Set('ac co com edu gob go gov govt ltd ne net or org plc'.split(' '));
+/** And those that only one country has, as another's may be a company: a town's, a school's. */
+const SECOND_IN: ReadonlyMap<string, ReadonlySet<string>> = new Map(
+  Object.entries({
+    ae: 'sch',
+    at: 'gv',
+    au: 'asn',
+    br: 'adv blog ind med tec tur',
+    ca: 'ab bc gc mb nb nl ns nt nu on pe qc sk yk',
+    fr: 'asso gouv tm',
+    id: 'biz my sch web',
+    in: 'bank ind nic res',
+    jp: 'ad ed gr lg',
+    ke: 'sc',
+    kr: 're',
+    no: 'kommune',
+    nz: 'health iwi school',
+    pl: 'bialystok biz gda info krakow lodz poznan rzeszow waw',
+    ru: 'spb',
+    sa: 'med',
+    th: 'in',
+    tr: 'av bel',
+    uk: 'nhs police sch',
+  }).map(([country, all]) => [country, new Set(all.split(' '))]),
+);
 /** A part of a page's address that names a legal page: privacy, terms, policies, cookies. */
 const LEGAL =
   /(?:^|[-_])(?:privacy|terms|polic(?:y|ies)|legal|cookies?|gdpr|imprint|impressum)(?:[-_.]|$)/;
@@ -49,7 +73,10 @@ export function domainOf(host: string): { name: string; domain: string } | undef
   if (/^\d*$/.test(last)) return undefined;
   // Nobody is called "www": "www.ne.se" is the site of "ne.se".
   const before = parts.at(-3) ?? 'www';
-  const twoPart = before !== 'www' && /^[a-z]{2}$/.test(last) && SECOND.has(parts.at(-2) ?? '');
+  const second = parts.at(-2) ?? '';
+  const isSecond =
+    (/^[a-z]{2}$/.test(last) && SECOND.has(second)) || SECOND_IN.get(last)?.has(second) === true;
+  const twoPart = before !== 'www' && isSecond;
   const at = parts.length - (twoPart ? 3 : 2);
   const name = parts[at];
   return name === undefined ? undefined : { name, domain: parts.slice(at).join('.') };
