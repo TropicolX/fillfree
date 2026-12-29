@@ -55,7 +55,7 @@ interface Block {
 }
 
 /** What a request gave, or an error: a crawl read in part would look like one with fewer employers. */
-async function got(address: string, send: typeof fetch, range?: string): Promise<Response> {
+export async function got(address: string, send: typeof fetch, range?: string): Promise<Response> {
   const headers = { 'user-agent': 'job-board-collector/1.0', ...(range && { range }) };
   const answer = await send(address, { headers });
   if (!answer.ok) throw new Error(`HTTP ${String(answer.status)} from ${address}`);
@@ -69,7 +69,7 @@ export async function crawls(send: typeof fetch = fetch): Promise<string[]> {
 }
 
 /** A stream's lines, one at a time. */
-async function* linesOf(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
+export async function* linesOf(body: AsyncIterable<Uint8Array>): AsyncGenerator<string> {
   const decoder = new TextDecoder();
   let rest = '';
   for await (const chunk of body) {
@@ -139,14 +139,31 @@ export interface Seen {
   sites: string[];
 }
 
+/** Who the addresses added to it are of, each once. */
+export function whoseAre(): { add: (address: string) => void; seen: () => Seen } {
+  const found = new Map<string, OnBoard>();
+  const sites = new Set<string>();
+  return {
+    add: (address) => {
+      const site = siteOf(address);
+      if (site !== undefined) sites.add(site);
+      const employer = employerOf(address);
+      if (employer === undefined) return;
+      // One of Greenhouse's EU employers has pages on its main site too.
+      const key = keyOf(employer);
+      if (employer.eu === true || !found.has(key)) found.set(key, employer);
+    },
+    seen: () => ({ employers: [...found.values()], sites: [...sites] }),
+  };
+}
+
 /** The employers a crawl saw pages of on some of the boards' and the systems' hosts, each once. */
 export async function employersIn(
   crawl: string,
   send: typeof fetch = fetch,
   hosts: readonly string[] = HOSTS,
 ): Promise<Seen> {
-  const found = new Map<string, OnBoard>();
-  const sites = new Set<string>();
+  const { add, seen } = whoseAre();
   for (const { file, from, length } of await blocksOf(crawl, hosts, send)) {
     const range = `bytes=${String(from)}-${String(from + length - 1)}`;
     const block = await got(`${indexOf(crawl)}/${file}`, send, range);
@@ -157,15 +174,8 @@ export async function employersIn(
       // Its key and its time come first, and a key can have a "{" of its own.
       const { url, status } = JSON.parse(line.replace(/^\S+ \S+ /, '')) as Record<string, string>;
       // A page that wasn't there names nobody.
-      if (url === undefined || !/^[23]/.test(status ?? '')) continue;
-      const site = siteOf(url);
-      if (site !== undefined) sites.add(site);
-      const employer = employerOf(url);
-      if (employer === undefined) continue;
-      // One of Greenhouse's EU employers has pages on its main site too.
-      const key = keyOf(employer);
-      if (employer.eu === true || !found.has(key)) found.set(key, employer);
+      if (url !== undefined && /^[23]/.test(status ?? '')) add(url);
     }
   }
-  return { employers: [...found.values()], sites: [...sites] };
+  return seen();
 }
