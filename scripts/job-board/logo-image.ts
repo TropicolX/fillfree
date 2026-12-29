@@ -121,6 +121,19 @@ function boxOf(picture: Pixels, behind: Colour | undefined): Box | undefined {
   return { left, top, width: right - left + 1, height: bottom - top + 1 };
 }
 
+/** A picture less the see-through border it has, if any, so that its edge is the logo's own. */
+function withoutBorder(picture: Pixels): Pixels | undefined {
+  const box = boxOf(picture, undefined);
+  if (box === undefined) return undefined;
+  const { left, top, width, height } = box;
+  const data = new Uint8Array(4 * width * height);
+  for (let y = 0; y < height; y += 1) {
+    const from = 4 * ((top + y) * picture.width + left);
+    data.set(picture.data.subarray(from, from + 4 * width), 4 * y * width);
+  }
+  return { data, width, height };
+}
+
 /** Whether a part of a picture is one plain square: a colour, and no logo. */
 function isBlock({ data, width }: Pixels, box: Box): boolean {
   const pixels = Array.from({ length: box.width * box.height }, (_, at) => {
@@ -159,20 +172,23 @@ export async function drawLogo(file: Buffer): Promise<DrawnLogo | undefined> {
 async function drawn(file: Buffer): Promise<DrawnLogo | undefined> {
   const from = await opened(file);
   if (from === undefined) return undefined;
-  const { data, info } = await from
+  const { data: all, info } = await from
+    // Turned as a browser would show it, where it's a photograph that says it lies on its side.
+    .autoOrient()
     .resize(LOOKED_AT, LOOKED_AT, { fit: 'inside', withoutEnlargement: true })
     .toColourspace('srgb')
     .ensureAlpha()
     .raw()
     .toBuffer({ resolveWithObject: true });
-  const picture: Pixels = { data, width: info.width, height: info.height };
-  const { width, height } = picture;
+  const picture = withoutBorder({ data: all, width: info.width, height: info.height });
+  if (picture === undefined) return undefined;
+  const { data, width, height } = picture;
 
   const edge = edgeOf(picture);
   const box = boxOf(picture, edge.isOpaque && edge.isPlain ? edge.colour : undefined);
   if (box === undefined) return undefined;
   const isWhite = edge.isPlain && edge.colour.every((part) => part > 235);
-  if ((isWhite || !edge.isOpaque) && isBlock(picture, box)) return undefined;
+  if (isWhite && isBlock(picture, box)) return undefined;
   // One made as an app's icon fills the tile as it does its own square.
   const fills = edge.isOpaque && !isWhite && Math.max(width / height, height / width) < 1.1;
   const part = fills ? { left: 0, top: 0, width, height } : box;

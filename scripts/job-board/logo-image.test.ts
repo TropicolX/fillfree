@@ -69,6 +69,26 @@ describe('a drawn logo', () => {
     expect([logo?.at(2, 2), logo?.at(MIDDLE, MIDDLE)]).toEqual(['blue', 'red']);
   });
 
+  it('fills its tile where an icon has a see-through border', async () => {
+    for (const room of [1, 2, 20]) {
+      const side = 180 - 2 * room;
+      const icon = `<rect x="${String(room)}" y="${String(room)}" width="${String(side)}" height="${String(side)}" rx="40" fill="${BLUE}"/>`;
+      const logo = await shown(await png(180, 180, icon + oval(RED, 60, 60, 60, 60)));
+      expect([logo?.at(0, 0), logo?.at(2, MIDDLE), logo?.at(MIDDLE, MIDDLE)]).toEqual([
+        'blue',
+        'blue',
+        'red',
+      ]);
+    }
+  });
+
+  it('is turned as its file says it’s shown', async () => {
+    const halves = await png(180, 180, box(BLUE, 0, 0, 180, 90) + box(RED, 0, 90, 180, 90));
+    const onItsSide = await sharp(halves).withMetadata({ orientation: 6 }).jpeg().toBuffer();
+    const logo = await shown(onItsSide);
+    expect([logo?.at(5, MIDDLE), logo?.at(82, MIDDLE)]).toEqual(['red', 'blue']);
+  });
+
   it.each([180, 32])('fills its tile with a scene, from %i pixels', async (size) => {
     const half = size / 2;
     const scene = box(BLUE, 0, 0, half, size) + box(RED, half, 0, half, size);
