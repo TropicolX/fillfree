@@ -55,6 +55,9 @@ describe('the job on a page that has it only in words', () => {
     expect(read(page, { at: '104233', said: ['Harbour Pilot (Ystad)'] })?.title).toBe(
       'Harbour Pilot',
     );
+    // What the address says goes before what a link does, such as the job's team.
+    const team = `<h2>Harbour Operations</h2>${PILOT}`;
+    expect(read(team, { said: ['Night Pilot', 'Harbour Operations'] })?.title).toBe('Night Pilot');
     // One word of a link can be the team's.
     expect(read(page, { at: '104233', said: ['Pilot'] })?.title).toBe('Fleet Planner');
     expect(read(page.replace('<h2>Fleet', '<h2>Our Fleet'), { at: '104233' })).toBeUndefined();
@@ -81,10 +84,12 @@ describe('the job on a page that has it only in words', () => {
 
   it.each([
     ['careers-adviser', 'Careers Adviser'],
+    ['careers-adviser-ystad', 'Careers Adviser, Ystad'],
+    ['careers-adviser', 'Careers Adviser (m/f/d)'],
     ['meet-and-greet-pilot', 'Meet and Greet Pilot'],
     ['meet-greet-pilot', 'Meet &amp; Greet Pilot'],
     ['welder-pilot', 'Welder Pilot'],
-    ['jobsharing-pilot-ystad', 'Jobsharing Pilot, Ystad'],
+    ['night-pilot-jobsharing', 'Night Pilot Jobsharing'],
     ['pilot-in-deckjobs', 'Pilot in Deckjobs'],
   ])('can have such a word in its title: %s', (at, heading) => {
     expect(titled(heading, { at })).toBe(heading.replace('&amp;', '&'));
@@ -175,6 +180,10 @@ describe('the job on a page that has it only in words', () => {
     expect(at('', `<p>Hamburg</p>${lines(2)}`)).toBe('Hamburg');
     expect(at('', `<p>Hamburg</p>${lines(3)}`)).toBe('');
     expect(at('<nav><a>Hamburg</a></nav>')).toBe('');
+    expect(at('', '<nav><a>Hamburg</a></nav>')).toBe('');
+    expect(at('', '<select><option>Oslo</option><option>Hamburg</option></select>')).toBe('');
+    // One that's open still can be around all of the page.
+    expect(at('', '<form><nav><a>Oslo</a></nav><p>Hamburg</p>')).toBe('Hamburg');
   });
 
   it('has the place that a link to it says', () => {
@@ -199,27 +208,49 @@ describe('the job on a page that has it only in words', () => {
     expect(read(PILOT, { said: ['Remote'] })).not.toHaveProperty('countries');
   });
 
+  it.each(['Closed', 'Closed Now', 'Vervuld', 'Geschlossen!', 'Closed · 12 May'])(
+    'isn’t one that’s marked as taken beside its title: “%s”',
+    (word) => {
+      expect(read(PILOT.replace('</h1>', `</h1><p>${word}</p>`))).toBeUndefined();
+      expect(read(PILOT, { said: ['Night Pilot', word] })).toBeUndefined();
+      expect(titled(`Night Pilot (${word})`)).toBeUndefined();
+      // It can be a shop's hours, or what's beside another job.
+      const hours = `${'<p>Rope</p>'.repeat(14)}<p>Sunday</p><p>${word}</p>`;
+      expect(read(PILOT + hours)).toBeDefined();
+      expect(read(PILOT.replace('</h1>', `</h1><aside>${word}</aside>`))).toBeDefined();
+    },
+  );
+
   it.each([
-    'Closed',
-    'Closed Now',
     'This role is now closed.',
     'The position has been filled!',
     'Applications are closed',
-    'Vacature vervuld',
-    'Closed · 12 May',
-  ])('isn’t one that’s taken: “%s”', (line) => {
-    const words = line.replace('Vacature ', '');
-    expect(read(`${PILOT}<p>${words}</p>`)).toBeUndefined();
-    expect(read(PILOT, { said: ['Night Pilot', words] })).toBeUndefined();
-    expect(titled(`Night Pilot (${words})`)).toBeUndefined();
+    'This job has expired!',
+    'Job expired',
+    'Sorry, this job posting has closed',
+    'This position is no longer open to applicants',
+    'This job is no longer accepting applications.',
+    'We are no longer accepting applications.',
+    'We’re currently no longer accepting applications',
+    'Diese Stelle ist bereits besetzt.',
+    'Deze vacature is vervuld',
+    'L’offre est pourvue',
+  ])('isn’t one that’s said to be taken, wherever that is: “%s”', (line) => {
+    expect(read(`${PILOT}${'<p>Rope</p>'.repeat(20)}<p>${line}</p>`)).toBeUndefined();
+    expect(read(PILOT, { said: ['Night Pilot', line] })).toBeUndefined();
   });
 
-  it.each(['Closed on Sundays', 'The harbour is closed', 'Filled with boats'])(
-    'can say something else of that: “%s”',
-    (line) => {
-      expect(read(`${PILOT}<p>${line}</p>`)).toBeDefined();
-    },
-  );
+  it.each([
+    'Closed on Sundays',
+    'The harbour is closed',
+    'Filled with boats',
+    'Open until filled',
+    'The job is filled with boats',
+    'The harbour is no longer open',
+    'The position will be closed when it’s filled',
+  ])('can say something else of that: “%s”', (line) => {
+    expect(read(PILOT.replace('</h1>', `</h1><p>${line}</p>`))).toBeDefined();
+  });
 
   it('is read in no more time on a broken page', () => {
     const began = performance.now();
@@ -233,7 +264,9 @@ describe('the job on a page that has it only in words', () => {
       '<footer',
       '<',
     ]) {
-      read(PILOT + broken.repeat(300_000 / broken.length));
+      const many = broken.repeat(600_000 / broken.length);
+      read(PILOT + many);
+      read(many + PILOT);
     }
     expect(performance.now() - began).toBeLessThan(3000);
   });

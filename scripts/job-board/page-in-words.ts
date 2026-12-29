@@ -2,7 +2,7 @@ import type { Listed } from '../../src/boards/listed';
 import { plainWords as wordsOf } from '../../src/engine/fit';
 import { plainWords } from '../../src/feed/plain-words';
 import type { PageOf } from './job-links';
-import { isLikeTitle, type Titles } from './known-titles';
+import { isLikeTitle, mainOf, type Titles } from './known-titles';
 import { headingsOn, saidIn, saysSo, seenOf, type Heading } from './page-heading';
 import { placeAround, type Places } from './place-in-lines';
 import { countriesByTown, whereIn } from './where';
@@ -21,6 +21,8 @@ const BEFORE = 3;
 /** What a page has after what it's about, and in between. */
 const ENDS = /<footer\b|<\/main\s*>/i;
 const BETWEEN = /<(nav|form|select|button)\b[\s\S]*?(?:<\/\1\s*>|$)/gi;
+/** The same before its title, where a form that's open still can have all of the page in it. */
+const CLOSED_BETWEEN = /<(nav|form|select|button)\b(?:(?!<\/?\1\b)[\s\S])*<\/\1\s*>/gi;
 /** What it has beside that: a few facts, such as the job's place, or the site's other jobs. */
 const BESIDE = /<aside\b[\s\S]*?(?:<\/aside\s*>|$)/gi;
 
@@ -61,10 +63,23 @@ const IS_SAID =
 /** What stands on a page for the words that nobody has put there yet, as a site's makers give it. */
 const IS_UNWRITTEN = /lorem ipsum|this is placeholder text/i;
 
-/** A line that says the job is taken, or no longer to be had: "This role is now closed." */
-const IS_CLOSED =
-  /^(?:(?:this|the) )?(?:(?:applications?|job|position|role|vacancy)(?: (?:are|has been|is|now))* )?(?:closed|expired|filled|besetzt|gesloten|vervuld|pourvue?)(?: now)?[.!]?$/i;
-const isClosed = (line: string): boolean => IS_CLOSED.test(line.replace(/ [·|].*/, '').trim());
+/** What says that a job is taken, alone on a line beside its title: "Closed". */
+const CLOSED = 'closed|expired|filled|besetzt|geschlossen|gesloten|vergeben|vervuld|pourvue?';
+const IS_CLOSED = new RegExp(`^(?:${CLOSED})(?: now)?[.!]?$`, 'i');
+/** And what does as a sentence, wherever it is: "This role is now closed." */
+const JOB = [
+  "(?:sorry,? )?(?:(?:the|this|die|diese|de|deze|ce|cette) |l['’])?",
+  '(?:applications?|job|position|role|vacancy|stelle|functie|vacature|offre|poste)',
+  '(?: (?:advert|listing|opening|posting))?',
+].join('');
+const IS = 'are|been|currently|has|have|is|now|ist|bereits|reeds|est|déjà';
+const SAYS_CLOSED = new RegExp(
+  [
+    `^${JOB}(?: (?:${IS}))* (?:${CLOSED})(?: now)?[.!]?$`,
+    `^(?:${JOB} is|we(?: a|['’])re)(?: currently)? no longer (?:accepting|active|available|open)`,
+  ].join('|'),
+  'i',
+);
 
 /** The heading on a page that's its job's title, by what its address says and the links to it. */
 function titleOn(
@@ -75,13 +90,15 @@ function titleOn(
 ): Heading | undefined {
   // One word of a link is more often a team's, or a town's, than a title.
   const each = [saidIn(at), ...said.map(wordsOf).filter(({ length }) => length > 1)];
-  const title =
-    headings.find(({ says }) => each.some((words) => saysSo(says, words))) ?? headings[0];
+  const [title = headings[0]] = each.flatMap(
+    (words) => headings.find(({ says }) => saysSo(says, words)) ?? [],
+  );
   if (title === undefined || !isLikeTitle(titles, title.says) || IS_SAID.test(title.says)) {
     return undefined;
   }
   // "Careers Adviser" is a job, as it ends with who does it.
-  const isOfJobs = OF_JOBS.test(title.says) && !titles.roles.has(wordsOf(title.says).at(-1) ?? '');
+  const who = mainOf(title.says).split(' ').at(-1) ?? '';
+  const isOfJobs = OF_JOBS.test(title.says) && !titles.roles.has(who);
   return isOfJobs ? undefined : title;
 }
 
@@ -111,11 +128,17 @@ export function jobInWords(
   const posting = about.replace(BESIDE, ' ');
   const words = plainWords(posting);
   if (words.length < ENOUGH || IS_UNWRITTEN.test(words)) return undefined;
-  const after = linesOf(about);
   const inBrackets = [...title.matchAll(/\(([^()]*)\)/g)].map(([, inside = '']) => inside);
-  if ([...inBrackets, ...said, ...after].some(isClosed)) return undefined;
-  const before = linesOf(page.slice(0, start)).slice(-BEFORE);
-  const place = placeAround({ before, after: after.slice(0, AFTER), said }, places);
+  const lines = linesOf(posting);
+  // Far from the title it can be a shop's hours: "Sunday", "Closed".
+  const beside = [...inBrackets, ...said, ...lines.slice(0, AFTER)];
+  const isClosed =
+    beside.some((line) => IS_CLOSED.test(line.replace(/ [·|].*/, '').trim())) ||
+    [...said, ...lines].some((line) => SAYS_CLOSED.test(line));
+  if (isClosed) return undefined;
+  const before = linesOf(page.slice(0, start).replace(CLOSED_BETWEEN, ' ')).slice(-BEFORE);
+  const after = linesOf(about).slice(0, AFTER);
+  const place = placeAround({ before, after, said }, places);
   const countries = countriesOf(place, places);
   return {
     title,
