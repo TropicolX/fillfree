@@ -83,6 +83,18 @@ describe('a company looked for by its name', () => {
     expect(await titles()).toEqual(['Purser']);
   });
 
+  it('knows it in the feed where its name on the board has other capitals there', async () => {
+    const typed = { ...KELPLINE, name: 'KelpLine' };
+    await settings.set('feedEmployers', [typed]);
+    await new JobsRepository(db).keep({
+      ...{ source: 'ashby', sourceId: 'KelpLine/1', title: 'Purser', company: 'Kelpline' },
+      ...{ place: 'Ystad, Sweden', listing: 'https://jobs.ashbyhq.com/KelpLine/1' },
+    });
+    await lookFor(boards(TWO));
+    expect(await settings.get('feedEmployers')).toEqual([typed]);
+    expect(await titles()).toEqual(['Night Cook', 'Purser']);
+  });
+
   it('goes by the name the feed has for it, so its jobs stay as they’re kept', async () => {
     const named = { ...KELPLINE, company: 'Kelp Line' };
     await settings.set('feedEmployers', [named]);

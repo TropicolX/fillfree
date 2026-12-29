@@ -1,5 +1,5 @@
 import { partsHere } from '../../boards/description';
-import { type Employer, listingsOn, sourceKeyOf } from '../../feed/employer-board';
+import { type Employer, isSameEmployer, listingsOn, sourceKeyOf } from '../../feed/employer-board';
 import { findEmployer } from '../../feed/find-employer';
 import type { Sourced } from '../../feed/source';
 import type { Job } from '../../jobs/job';
@@ -51,7 +51,7 @@ export function employerLookUp({
   const addToFeed = async (employer: Employer): Promise<Employer | undefined> => {
     let there: Employer | undefined;
     await settings.update('feedEmployers', (all) => {
-      there = all.find((each) => sourceKeyOf(each) === sourceKeyOf(employer));
+      there = all.find((each) => isSameEmployer(each, employer));
       return there === undefined ? [...all, employer] : all;
     });
     return there;
@@ -87,9 +87,10 @@ export function employerLookUp({
     const key = sourceKeyOf(employer);
     const there = await addToFeed(employer);
     const isNew = there === undefined;
-    // Under the name the feed has: its jobs are kept by it, and joined to others' by it.
-    const { company: name } = there ?? employer;
-    const listings = listingsOn({ ...employer, company: name }, listed, send, isNew);
+    // As the feed has it: its jobs are kept under both of its names, there and to show.
+    const { name, company: called } = there ?? employer;
+    const keptAs = { ...employer, name, company: called };
+    const listings = listingsOn(keptAs, listed, send, isNew);
     const { kept, added } = await keepAll(listings);
     let isUndone = false;
     const postings = bring([...kept.keys()], AT_ONCE, async (each) => {
@@ -106,7 +107,7 @@ export function employerLookUp({
     clearTimeout(timer);
     return {
       is: 'added',
-      company: name,
+      company: called,
       open: listed.length,
       undo: async () => {
         isUndone = true;
