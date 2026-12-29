@@ -60,7 +60,10 @@ jobs:
           FROM: ${{ inputs.from }}
         run: |
           last() { gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$1&per_page=100" --jq "$LEFT"; }
-          gh run download "$(last jobs)" --name jobs --dir jobs
+          jobs=$(last jobs)
+          # Given no run, `gh` would take the newest there is, a pull request's among them.
+          if [ -z "$jobs" ]; then echo "::error::Main has no jobs to take up."; exit 1; fi
+          gh run download "$jobs" --name jobs --dir jobs
           from=${FROM:-$(last logos)}
           if [ -n "$from" ]; then gh run download "$from" --name logos --dir jobs/logos; fi
       - run: pnpm jobs:logos jobs
