@@ -22,6 +22,11 @@ function boards(lists: Record<string, number>) {
   };
   return { send, asked };
 }
+/** What came of looking, with how many jobs the employer has in place of them. */
+async function found(company: string, send: typeof fetch) {
+  const looked = await findEmployer(company, send);
+  return looked.is === 'found' ? { ...looked, jobs: looked.jobs.length } : looked;
+}
 const ASHBY = 'api.ashbyhq.com/posting-api/job-board';
 const GREENHOUSE = 'boards-api.greenhouse.io/v1/boards';
 
@@ -74,10 +79,10 @@ describe('findEmployer', () => {
 
   it('gives the employer, called as it was asked for, with how many jobs it has', async () => {
     const { send, asked } = boards({ [`${ASHBY}/kelp-line`]: 2 });
-    expect(await findEmployer('Kelp Line', send)).toEqual({
+    expect(await found('Kelp Line', send)).toEqual({
       is: 'found',
       employer: { board: 'ashby', name: 'kelp-line', company: 'Kelp Line' },
-      open: 2,
+      jobs: 2,
     });
     // Its board isn't asked for another name once it has jobs under one.
     expect(asked).not.toContain(`${ASHBY}/kelp line`);
@@ -90,15 +95,15 @@ describe('findEmployer', () => {
       'api.eu.lever.co/v0/postings/kelpline': 3,
       [`${ASHBY}/kelpline`]: 2,
     };
-    expect(await findEmployer('Kelpline', boards(lists).send)).toEqual({
+    expect(await found('Kelpline', boards(lists).send)).toEqual({
       is: 'found',
       employer: { board: 'lever', name: 'kelpline', company: 'Kelpline', eu: true },
-      open: 3,
+      jobs: 3,
     });
   });
 
   it('gives one on Greenhouse’s EU instance as there, where its jobs’ pages are', async () => {
-    const found = async (page: string) => {
+    const foundAt = async (page: string) => {
       const jobs = [{ id: 7, title: 'Purser', absolute_url: page }];
       const send: typeof fetch = (input) =>
         Promise.resolve(
@@ -111,9 +116,9 @@ describe('findEmployer', () => {
     };
     const kelpline = { board: 'greenhouse', name: 'kelpline', company: 'Kelpline' };
     const eu = 'https://job-boards.eu.greenhouse.io/kelpline/jobs/7';
-    expect(await found(eu)).toEqual({ ...kelpline, eu: true });
-    expect(await found(eu.replace('.eu', ''))).toEqual(kelpline);
-    expect(await found('https://kelpline.example/jobs?gh_jid=7')).toEqual(kelpline);
+    expect(await foundAt(eu)).toEqual({ ...kelpline, eu: true });
+    expect(await foundAt(eu.replace('.eu', ''))).toEqual(kelpline);
+    expect(await foundAt('https://kelpline.example/jobs?gh_jid=7')).toEqual(kelpline);
   });
 
   it('asks for none too long to be a board’s name', async () => {
@@ -125,18 +130,18 @@ describe('findEmployer', () => {
   it('goes on to a board’s other names past one with nothing on it', async () => {
     const lists = { [`${ASHBY}/kelpline`]: 0, [`${GREENHOUSE}/kelpline/jobs`]: 0 };
     const { send } = boards({ ...lists, [`${GREENHOUSE}/kelplineinc/jobs`]: 1 });
-    expect(await findEmployer('Kelpline', send)).toMatchObject({
+    expect(await found('Kelpline', send)).toMatchObject({
       employer: { board: 'greenhouse', name: 'kelplineinc', company: 'Kelpline' },
-      open: 1,
+      jobs: 1,
     });
   });
 
   it('gives one whose board has nothing on it', async () => {
     const { send } = boards({ [`${GREENHOUSE}/kelpline/jobs`]: 0 });
-    expect(await findEmployer('Kelpline', send)).toEqual({
+    expect(await found('Kelpline', send)).toEqual({
       is: 'found',
       employer: { board: 'greenhouse', name: 'kelpline', company: 'Kelpline' },
-      open: 0,
+      jobs: 0,
     });
   });
 
