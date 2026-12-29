@@ -1,0 +1,40 @@
+name: Measure the pages
+on:
+  push:
+    branches: [measure-pages]
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - name: Look through 15 files of the index
+        env:
+          PART: ${{ matrix.part }}
+          LC_ALL: C
+        run: |
+          mkdir out
+          one() {
+            f=$(printf 'cdx-%05d.gz' "$1")
+            for t in 1 2 3; do
+              if curl -sSf --retry 5 --retry-all-errors -A 'job-board-research/1.0' "https://data.commoncrawl.org/cc-index/collections/CC-MAIN-2026-51/indexes/$f" -o "$f" && gzip -t "$f"; then break; fi
+              sleep 20
+            done
+            zcat "$f" | grep -aE -f scripts/measure/pre.txt | PYTHONIOENCODING=utf8 python3 scripts/measure/scan.py "out/$1.json.gz"
+            rm "$f"
+          }
+          export -f one
+          seq $((PART * 15)) $((PART * 15 + 14)) | xargs -P 3 -I{} bash -o pipefail -c 'one {}'
+          ls out | wc -l
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pages-${{ matrix.part }}
+          path: out/
+          retention-days: 5
