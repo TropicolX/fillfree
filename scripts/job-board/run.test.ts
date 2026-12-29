@@ -221,6 +221,15 @@ describe('a run', () => {
       ['workable:tidewater', { site: 'https://tidewater.example/' }],
       ['workable:northwind', { site: 'https://northwind.example/' }],
     ]);
+
+    // Without the feed its employers' boards are all asked, and what it gave of one stays.
+    ashbys.descriptionHtml = '<p>We are at harbourferries.example</p>';
+    workables.description = '<p>We are at www.northwind.example and www.tidewater.example</p>';
+    await run(folder, boards, NOW + 24 * 60 * 60 * 1000);
+    expect(Object.fromEntries(readLeads(folder))).toMatchObject({
+      'ashby:harbour': { site: 'https://harbourferries.example/' },
+      'workable:northwind': { site: 'https://northwind.example/' },
+    });
   });
 
   it('asks the other boards while it finds whose jobs are in the feed', async () => {

@@ -15,7 +15,7 @@ import { boardAsker, type Ask } from './ask';
 import { collect, heldNow, keyOf, together } from './collect';
 import { dueNow } from './due';
 import { readHimalayas } from './himalayas';
-import { addLeads } from './leads';
+import { addLeads, readLeads } from './leads';
 import { memorySaid } from './memory';
 import { readNewGrad } from './new-grad';
 import { readHeld, readKnown, stillKnown, withNames, writeHeld, writeKnown } from './known';
@@ -86,10 +86,13 @@ export async function run(
   const fromTheFeed = [...fed].flatMap(([key, { site }]) =>
     site === undefined ? [] : [[key, site] as const],
   );
-  addLeads(
-    folder,
-    new Map([...collected.sites, ...fromTheFeed].map(([key, site]) => [key, { site }])),
+  // Workable's boards are asked where its feed hasn't their employers now. What it gave of them
+  // before says more than their postings do.
+  const told = readLeads(folder);
+  const named = [...collected.sites].filter(
+    ([key]) => !key.startsWith('workable:') || told.get(key)?.site === undefined,
   );
+  addLeads(folder, new Map([...named, ...fromTheFeed].map(([key, site]) => [key, { site }])));
 
   const jobs = [...held.values()].flatMap((board) => board.jobs);
   const kept = [...failed.keys()].filter((key) => held.has(key)).length;

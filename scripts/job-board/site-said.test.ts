@@ -29,10 +29,13 @@ describe('the website an employer’s postings name', () => {
     expect(said([...posting('Hello'), ...linking('https://northwind.example/')])).toBe(SITE);
   });
 
-  it('is where it answers, with its “www.” or not, and never where its jobs are', () => {
-    expect(said(linking('https://www.northwind.example/team'))).toBe(
-      'https://www.northwind.example/',
-    );
+  it('is where it answers, with its “www.” if any says so, and never where its jobs are', () => {
+    const www = 'https://www.northwind.example/';
+    expect(said(linking(`${www}team`))).toBe(www);
+    const mail = posting('Write to jobs@northwind.example');
+    expect(said(mail, linking(www), mail)).toBe(www);
+    expect(said([...mail, ...linking(www)])).toBe(www);
+    expect(said([...linking(www), ...mail])).toBe(www);
     expect(said(linking('https://jobs.northwind.example/7'))).toBe(SITE);
     expect(said(linking('http://northwind.example/'))).toBe(SITE);
   });
@@ -51,6 +54,26 @@ describe('the website an employer’s postings name', () => {
     ['with a page for every company', 'https://www.linkedin.com/company/northwind'],
   ])('is none %s', (_, address) => {
     expect(said(linking(address), posting(address))).toBeUndefined();
+  });
+
+  it('is one website with its “www.” and without it', () => {
+    const [bare, www] = [posting('northwind.example'), posting('www.northwind.example')];
+    const other = posting('northwindfreight.example');
+    expect(said(other, other, bare, www, bare)).toBe('https://www.northwind.example/');
+  });
+
+  it.each([
+    'Life at Northwind.We ship freight',
+    'We are Northwind.In this role you sail',
+    'Write to northwind.jobs@harbour.example',
+    'Write to northwind.jobs-now@harbour.example',
+    'See social.example/northwind.freight',
+    'You know Northwind.js and northwind.js',
+    'You know NORTHWIND.JS',
+    'northwind.freight.7',
+  ])('is no word that only looks like one: %s', (line) => {
+    expect(said(posting(line))).toBeUndefined();
+    expect(said(posting(line), posting(line), linking(SITE))).toBe(SITE);
   });
 
   it('is none where none is named', () => {
