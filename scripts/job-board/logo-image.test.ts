@@ -1,0 +1,199 @@
+import sharp from 'sharp';
+import { describe, expect, it } from 'vitest';
+import { BEST, drawLogo, LOGO_SIZE } from './logo-image';
+
+/* Made-up logos: plain shapes, drawn here. */
+
+const svg = (width: number, height: number, inside: string) =>
+  Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${String(width)}" height="${String(height)}">` +
+      `${inside}</svg>`,
+  );
+const png = (width: number, height: number, inside: string) =>
+  sharp(svg(width, height, inside))
+    .png()
+    .toBuffer();
+const box = (fill: string, x: number, y: number, width: number, height: number) =>
+  `<rect x="${String(x)}" y="${String(y)}" width="${String(width)}" height="${String(height)}" fill="${fill}"/>`;
+const oval = (fill: string, x: number, y: number, width: number, height: number) =>
+  `<svg x="${String(x)}" y="${String(y)}" width="${String(width)}" height="${String(height)}">` +
+  `<ellipse cx="50%" cy="50%" rx="50%" ry="50%" fill="${fill}"/></svg>`;
+
+/** What's at a place on the tile a file is drawn as, in the names below. */
+async function shown(file: Buffer) {
+  const logo = await drawLogo(file);
+  if (logo === undefined) return undefined;
+  const { data, info } = await sharp(logo.webp).raw().toBuffer({ resolveWithObject: true });
+  expect([info.format, info.width, info.height]).toEqual(['raw', LOGO_SIZE, LOGO_SIZE]);
+  const at = (x: number, y: number) => {
+    const from = info.channels * (y * info.width + x);
+    return nameOf([...data.subarray(from, from + 3)]);
+  };
+  return { rank: logo.rank, at };
+}
+const NAMES: Readonly<Record<string, readonly number[]>> = {
+  white: [255, 255, 255],
+  dark: [28, 28, 40],
+  blue: [0, 60, 200],
+  red: [200, 30, 40],
+};
+const nameOf = (colour: number[]) =>
+  Object.keys(NAMES).find((name) =>
+    NAMES[name]?.every((part, at) => Math.abs(part - (colour[at] ?? 0)) < 30),
+  ) ?? colour.join(' ');
+const [BLUE, RED] = ['rgb(0,60,200)', 'rgb(200,30,40)'];
+const MIDDLE = LOGO_SIZE / 2;
+
+describe('a drawn logo', () => {
+  it('fills its tile where it’s made as an app’s icon is', async () => {
+    const icon = await shown(
+      await png(180, 180, box(BLUE, 0, 0, 180, 180) + box(RED, 60, 60, 60, 60)),
+    );
+    expect(icon?.rank).toBe(BEST);
+    expect([icon?.at(0, 0), icon?.at(MIDDLE, MIDDLE), icon?.at(87, 87)]).toEqual([
+      'blue',
+      'red',
+      'blue',
+    ]);
+  });
+
+  it('has no white corners where the icon’s are cut round', async () => {
+    const round = `<rect width="180" height="180" rx="40" fill="${BLUE}"/>${box(RED, 60, 60, 60, 60)}`;
+    const icon = await shown(await png(180, 180, round));
+    expect([icon?.at(0, 0), icon?.at(MIDDLE, MIDDLE)]).toEqual(['blue', 'red']);
+  });
+
+  it('is on the colour of its edges where the corners are cut round and it’s wide', async () => {
+    const round = `<rect width="400" height="200" rx="40" fill="${BLUE}"/>`;
+    const logo = await shown(await png(400, 200, round + oval(RED, 100, 50, 200, 100)));
+    expect([logo?.at(2, 2), logo?.at(MIDDLE, MIDDLE)]).toEqual(['blue', 'red']);
+  });
+
+  it.each([180, 32])('fills its tile with a scene, from %i pixels', async (size) => {
+    const half = size / 2;
+    const scene = box(BLUE, 0, 0, half, size) + box(RED, half, 0, half, size);
+    const logo = await shown(await png(size, size, scene));
+    expect([logo?.at(2, 2), logo?.at(85, 85)]).toEqual(['blue', 'red']);
+  });
+
+  it('has corners like its edges where those have more than one colour', async () => {
+    const [cut, other] = [
+      '<clipPath id="a"><rect width="180" height="180" rx="40"/></clipPath>',
+      90,
+    ];
+    const halves = box(BLUE, 0, 0, other, 180) + box('rgb(0,60,150)', other, 0, 90, 180);
+    const logo = await shown(await png(180, 180, `${cut}<g clip-path="url(#a)">${halves}</g>`));
+    expect(logo?.at(0, 0)).toBe('blue');
+  });
+
+  it('keeps its shape where that comes to its edges', async () => {
+    const bars = [0, 120].map((x) => box(BLUE, x, 0, 60, 180)).join('');
+    const logo = await shown(await png(180, 180, bars + box(BLUE, 0, 60, 180, 60)));
+    expect([logo?.at(2, 2), logo?.at(12, 12), logo?.at(MIDDLE, 12)]).toEqual([
+      'white',
+      'blue',
+      'white',
+    ]);
+  });
+
+  it.each([
+    ['nothing', ''],
+    ['white', box('#fff', 0, 0, 200, 200)],
+  ])('has the same room around it whatever it had, with %s behind it', async (_, behind) => {
+    const logo = await shown(await png(200, 200, behind + oval(BLUE, 90, 20, 60, 60)));
+    expect(logo?.rank).toBe(BEST);
+    const across = [4, 10, MIDDLE, 77, 83].map((x) => logo?.at(x, MIDDLE));
+    expect(across).toEqual(['white', 'blue', 'blue', 'blue', 'white']);
+  });
+
+  it('is on the dark where it’s made for a dark page', async () => {
+    const logo = await shown(await png(100, 100, oval('#fff', 20, 20, 60, 60)));
+    expect([logo?.at(2, 2), logo?.at(MIDDLE, MIDDLE)]).toEqual(['dark', 'white']);
+  });
+
+  it('is on white where it’s only pale', async () => {
+    const logo = await shown(await png(100, 100, oval('#bbb', 20, 20, 60, 60)));
+    expect(logo?.at(2, 2)).toBe('white');
+  });
+
+  it('is on its own colour where it’s wide and has one', async () => {
+    const logo = await shown(
+      await png(400, 200, box(BLUE, 0, 0, 400, 200) + box(RED, 100, 50, 200, 100)),
+    );
+    expect([logo?.at(2, 2), logo?.at(MIDDLE, MIDDLE)]).toEqual(['blue', 'red']);
+  });
+
+  it('is on white where it’s no square and has something at its edges', async () => {
+    const page = box('#fff', 0, 0, 400, 200) + oval('#eee', 90, 40, 160, 80);
+    const logo = await shown(await png(400, 200, page + box(BLUE, 0, 150, 400, 50)));
+    expect([logo?.at(MIDDLE, 2), logo?.at(MIDDLE, 60)]).toEqual(['white', 'blue']);
+  });
+
+  it('is never drawn much larger than it was', async () => {
+    const logo = await shown(await png(24, 24, oval(BLUE, 0, 0, 24, 24)));
+    expect(logo?.rank).toBe(1);
+    const across = [18, 24, MIDDLE, 63, 69].map((x) => logo?.at(x, MIDDLE));
+    expect(across).toEqual(['white', 'blue', 'blue', 'blue', 'white']);
+  });
+
+  it('is made from one drawn in lines at any size', async () => {
+    const logo = await shown(svg(10, 10, box(BLUE, 0, 0, 10, 10) + box(RED, 3, 3, 4, 4)));
+    expect(logo?.rank).toBe(BEST);
+    expect([logo?.at(1, 1), logo?.at(MIDDLE, MIDDLE)]).toEqual(['blue', 'red']);
+  });
+
+  it('suits a tile less the wider it is, and the smaller it is', async () => {
+    const ranks = await Promise.all(
+      [
+        [60, 60],
+        [84, 60],
+        [59, 59],
+        [32, 32],
+        [31, 31],
+        [24, 24],
+        [90, 60],
+        [60, 90],
+        [150, 60],
+        [160, 60],
+        [270, 60],
+        [60, 30],
+      ].map(async ([width = 0, height = 0]) =>
+        drawLogo(await png(300, 300, oval(BLUE, 5, 5, width, height))),
+      ),
+    );
+    expect(ranks.map((logo) => logo?.rank)).toEqual([5, 5, 4, 4, 1, 1, 3, 3, 3, 2, 2, 3]);
+  });
+
+  it.each([
+    ['too small', () => png(100, 100, oval(BLUE, 5, 5, 23, 23))],
+    ['a name too wide to read', () => png(400, 300, oval(BLUE, 5, 5, 280, 60))],
+    ['a wide one too small to read', () => png(100, 100, oval(BLUE, 5, 5, 59, 30))],
+    ['a plain square', () => png(100, 100, box(BLUE, 9, 9, 60, 60))],
+    [
+      'a plain square on white',
+      () => png(100, 100, box('#fff', 0, 0, 100, 100) + box(BLUE, 9, 9, 60, 60)),
+    ],
+    ['all one colour', () => png(100, 100, box(BLUE, 0, 0, 100, 100))],
+    ['empty', () => png(100, 100, '')],
+    [
+      'too large to open',
+      () =>
+        png(100, 100, oval(BLUE, 9, 9, 60, 60)).then((one) => sharp(one).resize(7200).toBuffer()),
+    ],
+    ['a web page', () => Promise.resolve(Buffer.from('<!doctype html><title>Not found</title>'))],
+    ['no file at all', () => Promise.resolve(Buffer.alloc(0))],
+    ['cut short', async () => (await png(100, 100, oval(BLUE, 9, 9, 60, 60))).subarray(0, 60)],
+  ])('is none where it’s %s', async (_, file) => {
+    expect(await drawLogo(await file())).toBeUndefined();
+  });
+
+  it('is kept exactly or roughly, whichever is smaller', async () => {
+    const flat = box(BLUE, 0, 0, 88, 88) + box(RED, 22, 22, 44, 44);
+    const kindOf = async (file: Buffer) => (await drawLogo(file))?.webp.toString('latin1', 12, 16);
+    const shades =
+      '<radialGradient id="a"><stop stop-color="red"/><stop offset="1"/></radialGradient>';
+    const shaded = `${shades}<rect width="180" height="180" fill="url(#a)"/>`;
+    expect(await kindOf(await png(88, 88, flat))).toBe('VP8L');
+    expect(await kindOf(await png(180, 180, shaded))).toBe('VP8 ');
+  });
+});
