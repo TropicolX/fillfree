@@ -12,8 +12,8 @@ import { readable } from './site-pages';
  * Many employers' own pages for their jobs have no data that says so, and that's how to tell one.
  */
 
-/** What on a page nobody sees: what runs or waits, and notes to whoever wrote it. */
-const UNSEEN = /<(script|noscript|template)\b[\s\S]*?(?:<\/\1\s*>|$)|<!--[\s\S]*?(?:-->|$)/gi;
+/** What on a page nobody sees: what runs, waits or styles it, and notes to whoever wrote it. */
+const UNSEEN = /<(script|style|noscript|template)\b[\s\S]*?(?:<\/\1\s*>|$)|<!--[\s\S]*?(?:-->|$)/gi;
 /** A page's markup without that. */
 export const seenOf = (page: string): string => page.replace(UNSEEN, ' ');
 /** A page's largest headings, each up to its end or the next heading of any size. */

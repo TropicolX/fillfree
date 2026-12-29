@@ -79,6 +79,19 @@ describe('the links to jobs on a site’s lists of them', () => {
     ]);
   });
 
+  it('are said without what styles them', () => {
+    const inside = '<style>.a{margin:0}</style><h3>Night Pilot</h3>';
+    expect(among([link('/jobs/12', inside)])).toEqual([['/jobs/12', ['Night Pilot']]]);
+  });
+
+  it('are found in no more time on a broken page', () => {
+    const began = performance.now();
+    for (const broken of ['<', '<a href="/jobs/pilot">', '<style>', '<b', '&']) {
+      among([link('/jobs/pilot'), '<a href="/jobs/cook">', broken.repeat(300_000 / broken.length)]);
+    }
+    expect(performance.now() - began).toBeLessThan(3000);
+  });
+
   it('are each once, without where a visitor came from, with all that’s said to go there', () => {
     const lists = [
       { at: `${SITE}/`, markup: link('/jobs/?id=7&utm_source=front#top', 'Purser') },
