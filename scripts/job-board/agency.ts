@@ -1,5 +1,6 @@
 import type { Markup } from '../../src/boards/description';
 import { inCharacters, plainWords } from '../../src/feed/plain-words';
+import { takesJobs } from './takes-jobs';
 
 /*
  * Whether the jobs on a site are other companies': a recruitment agency's, or a job board's. A row
@@ -104,7 +105,7 @@ function saidOf(page: string): string {
 
 /** Whether a site's front page says its jobs are other companies'. */
 export const isForOthers = (page: string): boolean =>
-  SAYS_SO.test(saidOf(page)) || BUILT_FOR_THEM.test(page);
+  SAYS_SO.test(saidOf(page)) || BUILT_FOR_THEM.test(page) || takesJobs(page);
 
 /**
  * Who places people under a name with no word for it: those with the most sites or software jobs, of

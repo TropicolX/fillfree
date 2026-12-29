@@ -115,6 +115,9 @@ const EVERY_KIND_FROM = Date.parse('2026-12-28T19:29:00Z');
 /** Whether a site was last read before then: it may have jobs that weren't. */
 const isOldReading = ({ readAt }: Site) => readAt > 0 && readAt < EVERY_KIND_FROM;
 
+/** When a front page began to be looked at for what `takesJobs` finds: each is once more. */
+const LOOKED_AT_FROM = Date.parse('2026-12-30T06:00:00Z');
+
 /** The sites to read now: those with jobs, then the rest, each from the longest untried. */
 function dueNow(hosts: readonly string[], known: ReadonlyMap<string, Known>, now: number) {
   const hasJobs = (host: string) => jobsOf(known.get(host)).length > 0;
@@ -161,7 +164,7 @@ async function readOwn(
   now: number,
 ): Promise<Known | Unread> {
   const others: Known = { ...NEW, readAt: now, triedAt: now, whose: 'others' };
-  let isLookedAt = last.whose === 'its own';
+  let isLookedAt = last.whose === 'its own' && last.readAt >= LOOKED_AT_FROM;
   if (!isLookedAt && rules.mayAsk(`${site}/`)) {
     const front = await ask(`${site}/`, 'page', { gap: rules.gap });
     if (front.kind === 'failed' && front.why === OUT_OF_TIME) return front;
