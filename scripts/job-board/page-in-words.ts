@@ -99,9 +99,12 @@ function titleOn(
 ): Heading | undefined {
   const known = headings.filter(({ says }) => isLikeTitle(titles, says));
   const links = said.map(wordsOf);
+  // Where they're all of a heading that's no title, the page is about that: a team, with its jobs.
+  const isAbout = (words: readonly string[]) =>
+    headings.some((one) => !known.includes(one) && mainOf(one.says) === words.join(' '));
   // One that neither says can be anything on the page, such as what it asks about its cookies.
   const found = [saidIn(at), ...links.filter(({ length }) => length > 1)].map((words) =>
-    known.find(({ says }) => saysSo(says, words)),
+    isAbout(words) ? undefined : known.find(({ says }) => saysSo(says, words)),
   );
   // One word of a link is more often a team's, or a town's, so it has to be all of a title.
   const whole = links.flatMap(([word = '', ...more]) =>
@@ -154,7 +157,7 @@ export function jobInWords(
   // Far from the title it can be a shop's hours: "Sunday", "Closed".
   const beside = [...toldOf, ...lines.slice(0, AFTER)];
   const isClosed =
-    beside.some((line) => IS_CLOSED.test(line.replace(/ [·|].*/, '').trim())) ||
+    beside.some((line) => line.split(/[·|]/).some((part) => IS_CLOSED.test(part.trim()))) ||
     [
       ...toldOf,
       // What a sentence goes on with in a tag starts small: "until <b>the position is filled</b>".

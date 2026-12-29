@@ -84,6 +84,20 @@ describe('the job on a page that has it only in words', () => {
     expect(read(page, { at: '104233', said })?.title).toBe('Night Pilot');
   });
 
+  it('isn’t one of the jobs on the page of a team', () => {
+    const team = `<h1>Night Boats</h1><h2>Night Boats Pilot</h2>${MUCH}`;
+    expect(read(team, { at: 'night-boats', said: ['Night Boats'] })).toBeUndefined();
+    expect(read(team, { at: '104233', said: ['Night Boats'] })).toBeUndefined();
+    // Another heading can go on from a title.
+    const more = `<h1>Sailing</h1><h2>Sailing all year</h2>${MUCH}`;
+    expect(read(more, { at: 'sailing' })?.title).toBe('Sailing');
+    // That job's own page can have the team's name above its title.
+    expect(read(team, { at: 'night-boats-pilot' })?.title).toBe('Night Boats Pilot');
+    expect(read(team, { at: '104233', said: ['Night Boats Pilot'] })?.title).toBe(
+      'Night Boats Pilot',
+    );
+  });
+
   it('has a title that’s like those that are known', () => {
     expect(titled('Lamp Trimmer', { at: 'lamp-trimmer' })).toBeUndefined();
     expect(titled('Harbour Pilot', { at: 'harbour-pilot' })).toBe('Harbour Pilot');
@@ -245,6 +259,8 @@ describe('the job on a page that has it only in words', () => {
     'Vervuld',
     'Geschlossen!',
     'Closed · 12 May',
+    'Hamburg · Closed',
+    'Full-time | Closed | 12 May',
     'Status: Closed',
     'Job status:filled',
   ])('isn’t one that’s marked as taken beside its title: “%s”', (word) => {
