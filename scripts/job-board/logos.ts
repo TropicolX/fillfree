@@ -8,7 +8,6 @@
 import { join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { careersPage } from '../../src/boards/careers';
 import type { BoardEmployer } from '../../src/job-board/job';
 import { domainOf } from '../../src/research/site';
 import { boardAsker, wasAsked, type Answer, type Ask } from './ask';
@@ -115,10 +114,6 @@ const LONGEST_GAP = 60 * 1000;
 /** How many times a website can lead to another, such as from its old name to its new. */
 const MOST_HOPS = 3;
 
-/** The addresses a site's rules let a program ask for: they say nothing of those on other hosts. */
-const allowedBy = (mayAsk: (address: string) => boolean, origin: string, all: readonly string[]) =>
-  all.filter((address) => new URL(address).origin !== origin || mayAsk(address));
-
 /** What a website lets a program do. */
 interface Rules {
   /** The origin whose rules they are. */
@@ -172,6 +167,7 @@ class Search {
   async images(addresses: readonly (string | undefined)[], { least = 1, gap = 0 } = {}) {
     for (const address of addresses) {
       if (address === undefined || this.isDone || this.#seen.has(address)) continue;
+      if (!this.#mayAsk(address)) continue;
       this.#seen.add(address);
       if (gap > 0) await sleep(gap);
       const came = this.#answered(await this.#ask(address, 'image', ONCE));
@@ -201,14 +197,27 @@ class Search {
     const there = new URL(robots.from).origin;
     const { mayAsk, gap = 0 } = rulesIn(robots.data, there);
     const rules = { there, mayAsk, gap };
-    this.#rules.set(origin, rules);
+    this.#rules.set(origin, rules).set(there, rules);
     return rules;
   }
 
-  /** Whether an address can be the employer's website, and one whose terms let a program read it. */
-  #isTheirs = (address: string) =>
-    domainFor(address, this.#employer.company) !== undefined &&
-    !keepsOut(new URL(address).hostname);
+  /** Whether a picture may be asked for: by its site's rules where those were read, and its terms. */
+  #mayAsk(address: string): boolean {
+    const { origin, hostname } = new URL(address);
+    return !keepsOut(hostname) && (this.#rules.get(origin)?.mayAsk(address) ?? true);
+  }
+
+  /**
+   * Whether an address can be the employer's website, and one whose terms let a program read it. A
+   * job system's isn't, even one that has the employer's name in it.
+   */
+  #isTheirs(address: string): boolean {
+    const { hostname } = new URL(address);
+    const isSystems = systemAt(hostname) !== undefined;
+    return (
+      domainFor(address, this.#employer.company) !== undefined && !isSystems && !keepsOut(hostname)
+    );
+  }
 
   /** Looks at a website's own icons, where its robots.txt lets a program. */
   async site(address: string | undefined): Promise<void> {
@@ -228,7 +237,7 @@ class Search {
       if (front === undefined) return;
       origin = new URL(front.from).origin;
       if (origin === there) {
-        await this.images(allowedBy(mayAsk, there, iconsOn(front.data, front.from)), { gap });
+        await this.images(iconsOn(front.data, front.from), { gap });
         return;
       }
       // It led somewhere with rules of its own, such as to "www.", so it's read from there.
@@ -253,10 +262,14 @@ class Search {
     const job = jobOnPage(page.data);
     // One that has closed can lead to whatever else is there now.
     if (job === undefined) return;
+    // One that's posted elsewhere can lead there: to a job system, whose icons are its own.
+    const landed = new URL(page.from).origin;
+    const its = this.#isTheirs(landed) ? await this.#rulesOf(landed) : undefined;
     const named = job.logo !== undefined && URL.canParse(job.logo, page.from);
     const logo = named ? webAddress(new URL(job.logo ?? '', page.from).href) : undefined;
-    const pictures = [...(logo === undefined ? [] : [logo]), ...iconsOn(page.data, page.from)];
-    await this.images(allowedBy(mayAsk, there, pictures), { gap });
+    const isOpen = its !== undefined && its.gap <= LONGEST_GAP;
+    const icons = isOpen ? iconsOn(page.data, page.from) : [];
+    await this.images([logo, ...icons], { gap: Math.max(gap, isOpen ? its.gap : 0) });
   }
 
   /** Looks at an employer's page on its board, at its website by that, and at the logo it has there. */
@@ -308,7 +321,7 @@ export async function look(
   const { board, name } = employer;
   const isOwn = board === 'careers' && systemAt(name) === undefined;
   if (isOwn && !isGood()) await search.site(`https://${name}/`);
-  if (isOwn && !isGood() && job !== undefined) await search.job(careersPage(name, job));
+  if (isOwn && !isGood() && job !== undefined) await search.job(`https://${name}/${job}`);
   return search;
 }
 
@@ -330,6 +343,7 @@ export async function findLogos(folder: string, ask: Ask, now = Date.now()): Pro
   const leads = readLeads(folder);
   const due = dueNow(employers, found, now);
   let [looked, written] = [0, Date.now()];
+  const wentWrong: string[] = [];
 
   const save = () => {
     writeEntries(at(folder), found);
@@ -358,11 +372,16 @@ export async function findLogos(folder: string, ask: Ask, now = Date.now()): Pro
     written = Date.now();
     save();
   };
+  /** What goes wrong with one is said, and the others are still looked for. */
+  const orSay = (key: string) => (error: unknown) => {
+    wentWrong.push(String(error));
+    found.set(key, { ...found.get(key), triedAt: now, unanswered: true });
+  };
   await Promise.all(
     [...Map.groupBy(due, ({ employer }) => laneOf(employer))].flatMap(([lane, waiting]) => {
       const work = async () => {
         for (let one = waiting.shift(); one !== undefined; one = waiting.shift())
-          await lookFor(one);
+          await lookFor(one).catch(orSay(one.key));
       };
       return Array.from({ length: lane === 'careers' ? SITES_AT_ONCE : AT_ONCE }, work);
     }),
@@ -382,6 +401,9 @@ export async function findLogos(folder: string, ask: Ask, now = Date.now()): Pro
       `${String(some.length)}, with ${String(share)}% of the jobs`
     );
   });
+  if (wentWrong.length > 0) {
+    lines.push(`  ${String(wentWrong.length)} went wrong, such as ${wentWrong[0] ?? ''}`);
+  }
   return [`${String(looked)} of the ${String(due.length)} due looked at`, ...lines].join('\n');
 }
 

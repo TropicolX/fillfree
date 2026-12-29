@@ -269,6 +269,69 @@ describe('looking for an employer’s logo', () => {
         expect(addresses.filter((one) => one === `${OWN}/icon.png`)).toHaveLength(1);
       });
 
+      it('reads it on a host with a port', async () => {
+        const at = 'careers.northwind.example:8443';
+        const web = {
+          [`https://${at}/jobs/7`]: jobPage('/logo.png'),
+          [`https://${at}/logo.png`]: RED,
+        };
+        const { colour } = await looked(
+          web,
+          northwind({ board: 'careers', name: at }),
+          undefined,
+          'jobs/7',
+        );
+        expect(colour).toBe('red');
+      });
+
+      describe('and a job that leads elsewhere', () => {
+        /** What comes of a job that's led to an address, whose site has an icon and these rules. */
+        const led = (to: string, logo: string | undefined, rules = '') => {
+          const { origin } = new URL(to);
+          const page = jobPage(logo, '/icon.png') as { data: unknown };
+          return on({
+            [JOB]: answered(page.data, to),
+            [`${origin}/robots.txt`]: answered(rules),
+            [`${origin}/icon.png`]: RED,
+            [`${origin}/logo.png`]: GREEN,
+            'https://files.example/logo.png': BLUE,
+          });
+        };
+
+        it.each([
+          'https://jobs.lever.co/northwind/7',
+          'https://jobs.gem.com/northwind/7',
+          'https://northwind.bamboohr.com/careers/7',
+          'https://www.indeed.com/viewjob/7',
+        ])('takes the logo it names, and never the icon of %s', async (to) => {
+          expect((await led(to, 'https://files.example/logo.png')).colour).toBe('blue');
+          const { best, addresses } = await led(to, undefined);
+          expect(best).toBeUndefined();
+          expect(addresses.filter((one) => one.startsWith(new URL(to).origin))).toEqual([]);
+        });
+
+        it('takes no logo from a site whose terms keep programs out', async () => {
+          const { addresses } = await led('https://www.indeed.com/viewjob/7', '/logo.png');
+          expect(addresses).not.toContain('https://www.indeed.com/logo.png');
+        });
+
+        it('takes the icon of another site of the employer’s, by the rules there', async () => {
+          const to = 'https://work.northwind.example/7';
+          expect((await led(to, undefined)).colour).toBe('red');
+          const shut = await led(to, undefined, 'User-agent: *\nDisallow: /');
+          expect([
+            shut.best,
+            shut.addresses.includes('https://work.northwind.example/icon.png'),
+          ]).toEqual([undefined, false]);
+          expect((await led(to, undefined, 'User-agent: *\nCrawl-delay: 61')).best).toBeUndefined();
+          const { asked } = await led(to, undefined, 'User-agent: *\nCrawl-delay: 0.05');
+          const [rules = 0, icon = 0] = asked
+            .filter(({ address }) => address.startsWith('https://work.'))
+            .map((one) => one.at);
+          expect(icon - rules).toBeGreaterThanOrEqual(48);
+        });
+      });
+
       it('takes nothing from a page that has no job on it any more', async () => {
         const web = { [JOB]: front('/icon.png'), [`${OWN}/icon.png`]: RED };
         expect((await on(web)).best).toBeUndefined();
@@ -297,6 +360,8 @@ describe('looking for an employer’s logo', () => {
         const rules = answered('User-agent: *\nDisallow: /jobs', `${www}/robots.txt`);
         const closed = await on({ ...web, [`${OWN}/robots.txt`]: rules });
         expect(closed.addresses.filter((one) => one.includes('/jobs/'))).toEqual([]);
+        const part = answered('User-agent: *\nDisallow: /logo', `${www}/robots.txt`);
+        expect((await on({ ...web, [`${OWN}/robots.txt`]: part })).best).toBeUndefined();
       });
 
       it('keeps to its robots.txt, which says nothing of a picture on another host', async () => {
@@ -726,6 +791,29 @@ describe('the logos of a folder’s employers', () => {
     // For the one with the most of them, which its domain is by the name of.
     expect(addresses().find((one) => one.endsWith('/robots.txt'))).toBe(`${SITE}/robots.txt`);
     expect(readLogos(folder).get('careers:jobs.northwind.example')?.logo).toBeDefined();
+  });
+
+  it('are still looked for where something goes wrong with one, which is tried again soon', async () => {
+    hiring([
+      [HARBOUR, 3],
+      [northwind(), 1],
+    ]);
+    const { ask } = asker(WEB);
+    let wrong = HARBOURS;
+    const breaks = (address: string, ...how: [Asked?, Within?]) =>
+      address === wrong ? Promise.reject(new TypeError('Invalid URL')) : ask(address, ...how);
+    const said = await findLogos(folder, breaks, NOW);
+    expect(said).toContain('1 of the 2 due looked at');
+    expect(said).toContain('1 went wrong, such as TypeError: Invalid URL');
+    const found = readLogos(folder);
+    expect(found.get('greenhouse:northwind')?.logo).toBeDefined();
+    expect(found.get('greenhouse:harbour')).toEqual({ triedAt: NOW, unanswered: true });
+    // One that had a logo keeps it.
+    wrong = BOARD;
+    expect(await findLogos(folder, breaks, NOW + 3 * DAY)).toMatch(/^1 of the 1 due looked at/);
+    await findLogos(folder, breaks, NOW + 90 * DAY);
+    const kept = readLogos(folder).get('greenhouse:northwind');
+    expect([kept?.logo?.from, kept?.unanswered]).toEqual([LOGO, true]);
   });
 
   it('are none in a folder with nobody’s jobs, and nothing’s let go', async () => {
