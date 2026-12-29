@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { iconsOn, pageOf, placesOn, type Places } from './logo-places';
+import { domainFor, iconsOn, pageOf, placesOn, type Places } from './logo-places';
 
 type On = Parameters<typeof pageOf>[0];
 const on = (board: On['board'], name: string, company = 'Northwind Freight'): On => ({
@@ -150,6 +150,9 @@ describe('what an employer’s page has of it', () => {
       logo: 'https://logos.example/1',
       site: 'http://northwind.example/',
     });
+    expect(placesFrom(its, { url: 'www.northwind.example' })).toEqual({
+      site: 'https://www.northwind.example/',
+    });
     expect(placesFrom(its, { ...said, logo: null, url: '' })).toEqual({});
     expect(placesFrom(its, 'not an account')).toEqual({});
   });
@@ -201,6 +204,7 @@ describe('what an employer’s page has of it', () => {
     const jazz = on('careers', 'northwind.applytojob.com');
     const page = `<a href="https://northwind.example/" class='btn btn-link btn-icon-right'>Site</a>`;
     expect(placesFrom(jazz, page)).toEqual({ site: 'https://northwind.example/' });
+    expect(placesFrom(jazz, page.replace('https://northwind.example/', '/apply/jobs'))).toEqual({});
     expect(placesFrom(jazz, '<a href="/apply/jobs">Jobs</a>')).toEqual({});
   });
 
@@ -213,6 +217,47 @@ describe('what an employer’s page has of it', () => {
     expect(placesFrom(its, page, 'https://boards.greenhouse.io/northwind')).toEqual({
       logo: 'https://logos.example/n',
     });
+  });
+});
+
+describe('an employer that has left its board', () => {
+  it.each([
+    [on('careers', 'northwind.applytojob.com'), 'https://www.jazzhr.com/job-seekers'],
+    [on('recruitee', 'northwind'), 'https://recruitee.com/'],
+    [on('recruitee', 'northwind'), 'https://www.recruitee.com/'],
+    [on('personio', 'northwind'), 'https://www.personio.com/'],
+    // Nor is this its website.
+    [on('greenhouse', 'northwind'), 'https://www.linkedin.com/company/northwind/jobs'],
+  ])('has nothing there, as its page leads elsewhere: $0.board, to %s', (its, from) => {
+    expect(placesFrom(its, RECRUITEE + links('https://northwind.example/'), from)).toEqual({});
+  });
+});
+
+describe('a website that can be an employer’s', () => {
+  it.each([
+    'https://boards.greenhouse.io/northwind',
+    'https://www.greenhouse.com/',
+    'https://www.linkedin.com/company/northwind',
+    'https://www.xing.com/pages/northwind',
+    'https://www.kununu.com/de/northwind',
+    'https://www.tiktok.com/@northwind',
+  ])('isn’t %s', (address) => {
+    expect(domainFor(address, 'Northwind Freight')).toBeUndefined();
+    const said = { href: address, url: null };
+    expect(placesFrom(on('greenhouse', 'northwind'), GREENHOUSE(said))).toEqual({});
+    expect(placesFrom(on('personio', 'northwind'), PERSONIO(address))).toMatchObject({
+      logo: 'https://logos.example/n/social/1.png',
+    });
+    expect(placesFrom(on('personio', 'northwind'), PERSONIO(address))).not.toHaveProperty('site');
+  });
+
+  it('is any other, and one of those where it’s that company', () => {
+    expect(domainFor('https://jobs.harbour.example/', 'Northwind Freight')).toBe('harbour.example');
+    expect(domainFor('https://careers.tiktok.com/', 'TikTok')).toBe('tiktok.com');
+    expect(domainFor('https://boards.greenhouse.io/greenhouse', 'Greenhouse')).toBe(
+      'greenhouse.io',
+    );
+    expect(domainFor('https://127.0.0.1/', 'Northwind')).toBeUndefined();
   });
 });
 
@@ -268,6 +313,12 @@ describe('a website’s icons', () => {
       'https://northwind.example/192.png',
       ...CUSTOM,
     ]);
+  });
+
+  it('are by the largest of the sizes one has', () => {
+    const page =
+      link('icon', '/one.png', 'sizes="32x32"') + link('icon', '/a.ico', 'sizes="16x16 256X256"');
+    expect(iconsOn(page, AT)[0]).toBe('https://northwind.example/a.ico');
   });
 
   it('are by its name’s ending where it doesn’t say it’s drawn in lines', () => {

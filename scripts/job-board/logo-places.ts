@@ -27,6 +27,8 @@ type On = Pick<BoardEmployer, 'board' | 'name' | 'eu' | 'company'>;
 /** An employer's page to ask for, and how to read what comes. */
 interface Page {
   address: string;
+  /** Whose it is. */
+  company: string;
   what: 'page' | 'list';
   read: (came: unknown) => { [name in keyof Places]: unknown };
 }
@@ -48,16 +50,25 @@ function saidIn(page: string, name: string): string | undefined {
   return said === undefined ? undefined : (JSON.parse(said) as string);
 }
 
-/** The boards' own domains, which their pages link to. */
+/** The boards' own domains, which their pages link to, and lead to once an employer has left. */
 const BOARDS = new Set([
   ...['greenhouse.io', 'greenhouse.com', 'lever.co', 'ashbyhq.com', 'workable.com', 'personio.de'],
   ...['personio.com', 'recruitee.com', 'tellent.com', 'teamtailor.com', 'bamboohr.com'],
+  ...['applytojob.com', 'jazzhr.com'],
 ]);
-/** The domain of a website that's an employer's, as far as its address tells. */
-function domainAt(address: string): string | undefined {
-  const site = pointedAt(address);
-  const domain = site?.is === 'site' ? domainOf(new URL(site.address).hostname)?.domain : undefined;
-  return domain === undefined || BOARDS.has(domain) ? undefined : domain;
+/** Sites with a page for every company, beside the ones `pointedAt` knows. */
+const PROFILES = new Set([
+  ...['xing.com', 'kununu.com', 'tiktok.com', 'vimeo.com', 'youtu.be', 'medium.com', 'bsky.app'],
+  ...['threads.net', 'threads.com', 'pinterest.com', 'linktr.ee', 't.me', 'whatsapp.com'],
+]);
+/**
+ * The domain of an employer's website, where it can be one: not a board's, nor that of a site with a
+ * page for every company, unless the employer is that company.
+ */
+export function domainFor(address: string, company: string): string | undefined {
+  const { name = '', domain = '' } = domainOf(new URL(address).hostname) ?? {};
+  const isAnyones = pointedAt(address)?.is !== 'site' || BOARDS.has(domain) || PROFILES.has(domain);
+  return isAnyones && !isNamedFor(name, company) ? undefined : domain;
 }
 
 /**
@@ -73,7 +84,7 @@ function linkedFrom(
   const sites = new Map<string, string>();
   for (const [link] of page.matchAll(/<a\s[^<>]*>/g)) {
     const address = givenBy(link, 'href') ?? '';
-    const domain = /^https?:/.test(address) ? domainAt(address) : undefined;
+    const domain = URL.canParse(address) ? domainFor(address, company) : undefined;
     // On a host of its own, its other pages say nothing that its host doesn't.
     if (domain !== undefined && domain !== its && !sites.has(domain)) sites.set(domain, address);
   }
@@ -142,12 +153,22 @@ const onJazzHR = (page: unknown) => ({
 
 /** The page that has an employer's logo or its website, on the boards that have one. */
 export function pageOf(on: On): Page | undefined {
-  const { board, name, eu } = on;
+  const { board, name, eu, company } = on;
   const its = encodeURIComponent(name);
   /** On a host of its own, or of its board's. */
   const host = (domain: string) => (name.includes('.') ? name : `${name}.${domain}`);
-  const page = (address: string, read: Page['read']): Page => ({ address, what: 'page', read });
-  const list = (address: string, read: Page['read']): Page => ({ address, what: 'list', read });
+  const page = (address: string, read: Page['read']): Page => ({
+    address,
+    company,
+    read,
+    what: 'page',
+  });
+  const list = (address: string, read: Page['read']): Page => ({
+    address,
+    company,
+    read,
+    what: 'list',
+  });
   const inEu = eu === true ? '.eu' : '';
   switch (board) {
     case 'greenhouse':
@@ -178,21 +199,25 @@ export function pageOf(on: On): Page | undefined {
 
 /**
  * What an employer's page has of it, from what came when it was asked for, and from where. One that
- * leads to another site has its jobs there, and that's its website.
+ * leads to another site has its jobs there, and that's its website. One that leads to the board's
+ * own has left it.
  */
-export function placesOn({ address, read }: Page, came: unknown, from = address): Places {
-  const domainIn = (one: string) => domainOf(new URL(one).hostname)?.domain;
-  if (domainIn(from) !== domainIn(address)) return { site: from };
-  const found = read(came);
-  const whole = (said: unknown) =>
+export function placesOn(page: Page, came: unknown, from = page.address): Places {
+  const { address, company, read } = page;
+  const { hostname } = new URL(from);
+  if (BOARDS.has(hostname.replace(/^www\./, ''))) return {};
+  const hasLed = domainOf(hostname)?.domain !== domainOf(new URL(address).hostname)?.domain;
+  const found = hasLed ? { site: from } : read(came);
+  /** A picture's address, which can be by where the page is. */
+  const picture = (said: unknown) =>
     typeof said === 'string' && said !== '' && URL.canParse(said, address)
       ? webAddress(new URL(said, address).href)
       : undefined;
-  const [icon, logo, site] = [whole(found.icon), whole(found.logo), whole(found.site)];
+  const [icon, logo, site] = [picture(found.icon), picture(found.logo), webAddress(found.site)];
   return {
     ...(icon !== undefined && { icon }),
     ...(logo !== undefined && { logo }),
-    ...(site !== undefined && { site }),
+    ...(site !== undefined && domainFor(site, company) !== undefined && { site }),
   };
 }
 
@@ -214,10 +239,12 @@ export function iconsOn(page: string, address: string): string[] {
     if (!rel.includes('icon') || rel.includes('mask') || href === '') return [];
     if (!URL.canParse(href, from)) return [];
     const icon = new URL(href, from).href;
-    const [, size] = /(\d+)x\d+/i.exec(givenBy(tag, 'sizes') ?? '') ?? [];
+    // An .ico has several.
+    const sizes = [...(givenBy(tag, 'sizes') ?? '').matchAll(/(\d+)x\d+/gi)];
+    const size = Math.max(0, ...sizes.map(([, across]) => Number(across)));
     const isLines = givenBy(tag, 'type')?.includes('svg') === true || /\.svg(?:$|\?)/.test(icon);
     const rank = rel.includes('apple') ? 10_000 : isLines ? 9000 : 0;
-    return webAddress(icon) === undefined ? [] : [{ icon, rank: rank + Number(size ?? 0) }];
+    return webAddress(icon) === undefined ? [] : [{ icon, rank: rank + size }];
   });
   const best = named.sort((a, b) => b.rank - a.rank).map(({ icon }) => icon);
   const byCustom = BY_CUSTOM.map((path) => new URL(path, address).href);
