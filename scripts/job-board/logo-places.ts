@@ -1,0 +1,252 @@
+import { z } from 'zod';
+import { inCharacters } from '../../src/feed/plain-words';
+import { pointedAt } from '../../src/feed/pointed-at';
+import type { BoardEmployer } from '../../src/job-board/job';
+import { domainOf } from '../../src/research/site';
+import { webAddress } from './leads';
+import { isCalled, isNamedFor } from './logo-whose';
+
+/*
+ * Where an employer's logo is. Each board shows one on the employer's page there, or links to its
+ * website, whose own icon is made to be read small.
+ */
+
+/** What an employer's page on its board has of it, as addresses. */
+export interface Places {
+  /** An icon it gave the board: a square, or cut to one from something wider. */
+  icon?: string;
+  /** Its logo, in whatever shape it is. */
+  logo?: string;
+  /** Its website. */
+  site?: string;
+}
+
+/** Whose page it is. */
+type On = Pick<BoardEmployer, 'board' | 'name' | 'eu' | 'company'>;
+
+/** An employer's page to ask for, and how to read what comes. */
+interface Page {
+  address: string;
+  /** Whose it is. */
+  company: string;
+  what: 'page' | 'list';
+  read: (came: unknown) => { [name in keyof Places]: unknown };
+}
+
+/** What a tag gives under a name. None of the patterns here look past where a tag could end. */
+function givenBy(tag: string | undefined, name: string): string | undefined {
+  const given = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, 'i').exec(
+    tag ?? '',
+  );
+  const [, double, single, bare] = given ?? [];
+  const said = double ?? single ?? bare;
+  return said === undefined ? undefined : inCharacters(said).trim();
+}
+/** The first of a page's tags that a pattern finds. */
+const tagIn = (page: string, pattern: RegExp) => pattern.exec(page)?.[0];
+/** A value that's written into a page as JSON, by its name there. */
+function saidIn(page: string, name: string): string | undefined {
+  const [, said] = new RegExp(`"${name}":("(?:[^"\\\\]|\\\\.)*")`).exec(page) ?? [];
+  return said === undefined ? undefined : (JSON.parse(said) as string);
+}
+
+/** The boards' own domains, which their pages link to, and lead to once an employer has left. */
+const BOARDS = new Set([
+  ...['greenhouse.io', 'greenhouse.com', 'lever.co', 'ashbyhq.com', 'workable.com', 'personio.de'],
+  ...['personio.com', 'recruitee.com', 'tellent.com', 'teamtailor.com', 'bamboohr.com'],
+  ...['applytojob.com', 'jazzhr.com'],
+]);
+/** Sites with a page for every company, beside the ones `pointedAt` knows. */
+const PROFILES = new Set([
+  ...['xing.com', 'kununu.com', 'tiktok.com', 'vimeo.com', 'youtu.be', 'medium.com', 'bsky.app'],
+  ...['threads.net', 'threads.com', 'pinterest.com', 'linktr.ee', 't.me', 'whatsapp.com'],
+]);
+/**
+ * The domain of an employer's website, where it can be one: not a board's, nor that of a site with a
+ * page for every company, unless the employer is that company.
+ */
+export function domainFor(address: string, company: string): string | undefined {
+  const { name = '', domain = '' } = domainOf(new URL(address).hostname) ?? {};
+  const isAnyones = pointedAt(address)?.is !== 'site' || BOARDS.has(domain) || PROFILES.has(domain);
+  return isAnyones && !isCalled(name, company) ? undefined : domain;
+}
+
+/**
+ * The website an employer's page links to: the one by its name, or else, on a page with no links of
+ * an employer's choosing but that, the only one there is.
+ */
+function linkedFrom(
+  page: string,
+  { company, name }: On,
+  isOnlyTheirs: boolean,
+): string | undefined {
+  const its = domainOf(name)?.domain;
+  const sites = new Map<string, string>();
+  for (const [link] of page.matchAll(/<a\s[^<>]*>/g)) {
+    const address = givenBy(link, 'href') ?? '';
+    const domain = URL.canParse(address) ? domainFor(address, company) : undefined;
+    // On a host of its own, its other pages say nothing that its host doesn't.
+    if (domain !== undefined && domain !== its && !sites.has(domain)) sites.set(domain, address);
+  }
+  const named = [...sites].find(([domain]) => isNamedFor(domainOf(domain)?.name ?? '', company));
+  if (named !== undefined) return named[1];
+  return isOnlyTheirs && sites.size === 1 ? [...sites.values()][0] : undefined;
+}
+
+const onGreenhouse = (page: unknown) => {
+  // Its website and the picture, which can each be null.
+  const [, given = ''] = /"logo":(\{"href":[^{}]*\})/.exec(String(page)) ?? [];
+  return { site: saidIn(given, 'href'), logo: saidIn(given, 'url') };
+};
+
+const onLever = (on: On) => (came: unknown) => {
+  const page = String(came);
+  const [, image] = /<a\s[^<>]*main-header-logo[^<>]*>\s*(<img\s[^<>]*>)/.exec(page) ?? [];
+  return { site: linkedFrom(page, on, true), logo: givenBy(image, 'src') };
+};
+
+const onAshby = (page: unknown) => ({
+  icon: saidIn(String(page), 'logoSquareImageUrl'),
+  logo: saidIn(String(page), 'logoWordmarkImageUrl'),
+  site: saidIn(String(page), 'publicWebsite'),
+});
+
+const Account = z.object({ logo: z.unknown().optional(), url: z.unknown().optional() });
+const onWorkable = (data: unknown) => {
+  const { logo, url } = Account.safeParse(data).data ?? {};
+  return { logo, site: url };
+};
+
+const onPersonio = (on: On) => (came: unknown) => {
+  const page = String(came);
+  const [, image] = /<a\s[^<>]*logo-wrapper[^<>]*>\s*(<img\s[^<>]*>)/.exec(page) ?? [];
+  return { site: linkedFrom(page, on, true), logo: givenBy(image, 'src') };
+};
+
+const onRecruitee = (on: On) => (came: unknown) => {
+  const page = String(came);
+  const icon = givenBy(tagIn(page, /<link\s[^<>]*shortcut icon[^<>]*>/), 'href');
+  return {
+    // The page asks for one as small as a browser's tab is.
+    icon: icon?.replace('/w_100/', '/w_256/'),
+    logo: givenBy(tagIn(page, /<img\s[^<>]*navigation-section-logo[^<>]*>/), 'src'),
+    site: linkedFrom(page, on, false),
+  };
+};
+
+const onTeamtailor = (on: On) => (came: unknown) => {
+  const page = String(came);
+  return {
+    icon: givenBy(tagIn(page, /<link\s[^<>]*apple-touch-icon[^<>]*>/), 'href'),
+    logo: givenBy(tagIn(page, /<img\s[^<>]*logotype[^<>]*>/), 'src'),
+    // The company's other careers sites can be among its links.
+    site: linkedFrom(page, on, true),
+  };
+};
+
+const Company = z.object({ result: z.object({ logoUrl: z.unknown() }) });
+const onBambooHR = (data: unknown) => ({ logo: Company.safeParse(data).data?.result.logoUrl });
+
+const onJazzHR = (page: unknown) => ({
+  site: givenBy(tagIn(String(page), /<a\s[^<>]*btn-icon-right[^<>]*>/), 'href'),
+});
+
+/** The page that has an employer's logo or its website, on the boards that have one. */
+export function pageOf(on: On): Page | undefined {
+  const { board, name, eu, company } = on;
+  const its = encodeURIComponent(name);
+  /** On a host of its own, or of its board's. */
+  const host = (domain: string) => (name.includes('.') ? name : `${name}.${domain}`);
+  const page = (address: string, read: Page['read']): Page => ({
+    address,
+    company,
+    read,
+    what: 'page',
+  });
+  const list = (address: string, read: Page['read']): Page => ({
+    address,
+    company,
+    read,
+    what: 'list',
+  });
+  const inEu = eu === true ? '.eu' : '';
+  switch (board) {
+    case 'greenhouse':
+      return page(`https://job-boards${inEu}.greenhouse.io/${its}`, onGreenhouse);
+    case 'lever':
+      return page(`https://jobs${inEu}.lever.co/${its}`, onLever(on));
+    case 'ashby':
+      return page(`https://jobs.ashbyhq.com/${its}`, onAshby);
+    case 'workable':
+      return list(`https://apply.workable.com/api/v1/accounts/${its}?full=true`, onWorkable);
+    case 'personio':
+      return page(`https://${host('jobs.personio.de')}/`, onPersonio(on));
+    case 'recruitee':
+      return page(`https://${host('recruitee.com')}/`, onRecruitee(on));
+    case 'teamtailor':
+      return page(`https://${host('teamtailor.com')}/`, onTeamtailor(on));
+    case 'careers':
+      if (name.endsWith('.bamboohr.com')) {
+        return list(`https://${name}/careers/company-info`, onBambooHR);
+      }
+      return name.endsWith('.applytojob.com') ? page(`https://${name}/apply`, onJazzHR) : undefined;
+    case 'himalayas':
+    case 'new-grad':
+    case 'startup-jobs':
+      return undefined;
+  }
+}
+
+/**
+ * What an employer's page has of it, from what came when it was asked for, and from where. One that
+ * leads to another site has its jobs there, and that's its website. One that leads to the board's
+ * own has left it.
+ */
+export function placesOn(page: Page, came: unknown, from = page.address): Places {
+  const { address, company, read } = page;
+  const { hostname } = new URL(from);
+  if (BOARDS.has(hostname.replace(/^www\./, ''))) return {};
+  const hasLed = domainOf(hostname)?.domain !== domainOf(new URL(address).hostname)?.domain;
+  const found = hasLed ? { site: from } : read(came);
+  /** A picture's address, which can be by where the page is. */
+  const picture = (said: unknown) =>
+    typeof said === 'string' && said !== '' && URL.canParse(said, address)
+      ? webAddress(new URL(said, address).href)
+      : undefined;
+  const [icon, logo, site] = [picture(found.icon), picture(found.logo), webAddress(found.site)];
+  return {
+    ...(icon !== undefined && { icon }),
+    ...(logo !== undefined && { logo }),
+    ...(site !== undefined && domainFor(site, company) !== undefined && { site }),
+  };
+}
+
+/** The icons a page names that are looked at: its best, and as many again for one that's broken. */
+const MOST_NAMED = 3;
+/** Where a site's icon is by custom, whether or not its page names one. */
+const BY_CUSTOM = ['/apple-touch-icon.png', '/favicon.ico'];
+
+/**
+ * A website's own icons, by its front page: the one made for a phone's home screen first, one drawn
+ * in lines, which is as good at any size, and then the largest.
+ */
+export function iconsOn(page: string, address: string): string[] {
+  const base = givenBy(tagIn(page, /<base\s[^<>]*>/i), 'href') ?? '';
+  const from = URL.canParse(base, address) ? new URL(base, address) : new URL(address);
+  const named = [...page.matchAll(/<link\s[^<>]*>/gi)].flatMap(([tag]) => {
+    const rel = givenBy(tag, 'rel')?.toLowerCase() ?? '';
+    const href = givenBy(tag, 'href') ?? '';
+    if (!rel.includes('icon') || rel.includes('mask') || href === '') return [];
+    if (!URL.canParse(href, from)) return [];
+    const icon = new URL(href, from).href;
+    // An .ico has several.
+    const sizes = [...(givenBy(tag, 'sizes') ?? '').matchAll(/(\d+)x\d+/gi)];
+    const size = Math.max(0, ...sizes.map(([, across]) => Number(across)));
+    const isLines = givenBy(tag, 'type')?.includes('svg') === true || /\.svg(?:$|\?)/.test(icon);
+    const rank = rel.includes('apple') ? 10_000 : isLines ? 9000 : 0;
+    return webAddress(icon) === undefined ? [] : [{ icon, rank: rank + size }];
+  });
+  const best = named.sort((a, b) => b.rank - a.rank).map(({ icon }) => icon);
+  const byCustom = BY_CUSTOM.map((path) => new URL(path, address).href);
+  return [...new Set([...best.slice(0, MOST_NAMED), ...byCustom])];
+}
