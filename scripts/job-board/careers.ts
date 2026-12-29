@@ -14,6 +14,7 @@ import { boardAsker, OUT_OF_TIME, type Ask } from './ask';
 import { NOBODY_NAMED, readSite, type Guide, type Site, type Unread } from './careers-site';
 import { KEPT_FOR } from './collect';
 import { readEntries, writeEntries } from './kept-files';
+import { memorySaid } from './memory';
 import { rulesIn, type Rules } from './robots';
 import { bare, isOneEmployers, readSites } from './sites';
 import { SYSTEMS } from './systems';
@@ -307,5 +308,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     console.error('Which folder? It holds sites.json, and gets careers/.');
     process.exit(2);
   }
-  console.log(await readCareers(folder, boardAsker(fetch, undefined, Date.now() + LONGEST)));
+  const said = await readCareers(folder, boardAsker(fetch, undefined, Date.now() + LONGEST));
+  console.log(`${said}\n  ${memorySaid()}`);
 }

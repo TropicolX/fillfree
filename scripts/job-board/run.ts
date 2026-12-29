@@ -15,6 +15,7 @@ import { boardAsker, type Ask } from './ask';
 import { collect, heldNow, keyOf, together } from './collect';
 import { dueNow } from './due';
 import { readHimalayas } from './himalayas';
+import { memorySaid } from './memory';
 import { readNewGrad } from './new-grad';
 import { readHeld, readKnown, stillKnown, withNames, writeHeld, writeKnown } from './known';
 import { fromWorkable, workableFeed, type Fed, type Feed } from './workable';
@@ -116,5 +117,5 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       (error: unknown) => `The New Grad list’s jobs are as they were: ${String(error)}`,
     ),
   ]);
-  console.log(said.join('\n'));
+  console.log([...said, memorySaid()].join('\n'));
 }

@@ -14,6 +14,7 @@ import { boardAsker, wasAsked, type Answer, type Ask } from './ask';
 import { KEPT_FOR, workedOut } from './collect';
 import { readEntries, writeEntries } from './kept-files';
 import { readOnSystems } from './known';
+import { memorySaid } from './memory';
 import { listsAll, systemOf, SYSTEMS, type InList, type System } from './systems';
 
 const HOUR = 60 * 60 * 1000;
@@ -340,5 +341,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     console.error('Which folder? It holds on-systems.json, and gets systems/.');
     process.exit(2);
   }
-  console.log(await readSystems(folder, boardAsker(fetch, undefined, Date.now() + LONGEST)));
+  const said = await readSystems(folder, boardAsker(fetch, undefined, Date.now() + LONGEST));
+  console.log(`${said}\n  ${memorySaid()}`);
 }
