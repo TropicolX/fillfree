@@ -8,6 +8,8 @@
 name: Linking
 
 on:
+  push:
+    branches: [try-linking]
   schedule:
     # Not on the hour, when GitHub has the most to start.
     - cron: '17 5 * * *'
