@@ -513,12 +513,17 @@ export function Onboarding({
       });
   }, [settings, bare]);
 
-  // Twice over the whole of setup, however many steps they go through or back to in between.
-  const isPastResume = visit === undefined && current !== undefined && isAfter('resume', current);
-  const isAtEnd = current === 'set';
+  // Not while the resume is still being read, as they can go on before it has been.
+  const isPastResume = current !== undefined && isAfter('resume', current);
+  const canAsk = visit === undefined && isPastResume && resume.status !== 'reading';
+  const isAtEnd = canAsk && current === 'set';
+  const hasAsked = useRef(false);
   useEffect(() => {
-    if (isPastResume) getJobs();
-  }, [isPastResume, isAtEnd, getJobs]);
+    // Once on the way, however they go through the steps or back, and each time they reach the end.
+    if (!canAsk || (hasAsked.current && !isAtEnd)) return;
+    hasAsked.current = true;
+    getJobs();
+  }, [canAsk, isAtEnd, getJobs]);
 
   const openDashboard = () => {
     void writes.kept(LEAVING_WAIT_MS).then(() => {

@@ -2,7 +2,14 @@ import type { Page } from '@playwright/test';
 import { hostBoard, madeUp } from './board-files';
 import { expect, test, withMotion } from './fixtures';
 import { playing } from './motion';
-import { giveResume, putSetting, settled, storedSetting } from './onboarding-steps';
+import {
+  giveResume,
+  holdReads,
+  putSetting,
+  releaseReads,
+  settled,
+  storedSetting,
+} from './onboarding-steps';
 import { readStore } from './storage';
 
 /*
@@ -136,12 +143,41 @@ test('the job board’s jobs come while setup goes on, for the Jobs page to open
   await expect
     .poll(() => readStore(page, 'fillfree', 'shelves'))
     .toContain('US-0123456789ab.json.gz');
-  // Not again at each step, but once more at the end, for what they've said since.
-  for (const name of ['profile', 'answers', 'pin']) await step(name);
+  // Not again at each step, nor back at the resume or from connecting an AI, but once more at the
+  // end, for what they've said since.
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/connect/gemini`);
+  await expect(page.getByRole('heading', { name: /Gemini/ }).first()).toBeVisible();
+  for (const name of ['ai', 'resume', 'profile', 'answers', 'pin']) await step(name);
   await page.waitForTimeout(300);
   expect(times()).toBe(1);
   await step('set');
   await expect.poll(times).toBe(2);
+  // Going back from there isn't asking either.
+  await step('pin');
+  await page.waitForTimeout(300);
+  expect(times()).toBe(2);
+});
+
+test('the job board waits for a resume that’s still being read as they go on', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  const asked = await hostBoard(context, {
+    US: madeUp(90, 'Peachquay, GA', { countries: ['US'] }),
+  });
+  await holdReads(page);
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+  await page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles('src/resume/fixtures/alex-rivera.pdf');
+  await page.getByRole('button', { name: 'continue' }).click();
+  await expect(page).toHaveURL(/#\/ai$/);
+  await page.waitForTimeout(300);
+  expect(asked).toEqual([]);
+  await releaseReads(page);
+  await expect.poll(() => asked).toContain('index.json');
 });
 
 test('adding a resume from Profiles doesn’t ask for the job board’s jobs', async ({
