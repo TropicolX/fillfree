@@ -18,6 +18,11 @@ describe('a company’s own site, as its posting links to it', () => {
     expect(domainOf('https://blog.practicestudio.io/a-year-at-sea')).toBe('practicestudio.io');
     expect(domainOf('https://practicestudio.co.uk/')).toBe('practicestudio.co.uk');
     expect(domainOf('https://www.practicestudio.com.au/')).toBe('practicestudio.com.au');
+    for (const ending of ['or.jp', 'ne.jp', 'go.ke', 'govt.nz', 'gob.mx']) {
+      const domain = `practicestudio.${ending}`;
+      expect(domainOf(`https://www.${domain}/`)).toBe(domain);
+    }
+    expect(domainOf('https://www.go.se/about', 'Go')).toBe('go.se');
     expect(domainOf('https://practicestudiohq.com/')).toBe('practicestudiohq.com');
     expect(domainOf('https://getpracticestudio.com/')).toBe('getpracticestudio.com');
     expect(domainOf('https://practicestudiocareers.com/')).toBe('practicestudiocareers.com');

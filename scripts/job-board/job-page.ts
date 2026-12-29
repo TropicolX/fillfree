@@ -41,7 +41,7 @@ export const dataOn = (page: string): string[] =>
  */
 const SAYS_NOTHING = /^(?:[^\p{L}\p{N}]+|([A-Z]{3,4})\1[A-Z]{2}|.*\d\/ ?\d{1,2}\/ ?\d{4}.*)$/u;
 /** What a page calls its site, for whoever shares it: `''` where it doesn't. */
-function siteOn(page: string): string {
+export function siteOn(page: string): string {
   const tags = page.match(/<meta\b[^<>]*>/gi) ?? [];
   const tag = tags.find((one) => /\bog:site_name\b/i.test(one)) ?? '';
   return plainWords(/\bcontent\s*=\s*(["'])(.*?)\1/i.exec(tag)?.[2] ?? '');

@@ -24,8 +24,8 @@ export const MOST_PAGES = 4;
  * "careers" and "jobs", the rule finds 219 of the 287 postings measured.
  */
 const ADDED = ['hq', 'app', 'labs', 'inc', 'team', 'get', 'try', 'use', 'join', 'careers', 'jobs'];
-/** A domain's second part where its ending has two, as ".co.uk" and ".com.au" have. */
-const SECOND = new Set(['co', 'com', 'org', 'net', 'ac', 'gov', 'edu', 'ltd', 'plc']);
+/** A domain's second part where its ending has two, as ".co.uk", ".com.au" and ".or.jp" have. */
+const SECOND = new Set('ac co com edu gob go gov govt ltd ne net or org plc'.split(' '));
 /** A part of a page's address that names a legal page: privacy, terms, policies, cookies. */
 const LEGAL =
   /(?:^|[-_])(?:privacy|terms|polic(?:y|ies)|legal|cookies?|gdpr|imprint|impressum)(?:[-_.]|$)/;
@@ -47,7 +47,9 @@ export function domainOf(host: string): { name: string; domain: string } | undef
   const parts = host.toLowerCase().replace(/\.$/, '').split('.');
   const last = parts.at(-1) ?? '';
   if (/^\d*$/.test(last)) return undefined;
-  const twoPart = parts.length >= 3 && /^[a-z]{2}$/.test(last) && SECOND.has(parts.at(-2) ?? '');
+  // Nobody is called "www": "www.ne.se" is the site of "ne.se".
+  const before = parts.at(-3) ?? 'www';
+  const twoPart = before !== 'www' && /^[a-z]{2}$/.test(last) && SECOND.has(parts.at(-2) ?? '');
   const at = parts.length - (twoPart ? 3 : 2);
   const name = parts[at];
   return name === undefined ? undefined : { name, domain: parts.slice(at).join('.') };
