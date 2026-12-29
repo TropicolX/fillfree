@@ -69,6 +69,7 @@ import { tailorings } from '../../app/documents/tailorings';
 import { closerReads } from '../../app/feed/closer-reads';
 import { placesInUse } from '../../app/feed/board-for';
 import { jobBoard } from '../../app/feed/job-board';
+import { employerLookUp } from '../../app/feed/look-for';
 import { fitKeeper, type PostingsOf } from '../../app/feed/fit-scores';
 import { jobsInWorker } from '../../app/feed/jobs-worker';
 import { employerAt } from '../../feed/add-employer';
@@ -693,6 +694,7 @@ async function start() {
         return { since, jobs: found, sent, interviews: met };
       },
       lookUp: async (job) => jobs.applyAt(job.id, await applicationFor(job)),
+      lookFor: employerLookUp({ db: getDb(), settings }),
       queued: live(
         async () =>
           new Map(

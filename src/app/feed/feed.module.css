@@ -97,6 +97,11 @@
   margin-block-start: var(--space-4);
 }
 
+/* Under the ways on where nothing was found, why a company couldn’t be looked for. */
+.unlooked {
+  margin-block-start: var(--space-3);
+}
+
 /* Under the count line, what there is at the company that was typed, and the way to its jobs. */
 .ofCompany {
   display: flex;

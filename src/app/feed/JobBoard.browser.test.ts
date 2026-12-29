@@ -2,7 +2,7 @@ import { Dexie } from 'dexie';
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, onTestFinished } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { ShownAt } from '../../errors/Failure';
 import { expectReportIt } from '../../errors/report-it.fixture';
@@ -28,6 +28,7 @@ import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { jobBoard, type JobBoard } from './job-board';
 import { JobsPage } from './JobsPage';
+import { employerLookUp } from './look-for';
 import { jobsReader, type ReadBoard } from './read-jobs';
 import { shelfReader } from './shelf-reader';
 import type { PostingsOf } from './fit-scores';
@@ -296,6 +297,7 @@ function show({ read = beside(), ...over }: Partial<JobBoard & { read: ReadBoard
             },
           },
           lookUp: (each) => Promise.resolve(each),
+          lookFor: employerLookUp({ db, settings, send }),
           queued: { ...nothing, value: () => NONE_QUEUED },
           queueing: {
             add: () => Promise.reject(new Error()),
@@ -1851,6 +1853,367 @@ describe('a company whose own job board is empty, on the Jobs page', () => {
     restore();
     expect(asked).toEqual([INDEX]);
     expect(lines).toEqual(['Jobs: the companies with nothing open couldn’t be read']);
+  });
+});
+
+describe('a company fillfree doesn’t know, on the Jobs page', () => {
+  const OFFER = 'If Kelpline is a company, fillfree can look for its jobs.';
+  const ASHBY = 'https://api.ashbyhq.com/posting-api/job-board/kelpline?includeCompensation=true';
+  const role = () => page.getByRole('textbox', { name: 'Role or company' });
+  const said = () => page.getByRole('status').first().element().textContent;
+  const text = (words: string) => page.getByText(words, { exact: true });
+  const press = (name: string) => page.getByRole('button', { name, exact: true });
+  const employers = async () => (await settings.get('feedEmployers')).map(({ company }) => company);
+  /** Long enough for what comes an answer or two later to have come. */
+  const settled = () =>
+    new Promise((done) => {
+      setTimeout(done, 200);
+    });
+  /** The company's jobs, by their titles, on a board that has it. */
+  const listed = (...titles: string[]) => {
+    const jobs = titles.map((title, at) => ({
+      ...{ id: String(at), title, location: 'Ystad, Sweden', isListed: true },
+      descriptionHtml: `<p>${title}, at sea.</p>`,
+    }));
+    postings.set(ASHBY, { jobs });
+  };
+  /** The page with these jobs in Sweden, and none of a company of the name they type. */
+  async function showWith(...jobs: BoardJob[]) {
+    await settings.set('boardPlaces', ['SE']);
+    await settings.set('feedEmployers', []);
+    await kept(2000, { SE: jobs });
+    show({ emptyBoardOf: () => Promise.resolve(undefined) });
+    await expect.poll(titles).toHaveLength(jobs.length);
+  }
+
+  it('is looked for as they ask, its jobs listed then and there, and taken out again with “Undo”', async () => {
+    listed('Purser', 'Night Cook');
+    await showWith(job('1'));
+    await userEvent.fill(role(), 'kelpline');
+    await expect.element(text(OFFER)).toBeVisible();
+    await expect.poll(said).toBe(`No jobs match this search. ${OFFER}`);
+    // Nobody's asked before they press.
+    expect(asked).toEqual([]);
+
+    await press('Look for them').click();
+    await expect.poll(() => titles().toSorted()).toEqual(['Night Cook', 'Purser']);
+    await expect
+      .element(text('Kelpline added. Its 2 open jobs are in your list.'))
+      .toBeInTheDocument();
+    // They carry on from the first of them.
+    await expect.poll(() => document.activeElement?.textContent).toBe(titles()[0]);
+    expect(await employers()).toEqual(['Kelpline']);
+    expect(text(OFFER).elements()).toEqual([]);
+
+    await press('Undo').click();
+    await expect.element(text(OFFER)).toBeVisible();
+    expect(await employers()).toEqual([]);
+    expect(await db.jobs.count()).toBe(0);
+  });
+
+  it('is said to be looked for while it is, and can’t be asked for twice', async () => {
+    listed('Purser');
+    const answer = Promise.withResolvers<undefined>();
+    held = answer.promise;
+    await showWith(job('1'));
+    await userEvent.fill(role(), 'kelpline');
+    await press('Look for them').click();
+    const looking = 'Looking for Kelpline on the job boards…';
+    await expect.element(text(looking)).toBeVisible();
+    await expect.poll(said).toBe(`No jobs match this search. ${looking}`);
+    const requests = asked.length;
+    await press('Look for them').click({ force: true });
+    expect(asked).toHaveLength(requests);
+    // Jobs that come meanwhile are said to be new once it’s over, as its own come with them.
+    await kept(5000, { SE: [job('1'), job('2')] });
+    await settled();
+    expect(page.getByRole('button', { name: /new job/ }).elements()).toEqual([]);
+    answer.resolve(undefined);
+    await expect.poll(titles).toEqual(['Purser']);
+  });
+
+  it('leaves what’s said of another as it is, once its own answer comes', async () => {
+    const [first, second] = [
+      Promise.withResolvers<undefined>(),
+      Promise.withResolvers<undefined>(),
+    ];
+    held = first.promise;
+    await showWith(job('1'));
+    await userEvent.fill(role(), 'kelpline');
+    await press('Look for them').click();
+    await expect.element(text('Looking for Kelpline on the job boards…')).toBeVisible();
+    held = second.promise;
+    await userEvent.fill(role(), 'tidewater');
+    await press('Look for them').click();
+    const other = 'Looking for Tidewater on the job boards…';
+    await expect.element(text(other)).toBeVisible();
+    held = undefined;
+    first.resolve(undefined);
+    await settled();
+    await expect.element(text(other)).toBeVisible();
+    second.resolve(undefined);
+    await expect
+      .element(text('fillfree couldn’t find Tidewater on the job boards it reads.'))
+      .toBeVisible();
+  });
+
+  it('leaves them where they’ve gone on to, however late its jobs come', async () => {
+    listed('Purser');
+    await showWith(job('1'));
+    for (const goOn of [
+      () => userEvent.fill(role(), 'engineer'),
+      () => userEvent.click(role()),
+      // Back to every job, as the browser's own way back would be, with focus on nothing.
+      () => {
+        location.hash = '#/jobs';
+        return Promise.resolve();
+      },
+    ]) {
+      const answer = Promise.withResolvers<undefined>();
+      held = answer.promise;
+      await userEvent.fill(role(), 'kelpline');
+      await expect.element(text(OFFER)).toBeVisible();
+      await press('Look for them').click();
+      await expect.element(text('Looking for Kelpline on the job boards…')).toBeVisible();
+      await goOn();
+      await settled();
+      const on = document.activeElement;
+      answer.resolve(undefined);
+      await expect.element(text('Kelpline added. Its one open job is in your list.')).toBeVisible();
+      await settled();
+      expect(titles().length).toBeGreaterThan(0);
+      expect(document.activeElement).toBe(on);
+      await press('Undo').click();
+      await expect.poll(() => db.jobs.count()).toBe(0);
+      await settled();
+    }
+  });
+
+  it('leaves the next search alone where none of its jobs are what they were after', async () => {
+    listed('Purser');
+    await showWith(job('1'));
+    await userEvent.fill(role(), 'diver at Kelpline');
+    await press('Look for them').click();
+    await expect.poll(employers).toEqual(['Kelpline']);
+    await settled();
+    expect(titles()).toEqual([]);
+    await userEvent.fill(role(), 'purser');
+    await expect.poll(titles).toEqual(['Purser']);
+    await settled();
+    expect(document.activeElement).toBe(role().element());
+  });
+
+  it('says what comes of another, where the one before is taken out again meanwhile', async () => {
+    listed('Purser');
+    const [first, second] = [
+      Promise.withResolvers<undefined>(),
+      Promise.withResolvers<undefined>(),
+    ];
+    held = first.promise;
+    await showWith(job('1'));
+    await userEvent.fill(role(), 'kelpline');
+    await press('Look for them').click();
+    await expect.element(text('Looking for Kelpline on the job boards…')).toBeVisible();
+    held = second.promise;
+    await userEvent.fill(role(), 'tidewater');
+    await press('Look for them').click();
+    const other = text('Looking for Tidewater on the job boards…');
+    await expect.element(other).toBeVisible();
+    held = undefined;
+    first.resolve(undefined);
+    await press('Undo').click();
+    await expect.poll(employers).toEqual([]);
+    await settled();
+    await expect.element(other).toBeVisible();
+    second.resolve(undefined);
+    await expect
+      .element(text('fillfree couldn’t find Tidewater on the job boards it reads.'))
+      .toBeVisible();
+  });
+
+  it('says so where it can’t be taken out again, and can be asked to once more', async () => {
+    listed('Purser');
+    await showWith(job('1'));
+    await userEvent.fill(role(), 'kelpline');
+    await press('Look for them').click();
+    await expect.poll(titles).toEqual(['Purser']);
+    const restore = setLogSink(() => undefined);
+    const set = vi.spyOn(SettingsRepository.prototype, 'update').mockRejectedValueOnce(new Error());
+    await press('Undo').click();
+    await expect.element(page.getByText(/Code E\d+/)).toBeVisible();
+    set.mockRestore();
+    restore();
+    expect(titles()).toEqual(['Purser']);
+    await press('Undo').click();
+    await expect.element(text(OFFER)).toBeVisible();
+    expect(await employers()).toEqual([]);
+  });
+
+  it('is said not to be found, with where to add it by its page', async () => {
+    await showWith(job('1'));
+    await userEvent.fill(role(), 'purser at Kelpline');
+    await press('Look for them').click();
+    const none = 'fillfree couldn’t find Kelpline on the job boards it reads.';
+    await expect.element(text(none)).toBeVisible();
+    await expect
+      .poll(said)
+      .toBe(`${none} If you know its page on one of them, you can add that in Settings.`);
+    expect(await employers()).toEqual([]);
+    // Another's offered afresh.
+    await userEvent.fill(role(), 'pellworm tides');
+    await expect
+      .element(text('If Pellworm Tides is a company, fillfree can look for its jobs.'))
+      .toBeVisible();
+    await userEvent.fill(role(), 'purser at Kelpline');
+    await press('Add its page').click();
+    expect(location.hash).toBe('#/settings/jobs?focus=feed');
+  });
+
+  it('is read out as it’s looked for, on a page that opened with the search, and not before', async () => {
+    history.replaceState(null, '', '#/jobs?role=kelpline');
+    await settings.set('boardPlaces', ['SE']);
+    await kept(2000, { SE: [job('1')] });
+    show({ emptyBoardOf: () => Promise.resolve(undefined) });
+    await expect.element(text(OFFER)).toBeVisible();
+    // Longer than what's said waits to be.
+    await new Promise((done) => {
+      setTimeout(done, 900);
+    });
+    expect(said()).toBe('');
+    await press('Look for them').click();
+    const none = 'fillfree couldn’t find Kelpline on the job boards it reads.';
+    await expect.element(text(none)).toBeVisible();
+    await expect.poll(said).toMatch(none);
+  });
+
+  it('says so where the boards can’t be reached, and can be asked again', async () => {
+    listed('Purser');
+    const offline = Promise.withResolvers<undefined>();
+    held = offline.promise;
+    await showWith(job('1'));
+    await userEvent.fill(role(), 'kelpline');
+    await press('Look for them').click();
+    offline.reject(new TypeError('Failed to fetch'));
+    await expect.element(page.getByRole('alert')).toMatchTextContent(/couldn’t be reached/);
+    await expect.element(page.getByText(/Code E317/)).toBeVisible();
+    held = undefined;
+    await press('Look for them').click();
+    await expect.poll(titles).toEqual(['Purser']);
+    expect(page.getByText(/Code E317/).elements()).toEqual([]);
+  });
+
+  it('says so where it’s found and can’t be kept', async () => {
+    listed('Purser');
+    await showWith(job('1'));
+    const full = Array.from({ length: 500 }, (_, at) => ({
+      ...{ board: 'lever' as const, name: `pilot-${String(at)}`, company: 'Pilot & Söner' },
+    }));
+    await settings.set('feedEmployers', full);
+    await userEvent.fill(role(), 'kelpline');
+    const restore = setLogSink(() => undefined);
+    await press('Look for them').click();
+    await expect.element(page.getByText(/Code E318/)).toBeVisible();
+    restore();
+    expect(await db.jobs.count()).toBe(0);
+  });
+
+  it('is said to have nothing on its board, where that’s so', async () => {
+    listed();
+    await showWith(job('1'));
+    await userEvent.fill(role(), 'kelpline');
+    await press('Look for them').click();
+    await expect.element(text('Kelpline has nothing on its job board right now.')).toBeVisible();
+    await expect.element(text('Kelpline added to your feed.')).toBeInTheDocument();
+    expect(await employers()).toEqual(['Kelpline']);
+    await press('Undo').click();
+    await expect.element(text(OFFER)).toBeVisible();
+    expect(await employers()).toEqual([]);
+    // They’re not taken to the first of the jobs there are once they look at those.
+    await userEvent.fill(role(), '');
+    await expect.poll(titles).toEqual(['Software Engineer 1']);
+    await settled();
+    expect(document.activeElement).toBe(role().element());
+  });
+
+  it('isn’t offered beside a few jobs once its board is known to be empty', async () => {
+    listed();
+    await showWith(job('1', { title: 'Kelpline Fitter' }));
+    await userEvent.fill(role(), 'kelpline');
+    await expect.element(text(OFFER)).toBeVisible();
+    // What’s offered beside what’s found isn’t read out.
+    await expect.poll(said).toBe('1 of 1 job');
+    await press('Look for them').click();
+    const empty = 'Kelpline has nothing on its job board right now.';
+    await expect.element(text(empty)).toBeVisible();
+    expect(press('Look for them').elements()).toEqual([]);
+    root?.unmount();
+
+    history.replaceState(null, '', '#/jobs');
+    show({ emptyBoardOf: () => Promise.resolve('Kelpline') });
+    await expect.poll(titles).toEqual(['Kelpline Fitter']);
+    await userEvent.fill(role(), 'kelpline');
+    await expect.element(text(empty)).toBeVisible();
+    expect(press('Look for them').elements()).toEqual([]);
+  });
+
+  it('isn’t offered while there are jobs in other countries to look at, or to come', async () => {
+    const fitter = (id: string, country: string) =>
+      job(id, { title: `Kelpline Fitter ${id}`, places: [country], countries: [country] });
+    await settings.set('boardPlaces', ['SE']);
+    await kept(2000, { SE: [fitter('1', 'SE')], DE: [fitter('2', 'DE')] });
+    show({ emptyBoardOf: () => Promise.resolve(undefined) });
+    await expect.poll(titles).toEqual(['Kelpline Fitter 1']);
+    await userEvent.fill(role(), 'kelpline');
+    await expect.element(text('1 more in another country.')).toBeVisible();
+    await settled();
+    expect(press('Look for them').elements()).toEqual([]);
+    root?.unmount();
+
+    history.replaceState(null, '', '#/jobs');
+    await settings.set('boardPlaces', ['SE', 'DE']);
+    await kept(3000, { SE: [fitter('1', 'SE')], DE: [fitter('2', 'DE')] }, ['SE']);
+    came = () => new Promise(() => undefined);
+    show({ emptyBoardOf: () => Promise.resolve(undefined) });
+    await expect.poll(titles).toEqual(['Kelpline Fitter 1']);
+    await userEvent.fill(role(), 'kelpline');
+    await settled();
+    expect(titles()).toEqual(['Kelpline Fitter 1']);
+    expect(press('Look for them').elements()).toEqual([]);
+  });
+
+  it('is offered after the last of a few jobs with the word in them', async () => {
+    listed('Purser');
+    await showWith(job('1', { title: 'Kelpline Fitter' }), job('2'));
+    await userEvent.fill(role(), 'kelpline');
+    await expect.poll(titles).toEqual(['Kelpline Fitter']);
+    await expect.element(text(OFFER)).toBeVisible();
+    await press('Look for them').click();
+    await expect.poll(() => titles().toSorted()).toEqual(['Kelpline Fitter', 'Purser']);
+
+    // Not of a job's title, nor of words that only the filters leave none for.
+    await userEvent.fill(role(), 'software engineer');
+    await expect.poll(titles).toEqual(['Software Engineer 2']);
+    expect(press('Look for them').elements()).toEqual([]);
+  });
+
+  it('isn’t offered where the rest of the search leaves none, nor before it’s known whether its board is empty', async () => {
+    await showWith(job('1', { title: 'Kelpline Fitter' }));
+    await userEvent.fill(role(), 'kelpline');
+    await expect.element(text(OFFER)).toBeVisible();
+    await userEvent.fill(page.getByRole('textbox', { name: 'Where' }), 'Pellworth');
+    await expect.element(text('Try fewer words, or fewer filters.')).toBeVisible();
+    root?.unmount();
+
+    history.replaceState(null, '', '#/jobs');
+    const known = Promise.withResolvers<undefined>();
+    show({ emptyBoardOf: () => known.promise });
+    await expect.poll(titles).toEqual(['Kelpline Fitter']);
+    await userEvent.fill(role(), 'lamplighter');
+    await expect.element(text('Try fewer words, or fewer filters.')).toBeVisible();
+    known.resolve(undefined);
+    await expect
+      .element(text('If Lamplighter is a company, fillfree can look for its jobs.'))
+      .toBeVisible();
   });
 });
 

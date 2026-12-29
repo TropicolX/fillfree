@@ -448,28 +448,29 @@ describe('the list over the board’s table', () => {
     });
   });
 
-  it('says where words alone find few jobs or none, wherever they are, and name no company with some', () => {
+  it('says how many jobs words find by themselves, wherever they are, where it’s few and no company’s', () => {
     const few = Array.from({ length: 25 }, (_, at) => kept(at, { title: 'Lamplighter' }));
     const inKiel = kept(30, { title: 'Lamplighter', place: 'Kiel' });
-    const isRare = (search: JobSearch, over: Partial<ListOf> = {}) =>
-      listsOver(TABLE)({ ...OF, kept: few, ...over }).page(asked({ search })).isRare;
-    expect(isRare({ role: 'lamplighter' })).toBe(true);
-    expect(isRare({ role: 'nothing like it' })).toBe(true);
-    expect(isRare({ role: 'nothing like it', where: 'Kiel' })).toBe(true);
+    const alone = (search: JobSearch, over: Partial<ListOf> = {}) =>
+      listsOver(TABLE)({ ...OF, kept: few, ...over }).page(asked({ search })).alone;
+    expect(alone({ role: 'lamplighter' })).toBe(25);
+    expect(alone({ role: 'lamplighter', where: 'Kiel' })).toBe(25);
+    expect(alone({ role: 'nothing like it' })).toBe(0);
+    expect(alone({ role: 'nothing like it', where: 'Kiel' })).toBe(0);
     // One more in all, though the search itself, or the countries they look in, leave most out.
     const more = { kept: [...few, inKiel] };
-    expect(isRare({ role: 'lamplighter' }, more)).toBeUndefined();
-    expect(isRare({ role: 'lamplighter', where: 'Kiel' }, more)).toBeUndefined();
-    expect(isRare({ role: 'lamplighter' }, { away: [inKiel] })).toBeUndefined();
-    expect(isRare({ role: 'lamplighter', where: 'Kiel' }, { away: [inKiel] })).toBeUndefined();
+    expect(alone({ role: 'lamplighter' }, more)).toBeUndefined();
+    expect(alone({ role: 'lamplighter', where: 'Kiel' }, more)).toBeUndefined();
+    expect(alone({ role: 'lamplighter' }, { away: [inKiel] })).toBeUndefined();
+    expect(alone({ role: 'lamplighter', where: 'Kiel' }, { away: [inKiel] })).toBeUndefined();
     // With no words, or a company's name that has jobs.
     for (const search of [{}, { role: ' ! ' }, { where: 'Nowhere at all' }]) {
-      expect(isRare(search)).toBeUndefined();
+      expect(alone(search)).toBeUndefined();
     }
     const one = { kept: [kept(1, { company: 'Fjordvik' })] };
-    expect(isRare({ role: 'fjordvik' }, one)).toBeUndefined();
-    expect(isRare({ role: 'fjordvik', where: 'Kiel' }, one)).toBeUndefined();
-    expect(isRare({ role: 'lamplighter at fjordvik' }, one)).toBeUndefined();
+    expect(alone({ role: 'fjordvik' }, one)).toBeUndefined();
+    expect(alone({ role: 'fjordvik', where: 'Kiel' }, one)).toBeUndefined();
+    expect(alone({ role: 'lamplighter at fjordvik' }, one)).toBeUndefined();
   });
 
   it('names no company it only has gone jobs of', () => {

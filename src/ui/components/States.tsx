@@ -174,7 +174,7 @@ export function NothingFound({
       <p className={styles['errorTitle']}>{keptWhole(title)}</p>
       <p className={styles['errorText']}>{children}</p>
       <div className={styles['ways']}>
-        <Button variant="secondary" onPress={action.onPress}>
+        <Button variant="secondary" isPending={action.pending ?? false} onPress={action.onPress}>
           {action.label}
         </Button>
         {after !== undefined && (
