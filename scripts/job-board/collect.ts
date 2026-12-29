@@ -9,6 +9,7 @@ import { workedOutOf } from '../../src/job-board/worked-out';
 import type { Answer, Ask } from './ask';
 import { namedInList } from './company';
 import { readPosting } from './posting';
+import { LOOKED_THROUGH, siteSaidIn } from './site-said';
 import { whereIn } from './where';
 
 /*
@@ -66,9 +67,12 @@ function partsOf(posting: readonly Markup[]): PostingPart[] {
 }
 
 /** A job a company's board lists, with what its posting says worked out. */
-export function workedOut(listed: Listed, company: string): BoardJob {
-  const { job, title, posting = [] } = listed;
-  const parts = partsOf(posting);
+export function workedOut(
+  listed: Listed,
+  company: string,
+  parts = partsOf(listed.posting ?? []),
+): BoardJob {
+  const { job, title } = listed;
   return { job, title, ...whereOf(listed), ...workedOutOf(listed, company, parts) };
 }
 
@@ -88,14 +92,28 @@ function inTurn<T>(work: () => T): Promise<T> {
 /** How many jobs are worked out in one turn: about a tenth of a second's. */
 const IN_ONE_TURN = 10;
 
-/** The jobs a company's board lists, each worked out. */
-export async function jobsFrom(listed: readonly Listed[], company: string): Promise<BoardJob[]> {
+/** What a company's board lists. */
+export interface OnItsBoard {
+  /** Its jobs, each worked out. */
+  jobs: BoardJob[];
+  /** The company's website, where their postings name one. */
+  site: string | undefined;
+}
+
+/** Works out what a company's board lists. */
+export async function jobsFrom(listed: readonly Listed[], company: string): Promise<OnItsBoard> {
   const jobs: BoardJob[] = [];
+  const postings: PostingPart[][] = [];
+  const workOut = (one: Listed) => {
+    const parts = partsOf(one.posting ?? []);
+    if (postings.length < LOOKED_THROUGH) postings.push(parts);
+    return workedOut(one, company, parts);
+  };
   for (let at = 0; at < listed.length; at += IN_ONE_TURN) {
     const some = listed.slice(at, at + IN_ONE_TURN);
-    jobs.push(...(await inTurn(() => some.map((one) => workedOut(one, company)))));
+    jobs.push(...(await inTurn(() => some.map(workOut))));
   }
-  return jobs;
+  return { jobs, site: siteSaidIn(postings, company) };
 }
 
 /**
@@ -111,6 +129,8 @@ export interface Collected {
   held: ReadonlyMap<string, Held>;
   /** What an employer is called, by its key, where its board's list says. */
   companies: ReadonlyMap<string, string>;
+  /** An employer's website, by its key, where its postings name one. */
+  sites: ReadonlyMap<string, string>;
   /** The keys of the employers their boards no longer have. */
   gone: readonly string[];
   /** The keys of the boards that couldn't be read, and why. */
@@ -135,13 +155,13 @@ async function withPostings(
 }
 
 /**
- * An employer's jobs from its board, and what the employer is called where its list says, or why
+ * What an employer's board lists, and what the employer is called where its list says, or why
  * there's none to give.
  */
 async function read(
   employer: OnBoard & { company?: string | undefined },
   ask: Ask,
-): Promise<{ jobs: BoardJob[]; said: string | undefined } | Exclude<Answer, { kind: 'answered' }>> {
+): Promise<(OnItsBoard & { said: string | undefined }) | Exclude<Answer, { kind: 'answered' }>> {
   const { board, name, eu, company } = employer;
   const at = listAt(board, name, eu === true);
   if (at === undefined) return { kind: 'failed', why: 'no list to ask for' };
@@ -153,7 +173,7 @@ async function read(
   const whole = await withPostings(employer, listed, ask);
   if (whole === undefined) return { kind: 'failed', why: 'no postings' };
   const said = namedInList(answer.data);
-  return { jobs: await jobsFrom(whole, said ?? company ?? shownName(name)), said };
+  return { ...(await jobsFrom(whole, said ?? company ?? shownName(name))), said };
 }
 
 /** A board's jobs as they are now, each with when it was first read there. */
@@ -200,12 +220,14 @@ export async function collect(
   const answers = (await Promise.all(work)).flat().sort((one, other) => one.at - other.at);
   const held = new Map<string, Held>();
   const companies = new Map<string, string>();
+  const sites = new Map<string, string>();
   const gone: string[] = [];
   const failed = new Map<string, string>();
   for (const { key, came } of answers) {
     if ('jobs' in came) {
       held.set(key, heldNow(came.jobs, before.get(key), now));
       if (came.said !== undefined) companies.set(key, came.said);
+      if (came.site !== undefined) sites.set(key, came.site);
     } else if (came.kind === 'gone') gone.push(key);
     else {
       failed.set(key, came.why);
@@ -213,13 +235,14 @@ export async function collect(
       if (last !== undefined && now - last.readAt <= KEPT_FOR) held.set(key, last);
     }
   }
-  return { held, companies, gone, failed };
+  return { held, companies, sites, gone, failed };
 }
 
 /** What came of reading two lots of boards, as of one. */
 export const together = (one: Collected, other: Collected): Collected => ({
   held: new Map([...one.held, ...other.held]),
   companies: new Map([...one.companies, ...other.companies]),
+  sites: new Map([...one.sites, ...other.sites]),
   gone: [...one.gone, ...other.gone],
   failed: new Map([...one.failed, ...other.failed]),
 });

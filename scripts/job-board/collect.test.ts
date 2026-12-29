@@ -49,14 +49,14 @@ const held = (readAt: number): Held => ({
 describe('jobsFrom', () => {
   const [title, job] = ['Software Engineer', '7'];
   const where = async (listed: Partial<Parameters<typeof jobsFrom>[0][number]>) =>
-    (await jobsFrom([{ job, title, place: '', ...listed }], 'Northwind')).map(
+    (await jobsFrom([{ job, title, place: '', ...listed }], 'Northwind')).jobs.map(
       ({ places, countries, regions, remote }) => ({ places, countries, regions, remote }),
     )[0];
 
   it('has work of every kind, in the board’s order', async () => {
     const titles = ['Software Engineer', 'Harbour Pilot', 'Night Cook'];
     const listed = titles.map((each, at) => ({ job: String(at), title: each, place: 'Ystad' }));
-    expect((await jobsFrom(listed, 'Northwind')).map((one) => one.title)).toEqual(titles);
+    expect((await jobsFrom(listed, 'Northwind')).jobs.map((one) => one.title)).toEqual(titles);
   });
 
   it('works out ten in a turn, of every board’s together, and lets the rest of a run go on', async () => {
@@ -85,7 +85,7 @@ describe('jobsFrom', () => {
     const read = await Promise.all(boards.map((listed) => jobsFrom(listed, 'Northwind')));
     isOver.abort();
     await counting;
-    expect(read.map((jobs) => jobs.map((one) => one.job))).toEqual(
+    expect(read.map(({ jobs }) => jobs.map((one) => one.job))).toEqual(
       boards.map((listed) => listed.map((one) => one.job)),
     );
     const inEach = Object.values(Object.groupBy(turns.values(), String)).map((all) => all?.length);
@@ -131,31 +131,49 @@ describe('jobsFrom', () => {
         ],
         'Northwind',
       ),
-    ).toEqual([
-      {
-        job,
-        title,
-        places: ['Ystad, Sweden'],
-        countries: ['SE'],
-        regions: [],
-        remote: false,
-        postedAt: NOW,
-        workplace: 'hybrid',
-        pay,
-        visa: 'yes',
-        relocation: true,
-        asks: {
-          // Never the company's own name, nor its place's.
-          words: '48 kotlin',
-          years: 5,
-          languages: [],
+    ).toEqual({
+      jobs: [
+        {
+          job,
+          title,
+          places: ['Ystad, Sweden'],
+          countries: ['SE'],
+          regions: [],
+          remote: false,
+          postedAt: NOW,
+          workplace: 'hybrid',
+          pay,
+          visa: 'yes',
+          relocation: true,
+          asks: {
+            // Never the company's own name, nor its place's.
+            words: '48 kotlin',
+            years: 5,
+            languages: [],
+          },
         },
-      },
-    ]);
+      ],
+      site: undefined,
+    });
+  });
+
+  it('tells the company’s website, by the first twenty of its postings', async () => {
+    const posted = (site: string) => ({
+      ...{ job, title, place: '' },
+      posting: [{ markup: `<p>We are at ${site}.</p>` }],
+    });
+    const [few, more] = [posted('northwind.example'), posted('northwindfreight.example')];
+    const siteOf = async (...listed: Parameters<typeof jobsFrom>[0]) =>
+      (await jobsFrom(listed, 'Northwind Freight')).site;
+    expect(await siteOf(few)).toBe('https://northwind.example/');
+    const nine = Array.from({ length: 9 }, () => few);
+    const twelve = Array.from({ length: 12 }, () => more);
+    expect(await siteOf(...nine, ...twelve)).toBe('https://northwindfreight.example/');
+    expect(await siteOf(...nine, few, few, ...twelve)).toBe('https://northwind.example/');
   });
 
   it('says nothing of what it asks where the board gives no posting', async () => {
-    const jobs = await jobsFrom([{ job, title, place: 'Ystad, Sweden' }], 'Northwind');
+    const { jobs } = await jobsFrom([{ job, title, place: 'Ystad, Sweden' }], 'Northwind');
     expect(jobs[0]).not.toHaveProperty('asks');
   });
 
@@ -169,7 +187,7 @@ describe('jobsFrom', () => {
       place: 'Ystad, Sweden',
       posting: [{ markup }],
     }));
-    const [first, second] = await jobsFrom(listed, 'Northwind');
+    const [first, second] = (await jobsFrom(listed, 'Northwind')).jobs;
     expect(first).toMatchObject({ job: '0', places: ['Ystad, Sweden'] });
     expect(first).not.toHaveProperty('asks');
     expect(second?.asks?.years).toBe(5);
@@ -256,7 +274,7 @@ describe('collect', () => {
       [at.brightwater]: list([{ id: 'b', text: 'Software Engineer' }]),
     });
     const all = [NORTHWIND, HARBOUR, BRIGHTWATER];
-    const { held: now, companies, gone, failed } = await collect(all, new Map(), ask, NOW);
+    const { held: now, companies, sites, gone, failed } = await collect(all, new Map(), ask, NOW);
 
     expect([...now].map(([key, { readAt, jobs }]) => [key, readAt, jobs[0]?.countries])).toEqual([
       ['ashby:northwind', NOW, ['SE']],
@@ -267,6 +285,7 @@ describe('collect', () => {
     expect({ gone, failed: [...failed] }).toEqual({ gone: [], failed: [] });
     // The other two's lists don't say.
     expect([...companies]).toEqual([['greenhouse:harbour', 'Harbour Ferries']]);
+    expect([...sites]).toEqual([]);
   });
 
   it('reads Recruitee’s employers, each at a host of its own', async () => {
@@ -275,7 +294,7 @@ describe('collect', () => {
       title: 'Backend Developer',
       company_name: 'Tidewater',
       locations: [{ city: 'Haarlem', country: 'Nederland', country_code: 'NL' }],
-      requirements: '<p>Kotlin</p>',
+      requirements: '<p>Kotlin</p><p><a href="https://www.tidewater.example/">Us</a></p>',
     };
     const ask = answering({
       'https://tidewater.recruitee.com/api/offers/': list({ offers: [offer] }),
@@ -290,6 +309,7 @@ describe('collect', () => {
       },
     ]);
     expect([...now.companies]).toEqual([['recruitee:tidewater', 'Tidewater']]);
+    expect([...now.sites]).toEqual([['recruitee:tidewater', 'https://www.tidewater.example/']]);
   });
 
   it('reads Teamtailor’s from the feed each has', async () => {
