@@ -3,6 +3,7 @@ import type { AllOf, JobsOrder } from '../../job-board/job-list';
 import type { ListAsLeft } from './as-left';
 import type { AskedJobs, AskedPage } from './asked-jobs';
 import type { FitInUse } from './fit-scores';
+import { isAllRead } from './opens-in';
 
 /** How long after the list has changed it's kept, in milliseconds, so the page is drawn first. */
 const KEEP_AFTER = 500;
@@ -22,7 +23,7 @@ export function useKeptAsLeft(
     if (asLeft === undefined || listed === undefined || all.count === 0) return;
     const { jobs, inOrder: order } = listed;
     const { read: known } = jobs;
-    if (known.isAsLeft === true || known.lacksFits === true || known.coming.length > 0) return;
+    if (!isAllRead(known)) return;
     // Even where they've gone on to something else by then.
     setTimeout(() => {
       void asLeft.keep(fit, { known, all, page: listed, order });

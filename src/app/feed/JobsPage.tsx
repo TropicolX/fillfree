@@ -48,6 +48,7 @@ import type { ListAsLeft } from './as-left';
 import type { AskedJob, AskedJobs, AskedPage } from './asked-jobs';
 import type { FitInUse, PostingsOf, Tally } from './fit-scores';
 import type { JobBoard } from './job-board';
+import { A_PAGE, opensIn } from './opens-in';
 import type { ReadAs, ReadJobs } from './read-jobs';
 import { useBoardChoice } from './use-board-choice';
 import { useBoardNews } from './use-board-news';
@@ -93,9 +94,6 @@ import { figure } from '../../lib/written-in';
  * Over the list, its search: the list shows what it finds, a page at a time, and the count line how
  * many of all.
  */
-
-/** How many jobs a page of the list has (DESIGN 7, "The jobs in pages"). */
-const A_PAGE = 25;
 
 /** How many of its company's other jobs a job's page lists. */
 const AT_COMPANY = 3;
@@ -255,16 +253,6 @@ function useTally({ count, tally }: AllOf): Tally | undefined {
   return now ?? kept;
 }
 
-/** The order the list opens in, by how many fit well: none while that can't be said yet. */
-function workedOut(shown: ShownJobs | undefined, tally: Tally | undefined): JobsOrder | undefined {
-  if (shown === undefined) return undefined;
-  if (shown.fit === undefined) return 'newest';
-  if (tally === undefined) return undefined;
-  if (tally.strong > 0) return 'fit';
-  // One of those whose fit is still to come could.
-  return shown.jobs.read.lacksFits === true ? undefined : 'newest';
-}
-
 /**
  * Rows held in their place while the jobs, or their order, come in, `waiting` said of them: nothing
  * where a line over them says it.
@@ -323,7 +311,7 @@ export function JobsPage({
   // Best fit first where the head is about fit, saying "N fit you well.", unless they chose an
   // order (DESIGN 7, "Heads that step back once learned"). Settled once a visit, so new jobs shown or
   // fits changing don't reorder the list under them: so by these jobs' own count, not one held on to.
-  const worked = workedOut(now, all.count === 0 ? undefined : all.tally);
+  const worked = now && opensIn(now.jobs.read, now.fit, all.count === 0 ? undefined : all.tally);
   const [own, setOwn] = useState<{ order: JobsOrder; isOfLeft: boolean }>();
   // What the list as it was left opened in stands only until the jobs there are now settle it, and for
   // its own rows alone (`left`), so none of theirs show in one order and then in another.
@@ -335,8 +323,8 @@ export function JobsPage({
   // Where their countries have none there's no fit to go by, and never will be: those elsewhere come
   // the newest first. That's no order to settle on, as theirs can still come.
   const unsettled = now !== undefined && all.count === 0 ? 'newest' : undefined;
-  const opensIn = isToSettle && left === undefined ? undefined : own?.order;
-  const settled = chosen ?? opensIn ?? worked;
+  const openedInOrder = isToSettle && left === undefined ? undefined : own?.order;
+  const settled = chosen ?? openedInOrder ?? worked;
   const order: JobsOrder | undefined = settled ?? unsettled;
   // Best fit first only where there's a profile to measure.
   const byFit = order === 'fit' && now?.fit !== undefined;

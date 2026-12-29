@@ -1,6 +1,6 @@
-import { expect, it, onTestFinished } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 import { type LogLevel, setLogSink } from '../../lib/logger';
-import { jobsInWorker } from './jobs-worker';
+import { jobsInWorker, withJobsInWorker } from './jobs-worker';
 
 /* The Jobs page's jobs in a real worker: one that answers, and ones that can't. */
 
@@ -45,4 +45,23 @@ it('fails to read them where it doesn’t load, each time they’re asked for', 
   await expect(read({ since: 0 })).rejects.toThrow('The worker didn’t start.');
   await expect(read({ since: 0 })).rejects.toThrow('The worker didn’t start.');
   expect(logged).toHaveLength(2);
+});
+
+it('lets go of a worker that’s for one thing once that’s done, or has failed', async () => {
+  const terminate = vi.spyOn(Worker.prototype, 'terminate');
+  onTestFinished(() => {
+    terminate.mockRestore();
+  });
+  const script = scriptOf(ANSWERS);
+  await withJobsInWorker(script, async (read) => {
+    expect((await read({ since: 0 })).read.here).toBe(32);
+    expect(terminate).not.toHaveBeenCalled();
+  });
+  expect(terminate).toHaveBeenCalledOnce();
+  const failing = withJobsInWorker(script, async (read) => {
+    await read({ since: 0 });
+    throw new Error('Nothing could be kept.');
+  });
+  await expect(failing).rejects.toThrow('Nothing could be kept.');
+  expect(terminate).toHaveBeenCalledTimes(2);
 });

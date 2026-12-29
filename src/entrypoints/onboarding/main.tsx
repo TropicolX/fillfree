@@ -8,12 +8,18 @@ import { UsageLog } from '../../ai/usage-log';
 import { NoRouteError } from '../../ai/run-task';
 import { runOnYourAi } from '../../ai/your-ai';
 import { browser } from 'wxt/browser';
+import { listAsLeft } from '../../app/feed/as-left';
+import { placesSeen } from '../../app/feed/board-for';
+import { fitKeeper } from '../../app/feed/fit-scores';
+import { withJobsInWorker } from '../../app/feed/jobs-worker';
+import { listAhead } from '../../app/feed/list-ahead';
 import { Onboarding } from '../../app/onboarding/Onboarding';
 import { DashboardAddress, ShownAt } from '../../errors/Failure';
 import { whichBrowser } from '../../app/onboarding/pin-words';
 import { restoreBackup } from '../../app/onboarding/restore';
 import { checkedDraft, whyDraftTask } from '../../app/onboarding/why-draft';
 import { BoardNews } from '../../background/board';
+import { oneAtATime } from '../../background/one-at-a-time';
 import { BankRepository } from '../../bank/repository';
 import { FilesRepository } from '../../files/files-repository';
 import { ProfilesRepository } from '../../profiles/profiles-repository';
@@ -52,10 +58,30 @@ async function start() {
   const totals = new Totals(db);
   const deps = { secrets, chatgpt: chatGptAccount(), languageModel: browserLanguageModel() };
   const working = forWork(deps, connections);
+  const fitNow = fitKeeper({ settings, profiles, bank });
+  // Going through them all takes a lot of memory, so never twice at once.
+  const listJobs = oneAtATime(() =>
+    withJobsInWorker(browser.runtime.getURL('/job-list.js'), (read) =>
+      listAhead({
+        read,
+        asLeft: listAsLeft({
+          ...{ db, places: () => placesSeen(settings) },
+          version: browser.runtime.getManifest().version,
+        }),
+        seenAt: () => settings.get('feedSeenAt'),
+        fitAgainst: () => fitNow(new Date()),
+      }),
+    ).catch((error: unknown) => {
+      logger.warn('Onboarding: the Jobs page’s list couldn’t be made ready', error);
+    }),
+  );
   const getJobs = () => {
-    createClient(BoardNews, runtimeTransport)('boardWanted', {}).catch((error: unknown) => {
-      logger.warn('Onboarding: the job board couldn’t be asked for', error);
-    });
+    createClient(BoardNews, runtimeTransport)('boardWanted', {}).then(
+      ({ came }) => (came ? listJobs() : undefined),
+      (error: unknown) => {
+        logger.warn('Onboarding: the job board couldn’t be asked for', error);
+      },
+    );
   };
   const root = document.getElementById('root');
   if (root) {
