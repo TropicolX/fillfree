@@ -43,6 +43,7 @@ describe('the heading that says what a page’s address says', () => {
       ['<script>const page = "', '"</script>'],
       ['<!-- ', ' -->'],
       ['<template>', '</template>'],
+      ['<style>.a::after{content:"', '"}</style>'],
       ['<noscript>', ''],
     ]) {
       const hidden = `${before ?? ''}<h1>Night Pilot</h1>${after ?? ''}`;
