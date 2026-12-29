@@ -42,8 +42,8 @@ export function emptyBoards(
       const name = names.get(goesBy(typed));
       if (name === undefined) continue;
       // One known only by its board's name for it may have its words run together there.
-      const isWhole = name.includes(' ') || !companyAsked(typed).includes(' ');
-      return isWhole ? name : shownName(typed);
+      const hasWords = (one: string) => companyAsked(one).includes(' ');
+      return hasWords(typed) && !hasWords(name) ? shownName(typed) : name;
     }
     return undefined;
   };

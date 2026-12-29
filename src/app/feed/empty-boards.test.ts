@@ -44,6 +44,15 @@ describe('the companies whose job boards are empty', () => {
     expect(await of('pilotsoner')).toBe('Pilot Soner');
   });
 
+  it('has one as it’s written there where that has more in it than letters', async () => {
+    const { of } = host(['Kelp-Line', 'Tide.app', 'K&P', 'Kelpwick B.V.']);
+    expect(await of('kelp-line')).toBe('Kelp-Line');
+    expect(await of('kelp line')).toBe('Kelp-Line');
+    expect(await of('cook at tide.app')).toBe('Tide.app');
+    expect(await of('k&p')).toBe('K&P');
+    expect(await of('kelpwick bv')).toBe('Kelpwick B.V.');
+  });
+
   it('is asked for whole, and once an hour, so no one hosting it learns a name', async () => {
     const { of, asked, now } = host(['Kelpline']);
     expect(asked).toEqual([]);
