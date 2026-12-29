@@ -90,3 +90,15 @@ pnpm exec wrangler deploy --config jobs/wrangler.jsonc --assets <folder>/files
 A deploy takes down every file that isn't in the folder, so it has to be the whole of `files/`.
 
 The Jobs workflow does all of this every four hours, and puts main's files up where the repository has two secrets: `CLOUDFLARE_API_TOKEN`, made from Cloudflare's "Edit Cloudflare Workers" template, and `CLOUDFLARE_ACCOUNT_ID`. `pnpm jobs:check <folder>` reads the files as the extension will first, so ones it can't read are never put up.
+
+## The companies' logos
+
+A third Worker, set up in `logos/wrangler.jsonc`, serves the logos of the companies with jobs on the board at `logos.fillfree.app`. It has no code either. It's apart from the jobs' files because a deploy puts up a whole folder, and each has a run of its own.
+
+`pnpm jobs:logos <folder>` looks for the logos, from the `files/` that the job board's run left in that folder, and keeps them in `logos/found/`. `pnpm jobs:logo-packs <folder>` writes them as `logos/files/`, which is put up as the others are, from this folder:
+
+```sh
+pnpm exec wrangler deploy --config logos/wrangler.jsonc --assets <folder>/logos/files
+```
+
+The Logos workflow does all of this once a day, with the same two secrets.
