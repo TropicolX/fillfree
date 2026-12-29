@@ -1,5 +1,6 @@
 // Writes the board's jobs on their shelves (`src/job-board/shelves.ts`), for `files.ts`: each shelf a
-// big table and a small one for each day since, with the words their postings ask for in packs.
+// big table and a small one for each day since, with the words their postings ask for in packs. The
+// newest jobs of a shelf with many are in a small table of their own from the start.
 //
 // A table that's hosted is never changed, as whoever has it won't ask for it again. So each run says
 // which of its jobs are gone, and writes the ones that are new or that changed in that day's table.
@@ -32,6 +33,14 @@ const STILL_THERE = 0.8;
 const TURNED_OVER = 1 / 3;
 /** The most tables a shelf is in, as each is another file or two to fetch. */
 const MOST_PARTS = 15;
+
+/**
+ * How many of a shelf's jobs are the newest of them, in a table of their own, where it has so many
+ * times that: 0.7 MB in place of 13, so someone new needn't wait for those to see any. A table more
+ * is more packs of words to ask for as well, so smaller shelves are in one.
+ */
+const NEWEST = 25_000;
+const TIMES = 4;
 
 /**
  * About how many jobs there are to a pack, which is some 12 kB of words, and the most packs. Fewer
@@ -93,17 +102,21 @@ interface Next {
   fresh: EmployerJobs[];
 }
 
-/** What to write so that a shelf's tables, written on their days, have the jobs held now. */
+/**
+ * What to write so that a shelf's tables, written on their days, have the jobs held now. The first
+ * `whole` of them were written at once.
+ */
 export function nextOf(
   last: readonly { day: string; table: TableFile }[],
   held: readonly EmployerJobs[],
   day: string,
+  whole = 1,
 ): Next {
   // Read as one that's hosted is, so what's the same is said the same: an employer's facts are in the
   // order the layout has them, with nothing it hasn't.
   const now = saidIn(TableFile.parse(tableOf(held)));
-  // Today's is written again with what's come since, but not the big one.
-  const isToday = last.length > 1 && last.at(-1)?.day === day;
+  // Today's is written again with what's come since, but not the ones written whole.
+  const isToday = last.length > whole && last.at(-1)?.day === day;
   const staying = isToday ? last.slice(0, -1) : last;
   const left = new Map(now.map(({ name, said }, at) => [name, { said, at }]));
   const gone = staying.map(({ table }) =>
@@ -115,12 +128,27 @@ export function nextOf(
   );
   const isFresh = new Set([...left.values()].map(({ at }) => at));
   const goneCount = gone.reduce((count, its) => count + its.length, 0);
-  const inFirst = staying[0] ? staying[0].table.jobs.job.length - (gone[0]?.length ?? 0) : 0;
-  const isTurnedOver = goneCount + (now.length - inFirst) > now.length * TURNED_OVER;
+  const inWhole = staying
+    .slice(0, whole)
+    .reduce((count, { table }, at) => count + table.jobs.job.length - (gone[at]?.length ?? 0), 0);
+  const isTurnedOver = goneCount + (now.length - inWhole) > now.length * TURNED_OVER;
   if (isTurnedOver || staying.length + Math.min(1, isFresh.size) > MOST_PARTS) {
     return { stay: 0, gone: [], fresh: [...held] };
   }
   return { stay: staying.length, gone, fresh: only(held, (at) => isFresh.has(at)) };
+}
+
+/**
+ * Jobs by the tables they're written whole in: one, or where there are many more than so many, the
+ * others and then that many of the `newest`.
+ */
+function wholeOf(held: readonly EmployerJobs[], newest: number): EmployerJobs[][] {
+  const posted = held.flatMap(({ jobs }) => jobs.map(({ postedAt }) => postedAt ?? 0));
+  if (posted.length < newest * TIMES) return [[...held]];
+  const places = posted.map((_, at) => at);
+  places.sort((one, other) => (posted[other] ?? 0) - (posted[one] ?? 0));
+  const isNew = new Set(places.slice(0, newest));
+  return [only(held, (at) => !isNew.has(at)), only(held, (at) => isNew.has(at))];
 }
 
 /** Employers' jobs by shelf, in the employers' order, one that's there twice only once. */
@@ -151,13 +179,17 @@ function countByPlace(held: readonly EmployerJobs[]): Record<string, number> {
 /**
  * Writes the shelves' files in a folder's `files`, and says how it went. Where too many of the last
  * ones' jobs are gone it's an error, unless having `fewer` is said to be right. Beside them go the
- * names of the companies that have `none` open.
+ * names of the companies that have `none` open. A shelf with many has so many of the `newest` apart.
  */
 export function writeShelves(
   folder: string,
   employers: readonly EmployerJobs[],
   now: number,
-  { fewer = false, none = [] }: { fewer?: boolean; none?: readonly string[] } = {},
+  {
+    fewer = false,
+    none = [],
+    newest = NEWEST,
+  }: { fewer?: boolean; none?: readonly string[]; newest?: number } = {},
 ): string {
   const to = join(folder, 'files', SHELF_FILES);
   const index = join(to, SHELF_INDEX);
@@ -174,13 +206,14 @@ export function writeShelves(
   const day = new Date(now).toISOString().slice(0, 10);
 
   /**
-   * What a shelf is in now: nothing where a table of it is lost, or has its words in packs counted
-   * another way, so it's written whole.
+   * What a shelf is in now: nothing where a table of it is lost, has its words in packs counted
+   * another way, or has many jobs with the newest among them, so it's written whole.
    */
-  const tablesOf = ({ parts }: Shelf) => {
+  const tablesOf = ({ parts, whole = 1 }: Shelf) => {
     const isRight = ({ name, packs }: Part) =>
       isPowerOfTwo(packs) && existsSync(join(to, tableFile(name)));
-    if (!parts.every(isRight)) return [];
+    const isInOne = whole === 1 && (parts[0]?.jobs ?? 0) >= newest * TIMES;
+    if (isInOne || !parts.every(isRight)) return [];
     return parts.map((part) => {
       const bytes = readFileSync(join(to, tableFile(part.name)));
       return { day: part.day, table: TableFile.parse(JSON.parse(gunzipSync(bytes).toString())) };
@@ -213,11 +246,14 @@ export function writeShelves(
   let whole = 0;
   for (const [shelf, held] of [...onShelves].sort(([a], [b]) => a.localeCompare(b))) {
     const was = last?.shelves[shelf];
-    const { stay, gone, fresh } = nextOf(was ? tablesOf(was) : [], held, day);
+    const { stay, gone, fresh } = nextOf(was ? tablesOf(was) : [], held, day, was?.whole);
     const parts = was?.parts.slice(0, stay) ?? [];
-    if (fresh.length > 0) parts.push(writePart(shelf, fresh));
+    const each = stay === 0 ? wholeOf(fresh, newest) : fresh.length > 0 ? [fresh] : [];
+    for (const one of each) parts.push(writePart(shelf, one));
     if (stay === 0) whole += 1;
     const its: Shelf = { jobs: countOf(held), parts };
+    const writtenAtOnce = stay === 0 ? each.length : (was?.whole ?? 1);
+    if (writtenAtOnce > 1) its.whole = writtenAtOnce;
     if (gone.some(({ length }) => length > 0)) its.gone = writeNamed(`${shelf}-gone`, gone);
     shelves[shelf] = its;
   }
