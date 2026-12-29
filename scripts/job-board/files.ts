@@ -154,7 +154,7 @@ function heldIn(folder: string, now: number): { employers: EmployerJobs[]; none:
   const finders = REGISTERS.map(
     (country) => [country, licensedAmong(registers[country]?.names ?? [])] as const,
   );
-  const named = readTowns(folder);
+  const { named } = readTowns(folder);
   /** Their jobs, each whose list names no country, nor a part of the world, with its towns'. */
   const placed = (employers: readonly EmployerJobs[]): EmployerJobs[] =>
     employers.map(({ employer, jobs }) => ({

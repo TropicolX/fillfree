@@ -34,12 +34,12 @@ function town(
   ];
   return columns.join('\t');
 }
+const namesOf = (towns: readonly string[], regions: readonly string[] = []) =>
+  namesIn(townsIn(towns.join('\n')), regionsIn(regions.join('\n')));
 const named =
   (towns: readonly string[], regions: readonly string[] = []) =>
   (name: string) =>
-    Object.entries(namesIn(townsIn(towns.join('\n')), regionsIn(regions.join('\n')))).find(
-      ([, names]) => name in names,
-    )?.[0];
+    Object.entries(namesOf(towns, regions).names).find(([, names]) => name in names)?.[0];
 const countryIn = (...towns: string[]) => named(towns);
 
 describe('the names of the world’s towns', () => {
@@ -54,7 +54,7 @@ describe('the names of the world’s towns', () => {
   });
 
   it('mean the country whose towns of it are far bigger than the others’, or none', () => {
-    const countryOf = countryIn(
+    const towns = [
       town('Kelpwick', 'DE', 60_000),
       town('Kelpwick', 'DE', 20_000),
       town('Kelpwick', 'US', 5000),
@@ -67,11 +67,13 @@ describe('the names of the world’s towns', () => {
       town('Pellworth', 'US', 0),
       // Kosovo's code isn't one the board has.
       town('Nordholm', 'XX', 60_000),
-    );
+    ];
+    const countryOf = named(towns);
     expect(countryOf('kelpwick')).toBe('DE');
     expect(countryOf('saltmarsh')).toBeUndefined();
     expect(countryOf('pellworth')).toBeUndefined();
     expect(countryOf('nordholm')).toBeUndefined();
+    expect(namesOf(towns).shared).toEqual(['saltmarsh', 'pellworth']);
   });
 
   it('are a bigger town’s other names too, for less than another town’s own', () => {
@@ -177,7 +179,7 @@ describe('a folder’s towns', () => {
       'https://download.geonames.org/export/dump/admin1CodesASCII.txt',
     ]);
     expect(
-      ['FÖHRHAFEN', 'Fohrhafen', 'Ystad', 'Fjordland', 'Hafen'].map(readTowns(folder)),
+      ['FÖHRHAFEN', 'Fohrhafen', 'Ystad', 'Fjordland', 'Hafen'].map(readTowns(folder).named),
     ).toEqual([
       { country: 'DE', size: 9000 },
       { country: 'DE', size: 9000 },
@@ -192,18 +194,40 @@ describe('a folder’s towns', () => {
     expect(await refresh(send, NOW + 8 * A_DAY)).toEqual([]);
   });
 
+  it('are read anew where they were kept without the names that several countries have', async () => {
+    const { send } = geoNames(
+      await packed(ystad, town('Kelpwick', 'DE', 9000), town('Kelpwick', 'US', 9000)),
+    );
+    const at = join(folder, 'gazetteer.json');
+    writeFileSync(at, JSON.stringify({ readAt: NOW, names: { SE: { ystad: 19_000 } } }));
+    const before = readTowns(folder);
+    expect(['Ystad', 'Kelpwick'].map(before.isTown)).toEqual([true, false]);
+
+    expect(await refresh(send)).toEqual(['3 towns']);
+    const { named, isTown } = readTowns(folder);
+    expect(['YSTAD', 'Kelpwick', 'kelpwick', 'Hafen'].map(isTown)).toEqual([
+      true,
+      true,
+      true,
+      false,
+    ]);
+    expect(named('Kelpwick')).toBeUndefined();
+    expect(await refresh(send)).toEqual([]);
+  });
+
   it('are kept as they were where they can’t be read, or there are almost none', async () => {
     await refresh(geoNames(await packed(ystad, town('Vig', 'DK', 900))).send);
     const later = NOW + 8 * A_DAY;
     expect(await refresh(geoNames().send, later)).toEqual(['The towns weren’t read: HTTP 503']);
     const few = geoNames(await packed(town('Föhrhafen', 'DE', 9000))).send;
     expect(await refresh(few, later)).toEqual(['The towns weren’t read: only 1 in it']);
-    const of = readTowns(folder);
+    const { named: of } = readTowns(folder);
     expect([of('Ystad')?.country, of('Föhrhafen')]).toEqual(['SE', undefined]);
   });
 
   it('are none in a folder that has none, and an error where they can’t be read back', () => {
-    expect(readTowns(folder)('Oslo')).toBeUndefined();
+    const { named, isTown } = readTowns(folder);
+    expect([named('Oslo'), isTown('Oslo')]).toEqual([undefined, false]);
     writeFileSync(join(folder, 'gazetteer.json'), '{"names":[]}');
     expect(() => readTowns(folder)).toThrow();
   });

@@ -79,7 +79,8 @@ export function titlesOf(employers: readonly EmployerJobs[]): Titles {
 }
 
 /** Letters that can say a job is for a man or a woman, or anyone: "(m/w/d)", "h/f", "k/m". */
-const LETTERS = /(?<![\p{L}\d/|])[dfhkmvwx](?:\s?[/|]\s?[dfhkmnvwx]){1,3}(?![\p{L}\d/|])/gu;
+export const FOR_ANYONE = String.raw`(?<![\p{L}\d/|])[dfhkmvwx](?:\s?[/|]\s?[dfhkmnvwx]){1,3}(?![\p{L}\d/|])`;
+const LETTERS = new RegExp(FOR_ANYONE, 'gu');
 /** Whether some words say that, which nothing but a job's title does. */
 function isForAnyone(words: string): boolean {
   // A title can have others before them, such as its languages: "D/F (m/w/d)".
