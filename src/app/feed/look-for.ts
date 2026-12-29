@@ -4,6 +4,7 @@ import { findEmployer } from '../../feed/find-employer';
 import type { Sourced } from '../../feed/source';
 import type { Job } from '../../jobs/job';
 import { JobsRepository } from '../../jobs/jobs-repository';
+import { MADE_IN, madeOf } from '../../jobs/made-of';
 import { postingKeeper } from '../../jobs/postings';
 import { bring } from '../../job-board/bring';
 import type { AppDb } from '../../storage/db';
@@ -15,9 +16,13 @@ import type { SettingsRepository } from '../../storage/settings';
  * scored then and there, and its board is one of those the feed reads from then on.
  */
 
-/** What came of looking: how many jobs it has, and how to undo it, where it's on one of the boards. */
+/**
+ * What came of looking: where it's on one of the boards, what the feed calls it, how many jobs it
+ * has, and how to undo it.
+ */
 export type LookedUp =
-  { is: 'added'; open: number; undo: () => Promise<void> } | { is: 'not-found' | 'no-answer' };
+  | { is: 'added'; company: string; open: number; undo: () => Promise<void> }
+  | { is: 'not-found' | 'no-answer' };
 
 /** Looks for a company by its name. It rejects where what was found couldn't be kept. */
 export type LookFor = (company: string) => Promise<LookedUp>;
@@ -42,14 +47,14 @@ export function employerLookUp({
   const jobs = new JobsRepository(db);
   const keepPosting = postingKeeper(db, (pieces) => Promise.resolve(partsHere(pieces)));
 
-  /** Puts an employer among those the feed reads: whether it wasn't one of them. */
-  const addToFeed = async (employer: Employer): Promise<boolean> => {
-    let isNew = false;
+  /** Puts an employer among those the feed reads: the one that was there, where it was. */
+  const addToFeed = async (employer: Employer): Promise<Employer | undefined> => {
+    let there: Employer | undefined;
     await settings.update('feedEmployers', (all) => {
-      isNew = all.every((each) => sourceKeyOf(each) !== sourceKeyOf(employer));
-      return isNew ? [...all, employer] : all;
+      there = all.find((each) => sourceKeyOf(each) === sourceKeyOf(employer));
+      return there === undefined ? [...all, employer] : all;
     });
-    return isNew;
+    return there;
   };
 
   /** Keeps each job, giving those that weren't kept already. */
@@ -66,11 +71,10 @@ export function employerLookUp({
     return { kept, added };
   };
 
-  /** Lets go of jobs, but for any they've put in the queue or applied to since. */
+  /** Lets go of jobs, but for any they've made something of since. */
   const letGo = (ids: readonly string[]) =>
-    db.transaction('rw', db.jobs, db.postings, db.queue, db.records, async () => {
-      const used = [...(await db.queue.toArray()), ...(await db.records.toArray())];
-      const inUse = new Set(used.map(({ jobId }) => jobId));
+    db.transaction('rw', [db.jobs, db.postings, ...MADE_IN], async () => {
+      const inUse = await madeOf(db, ids);
       const going = ids.filter((id) => !inUse.has(id));
       await db.jobs.bulkDelete(going);
       await db.postings.bulkDelete(going);
@@ -81,8 +85,12 @@ export function employerLookUp({
     if (found.is !== 'found') return found;
     const { employer, jobs: listed } = found;
     const key = sourceKeyOf(employer);
-    const isNew = await addToFeed(employer);
-    const { kept, added } = await keepAll(listingsOn(employer, listed, send, isNew));
+    const there = await addToFeed(employer);
+    const isNew = there === undefined;
+    // Under the name the feed has: its jobs are kept by it, and joined to others' by it.
+    const { company: name } = there ?? employer;
+    const listings = listingsOn({ ...employer, company: name }, listed, send, isNew);
+    const { kept, added } = await keepAll(listings);
     let isUndone = false;
     const postings = bring([...kept.keys()], AT_ONCE, async (each) => {
       const { job, from } = kept.get(each) ?? {};
@@ -98,6 +106,7 @@ export function employerLookUp({
     clearTimeout(timer);
     return {
       is: 'added',
+      company: name,
       open: listed.length,
       undo: async () => {
         isUndone = true;

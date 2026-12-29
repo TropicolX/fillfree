@@ -83,17 +83,36 @@ describe('a company looked for by its name', () => {
     expect(await titles()).toEqual(['Purser']);
   });
 
-  it('keeps a job they’ve queued or applied to since', async () => {
-    const jobs = ['Purser', 'Night Cook', 'Diver'].map((title, at) => onAshby(String(at), title));
+  it('goes by the name the feed has for it, so its jobs stay as they’re kept', async () => {
+    const named = { ...KELPLINE, company: 'Kelp Line' };
+    await settings.set('feedEmployers', [named]);
+    await new JobsRepository(db).keep({
+      ...{ source: 'remote-ok', sourceId: '9', title: 'Purser', company: 'Kelp Line' },
+      ...{ place: 'Ystad, Sweden', listing: 'https://remoteok.com/remote-jobs/9' },
+    });
+    expect(await lookFor(boards(TWO))).toMatchObject({ company: 'Kelp Line', open: 2 });
+    expect(await settings.get('feedEmployers')).toEqual([named]);
+    const kept = (await db.jobs.toArray()).map(({ title, company }) => `${title} at ${company}`);
+    expect(kept.toSorted()).toEqual(['Night Cook at Kelp Line', 'Purser at Kelp Line']);
+  });
+
+  it('keeps a job they’ve made something of since', async () => {
+    const MADE = {
+      ...{ records: 'Purser', queue: 'Diver', letters: 'Boatman', tailorings: 'Pilot' },
+      bank: 'Lamplighter',
+    };
+    const titlesOf = ['Night Cook', ...Object.values(MADE)];
+    const jobs = titlesOf.map((title, at) => onAshby(String(at), title));
     const found = await lookFor(boards({ [ASHBY]: { jobs } }));
     if (found.is !== 'added') throw new Error('It wasn’t found.');
     const idOf = async (title: string) =>
       (await db.jobs.toArray()).find((job) => job.title === title)?.id ?? '';
-    await db.queue.add({ id: 'q', jobId: await idOf('Diver') } as never);
-    await db.records.add({ id: 'r', jobId: await idOf('Purser') } as never);
+    for (const [table, title] of Object.entries(MADE)) {
+      await db.table(table).add({ id: table, key: table, jobId: await idOf(title) });
+    }
     await found.undo();
-    expect(await titles()).toEqual(['Diver', 'Purser']);
-    expect(await db.postings.count()).toBe(2);
+    expect(await titles()).toEqual(['Boatman', 'Diver', 'Lamplighter', 'Pilot', 'Purser']);
+    expect(await db.postings.count()).toBe(5);
   });
 
   it('is kept with none where its board is empty', async () => {
