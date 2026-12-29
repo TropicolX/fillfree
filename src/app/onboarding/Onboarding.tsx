@@ -132,9 +132,10 @@ export function Onboarding({
   /** The day's totals (SPEC 2.9), for setup's steps, its resume and the kind of AI connected. */
   totals: Pick<Totals, 'countOnce'>;
   /**
-   * Has the job board's jobs downloaded, so they're here by the time the Jobs page opens. Asked for
-   * once setup is past the resume, which says where they live and what to score jobs by, and again on
-   * its last screen, for what they've said since. Also when a backup is in.
+   * Has the job board's jobs downloaded and the Jobs page's list made of them, so both are there by
+   * the time the page opens. Asked for once setup is past the resume, which says where they live and
+   * what to score jobs by, and again on its last screen, for what they've said since. Also when a
+   * backup is in.
    */
   getJobs: () => void;
   /** Restores a backup file, or throws with what to tell the person. */

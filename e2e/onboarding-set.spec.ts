@@ -180,6 +180,33 @@ test('the job board waits for a resume that’s still being read as they go on',
   await expect.poll(() => asked).toContain('index.json');
 });
 
+test('the Jobs page’s list is ready before the page first opens', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  await hostBoard(context, { US: madeUp(90, 'Peachquay, GA', { countries: ['US'] }) });
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+  await giveResume(page, 'alex-rivera.pdf');
+  await atSet(page, extensionId);
+  await expect.poll(() => readStore(page, 'fillfree', 'board')).toContain('list as left');
+  // The page's own reading of the jobs never answers, so what shows is what was ready.
+  await page.addInitScript(() => {
+    class Silent extends EventTarget {
+      postMessage() {
+        return undefined;
+      }
+      terminate() {
+        return undefined;
+      }
+    }
+    Object.assign(globalThis, { Worker: Silent });
+  });
+  await page.getByRole('button', { name: 'open the dashboard' }).click();
+  await expect(page.getByRole('list', { name: 'Jobs' }).getByRole('listitem')).toHaveCount(25);
+  await expect(page.getByText('90 jobs', { exact: true })).toBeVisible();
+});
+
 test('adding a resume from Profiles doesn’t ask for the job board’s jobs', async ({
   context,
   page,

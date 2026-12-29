@@ -232,10 +232,11 @@ test('a backup with things in it is welcomed back by name, with how many of each
   await expect(
     page.getByText('your backup is restored, Alex. pick up where you left off.'),
   ).toBeVisible();
-  // The job board's jobs come meanwhile, for the Jobs page to open on.
+  // The job board's jobs come meanwhile, and the list of them, for the Jobs page to open on.
   await expect
     .poll(() => readStore(page, 'fillfree', 'shelves'))
     .toContain('US-0123456789ab.json.gz');
+  await expect.poll(() => readStore(page, 'fillfree', 'board')).toContain('list as left');
   expect(asked).toContain('index.json');
   await expect(page.getByText(RECONNECT)).toHaveCount(0);
   // Only what came: no row for applications or jobs there are none of.
