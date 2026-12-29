@@ -239,11 +239,18 @@ describe('the job on a page that has it only in words', () => {
     'This position has already been filled',
     'Unfortunately, this posting has expired.',
     'Applications are closed',
+    'This position has been filled. Thank you for your interest.',
+    'This vacancy is now closed for applications.',
+    'This job is closed to new applicants! See our others.',
+    'Applications are no longer accepted',
+    'Applications are no longer being accepted.',
     'This job has expired!',
     'Job expired',
     'Sorry, this job posting has closed',
     'This position is no longer open to applicants',
     'This job is no longer accepting applications.',
+    'This role is no longer available',
+    'This listing is no longer active.',
     'We are no longer accepting applications.',
     'We’re currently no longer accepting applications',
     'Diese Stelle ist bereits besetzt.',
@@ -262,10 +269,26 @@ describe('the job on a page that has it only in words', () => {
     'Filled with boats',
     'Open until filled',
     'The job is filled with boats',
+    'The position is closed to the wind',
     'The harbour is no longer open',
     'The position will be closed when it’s filled',
   ])('can say something else of that: “%s”', (line) => {
     expect(read(PILOT.replace('</h1>', `</h1><p>${line}</p>`))).toBeDefined();
+  });
+
+  it('has parts of its own, whose names only start as others’ do', () => {
+    const own = (name: string) => `<${name}-menu>Share</${name}-menu>`;
+    for (const name of ['nav', 'header', 'form', 'select', 'button', 'footer', 'aside']) {
+      expect(read(PILOT.replace('</h1>', `</h1>${own(name)}`)), name).toBeDefined();
+      expect(read(`${own(name)}${PILOT}`), name).toBeDefined();
+    }
+    // One that's closed is taken out up to its own end, not to such a part's.
+    for (const name of ['nav', 'header', 'form', 'select', 'button']) {
+      const place = `<${name}>${own(name)}<p>Hamburg</p></${name}><h1>`;
+      expect(read(PILOT.replace('<h1>', place))?.place, name).toBe('');
+      const unopened = `${own(name)}<p>Hamburg</p></${name}><h1>`;
+      expect(read(PILOT.replace('<h1>', unopened))?.place, name).toBe('Hamburg');
+    }
   });
 
   it('is read in no more time on a broken page', () => {

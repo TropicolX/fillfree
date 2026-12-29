@@ -18,16 +18,20 @@ const ENOUGH = 400;
 const AFTER = 14;
 const BEFORE = 3;
 
-/** What a page has after what it's about, and in between. */
-const ENDS = /<footer\b|<\/main\s*>/i;
-const BETWEEN = /<(nav|form|select|button)\b[\s\S]*?(?:<\/\1\s*>|$)/gi;
+/*
+ * What a page has after what it's about, and in between. A tag's name goes on after a hyphen, so
+ * `<header-menu>` is no `<header>`: none of these ends at a word's end alone.
+ */
+const ENDS = /<footer(?![\w-])|<\/main\s*>/i;
+const BETWEEN = /<(nav|form|select|button)(?![\w-])[\s\S]*?(?:<\/\1\s*>|$)/gi;
 /** What's before its title, where a header or a form that's open still has the title in it. */
-const CLOSED_BETWEEN = /<(nav|header|form|select|button)\b(?:(?!<\/?\1\b)[\s\S])*<\/\1\s*>/gi;
+const CLOSED_BETWEEN =
+  /<(nav|header|form|select|button)(?![\w-])(?:(?!<\/?\1(?![\w-]))[\s\S])*<\/\1\s*>/gi;
 /** What it has beside that: a few facts, such as the job's place, or the site's other jobs. */
-const BESIDE = /<aside\b[\s\S]*?(?:<\/aside\s*>|$)/gi;
+const BESIDE = /<aside(?![\w-])[\s\S]*?(?:<\/aside\s*>|$)/gi;
 
 /** What a page has above and below what it's about, on every page of its site. */
-const AROUND = /<(nav|header|footer)\b[\s\S]*?(?:<\/\1\s*>|$)/gi;
+const AROUND = /<(nav|header|footer)(?![\w-])[\s\S]*?(?:<\/\1\s*>|$)/gi;
 /**
  * What a page with a job says to whoever wants it, in the languages of most: that they apply, or send
  * their CV. One that only tells of a kind of work, or a team, seldom does.
@@ -73,10 +77,11 @@ const JOB = [
   '|stelle|functie|vacature|offre|poste)(?: (?:advert|listing|opening|posting))?',
 ].join('');
 const IS = 'already|are|been|currently|has|have|is|now|ist|bereits|reeds|est|déjà';
+const GOES_ON = 'accepting|active|available|(?:being )?accepted|open';
 const SAYS_CLOSED = new RegExp(
   [
-    `^${JOB}(?: (?:${IS}))* (?:${CLOSED})(?: now)?[.!]?$`,
-    `^(?:${JOB} is|we(?: a|['’])re)(?: currently)? no longer (?:accepting|active|available|open)`,
+    `^${JOB}(?: (?:${IS}))* (?:${CLOSED})(?: now)?(?: (?:for|to) (?:new )?applica(?:nts|tions))?(?:[.!]|$)`,
+    `^(?:${JOB} (?:is|are)|we(?: a|['’])re)(?: currently)? no longer (?:${GOES_ON})`,
   ].join('|'),
   'i',
 );
