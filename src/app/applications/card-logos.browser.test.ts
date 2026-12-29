@@ -23,6 +23,20 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+const card = (id: string, stage: Stage, over: Partial<Card>): Card => ({
+  ...{ id, stage, title: `Harbour Pilot ${id}`, day: { sent: true, at: NOW }, came: NOW, due: [] },
+  ...over,
+});
+/** Shows the board with these cards, and gives the tiles on it. */
+function show(cards: readonly Card[], logos: CompanyLogos) {
+  const place = document.createElement('main');
+  document.body.append(place);
+  root = createRoot(place);
+  const board = createElement(BoardSection, { cards, now: NOW, moving: {} as Moving });
+  flushSync(() => root?.render(createElement(CompanyLogosFrom.Provider, { value: logos }, board)));
+  return [...place.querySelectorAll<HTMLElement>('[data-has]')];
+}
+
 it.each<Stage>(['applied', 'rejected'])(
   'are on the tiles of those that are %s, each by its employer',
   (stage) => {
@@ -32,20 +46,27 @@ it.each<Stage>(['applied', 'rejected'])(
       want: () => undefined,
       subscribe: () => () => undefined,
     };
-    const card = (id: string, employers: readonly string[]): Card => ({
-      ...{ id, stage, title: `Harbour Pilot ${id}`, company: 'Harbour Ferries', employers },
-      ...{ day: { sent: true, at: NOW }, came: NOW, due: [] },
-    });
-    const place = document.createElement('main');
-    document.body.append(place);
-    root = createRoot(place);
-    const cards = [card('1', ['ashby:harbour', 'lever:harbour']), card('2', ['ashby:harbour'])];
-    const board = createElement(BoardSection, { cards, now: NOW, moving: {} as Moving });
-    flushSync(() =>
-      root?.render(createElement(CompanyLogosFrom.Provider, { value: logos }, board)),
+    const company = 'Harbour Ferries';
+    const tiles = show(
+      [
+        card('1', stage, { company, employers: ['ashby:harbour', 'lever:harbour'] }),
+        card('2', stage, { company, employers: ['ashby:harbour'] }),
+      ],
+      logos,
     );
-    const tiles = [...place.querySelectorAll<HTMLElement>('[data-has]')];
     expect(tiles.map((tile) => tile.dataset['has'])).toEqual(['logo', 'initials']);
     expect(tiles[0]?.querySelector('img')?.src).toBe(`data:image/webp;base64,${IMAGE}`);
   },
 );
+
+it('are never asked for by a job’s title', () => {
+  const wanted: string[] = [];
+  const logos: CompanyLogos = {
+    now: () => undefined,
+    want: (asked) => wanted.push(asked),
+    subscribe: () => () => undefined,
+  };
+  const tiles = show([card('1', 'rejected', { employers: ['lever:harbour'] })], logos);
+  expect(tiles.map((tile) => tile.dataset['has'])).toEqual(['initials']);
+  expect(wanted).toEqual([]);
+});

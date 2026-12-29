@@ -136,7 +136,7 @@ export function listingsOn(
 export const sourceKeyOf = ({ board, name }: Employer): string => `${board}:${name}`;
 
 /** The boards that give the same employer whatever the capitals its name is asked for in. */
-const ANY_CASE: ReadonlySet<FeedBoard> = new Set(['ashby', 'greenhouse']);
+export const ANY_CASE: ReadonlySet<string> = new Set<FeedBoard>(['ashby', 'greenhouse']);
 
 /** Whether two are one employer on one board, its name there typed with other capitals or not. */
 export function isSameEmployer(one: Employer, other: Employer): boolean {

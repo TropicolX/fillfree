@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ANY_CASE } from '../feed/employer-board';
 import { SAVED_FROM_PAGE } from '../jobs/job';
 import { packOf } from './word-index';
 
@@ -28,7 +29,8 @@ export const LogoPack = z.record(z.string(), LogosOfName);
 export type LogoPack = z.infer<typeof LogoPack>;
 
 /** An employer as the packs name it: its board, and its own name there. */
-export const employerKey = (board: string, name: string) => `${board}:${name}`;
+export const employerKey = (board: string, name: string) =>
+  `${board}:${ANY_CASE.has(board) ? name.toLowerCase() : name}`;
 
 /** The pack that has a company, by its name as it's asked for. */
 export const logoPackOf = (asked: string): number => packOf(asked, LOGO_PACKS);

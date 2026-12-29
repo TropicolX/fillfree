@@ -72,6 +72,9 @@ describe('an application’s card', () => {
     expect(on({ address: 'https://jobs.northwind.example/roles/4' })).toEqual([
       'careers:jobs.northwind.example',
     ]);
+    // Ashby's is the same whatever its capitals, and Lever's isn't.
+    expect(on({ address: 'https://jobs.ashbyhq.com/Harbour/12' })).toEqual(['ashby:harbour']);
+    expect(on({ address: 'https://jobs.lever.co/Harbour/12' })).toEqual(['lever:Harbour']);
     // A Workable job's short address doesn't say whose it is.
     expect(on({ address: 'https://apply.workable.com/j/AB12' })).toEqual([]);
     const { address, ...added } = record();
