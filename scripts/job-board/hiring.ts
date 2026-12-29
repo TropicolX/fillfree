@@ -35,6 +35,7 @@ export function hiringIn(folder: string): Hiring[] {
         gone: without[at] ?? [],
       })),
     );
+    // An entry of the table's is one site's, though two sites' companies can have the same name.
     const counts = new Map<number, { jobs: number; job: string }>();
     for (const [index, at] of table.jobs.employer.entries()) {
       const its = counts.get(at);
@@ -45,12 +46,11 @@ export function hiringIn(folder: string): Hiring[] {
       const employer = table.employers[at];
       if (employer === undefined) continue;
       const { board, eu, name, company } = employer;
-      const key = JSON.stringify([board, eu, name, company]);
+      const goesBy = board === 'careers' ? siteOf(name, its.job) : name;
+      const key = JSON.stringify([board, eu, goesBy, company]);
       const before = found.get(key);
-      if (before === undefined) {
-        const goesBy = board === 'careers' ? siteOf(name, its.job) : name;
-        found.set(key, { employer, goesBy, ...its });
-      } else before.jobs += its.jobs;
+      if (before === undefined) found.set(key, { employer, goesBy, ...its });
+      else before.jobs += its.jobs;
     }
   }
   return [...found.values()].toSorted((a, b) => b.jobs - a.jobs);

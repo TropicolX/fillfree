@@ -74,13 +74,14 @@ describe('who has jobs in a folder’s files', () => {
 
   it('is told by its own site where a job system has one host for all', () => {
     const site = (name: string, company: string) => {
-      const job = { ...jobs('SE', 1)[0], job: `${name}/7`, title: `Diver at ${company}` };
+      const job = { ...jobs('SE', 1)[0], job: `${name}/7`, title: `Diver at ${name}` };
       const its = { [job.job]: { said: '', readAt: NOW, job } };
       return [`jobs.gem.com/${name}`, { readAt: NOW, triedAt: NOW, company, jobs: its }] as const;
     };
     writeEntries(join(folder, 'systems'), [
       site('kelp-line', 'Kelpline'),
       site('tidewater', 'Tidewater'),
+      site('kelpline-ports', 'Kelpline'),
     ]);
     filesOf({ 'lever.eu:harbour': jobs('SE', 3) });
     const all = hiringIn(folder);
@@ -88,11 +89,13 @@ describe('who has jobs in a folder’s files', () => {
       ['harbour', 'harbour'],
       ['jobs.gem.com', 'jobs.gem.com/kelp-line'],
       ['jobs.gem.com', 'jobs.gem.com/tidewater'],
+      ['jobs.gem.com', 'jobs.gem.com/kelpline-ports'],
     ]);
     expect(all.map(hiringKey)).toEqual([
       'lever.eu:harbour',
       'careers:jobs.gem.com/kelp-line',
       'careers:jobs.gem.com/tidewater',
+      'careers:jobs.gem.com/kelpline-ports',
     ]);
   });
 
