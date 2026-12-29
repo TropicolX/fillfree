@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -155,6 +155,41 @@ describe('finding them', () => {
     const third = webOf(all);
     await findSites(folder, say, third.send);
     expect(third.asked).toEqual([]);
+  });
+
+  it('adds what’s been found so far in newer crawls to what there is', async () => {
+    const sites = { 'www.northwind.example': ['crew/*'], 'kelpline.example': ['jobs/*'] };
+    writeFileSync(join(folder, 'sites.json'), JSON.stringify({ read: PARTS, sites }));
+    mkdirSync(join(folder, 'crawled'));
+    const found = (name: string, some: object) => {
+      writeFileSync(join(folder, 'crawled', `${name}.json`), JSON.stringify(some));
+    };
+    const said: string[] = [];
+    const { send, asked } = webOf({});
+    const add = () => findSites(folder, (line) => said.push(line), send);
+    const newer = {
+      'northwind.example': ['careers/*', 'crew/*'],
+      'tidewater.example': ['jobs/*'],
+    };
+    found('CC-MAIN-2027-05', { 'northwind.example': ['crew/*'] });
+    found('CC-MAIN-2027-09', newer);
+    await add();
+    found('CC-MAIN-2027-09', { ...newer, 'brightwater.example': [] });
+    await add();
+    expect(said).toEqual([
+      'CC-MAIN-2027-05: 1 careers sites, 2 in all',
+      'CC-MAIN-2027-09: 2 careers sites, 3 in all',
+      'CC-MAIN-2027-05: 1 careers sites, 3 in all',
+      'CC-MAIN-2027-09: 3 careers sites, 4 in all',
+    ]);
+    expect(asked).toEqual([]);
+    // How its pages are written now comes first, and how they were still tells one of its jobs.
+    expect(readSites(folder).sites).toEqual({
+      'www.northwind.example': ['careers/*', 'crew/*'],
+      'kelpline.example': ['jobs/*'],
+      'tidewater.example': ['jobs/*'],
+      'brightwater.example': [],
+    });
   });
 
   it('reads every file again where only those with a software job were kept, and keeps them', async () => {

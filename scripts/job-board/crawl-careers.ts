@@ -44,9 +44,10 @@ function readWaiting(folder: string): Map<string, WithJobs> {
   return waiting;
 }
 
-/** Why something couldn't be read. */
+/** Why something couldn't be read, and whether it would go the same way the next time. */
 interface Unread {
   why: string;
+  isForGood?: true;
 }
 
 /** A page as the crawl read it, after what the crawl and the site said of it. */
@@ -87,6 +88,9 @@ function canBeItsOwn({ host, companies }: Seen): boolean {
   return new Set(names.map(goesBy)).size === 1 || names.some((name) => isNamedFor(domain, name));
 }
 
+/** What a site's pages say can be anything, and one that can't be read mustn't stop the others. */
+const broken = (error: unknown): Unread => ({ why: String(error), isForGood: true });
+
 /** Opens some pages of the sites that wait in a folder, and says how it went. */
 export async function findCareers(folder: string, crawl: string, ask: Ask): Promise<string> {
   const at = join(folder, `${crawl}.json`);
@@ -109,9 +113,10 @@ export async function findCareers(folder: string, crawl: string, ask: Ask): Prom
   const look = async (site: WithJobs) => {
     // Answered with "www." and without, it's one site: the other can be found while this one is read.
     const isKnown = () => known.has(bare(site.host));
-    const seen = isKnown() ? undefined : await seenOn(site, ask);
+    const seen = isKnown() ? undefined : await seenOn(site, ask).catch(broken);
     if (seen !== undefined && 'why' in seen) {
       reasons.set(seen.why, (reasons.get(seen.why) ?? 0) + 1);
+      if (seen.isForGood) waiting.delete(site.host);
       return;
     }
     waiting.delete(site.host);
