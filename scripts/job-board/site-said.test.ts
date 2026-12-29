@@ -68,6 +68,8 @@ describe('the website an employer’s postings name', () => {
     'Write to northwind.jobs@harbour.example',
     'Write to northwind.jobs-now@harbour.example',
     'See social.example/northwind.freight',
+    'Follow us at @northwind.freight',
+    'See social.example/@northwind.freight',
     'You know Northwind.js and northwind.js',
     'You know NORTHWIND.JS',
     'northwind.freight.7',

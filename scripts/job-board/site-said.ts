@@ -13,10 +13,11 @@ export const LOOKED_THROUGH = 20;
 
 /**
  * A website's host in a line, and one in an address to write to: "jobs@northwind.example". Not what's
- * before the "@" there, nor a part of a page's address: "social.example/northwind.freight".
+ * before the "@" there, nor a part of a page's address: "social.example/northwind.freight". Nor the
+ * name of someone's page on a social network: "@northwind.freight".
  */
 const HOST =
-  /(?<![a-z0-9.-]|(?<!\/)\/)(?:[a-z0-9][a-z0-9-]*\.)+[a-z]{2,}(?![a-z0-9@-]|\.[a-z0-9])/gi;
+  /(?<![a-z0-9.-]|(?<!\/)\/|(?<!\w)@)(?:[a-z0-9][a-z0-9-]*\.)+[a-z]{2,}(?![a-z0-9@-]|\.[a-z0-9])/gi;
 /** What looks like one and isn't: the end of a sentence with no space after it, and "Tide.js". */
 const NO_HOST = /[a-z0-9]\.[A-Z][a-z]+$|\.[jJ][sS]$/;
 
