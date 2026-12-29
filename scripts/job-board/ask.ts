@@ -84,8 +84,9 @@ const PACES: Readonly<Record<string, Pace>> = {
   'jobs.ashbyhq.com': { gap: 500, atOnce: 2 },
   // Without a key it allows fewer than 60 a minute, and doesn't say how many.
   'himalayas.app': { gap: 2000, atOnce: 1 },
-  'job-boards.greenhouse.io': { gap: 400, atOnce: 3 },
-  'job-boards.eu.greenhouse.io': { gap: 400, atOnce: 3 },
+  // Asked faster than about two a second, it refuses everything after a few minutes.
+  'job-boards.greenhouse.io': { gap: 1000, atOnce: 2 },
+  'job-boards.eu.greenhouse.io': { gap: 1000, atOnce: 2 },
   'api.gem.com': { gap: 500, atOnce: 2 },
   'applytojob.com': { gap: 400, atOnce: 3 },
   'bamboohr.com': { gap: 400, atOnce: 3 },

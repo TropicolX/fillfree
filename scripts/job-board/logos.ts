@@ -201,7 +201,10 @@ class Search {
   async board(): Promise<void> {
     const page = pageOf(this.#employer);
     if (page === undefined || this.isDone) return;
-    const came = this.#answered(await this.#ask(page.address, page.what, ONCE));
+    const answer = await this.#ask(page.address, page.what, ONCE);
+    const came = this.#answered(answer);
+    // A board shows anyone its employers' pages, so a refusal is of being asked too often.
+    if (answer.kind === 'failed' && !this.isCutShort) this.unanswered = true;
     if (came === undefined) return;
     const { icon, logo, site } = placesOn(page, came.data, came.from);
     // One that isn't square was cut from something wider, through a word more often than not.

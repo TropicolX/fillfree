@@ -327,7 +327,7 @@ describe('looking for an employer’s logo', () => {
     });
   });
 
-  it('says where something didn’t answer, but not where it refused', async () => {
+  it('says where something didn’t answer, but not where a website refused', async () => {
     const page = { [BOARD]: boardPage(SITE) };
     const robots = `${SITE}/robots.txt`;
     expect(await looked({ [BOARD]: failed('HTTP 502') })).toMatchObject({ unanswered: true });
@@ -340,7 +340,7 @@ describe('looking for an employer’s logo', () => {
       isCutShort: false,
     });
     expect((await looked({ ...page, [robots]: failed('HTTP 403') })).addresses).toHaveLength(2);
-    for (const busy of ['HTTP 429', 'HTTP 408']) {
+    for (const busy of ['HTTP 429', 'HTTP 408', 'HTTP 403']) {
       expect(await looked({ [BOARD]: failed(busy) })).toMatchObject({ unanswered: true });
     }
   });
@@ -348,7 +348,9 @@ describe('looking for an employer’s logo', () => {
   it.each([OUT_OF_TIME, GIVEN_UP])('stops where it can’t ask: %s', async (why) => {
     const web = { [BOARD]: boardPage(SITE), [`${SITE}/robots.txt`]: failed(why) };
     const careers = northwind({ board: 'careers', name: 'careers.northwind.example' });
-    expect(await looked(web)).toMatchObject({ isCutShort: true, unanswered: false });
+    for (const cut of [web, { [BOARD]: failed(why) }]) {
+      expect(await looked(cut)).toMatchObject({ isCutShort: true, unanswered: false });
+    }
     expect((await looked(web, careers)).addresses).toEqual([`${SITE}/robots.txt`]);
     expect((await looked(web, undefined, { site: SITE })).addresses).toHaveLength(1);
     const image = { ...web, [`${SITE}/robots.txt`]: answered(''), [`${SITE}/`]: front('/a.png') };
