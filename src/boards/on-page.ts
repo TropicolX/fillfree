@@ -100,7 +100,8 @@ export function jobsPagesOn(
     if (!URL.canParse(href, at)) continue;
     const page = new URL(href, at);
     page.hash = '';
-    // An email address or a phone number has no host.
+    // Not an email address or a phone number, nor the site's app, whose links can have its host.
+    if (!/^https?:$/.test(page.protocol)) continue;
     if (!isOnSite(page.hostname) || page.href === here.href) continue;
     const words = said.replace(/(?:<[^<>]*>|&(?:nbsp|#160|#xa0);|\s)+/giu, ' ');
     // Every page is on a host such as "careers.", once the one they're linked from is.

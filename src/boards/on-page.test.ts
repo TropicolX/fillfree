@@ -213,6 +213,7 @@ describe('the pages of a site a page links to for its jobs', () => {
     const links = [
       'https://tidewater.example/careers',
       'mailto:jobs@kelpline.example',
+      'intent://www.kelpline.example/jobs',
       'https://www.kelpline.example/jobs#open',
       'https://[/careers',
     ];
