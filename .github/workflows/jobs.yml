@@ -39,6 +39,9 @@ env:
     [.artifacts[] | select((.expired | not) and (.workflow_run
     | .head_branch == "main" and .head_repository_id == .repository_id))]
     | max_by(.created_at)
+  # More than a million jobs, as they were and as they are now, are several gigabytes: more than Node
+  # takes by itself. It lets what it's done with pile up until near this, on a machine with 16.
+  NODE_OPTIONS: --max-old-space-size=10240
 
 jobs:
   # A run by hand always goes on. A scheduled one does where the last on main left its files over
@@ -58,26 +61,16 @@ jobs:
             | "now=" + if . == null or (.created_at | fromdateiso8601) < now - 3 * 3600
               then "yes" else "no" end' >> "$GITHUB_OUTPUT"
 
-  collect:
+  start:
+    name: Find the employers
     needs: due
     if: needs.due.outputs.now == 'yes'
     runs-on: ubuntu-latest
-    timeout-minutes: 350
-    outputs:
-      has-token: ${{ steps.token.outputs.there }}
-    env:
-      # More than a million jobs, as they were and as they are now, are several gigabytes: more than
-      # Node takes by itself, and less than the 16 this machine has.
-      NODE_OPTIONS: --max-old-space-size=12288
-      # Node looks up where a site is on at most half of its thread pool, which has four threads. With
-      # a hundred sites asked for at once, some wait there for longer than a connection may take, and
-      # fail.
-      UV_THREADPOOL_SIZE: 256
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - uses: ./.github/actions/setup
       - name: Take up what the last run left
-        id: last
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -98,29 +91,92 @@ jobs:
       - run: pnpm jobs:sites jobs
         continue-on-error: true
         timeout-minutes: 30
-      # Employers' own sites, and those on job systems, are asked for two hours each, beside the
-      # boards, as they're other hosts. Where either fails, the jobs they had are still in the files
-      # for a few days. Node lets what it's done with pile up until near its limit, so the three have
-      # one each that the machine has room for together. Past it one ends, and the others go on.
-      - name: Read the boards, and employers' own sites
-        run: |
-          within() { NODE_OPTIONS="--max-old-space-size=$1" pnpm "$2" jobs; }
-          within 4096 jobs:careers & careers=$!
-          within 2048 jobs:systems & systems=$!
-          boards=0
-          within 6144 jobs:collect || boards=$?
-          wait $careers || echo "::warning::The careers sites weren't all read."
-          wait $systems || echo "::warning::The sites on job systems weren't all read."
-          exit $boards
-        # Short of the job's own limit, which would leave no time to keep what was found.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: start
+          path: jobs
+          if-no-files-found: error
+          retention-days: 1
+
+  # Employers' boards, their own careers sites, and those on job systems, beside each other as they're
+  # other hosts. Each has a machine to itself, as the three are more than one has memory for, and a
+  # machine that's lost takes all that was read on it. Where one fails, the others go on, and the jobs
+  # it had are still in the files for a few days.
+  read:
+    name: Read ${{ matrix.what }}
+    needs: start
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - script: collect
+            what: the boards
+            writes: employers.json held himalayas.json himalayas-jobs leads.json new-grad.json
+          - script: careers
+            what: employers’ own sites
+            writes: careers
+          - script: systems
+            what: the sites on job systems
+            writes: systems
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    env:
+      # Node looks up where a site is on at most half of its thread pool, which has four threads. With
+      # a hundred sites asked for at once, some wait there for longer than a connection may take, and
+      # fail.
+      UV_THREADPOOL_SIZE: 256
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: start
+          path: jobs
+      - run: pnpm jobs:${{ matrix.script }} jobs
+        # Short of the job's own limit, which would leave no time to keep what was read.
         timeout-minutes: 300
+      # What it had read by then, where it failed: each file is written whole or not at all.
+      - name: Set apart what it writes
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir read
+          for each in ${{ matrix.writes }}; do
+            if [ -e "jobs/$each" ]; then mv "jobs/$each" read/; fi
+          done
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: read-${{ matrix.script }}
+          path: read
+          retention-days: 1
+
+  files:
+    name: Write the files
+    needs: [start, read]
+    if: ${{ !cancelled() && needs.start.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      has-token: ${{ steps.token.outputs.there }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: start
+          path: jobs
+      # Over what it started from. A reader whose machine was lost has left nothing to take up.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: read-*
+          merge-multiple: true
+          path: jobs
       # Not where too many of the jobs are gone, unless whoever runs this says that's right.
       - run: pnpm jobs:files jobs ${{ inputs.fewer && '--fewer' || '' }}
       # Before anything's put up: read as the extension will.
       - run: pnpm jobs:check jobs
-      # Where one of these fails too: each writes its files whole or not at all, and the crawls are read
-      # by then. Never where the last run's couldn't be fetched, as this folder would replace it.
-      - if: ${{ !cancelled() && steps.last.outcome == 'success' }}
+      # Where one of these fails too: what was read is good, and the next run starts from it.
+      - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: jobs
@@ -137,9 +193,11 @@ jobs:
 
   put-up:
     name: Put the files up
-    needs: collect
-    # Main's alone: a run on another branch is for looking at.
-    if: github.ref == 'refs/heads/main' && needs.collect.outputs.has-token == 'yes'
+    needs: files
+    # Where a reader has failed too, and on main alone: a run on another branch is for looking at.
+    if: >-
+      ${{ !cancelled() && needs.files.result == 'success' && github.ref == 'refs/heads/main'
+      && needs.files.outputs.has-token == 'yes' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
