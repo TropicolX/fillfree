@@ -5,16 +5,18 @@
 // Run: pnpm jobs:find <folder>
 // What's read is kept in `crawls.json` beside it, crawls (`crawl.ts`) and web graphs (`web-graph.ts`),
 // each with the boards' hosts it was read for: the next time only newer ones are, and the others only
-// for a board that's new here. An employer isn't asked for here: `pnpm jobs:collect` does that, and
-// takes out the ones that are gone.
+// for a board that's new here. So are the links that `pnpm jobs:crawl-careers` found in a crawl's pages
+// (`page-links.ts`), in the folder's `crawled/`, each with the employers taken up from it. An employer
+// isn't asked for here: `pnpm jobs:collect` does that, and takes out the ones that are gone.
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { keyOf } from './collect';
-import { crawls, employersIn, HOSTS } from './crawl';
+import { crawls, employersIn, HOSTS, type Seen } from './crawl';
 import { writeWhole } from './kept-files';
 import { readOnSystems, readKnown, writeOnSystems, writeKnown } from './known';
+import { linksIn } from './page-links';
 import { employersLinked, graphs } from './web-graph';
 
 /**
@@ -36,7 +38,7 @@ const FIRST = [
   'io,greenhouse,eu,job-boards)/',
   'io,greenhouse,job-boards)/',
 ];
-/** The hosts each crawl and graph has been read for. */
+/** The hosts each crawl and graph has been read for, or the employers it's been read for by its links. */
 const Read = z.union([
   z.record(z.string(), z.array(z.string())),
   z.array(z.string()).transform((all) => Object.fromEntries(all.map((crawl) => [crawl, FIRST]))),
@@ -58,11 +60,15 @@ export async function find(
   const known = readKnown(folder) ?? [];
   const keys = new Set(known.map(keyOf));
   const sites = new Set(readOnSystems(folder));
-  const add = async (name: string, from: typeof employersLinked, of: readonly string[]) => {
-    const before = read[name] ?? [];
-    const unread = of.filter((host) => !before.includes(host));
+  const add = async (
+    name: string,
+    from: (unread: readonly string[]) => Promise<Seen> | Seen,
+    of: readonly string[],
+  ) => {
+    const before = new Set(read[name]);
+    const unread = of.filter((one) => !before.has(one));
     if (unread.length === 0) return;
-    const seen = await from(name, send, unread);
+    const seen = await from(unread);
     const fresh = seen.employers.filter((one) => !keys.has(keyOf(one)));
     known.push(...fresh);
     fresh.forEach((one) => keys.add(keyOf(one)));
@@ -78,11 +84,21 @@ export async function find(
         `${String(sites.size - had)} and ${String(sites.size)}`,
     );
   };
-  for (const crawl of (await crawls(send)).slice(0, NEWEST)) await add(crawl, employersIn, hosts);
+  // They're here already, so they're there on a day the crawls can't be read too.
+  for (const [crawl, links] of linksIn(join(folder, 'crawled'))) {
+    const those = (unread: readonly string[]): Seen => {
+      const isNew = new Set(unread);
+      return { ...links, employers: links.employers.filter((one) => isNew.has(keyOf(one))) };
+    };
+    await add(`links in ${crawl}`, those, [...links.employers.map(keyOf), ...links.sites]);
+  }
+  for (const crawl of (await crawls(send)).slice(0, NEWEST)) {
+    await add(crawl, (unread) => employersIn(crawl, send, unread), hosts);
+  }
   // A graph has no pages, only hosts, which say who's there where each employer has its own.
   const own = hosts.filter((host) => host.endsWith(','));
   for (const graph of (await graphs(send)).slice(0, NEWEST_GRAPHS)) {
-    await add(graph, employersLinked, own);
+    await add(graph, (unread) => employersLinked(graph, send, unread), own);
   }
 }
 

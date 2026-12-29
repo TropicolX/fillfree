@@ -78,17 +78,8 @@ jobs:
           last=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=jobs&per_page=100" \
             --jq "$LEFT"' | .workflow_run.id // empty')
           if [ -n "$last" ]; then gh run download "$last" --name jobs --dir jobs; fi
-      # The employers already known can still be read on a day the crawls can't.
-      - run: pnpm jobs:find jobs
-        continue-on-error: true
-      # Who can sponsor a visa, by each government's own register. Nothing else waits on it.
-      - run: pnpm jobs:registers jobs
-        continue-on-error: true
-      # Which country a town is in. Nothing else waits on it either.
-      - run: pnpm jobs:towns jobs
-        continue-on-error: true
       # What `crawled.yml` has found so far in the newest crawls.
-      - name: Take up the careers sites in newer crawls
+      - name: Take up what was found in newer crawls
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -101,6 +92,15 @@ jobs:
               --jq "$LEFT"' | .workflow_run.id // empty')
             if [ -n "$run" ]; then gh run download "$run" --name "crawled-$crawl" --dir jobs/crawled; fi
           done
+        continue-on-error: true
+      # The employers already known can still be read on a day the crawls can't.
+      - run: pnpm jobs:find jobs
+        continue-on-error: true
+      # Who can sponsor a visa, by each government's own register. Nothing else waits on it.
+      - run: pnpm jobs:registers jobs
+        continue-on-error: true
+      # Which country a town is in. Nothing else waits on it either.
+      - run: pnpm jobs:towns jobs
         continue-on-error: true
       # The sites already known can still be read on a day that a yearly list of them can't.
       - run: pnpm jobs:sites jobs

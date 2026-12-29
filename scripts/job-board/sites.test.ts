@@ -160,7 +160,8 @@ describe('finding them', () => {
   it('adds what’s been found so far in newer crawls to what there is', async () => {
     const sites = { 'www.northwind.example': ['crew/*'], 'kelpline.example': ['jobs/*'] };
     writeFileSync(join(folder, 'sites.json'), JSON.stringify({ read: PARTS, sites }));
-    mkdirSync(join(folder, 'crawled'));
+    // Beside them are the links in their pages, which aren't sites.
+    mkdirSync(join(folder, 'crawled', 'links'), { recursive: true });
     const found = (name: string, some: object) => {
       writeFileSync(join(folder, 'crawled', `${name}.json`), JSON.stringify(some));
     };
