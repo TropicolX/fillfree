@@ -26,8 +26,13 @@ export type Part = z.infer<typeof Part>;
 const Shelf = z.object({
   /** How many jobs there are on it. */
   jobs: z.number(),
-  /** The biggest first, then one for each day since. */
+  /** The one or two it was last written whole in, the biggest first, then one for each day since. */
   parts: z.array(Part),
+  /**
+   * How many it was written whole in, where that's more than one: the second then has the newest of
+   * those, so someone new has some jobs to look at before the big one has come.
+   */
+  whole: z.number().optional(),
   /** The file that says which of each part's jobs are gone since (`GoneFile`), where any are. */
   gone: z.string().optional(),
 });

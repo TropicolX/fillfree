@@ -276,6 +276,77 @@ describe('the shelves’ files', () => {
     expect(whole).toBeLessThan(40);
   });
 
+  it('have the newest of many jobs in a table of their own, after the one with the others', () => {
+    const writeSome = (now: number, held: BoardJob[]) => {
+      writeShelves(folder, [{ employer: NORTHWIND, jobs: held }], now, { newest: 5 });
+    };
+    // Posted in no order, and one with no day said.
+    const posted = jobs(0, 21).map((one, each) =>
+      each === 3 ? one : { ...one, postedAt: NOW - ((each * 8) % 21) * DAY },
+    );
+    writeSome(NOW, posted.slice(0, 19));
+    expect(partsOf()).toEqual([['2027-03-01', 19, 0]]);
+    expect(shelf().whole).toBeUndefined();
+
+    // At four times as many as are told apart it's written whole, that way.
+    writeSome(NOW + 2 * DAY, posted.slice(0, 20));
+    writeSome(NOW + 2 * DAY, posted);
+    expect(partsOf()).toEqual([
+      ['2027-03-01', 19, 0],
+      ['2027-03-03', 2, 0],
+    ]);
+    writeSome(NOW + 3 * DAY, [...posted, ...jobs(21, 33)]);
+    expect(partsOf()).toEqual([
+      ['2027-03-04', 28, 0],
+      ['2027-03-04', 5, 0],
+    ]);
+    expect(shelf().whole).toBe(2);
+    const newest = read('SE')
+      .slice(-5)
+      .map(({ job: one }) => one?.postedAt);
+    const latest = posted.map(({ postedAt = 0 }) => postedAt).sort((one, other) => other - one);
+    expect(newest.toSorted((one = 0, other = 0) => other - one)).toEqual(latest.slice(0, 5));
+    expect(read('SE')).toHaveLength(33);
+
+    // What comes after goes beside both, on the same day too, and counts only that as turned over.
+    const more = [...posted, ...jobs(21, 37)];
+    writeSome(NOW + 3 * DAY, more);
+    writeSome(NOW + 3 * DAY, [...more, job('37')]);
+    expect(partsOf()).toEqual([
+      ['2027-03-04', 28, 0],
+      ['2027-03-04', 5, 0],
+      ['2027-03-04', 5, 0],
+    ]);
+    writeSome(NOW + 4 * DAY, [...more.toSpliced(3, 1), ...jobs(37, 41)]);
+    expect(partsOf()).toEqual([
+      ['2027-03-04', 28, 1],
+      ['2027-03-04', 5, 0],
+      ['2027-03-04', 5, 0],
+      ['2027-03-05', 3, 0],
+    ]);
+    expect(shelf().whole).toBe(2);
+    expect(read('SE')).toHaveLength(40);
+
+    // With fewer it's in one again, once it's written whole.
+    writeShelves(folder, [{ employer: NORTHWIND, jobs: jobs(40, 58) }], NOW + 5 * DAY, {
+      ...{ newest: 5, fewer: true },
+    });
+    expect(partsOf()).toEqual([['2027-03-06', 18, 0]]);
+    expect(shelf().whole).toBeUndefined();
+  });
+
+  it('are written whole again where there are many in one table, as all were before', () => {
+    write(NOW, ...jobs(0, 40));
+    writeShelves(folder, [{ employer: NORTHWIND, jobs: jobs(0, 40) }], NOW + 1, { newest: 10 });
+    expect(partsOf()).toEqual([
+      ['2027-03-01', 30, 0],
+      ['2027-03-01', 10, 0],
+    ]);
+    const before = index();
+    writeShelves(folder, [{ employer: NORTHWIND, jobs: jobs(0, 40) }], NOW + 2, { newest: 10 });
+    expect(index()).toEqual({ ...before, at: NOW + 2 });
+  });
+
   it('are no more than the last two indexes name', () => {
     for (let day = 0; day < 6; day += 1) write(NOW + day * DAY, ...jobs(day * 9, 60 + day * 9));
     const before = index();
