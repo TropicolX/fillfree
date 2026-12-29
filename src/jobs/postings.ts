@@ -5,6 +5,7 @@ import {
   type Markup,
   type PostingPart,
 } from '../boards/description';
+import { sha256 } from '../lib/sha256';
 import type { AppDb } from '../storage/db';
 import { listedKey } from './job';
 
@@ -41,13 +42,6 @@ export const KeptPosting = z
     error: 'This posting is longer than fillfree keeps.',
   });
 export type KeptPosting = z.infer<typeof KeptPosting>;
-
-/** The markup's SHA-256, in hex. */
-async function stampOf(pieces: readonly Markup[]): Promise<string> {
-  const bytes = new TextEncoder().encode(JSON.stringify(pieces));
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
-}
 
 /**
  * A posting its source gives only when asked, a job at a time, as Greenhouse's does: when the
@@ -106,7 +100,7 @@ export function postingKeeper(
     } else {
       pieces = posting;
     }
-    const stamp = await stampOf(pieces);
+    const stamp = await sha256(JSON.stringify(pieces));
     if (same?.stamp === stamp && same.revision === revision) {
       if (readAt !== undefined) await db.postings.update(job.id, { readAt });
       return;

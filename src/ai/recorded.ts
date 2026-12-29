@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { sha256 } from '../lib/sha256';
 import { ProviderError } from './errors';
 import type {
   Capabilities,
@@ -57,15 +58,9 @@ export interface Replay extends Provider {
   remaining(): number;
 }
 
-/** A SHA-256 of some text, as a hex string. */
-async function hashOf(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
-}
-
 /** A hash of what a request sends, as a hex string: its kind, its messages and its cap. */
 const sentOf = (name: string, { messages, maxOutputTokens }: Request): Promise<string> =>
-  hashOf(
+  sha256(
     JSON.stringify([
       name,
       messages.map(({ role, content }) => [role, content]),
@@ -75,7 +70,7 @@ const sentOf = (name: string, { messages, maxOutputTokens }: Request): Promise<s
 
 /** A hash of the JSON schema a structured request asks for, as the model is sent it. */
 const shapeOf = (schema: z.ZodType): Promise<string> =>
-  hashOf(JSON.stringify(z.toJSONSchema(schema)));
+  sha256(JSON.stringify(z.toJSONSchema(schema)));
 
 /** A stream, which a recording doesn't keep: it fails when it's read. */
 const none = (): AsyncIterable<StreamEvent> => ({

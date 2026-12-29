@@ -1,6 +1,7 @@
 import { listedKey, LONGEST_WORDS, SAVED_FROM_PAGE, type Listing } from '../jobs/job';
 import { JobsRepository } from '../jobs/jobs-repository';
 import { KeptPosting } from '../jobs/postings';
+import { sha256 } from '../lib/sha256';
 import type { JobOnPage } from '../page/posting/job';
 import { linkedInJobAddress } from '../page/posting/linkedin-job';
 import type { AppDb } from '../storage/db';
@@ -24,12 +25,6 @@ function cut(words: string): string {
   const room = words.slice(0, LONGEST_WORDS - 1);
   const space = room.lastIndexOf(' ');
   return `${space > LONGEST_WORDS / 2 ? room.slice(0, space) : room}…`;
-}
-
-/** SHA-256, in hex. */
-async function sha256(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 /** What a save made, for "Undo" to take off: its application, always, and maybe its job. */
