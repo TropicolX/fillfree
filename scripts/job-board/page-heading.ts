@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { plainWords as wordsOf } from '../../src/engine/fit';
 import { plainWords } from '../../src/feed/plain-words';
+import { saysNoJob } from './crawl-pages';
 import { writeWhole } from './kept-files';
 import { readable } from './site-pages';
 
@@ -21,14 +22,28 @@ const LONGEST = 200;
 /** How many of the address's words a heading has to have. */
 const MOST = 0.6;
 
-/** The words an address ends in, without numbers and codes: "night pilot" of "/night-pilot_R2/12". */
+/**
+ * The words an address ends in, without numbers and codes: "night pilot" of "/night-pilot_R2/12".
+ * None where that's only the part of the site it's in: "/careers/12".
+ */
 function saidIn(address: string): string[] {
-  const parts = new URL(address).pathname
-    .split('/')
-    .map((part) =>
-      wordsOf(readable(part).replace(/\.\w{2,5}$/, '')).filter((word) => !/\d/.test(word)),
-    );
-  return parts.findLast(({ length }) => length > 0) ?? [];
+  const parts = new URL(address).pathname.split('/').map((part) => {
+    const name = readable(part).replace(/\.\w{2,5}$/, '');
+    return { name, words: wordsOf(name).filter((word) => !/\d/.test(word)) };
+  });
+  const last = parts.findLast(({ words }) => words.length > 0);
+  return last === undefined || saysNoJob(last.name) ? [] : last.words;
+}
+
+/** The letters an address has two for, where it doesn't leave their marks out. */
+const AS_TWO: Readonly<Record<string, string>> = { ä: 'ae', ö: 'oe', ø: 'oe', ü: 'ue', å: 'aa' };
+/** A heading's words, each also as an address may spell it: "kuechenhilfe" beside "kuchenhilfe". */
+function spelledIn(heading: string): Set<string> {
+  const other = heading
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/[äöøüå]/g, (letter) => AS_TWO[letter] ?? letter);
+  return new Set([...wordsOf(heading), ...wordsOf(other)]);
 }
 
 /** The first heading of a page that says what its address says, where it has one. */
@@ -39,7 +54,7 @@ export function headingAt(address: string, page: string): string | undefined {
     .map(([, held = '']) => plainWords(held.slice(0, READ)))
     .filter(({ length }) => length <= LONGEST)
     .find((heading) => {
-      const words = new Set(wordsOf(heading));
+      const words = spelledIn(heading);
       return said.filter((word) => words.has(word)).length >= MOST * said.length;
     });
 }

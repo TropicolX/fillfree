@@ -13,6 +13,11 @@ describe('the heading that says what a page’s address says', () => {
     ['jobs/night-pilot/104233', '<h1>Night Pilot</h1>', 'Night Pilot'],
     ['stellen/k%C3%B6chin', '<h1>Köchin</h1>', 'Köchin'],
     ['stellen/koechin-100%', '<h1>Koechin</h1>', 'Koechin'],
+    ['stellen/kuechenhilfe', '<h1>Küchenhilfe (m/w/d)</h1>', 'Küchenhilfe (m/w/d)'],
+    ['stellen/uebersetzer', '<h1>Übersetzer</h1>', 'Übersetzer'],
+    ['stellen/kuchenhilfe', '<h1>Ku\u0308chenhilfe</h1>', 'Ku\u0308chenhilfe'],
+    ['stellen/kuechenhilfe', '<h1>Ku\u0308chenhilfe</h1>', 'Ku\u0308chenhilfe'],
+    ['jobb/baatfoerer', '<h1>Båtfører</h1>', 'Båtfører'],
   ])('is found at %s', (path, page, heading) => {
     expect(on(path, page)).toBe(heading);
   });
@@ -30,6 +35,8 @@ describe('the heading that says what a page’s address says', () => {
   it('isn’t one that says less, nor one that nobody sees', () => {
     expect(on('jobs/night-pilot', '<h1>Pilot</h1>')).toBeUndefined();
     expect(on('jobs/104233', '<h1>Night Pilot</h1>')).toBeUndefined();
+    expect(on('jobs/104233', '<h1>Night Pilot</h1><h2>Other jobs</h2>')).toBeUndefined();
+    expect(on('open-positions/en/104233', '<h1>Open positions</h1>')).toBeUndefined();
     expect(on('', '<h1>Night Pilot</h1>')).toBeUndefined();
     expect(on('104233', '<h1>Night Pilot 104233</h1>')).toBeUndefined();
     for (const [before, after] of [
