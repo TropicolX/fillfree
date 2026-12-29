@@ -253,9 +253,18 @@ export async function readAhead(jobs: readonly ListedJob[], signal?: AbortSignal
   }
 }
 
-/** Whether a place has a word asked for, or that word as it's shortened or written out. */
-const isSaid = (place: readonly string[], word: string) =>
-  place.some((one) => one.startsWith(word)) || sameWords(word).some((one) => place.includes(one));
+/**
+ * Whether a place has a word asked for, or that word as it's shortened or written out before the
+ * next one: "MT" alone is Montana, and "Mt Laurel" is Mount Laurel.
+ */
+const isSaid = (place: readonly string[], word: string, next: string | undefined) =>
+  place.some(
+    (one, at) =>
+      one.startsWith(word) ||
+      (next !== undefined &&
+        sameWords(word).includes(one) &&
+        place[at + 1]?.startsWith(next) === true),
+  );
 
 /** Whether a job is in one of the places "Where" names. */
 function isThere(
@@ -264,7 +273,7 @@ function isThere(
   { countries, parts, towns = [], words, remote }: PlaceAsked,
 ) {
   if (remote && !known.remote) return false;
-  if (!words.every((word) => isSaid(known.place, word))) return false;
+  if (!words.every((word, at) => isSaid(known.place, word, words[at + 1]))) return false;
   if (!towns.every((names) => names.some((name) => hasName(known.place, name)))) return false;
   return (
     countries.length + parts.length === 0 ||

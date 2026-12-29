@@ -259,18 +259,25 @@ describe('what the Jobs page’s search finds', () => {
     expect(found(jobs, { where: 'Kelpwick, LA' })).toEqual(['In Louisiana']);
   });
 
-  it('finds “St”, “Ft” and “Mt” written out, and the other way about', () => {
+  it('finds “St”, “Ft” and “Mt” before a name written out, and the other way about', () => {
     const jobs = [
       job({ title: 'Short', place: 'St. Kelp, MN' }),
       job({ title: 'Written out', place: 'Saint Kelp, Minnesota' }),
       job({ title: 'A fort', place: 'Ft Kelp, TX' }),
-      job({ title: 'Another town', place: 'Kelp, Stirling' }),
+      job({ title: 'A mount', place: 'Mount Kelp, NJ' }),
+      job({ title: 'In Montana', place: 'Fjordvik, MT' }),
+      job({ title: 'In Montana’s Kelp', place: 'Kelp, MT' }),
     ];
-    const saint = (where: string) => found(jobs, { where });
-    expect(saint('Saint Kelp')).toEqual(['Short', 'Written out']);
-    expect(saint('St. Kelp, MN')).toEqual(['Short']);
-    expect(saint('Fort Kelp')).toEqual(['A fort']);
-    expect(saint('Mount Kelp')).toEqual([]);
+    const find = (where: string) => found(jobs, { where });
+    expect(find('Saint Kelp')).toEqual(['Short', 'Written out']);
+    expect(find('St. Kelp, MN')).toEqual(['Short']);
+    expect(find('Fort Kelp')).toEqual(['A fort']);
+    expect(find('Mt. Kelp')).toEqual(['A mount', 'In Montana’s Kelp']);
+    // Alone, or before another word, one is a state's or only being typed.
+    expect(find('MT')).toEqual(['In Montana', 'In Montana’s Kelp']);
+    expect(find('Mount')).toEqual(['A mount']);
+    expect(find('Mount Kelp')).toEqual(['A mount']);
+    expect(find('Kelp MT')).toEqual(['In Montana’s Kelp']);
   });
 
   it('finds a place with a country’s name that isn’t the country, by its own words', () => {

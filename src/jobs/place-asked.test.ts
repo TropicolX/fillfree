@@ -271,12 +271,17 @@ describe('what “Where” asks for', () => {
   it('takes a town’s name over a country’s inside it, and none after a “new” not its own', () => {
     expect(townsIn('Mexico City')).toEqual([['mexico city']]);
     expect(townsIn('Mexico City, Mexico')).toEqual([['mexico city', 'MX']]);
+    expect(townsIn('Panama City, FL')).toEqual([['panama city', '“fl”']]);
+    expect(townsIn('Panama')).toEqual([['PA']]);
+    expect(townsIn('Ho Chi Minh City, Vietnam')).toEqual([['ho chi minh', 'VN']]);
+    expect(townsIn('N.Y.C.')).toEqual([['new york']]);
     expect(townsIn('New Delhi')).toEqual([['delhi']]);
     expect(townsIn('New Bern')).toEqual([['“new”', '“bern”']]);
   });
 
   it('takes a short name as a town only where no other place is said', () => {
     expect(townsIn('LA')).toEqual([['los angeles']]);
+    expect(townsIn('L.A. or D.C.')).toEqual([['los angeles'], ['dc']]);
     expect(townsIn('LA, USA')).toEqual([['los angeles', 'US']]);
     expect(townsIn('remote LA')).toEqual([['los angeles', 'remote']]);
     expect(townsIn('KL or DC')).toEqual([['kuala lumpur'], ['dc']]);

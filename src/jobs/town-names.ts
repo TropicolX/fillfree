@@ -10,14 +10,16 @@ import { plain } from '../engine/fit';
 /** Each town's names, in plain letters. */
 export const TOWNS = [
   // North America.
-  'new york|new york city|nyc',
-  'san francisco|sf',
+  'new york|new york city|nyc|n y c',
+  'san francisco|sf|s f',
   'washington dc|washington d c|washington district of columbia',
   'philadelphia|philly',
   'oklahoma city|okc',
   'st louis|saint louis',
   'st paul|saint paul',
   'mexico city|ciudad de mexico|cdmx|mexico df|mexico d f',
+  'guatemala city|ciudad de guatemala',
+  'panama city|ciudad de panama',
   // Germany, Austria and Switzerland.
   'munich|munchen|muenchen',
   'cologne|koln|koeln',
@@ -87,7 +89,7 @@ export const TOWNS = [
   'puducherry|pondicherry',
   'visakhapatnam|vizag',
   'ahmedabad|ahmadabad',
-  'ho chi minh|saigon|sai gon|hcmc',
+  'ho chi minh|ho chi minh city|hcm city|hcmc|saigon|sai gon',
   'hanoi|ha noi',
   'haiphong|hai phong',
   'malacca|melaka',
@@ -100,7 +102,14 @@ export const TOWNS = [
   'cairo|al qahirah',
   'giza|al jizah',
   'gqeberha|port elizabeth',
+  // With "City" or without. Not every town: Iowa City isn't Iowa.
+  ...[
+    ...['bandung', 'cebu', 'davao', 'denpasar', 'hsinchu', 'kaohsiung', 'makati', 'mandaluyong'],
+    ...['pasig', 'taguig', 'taichung', 'tainan', 'taipei', 'taoyuan'],
+  ].map((town) => `${town}|${town} city`),
 ];
+
+const WASHINGTON = 'dc|washington dc|washington d c|washington district of columbia';
 
 /**
  * Short names that are the town's only where nothing else is typed, and that say another place in an
@@ -108,8 +117,11 @@ export const TOWNS = [
  */
 const ALONE: Readonly<Record<string, string>> = {
   la: 'los angeles',
+  'l a': 'los angeles',
   kl: 'kuala lumpur',
-  dc: 'dc|washington dc|washington d c|washington district of columbia',
+  'k l': 'kuala lumpur',
+  dc: WASHINGTON,
+  'd c': WASHINGTON,
 };
 
 /** A town's names, each as its words: a place with any one of them is there. */
@@ -133,7 +145,7 @@ export const townAlone = (words: string): TownNames | undefined => {
   return names === undefined ? undefined : namesOf(names);
 };
 
-/** A word of a name, and the ways it's shortened or written out: "Fort Collins", "Ft. Collins". */
+/** The first word of a name, and how it's shortened or written out: "Fort Collins", "Ft. Collins". */
 const SAME_WORD: Readonly<Record<string, readonly string[]>> = {
   saint: ['st'],
   st: ['saint', 'sankt'],

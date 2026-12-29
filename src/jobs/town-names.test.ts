@@ -28,6 +28,7 @@ describe('the towns’ names', () => {
 
   it('are found by the short ones that say other places too only where they’re asked for so', () => {
     expect(townAlone('la')).toEqual([['los', 'angeles']]);
+    expect(['l a', 'k l', 'd c'].map(townAlone)).toEqual(['la', 'kl', 'dc'].map(townAlone));
     expect(townAlone('dc')).toContainEqual(['washington', 'district', 'of', 'columbia']);
     expect(['la', 'kl', 'dc'].map(townNamed)).toEqual([undefined, undefined, undefined]);
     expect(townAlone('nyc')).toBeUndefined();
