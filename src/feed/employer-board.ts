@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import { greenhouseBoardMarkup, greenhouseMarkup, type Markup } from '../boards/description';
+import type { Listed } from '../boards/listed';
 import { listedOn } from '../boards/lookup';
 import type { PostingToFetch } from '../jobs/postings';
-import { EVERY_20_MINUTES, listingOf, type Source } from './source';
+import { EVERY_20_MINUTES, listingOf, type Source, type Sourced } from './source';
 
 /*
  * An employer's own job board as a source of the feed (SPEC 4.3): its public list of jobs on one of
@@ -27,10 +28,11 @@ const ONE_AT_A_TIME = 20;
 
 /**
  * How a refresh fetches a Greenhouse board's postings, a job at a time until it has asked for
- * more than `ONE_AT_A_TIME`, then from the whole list, asked once.
+ * more than `ONE_AT_A_TIME`, then from the whole list, asked once: at once where it's known to need
+ * that many.
  */
-function greenhouseFetcher(name: string, send: typeof fetch) {
-  let asked = 0;
+function greenhouseFetcher(name: string, send: typeof fetch, needs: number) {
+  let asked = needs > ONE_AT_A_TIME ? ONE_AT_A_TIME : 0;
   let whole: Promise<ReadonlyMap<string, Markup[]> | undefined> | undefined;
   return (job: string) => async (): Promise<Markup[] | undefined> => {
     asked += 1;
@@ -97,12 +99,59 @@ export function pageOf({ board, name, eu }: Employer, job: string): string {
   }
 }
 
+/**
+ * The jobs an employer's board has listed, as the feed keeps them, each with its posting or, where
+ * its board gives one only when asked, how to fetch it. `isNew` is for an employer none of whose
+ * postings are kept, so all of them are needed.
+ */
+export function listingsOn(
+  employer: Employer,
+  listed: readonly Listed[],
+  send: typeof fetch = fetch,
+  isNew = false,
+): Sourced[] {
+  const { board, name, company } = employer;
+  const needs = isNew ? listed.length : 0;
+  const fetchOf = board === 'greenhouse' ? greenhouseFetcher(name, send, needs) : undefined;
+  return listed.flatMap(({ job, title, place, posting, revised, eu: _, ...facts }) => {
+    const listing = listingOf({
+      source: board,
+      sourceId: `${name}/${job}`,
+      title,
+      company,
+      place,
+      listing: pageOf(employer, job),
+      ...facts,
+    });
+    const toFetch: PostingToFetch | undefined = fetchOf && {
+      ...(revised !== undefined && { revision: revised }),
+      fetch: fetchOf(job),
+    };
+    const given = posting ?? toFetch;
+    return listing === undefined ? [] : [{ ...listing, ...(given && { posting: given }) }];
+  });
+}
+
+/** What an employer's board is told apart by, as a source of the feed. */
+export const sourceKeyOf = ({ board, name }: Employer): string => `${board}:${name}`;
+
+/** The boards that give the same employer whatever the capitals its name is asked for in. */
+const ANY_CASE: ReadonlySet<FeedBoard> = new Set(['ashby', 'greenhouse']);
+
+/** Whether two are one employer on one board, its name there typed with other capitals or not. */
+export function isSameEmployer(one: Employer, other: Employer): boolean {
+  if (one.board !== other.board) return false;
+  return ANY_CASE.has(one.board)
+    ? one.name.toLowerCase() === other.name.toLowerCase()
+    : one.name === other.name;
+}
+
 /** An employer's own board, as a source of the feed. */
 export function employerBoard(employer: Employer): Source {
-  const { board, name, company, eu } = employer;
+  const { board, name, eu } = employer;
   return {
     id: board,
-    key: `${board}:${name}`,
+    key: sourceKeyOf(employer),
     terms: {
       name: NAMES[board],
       linksBack: false,
@@ -112,24 +161,7 @@ export function employerBoard(employer: Employer): Source {
     },
     async jobs(send = fetch) {
       const listed = (await listedOn(board, name, send, eu === true, FEED_WAIT)) ?? [];
-      const fetchOf = board === 'greenhouse' ? greenhouseFetcher(name, send) : undefined;
-      return listed.flatMap(({ job, title, place, posting, revised, eu: _, ...facts }) => {
-        const listing = listingOf({
-          source: board,
-          sourceId: `${name}/${job}`,
-          title,
-          company,
-          place,
-          listing: pageOf(employer, job),
-          ...facts,
-        });
-        const toFetch: PostingToFetch | undefined = fetchOf && {
-          ...(revised !== undefined && { revision: revised }),
-          fetch: fetchOf(job),
-        };
-        const given = posting ?? toFetch;
-        return listing === undefined ? [] : [{ ...listing, ...(given && { posting: given }) }];
-      });
+      return listingsOn(employer, listed, send);
     },
   };
 }
