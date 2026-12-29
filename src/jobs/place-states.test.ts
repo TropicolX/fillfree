@@ -163,7 +163,9 @@ describe('a town asked for with its state', () => {
       'Ogden, UT · Kelpwick',
       'Ogden, UT\nKelpwick',
       'Kelpwick OR Ogden',
-      'Kelpwick CO-OP',
+      'Kelpwick Or Ogden',
+      'Kelpwick And Ogden',
+      'Kelpwick CO-OP, NV',
       'Kelpwick | Oslo, Norway',
     ]);
     all('Reno, NV', ['Barrie, Canada, ON, Reno'], ['CA', 'US']);
@@ -196,19 +198,91 @@ describe('a town asked for with its state', () => {
   it('isn’t another town with its name in it', () => {
     none('Bend, OR', ['South Bend', 'North Bend', 'South Bend Office', 'West Bend, United States']);
     none('York, PA', ['New York City', 'New York', 'East York', 'NYC, New York']);
+    none('York, PA', ['New York City Office', 'NYC Office and New York']);
     none('Orleans, MA', ['New Orleans']);
     none('Springs, NY', ['Colorado Springs']);
+    none('Salem, OR', ['Winston-Salem', 'Winston-Salem Office', 'Winston Salem Area']);
+    none('Lake City, FL', ['Salt Lake City', 'Salt Lake City Office']);
+    none('Cordova, TN', ['Rancho Cordova', 'Rancho Cordova HQ']);
     none('Mesa, AZ', ['Costa Mesa', 'La Mesa', 'Remote Costa Mesa']);
     none('Kelpwick, NV', [
       'Port Kelpwick',
       'New Kelpwick',
       'Fort Kelpwick',
       'Lake Kelpwick Campus',
+      'Kelpwick Harbour',
+      'Kelpwick Rd',
+      'North Kelpwick',
     ]);
     all('Mesa, AZ', ['Mesa', 'East Mesa', 'Costa Mesa, Mesa Office, AZ', 'Greater Mesa Area']);
-    all('Kelpwick, NV', ['Seaport Kelpwick', 'Kelpwick, New Harbour', 'Greater Kelpwick']);
+    all('San Francisco, California', ['San Francisco Bay Area', 'South San Francisco', 'SF Hub']);
     all('New York, NY', ['New York', 'New York City Office']);
     all('Reno, NV', ['Boise, Reno', 'Boise, Ogden and Reno', 'Reno, New Orleans']);
+  });
+
+  it('is the same town with an office’s words beside its name', () => {
+    all('Kelpwick, NV', [
+      'Kelpwick, New Harbour',
+      'Kelpwick: Harbour Rd',
+      'Kelpwick Offices',
+      'Kelpwick Head Office',
+      'Kelpwick Corporate HQ',
+      'Kelpwick Headquarters',
+      'Kelpwick Hub',
+      'Kelpwick Campus',
+      'Kelpwick Location',
+      'Kelpwick Hybrid',
+      'Kelpwick On-site',
+      'Kelpwick Onsite',
+      'Kelpwick-based',
+      'Kelpwick Preferred',
+      'Kelpwick only',
+      'In-person Kelpwick',
+      'Remote in Kelpwick',
+      'Downtown Kelpwick',
+      'Greater Kelpwick',
+      'Kelpwick Metro Area',
+      'Kelpwick Metropolitan Region',
+      'US Kelpwick',
+      'USA Kelpwick',
+      'United States Kelpwick',
+    ]);
+    all('Kelpwick, ON', ['Kelpwick Canada'], ['CA']);
+    all('Kelpwick, NSW', ['Kelpwick Australia'], ['AU']);
+    all('Reno, NV', ['North Reno', 'South Reno', 'East Reno Office', 'West Reno']);
+    all('St Kelp, NV', ['Saint Kelp Office', 'St. Kelp Hub']);
+    all('Reno Harbour, NV', ['Reno, Harbour', 'Harbour Reno']);
+    none('Reno Harbour, NV', ['Reno']);
+  });
+
+  it('is in the state that ends a list it’s in', () => {
+    const lists = [
+      'Kelpwick & Pellworth, OH',
+      'Kelpwick and Pellworth, OH',
+      'Kelpwick or Pellworth, Ohio',
+      'Kelpwick/Pellworth, OH',
+      'Kelpwick / Pellworth OH',
+      'Kelpwick / Saltwell / Pellworth, OH',
+      'Kelpwick / Remote / Pellworth, OH',
+      'Kelpwick / Reno / Pellworth, OH',
+    ];
+    none('Kelpwick, NV', lists);
+    all('Kelpwick, OH', lists);
+    // One that's known to be in another isn't in that.
+    all('Reno, NV', ['Reno & Pellworth, OH', 'Reno or Kelpwick, OH']);
+    all('Reno, NV', ['Kelpwick, Reno / Pellworth, OH']);
+    none('Reno, OH', ['Reno & Pellworth, OH']);
+    // A state by itself is one of the places, and a list ends with the line it's on.
+    all('Kelpwick, NV', [
+      'Kelpwick & OH',
+      'Kelpwick or Ohio',
+      'Kelpwick; Pellworth, OH',
+      'Kelpwick | Pellworth, OH',
+      'Kelpwick / Pellworth',
+      'Kelpwick / Saltwell, USA / Pellworth, OH',
+      'Ogden, UT / Kelpwick',
+    ]);
+    none('Kelpwick, NV', ['Kelpwick, Norway / Pellworth, NV'], ['NO', 'US']);
   });
 
   it('is read by the states of the job’s own country', () => {
@@ -326,6 +400,7 @@ describe('a state asked for alone', () => {
     none('Delaware', ['Kelpwick, DE; Reno, US', 'Kelpwick (DE); Ulm (DE)'], ['DE', 'US']);
     none('Delaware', ['Kelpwick DE; Reno', 'Kelpwick DE Office', 'DE - Kelpwick'], ['DE', 'US']);
     none('Delaware', ['Kelpwick, DE, Germany; Reno', 'Kelpwick DE, Germany'], ['DE', 'US']);
+    all('Delaware', ['Germany; Kelpwick, DE', 'Germany / Kelpwick, DE'], ['DE', 'US']);
     none('Colorado', ['Kelpwick, CO; Reno, US'], ['CO', 'US']);
     none('Illinois', ['Kelpwick, IL; Reno, NV'], ['IL', 'US']);
     const canadas = [

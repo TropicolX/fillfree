@@ -20,10 +20,14 @@ interface Written {
   states: readonly State[];
   /** The countries it says it's in, by code: "Vancouver, Canada". */
   countries: readonly string[];
+  /** Whether it's a state and no town. */
+  isState?: boolean;
 }
 
-/** What's between two places. An "OR" that ends one is a state, and one has an "and" in its name. */
-const BETWEEN = /[;|/•·\n]|\s(?:or|OR(?=\s+[A-Z][a-z])(?!\s+United)|and(?! Labrador))\s/;
+/** What's between two lists of places. */
+const BETWEEN_LISTS = /[;|•·\n]/;
+/** What's between two places in one. An "OR" that ends it is a state, and one has an "and" in its name. */
+const BETWEEN = /\/|\s(?:or|Or|OR(?=\s+[A-Z][a-z])(?!\s+United)|[Aa]nd(?! Labrador))\s/;
 /** What's between two parts of one. A dash is one by itself, and some others (`#pieces`). */
 const PARTS = /[,()[\]:>]|\s[-–—]+\s/;
 /** A ZIP code after a state, or Australia's. */
@@ -39,10 +43,16 @@ const LONGEST_NAME = 3;
 const TOWNS_AFTER =
   /^(?:city|beach|springs|heights|falls|park|township|county|valley|university|college)$/;
 const TOWNS_BEFORE = /^(?:port|fort|ft|mount|mt|lake|new)$/;
-/** What makes a town another by coming before its name: "Costa Mesa" is nowhere near Mesa. */
-const ANOTHER = 'port|fort|ft|mount|mt|lake|new|costa|la';
-/** What does before a small town's: "South Bend". Before a large one's it's a side of it. */
-const SIDES = 'north|south|east|west';
+/** What's beside a town's name and leaves it the same town: "Greater Reno Area", and not "Reno Rd". */
+const BESIDE: ReadonlySet<string> = new Set(
+  (
+    'office offices hq headquarters head corporate hub campus location greater downtown metro ' +
+    'metropolitan area region remote hybrid onsite on site in person based preferred only ' +
+    'us usa united states canada australia'
+  ).split(' '),
+);
+/** What's before a large town's for a side of it. Before a small one's it's another: "South Bend". */
+const SIDES: ReadonlySet<string> = new Set(['north', 'south', 'east', 'west']);
 /** Los Angeles, and not Louisiana, by itself or before its state. */
 const LA = 'LA';
 
@@ -71,7 +81,8 @@ class Reading {
   /** Whether the place says a country by its name, or by a state of its: "Toronto, ON". */
   #isSaid(country: string): boolean {
     return this.#place
-      .split(BETWEEN)
+      .split(BETWEEN_LISTS)
+      .flatMap((list) => list.split(BETWEEN))
       .flatMap((said) => said.split(PARTS))
       .some(
         (part) =>
@@ -180,12 +191,36 @@ class Reading {
       }
       // Whether nothing's been said of this one before but its country.
       const isBare = countries.length === now.length - 1;
-      places.push({ parts: now, states, countries });
+      places.push({ parts: now, states, countries, isState: own.length > 0 && now.length === 1 });
       ahead = isBare ? own : [];
       [now, countries] = [[], []];
     }
     if (now.length > 0) places.push({ parts: now, states: ahead, countries });
     return places;
+  }
+
+  /** Reads a list of places, where the last one's state is said for all: "Reno & Elko, NV". */
+  list(said: string): Written[] {
+    /** The state of the place after the one that's read. */
+    let next: readonly State[] = [];
+    const each = said.split(BETWEEN).map((one) => this.places(one));
+    return each
+      .toReversed()
+      .map((places) => {
+        const [first] = places;
+        if (first === undefined) return places;
+        if (first.states.length + first.countries.length > 0) {
+          next = first.isState === true ? [] : first.states;
+          return places;
+        }
+        // But for a town that's known to be in another.
+        const states = next.filter(({ country, code }) =>
+          first.parts.every((part) => (homeOf(country, part.join(' ')) ?? code) === code),
+        );
+        return [{ ...first, states }];
+      })
+      .toReversed()
+      .flat();
   }
 }
 
@@ -196,7 +231,7 @@ function placesOf(job: ListedJob): readonly Written[] {
   if (kept !== undefined) return kept;
   const place = ruledIn(job.place).replace(/\s&\s/g, ' and ');
   const reading = new Reading(place, job.said?.countries ?? []);
-  const places = place.split(BETWEEN).flatMap((said) => reading.places(said));
+  const places = place.split(BETWEEN_LISTS).flatMap((said) => reading.list(said));
   known.set(job, places);
   return places;
 }
@@ -231,21 +266,24 @@ export function inState({
   const hasTown = (said: readonly string[]) =>
     towns.every((names) => names.some((name) => hasName(said, name))) &&
     words.every((word, at) => hasWord(said, word, words[at + 1]));
-  const names = [
-    ...towns.flatMap((all) => all.map((name) => name.join(' '))),
-    ...(words.length > 0 ? [words.join(' ')] : []),
-  ];
+  const names = [...towns.flat(), words].map((name) => name.join(' '));
+  const theirWords = new Set(
+    [...names.flatMap((name) => name.split(' ')), ...words].flatMap((one) => [
+      one,
+      ...sameWords(one),
+    ]),
+  );
   const each = states.map((state) => {
     const homes = names.flatMap((name) => homeOf(state.country, name) ?? []);
-    const others = homes.length > 0 ? ANOTHER : `${ANOTHER}|${SIDES}`;
-    const another = new RegExp(`(?:^| )(?:${others}) (?:${names.join('|')})`);
-    /** Whether a part has the name of the town asked for in another town's: "New York City", for York. */
-    const isAnother = (part: readonly string[]) => {
-      if (!hasTown(part)) return false;
-      const town = part.join(' ');
-      return (homeOf(state.country, town) ?? state.code) !== state.code || another.test(town);
+    const isLarge = homes.length > 0;
+    /** Whether a part has nothing that makes it another town: "New York City" isn't York. */
+    const isPlain = (part: readonly string[]) => {
+      const others = part.filter((word) => !theirWords.has(word));
+      const home = homeOf(state.country, part.join(' '));
+      if (others.length > 0 && home !== undefined) return homes.includes(home);
+      return others.every((word) => BESIDE.has(word) || (isLarge && SIDES.has(word)));
     };
-    return { state, homes, isAnother, mayBe: mayBeIn(state) };
+    return { state, homes, isPlain, mayBe: mayBeIn(state) };
   });
 
   return (job, placeWords) => {
@@ -266,9 +304,9 @@ export function inState({
       if (said.length > 0)
         return said.some((one) => theirs.some(({ state }) => isSame(one, state)));
       if (countries.length === 0) return false;
-      return theirs.some(({ state, homes, isAnother }) => {
+      return theirs.some(({ state, homes, isPlain }) => {
         if (its.length > 0 && !its.includes(state.country)) return false;
-        if (isTownAsked && parts.some(isAnother)) return false;
+        if (isTownAsked && !hasTown(parts.filter(isPlain).flat())) return false;
         const isOne = countries.length === 1 || its.length > 0;
         if (isTownAsked && isOne) return homes.length === 0 || homes.includes(state.code);
         const alone = isTownAsked ? names : parts.map((part) => part.join(' '));
