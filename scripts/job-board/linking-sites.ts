@@ -24,18 +24,35 @@ const AT_ONCE = 128;
 /** How many links deep from its front page a site is read, and how many of its pages at each. */
 const DEEP = 2;
 const MOST = 3;
+/** How many times one address can lead to another before it's left. */
+const MOST_HOPS = 5;
 
-/** A page of a site, and where it was in the end: nothing where it can't be read, or mayn't be. */
-async function pageAt(address: string, rules: RulesOfWebsites, ask: Ask) {
-  const { origin } = new URL(address);
-  const its = await rules.of(origin);
-  if (its === undefined || its.gap > LONGEST_GAP) return undefined;
-  const at = address.replace(origin, its.there);
-  if (keepsOut(new URL(at).hostname) || !its.mayAsk(at)) return undefined;
-  if (its.gap > 0) await sleep(its.gap);
-  const page = await ask(at, 'page', ONCE);
-  if (page.kind !== 'answered') return undefined;
-  return { markup: String(page.data), from: page.from ?? at };
+/**
+ * A page of a site, and where it was in the end: nothing where it can't be read, or mayn't be. Each
+ * address it leads to is asked for by the rules of its own website, and one that's somebody's on a
+ * board (`isSomebodys`) says enough without its page.
+ */
+async function pageAt(
+  address: string,
+  rules: RulesOfWebsites,
+  ask: Ask,
+  isSomebodys: (address: string) => boolean,
+) {
+  let next = address;
+  for (let hops = 0; hops <= MOST_HOPS; hops += 1) {
+    const { origin } = new URL(next);
+    const its = await rules.of(origin);
+    if (its === undefined || its.gap > LONGEST_GAP) return undefined;
+    const at = next.replace(origin, its.there);
+    if (keepsOut(new URL(at).hostname) || !its.mayAsk(at)) return undefined;
+    if (its.gap > 0) await sleep(its.gap);
+    const page = await ask(at, 'lead', ONCE);
+    if (page.kind !== 'answered') return undefined;
+    if (page.from === undefined) return { markup: String(page.data), from: at };
+    if (isSomebodys(page.from)) return { markup: '', from: page.from };
+    next = page.from;
+  }
+  return undefined;
 }
 
 /**
@@ -51,7 +68,7 @@ async function readSite(host: string, ask: Ask, add: (address: string) => boolea
     const next: string[] = [];
     for (const address of turn) {
       been.add(address);
-      const page = await pageAt(address, rules, ask);
+      const page = await pageAt(address, rules, ask, add);
       if (page === undefined) continue;
       isRead = true;
       // One that leads straight to its board has the address of that.

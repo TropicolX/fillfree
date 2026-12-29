@@ -30,7 +30,7 @@ async function linking(hosts: string[], web: Web) {
   const asked: string[] = [];
   const ask: Ask = (address, what, within) => {
     expect(within).toEqual({ once: true });
-    expect(what).toBe(address.endsWith('/robots.txt') ? 'file' : 'page');
+    expect(what).toBe(address.endsWith('/robots.txt') ? 'file' : 'lead');
     asked.push(address.replace('https://', ''));
     const there = web[address] ?? { kind: 'gone' };
     return Promise.resolve(typeof there === 'string' ? { kind: 'answered', data: there } : there);
@@ -83,6 +83,31 @@ describe('the sites that link to a board', () => {
     expect(employers).toEqual(['klp', 'northwind']);
     expect(asked).toContain('careers.northwind.example/robots.txt');
     expect(asked.some((page) => page.startsWith('harbour'))).toBe(false);
+  });
+
+  it('are followed to where a page of theirs is now, by the rules of the website it’s on', async () => {
+    const shut = 'User-agent: *\nDisallow: /jobs';
+    const { said, asked, employers } = await linking(
+      ['kelpline.example', 'tidewater.example', 'klp.example', 'quiet.example'],
+      {
+        'https://kelpline.example/': leading('https://kelpline.example/en/'),
+        'https://kelpline.example/en/': leading('https://www.kelpline.example/en/'),
+        'https://www.kelpline.example/en/': link(PILOT),
+        'https://tidewater.example/': leading('https://www.indeed.com/tidewater'),
+        'https://www.indeed.com/tidewater': link(PILOT),
+        'https://klp.example/robots.txt': shut,
+        'https://klp.example/': leading('https://klp.example/jobs'),
+        'https://klp.example/jobs': link(PILOT),
+        'https://quiet.example/': leading('https://quiet.example/'),
+      },
+    );
+    expect(employers).toEqual(['kelpline']);
+    expect(said).toContain('1 of the 4 sites could be read, and 1 link to somebody');
+    expect(asked).toContain('www.kelpline.example/robots.txt');
+    expect(asked).not.toContain('www.indeed.com/tidewater');
+    expect(asked).not.toContain('klp.example/jobs');
+    // One that leads to itself is left in the end.
+    expect(asked.filter((page) => page === 'quiet.example/')).toHaveLength(6);
   });
 
   it('are asked for three pages of each depth at most, two links deep', async () => {
