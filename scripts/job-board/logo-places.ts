@@ -147,9 +147,14 @@ const onTeamtailor = (on: On) => (came: unknown) => {
 const Company = z.object({ result: z.object({ logoUrl: z.unknown() }) });
 const onBambooHR = (data: unknown) => ({ logo: Company.safeParse(data).data?.result.logoUrl });
 
-const onJazzHR = (page: unknown) => ({
-  site: givenBy(tagIn(String(page), /<a\s[^<>]*btn-icon-right[^<>]*>/), 'href'),
-});
+const onJazzHR = (came: unknown) => {
+  const page = String(came);
+  return {
+    site: givenBy(tagIn(page, /<a\s[^<>]*btn-icon-right[^<>]*>/), 'href'),
+    // JazzHR's own logo is there too, from its own host.
+    logo: givenBy(tagIn(page, /<img\s[^<>]*\/resumator\/[^<>]*>/), 'src'),
+  };
+};
 
 /** The page that has an employer's logo or its website, on the boards that have one. */
 export function pageOf(on: On): Page | undefined {
