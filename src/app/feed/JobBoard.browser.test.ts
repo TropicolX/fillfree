@@ -101,6 +101,9 @@ let root: Root | undefined;
 let postings: Map<string, unknown>;
 /** What the boards were asked for. */
 let asked: string[];
+/** The sites the browser was asked for, and what it says. */
+let allowed: string[];
+let browserSays: () => Promise<boolean>;
 /** The key each was asked with, where it takes one. */
 let keys: (string | null)[];
 /** Their key for Startup Jobs. */
@@ -123,6 +126,8 @@ beforeEach(() => {
   db = new AppDb(crypto.randomUUID());
   settings = new SettingsRepository(db);
   postings = new Map();
+  allowed = [];
+  browserSays = () => Promise.resolve(true);
   asked = [];
   keys = [];
   startupJobsKey = undefined;
@@ -299,6 +304,10 @@ function show({ read = beside(), ...over }: Partial<JobBoard & { read: ReadBoard
           },
           lookUp: (each) => Promise.resolve(each),
           lookFor: employerLookUp({ db, settings, send }),
+          allowSite: (domain) => {
+            allowed.push(domain);
+            return browserSays();
+          },
           queued: { ...nothing, value: () => NONE_QUEUED },
           queueing: {
             add: () => Promise.reject(new Error()),
@@ -2106,24 +2115,233 @@ describe('a company fillfree doesn’t know, on the Jobs page', () => {
     expect(await employers()).toEqual([]);
   });
 
-  it('is said not to be found, with where to add it by its page', async () => {
-    await showWith(job('1'));
-    await userEvent.fill(role(), 'purser at Kelpline');
+  /** Where its site is asked for, once its name alone hasn't found it. */
+  const where = () => page.getByRole('textbox', { name: 'Its website or careers page' });
+  async function notFound(typed = 'kelpline') {
+    await userEvent.fill(role(), typed);
     await press('Look for them').click();
+    await expect.element(where()).toBeVisible();
+    asked = [];
+  }
+  const SITE = 'https://klp.example/';
+
+  it('is said not to be found, with its site to paste in place of what was pressed', async () => {
+    await showWith(job('1'));
+    await notFound('purser at Kelpline');
     const none = 'fillfree couldn’t find Kelpline on the job boards it reads.';
     await expect.element(text(none)).toBeVisible();
-    await expect
-      .poll(said)
-      .toBe(`${none} If you know its page on one of them, you can add that in Settings.`);
+    const why =
+      'Its own site may lead to its jobs. Paste the address, and fillfree will look there.';
+    await expect.poll(said).toBe(`${none} ${why}`);
+    await expect.element(where()).toHaveFocus();
     expect(await employers()).toEqual([]);
     // Another's offered afresh.
     await userEvent.fill(role(), 'pellworm tides');
     await expect
       .element(text('If Pellworm Tides is a company, fillfree can look for its jobs.'))
       .toBeVisible();
+    expect(where().elements()).toEqual([]);
     await userEvent.fill(role(), 'purser at Kelpline');
-    await press('Add its page').click();
-    expect(location.hash).toBe('#/settings/jobs?focus=feed');
+    await press('Clear search').click();
+    await expect.poll(titles).toHaveLength(1);
+  });
+
+  it('is looked for on the site they paste, once the browser lets fillfree', async () => {
+    postings.set(SITE, '<a href="https://jobs.ashbyhq.com/klp">Careers</a>');
+    const answer = Promise.withResolvers<boolean>();
+    browserSays = () => answer.promise;
+    await showWith(job('1'));
+    await notFound();
+    const its = 'https://api.ashbyhq.com/posting-api/job-board/klp?includeCompensation=true';
+    postings.set(its, { jobs: [{ id: '1', title: 'Purser', location: 'Ystad', isListed: true }] });
+    await userEvent.type(where(), 'klp.example{Enter}');
+    await expect.element(text('Looking on klp.example…')).toBeVisible();
+    await expect.element(press('Look there')).toHaveAttribute('data-pending', 'true');
+    // Once, though “Enter” still works in the field.
+    await userEvent.type(where(), '{Enter}');
+    expect(allowed).toEqual(['klp.example']);
+    expect(asked).toEqual([]);
+    answer.resolve(true);
+    await expect.poll(titles).toEqual(['Purser']);
+    await expect.element(text('Kelpline added. Its one open job is in your list.')).toBeVisible();
+    expect(await employers()).toEqual(['Kelpline']);
+    await press('Undo').click();
+    await expect.element(text(OFFER)).toBeVisible();
+    expect(await employers()).toEqual([]);
+  });
+
+  it('takes them to its first job from the site they paste, unless they’ve gone on by then', async () => {
+    listed('Purser');
+    await showWith(job('1'));
+    postings.set(SITE, '<a href="https://jobs.ashbyhq.com/kelpline">Careers</a>');
+    for (const goOn of [undefined, () => userEvent.click(role())]) {
+      // Its board is there only on its own site.
+      postings.delete(ASHBY);
+      await notFound();
+      listed('Purser');
+      const answer = Promise.withResolvers<boolean>();
+      browserSays = () => answer.promise;
+      await userEvent.type(where(), 'klp.example{Enter}');
+      await expect.element(text('Looking on klp.example…')).toBeVisible();
+      await goOn?.();
+      answer.resolve(true);
+      await expect.element(text('Kelpline added. Its one open job is in your list.')).toBeVisible();
+      await settled();
+      expect(titles()).toEqual(['Purser']);
+      const { activeElement: on } = document;
+      const isOn = { first: on?.textContent === 'Purser', field: on === role().element() };
+      expect(isOn).toEqual({ first: goOn === undefined, field: goOn !== undefined });
+      await press('Undo').click();
+      await expect.poll(() => db.jobs.count()).toBe(0);
+      await settled();
+    }
+  });
+
+  it('takes the focus to where its site is pasted only from what they pressed', async () => {
+    await showWith(job('1'));
+    await notFound();
+    await expect.element(where()).toHaveFocus();
+    // The same search typed again has it there again, and they're still typing.
+    await userEvent.fill(role(), 'tidewater');
+    await expect.element(press('Look for them')).toBeVisible();
+    await userEvent.fill(role(), 'kelpline');
+    await expect.element(where()).toBeVisible();
+    await expect.element(role()).toHaveFocus();
+    // Gone on to something else while it's looked for.
+    const answer = Promise.withResolvers<undefined>();
+    await userEvent.fill(role(), 'tidewater');
+    held = answer.promise;
+    await press('Look for them').click();
+    await expect.element(text('Looking for Tidewater on the job boards…')).toBeVisible();
+    await userEvent.click(role());
+    answer.resolve(undefined);
+    await expect.element(where()).toBeVisible();
+    await expect.element(role()).toHaveFocus();
+  });
+
+  it.each([
+    ['KLP', 'kelpline', 'at KLP'],
+    ['KLP', 'purser at Kelpline', 'purser at KLP'],
+    // What they typed finds it.
+    ['Kelpline AB', 'kelpline', 'kelpline'],
+  ])('is shown by the name their feed has it by: %s for “%s”', async (company, typed, asks) => {
+    listed('Purser');
+    await showWith(job('1'));
+    await settings.set('feedEmployers', [{ board: 'ashby', name: 'kelpline', company }]);
+    await userEvent.fill(role(), typed);
+    await press('Look for them').click();
+    const added = `${company} added. Its one open job is in your list.`;
+    await expect.element(text(added)).toBeVisible();
+    await expect.element(role()).toHaveValue(asks);
+    await expect.poll(titles).toEqual(['Purser']);
+    await expect.poll(() => document.activeElement?.textContent).toBe('Purser');
+  });
+
+  it('isn’t asked for again once it’s found by another name on the site they pasted', async () => {
+    await showWith(job('1'));
+    await settings.set('feedEmployers', [{ board: 'ashby', name: 'klp', company: 'KLP' }]);
+    postings.set(SITE, '<a href="https://jobs.ashbyhq.com/klp">Careers</a>');
+    const its = 'https://api.ashbyhq.com/posting-api/job-board/klp?includeCompensation=true';
+    postings.set(its, { jobs: [{ id: '1', title: 'Purser', location: 'Ystad', isListed: true }] });
+    await notFound();
+    const answer = Promise.withResolvers<boolean>();
+    browserSays = () => answer.promise;
+    await userEvent.type(where(), 'klp.example{Enter}');
+    await expect.element(text('Looking on klp.example…')).toBeVisible();
+    await userEvent.click(role());
+    answer.resolve(true);
+    await expect.element(text('KLP added. Its one open job is in your list.')).toBeVisible();
+    // They've gone back to what they typed, which is theirs to change.
+    await expect.element(role()).toHaveValue('kelpline');
+    await expect.element(text(OFFER)).toBeVisible();
+    expect(where().elements()).toEqual([]);
+  });
+
+  it('is looked for by its page on a job board with nothing asked of the browser', async () => {
+    await showWith(job('1'));
+    await notFound();
+    await userEvent.fill(where(), 'https://jobs.lever.co/klp');
+    await press('Look there').click();
+    await expect.element(text('Lever has no employer at that address.')).toBeVisible();
+    expect(asked).toEqual(['https://api.lever.co/v0/postings/klp?mode=json']);
+    expect(allowed).toEqual([]);
+    expect(page.getByRole('link', { name: /^Open/ }).elements()).toEqual([]);
+  });
+
+  it('reads nothing where they say no to the browser, and says how to say yes', async () => {
+    browserSays = () => Promise.resolve(false);
+    await showWith(job('1'));
+    await notFound();
+    await userEvent.fill(where(), 'klp.example');
+    await press('Look there').click();
+    const no = 'You didn’t allow klp.example, so fillfree hasn’t looked there.';
+    await expect.element(text(no)).toBeVisible();
+    await expect
+      .poll(said)
+      .toBe(`${no} To look there, try again and say yes when your browser asks.`);
+    expect(asked).toEqual([]);
+    // What they pasted is there to try again with.
+    await expect.element(where()).toHaveValue('klp.example');
+    postings.set(SITE, 'We sail at dawn.');
+    browserSays = () => Promise.resolve(true);
+    await press('Look there').click();
+    await expect
+      .element(text('klp.example doesn’t lead to a job board fillfree reads.'))
+      .toBeVisible();
+    const open = page.getByRole('link', { name: 'Open klp.example' });
+    await expect.element(open).toHaveAttribute('href', SITE);
+    // Only once it’s been read and leads nowhere.
+    browserSays = () => Promise.resolve(false);
+    await press('Look there').click();
+    await expect.element(text(no)).toBeVisible();
+    expect(open.elements()).toEqual([]);
+  });
+
+  it('says so where what they paste is no site, and asks nothing', async () => {
+    await showWith(job('1'));
+    await notFound();
+    await press('Look there').click();
+    expect(page.getByRole('alert').elements()).toEqual([]);
+    await userEvent.fill(where(), 'Kelpline Ports');
+    await press('Look there').click();
+    const wrong = 'That isn’t a company’s website. Paste its address as your browser shows it.';
+    await expect.element(page.getByRole('alert')).toHaveTextContent(wrong);
+    await expect.element(where()).toHaveAccessibleDescription(wrong);
+    expect([allowed, asked]).toEqual([[], []]);
+    await userEvent.type(where(), '!');
+    expect(page.getByRole('alert').elements()).toEqual([]);
+  });
+
+  it.each([
+    ['its site can’t be read', () => Promise.resolve(true), /Code E319/],
+    ['the browser can’t ask', () => Promise.reject(new Error('No press.')), /Code E315/],
+  ])('says so where %s', async (_, says, code) => {
+    browserSays = says;
+    await showWith(job('1'));
+    await notFound();
+    const restore = setLogSink(() => undefined);
+    onTestFinished(() => {
+      restore();
+    });
+    await userEvent.fill(where(), 'klp.example');
+    await press('Look there').click();
+    await expect.element(page.getByText(code)).toBeVisible();
+    await expect.element(text('fillfree hasn’t found Kelpline yet.')).toBeVisible();
+    await expect.element(where()).toBeVisible();
+  });
+
+  it('has its site to paste after the last of a few jobs too', async () => {
+    await showWith(job('1', { title: 'Kelpline Fitter' }));
+    await notFound();
+    await expect.poll(titles).toEqual(['Kelpline Fitter']);
+    await expect
+      .element(page.getByText(/^Its own site may lead to its jobs\. Paste the address/))
+      .toBeVisible();
+    await userEvent.fill(where(), SITE);
+    postings.set(SITE, '<a href="https://jobs.ashbyhq.com/kelpline">Careers</a>');
+    listed('Purser');
+    await press('Look there').click();
+    await expect.poll(() => titles().toSorted()).toEqual(['Kelpline Fitter', 'Purser']);
   });
 
   it('is read out as it’s looked for, on a page that opened with the search, and not before', async () => {

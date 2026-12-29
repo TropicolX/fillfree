@@ -1,3 +1,5 @@
+import type { BrowserContext } from '@playwright/test';
+
 import { violations } from './accessibility';
 import { hostBoard, madeUp } from './board-files';
 import { expect, test } from './fixtures';
@@ -75,19 +77,15 @@ test('a company whose job board is empty is said to be, with nothing asked that 
   expect(asked).toEqual(['index.json', 'none-0123456789ab.json.gz']);
 });
 
-test('a company fillfree doesn’t know is looked for when asked, and its jobs are listed', async ({
-  context,
-  page,
-  extensionId,
-}) => {
-  await hostBoard(context, { SE: madeUp(30, 'Ystad, Sweden', { countries: ['SE'] }) });
+/** Hosts a made-up employer on one job board, by this name there, and gives what the boards are asked. */
+async function hostKelpline(context: BrowserContext, name: string): Promise<string[]> {
   const boards: string[] = [];
   const BOARDS =
     /^https:\/\/[^/]*(greenhouse|lever|ashbyhq|workable|recruitee|teamtailor|personio)\./;
   await context.route(BOARDS, async (route) => {
     const address = route.request().url();
     boards.push(address);
-    if (!address.includes('ashbyhq') || !address.includes('/kelpline?')) {
+    if (!address.includes('ashbyhq') || !address.includes(`/${name}?`)) {
       await route.fulfill({ status: 404 });
       return;
     }
@@ -97,6 +95,16 @@ test('a company fillfree doesn’t know is looked for when asked, and its jobs a
     }));
     await route.fulfill({ json: { jobs } });
   });
+  return boards;
+}
+
+test('a company fillfree doesn’t know is looked for when asked, and its jobs are listed', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  await hostBoard(context, { SE: madeUp(30, 'Ystad, Sweden', { countries: ['SE'] }) });
+  const boards = await hostKelpline(context, 'kelpline');
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
   await putSetting(page, 'boardPlaces', ['SE']);
   await putSetting(page, 'feedEmployers', []);
@@ -119,6 +127,47 @@ test('a company fillfree doesn’t know is looked for when asked, and its jobs a
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(rows).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Look for them' })).toBeVisible();
+});
+
+test.describe('a company its name alone doesn’t find', () => {
+  // The browser's own question can't be answered in a test: it's let look there beforehand.
+  test.use({ grantedSites: ['https://*.klp.example/*'] });
+
+  test('is found by the job board its own website leads to', async ({
+    context,
+    page,
+    extensionId,
+  }) => {
+    await hostBoard(context, { SE: madeUp(30, 'Ystad, Sweden', { countries: ['SE'] }) });
+    const boards = await hostKelpline(context, 'klp');
+    const read: string[] = [];
+    await context.route('https://*.klp.example/**', async (route) => {
+      const { hostname, pathname } = new URL(route.request().url());
+      read.push(hostname + pathname);
+      const to = pathname === '/' ? '/work-with-us' : 'https://jobs.ashbyhq.com/klp';
+      await route.fulfill({ contentType: 'text/html', body: `<a href="${to}">Open roles</a>` });
+    });
+    await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+    await putSetting(page, 'boardPlaces', ['SE']);
+    await putSetting(page, 'feedEmployers', []);
+    await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
+    await expect(page.getByText('30 jobs', { exact: true })).toBeVisible();
+    await page.getByRole('textbox', { name: 'Role or company' }).fill('kelpline');
+    await page.getByRole('button', { name: 'Look for them' }).click();
+    const where = page.getByRole('textbox', { name: 'Its website or careers page' });
+    await expect(where).toBeFocused();
+    expect(await violations(page)).toEqual([]);
+    expect(read).toEqual([]);
+    boards.length = 0;
+
+    await where.fill('www.klp.example');
+    await where.press('Enter');
+    const rows = page.getByRole('list', { name: 'Jobs' }).getByRole('listitem');
+    await expect(rows).toHaveCount(2);
+    await expect(page.getByText('Kelpline added. Its 2 open jobs are in your list.')).toBeVisible();
+    expect(read).toEqual(['www.klp.example/', 'www.klp.example/work-with-us']);
+    expect(boards).toHaveLength(1);
+  });
 });
 
 test('a country named in “Where” has its jobs, whether or not it’s one they look in', async ({

@@ -1,7 +1,7 @@
 import type { CompanyNamed, PageOf } from '../../job-board/job-list';
 import { placesWords } from './board-places';
 import { elsewhereWords, hasOpen } from './jobs-count';
-import { ADD_BY_ADDRESS, lookWords, type LookingFor } from './look-for-words';
+import { asksWhere, lookWords, type LookingFor, whereWords } from './look-for-words';
 
 /** What was found in place of none. */
 export interface NoneOf extends Pick<PageOf, 'elsewhere'> {
@@ -62,8 +62,8 @@ export function noneFound({
     );
   }
   if (elsewhere === 0 && looking !== undefined) {
-    return looking.is === 'not-found'
-      ? whole(lookWords(looking), ADD_BY_ADDRESS)
+    return asksWhere(looking)
+      ? whole(lookWords(looking), whereWords(looking))
       : whole(NOTHING_FOUND, lookWords(looking));
   }
   if (elsewhere === 0) {

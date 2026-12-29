@@ -668,6 +668,12 @@ export const ERRORS = {
       '“Look for them” was pressed on the Jobs page, and the company’s job board was found, but it couldn’t be put among the ones fillfree reads: the database refused it, or there are 500 already.',
     words: 'fillfree found its job board but couldn’t add it. Try again.',
   },
+  companySiteUnread: {
+    code: 'E319',
+    cause:
+      '“Look there” was pressed on the Jobs page beside a company’s own site, which the browser lets fillfree use, and neither the page given nor the site’s front page came: there’s no connection, the address is wrong, or the site refused.',
+    words: 'That site couldn’t be read. Check the address and your connection, then try again.',
+  },
   backupRead: {
     code: 'E401',
     cause: 'A backup chosen to restore couldn’t be read, or restoring it failed.',

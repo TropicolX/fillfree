@@ -695,6 +695,7 @@ async function start() {
       },
       lookUp: async (job) => jobs.applyAt(job.id, await applicationFor(job)),
       lookFor: employerLookUp({ db: getDb(), settings }),
+      allowSite: createSiteAccess().requestDomain,
       queued: live(
         async () =>
           new Map(

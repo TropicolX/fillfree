@@ -97,6 +97,30 @@
   margin-block-start: var(--space-4);
 }
 
+/* Where a company is, asked under what's said of it: a field with its button, then the ways on. */
+.lookThere {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: var(--measure);
+}
+
+.waysOn {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  align-items: center;
+}
+
+/* The same after the last of a few jobs. */
+.whereItIs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-block-start: var(--space-4);
+}
+
 /* Under the ways on where nothing was found, why a company couldn’t be looked for. */
 .unlooked {
   margin-block-start: var(--space-3);

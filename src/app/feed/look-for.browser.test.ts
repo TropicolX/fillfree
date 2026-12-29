@@ -134,6 +134,21 @@ describe('a company looked for by its name', () => {
     expect(await db.jobs.count()).toBe(0);
   });
 
+  it('is looked for on its own site where they point to that, and kept as it’s called', async () => {
+    const site = { is: 'site', address: 'https://klp.example/', domain: 'klp.example' } as const;
+    const send = boards({
+      'https://klp.example/': '<a href="https://jobs.ashbyhq.com/kelpline">Careers</a>',
+      [ASHBY]: { jobs: [onAshby('1', 'Purser')] },
+    });
+    const look = employerLookUp({ db, settings, send });
+    expect(await look('Kelp Line', site)).toMatchObject({ is: 'added', company: 'Kelp Line' });
+    expect(await titles()).toEqual(['Purser']);
+    const kept = [PILOT, { ...KELPLINE, company: 'Kelp Line' }];
+    expect(await settings.get('feedEmployers')).toEqual(kept);
+    const none = employerLookUp({ db, settings, send: boards({}) });
+    expect(await none('Kelp Line', site)).toEqual({ is: 'unread' });
+  });
+
   it('changes nothing where it isn’t found, or none of the boards can be asked', async () => {
     expect(await lookFor(boards({}))).toEqual({ is: 'not-found' });
     const offline = () => Promise.reject(new TypeError('Failed to fetch'));
