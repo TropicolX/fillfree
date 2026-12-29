@@ -69,6 +69,10 @@ jobs:
       # More than a million jobs, as they were and as they are now, are several gigabytes: more than
       # Node takes by itself, and less than the 16 this machine has.
       NODE_OPTIONS: --max-old-space-size=12288
+      # Node looks up where a site is on at most half of its thread pool, which has four threads. With
+      # a hundred sites asked for at once, some wait there for longer than a connection may take, and
+      # fail.
+      UV_THREADPOOL_SIZE: 256
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - uses: ./.github/actions/setup
