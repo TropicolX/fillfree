@@ -168,7 +168,10 @@ const AFTER_STATE = /^(?:remote|state|\d{5}(?:-\d{4})?)$/i;
 /** The state named by the words just before one, and in how many. */
 function stateBefore(typed: readonly string[], end: number) {
   for (let long = Math.min(LONGEST_STATE, end); long > 0; long--) {
-    const name = typed.slice(end - long, end).join(' ');
+    const name = typed
+      .slice(end - long, end)
+      .join(' ')
+      .replace(' & ', ' and ');
     // A code in small letters is one after a town: "reno, nv". By itself it's a word begun.
     const isCode = end > 1 && /^[a-z]{2,3}$/.test(name);
     const states = statesNamed(isCode ? name.toUpperCase() : name);
@@ -204,7 +207,9 @@ function inStateTyped(typed: readonly string[]): StateAsked | undefined {
   if (named === undefined) return undefined;
   const states = named.states.filter(({ country }) => inCountry?.includes(country) ?? true);
   if (states.length === 0) return undefined;
-  const before = typed.slice(0, end - named.long).filter((word) => !/^remote$/i.test(word));
+  const rest = typed.slice(0, end - named.long).filter((word) => !/^remote$/i.test(word));
+  // "Remote in Texas", but "Gary, IN" is in Indiana.
+  const before = /^in$/i.test(rest.at(-1) ?? '') ? rest.slice(0, -1) : rest;
   // "United States, Texas".
   const said = before.length === 0 ? undefined : placeNamed(before.join(' '));
   const isTheirs = states.some(({ country }) =>

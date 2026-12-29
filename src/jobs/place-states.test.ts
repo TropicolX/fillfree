@@ -170,7 +170,7 @@ describe('a town asked for with its state', () => {
   });
 
   it('isn’t in the state where it’s known to be in another', () => {
-    none('Boise, NV', ['Boise', 'Boise, United States', 'Boise, ID']);
+    none('Boise, NV', ['Boise', 'Boise Office', 'Boise, United States', 'Boise, ID']);
     none('NYC, NJ', ['New York City', 'NYC']);
     all('Boise, NV', ['Boise, Nevada']);
     all('Boise, ID', ['Boise', 'Boise, Idaho, United States']);
@@ -190,7 +190,25 @@ describe('a town asked for with its state', () => {
     all('Kansas City, MO', ['Kansas City', 'Kansas City Office', 'Kansas City, Missouri']);
     none('Kansas City, MO', ['Kansas City, KS', 'Kansas City Kansas']);
     all('Port Washington, NY', ['Port Washington', 'Port Washington, New York']);
-    all('Lebanon, NH', ['Lebanon', 'West Lebanon, United States']);
+    all('Lebanon, NH', ['Lebanon', 'Lebanon Office, United States']);
+  });
+
+  it('isn’t another town with its name in it', () => {
+    none('Bend, OR', ['South Bend', 'North Bend', 'South Bend Office', 'West Bend, United States']);
+    none('York, PA', ['New York City', 'New York', 'East York', 'NYC, New York']);
+    none('Orleans, MA', ['New Orleans']);
+    none('Springs, NY', ['Colorado Springs']);
+    none('Mesa, AZ', ['Costa Mesa', 'La Mesa', 'Remote Costa Mesa']);
+    none('Kelpwick, NV', [
+      'Port Kelpwick',
+      'New Kelpwick',
+      'Fort Kelpwick',
+      'Lake Kelpwick Campus',
+    ]);
+    all('Mesa, AZ', ['Mesa', 'East Mesa', 'Costa Mesa, Mesa Office, AZ', 'Greater Mesa Area']);
+    all('Kelpwick, NV', ['Seaport Kelpwick', 'Kelpwick, New Harbour', 'Greater Kelpwick']);
+    all('New York, NY', ['New York', 'New York City Office']);
+    all('Reno, NV', ['Boise, Reno', 'Boise, Ogden and Reno', 'Reno, New Orleans']);
   });
 
   it('is read by the states of the job’s own country', () => {
@@ -250,13 +268,18 @@ describe('a state asked for alone', () => {
       'US-Boise',
       'Boise-HQ, US',
       'Boise [HQ]',
+      'Boise, Reno',
+      'Boise, New Orleans',
       'Boise > HQ',
       'Boise – HQ',
       'Boise 83702',
       'Boise 83702-1234, USA',
       'Ogden, UT; Boise, ID',
     ];
-    for (const where of ['Idaho', 'ID', 'Idaho, USA', 'United States, Idaho', 'Idaho State']) {
+    for (const where of [
+      ...['Idaho', 'ID', 'Idaho, USA', 'United States, Idaho', 'Idaho State'],
+      ...['in Idaho', 'In Idaho', 'Remote in Idaho', 'in ID', 'Remote in Idaho, USA'],
+    ]) {
       all(where, places);
     }
   });
@@ -275,6 +298,13 @@ describe('a state asked for alone', () => {
     all('NL', ['Kelpwick, Newfoundland and Labrador', 'Kelpwick, NL, Canada'], ['CA']);
     all('PE', ['Kelpwick Prince Edward Island'], ['CA']);
     all('Newfoundland and Labrador', ['Kelpwick, NL', 'Newfoundland and Labrador'], ['CA']);
+  });
+
+  it('is one of two that are joined by an “&”', () => {
+    all('Idaho', ['ID & UT', 'Remote - UT & ID', 'Idaho & Utah', 'Remote in ID & UT']);
+    all('Utah', ['ID & UT', 'Remote - UT & ID', 'Idaho & Utah', 'ID & UT & IA']);
+    all('NL', ['Kelpwick, Newfoundland & Labrador'], ['CA']);
+    all('Newfoundland & Labrador', ['Kelpwick, NL', 'Newfoundland & Labrador'], ['CA']);
   });
 
   it('is one of several that are written out', () => {

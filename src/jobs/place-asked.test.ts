@@ -321,9 +321,15 @@ describe('what “Where” asks for', () => {
     ]) {
       expect(inState(where), where).toEqual(reno);
     }
+    for (const where of ['in Texas', 'in TX', 'In Texas, USA', 'Remote in Texas']) {
+      expect(inState(where), where).toEqual([['US-TX', '']]);
+    }
+    expect(inState('Ogden in Utah')).toEqual([['US-UT', 'ogden']]);
+    expect(inState('Dustin, OK')).toEqual([['US-OK', 'dustin']]);
     expect(inState('Prince Edward Island')).toEqual([['CA-PE', '']]);
     expect(inState('Newfoundland and Labrador')[0]).toEqual(['CA-NL', '']);
     expect(inState('Gander, Newfoundland and Labrador')[0]).toEqual(['CA-NL', 'gander']);
+    expect(inState('Gander, Newfoundland & Labrador')[0]).toEqual(['CA-NL', 'gander']);
     expect(inState('Peru, IN')).toEqual([['US-IN', 'peru']]);
     expect(inState('USA, Texas')).toEqual([['US-TX', '']]);
     expect(inState('NYC, NY')).toEqual([['US-NY', 'new york']]);
