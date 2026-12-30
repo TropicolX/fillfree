@@ -1,6 +1,6 @@
-// Finds employers' own careers sites among those with pages that look like jobs' in a crawl of the
-// web, for `pnpm jobs:sites` to add to the ones there are, and the employers with a board that those
-// pages link to, for `pnpm jobs:find`.
+// Finds employers' own careers sites among those with pages that look like jobs', or like a list of
+// them, in a crawl of the web, for `pnpm jobs:sites` to add to the ones there are, and the employers
+// with a board that those pages link to, for `pnpm jobs:find`.
 //
 // Run: pnpm jobs:crawl-careers <folder> <crawl>
 // The folder's `pages/` has the sites (`crawl-index.ts`). A few of each one's pages are opened as the
@@ -10,16 +10,21 @@
 // `waiting/` for the next, and what's been found so far is in its "CC-MAIN-2027-09.json" and, for the
 // employers linked to, in its `links/` (`page-links.ts`). A site whose page may have a job in its words
 // alone is noted in its `headings/`, with what the page says it's about (`page-heading.ts`).
+// Where the crawl has only a site's list, it's one if that links to jobs by the titles on the board
+// (`job-links.ts`), from the folder's `titles.json`. Without those, such sites go on waiting.
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { addressesOn } from '../../src/boards/on-page';
+import { isForOthers } from './agency';
 import { boardAsker, type Ask } from './ask';
 import { domainOf } from './careers-shares';
 import { ARCHIVE, whoseAre } from './crawl';
 import type { PageAt, WithJobs } from './crawl-pages';
+import { jobLinksOn } from './job-links';
 import { jobOnPage } from './job-page';
 import { readEntries, writeEntries, writeWhole } from './kept-files';
+import { readTitles, type Titles } from './known-titles';
 import { isNamedFor } from './logo-whose';
 import { headingAt, readHeadings, writeHeadings } from './page-heading';
 import { readLinks, writeLinks } from './page-links';
@@ -35,19 +40,20 @@ const AT_ONCE = 4;
 /** How often what's been found is written, in case the run is cut short. */
 const WRITTEN_EVERY = 10 * 60 * 1000;
 
-/** The sites whose pages are still to be opened, by their hosts: those just found, and those left. */
+/** The sites whose pages are still to be opened, by their hosts: those left, and those just found. */
 function readWaiting(folder: string): Map<string, WithJobs> {
-  const waiting = readEntries<WithJobs>(join(folder, 'waiting'));
+  const just = new Map<string, WithJobs>();
   const found = join(folder, 'pages');
   for (const file of existsSync(found) ? readdirSync(found) : []) {
     for (const site of JSON.parse(readFileSync(join(found, file), 'utf8')) as WithJobs[]) {
       // One whose pages are at the end of a file of the index and the start of the next is in both.
-      const { pages = 0, some = [] } = waiting.get(site.host) ?? {};
+      const { pages = 0, some = [] } = just.get(site.host) ?? {};
       const both = { pages: pages + site.pages, some: [...some, ...site.some].slice(0, 3) };
-      waiting.set(site.host, { ...site, ...both });
+      just.set(site.host, { ...site, ...both });
     }
   }
-  return waiting;
+  // The index can have been gone through again: a site that was left has the same pages in it.
+  return new Map([...readEntries<WithJobs>(join(folder, 'waiting')), ...just]);
 }
 
 /** Why something couldn't be read, and whether it would go the same way the next time. */
@@ -111,6 +117,27 @@ function canBeItsOwn({ host, companies }: Seen): boolean {
   return new Set(names.map(goesBy)).size === 1 || names.some((name) => isNamedFor(domain, name));
 }
 
+/** The site itself, as what's found of it, where its own jobs are on the pages the crawl has. */
+async function foundOn(
+  site: WithJobs,
+  titles: Titles | undefined,
+  ask: Ask,
+  noted: Noted,
+): Promise<{ sites: Sites['sites'] } | Unread> {
+  const { host, pages, list } = site;
+  if (pages > 0 || list === undefined || titles === undefined) {
+    const seen = await seenOn(site, ask, noted);
+    if ('why' in seen) return seen;
+    return { sites: canBeItsOwn(seen) ? careersAmong([seen]) : {} };
+  }
+  const read = await opened(list, ask);
+  if (typeof read !== 'string') return read;
+  for (const address of addressesOn(read)) noted.linked(address);
+  const links = jobLinksOn([{ at: list.address, markup: read }], titles);
+  // How its jobs' pages are written is for those with data on them.
+  return { sites: links.size > 0 && !isForOthers(read) ? { [host]: [] } : {} };
+}
+
 /** What a site's pages say can be anything, and one that can't be read mustn't stop the others. */
 const broken = (error: unknown): Unread => ({ why: String(error), isForGood: true });
 
@@ -123,6 +150,7 @@ export async function findCareers(folder: string, crawl: string, ask: Ask): Prom
   const known = new Set(Object.keys(found).map(bare));
   const links = whoseAre(readLinks(folder, crawl));
   const headings = readHeadings(folder, crawl);
+  const titles = readTitles(folder);
   const waiting = readWaiting(folder);
   const all = waiting.size;
   const reasons = new Map<string, number>();
@@ -146,22 +174,24 @@ export async function findCareers(folder: string, crawl: string, ask: Ask): Prom
         headings[site.host] = [address, heading];
       },
     };
-    const seen = isKnown() ? undefined : await seenOn(site, ask, noted).catch(broken);
-    if (seen !== undefined && 'why' in seen) {
-      reasons.set(seen.why, (reasons.get(seen.why) ?? 0) + 1);
-      if (seen.isForGood) waiting.delete(site.host);
+    const its = isKnown() ? { sites: {} } : await foundOn(site, titles, ask, noted).catch(broken);
+    if ('why' in its) {
+      reasons.set(its.why, (reasons.get(its.why) ?? 0) + 1);
+      if (its.isForGood) waiting.delete(site.host);
       return;
     }
     waiting.delete(site.host);
-    if (seen !== undefined && !isKnown() && canBeItsOwn(seen)) {
-      Object.assign(found, careersAmong([seen]));
-      known.add(bare(site.host));
+    if (!isKnown()) {
+      Object.assign(found, its.sites);
+      for (const host of Object.keys(its.sites)) known.add(bare(host));
     }
     if (Date.now() - written < WRITTEN_EVERY) return;
     save();
     written = Date.now();
   };
-  const due = [...waiting.values()].toSorted((a, b) => b.pages - a.pages);
+  const due = [...waiting.values()]
+    .filter(({ pages }) => pages > 0 || titles !== undefined)
+    .toSorted((a, b) => b.pages - a.pages);
   const work = async () => {
     for (let site = due.shift(); site !== undefined; site = due.shift()) await look(site);
   };

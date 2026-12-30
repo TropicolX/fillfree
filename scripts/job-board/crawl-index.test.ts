@@ -68,7 +68,7 @@ describe('the sites with jobs in a crawl’s index', () => {
       'https://northwind.example/crew/careers/night-pilot',
     ]);
     expect(await findPages(folder, CRAWL, ALL, send)).toBe(
-      `${CRAWL}, 1-of-1: 1 sites with 2 pages like a job’s, in 1 files of its index`,
+      `${CRAWL}, 1-of-1: 1 sites with 2 pages like a job’s, and 0 more with a list of jobs, in 1 files of its index`,
     );
     const at = { file: 'crawl-data/a.warc.gz', from: 4096, length: 900 };
     const some = ['night-pilot', 'ships-cook'].map((name) => ({
@@ -78,8 +78,23 @@ describe('the sites with jobs in a crawl’s index', () => {
     expect(found()).toEqual([{ host: 'northwind.example', pages: 2, some }]);
   });
 
+  it('are those too that have a list of jobs alone, and are counted apart', async () => {
+    const { send } = archive([
+      'https://kelpline.example/careers',
+      'https://northwind.example/careers',
+      'https://northwind.example/careers/night-pilot',
+      'https://tidewater.example/en/jobs',
+    ]);
+    expect(await findPages(folder, CRAWL, ALL, send)).toContain(
+      '1 sites with 1 pages like a job’s, and 2 more with a list of jobs, in 1 files',
+    );
+    expect(hosts()).toEqual(['kelpline.example', 'northwind.example', 'tidewater.example']);
+  });
+
   it('are none that are left out, or whose jobs come from their boards', async () => {
     const { send } = archive([
+      'https://kelpline.teamtailor.com/jobs',
+      'https://kelpline.breezy.hr/jobs',
       'https://northwind.bamboohr.com/jobs/night-pilot',
       'https://northwind.breezy.hr/jobs/night-pilot',
       'https://northwind.teamtailor.com/jobs/482137-night-pilot',
@@ -103,7 +118,9 @@ describe('the sites with jobs in a crawl’s index', () => {
   it('are none in a file of it with no such page, which is no failure', async () => {
     const { send } = archive(['https://kelpline.example/'], []);
     const said = await findPages(folder, CRAWL, ALL, send);
-    expect(said).toContain('0 sites with 0 pages like a job’s, in 2 files');
+    expect(said).toContain(
+      '0 sites with 0 pages like a job’s, and 0 more with a list of jobs, in 2 files',
+    );
   });
 
   it('aren’t told where a file of it can’t be read to its end', async () => {

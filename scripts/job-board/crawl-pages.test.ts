@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { looksLikeJob, MAY_BE_JOB, sitesWithJobs } from './crawl-pages';
+import { looksLikeJob, looksLikeList, MAY_BE_JOB, sitesWithJobs } from './crawl-pages';
 
 /** A page's line in a crawl's index: its host from the end, the time, then what the crawl saw. */
 function lineOf(address: string, over: object = {}): string {
@@ -17,6 +17,10 @@ function lineOf(address: string, over: object = {}): string {
 const isJob = (address: string) => {
   const { host, pathname } = new URL(address);
   return looksLikeJob(host, pathname);
+};
+const isList = (address: string) => {
+  const { host, pathname } = new URL(address);
+  return looksLikeList(host, pathname);
 };
 const all = async function* (lines: Iterable<string>) {
   await Promise.resolve();
@@ -82,7 +86,38 @@ const OTHERS = [
   'https://workshops.example/night-pilot',
 ];
 
+/** The pages that list a site's jobs, and some that only might by the words in them. */
+const LISTS = [
+  'https://northwind.example/careers',
+  'https://northwind.example/careers/',
+  'https://northwind.example/Careers.html',
+  'https://northwind.example/en/jobs',
+  'https://northwind.example/en-gb/about-us/careers.php',
+  'https://northwind.example/company/open-positions/',
+  'https://northwind.example/karriere',
+  'https://northwind.example/offres-d-emploi',
+  'https://northwind.example/vacatures/',
+  'https://careers.northwind.example/',
+  'https://www.jobs.northwind.example/',
+];
+const NO_LISTS = [
+  'https://northwind.example/',
+  'https://northwind.example/blog/careers',
+  'https://northwind.example/careers-advice',
+  'https://northwind.example/our-careers',
+  'https://northwind.example/careers/our-culture',
+  'https://careers.northwind.example/how-we-hire',
+  'https://workshops.example/',
+];
+
 describe('a page of a crawl', () => {
+  it('looks like a site’s list of jobs by where it is alone', () => {
+    expect(LISTS.filter((address) => !isList(address))).toEqual([]);
+    expect([...NO_LISTS, ...JOBS].filter(isList)).toEqual([]);
+    const starts = new RegExp(MAY_BE_JOB);
+    expect(LISTS.filter((address) => !starts.test(lineOf(address)))).toEqual([]);
+  });
+
   it('looks like a job’s where a site has its jobs, and its name can be one', () => {
     expect(JOBS.filter((address) => !isJob(address))).toEqual([]);
     expect(OTHERS.filter(isJob)).toEqual([]);
@@ -126,6 +161,31 @@ describe('the sites with jobs', () => {
         host: 'www.kelpline.example',
         pages: 1,
         some: [{ ...at, address: `https://www.kelpline.example/${pilot}` }],
+      },
+    ]);
+  });
+
+  it('have their list too, the one with the shortest address', async () => {
+    const sites = await found(
+      lineOf('https://northwind.example/en/careers', { offset: '100' }),
+      lineOf('https://northwind.example/careers', { offset: '200' }),
+      lineOf('https://northwind.example/careers/night-pilot'),
+      lineOf('https://northwind.example/company/jobs', { offset: '300' }),
+      lineOf('https://quiet.example/jobs', { offset: '400' }),
+      lineOf('https://quiet.example/jobs/our-culture'),
+      lineOf('https://klp.example/jobs', { status: '404' }),
+    );
+    const at = { file: 'crawl-data/a.warc.gz', length: 900 };
+    expect(sites).toEqual([
+      {
+        host: 'northwind.example',
+        pages: 1,
+        some: [{ ...at, address: 'https://northwind.example/careers/night-pilot', from: 4096 }],
+        list: { ...at, address: 'https://northwind.example/careers', from: 200 },
+      },
+      {
+        ...{ host: 'quiet.example', pages: 0, some: [] },
+        list: { ...at, address: 'https://quiet.example/jobs', from: 400 },
       },
     ]);
   });
