@@ -104,6 +104,8 @@ export default defineBackground(() => {
   };
   browser.runtime.onInstalled.addListener(addMenu);
   browser.runtime.onStartup.addListener(addMenu);
+  const access = createSiteAccess();
+  access.forgetRemoved();
   const readTab = readPressed(browser.scripting);
   // Their AI reads a saved job's place and pay where the page gave none, as in the side panel,
   // its request logged; one that hasn't answered in time is let go, and the job kept without.
@@ -283,7 +285,7 @@ export default defineBackground(() => {
       awake(busy);
       void stayAwake(busy);
     },
-    mayUse: createSiteAccess().has,
+    mayUse: access.has,
     // On from the person's Start (the Applications page) until their Stop, or nothing's left.
     isOn: () => settings.get('queueOn'),
     // As many at once as the person chose, read at each look, so a change takes from the next.

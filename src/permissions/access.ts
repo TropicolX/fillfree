@@ -1,5 +1,7 @@
 import { browser } from 'wxt/browser';
-import { REQUIRED_HOSTS } from './hosts';
+import { logger } from '../lib/logger';
+import { allowedSites, type AllowedSites } from './allowed-sites';
+import { covers, REQUIRED_HOSTS } from './hosts';
 
 /** The part of the browser's permissions API that site access uses. Tests pass a fake. */
 export interface PermissionsApi {
@@ -35,16 +37,51 @@ export const domainPattern = (domain: string): string => `https://*.${domain}/*`
  * Call `request` straight from a click handler in the side panel or a dashboard page, before any
  * `await`: browsers only show their prompt while handling the user's input, and Firefox stops
  * counting it as user input after the first await.
+ *
+ * A browser can let fillfree into every site at once. That's no yes to filling in a form on each, or
+ * to its AI going there, so a site is had only where it's let in there by itself, or where the
+ * person said yes to it here.
  */
-export function createSiteAccess(permissions: PermissionsApi = browser.permissions) {
+export function createSiteAccess(
+  permissions: PermissionsApi = browser.permissions,
+  allowed: AllowedSites = allowedSites(),
+) {
   const required = new Set<string>(REQUIRED_HOSTS.map((host) => host.pattern));
   return {
-    has: (url: string) => permissions.contains({ origins: [sitePattern(url)] }),
-    request: (url: string) => permissions.request({ origins: [sitePattern(url)] }),
+    has: async (url: string): Promise<boolean> => {
+      const site = sitePattern(url);
+      if (!(await permissions.contains({ origins: [site] }))) return false;
+      const { origins = [] } = await permissions.getAll();
+      if (origins.some((origin) => covers(origin, new URL(url)))) return true;
+      return (await allowed.all()).includes(site);
+    },
+    /** Asks for a site: where the browser lets fillfree in there already, it says yes unseen. */
+    request: async (url: string): Promise<boolean> => {
+      const site = sitePattern(url);
+      const isAllowed = await permissions.request({ origins: [site] });
+      if (isAllowed) {
+        await allowed.add(site).catch((error: unknown) => {
+          logger.warn('Site access: a site they allowed wasn’t kept', error);
+        });
+      }
+      return isAllowed;
+    },
     /** Whether fillfree may read a company's own site (`domainPattern`). */
     hasDomain: (domain: string) => permissions.contains({ origins: [domainPattern(domain)] }),
     /** Asks for a company's own site, straight from a press, as `request` does. */
     requestDomain: (domain: string) => permissions.request({ origins: [domainPattern(domain)] }),
+
+    /**
+     * Forgets a site they allowed as the browser takes it back, so it's asked for again even where
+     * they later let fillfree into every site.
+     */
+    forgetRemoved(): void {
+      permissions.onRemoved.addListener(({ origins = [] }) => {
+        allowed.remove(origins).catch((error: unknown) => {
+          logger.warn('Site access: a site taken back is still kept as allowed', error);
+        });
+      });
+    },
 
     /** Calls back with the patterns whose access was removed. Returns the unsubscribe. */
     onRemoved(listener: (patterns: string[]) => void): () => void {
@@ -59,9 +96,10 @@ export function createSiteAccess(permissions: PermissionsApi = browser.permissio
 
     /** Gives back every site the user allowed, for "Delete all my data". Required hosts stay. */
     async removeAllowedSites(): Promise<void> {
+      await allowed.clear();
       const { origins = [] } = await permissions.getAll();
-      const allowed = origins.filter((origin) => !required.has(origin));
-      if (allowed.length > 0) await permissions.remove({ origins: allowed });
+      const since = origins.filter((origin) => !required.has(origin));
+      if (since.length > 0) await permissions.remove({ origins: since });
     },
   };
 }
