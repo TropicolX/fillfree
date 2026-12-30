@@ -12,13 +12,20 @@ import { rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { COUNTRY_CODES } from '../../src/bank/standing';
 import { shownName } from '../../src/feed/add-employer';
-import { REGISTERS, type BoardJob, type EmployerJobs } from '../../src/job-board/job';
+import {
+  REGISTERS,
+  type AlsoThere,
+  type BoardJob,
+  type EmployerJobs,
+} from '../../src/job-board/job';
 import { isOpening } from '../../src/job-board/opening';
-import { NOWHERE_SAID, placesFor, placesOf } from '../../src/job-board/places';
+import { NOWHERE_SAID, partNamed, placesFor, placesOf } from '../../src/job-board/places';
+import { groupNamed } from '../../src/job-board/regions';
 import { goesBy } from '../../src/job-board/none-open';
 import { SHELF_FILES } from '../../src/job-board/shelf-index';
-import { matchOf, placesFit } from '../../src/jobs/match';
+import { matchOf, nameOfPlace, placesFit } from '../../src/jobs/match';
 import { asRead } from './as-read';
 import { onCareers, type OnCareers } from './careers';
 import { keyOf, type Held } from './collect';
@@ -64,24 +71,71 @@ function canMeet(one: BoardJob, other: BoardJob): boolean {
   );
 }
 
+/** Whether two jobs are in a place that can be the same, by its name and its country. */
+const inOnePlace = (one: BoardJob, other: BoardJob): boolean =>
+  canMeet(one, other) &&
+  one.places.some((some) => other.places.some((place) => placesFit(some, place)));
+
 /**
  * Whether a list's job can be one of the same title that its employer's site has, by where they are.
  * One that's remote is told by its countries, as the site may give the office it's under.
  */
 const canBeOne = (listed: BoardJob, own: BoardJob): boolean =>
-  canMeet(listed, own) &&
-  (listed.remote ||
-    [listed, own].some(({ places }) => places.length === 0) ||
-    listed.places.some((one) => own.places.some((other) => placesFit(one, other))));
+  inOnePlace(listed, own) ||
+  (canMeet(listed, own) &&
+    (listed.remote || [listed, own].some(({ places }) => places.length === 0)));
+
+/** The countries, as `nameOfPlace` has them. */
+const COUNTRIES = new Set(COUNTRY_CODES.map((code) => code.toLowerCase()));
+/** Whether a place's name is a town's, and not a country's or a part of the world's. */
+const isTown = (name: string) =>
+  name !== '' &&
+  !COUNTRIES.has(name) &&
+  partNamed(name) === undefined &&
+  groupNamed(name) === undefined;
+/** What a town that two jobs share says beside a country they do: more than all of those there are. */
+const A_TOWN = 1000;
+
+/**
+ * How near a list's job is to one of its employer's own: by how many of its towns are there, by name
+ * before any that's written another way, then of its countries and parts of the world. Then by whether
+ * it's in a place that can be the same, whether it can be the same job, and whether it's in one
+ * country. 0 is a job in another.
+ */
+function nearness(listed: BoardJob, own: BoardJob): number {
+  if (!canMeet(listed, own)) return 0;
+  const names = new Set(own.places.map(nameOfPlace));
+  const towns = own.places.filter((place) => isTown(nameOfPlace(place)));
+  const shared = listed.places.map((place) => {
+    const name = nameOfPlace(place);
+    if (!isTown(name)) return Number(name !== '' && names.has(name));
+    if (names.has(name)) return 2 * A_TOWN;
+    return towns.some((town) => placesFit(town, place)) ? A_TOWN : 0;
+  });
+  if (shared.some((one) => one > 0)) return shared.reduce((all, one) => all + one, 3);
+  if (inOnePlace(listed, own)) return 3;
+  return canBeOne(listed, own) ? 2 : 1;
+}
+
+/** Two of one title at one company. */
+const alike = () => true;
+
+/** A list's job that's left out, and the others' jobs that it's one of. */
+interface Copy {
+  there: AlsoThere;
+  listed: BoardJob;
+  same: readonly BoardJob[];
+}
 
 /**
  * Some employers' jobs, less the ones that others have too: those of one title at one company, or of
- * them only the ones that are the same by more than that.
+ * them only the ones that are the same by more than that. The ones left out go in `copies`.
  */
 function without(
   employers: readonly EmployerJobs[],
   others: readonly EmployerJobs[],
-  isSame: (one: BoardJob, other: BoardJob) => boolean = () => true,
+  isSame: (one: BoardJob, other: BoardJob) => boolean,
+  copies: Copy[] = [],
 ): EmployerJobs[] {
   const theirs = Map.groupBy(
     others.flatMap(({ employer: { company }, jobs }) => jobs.map((job) => ({ company, job }))),
@@ -90,10 +144,39 @@ function without(
   return employers.map(({ employer, jobs }) => ({
     employer,
     jobs: jobs.filter((one) => {
-      const alike = theirs.get(matchOf({ company: employer.company, title: one.title })) ?? [];
-      return !alike.some(({ job }) => isSame(one, job));
+      const named = theirs.get(matchOf({ company: employer.company, title: one.title })) ?? [];
+      const same = named.map(({ job }) => job).filter((job) => isSame(one, job));
+      if (same.length === 0) return true;
+      const { board, name } = employer;
+      copies.push({ there: { board, name, job: one.job }, listed: one, same });
+      return false;
     }),
   }));
+}
+
+/**
+ * The lists that have each job too, from their copies of it. A copy goes with one of the jobs it's the
+ * same as that has none of its list's yet, the nearest there is, as an employer can have a title open
+ * in many towns: the nearest pairs of them all first. The least near is only in the same country, as
+ * each writes a town its own way ("New York, NY" and "NYC Office"). Where the jobs are all in other
+ * countries it goes with none, as its link there would be to another job.
+ */
+function onListsToo(copies: readonly Copy[]): ReadonlyMap<BoardJob, readonly AlsoThere[]> {
+  const pairs = copies
+    .flatMap(({ there, listed, same }) =>
+      same.map((job) => ({ there, job, near: nearness(listed, job) })),
+    )
+    .filter(({ near }) => near > 0)
+    .sort((one, other) => other.near - one.near);
+  const onEach = new Map<BoardJob, AlsoThere[]>();
+  const placed = new Set<AlsoThere>();
+  for (const { there, job } of pairs) {
+    const its = onEach.get(job) ?? [];
+    if (placed.has(there) || its.some(({ board }) => board === there.board)) continue;
+    placed.add(there);
+    onEach.set(job, [...its, there]);
+  }
+  return onEach;
 }
 
 /** What an employer is called, as a person would write it. */
@@ -201,14 +284,22 @@ function heldIn(folder: string, now: number): HeldIn {
   ]);
   // A job in two of these is the first's. An employer's own board is asked for all of its jobs each
   // time. Its careers site is read a page at a time, so one of a title there may not be all of them.
-  const lessOwn = (employers: readonly EmployerJobs[]) => without(allPlaced(employers), own);
-  const careers = lessOwn(sites.employers);
-  const onStartups = without(lessOwn(startups), careers, canBeOne);
+  const careers = without(allPlaced(sites.employers), own, alike);
+  // One that's on a list as well says so, to be found as that list's too.
+  const copies: Copy[] = [];
+  const lessOwn = (employers: readonly EmployerJobs[]) =>
+    without(allPlaced(employers), own, alike, copies);
+  const onStartups = without(lessOwn(startups), careers, canBeOne, copies);
   const shared = lessOwn([...onHimalayas(folder, now), ...onNewGrad(folder, now)]);
-  const onLists = [...onStartups, ...without(shared, [...careers, ...onStartups], canBeOne)];
-  const all = [...own, ...careers, ...onLists];
+  const others = without(shared, [...careers, ...onStartups], canBeOne, copies);
+  const alsoOn = onListsToo(copies);
+  const withLists = (job: BoardJob): BoardJob => {
+    const also = alsoOn.get(job);
+    return also === undefined ? job : { ...job, also: [...also] };
+  };
+  const all = [...own, ...careers, ...onStartups, ...others];
   const employers = all.map(({ employer, jobs: listed }) => {
-    const jobs = listed.filter(({ title }) => isOpening(title));
+    const jobs = listed.filter(({ title }) => isOpening(title)).map(withLists);
     // Only where it has jobs, as most have none in either country.
     const entries = finders
       .filter(([country]) => jobs.some(({ countries }) => countries.includes(country)))

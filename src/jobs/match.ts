@@ -1,3 +1,5 @@
+import { countryCodeOf } from '../bank/standing';
+
 /*
  * The same job from two sources (SPEC 4.3: "Duplicate postings across sources are
  * merged"): each listing's company and title, normalised into a key two sources share, and
@@ -95,6 +97,18 @@ export function matchOf({ company, title }: { company: string; title: string }):
   const what = titleKey(title);
   return by === '' || what === '' ? '' : `${by}|${what}`;
 }
+
+/**
+ * What a place is called: its first part that has a name, as "oslo" for "Oslo, Norway". A country is
+ * by its code, however it's written: "no" for "Remote (Norway)". One that's only "Remote" has none.
+ */
+export const nameOfPlace = (place: string): string =>
+  place
+    .split(/[,;|/]/)
+    .map((part) => plain(part).split(' '))
+    .map((words) => words.filter((word) => word !== 'remote').join(' '))
+    .map((name) => countryCodeOf(name)?.toLowerCase() ?? name)
+    .find((name) => name !== '') ?? '';
 
 /**
  * Whether two places, each in its source's own words, can be one: either says nothing, their

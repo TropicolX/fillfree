@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { companyKey, matchOf, placesFit, titleKey } from './match';
+import { companyKey, matchOf, nameOfPlace, placesFit, titleKey } from './match';
 
 /* The same job told from two sources' words, on made-up companies and titles. */
 
@@ -47,5 +47,22 @@ describe('whether two places can be one', () => {
   it('can’t for two cities, or for one city and working remotely', () => {
     expect(placesFit('Oslo, Norway', 'Bergen, Norway')).toBe(false);
     expect(placesFit('Ystad', 'Remote')).toBe(false);
+  });
+});
+
+describe('what a place is called', () => {
+  it.each([
+    ['Oslo, Norway', 'oslo'],
+    ['Port Inkwell; Oslo', 'port inkwell'],
+    ['Remote (Norway)', 'no'],
+    ['Remote, Norway', 'no'],
+    ['Norway - Remote', 'no'],
+    ['Remote (NO)', 'no'],
+    ['Remote - US', 'us'],
+    ['United States', 'us'],
+    ['Remote', ''],
+    ['', ''],
+  ])('is its first name in %j', (place, name) => {
+    expect(nameOfPlace(place)).toBe(name);
   });
 });
