@@ -221,6 +221,8 @@ describe('finding them', () => {
     ];
     writeEntries(join(folder, 'systems'), [
       site('northwind', 'https://northwind.example/about'),
+      // Two of one website are one site, with "www." and without.
+      site('northwind air', 'https://www.northwind.example/'),
       site('kelpline', 'https://www.kelpline.example/'),
       site('none open', 'https://tidewater.example/', {}),
       site('says none'),
@@ -233,7 +235,7 @@ describe('finding them', () => {
     expect(said).toEqual(['Employers on job systems: 2 careers sites, 2 in all']);
     expect(readSites(folder).sites).toEqual({
       'kelpline.example': ['jobs/*'],
-      'northwind.example': [],
+      'www.northwind.example': [],
     });
   });
 

@@ -117,17 +117,24 @@ export function careersAmong(seen: readonly Seen[]): Sites['sites'] {
 }
 
 /**
- * The sites whose page in a crawl may have a job in its words alone, by what it says it's about. None
- * is known by how its jobs' pages are written, as those are looked for among pages with data.
+ * Sites known by their hosts alone, and not by how their jobs' pages are written. One seen with "www."
+ * and without is there once.
  */
-function headedIn(from: string, crawl: string, titles: Titles): Sites['sites'] {
-  const hosts = Object.entries(readHeadings(from, crawl))
-    .filter(([, [address, heading]]) => isLikeTitle(titles, heading) && !isOnBoard(address))
-    .map(([host]) => host);
-  // One seen with "www." and without is there once.
+function byHost(hosts: readonly string[]): Sites['sites'] {
   const once = new Map(hosts.map((host) => [bare(host), host])).values();
   return Object.fromEntries([...once].map((host) => [host, []]));
 }
+
+/**
+ * The sites whose page in a crawl may have a job in its words alone, by what it says it's about. How
+ * their jobs' pages are written is looked for among pages with data.
+ */
+const headedIn = (from: string, crawl: string, titles: Titles): Sites['sites'] =>
+  byHost(
+    Object.entries(readHeadings(from, crawl))
+      .filter(([, [address, heading]]) => isLikeTitle(titles, heading) && !isOnBoard(address))
+      .map(([host]) => host),
+  );
 
 /** The careers sites found in newer crawls, by the crawls' names, the newest last. */
 function crawledIn(folder: string): [from: string, sites: Sites['sites']][] {
@@ -151,10 +158,10 @@ function crawledIn(folder: string): [from: string, sites: Sites['sites']][] {
 
 /** The websites of a folder's employers that have jobs on a job system: any that can be their own. */
 const websitesIn = (folder: string): Sites['sites'] =>
-  Object.fromEntries(
+  byHost(
     websitesOnSystems(folder)
       .filter(([address, company]) => domainFor(address, company) !== undefined)
-      .map(([address]) => [new URL(address).host, []]),
+      .map(([address]) => new URL(address).host),
   );
 
 /**
