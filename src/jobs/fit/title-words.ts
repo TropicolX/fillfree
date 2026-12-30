@@ -86,8 +86,11 @@ const SOFTWARE = wordSet('software fullstack frontend backend web application ap
 /** Whether a word is one of those for making software of any sort, which say much the same. */
 export const isSoftware = (word: string): boolean => SOFTWARE.has(word);
 
-/** The words of a title that say something of the job, in the order they're said. */
-function sayingWords(words: readonly string[]): string[] {
+/**
+ * The words of a title that say something of the job, in the order they're said.
+ * @param next What's as good as said right after them.
+ */
+function sayingWords(words: readonly string[], next = ''): string[] {
   const main: string[] = [];
   for (let at = 0; at < words.length; at += 1) {
     const word = words[at] ?? '';
@@ -99,9 +102,9 @@ function sayingWords(words: readonly string[]): string[] {
       main.push(word);
     }
   }
-  const isWork = (word = '') => workOf(word) > 0;
+  const isWork = (word: string) => workOf(word) > 0;
   const isSaid = (word: string, at: number) =>
-    !LEVELS.has(word) || (ALSO_IN.has(word) && isWork(main[at + 1]));
+    !LEVELS.has(word) || (ALSO_IN.has(word) && isWork(main[at + 1] ?? next));
   const said = main.filter(isSaid);
   if (said.some(isWork)) return said;
   // Where it says no other kind of work, a head or a lead said last is one. One said first, as in
@@ -111,17 +114,25 @@ function sayingWords(words: readonly string[]): string[] {
 }
 
 /** Small words that what the work is in, or who it's for, comes after: "Manager of Engineers". */
-const THEN_IN = wordSet('of for on to at in with');
+const THEN_IN = wordSet('of for on at in with');
+/** Those who are "to" someone. An engineer "to" a manager is one becoming the other. */
+const TO_SOMEONE = wordSet('assistant aide secretary');
 
 /**
  * The main words of a title, or of a part of it, from all of them as terms are compared. A kind of
- * work said before an "of" or a "for" is put last, where `kindOf` looks for it: "Head of Developer
- * Relations" is a head in "developer relations".
+ * work said right before an "of" or a "for" is put last, where `kindOf` looks for it: "Head of
+ * Developer Relations" is a head in "developer relations".
  */
 export function mainWords(words: readonly string[]): string[] {
-  const then = words.findIndex((word) => THEN_IN.has(word));
-  const first = sayingWords(words.slice(0, Math.max(then, 0)));
-  return kindOf(first) > 0 ? [...sayingWords(words.slice(then)), ...first] : sayingWords(words);
+  for (const [at, word] of words.entries()) {
+    if (word !== 'to' && !THEN_IN.has(word)) continue;
+    const first = sayingWords(words.slice(0, at));
+    const work = first.at(-1) ?? '';
+    if (word === 'to' ? !TO_SOMEONE.has(work) : workOf(work) === 0) continue;
+    // A "Director of Contracts" is in contracts, and an "Engineer on Contract" isn't.
+    return [...sayingWords(words.slice(at), word === 'of' ? work : ''), ...first];
+  }
+  return sayingWords(words);
 }
 
 /** A title's main words with who does the work, where they name only the work. */

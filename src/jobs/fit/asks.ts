@@ -341,15 +341,17 @@ export function titleWords(title: string): readonly string[] {
 }
 
 /**
+ * What parts one title from the next in what someone says of themselves: an "and", an "or", and any
+ * mark but the ones words have in them ("co-pilot", "C++", "Tide.js").
+ */
+const TITLES_PART = /\b(?:and|or)\b|\n|\s[/+]\s|\.\s|[^\p{L}\p{M}\p{N}\s./+#'’\-‐‑–—]/iu;
+
+/**
  * The titles in what someone says of themselves, each by its main words: all of it, as "Health and
- * Safety Manager" is one, then each side of an "and", an "or" or of the marks that part one title
- * from the next ("Pilot, Diver • Cook").
+ * Safety Manager" is one, then each by itself ("Pilot, Diver • Cook").
  */
 export function titlesIn(said: string): (readonly string[])[] {
-  const parts = said
-    .split(/\b(?:and|or)\b|[&•;]|\s[·/]\s/i)
-    .flatMap(wordsInParts)
-    .map(withDoer);
+  const parts = said.split(TITLES_PART).flatMap(wordsInParts).map(withDoer);
   return parts.length > 1 ? [titleWords(said), ...parts] : parts;
 }
 

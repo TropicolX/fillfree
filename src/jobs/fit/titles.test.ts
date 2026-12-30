@@ -58,6 +58,13 @@ describe('the main words of a title', () => {
     expect(words('Chief of Staff')).toBe('chief');
     expect(words('Sailing for Ferries Manager')).toBe('sailing ferry manager');
     expect(words('On Board Rope Manager')).toBe('board rope manager');
+    expect(words('Assistant Front of House Manager')).toBe('assistant front house manager');
+    expect(words('Front of House Manager for Engineers')).toBe('engineer front house manager');
+    // Only an assistant is "to" someone: another is on their way from one to the other.
+    expect(words('Rope Engineer to Tide Manager')).toBe('rope engineer tide manager');
+    // What it's of is what it's in, though it can be how someone would work.
+    expect(words('Regional Director of Contracts')).toBe('contract regional director');
+    expect(words('Rope Engineer on Contract')).toBe('rope engineer');
   });
 
   it('are those before a comma, a dash or a bracket, where they say what it’s in', () => {
@@ -109,11 +116,18 @@ describe('the main words of a title', () => {
     for (const said of ['Pilot and cook', 'Pilot OR cook', 'Pilot & cook']) {
       expect(titlesIn(said)).toEqual([['pilot', 'cook'], ['pilot'], ['cook']]);
     }
-    // And by the marks a headline puts between them, with or without a space where that says it.
-    for (const mark of [' • ', '•', '; ', ' · ', ' / ']) {
+    // And by any mark a headline puts between them, but those that can be in a word.
+    for (const mark of ['•', '; ', ' ➜ ', ': ', '\n', '. ', ' · ', '·', ' / ', ' + ']) {
       expect(titlesIn(`Pilot${mark}Cook`), mark).toEqual([['pilot', 'cook'], ['pilot'], ['cook']]);
     }
-    expect(titlesIn('Pilot/Cook')).toEqual([['pilot', 'cook']]);
+    for (const one of ['Pilot/Cook', 'Pilot-cook', 'Pilot\u00a0cook']) {
+      expect(titlesIn(one), one).toEqual([['pilot', 'cook']]);
+    }
+    for (const word of ['c++', 'c#', 'tide.js', 'q2q', 'pilot’e']) {
+      expect(titlesIn(`Harbour ${word}`), word).toEqual([['harbour', word]]);
+    }
+    // An accent typed as a mark of its own is in the word.
+    expect(titlesIn('Harbour Pilo\u0301t')).toHaveLength(1);
     expect(titlesIn('Harbour Pilot')).toEqual([['harbour', 'pilot']]);
     expect(titlesIn('Senior, 2027')).toEqual([]);
   });
@@ -246,6 +260,9 @@ describe('how alike titles are', () => {
     // Who it's for says nothing of the kind of work, nor does the next title in a headline.
     expect(alikeSaid('Rope manager for tide assistants', titles)[0]).toBe(1);
     expect(alikeSaid('Rope Manager • Tide Assistant', titles)[0]).toBe(1);
+    // Nor what they're moving from.
+    expect(alikeSaid('Tide engineer to rope manager', titles)[0]).toBe(1);
+    expect(alikeSaid('Rope manager. Writer. Diver.', titles)[0]).toBe(1);
     // What comes after can say it's other work.
     expect(alikeSaid('Rope manager assistant', titles)[0]).toBe(0.27);
     // A role's title has only what's in it.
