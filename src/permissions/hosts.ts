@@ -39,6 +39,7 @@ export const REQUIRED_HOSTS = [
     pattern: 'https://api.startup.jobs/*',
     use: 'Startup Jobs’ jobs, for the feed, with a key of yours',
   },
+  { pattern: 'https://www.workatastartup.com/*', use: 'Work at a Startup’s jobs, for the feed' },
   // Applying: autofill, Ask AI, the agent and spotting a finished application (SPEC 4.7 to 4.11).
   { pattern: 'https://*.myworkdayjobs.com/*', use: 'Applying on Workday' },
   { pattern: 'https://*.myworkdaysite.com/*', use: 'Applying on Workday' },

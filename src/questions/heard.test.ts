@@ -37,6 +37,7 @@ describe('where fillfree found a job, as a form asks it', () => {
     expect(heardOn('himalayas')?.words.en).toBe('Himalayas');
     expect(heardOn('new-grad')?.words.en).toBe('GitHub');
     expect(heardOn('startup-jobs')?.words.en).toBe('Startup Jobs');
+    expect(heardOn('work-at-a-startup')?.words.en).toBe('Work at a Startup');
   });
 
   it('picks Startup Jobs however a list writes it, before any job board', () => {
@@ -45,6 +46,21 @@ describe('where fillfree found a job, as a form asks it', () => {
       const options = [{ label: 'Job board' }, { label }];
       expect(heard && heardOption(options, heard)).toEqual({ label });
     }
+  });
+
+  it('picks Work at a Startup, or else Y Combinator, whose it is, before any job board', () => {
+    const heard = heardOn('work-at-a-startup');
+    for (const label of [
+      'Work at a Startup',
+      'WorkAtAStartup.com',
+      'Y Combinator',
+      'YCombinator',
+    ]) {
+      const options = [{ label: 'Job board' }, { label }];
+      expect(heard && heardOption(options, heard)).toEqual({ label });
+    }
+    const both = options('Y Combinator', 'Work at a Startup');
+    expect(heard && heardOption(both, heard)).toEqual({ label: 'Work at a Startup' });
   });
 
   it('says nothing it can’t: an unknown source, or a list with no option that fits', () => {

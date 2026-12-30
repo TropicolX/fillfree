@@ -2,6 +2,7 @@ import { canBeAsked, partsHere, postingMarkup } from '../../boards/description';
 import { himalayasMarkup } from '../../boards/himalayas';
 import { postingAt } from '../../boards/posting';
 import { askStartupJob } from '../../boards/startup-jobs';
+import { workAtAStartupMarkup } from '../../boards/work-at-a-startup';
 import { jobsByPlace } from '../../job-board/kept';
 import { shelvesAmong, shelvesHere } from '../../job-board/kept-shelves';
 import type { ListedJob } from '../../job-board/listed';
@@ -171,6 +172,9 @@ export function jobBoard(
     const others = listings.flatMap((listing): Asked[] => {
       if (listing.source === 'himalayas') {
         return [{ listing, fetch: () => himalayasMarkup(listing.listing, send) }];
+      }
+      if (listing.source === 'work-at-a-startup') {
+        return [{ listing, fetch: () => workAtAStartupMarkup(listing.listing, send) }];
       }
       if (listing.source !== STARTUP_JOBS || key === undefined) return [];
       const fetch = async () => (await askStartupJob(listing.sourceId, key, send)).posting;

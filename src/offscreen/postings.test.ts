@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Markup, PostingPart } from '../boards/description';
+import { OffscreenContract } from './contract';
 import { markupReader } from './postings';
 
 /* Reading a posting's markup from the background, here or in the offscreen document. */
@@ -45,6 +46,14 @@ function reader({
 }
 
 describe('reading a posting’s markup from the background', () => {
+  it('hands the offscreen document all a piece says of how it’s read', () => {
+    const pieces: Markup[] = [
+      { markup: '<p>Sails</p>', under: ['About us'], flat: true },
+      { markup: '&lt;p&gt;Sails&lt;/p&gt;', escaped: true },
+    ];
+    expect(OffscreenContract.partsOf.request.parse({ pieces })).toEqual({ pieces });
+  });
+
   it('reads it right there where the parser is, opening nothing', async () => {
     const at = reader({ parsesHere: true });
 

@@ -69,9 +69,11 @@ const EMPLOYER: Heard = {
   ],
 };
 
+const Y_COMBINATOR = /\by ?combinator\b/;
+
 const HACKER_NEWS: Heard = {
   words: named('Hacker News'),
-  options: [/\bhacker ?news\b/, /\by ?combinator\b/, ...JOB_BOARD, ...ONLINE],
+  options: [/\bhacker ?news\b/, Y_COMBINATOR, ...JOB_BOARD, ...ONLINE],
 };
 
 /** By each source's own `id` (`feed/names.ts`). */
@@ -101,6 +103,10 @@ const BY_SOURCE: Readonly<Record<string, Heard>> = {
   'startup-jobs': {
     words: named('Startup Jobs'),
     options: [/\bstartup\.?\s?jobs\b/, ...JOB_BOARD, ...ONLINE],
+  },
+  'work-at-a-startup': {
+    words: named('Work at a Startup'),
+    options: [/\bwork ?at ?a ?startup\b/, Y_COMBINATOR, ...JOB_BOARD, ...ONLINE],
   },
 };
 

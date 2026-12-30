@@ -380,6 +380,50 @@ test('a job on Himalayas opens with its posting, and is applied to there', async
   expect(await violations(page)).toEqual([]);
 });
 
+test('a job on Work at a Startup opens with all its page there says, and is applied to there', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  const [first] = madeUp(1, 'Ystad, Sweden', { countries: ['SE'] });
+  const employer = {
+    ...{ board: 'work-at-a-startup' as const, name: 'harbour', company: 'Harbour Ferries' },
+  };
+  const jobs = (first?.jobs ?? []).map((job) => ({ ...job, job: '4021', title: 'Rope Engineer' }));
+  await hostBoard(context, { SE: [{ employer, jobs }] });
+  const listing = 'https://www.workatastartup.com/jobs/4021';
+  const drawnFrom = {
+    job: {
+      descriptionHtml: '<h2>What you’ll do</h2><p>Splice every rope aboard.</p>',
+      ...{ skills: ['Sonar'], minExperience: '3+ years', sponsorsVisa: 'Will sponsor' },
+    },
+    company: { description: 'Ferries that sail by night' },
+  };
+  // A page anyone's browser gets, with what it's drawn from in it.
+  const data = JSON.stringify({ props: drawnFrom }).replaceAll('"', '&quot;');
+  const body = `<!DOCTYPE html><div id="app" data-page="${data.replaceAll('<', '&lt;')}"></div>`;
+  await context.route(listing, (route) =>
+    route.fulfill({ body, contentType: 'text/html; charset=utf-8' }),
+  );
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
+  await putSetting(page, 'boardPlaces', ['SE']);
+  await page.reload();
+  await page.getByRole('link', { name: 'Rope Engineer', exact: true }).click();
+  for (const said of [
+    ...['Splice every rope aboard.', '3+ years of experience', 'Visa: Will sponsor'],
+    'Ferries that sail by night',
+  ]) {
+    await expect(page.getByText(said)).toBeVisible();
+  }
+  for (const name of ['Work at a Startup', 'Apply on Work at a Startup: Rope Engineer']) {
+    const link = page.getByRole('link', { name, exact: true });
+    await expect(link.first()).toHaveAttribute('href', listing);
+  }
+  await page.mouse.move(0, 0);
+  await settled(page);
+  expect(await violations(page)).toEqual([]);
+});
+
 test('every country’s jobs come with the first one chosen, and none again as that’s changed', async ({
   context,
   page,

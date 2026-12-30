@@ -36,8 +36,11 @@ export function opensItsForm(job: Job): boolean {
   return address !== undefined && !onlyGoesOn(address) && address !== onItsOwnSite(job);
 }
 
-/** The boards whose terms ask that their jobs are applied to by their own link, by each's `id`. */
-const BY_THEIR_LINK: ReadonlySet<string> = new Set(['himalayas']);
+/**
+ * The boards whose jobs are applied to by their own link, by each's `id`: Himalayas' terms ask for
+ * it, and Work at a Startup takes applications itself.
+ */
+const BY_THEIR_LINK: ReadonlySet<string> = new Set(['himalayas', 'work-at-a-startup']);
 
 /**
  * Whether a job is applied to by its listing, on the board it was found on: its employer's page

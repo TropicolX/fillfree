@@ -15,6 +15,7 @@ const MarkupSchema = z.object({
   markup: z.string(),
   under: z.array(z.string()).readonly().exactOptional(),
   escaped: z.literal(true).exactOptional(),
+  flat: z.literal(true).exactOptional(),
 }) satisfies z.ZodType<Markup>;
 
 export const OffscreenContract = {

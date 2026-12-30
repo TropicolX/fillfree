@@ -6,8 +6,8 @@ import type { Support } from '../jobs/support';
 import type { JobAsks } from './job-asks';
 
 /*
- * A job on the job board (SPEC 4.3b): from employers' own boards and careers sites, from Himalayas
- * and from the New Grad list, collected by `scripts/job-board` and put in files the extension
+ * A job on the job board (SPEC 4.3b): from employers' own boards and careers sites, from Himalayas,
+ * Work at a Startup and the New Grad list, collected by `scripts/job-board` and put in files the extension
  * downloads, or from Startup Jobs, which each browser reads for itself.
  */
 
@@ -57,6 +57,7 @@ export const BoardEmployer = Employer.extend({
     'himalayas',
     'new-grad',
     'startup-jobs',
+    'work-at-a-startup',
     // On its own careers site, by the site's name: "careers.northwind.example".
     'careers',
   ]),

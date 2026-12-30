@@ -200,9 +200,14 @@ export const POSTING_READER = 2;
 
 /**
  * Some markup's lines, in parts under their headings. A heading's links go to the first part
- * under it that has lines, or to the last part where none comes after it.
+ * under it that has lines, or to the last part where none comes after it. Read `flat`, a heading
+ * is a line like the rest.
  */
-export function partsOf(markup: string, under: readonly string[] = []): PostingPart[] {
+export function partsOf(
+  markup: string,
+  under: readonly string[] = [],
+  flat = false,
+): PostingPart[] {
   const parts: PostingPart[] = [];
   const path: { text: string; level: number }[] = [];
   let lines: string[] = [];
@@ -223,7 +228,7 @@ export function partsOf(markup: string, under: readonly string[] = []): PostingP
     items = [];
   };
   for (const line of linesOf(markup)) {
-    if (line.level === undefined) {
+    if (flat || line.level === undefined) {
       if (line.item) items.push(lines.length);
       lines.push(line.text);
       links.push(...line.links);
@@ -249,17 +254,21 @@ const unescaped = (content: string): string =>
     ? content
     : new DOMParser().parseFromString(content, 'text/html').documentElement.textContent;
 
-/** A piece of a posting's markup, with the headings its parts go under. Greenhouse's is escaped. */
+/**
+ * A piece of a posting's markup, with the headings its parts go under. Greenhouse's is escaped. In
+ * one that's flat, any heading is a line like the rest, so `under` is all its parts go under.
+ */
 export interface Markup {
   markup: string;
   under?: readonly string[];
   escaped?: true;
+  flat?: true;
 }
 
 /** Pieces of a posting's markup, read into parts in order, here: it takes a page's parser. */
 export const partsHere = (pieces: readonly Markup[]): PostingPart[] =>
-  pieces.flatMap(({ markup, under = [], escaped }) =>
-    partsOf(escaped === true ? unescaped(markup) : markup, under),
+  pieces.flatMap(({ markup, under = [], escaped, flat }) =>
+    partsOf(escaped === true ? unescaped(markup) : markup, under, flat),
   );
 
 /**

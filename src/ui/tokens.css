@@ -303,7 +303,7 @@
   --feed-row: 96px; /* added: a job's row in the feed, two lines of title and one of who and where */
   --feed-best: 144px; /* added: the best job's card in the feed, with room for why it fits */
   --feed-fit: 56px; /* added: the feed's column of fit scores, wide enough for "100" */
-  --feed-ways: 208px; /* added: its column of ways: "In your queue" and "Apply", with 6px spare where text draws widest */
+  --feed-ways: 222px; /* added: its column of ways, as wide as the widest, "Apply on Work at a Startup", with 6px spare where text draws widest */
   --feed-mark: 44px; /* added: a job's tile with its company's logo, in the feed */
   --card-mark: 32px; /* added: an application's tile with its company's logo, on the board */
   --fit-bar-width: 44px; /* added: the bar under a row's fit, out of 100 */
