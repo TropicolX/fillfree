@@ -65,9 +65,15 @@ If you open that part of Settings before any of that, fillfree downloads only th
 posting, straight from your browser and without your cookies. That's a job board, or the system an
 employer's careers site is on: those in Settings, "Sites fillfree may use", and Gem and Zoho
 Recruit, which let any page read their postings. The site can tell that someone at your address
-opened that job, as it can when you go to its page yourself, and is told nothing else about you. A
-job on an employer's site that's on none of these is a link there, and nothing is asked for, unless
-your browser lets fillfree into every site. Then the job's page is asked for in the same way.
+opened that job, as it can when you go to its page yourself, and is told nothing else about you.
+
+A job on an employer's site that's on none of these is a link there, and nothing is asked for, until
+you press "Show it here" on one. Your browser then asks you about all websites, as each employer has
+its own. With your yes, the page of a job you open is asked for in the same way as above, and
+fillfree reads nothing else with it. It still asks before it reads or fills in a form on a site you
+haven't allowed, and before it reads a company's website for an answer. While its side panel is
+open, it can see the address of the page beside it, and does nothing on that page until you press
+fillfree's icon there. Take your yes back in Settings, "Sites fillfree may use".
 
 **Companies' logos.** Beside each job in the list, and on each of your applications' cards, fillfree
 shows the company's logo, from logos.fillfree.app. They're hosted as the job board's files are: the

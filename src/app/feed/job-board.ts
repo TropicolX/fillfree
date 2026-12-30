@@ -16,13 +16,14 @@ import {
 } from '../../job-board/startup-jobs';
 import { foundOnBoard, type Job } from '../../jobs/job';
 import { JobsRepository } from '../../jobs/jobs-repository';
-import { postingKeeper, type KeptPosting, type PostingToFetch } from '../../jobs/postings';
+import { postingKeeper, type PostingToFetch } from '../../jobs/postings';
 import { logger } from '../../lib/logger';
 import type { AppDb } from '../../storage/db';
 import type { SettingsRepository } from '../../storage/settings';
 import { live, type Live } from '../live';
 import { placesSeen } from './board-for';
 import { emptyBoards } from './empty-boards';
+import type { AskedPosting } from './use-posting';
 
 /*
  * The job board's part of the Jobs page (DESIGN 7, "The job board on the Jobs page"): the countries
@@ -128,7 +129,12 @@ export interface JobBoard {
    * job as it's kept, which is another where it's one kept already, and its posting as kept. None
    * where the board couldn't be read.
    */
-  open: (job: Job) => Promise<{ job: Job; posting: KeptPosting | undefined }>;
+  open: (job: Job) => Promise<{ job: Job; posting: AskedPosting | undefined }>;
+  /**
+   * Asks the browser to let fillfree into every site, so that a job on its employer's own opens with
+   * its posting: straight from a press, before any `await`.
+   */
+  allowEverySite: () => Promise<boolean>;
   /**
    * The company a role's words name whose job board is there and empty, as its name is written: none
    * where there's no such company, or it can't be told now.
@@ -142,15 +148,15 @@ export function jobBoard(
   {
     ask,
     startupJobsKey,
-    isInEverySite,
+    everySite,
     send = fetch,
   }: {
     /** Asks the background for the files, or the counts alone. */
     ask: (only?: 'counts') => Promise<boolean>;
     /** Their key for Startup Jobs, where they've given one. */
     startupJobsKey: () => Promise<string | undefined>;
-    /** Whether the browser lets fillfree into every site, to read a posting on an employer's own. */
-    isInEverySite: () => Promise<boolean>;
+    /** Every site, to read a posting on an employer's own: whether it's allowed, and asking for it. */
+    everySite: { isAllowed: () => Promise<boolean>; allow: () => Promise<boolean> };
     send?: typeof fetch;
   },
 ): JobBoard {
@@ -164,9 +170,9 @@ export function jobBoard(
    * Where a job's posting can be asked for, of what it's listed on: its employer's own board first,
    * then the others as it's kept. Startup Jobs gives one only with a key of theirs, an employer's own
    * site that's on no system many are on only where fillfree is let into every site, and the New Grad
-   * list has none.
+   * list has none. And whether it's on an employer's site with that leave still to be given.
    */
-  const askedAt = async (job: Job): Promise<Asked[]> => {
+  const askedAt = async (job: Job): Promise<{ from: Asked[]; needsEverySite: boolean }> => {
     const listings = [job, ...job.alsoOn];
     const employers = listings.flatMap((listing) => {
       const posting = postingAt(listing.listing);
@@ -176,7 +182,7 @@ export function jobBoard(
     const isThere = listings.some(({ source }) => source === STARTUP_JOBS);
     const key = isThere ? await startupJobsKeyTaken() : undefined;
     const isOnOwnSite = listings.some(({ source }) => source === CAREERS);
-    const mayRead = isOnOwnSite && (await isInEverySite());
+    const needsEverySite = isOnOwnSite && !(await everySite.isAllowed());
     const others = listings.flatMap((listing): Asked[] => {
       if (listing.source === 'himalayas') {
         return [{ listing, fetch: () => himalayasMarkup(listing.listing, send) }];
@@ -189,16 +195,16 @@ export function jobBoard(
         const ask = postingOnSystem(at);
         if (ask !== undefined) return [{ listing, fetch: () => ask(send) }];
         const { title } = job;
-        return mayRead
-          ? [{ listing, fetch: () => careersMarkup({ listing: at, title }, send) }]
-          : [];
+        return needsEverySite
+          ? []
+          : [{ listing, fetch: () => careersMarkup({ listing: at, title }, send) }];
       }
       if (listing.source !== STARTUP_JOBS || key === undefined) return [];
       const fetch = async () => (await askStartupJob(listing.sourceId, key, send)).posting;
       // Read again or let go within days, from when it was read (`openedStartupJobs`).
       return [{ listing, readAt: Date.now(), fetch }];
     });
-    return [...employers, ...others];
+    return { from: [...employers, ...others], needsEverySite };
   };
   return {
     now: live<BoardNow | undefined>(async () => {
@@ -225,14 +231,15 @@ export function jobBoard(
     },
     async open(job) {
       const kept = await jobs.keepFromBoard(job);
-      const from = await askedAt(kept);
+      const { from, needsEverySite } = await askedAt(kept);
       // Each after the first is asked only where those before it gave none: its wouldn't be kept.
       for (const { listing, ...posting } of from) await keepPosting(kept, listing, posting);
       const posting = await db.postings.get(kept.id);
       // None gives it: only another source of the same job may have.
-      const none = { jobId: kept.id, from: job.source, stamp: '', parts: [] };
+      const none = { jobId: kept.id, from: job.source, stamp: '', parts: [], needsEverySite };
       return { job: kept, posting: posting ?? (from.length === 0 ? none : undefined) };
     },
+    allowEverySite: everySite.allow,
     async emptyBoardOf(role) {
       // Nothing's asked for where they turned the board off.
       if ((await placesSeen(settings)).length === 0) return undefined;

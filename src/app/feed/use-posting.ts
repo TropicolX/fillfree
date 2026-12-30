@@ -13,10 +13,16 @@ const askedFor = (job: ListedJob): AskedFor => {
   return job.said === undefined ? 'never' : 'where-none';
 };
 
+/** A job's posting as its board gave it. */
+export interface AskedPosting extends KeptPosting {
+  /** It wasn't asked for, only for want of the browser's leave for every site. */
+  needsEverySite?: boolean;
+}
+
 /** A job's posting as read for its detail. */
 export type PostingRead =
-  /** Its parts: none where its board gives none. */
-  | { parts: readonly PostingPart[] }
+  /** Its parts: none where its board gives none, or for want of leave for every site. */
+  | { parts: readonly PostingPart[]; needsEverySite?: boolean }
   /** It isn't here yet, and its employer's board is being asked. */
   | { asking: true }
   /** It couldn't be read from what's kept here, or from its employer's board. */
@@ -32,7 +38,7 @@ export type PostingRead =
 export function usePosting(
   job: ListedJob | undefined,
   postings: PostingsOf,
-  ask?: (job: ListedJob) => Promise<KeptPosting | undefined>,
+  ask?: (job: ListedJob) => Promise<AskedPosting | undefined>,
 ): { posting: PostingRead | undefined; again: () => void } {
   const [read, setRead] = useState<{ id: string; as: PostingRead }>();
   const [tries, setTries] = useState(0);
@@ -67,7 +73,10 @@ export function usePosting(
       const now = await ask(job).catch(() => undefined);
       if (now === undefined && kept === undefined) show({ failed: 'there' });
       // The same words again would draw it again.
-      else if (now !== undefined && now.stamp !== kept?.stamp) show({ parts: now.parts });
+      else if (now !== undefined && now.stamp !== kept?.stamp) {
+        const { parts, needsEverySite = false } = now;
+        show({ parts, needsEverySite });
+      }
     })();
     return () => {
       live = false;

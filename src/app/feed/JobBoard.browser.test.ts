@@ -112,8 +112,9 @@ let browserSays: () => Promise<boolean>;
 let keys: (string | null)[];
 /** Their key for Startup Jobs. */
 let startupJobsKey: string | undefined;
-/** Whether the browser lets fillfree into every site. */
+/** Whether the browser lets fillfree into every site, and what it says where it's asked to. */
 let isInEverySite: boolean;
+let asksForEverySite: () => Promise<boolean>;
 /** What a board's answer waits for. */
 let held: Promise<void> | undefined;
 /** How often the page read the job board, and up to when it said the feed was looked at. */
@@ -138,6 +139,7 @@ beforeEach(() => {
   keys = [];
   startupJobsKey = undefined;
   isInEverySite = false;
+  asksForEverySite = () => Promise.resolve((isInEverySite = true));
   held = undefined;
   reads = 0;
   lookedAt = undefined;
@@ -274,7 +276,7 @@ const boardHere = () =>
       return came();
     },
     startupJobsKey: () => Promise.resolve(startupJobsKey),
-    isInEverySite: () => Promise.resolve(isInEverySite),
+    everySite: { isAllowed: () => Promise.resolve(isInEverySite), allow: () => asksForEverySite() },
     send,
   });
 
@@ -981,7 +983,7 @@ describe('the job board on the Jobs page', () => {
       .element(page.getByText(fitFrom('Software Engineer 1')).first())
       .toBeInTheDocument();
     await expect
-      .element(page.getByText('The whole posting is on its page at Northwind Freight.'))
+      .element(page.getByText(/^The whole posting is on its page at Northwind Freight\./))
       .toBeVisible();
     await expect
       .element(page.getByRole('link', { name: 'Read it there' }))
@@ -1014,6 +1016,121 @@ describe('the job board on the Jobs page', () => {
     await expect.element(page.getByText('We sail every night.')).toBeVisible();
     await expect.element(page.getByRole('link', { name: 'Read it there' })).not.toBeInTheDocument();
     await expect.element(page.getByText(/The whole posting is on/)).not.toBeInTheDocument();
+  });
+
+  it('shows the posting of one on its employer’s own site here once they allow it', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    employer = { board: 'careers', name: 'jobs.northwind.example', company: 'Northwind Freight' };
+    const [first, second] = ['jobs/1', 'jobs/2'];
+    await kept(2000, {
+      SE: [
+        { ...job('1'), job: first },
+        { ...job('2'), job: second },
+      ],
+    });
+    for (const [at, name] of [
+      [first, 'Software Engineer 1'],
+      [second, 'Software Engineer 2'],
+    ] as const) {
+      const words = `<p>We sail every night as ${at}, and mend the boats by day.</p>`.repeat(5);
+      postings.set(`https://jobs.northwind.example/${at}`, `<h1>${name}</h1>${words}`);
+    }
+    asksForEverySite = () => Promise.resolve(false);
+    show();
+    await open('Software Engineer 1');
+    const showIt = page.getByRole('button', { name: 'Show it here' });
+    await expect.element(showIt).toHaveAccessibleDescription(/asks once, about all websites/);
+    showIt.element().focus();
+    await userEvent.keyboard('{Enter}');
+    await expect
+      .element(page.getByText(/^You didn’t allow it, so fillfree hasn’t read it\./))
+      .toBeVisible();
+    await expect.element(showIt).toHaveFocus();
+    expect(asked).toEqual([]);
+
+    // What it said of a no goes as the browser asks again, so that a second one is said too.
+    const saidNo = page.getByText(/^You didn’t allow it/);
+    const answers = Promise.withResolvers<boolean>();
+    asksForEverySite = () => answers.promise;
+    await userEvent.keyboard('{Enter}');
+    await expect.element(saidNo).not.toBeInTheDocument();
+    answers.resolve(false);
+    await expect.element(saidNo).toBeVisible();
+
+    asksForEverySite = () => Promise.reject(new Error('This function must be called in a press.'));
+    await userEvent.keyboard('{Enter}');
+    await expect
+      .element(page.getByText(/^fillfree couldn’t ask your browser for every website\./))
+      .toBeVisible();
+    await expect.element(saidNo).not.toBeInTheDocument();
+    await expectReportIt('E503', 'jobs');
+
+    asksForEverySite = () => Promise.resolve((isInEverySite = true));
+    await userEvent.keyboard('{Enter}');
+    await expect.element(page.getByText(/every night as jobs\/1/).first()).toBeVisible();
+    await expect.element(showIt).not.toBeInTheDocument();
+    // The job's title has the keyboard, as it did once the job was opened.
+    await expect
+      .element(page.getByRole('heading', { name: 'Software Engineer 1', exact: true }))
+      .toHaveFocus();
+
+    // The next one opens with its own, and nothing to press.
+    await page.getByRole('link', { name: 'Back to jobs' }).click();
+    await open('Software Engineer 2');
+    await expect.element(page.getByText(/every night as jobs\/2/).first()).toBeVisible();
+    await expect.element(showIt).not.toBeInTheDocument();
+  });
+
+  it('offers to only where a yes would bring it, and gives the way there where it wouldn’t', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    employer = { board: 'careers', name: 'jobs.northwind.example', company: 'Northwind Freight' };
+    await kept(2000, {
+      SE: [
+        { ...job('1'), job: 'jobs/1' },
+        { ...job('2'), job: 'jobs/2' },
+      ],
+    });
+    // One whose page was read, and had nothing to say.
+    await db.postings.put({
+      jobId: 'board|careers|jobs.northwind.example/jobs/2',
+      from: 'careers|jobs.northwind.example/jobs/2',
+      stamp: '0'.repeat(64),
+      parts: [],
+    });
+    // One the feed kept, which was on its employer's site too and has gone from the board.
+    const planner = { title: 'Fleet Planner', company: 'Northwind Freight' };
+    for (const listing of [
+      { source: 'remote-ok', sourceId: '9', listing: 'https://remoteok.com/remote-jobs/9' },
+      {
+        source: 'careers',
+        sourceId: 'jobs.northwind.example/jobs/9',
+        listing: 'https://jobs.northwind.example/jobs/9',
+      },
+    ]) {
+      await new JobsRepository(db).keep({ ...planner, ...listing });
+    }
+    show();
+    const showIt = page.getByRole('button', { name: 'Show it here' });
+    const readIt = page.getByRole('link', { name: 'Read it there' });
+    for (const [title, at] of [
+      ['Software Engineer 2', 'jobs/2'],
+      ['Fleet Planner', 'jobs/9'],
+    ] as const) {
+      await open(title);
+      await expect.element(readIt).toHaveAttribute('href', `https://jobs.northwind.example/${at}`);
+      await expect
+        .element(
+          page.getByText('The whole posting is on its page at Northwind Freight.', { exact: true }),
+        )
+        .toBeVisible();
+      // What the board's asked for would have come by now.
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      await expect.element(showIt).not.toBeInTheDocument();
+      await page.getByRole('link', { name: 'Back to jobs' }).click();
+    }
+    await open('Software Engineer 1');
+    await expect.element(showIt).toBeVisible();
+    expect(asked).toEqual([]);
   });
 
   it('reads one on its employer’s own site where the browser lets it into every one', async () => {

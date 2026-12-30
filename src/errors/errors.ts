@@ -845,7 +845,8 @@ export const NAMED_ERRORS = {
   },
   siteAsked: {
     code: 'E503',
-    cause: 'The browser couldn’t be asked to allow again a site fillfree came with.',
+    cause:
+      'The browser couldn’t be asked to allow a site: one fillfree came with, or every one, to show a job’s posting.',
     words: (site) =>
       `fillfree couldn’t ask your browser for ${site}. Try again, or allow it in your browser’s settings.`,
   },
