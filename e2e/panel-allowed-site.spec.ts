@@ -85,6 +85,27 @@ test.describe('where the browser lets fillfree into every site', () => {
   });
 });
 
+test('the side panel asks before it’s on a site fillfree comes only to read postings on', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+  await giveResume(page, 'alex-rivera.pdf');
+  const origin = 'https://practice-studio.bamboohr.com';
+  const address = `${origin}/careers/41`;
+  const { panel, job } = await panelBeside(context, extensionId, {
+    ...EMPLOYER_FORM,
+    ...{ origin, address },
+  });
+
+  await expect(panel.getByRole('heading', { name: 'allow fillfree here.' })).toBeVisible();
+  await expect(job.getByLabel('First name')).toHaveValue('');
+  await panel.getByRole('button', { name: 'Allow this site' }).click();
+  await expect(panel.getByText('Ready to fill 5 of 7 fields.')).toBeVisible();
+  expect((await siteSaw(job)).submissions).toBe(0);
+});
+
 test(`reads nothing on ${SITE} before the person allows it`, async ({
   context,
   page,

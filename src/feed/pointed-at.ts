@@ -1,6 +1,6 @@
 import { employersOn, jobsPagesOn, type OnBoard } from '../boards/on-page';
 import { companyAsked } from '../jobs/company-asked';
-import { isRequiredSite } from '../permissions/hosts';
+import { comesAllowed } from '../permissions/hosts';
 import { domainOf, named as isNamed } from '../research/site';
 import { Employer, type FeedBoard } from './employer-board';
 import { type Found, foundAs, heard, type LookedFor } from './find-employer';
@@ -41,7 +41,7 @@ export function pointedAt(typed: string): Pointed | undefined {
   url.hostname = url.hostname.replace(/\.$/u, '');
   const [on] = employersOn(`"${url.href}"`).filter(isRead);
   if (on !== undefined) return { is: 'board', on };
-  if (isRequiredSite(url)) return undefined;
+  if (comesAllowed(url)) return undefined;
   const { name, domain } = domainOf(url.hostname) ?? {};
   if (name === undefined || domain === undefined) return undefined;
   if (NOT_THEIRS.has(name) || NOT_THEIRS.has(domain)) return undefined;

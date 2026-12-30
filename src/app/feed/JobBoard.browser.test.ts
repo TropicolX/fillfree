@@ -988,6 +988,32 @@ describe('the job board on the Jobs page', () => {
     await expect.element(page.getByRole('button', { name: /queue/ })).not.toBeInTheDocument();
   });
 
+  it('opens one on a system many employers’ sites are on with its posting, or the way to it', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    employer = { board: 'careers', name: 'northwind.bamboohr.com', company: 'Northwind Freight' };
+    await kept(2000, { SE: [{ ...job('1'), job: 'careers/1' }] });
+    show();
+    await open('Software Engineer 1');
+    await expect
+      .element(page.getByText('fillfree couldn’t get the posting from its board.'))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole('link', { name: 'Read it there' }))
+      .toHaveAttribute('href', 'https://northwind.bamboohr.com/careers/1');
+    await expect
+      .element(page.getByText(fitFrom('Software Engineer 1')).first())
+      .toBeInTheDocument();
+    const at = 'https://northwind.bamboohr.com/careers/1/detail';
+    expect(asked).toEqual([at]);
+
+    const description = '<p>We sail every night.</p>';
+    postings.set(at, { result: { jobOpening: { jobOpeningStatus: 'Open', description } } });
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect.element(page.getByText('We sail every night.')).toBeVisible();
+    await expect.element(page.getByRole('link', { name: 'Read it there' })).not.toBeInTheDocument();
+    await expect.element(page.getByText(/The whole posting is on/)).not.toBeInTheDocument();
+  });
+
   it('says a posting on its employer’s own site asked for too little to work out a fit', async () => {
     await settings.set('boardPlaces', ['SE']);
     employer = { board: 'careers', name: 'jobs.northwind.example', company: 'Northwind Freight' };

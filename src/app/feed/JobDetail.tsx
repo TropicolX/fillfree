@@ -74,6 +74,15 @@ function NeedsKey({ words }: { words: string }) {
   );
 }
 
+/** The way to a posting on its employer's own site. */
+function ReadItThere({ at }: { at: string }) {
+  return (
+    <ButtonLink variant="link" href={at} target="_blank" rel="noreferrer">
+      Read it there
+    </ButtonLink>
+  );
+}
+
 export function JobDetail({
   job,
   fitOnBoard,
@@ -236,8 +245,10 @@ export function JobDetail({
       : undefined;
   // On the New Grad list alone, which has no postings, with or without a resume to measure.
   const noneThere = applyAt !== undefined && onlyGoesOn(applyAt) && parts?.length === 0;
-  // The board's file says what the posting on its employer's own site asks, and not its words.
-  const readItAt = job !== 'gone' && parts?.length === 0 ? onItsOwnSite(job) : undefined;
+  // Its page on its employer's own site, to read its posting at where fillfree can't show it. What
+  // it asks is in the board's file all the same.
+  const ownPage = job === 'gone' ? undefined : onItsOwnSite(job);
+  const readItAt = parts?.length === 0 ? ownPage : undefined;
   // Startup Jobs gives a posting only with a key of theirs, and its fit is worked out from that:
   // one from before it was removed can still be here.
   const needsKey = job !== 'gone' && job.source === STARTUP_JOBS && parts?.length === 0;
@@ -293,9 +304,12 @@ export function JobDetail({
               role="status"
             />
             {posting.failed === 'there' && (
-              <Button variant="secondary" onPress={again}>
-                Try again
-              </Button>
+              <div className={styles['waysOn']}>
+                <Button variant="secondary" onPress={again}>
+                  Try again
+                </Button>
+                {ownPage !== undefined && <ReadItThere at={ownPage} />}
+              </div>
             )}
           </div>
         )}
@@ -305,9 +319,7 @@ export function JobDetail({
         {readItAt !== undefined && (
           <div className={styles['fitState']}>
             <p className={styles['fitWords']}>The whole posting is on {restIsOn(job)}.</p>
-            <ButtonLink variant="link" href={readItAt} target="_blank" rel="noreferrer">
-              Read it there
-            </ButtonLink>
+            <ReadItThere at={readItAt} />
           </div>
         )}
         {hasPosting && (

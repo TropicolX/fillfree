@@ -61,6 +61,13 @@ are asked for first. Where that's everywhere, as it is until you choose, those w
 work come first, or else where your profile says you live. So the order can suggest which those are.
 If you open that part of Settings before any of that, fillfree downloads only the list of countries.
 
+**A job you open.** As you open a job on the Jobs page, fillfree asks the site it was found on for its
+posting, straight from your browser and without your cookies. That's a job board, or the system an
+employer's careers site is on: those in Settings, "Sites fillfree may use", and Gem and Zoho
+Recruit, which let any page read their postings. The site can tell that someone at your address
+opened that job, as it can when you go to its page yourself, and is told nothing else about you. A
+job on an employer's site that's on none of these is a link there, and nothing is asked for.
+
 **Companies' logos.** Beside each job in the list, and on each of your applications' cards, fillfree
 shows the company's logo, from logos.fillfree.app. They're hosted as the job board's files are: the
 same for everyone, with no code of mine and no log. The logos are split by the companies' names into

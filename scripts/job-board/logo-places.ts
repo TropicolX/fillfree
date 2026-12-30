@@ -4,7 +4,7 @@ import { pointedAt } from '../../src/feed/pointed-at';
 import { dataOnPage } from '../../src/boards/work-at-a-startup';
 import type { BoardEmployer } from '../../src/job-board/job';
 import { domainOf } from '../../src/research/site';
-import { CAREERPLUGS, ZOHO_RECRUITS } from './ask';
+import { CAREERPLUGS, ZOHO_RECRUITS } from '../../src/boards/job-systems';
 import { dataOn } from './job-page';
 import { webAddress } from './leads';
 import { isCalled, isNamedFor } from './logo-whose';
