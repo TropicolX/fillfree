@@ -973,14 +973,27 @@ describe('the logos of a folder’s employers', () => {
     });
   });
 
-  it('keep the one there was where there’s none any more', async () => {
+  it.each([
+    ['there’s none any more', {}],
+    ['it’s refused', { ...WEB, [LOGO]: failed('HTTP 403') }],
+  ])('keep the one there was where %s', async (_, later) => {
     hiring([[northwind(), 1]]);
     await findLogos(folder, asker(WEB).ask, NOW);
     const before = readLogos(folder).get('greenhouse:northwind');
     // However long ago that was, as it has jobs.
-    await findLogos(folder, asker({}).ask, NOW + 200 * DAY);
+    await findLogos(folder, asker(later).ask, NOW + 200 * DAY);
     const after = readLogos(folder).get('greenhouse:northwind');
     expect(after).toEqual({ ...before, triedAt: NOW + 200 * DAY });
+  });
+
+  it('let the one there was go where its host keeps programs from it now', async () => {
+    hiring([[northwind(), 1]]);
+    await findLogos(folder, asker(WEB).ask, NOW);
+    expect(readLogos(folder).get('greenhouse:northwind')?.logo?.from).toBe(LOGO);
+    const shut = answered('User-agent: *\nDisallow: /');
+    const web = { ...WEB, 'https://logos.example/robots.txt': shut };
+    await findLogos(folder, asker(web).ask, NOW + 90 * DAY);
+    expect(readLogos(folder).get('greenhouse:northwind')).toEqual({ triedAt: NOW + 90 * DAY });
   });
 
   it.each([
