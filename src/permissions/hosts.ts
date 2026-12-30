@@ -50,6 +50,10 @@ const JOB_SYSTEMS = [
   { pattern: 'https://*.homerun.co/*', use: 'Postings on Homerun, as you open a job' },
   { pattern: 'https://*.pinpointhq.com/*', use: 'Postings on Pinpoint, as you open a job' },
   { pattern: 'https://*.softgarden.io/*', use: 'Postings on softgarden, as you open a job' },
+  {
+    pattern: 'https://recruiting.paylocity.com/*',
+    use: 'Postings on Paylocity, as you open a job',
+  },
 ] as const;
 
 /** Applying: autofill, Ask AI, the agent and spotting a finished application (SPEC 4.7 to 4.11). */
