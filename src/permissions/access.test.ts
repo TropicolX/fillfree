@@ -147,6 +147,15 @@ describe('site access', () => {
     expect(await access.hasDomain('example.org')).toBe(false);
   });
 
+  it('keeps a yes to the own site of a company whose system others’ jobs are on, for that alone', async () => {
+    const access = createSiteAccess(fakePermissions(REQUIRED).api);
+
+    expect(await access.hasDomain('bamboohr.com')).toBe(false);
+    expect(await access.requestDomain('bamboohr.com')).toBe(true);
+    expect(await access.hasDomain('bamboohr.com')).toBe(true);
+    expect(await access.has('https://northwind.bamboohr.com/careers/41')).toBe(false);
+  });
+
   it('isn’t let into a site it came only to read postings on, until the person allows it', async () => {
     const { api } = fakePermissions(REQUIRED);
     const access = createSiteAccess(api);

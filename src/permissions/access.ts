@@ -53,8 +53,8 @@ export function createSiteAccess(
   const isIn = async (pattern: string, isFor: (leave: string) => boolean): Promise<boolean> => {
     if (!(await permissions.contains({ origins: [pattern] }))) return false;
     const { origins = [] } = await permissions.getAll();
-    const leaves = [...origins, ...(await allowed.all())];
-    return leaves.some((leave) => !isOnlyRead(leave) && isFor(leave));
+    const leaves = [...origins.filter((origin) => !isOnlyRead(origin)), ...(await allowed.all())];
+    return leaves.some(isFor);
   };
   /** Asks for a pattern: where the browser lets fillfree in there already, it says yes unseen. */
   const ask = async (pattern: string): Promise<boolean> => {
@@ -69,7 +69,8 @@ export function createSiteAccess(
 
   return {
     has: async (url: string): Promise<boolean> =>
-      isIn(sitePattern(url), (leave) => covers(leave, new URL(url))),
+      // A yes to a system's own domain, as one that's hiring, is none to its customers' sites there.
+      isIn(sitePattern(url), (leave) => !isOnlyRead(leave) && covers(leave, new URL(url))),
     request: async (url: string): Promise<boolean> => ask(sitePattern(url)),
     /** Whether fillfree may read a company's own site (`domainPattern`). */
     hasDomain: (domain: string) =>
