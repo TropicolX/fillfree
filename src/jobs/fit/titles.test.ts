@@ -32,6 +32,8 @@ describe('the main words of a title', () => {
     expect(words('Student Advisor')).toBe('student advisor');
     expect(words('Contracts Manager')).toBe('contract manager');
     expect(words('Contract Rope Engineer')).toBe('rope engineer');
+    expect(words('Hiring Manager')).toBe('hiring manager');
+    expect(words('Now Hiring Night Cook')).toBe('night cook');
   });
 
   it('say a head of something or a lead does the work, where they name no one else', () => {
@@ -49,7 +51,14 @@ describe('the main words of a title', () => {
 
   it('end with the kind of work said before an “of” or a “for”', () => {
     expect(words('Manager of Rope Engineers')).toBe('rope engineer manager');
-    expect(words('Rope Assistant to the Manager')).toBe('rope manager assistant');
+    // Whoever an assistant is to, their own work is an assistant's.
+    expect(words('Rope Assistant to the Manager')).toBe('rope assistant');
+    expect(words('Personal Assistant to the Rope Manager')).toBe('personal rope assistant');
+    expect(words('Assistant for the Rope Manager')).toBe('rope manager assistant');
+    // An officer who's a chief is one.
+    expect(words('Chief Rope Officer')).toBe('rope chief');
+    expect(words('Chief Officer, Night Ferry')).toBe('chief night ferry');
+    expect(words('Rope Officer to the Chief')).toBe('rope officer chief');
     expect(words('Rope Engineer in Training')).toBe('rope training engineer');
     // A head or a lead of something, whoever they're of.
     expect(words('Head of Ropes and Sails')).toBe('rope sail head');
@@ -128,9 +137,15 @@ describe('the main words of a title', () => {
       expect(titlesIn(said)).toEqual([['pilot', 'cook'], ['pilot'], ['cook']]);
     }
     // And by any mark a headline puts between them, but those that can be in a word.
-    for (const mark of ['•', '; ', ' ➜ ', ': ', '\n', '. ', ' · ', '·', ' / ', ' + ']) {
+    for (const mark of ['•', '; ', ' ➜ ', ': ', ' · ', '·', ' / ', ' + ']) {
       expect(titlesIn(`Pilot${mark}Cook`), mark).toEqual([['pilot', 'cook'], ['cook'], ['pilot']]);
     }
+    // None goes on over a sentence's end, but a word cut short doesn't end one.
+    for (const end of ['\n', '. ', '! ', '? ']) {
+      expect(titlesIn(`Pilot${end}Cook`), end).toEqual([['pilot'], ['cook']]);
+    }
+    expect(titlesIn('Asst. Rope Manager')).toContainEqual(['asst', 'rope', 'manager']);
+    expect(titlesIn('Pilot J. Rope Manager')).toContainEqual(['pilot', 'j', 'rope', 'manager']);
     for (const one of ['Pilot/Cook', 'Pilot-cook', 'Pilot\u00a0cook']) {
       expect(titlesIn(one), one).toEqual([['pilot', 'cook']]);
     }
@@ -153,6 +168,20 @@ describe('the main words of a title', () => {
     expect(titlesIn('Harbour boat pilot')).toEqual([['harbour', 'boat', 'pilot']]);
     expect(titlesIn('Harbour Pilot')).toEqual([['harbour', 'pilot']]);
     expect(titlesIn('Senior, 2027')).toEqual([]);
+  });
+
+  it('come once from a long answer, and from the start of one that goes on', () => {
+    const said = 'Night pilot and boat pilot and harbour pilot at sea';
+    const sentences = titlesIn(said).filter((words) => words.length > 4);
+    expect(sentences).toEqual([['night', 'pilot', 'boat', 'pilot', 'harbour', 'pilot', 'sea']]);
+    // Only one that's all in the other, by whole words.
+    const both = ['Boat', 'Lifeboat'].map((one) => `${one} and sea and tide and reef pilot. `);
+    expect(titlesIn(both.join('')).filter((words) => words.length > 4)).toEqual([
+      ['boat', 'sea', 'tide', 'reef', 'pilot'],
+      ['lifeboat', 'sea', 'tide', 'reef', 'pilot'],
+    ]);
+    const goesOn = titlesIn(`${'We sail at night. '.repeat(200)}Rope Manager`);
+    expect(goesOn).toEqual([['sail', 'night'], ['sail']]);
   });
 });
 
@@ -262,6 +291,7 @@ describe('how alike titles are', () => {
     expect(alike(['Developer'], plain, ['sonar'])).toEqual([0.6, 0.2, 1]);
     // A skill named as a kind of work is no more than that.
     expect(alike(['Tide Developer'], ['Rope Analyst'], ['analyst'])).toEqual([0]);
+    expect(alike(['Rope Clerk'], ['Executive Assistant'], ['executive'])).toEqual([0.2]);
   });
 
   it('is of a role’s title however long that is', () => {
@@ -339,6 +369,18 @@ describe('how alike titles are', () => {
     expect(alikeSaid('Tide engineer to rope manager', titles)[0]).toBe(1);
     expect(alikeSaid('From rope assistant to night nurse', nurse)[1]).toBe(1);
     expect(alikeSaid('Assistant to the night nurse', nurse)[1]).toBe(0.4);
+    // One who's "to" someone doesn't do that one's work, however long it's said.
+    const boss = ['Rope Safety Director', 'Chief Rope Officer'];
+    for (const said of [
+      'Executive assistant to the rope safety director',
+      'Executive assistant to the rope safety director at Kelpline Boats',
+      'Moved from the docks. Now executive assistant to the rope safety director',
+      'Executive assistant to the chief rope officer at Kelpline Boats',
+    ]) {
+      expect(Math.max(...alikeSaid(said, boss)), said).toBeLessThan(0.4);
+      expect(alikeSaid(said, ['Executive Assistant']), said).toEqual([1]);
+    }
+    expect(alikeSaid('Chief rope officer', boss)).toEqual([0.67, 1]);
     // A "from" in another thing they list is nothing to do with it.
     const now = 'Moved from diving, now assistant to the night nurse';
     expect(alikeSaid(now, nurse)[1]).toBeLessThan(0.5);
@@ -363,6 +405,7 @@ describe('how alike titles are', () => {
     expect(alikeSaid('Night harbour boat pilot', ['Night Pilot'])).toEqual([0.67]);
     // Nor the kinds of work alone.
     expect(alikeSaid('Rope writer editor of sails', ['Writer Editor'])).toEqual([0.2]);
+    expect(alikeSaid('Rope writer editor', ['Writer Editor'])).toEqual([0.2]);
     expect(alikeSaid('Rope writer editor of sails beside winches', ['Writer Editor'])).toEqual([0]);
   });
 

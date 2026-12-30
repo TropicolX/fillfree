@@ -2,7 +2,7 @@ import type { PostingPart } from '../../boards/description';
 import { degreeLevel, type DegreeLevel } from '../../engine/degrees';
 import { languageOf } from './language';
 import { languagesSaid } from './languages-asked';
-import { fieldOf, mainWords, withDoer } from './title-words';
+import { fieldOf, isSentence, mainWords, withDoer } from './title-words';
 import {
   CUT_AT,
   isAdverb,
@@ -340,11 +340,19 @@ export function titleWords(title: string): readonly string[] {
   return withDoer([...main, ...more]);
 }
 
+/** The most of what someone says that's read for titles: an answer can go on for pages. */
+const LONGEST_SAID = 2000;
+/**
+ * What ends a sentence, as no title goes on over it: a line's end, or a full stop but one that only
+ * cuts a word short ("Asst. Manager").
+ */
+const SENTENCE_ENDS =
+  /\n|[!?]\s|(?<!\b(?:assoc|asst|co|dept|dir|dr|eng|exec|gen|intl|jr|mgr|no|prof|reg|sr|st|tech|vs|\p{L}))\.\s/giu;
 /**
  * What parts the things someone says of themselves in a list: any mark but those within a word. A
  * dash parts a title's own words as well (`TITLE_PARTS`).
  */
-const LISTED = /\n|\s[/+]\s|\.\s|[^\p{L}\p{M}\p{N}\s./+#&'’\-‐‑–—]/gu;
+const LISTED = /\s[/+]\s|[^\p{L}\p{M}\p{N}\s./+#&'’\-‐‑–—]/gu;
 /**
  * What can part one title from the next in one of those: an "and", an "or", and a "to", but after
  * someone who's "to" another ("Engineer to manager" and "From assistant to manager", not "Assistant
@@ -374,18 +382,36 @@ function stretches(one: string): string[] {
 }
 
 /**
- * The titles in what someone says of themselves, each by its main words: all of it, and from each
- * thing they list on, as a title can have a comma in it ("Diver • Manager, Rope Safety"); then each
- * title in each of those things ("Diver and Health and Safety Manager at a harbour"). Each once.
+ * The titles in a sentence, each by its main words: all of it, and from each thing it lists on, as a
+ * title can have a comma in it ("Diver • Manager, Rope Safety"); then each title in each of those
+ * things ("Diver and Health and Safety Manager at a harbour").
+ */
+function titlesInOne(sentence: string): (readonly string[])[] {
+  const from = [0, ...[...sentence.matchAll(LISTED)].map(({ index }) => index)];
+  const each = sentence.split(LISTED).flatMap(stretches).flatMap(wordsInParts);
+  return [
+    ...from.flatMap((at) => asFarAs(sentence.slice(at))).map(titleWords),
+    ...each.map(withDoer),
+  ];
+}
+
+/**
+ * The titles in what someone says of themselves, or wants next, each once: less any that go on for a
+ * sentence and are all in a longer one.
  */
 export function titlesIn(said: string): (readonly string[])[] {
-  const from = [0, ...[...said.matchAll(LISTED)].map(({ index }) => index)];
-  const each = said.split(LISTED).flatMap(stretches).flatMap(wordsInParts);
-  const titles = [
-    ...from.flatMap((at) => asFarAs(said.slice(at))).map(titleWords),
-    ...each.map(withDoer),
-  ].filter((words) => words.length > 0);
-  return [...new Map(titles.map((words) => [words.join(' '), words])).values()];
+  const all = said
+    .slice(0, LONGEST_SAID)
+    .split(SENTENCE_ENDS)
+    .flatMap(titlesInOne)
+    .filter((words) => words.length > 0);
+  const titles = [...new Map(all.map((words) => [` ${words.join(' ')} `, words]))];
+  const sentences = titles.flatMap(([key, words]) => (isSentence(words) ? [key] : []));
+  return titles.flatMap(([key, words]) =>
+    isSentence(words) && sentences.some((other) => other !== key && other.includes(key))
+      ? []
+      : [words],
+  );
 }
 
 /**

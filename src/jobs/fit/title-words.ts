@@ -23,7 +23,7 @@ const LEVELS = wordSet(`senior sr snr junior jr lead principal staff head intern
   de du des la le les et en der die das und fur im zum zur als van het een voor el los y e di del da
   do dos para`);
 /** Those of them that a job can be in, said right before the kind of work: "Contracts Manager". */
-const ALSO_IN = wordSet('contract placement stage student');
+const ALSO_IN = wordSet('contract hiring placement stage student');
 
 /** The kinds of work, each with the words that say it, as a title's words are compared. */
 const KINDS = [
@@ -104,6 +104,12 @@ function sayingWords(words: readonly string[], isOf = false): string[] {
       main.push(word);
     }
   }
+  // "Chief Financial Officer" is a chief: said last, as the kind of work is.
+  const chief = main.indexOf('chief');
+  const officer = main.indexOf('officer');
+  if (chief >= 0 && officer > chief) {
+    main.splice(chief, officer + 1 - chief, ...main.slice(chief + 1, officer), 'chief');
+  }
   const isWork = (word: string) => workOf(word) > 0;
   const next = words[words.indexOf(main[0] ?? '') + 1] ?? '';
   const isByItself = isOf && (next === '' || SMALL_WORDS.has(next) || LEVELS.has(next));
@@ -133,7 +139,8 @@ function isAfterWork(small: string, before: readonly string[], work: string): bo
 /**
  * The main words of a title, or of a part of it, from all of them as terms are compared. A kind of
  * work said right before an "of" or a "for" is put last, where `kindOf` looks for it: "Head of
- * Developer Relations" is a head in "developer relations".
+ * Developer Relations" is a head in "developer relations". Whoever an assistant is "to" has a kind of
+ * work that isn't theirs, so of them only what they're in is said.
  */
 export function mainWords(words: readonly string[]): string[] {
   for (const [at, small] of words.entries()) {
@@ -142,10 +149,16 @@ export function mainWords(words: readonly string[]): string[] {
     const first = sayingWords(before);
     const work = first.pop() ?? '';
     if (!isAfterWork(small, before, work)) continue;
-    return [...first, ...sayingWords(words.slice(at), small === 'of'), work];
+    const then = sayingWords(words.slice(at), small === 'of');
+    return [...first, ...(small === 'to' ? then.filter((word) => workOf(word) === 0) : then), work];
   }
   return sayingWords(words);
 }
+
+/** Past this many main words what someone says is a sentence, and not a title or little more. */
+const LONGEST_TITLE = 4;
+/** Whether some main words are a sentence's: one is alike only to a title that's said in it. */
+export const isSentence = (words: readonly string[]): boolean => words.length > LONGEST_TITLE;
 
 /** A title's main words with who does the work, where they name only the work. */
 export function withDoer(words: readonly string[]): readonly string[] {
