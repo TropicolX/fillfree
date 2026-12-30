@@ -57,13 +57,12 @@ const GONE = '<div class="badjob"';
 const ITS_LIST = /\s+(?:(?:career|employment|job) (?:openings|opportunities)|jobs)$/i;
 /** What a list is called that's named for nobody, or that nobody is to use. */
 const NOBODYS =
-  /^(?:do not use\b.*|(?:(?:all|company|current|open|our) )*(?:careers|default|jobs?|job (?:openings|opportunities)|openings|positions))$/i;
+  /^(?:do not use\b.*|(?:(?:all|company|current|open|our) )*(?:careers|default|jobs?|(?:(?:career|employment|job) )?(?:openings|opportunities)|positions))$/i;
 /** The employer a list is named for. */
 function namedFor(title: string): string | undefined {
-  const name = title.trim();
-  if (NOBODYS.test(name)) return undefined;
-  const its = cleaned(name)?.replace(ITS_LIST, '');
-  return its === undefined || NOBODYS.test(its) ? undefined : its;
+  // What it says after a dash is about the list, if anything: "Kelpline - Job Openings".
+  const [first = ''] = title.trim().split(/\s+[-–—|]\s+/);
+  return NOBODYS.test(first) ? undefined : cleaned(first)?.replace(ITS_LIST, '');
 }
 
 function placeOf({ LocationName, ShouldDisplayLocation, JobLocation }: Job): string {
