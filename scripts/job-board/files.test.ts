@@ -160,6 +160,33 @@ describe('the board’s files', () => {
     ]);
   });
 
+  it('have those on Work at a Startup once, and take none it hasn’t as a sign there are none', () => {
+    const company = 'Northwind Freight';
+    const kept = (id: string, title: string) => ({ readAt: NOW, job: inSweden(id, title) });
+    const read = { readAt: NOW, triedAt: NOW };
+    const of = (...titles: [id: string, title: string][]) =>
+      Object.fromEntries(titles.map(([id, title]) => [id, { said: '', ...kept(id, title) }]));
+    const on = 'www.workatastartup.com';
+    const theirs = of(['7', 'Senior Engineer'], ['8', 'Purser'], ['9', 'Diver']);
+    writeEntries(join(folder, 'systems'), [
+      [`${on}/northwind-freight`, { ...read, company, jobs: theirs }],
+      // One with nothing there may have jobs elsewhere.
+      [`${on}/kelpline`, { ...read, company: 'Kelpline', jobs: {} }],
+      ['tidewater.bamboohr.com', { ...read, company: 'Tidewater', jobs: {} }],
+    ]);
+    const site = { ...read, others: {}, refused: {} };
+    const pages = { 'jobs/2': { company, ...kept('jobs/2', 'Purser') } };
+    writeEntries(join(folder, 'careers'), [
+      ['careers.northwind.example', { ...site, jobs: pages }],
+    ]);
+    const listed = (id: string, title: string) => ({ company, job: inSweden(id, title) });
+    const jobs = [listed('11', 'Diver'), listed('12', 'Night Cook')];
+    writeFileSync(join(folder, 'new-grad.json'), JSON.stringify({ readAt: NOW, jobs }));
+    filesOf([inSweden('1', 'Senior Engineer')]);
+    expect(jobsOf('SE').map(([, id]) => id)).toEqual(['1', 'jobs/2', '9', '12']);
+    expect(none()).toEqual(['Harbour', 'Tidewater']);
+  });
+
   describe('have a list’s job, and its employer’s site’s of the same title,', () => {
     const company = 'Northwind Freight';
     /** Which are there: '7' is the site's and '8' the list's, both in Fjordvik unless it's said. */
@@ -294,12 +321,13 @@ describe('the board’s files', () => {
     ]);
   });
 
+  /** The names of the companies with nothing open, as the last files have them. */
+  const none = () => {
+    const { none: name } = indexIn(folder);
+    return name && (JSON.parse(gunzipSync(readFileSync(at(`2/${name}`))).toString()) as unknown);
+  };
+
   describe('name the companies with nothing open,', () => {
-    /** The names, as the last files have them. */
-    const none = () => {
-      const { none: name } = indexIn(folder);
-      return name && (JSON.parse(gunzipSync(readFileSync(at(`2/${name}`))).toString()) as unknown);
-    };
     /** Knows of some employers on Lever, by the names their boards have, and what each is called. */
     const know = (companies: Record<string, string | undefined>) => {
       const known = Object.entries(companies).map(([name, company]) => ({

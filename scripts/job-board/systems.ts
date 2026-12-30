@@ -6,6 +6,7 @@ import { careerplug } from './careerplug';
 import { gem } from './gem';
 import { jazzhr } from './jazzhr';
 import { pinpoint } from './pinpoint';
+import { workAtAStartup } from './work-at-a-startup';
 import { zohorecruit } from './zohorecruit';
 
 /*
@@ -75,6 +76,15 @@ export interface ListingEach extends Any, Partial<Postings>, Partial<Naming> {
   readList: (data: unknown) => InList[] | undefined;
   /** What it says where it's no employer's: that the site is gone, or is a recruitment agency's. */
   whoseElse?: (data: unknown) => 'gone' | 'agency' | undefined;
+  /** How long a site with jobs is left before it's read again, where that's not as others are. */
+  leftFor?: number;
+  /** The board its jobs are shown on, where a site there isn't its employer's own careers site. */
+  board?: 'work-at-a-startup';
+  /**
+   * Where its sites are found, in place of the crawls: a page that names some, and what names more
+   * on that and on each of their lists.
+   */
+  names?: { from: string; sitesIn: (data: unknown) => string[] };
 }
 
 /** One that lists every employer's jobs together, in a few files. */
@@ -94,6 +104,7 @@ export const SYSTEMS: readonly System[] = [
   gem,
   jazzhr,
   pinpoint,
+  workAtAStartup,
   ...zohorecruit,
 ];
 

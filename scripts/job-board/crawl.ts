@@ -36,8 +36,8 @@ const BOARDS_AT: readonly string[] = [
   'io,greenhouse,eu,job-boards)/',
   'io,greenhouse,job-boards)/',
 ];
-/** The systems whose employers are found so (`systems.ts`): one that lists them all needn't be. */
-const FOUND_ON = SYSTEMS.filter((system) => !listsAll(system));
+/** The systems whose employers are found so (`systems.ts`): one that lists or names them needn't be. */
+const FOUND_ON = SYSTEMS.filter((system) => !listsAll(system) && system.names === undefined);
 /** Where theirs are: on a host of each one's own there, or all on one. */
 const SYSTEMS_AT = FOUND_ON.map(
   ({ domain, isOneHost }) =>

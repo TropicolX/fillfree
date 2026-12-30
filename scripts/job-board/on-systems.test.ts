@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { drawnFrom } from '../../src/boards/work-at-a-startup.fixture';
 import { GIVEN_UP, OUT_OF_TIME, type Answer, type Ask } from './ask';
 import { writeEntries } from './kept-files';
 import { writeOnSystems } from './known';
@@ -15,6 +16,8 @@ const NOW = Date.parse('2027-03-01T09:00:00Z');
 const NORTHWIND = 'northwind.bamboohr.com';
 const HARBOUR = 'harbour-ferries.bamboohr.com';
 const KELPLINE = 'kelpline.applytojob.com';
+/** Where the startups on Work at a Startup are found from (`work-at-a-startup.ts`). */
+const STARTUPS = 'https://www.workatastartup.com/';
 
 let folder = '';
 beforeEach(() => {
@@ -61,6 +64,7 @@ function system(all: Record<string, There | Answer>, refusing: readonly string[]
       const list = '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>';
       return Promise.resolve(answered(list));
     }
+    if (address === STARTUPS) return Promise.resolve(answered(''));
     asked.push(address.replace('https://', '').replace('.bamboohr.com/careers', ''));
     return Promise.resolve(answerTo(address));
   };
@@ -508,6 +512,100 @@ describe('reading sites on job systems', () => {
     ]);
   });
 
+  describe('on Work at a Startup, where each company’s page names others', () => {
+    /** Companies there by their names in its addresses: their jobs' titles, and whom they name. */
+    interface Startup {
+      jobs?: Record<number, string>;
+      names?: string[];
+    }
+    /** The site with these on it, and what was asked of it: its front page names the first. */
+    function startups(all: Record<string, Startup>, front = Object.keys(all).slice(0, 1)) {
+      const asked: string[] = [];
+      const slugs = (of: readonly string[]) => of.map((slug) => ({ slug }));
+      const company = (slug: string) => ({ name: `${slug} Ltd`, slug });
+      const pageAt = (path: string): string | undefined => {
+        if (path === '') {
+          const hiringCompanies = front.map((slug) => ({ path: `/companies/${slug}` }));
+          return drawnFrom({ hiringCompanies, jobs: [] });
+        }
+        const [kind, at = ''] = path.split('/');
+        if (kind === 'companies') {
+          const { jobs = {}, names = [] } = all[at] ?? {};
+          const listed = Object.entries(jobs).map(([id, title]) => ({ id: Number(id), title }));
+          const props = { company: { ...company(at), jobs: listed }, otherCompanies: slugs(names) };
+          return all[at] && drawnFrom(props);
+        }
+        const [slug = '', its] = Object.entries(all).find(([, { jobs }]) => jobs?.[+at]) ?? [];
+        const said = { title: its?.jobs?.[+at], location: 'Ystad, SE', descriptionHtml: 'Sail.' };
+        return its && drawnFrom({ job: said, company: company(slug) });
+      };
+      const ask: Ask = (address, what) => {
+        if (!address.startsWith(STARTUPS)) {
+          return Promise.resolve({ kind: 'failed', why: 'HTTP 503' });
+        }
+        expect(what).toBe('page');
+        asked.push(address.slice(STARTUPS.length));
+        const data = pageAt(asked.at(-1) ?? '');
+        return Promise.resolve(data === undefined ? { kind: 'gone' } : { kind: 'answered', data });
+      };
+      return { ask, asked };
+    }
+    const THREE = {
+      kelpline: { jobs: { 1: 'Diver' }, names: ['northwind', 'kelpline'] },
+      northwind: { jobs: { 2: 'Purser', 3: 'Pilot' }, names: ['kelpline', 'pike'] },
+      pike: { names: ['gone'] },
+    };
+
+    it('finds them all from its front page, each read once', async () => {
+      const { ask, asked } = startups(THREE);
+      const said = await readSystems(folder, ask, NOW);
+      expect(said).toContain('3 jobs on 2 sites on job systems, of 4: 4 of the 4 due read\n');
+      expect(asked.toSorted()).toEqual([
+        '',
+        ...['companies/gone', 'companies/kelpline', 'companies/northwind', 'companies/pike'],
+        ...['jobs/1', 'jobs/2', 'jobs/3'],
+      ]);
+      const kelpline = onSystems(folder, NOW).find(({ employer }) => employer.name === 'kelpline');
+      expect(kelpline).toMatchObject({
+        employer: { board: 'work-at-a-startup', name: 'kelpline', company: 'kelpline Ltd' },
+        jobs: [{ job: '1', title: 'Diver', places: ['Ystad, Sweden'], countries: ['SE'] }],
+      });
+      expect(held().toSorted()).toEqual([
+        ['kelpline', '1 Diver'],
+        ['northwind', '2 Purser', '3 Pilot'],
+        ['pike'],
+      ]);
+    });
+
+    it('goes on with those it knows, once a day, and with any new one', async () => {
+      await readSystems(folder, startups(THREE).ask, NOW);
+      const now = { ...THREE, harbour: { jobs: { 4: 'Cook' } } };
+      const soon = startups(now, []);
+      await readSystems(folder, soon.ask, NOW + 19 * HOUR);
+      expect(soon.asked).toEqual(['']);
+      // Its front page names none of them now.
+      const later = startups({ ...now, northwind: { names: ['harbour'] } }, []);
+      await readSystems(folder, later.ask, NOW + 20 * HOUR);
+      expect(later.asked).toEqual([
+        '',
+        ...['companies/kelpline', 'companies/northwind', 'companies/harbour', 'jobs/4'],
+      ]);
+      expect(held(NOW + 20 * HOUR).toSorted()).toEqual([
+        ['harbour', '4 Cook'],
+        ['kelpline', '1 Diver'],
+        ['northwind'],
+        ['pike'],
+      ]);
+    });
+
+    it('has those it knows still, where its front page can’t be read', async () => {
+      await readSystems(folder, startups(THREE).ask, NOW);
+      const down: Ask = () => Promise.resolve({ kind: 'failed', why: 'HTTP 503' });
+      await readSystems(folder, down, NOW + DAY);
+      expect(held(NOW + DAY)).toHaveLength(3);
+    });
+  });
+
   it('forgets a site that isn’t in its list any more', async () => {
     await readSystems(folder, system({ [NORTHWIND]: northwind({ 65: 'Diver' }) }).ask, NOW);
     await readSystems(folder, system({}).ask, NOW + DAY);
@@ -522,7 +620,7 @@ describe('reading a system whose lists have the postings', () => {
     writeFileSync(join(folder, 'on-systems.json'), JSON.stringify([SITE]));
     const asked: string[] = [];
     const ask: Ask = (address, what) => {
-      if (address.startsWith('https://app.jazz.co/')) {
+      if (address.startsWith('https://app.jazz.co/') || address === STARTUPS) {
         return Promise.resolve({ kind: 'failed', why: 'HTTP 502' });
       }
       asked.push(`${what ?? 'list'} ${address}`);
@@ -585,6 +683,7 @@ describe('reading a system that lists everyone’s jobs together', () => {
         const data = `<urlset xmlns="http://x">${urls.join('')}</urlset>`;
         return Promise.resolve({ kind: 'answered', data });
       }
+      if (address === STARTUPS) return Promise.resolve({ kind: 'gone' });
       expect(what).toBe('page');
       const id = pathname.split('/').at(-1) ?? '';
       asked.push(`${hostname.split('.')[0] ?? ''}/${id}`);
