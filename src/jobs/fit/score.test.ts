@@ -23,6 +23,14 @@ const PEOPLE = [
   { profile: PLANNER, wants: 'Harbour pilot' },
   // No dates, degree or languages but the one it's written in.
   { profile: profileOf({ headline: 'Pilot', skills: [{ id: 's', name: 'Tide tables' }] }) },
+  // One title says the kind of work, and another what in.
+  {
+    profile: profileOf({
+      ...PLANNER,
+      experience: [...PLANNER.experience, role('Chart Engineer', '2019-01')],
+      headline: 'Mooring',
+    }),
+  },
 ].map((person) => ({ ...person, now: NOW }));
 
 const term = (key: string, weight: number, asked: boolean): Term => ({
@@ -37,7 +45,11 @@ const TERMS = [
   'mooring line',
   'tide',
 ];
-const TITLES = ['Fleet Planner', 'Senior Harbour Pilot', 'Deckhand', 'Pilot (Night)', 'Senior'];
+const TITLES = [
+  ...['Fleet Planner', 'Senior Harbour Pilot', 'Deckhand', 'Pilot (Night)', 'Senior'],
+  ...['Mooring Engineer', 'Sonar Engineer', 'Engineer, Tide Tables', 'Mooring'],
+  ...['Fleet Manager', 'Night Pilot'],
+];
 
 const titleAt = (at: number) => TITLES[at % TITLES.length] ?? '';
 

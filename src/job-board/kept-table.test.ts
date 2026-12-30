@@ -135,15 +135,25 @@ describe('a table as it’s kept in the browser', () => {
     };
     const found = {
       'Senior Harbour Pilots': ['harbour', 'pilot'],
-      'Head of Tides and Moorings': ['tide', 'mooring'],
+      'Head of Tides and Moorings': ['tide', 'mooring', 'head'],
+      'Head Cook': ['cook'],
+      'Chief Executive': ['executive', 'chief'],
+      'PA to the Rope Director': ['rope', 'assistant'],
+      'Executive PA': ['executive', 'assistant'],
+      'EA/PA to the CEO': ['ceo', 'assistant'],
+      'PA, Ystad': ['assistant'],
+      'IT Manager': ['it', 'manager'],
+      'Manager, Rope Engineering': ['manager', 'rope', 'engineering'],
       'Purser II (Night)': ['purser'],
       'Cooks / Bakers, Ystad': ['cook', 'baker'],
-      'Jr. Fleet-Planning Manager - Nordhamn': ['fleet-planning', 'manager'],
+      'Jr. Fleet-Planning Manager - Nordhamn': ['fleet', 'planning', 'manager'],
+      'Engineering Intern, Tidal Charts': ['engineer', 'tidal', 'chart'],
+      'Full-stack Developer 2 (Night)': ['fullstack', 'developer'],
       'C++ Diver': ['c++', 'diver'],
     };
     const now = Object.fromEntries(Object.keys(found).map((title) => [title, titleWords(title)]));
     // They're kept as they were found, so where `found` has to change `FORM` does too.
-    expect({ FORM, found: now }).toEqual({ FORM: 2, found });
+    expect({ FORM, found: now }).toEqual({ FORM: 3, found });
     for (const [title, words] of Object.entries(everyWord)) {
       expect(plainWords(title)).toEqual(words);
     }

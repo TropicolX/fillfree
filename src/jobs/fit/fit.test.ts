@@ -61,7 +61,8 @@ describe('a job’s fit against a profile', () => {
     const navigator = profileOf({ headline: 'Navigator' });
     expect(fitOf(navigator, asks)?.score).toBe(38);
     expect(fitOf(navigator, asks, 'A fleet planner role')?.score).toBe(100);
-    expect(fitOf(profileOf({ headline: 'Planner' }), asks)?.score).toBe(69);
+    // One of its two words, and all of theirs: two thirds alike.
+    expect(fitOf(profileOf({ headline: 'Planner' }), asks)?.score).toBe(79);
     // And says which has it.
     expect(fitOf(profileOf({ headline: 'Fleet planner and navigator' }), asks)?.fits).toEqual([
       { kind: 'title', title: 'Fleet planner and navigator', from: 'headline' },

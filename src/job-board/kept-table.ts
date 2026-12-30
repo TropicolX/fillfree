@@ -16,7 +16,7 @@ import { wordsIn, wordsOfEach } from './table-words';
  * The form below, and the words that `titleWords` and `plainWords` find. When any of them changes
  * this gets the next number, and the tables that are here are kept again.
  */
-export const FORM = 2;
+export const FORM = 3;
 
 const Packed = z.union([
   z.instanceof(Uint8Array),

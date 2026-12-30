@@ -3,6 +3,14 @@ import { degreeLevel, type DegreeLevel } from '../../engine/degrees';
 import { languageOf } from './language';
 import { languagesSaid } from './languages-asked';
 import {
+  fieldOf,
+  isSentence,
+  mainWords,
+  SHORT_ASSISTANT,
+  TO_SOMEONE,
+  withDoer,
+} from './title-words';
+import {
   CUT_AT,
   isAdverb,
   isTimeSpan,
@@ -307,16 +315,124 @@ const languagesIn = (lines: readonly PostingLine[]): string[] => [
   ...new Set(lines.flatMap(({ line }) => languagesSaid(line).map(({ says }) => says))),
 ];
 
-/** Level words in a title, which say how senior, not what the job is. */
-const TITLE_LEVEL =
-  /^(senior|sr|snr|junior|jr|lead|principal|staff|head|intern|graduate|associate|entry|mid|level|i|ii|iii|iv)$/;
+/** What parts a title's words. */
+const TITLE_PARTS = /[,(|]|\s[-–—]\s/;
+/** Said of who can apply, as German titles must: "m/w/d". */
+const ANY_GENDER = /^[dfhikmvwx](?:\/[dfhikmvwx])+$/;
 
-/** A title's main words: before a comma, a dash or a bracket, less its level. */
-export function titleWords(title: string): string[] {
-  const [main = ''] = title.split(/,|\s[-–—|]\s|\(/);
-  return wordsOf(main)
-    .filter((word) => !TITLE_LEVEL.test(word) && !SMALL_WORDS.has(word))
-    .map(stem);
+/** A title's words in its parts, those of each with a hyphen's or a slash's apart. */
+const wordsInParts = (title: string): string[][] =>
+  title
+    .split(TITLE_PARTS)
+    .map((part) =>
+      mainWords(
+        wordsOf(part)
+          .filter((word) => !ANY_GENDER.test(word))
+          .flatMap((word) => (/[-‐‑/]/.test(word) ? word.split(/[-‐‑/]/) : word))
+          .map(stem),
+      ),
+    )
+    .filter((words) => words.length > 0);
+
+/** Whether a title's words say what the work is in, and not its kind alone. */
+const saysWhatIn = (words: readonly string[]): boolean => fieldOf(words).length > 0;
+
+/**
+ * The main words of a title, or of what can be one: those before a comma, a dash or a bracket, and
+ * where they say only the kind of work, those that say what in ("Developer, Route Maps").
+ */
+function wordsInTitle(title: string): readonly string[] {
+  const [main = [], ...others] = wordsInParts(title);
+  const more = saysWhatIn(withDoer(main)) ? [] : (others.find(saysWhatIn) ?? []);
+  return withDoer([...main, ...more]);
+}
+
+/** A title's main words. One that's only a "PA" is an assistant: a state is no job. */
+export function titleWords(title: string): readonly string[] {
+  const words = wordsInTitle(title);
+  const isShort = words.length > 0 && words.every((word) => SHORT_ASSISTANT.has(word));
+  return isShort ? ['assistant'] : words;
+}
+
+/** The most of what someone says that's read for titles: an answer can go on for pages. */
+const LONGEST_SAID = 2000;
+/**
+ * What ends a sentence, as no title goes on over it: a line's end, or a full stop but one that only
+ * cuts a word short ("Asst. Manager").
+ */
+const SENTENCE_ENDS =
+  /\n|[!?]\s|(?<!(?<![\p{L}\p{M}\p{N}])(?:assoc|asst|co|dept|dir|dr|eng|exec|gen|intl|jr|mgr|no|prof|reg|sr|st|vs|\p{L}))\.\s/giu;
+/**
+ * What parts the things someone says of themselves in a list: any mark but those within a word. A
+ * dash parts a title's own words as well (`TITLE_PARTS`).
+ */
+const LISTED = /\s[/+]\s|[^\p{L}\p{M}\p{N}\s./+#&'’\-‐‑–—]/gu;
+/**
+ * What can part one title from the next in one of those: an "and", an "or", and a "to", but after
+ * someone who's "to" another ("Engineer to manager" and "From assistant to manager", not "Assistant
+ * to the manager").
+ */
+const TITLES_PART = new RegExp(
+  String.raw`&|(?<![\p{L}\p{M}\p{N}])(?:and|or)(?![\p{L}\p{M}\p{N}])|(?:(?<!\b(?:${[...TO_SOMEONE].join('|')})\s*)|(?<=\bfrom\s.*))\sto\s`,
+  'giu',
+);
+/** What says where they work, or how, after what they are: "Night nurse with ten years at sea". */
+const AFTER_IT = /\s(?=(?:at|based|for|in|on|that|to|where|who|with)\s)/giu;
+
+/** What's said, whole and as far as each word that can go on to where or how. */
+const asFarAs = (said: string): string[] => [
+  said,
+  ...[...said.matchAll(AFTER_IT)].map(({ index }) => said.slice(0, index)),
+];
+
+/**
+ * The stretches of one thing they say that can be a title: from its start, or from an "and", as far
+ * as the next, as where they work or how, or as its end.
+ */
+function stretches(one: string): string[] {
+  const marks = [...one.matchAll(TITLES_PART)].map(({ index }) => index);
+  return [0, ...marks].flatMap((start) => [
+    ...asFarAs(one.slice(start)),
+    ...marks.map((end) => one.slice(start, end)),
+  ]);
+}
+
+/**
+ * The titles in a sentence, each by its main words: all of it, and from each thing it lists on, as a
+ * title can have a comma in it ("Diver • Manager, Rope Safety"); then each title in each of those
+ * things ("Diver and Health and Safety Manager at a harbour").
+ */
+function titlesInOne(sentence: string): (readonly string[])[] {
+  const from = [0, ...[...sentence.matchAll(LISTED)].map(({ index }) => index)];
+  const things = sentence.split(LISTED);
+  const each = things.flatMap(stretches).flatMap(wordsInParts);
+  // What it starts with is a title, after any bullet. "PA" later on is as often where they live.
+  const start = things.find((thing) => wordsOf(thing).length > 0) ?? '';
+  const [first = ''] = start.split(TITLES_PART);
+  return [
+    ...from.flatMap((at) => asFarAs(sentence.slice(at)).map(wordsInTitle)),
+    ...each.map(withDoer),
+    ...asFarAs(first).map(titleWords),
+  ];
+}
+
+/**
+ * The titles in what someone says of themselves, or wants next, each once: less any that go on for a
+ * sentence and are all in a longer one.
+ */
+export function titlesIn(said: string): (readonly string[])[] {
+  const all = said
+    .slice(0, LONGEST_SAID)
+    .split(SENTENCE_ENDS)
+    .flatMap(titlesInOne)
+    .filter((words) => words.length > 0);
+  const titles = [...new Map(all.map((words) => [` ${words.join(' ')} `, words]))];
+  const sentences = titles.flatMap(([key, words]) => (isSentence(words) ? [key] : []));
+  return titles.flatMap(([key, words]) =>
+    isSentence(words) && sentences.some((other) => other !== key && other.includes(key))
+      ? []
+      : [words],
+  );
 }
 
 /**
