@@ -724,6 +724,185 @@ describe('reading a system whose lists have the postings', () => {
   });
 });
 
+describe('reading a system whose lists say enough to show their jobs by', () => {
+  const ON = 'recruiting.paylocity.com/';
+  const [GROUP, OWN, OTHER] = ['1', '2', '3'].map(
+    (one) => `${ON}${one}f0e8a52-0c1d-4b7e-9a36-1d2c3b4a5e6f`,
+  ) as [string, string, string];
+  interface List {
+    title: string;
+    /** Its jobs' titles, by their numbers. */
+    jobs: Record<number, string>;
+  }
+  /** Employers with a list there, and what was asked for: a list's address, or a job's number. */
+  function lists(all: Record<string, List>, refusing: readonly number[] = []) {
+    writeFileSync(join(folder, 'on-systems.json'), JSON.stringify(Object.keys(all)));
+    const asked: (string | number)[] = [];
+    const ask: Ask = (address) => {
+      const [, at = '', id = ''] = /jobs\/(All|Details\/\d+)\/(.*)$/.exec(address) ?? [];
+      const its = all[ON + id];
+      if (its === undefined) return Promise.resolve({ kind: 'failed', why: 'HTTP 502' });
+      const number = Number(at.split('/')[1]);
+      asked.push(at === 'All' ? ON + id : number);
+      if (refusing.includes(number)) return Promise.resolve({ kind: 'failed', why: 'HTTP 503' });
+      const Jobs = Object.entries(its.jobs).map(([JobId, JobTitle]) => ({
+        JobId: Number(JobId),
+        JobTitle,
+        JobLocation: { City: 'Ystad', State: null, Country: 'Sweden' },
+      }));
+      const list = JSON.stringify({ ModuleTitle: its.title, Jobs });
+      const data =
+        at === 'All'
+          ? `<script>window.pageData = ${list};</script>`
+          : '<div class="job-listing-header">Requirements</div><p>5 years of Kotlin</p>';
+      return Promise.resolve({ kind: 'answered', data });
+    };
+    return { ask, asked };
+  }
+  const numbered = (first: number, length: number) =>
+    Object.fromEntries(
+      Array.from({ length }, (_, at) => [first + at, `Diver ${String(first + at)}`]),
+    ) as Record<number, string>;
+  /**
+   * What each employer has, by its name, with the years that each job's posting asks for where that's
+   * read.
+   */
+  const said = (now = NOW) =>
+    onSystems(folder, now)
+      .toSorted((a, b) => a.employer.company.localeCompare(b.employer.company))
+      .map(({ employer, jobs, isNamed, isWhole }) => [
+        employer.company,
+        ...jobs.map(({ title, asks }) => `${title} ${String(asks?.years)}`),
+        ...(isNamed ? [] : ['by its address']),
+        ...(isWhole ? [] : ['and more']),
+      ]);
+
+  it('reads every list before any posting, and shows its jobs by that until theirs are read', async () => {
+    const all: Record<string, List> = {
+      [OWN]: { title: 'Kelpline', jobs: { 7: 'Diver', 8: 'Purser' } },
+      [OTHER]: { title: 'Tidewater', jobs: {} },
+    };
+    const { ask, asked } = lists(all);
+    expect(await readSystems(folder, ask, NOW)).toContain(', and 1 have postings still to be read');
+    expect(asked).toEqual([OWN, OTHER]);
+    expect(said()).toEqual([
+      ['Kelpline', 'Diver undefined', 'Purser undefined', 'and more'],
+      ['Tidewater'],
+    ]);
+    asked.length = 0;
+    await readSystems(folder, ask, NOW + HOUR);
+    expect(asked).toEqual([OWN, 7, 8]);
+    expect(said()[0]).toEqual(['Kelpline', 'Diver 5', 'Purser 5']);
+    const kept = onSystems(folder, NOW).flatMap(({ jobs }) => jobs);
+    expect(kept.map(({ foundAt }) => foundAt)).toEqual([NOW, NOW]);
+  });
+
+  it('reads a site with jobs again within a day', async () => {
+    const { ask, asked } = lists({ [OWN]: { title: 'Kelpline', jobs: { 7: 'Diver' } } });
+    await readSystems(folder, ask, NOW);
+    await readSystems(folder, ask, NOW + HOUR);
+    asked.length = 0;
+    await readSystems(folder, ask, NOW + 20 * HOUR);
+    expect(asked).toEqual([]);
+    await readSystems(folder, ask, NOW + 21 * HOUR);
+    expect(asked).toEqual([OWN]);
+  });
+
+  it('comes to a site’s first list before the postings of others', async () => {
+    const one = { [OWN]: { title: 'Kelpline', jobs: { 7: 'Diver' } } };
+    await readSystems(folder, lists(one).ask, NOW);
+    const { ask, asked } = lists({ ...one, [OTHER]: { title: 'Tidewater', jobs: { 9: 'Cook' } } });
+    await readSystems(folder, ask, NOW + HOUR);
+    expect(asked.slice(0, 2)).toEqual([OTHER, OWN]);
+  });
+
+  it('goes by the list for a job whose posting can’t be read, and by its posting once it was', async () => {
+    const kelpline = (jobs: Record<number, string>) => ({ [OWN]: { title: 'Kelpline', jobs } });
+    await readSystems(folder, lists(kelpline({ 7: 'Diver', 8: 'Purser' })).ask, NOW);
+    await readSystems(folder, lists(kelpline({ 7: 'Diver', 8: 'Purser' }), [7]).ask, NOW + HOUR);
+    expect(said()).toEqual([['Kelpline', 'Diver undefined', 'Purser 5', 'and more']]);
+    const later = lists(kelpline({ 7: 'Night Diver', 8: 'Head Purser' }), [7, 8]);
+    await readSystems(folder, later.ask, NOW + 2 * HOUR);
+    expect(said()).toEqual([['Kelpline', 'Night Diver undefined', 'Purser 5', 'and more']]);
+  });
+
+  it('calls a site’s employer what its list does, and a job’s what its posting does', async () => {
+    const all = { [GROUP]: { title: 'Northwind Group', jobs: { 7: 'Diver', 8: 'Purser' } } };
+    const { ask } = lists(all, [8]);
+    const way = (name: string) => `<a href="x/jobs/All/1" class="breadcrumb-link">${name}</a>`;
+    const inGroup: Ask = async (address) => {
+      const answer = await ask(address);
+      if (answer.kind !== 'answered' || !address.includes('/Details/')) return answer;
+      return { ...answer, data: way('All Jobs') + way('Kelpline') + String(answer.data) };
+    };
+    await readSystems(folder, ask, NOW);
+    await readSystems(folder, inGroup, NOW + HOUR);
+    expect(said()).toEqual([
+      ['Kelpline', 'Diver 5', 'and more'],
+      ['Northwind Group', 'Purser undefined', 'and more'],
+    ]);
+  });
+
+  it('shows a job that’s on two lists once, on the shorter', async () => {
+    const own = { 7: 'Diver', 8: 'Purser' };
+    const all = {
+      [GROUP]: { title: 'Northwind Group', jobs: { ...own, 9: 'Cook' } },
+      [OWN]: { title: 'Kelpline', jobs: own },
+      [OTHER]: { title: 'Tidewater', jobs: { 9: 'Cook' } },
+    };
+    const { ask } = lists(all);
+    await readSystems(folder, ask, NOW);
+    await readSystems(folder, ask, NOW + HOUR);
+    expect(said()).toEqual([
+      ['Kelpline', 'Diver 5', 'Purser 5'],
+      // It has some open, though all of them are shown as its companies'.
+      ['Northwind Group', 'and more'],
+      ['Tidewater', 'Cook 5'],
+    ]);
+  });
+
+  it('shows it on the same one of two that are as long, whichever was found first', async () => {
+    const jobs = { 7: 'Diver' };
+    const [group, own] = [
+      { title: 'Northwind Group', jobs },
+      { title: 'Kelpline', jobs },
+    ];
+    const shown = [
+      ['Kelpline', 'and more'],
+      ['Northwind Group', 'Diver undefined', 'and more'],
+    ];
+    await readSystems(folder, lists({ [GROUP]: group, [OWN]: own }).ask, NOW);
+    expect(said()).toEqual(shown);
+    rmSync(join(folder, 'systems'), { recursive: true });
+    await readSystems(folder, lists({ [OWN]: own, [GROUP]: group }).ask, NOW);
+    expect(said()).toEqual(shown);
+  });
+
+  it('shows it on the other once the shorter can’t be read', async () => {
+    const jobs = { 7: 'Diver' };
+    const group = { [GROUP]: { title: 'Northwind Group', jobs: { ...jobs, 9: 'Cook' } } };
+    const both = lists({ ...group, [OWN]: { title: 'Kelpline', jobs } });
+    await readSystems(folder, both.ask, NOW);
+    const down: Ask = (address) =>
+      address.endsWith(OWN.slice(ON.length))
+        ? Promise.resolve({ kind: 'failed', why: 'HTTP 503' })
+        : both.ask(address);
+    await readSystems(folder, down, NOW + 4 * DAY);
+    expect(said(NOW + 4 * DAY)).toEqual([
+      ['Kelpline', 'and more'],
+      ['Northwind Group', 'Diver 5', 'Cook 5'],
+    ]);
+  });
+
+  it('asks for no more postings than of any site, once its list has been read', async () => {
+    const { ask, asked } = lists({ [OWN]: { title: 'Kelpline', jobs: numbered(100, 201) } });
+    await readSystems(folder, ask, NOW);
+    await readSystems(folder, ask, NOW + HOUR);
+    expect(asked).toHaveLength(2 + 200);
+    expect(onSystems(folder, NOW)[0]?.jobs).toHaveLength(201);
+  });
+});
+
 describe('reading a system that lists everyone’s jobs together', () => {
   /** Its lists, each of pages by their employers' names there, or none that can be read. */
   function lists(...files: (string[] | 'down')[]) {

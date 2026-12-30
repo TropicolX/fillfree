@@ -3,7 +3,7 @@ import { postingAt } from '../../src/boards/posting';
 import { Employer } from '../../src/feed/employer-board';
 import { BOARDS_OWN } from '../../src/permissions/hosts';
 import { keyOf, type OnBoard } from './collect';
-import { listsAll, SYSTEMS } from './systems';
+import { listsAll, sharedAt, SYSTEMS } from './systems';
 
 /*
  * The employers with a board, found in Common Crawl's index of the public web: no board lists its
@@ -124,13 +124,11 @@ function siteOf(address: string): string | undefined {
   // An address in the index can be any words, and one mustn't stop the rest from being read.
   if (!URL.canParse(address)) return undefined;
   const { hostname, pathname } = new URL(address);
-  const [, first = ''] = pathname.split('/');
-  const shared = FOUND_ON.find(
-    ({ domain, isOneHost }) => isOneHost === true && domain === hostname,
-  );
+  const shared = sharedAt(hostname, pathname.slice(1));
   if (shared !== undefined) {
-    const isName = /^[\w-]+$/.test(first) && shared.nobodys?.test(first) !== true;
-    return isName ? `${hostname}/${first}` : undefined;
+    const { system, name = '' } = shared;
+    const isName = /^[\w-]+$/.test(name) && system.nobodys?.test(name) !== true;
+    return isName && FOUND_ON.includes(system) ? `${hostname}/${name}` : undefined;
   }
   const [name = '', ...rest] = hostname.split('.');
   const isTheirs = FOUND_ON.some(({ domain }) => domain === rest.join('.'));

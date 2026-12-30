@@ -18,7 +18,15 @@ import { readEntries, writeEntries } from './kept-files';
 import { readOnSystems } from './known';
 import { memorySaid } from './memory';
 import { robotsFirst } from './robots-first';
-import { listsAll, nameOn, systemOf, SYSTEMS, type InList, type System } from './systems';
+import {
+  listsAll,
+  nameOn,
+  systemOf,
+  SYSTEMS,
+  type InList,
+  type Posted,
+  type System,
+} from './systems';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -46,7 +54,7 @@ const MOST_POSTINGS = 200;
 
 /** A job as it's kept between runs. */
 interface Kept {
-  /** What its employer's list said of it when its posting was read (`InList`). */
+  /** What its employer's list said of it when its posting was read (`InList`): '' until it is. */
   said: string;
   readAt: number;
   /** None where the posting had none that can be shown. */
@@ -147,7 +155,10 @@ async function sitesNamed(ask: Ask): Promise<string[]> {
   return named.flat();
 }
 
-/** The sites to read now: those with jobs, then the rest, each from the longest untried. */
+/**
+ * The sites to read now: those with jobs, then the rest, each from the longest untried. Where a
+ * system's lists show its jobs by themselves, the sites whose list was never read come first.
+ */
 function dueNow(
   sites: readonly string[],
   known: ReadonlyMap<string, Site>,
@@ -156,6 +167,8 @@ function dueNow(
 ): string[] {
   const lastOf = (site: string) => known.get(site) ?? NEW;
   const hasJobs = (site: string) => jobsOf(lastOf(site)).length > 0;
+  const isFirst = (site: string) =>
+    lastOf(site).readAt === 0 && ownSystemOf(site)?.listsFirst === true;
   const leftFor = (site: string) => {
     // What it has now is here already, so there's only what's new to ask for.
     if (lists.has(site)) return 0;
@@ -167,7 +180,10 @@ function dueNow(
   return sites
     .filter((site) => now - lastOf(site).triedAt >= leftFor(site))
     .sort(
-      (a, b) => Number(hasJobs(b)) - Number(hasJobs(a)) || lastOf(a).triedAt - lastOf(b).triedAt,
+      (a, b) =>
+        Number(isFirst(b)) - Number(isFirst(a)) ||
+        Number(hasJobs(b)) - Number(hasJobs(a)) ||
+        lastOf(a).triedAt - lastOf(b).triedAt,
     );
 }
 
@@ -199,6 +215,7 @@ const toldBy = (reasons: Reasons): string[] =>
 /** What an employer's list says. */
 interface Listed {
   jobs: readonly InList[];
+  company?: string;
   website?: string;
 }
 
@@ -214,6 +231,7 @@ async function listOf(
   }
   const { aPage = Infinity } = system;
   const listed = new Map<string, InList>();
+  let company: string | undefined;
   let website: string | undefined;
   for (let page = 1; ; page += 1) {
     const answer = await ask(system.listAt(site, page), system.listIs);
@@ -225,15 +243,20 @@ async function listOf(
     found(system.names?.sitesIn(answer.data) ?? []);
     const whose = system.whoseElse?.(answer.data);
     if (whose !== undefined) return whose;
-    const some = system.readList(answer.data);
+    const some = system.readList(answer.data, site);
     // Without one of its pages, every job on that would look closed.
     if (some === undefined) return { why: 'a list in another shape', wasTried: true };
+    company ??= system.companyOn?.(answer.data);
     website ??= system.websiteOn?.(answer.data);
     const before = listed.size;
     for (const one of some) listed.set(one.page, one);
     // A site that gives the same page for every one of them would never come to the last.
     if (some.length < aPage || listed.size === before) {
-      return { jobs: [...listed.values()], ...(website !== undefined && { website }) };
+      return {
+        jobs: [...listed.values()],
+        ...(company !== undefined && { company }),
+        ...(website !== undefined && { website }),
+      };
     }
   }
 }
@@ -270,13 +293,15 @@ async function readSite(
   if ('why' in list) return list;
   const { jobs: listed, website } = list;
 
-  let { company } = last;
+  let company = list.company ?? last.company;
   if (company === undefined && listed.length > 0) company = await nameOf(site, system, ask);
 
   // Whether a job that isn't among those is new: all of them were read, and not long before this.
   const tellsNew = last.more !== true && now - last.readAt < NEWS_FOR;
 
   const jobs: Record<string, Kept> = {};
+  const isListAlone = !listsAll(system) && system.listsFirst === true && last.readAt === 0;
+  const most = isListAlone ? 0 : MOST_POSTINGS;
   let asked = 0;
   /** How many postings are still to be read. */
   let left = 0;
@@ -284,9 +309,28 @@ async function readSite(
   const postingOf = async ({ page, posting }: InList): Promise<Answer | undefined> => {
     if (posting !== undefined) return { kind: 'answered', data: posting };
     const address = system.postingAt?.(site, page);
-    if (address === undefined || asked === MOST_POSTINGS) return undefined;
+    if (address === undefined || asked === most) return undefined;
     asked += 1;
     return ask(address, system.postingIs);
+  };
+  /** A job as it's to be kept, by its posting, or by its list alone. */
+  const shownBy = ({ page, ...one }: InList, said: string, posted: Posted): Kept => {
+    const before = last.jobs[page];
+    const theirs = posted.company ?? one.company;
+    company = list.company ?? theirs ?? company;
+    // A page can stop saying when its job was posted, and some never do.
+    const foundNew = before === undefined && tellsNew ? now : undefined;
+    const postedAt = posted.listed.postedAt ?? before?.job?.postedAt ?? foundNew;
+    const listed = { ...posted.listed, job: page, ...(postedAt !== undefined && { postedAt }) };
+    // Copied out: words cut from a posting keep all of it.
+    const job = structuredClone(workedOut(listed, theirs ?? company ?? calledBy(site)));
+    return {
+      said,
+      readAt: now,
+      job: { ...job, foundAt: before?.job?.foundAt ?? now },
+      ...(theirs !== undefined && { company: theirs }),
+      ...(isForClient(listed.posting ?? []) && { forClient: true }),
+    };
   };
   /** A job's posting as it is now, or as it was where it can't be read or its turn hasn't come. */
   const keptOf = async (one: InList): Promise<Kept | undefined> => {
@@ -297,25 +341,11 @@ async function readSite(
     if (answer === undefined || answer.kind === 'failed') {
       left += 1;
       if (answer !== undefined) note(postings, answer.why, `${site}/${page}`);
-      return before;
+      const isRead = before !== undefined && before.said !== '';
+      return isRead || one.listed === undefined ? before : shownBy(one, '', { listed: one.listed });
     }
-    const posted = answer.kind === 'answered' ? system.readPosting(answer.data) : undefined;
-    if (posted === undefined) return { said, readAt: now };
-    const theirs = posted.company ?? one.company;
-    company = theirs ?? company;
-    // A page can stop saying when its job was posted, and some never do.
-    const foundNew = before === undefined && tellsNew ? now : undefined;
-    const postedAt = posted.listed.postedAt ?? before?.job?.postedAt ?? foundNew;
-    const listed = { ...posted.listed, job: page, ...(postedAt !== undefined && { postedAt }) };
-    // Copied out: words cut from a posting keep all of it.
-    const job = structuredClone(workedOut(listed, company ?? calledBy(site)));
-    return {
-      said,
-      readAt: now,
-      job: { ...job, foundAt: before?.job?.foundAt ?? now },
-      ...(theirs !== undefined && { company: theirs }),
-      ...(isForClient(listed.posting ?? []) && { forClient: true }),
-    };
+    const posted = answer.kind === 'answered' ? system.readPosting(answer.data, one) : undefined;
+    return posted === undefined ? { said, readAt: now } : shownBy(one, said, posted);
   };
   for (const one of listed) {
     const kept = await keptOf(one);
@@ -435,6 +465,34 @@ export interface OnSystem extends EmployerJobs {
   isWhole: boolean;
 }
 
+/** Whether a site wasn't read for so long that what it has now can't be said. */
+const isLateBy = ({ readAt }: Site, now: number): boolean => now - readAt > KEPT_FOR;
+
+/**
+ * Which site a job is shown on, where it's on more than one site's list: a group's has all of its
+ * companies' jobs, so it's the shortest of those that were read lately.
+ */
+function listedOn(sites: ReadonlyMap<string, Site>, now: number) {
+  const on = new Map<string, string>();
+  const each = [...sites]
+    .map(([site, its]) => ({ site, isLate: isLateBy(its, now), pages: Object.keys(its.jobs) }))
+    // The one to show it on comes last.
+    .sort(
+      (a, b) =>
+        Number(b.isLate) - Number(a.isLate) ||
+        b.pages.length - a.pages.length ||
+        (a.site < b.site ? 1 : -1),
+    );
+  for (const { site, pages } of each) {
+    const jobOn = ownSystemOf(site)?.jobOn;
+    if (jobOn !== undefined) for (const page of pages) on.set(jobOn(page), site);
+  }
+  return (site: string, page: string): boolean => {
+    const jobOn = ownSystemOf(site)?.jobOn;
+    return jobOn === undefined || on.get(jobOn(page)) === site;
+  };
+}
+
 /**
  * What a folder's sites on job systems have at a time, each as an employer's own careers site, or as
  * that of each company whose jobs it has, or as an employer's on the board that its system is. Those
@@ -442,12 +500,15 @@ export interface OnSystem extends EmployerJobs {
  */
 export function onSystems(folder: string, now: number): OnSystem[] {
   const sites = readSites(folder);
+  const isOn = listedOn(sites, now);
   return [...new Set([...sites.keys(), ...readOnSystems(folder)])].flatMap((site) => {
     const last = sites.get(site) ?? NEW;
     if (last.gone === true || isAgencys(site, last)) return [];
-    const isLate = now - last.readAt > KEPT_FOR;
-    const kept = Object.values(last.jobs);
-    const isWhole = !isLate && last.more !== true && kept.every(({ job }) => job);
+    const isLate = isLateBy(last, now);
+    const all = Object.entries(last.jobs);
+    const kept = all.flatMap(([page, its]) => (isOn(site, page) ? [its] : []));
+    const isWhole =
+      !isLate && last.more !== true && kept.length === all.length && kept.every(({ job }) => job);
     const byCompany = Map.groupBy(kept, ({ company }) => company ?? last.company);
     // One with no jobs is still an employer's.
     if (byCompany.size === 0) byCompany.set(last.company, []);
