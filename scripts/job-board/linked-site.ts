@@ -224,7 +224,7 @@ export async function readLinked(
     const page = pageOf(site, address, answer);
     // A closed job's can lead to the site's list of them.
     if (page === undefined || shapeOf(page.at) !== shapeOf(address)) continue;
-    const inData = jobOnPage(page.markup);
+    const inData = jobOnPage(page.markup, address);
     const listed = inData?.listed ?? jobInWords(page, links.get(address) ?? [], places);
     if (listed === undefined) continue;
     const theirs = namedInList({ name: inData?.company }) ?? company;

@@ -165,6 +165,16 @@ describe('a site read by its own links', () => {
     });
   });
 
+  it('can have its place in its address alone, as on SAP’s sites', async () => {
+    const at = 'job/Reno-Night-Pilot-NV-89501/104233/';
+    const marks = `<div class="jobDisplayShell" itemscope itemtype="http://schema.org/JobPosting">
+      <meta itemprop="title" content="Night Pilot">${MUCH}</div>`;
+    const { came } = await read({ ...WEB, careers: page(link(`/${at}`)), [at]: page(marks) });
+    expect(Object.values(came?.jobs ?? {}).map(({ job }) => job)).toMatchObject([
+      { title: 'Night Pilot', places: ['Reno, NV, United States'], countries: ['US'] },
+    ]);
+  });
+
   it('has none on a page that’s gone, leads elsewhere or has no job', async () => {
     const both = link('/careers/night-pilot') + link('/careers/fleet-planner');
     for (const other of [
