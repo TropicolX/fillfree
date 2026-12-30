@@ -189,8 +189,9 @@ export async function readLinked(
   const unread = [...asked]
     .filter(([address, { kind }]) => kind === 'failed' && !isJobs(address))
     .map(([address]) => nameIn(address));
-  // Or on one that hasn't been come to, where not all of the way was read.
-  const mayStay = (name: string) => listed.has(name) || unread.length > 0 || foundAt === 0;
+  // Or on one that hasn't been come to, where this goes on from before all of the way was read.
+  const isOnTheWay = last?.more === true && foundAt === 0;
+  const mayStay = (name: string) => listed.has(name) || unread.length > 0 || isOnTheWay;
   const jobs = new Map(
     [...before].filter(
       ([name, { readAt, until = Infinity }]) =>

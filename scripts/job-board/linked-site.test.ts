@@ -359,6 +359,18 @@ describe('a site read by its own links again', () => {
     expect(some.came?.on).toEqual(['careers', 'careers/at-sea']);
   });
 
+  it('has no job that no list links to, though another’s page always refuses', async () => {
+    const names = ['careers/night-pilot', 'careers/fleet-planner', 'careers/cook'];
+    const listing = (some: string[]) => ({
+      ...{ ...WEB, 'careers/cook': REFUSED },
+      careers: page(some.map((name) => link(`/${name}`)).join('')),
+    });
+    const last = await readBefore(listing(names));
+    expect(last.foundAt).toBe(0);
+    const then = await read(listing(names.slice(1)), { last, now: NOW + DAY });
+    expect(then.titles).toEqual(['Fleet Planner']);
+  });
+
   it('is looked for from its front page on again where a page on the way refused', async () => {
     const web = {
       ...WEB,
@@ -399,6 +411,19 @@ describe('a site with more to read than there’s time for', () => {
     expect(asked).toHaveLength(31);
     expect(Object.keys(came?.jobs ?? {})).toHaveLength(130);
     expect(came).not.toHaveProperty('more');
+  });
+
+  it('has no job that isn’t on its lists any more, though it isn’t all read', async () => {
+    const [gone, ...names] = Array.from(
+      { length: 130 },
+      (_, i) => `careers/night-pilot-${String(i)}`,
+    );
+    const last = await readBefore(withJobs(130));
+    expect(last).toMatchObject({ more: true, foundAt: NOW });
+    expect(last.jobs).toHaveProperty([gone ?? '']);
+    const careers = page(names.map((name) => link(`/${name}`)).join(''));
+    const { came } = await read({ ...withJobs(130), careers }, { last, now: NOW + DAY });
+    expect(Object.keys(came?.jobs ?? {}).toSorted()).toEqual(names.toSorted());
   });
 
   it('has the pages first that it was never asked for', async () => {
