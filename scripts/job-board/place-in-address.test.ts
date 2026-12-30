@@ -12,6 +12,10 @@ describe('the place in the address of a job on one of SAP’s careers sites', ()
     // The first and the last of a state's.
     ['Kelpton-Night-Pilot-(mf)-GA-30002', 'Kelpton', 'GA', 'US'],
     ['Kelpton-Night-Pilot-(mf)-GA-39901', 'Kelpton', 'GA', 'US'],
+    // Either side of Trento's own.
+    ['Kelpton-Night-Pilot-(mf)-TN-38120', 'Kelpton', 'TN', 'US'],
+    ['Kelpton-Night-Pilot-(mf)-TN-38124', 'Kelpton', 'TN', 'US'],
+    ['Kelpton-Night-Pilot-(mf)-TN-37921', 'Kelpton', 'TN', 'US'],
     ['Calder-Quay-Night-Pilot-(mf)-ON-K1A-0B1', 'Calder Quay', 'ON', 'CA'],
     ['Port-Inkwell-Night-Pilot-(mf)-BC-V6B1A1', 'Port Inkwell', 'BC', 'CA'],
   ])('has its state: %s', (said, addressLocality, addressRegion, addressCountry) => {
@@ -39,6 +43,11 @@ describe('the place in the address of a job on one of SAP’s careers sites', ()
     ['Kelpton-Night-Pilot-(mf)-CT-08001', 'Kelpton'],
     ['Kelpton-Night-Pilot-(mf)-MD-28001', 'Kelpton'],
     ['Kelpton-Night-Pilot-(mf)-GA-36201', 'Kelpton'],
+    // Nor of one that both have: Trento's province and its city.
+    ['Kelpton-Night-Pilot-(mf)-TN-38068', 'Kelpton'],
+    ['Kelpton-Night-Pilot-(mf)-TN-38100', 'Kelpton'],
+    ['Kelpton-Night-Pilot-(mf)-TN-38121', 'Kelpton'],
+    ['Kelpton-Night-Pilot-(mf)-TN-38123', 'Kelpton'],
     // The Channel Islands and the Isle of Man have postcodes like the UK's.
     ['Kelpton-Night-Pilot-(mf)-JE4-8PN', 'Kelpton'],
     ['Kelpton-Night-Pilot-(mf)-GY1-1AR', 'Kelpton'],
