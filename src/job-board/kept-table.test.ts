@@ -139,6 +139,7 @@ describe('a table as it’s kept in the browser', () => {
       'Head Cook': ['cook'],
       'Chief Executive': ['executive', 'chief'],
       'PA to the Rope Director': ['rope', 'assistant'],
+      'Executive PA': ['executive', 'assistant'],
       'IT Manager': ['it', 'manager'],
       'Manager, Rope Engineering': ['manager', 'rope', 'engineering'],
       'Purser II (Night)': ['purser'],

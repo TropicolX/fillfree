@@ -359,7 +359,7 @@ const LISTED = /\s[/+]\s|[^\p{L}\p{M}\p{N}\s./+#&'’\-‐‑–—]/gu;
  * to the manager").
  */
 const TITLES_PART = new RegExp(
-  String.raw`&|(?<![\p{L}\p{M}\p{N}])(?:and|or)(?![\p{L}\p{M}\p{N}])|(?:(?<!\b(?:${[...TO_SOMEONE.keys()].join('|')})\s*)|(?<=\bfrom\s.*))\sto\s`,
+  String.raw`&|(?<![\p{L}\p{M}\p{N}])(?:and|or)(?![\p{L}\p{M}\p{N}])|(?:(?<!\b(?:${[...TO_SOMEONE].join('|')})\s*)|(?<=\bfrom\s.*))\sto\s`,
   'giu',
 );
 /** What says where they work, or how, after what they are: "Night nurse with ten years at sea". */

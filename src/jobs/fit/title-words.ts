@@ -129,17 +129,24 @@ function sayingWords(words: readonly string[], isOf = false): string[] {
 
 /** Small words that what the work is of, who it's for or where it is comes after. */
 const THEN_IN = wordSet('of for on at in with');
+/** An assistant, as short as many write it. */
+const SHORT_ASSISTANT = wordSet('pa ea');
+/** Those who are "to" someone. An engineer "to" a manager is one becoming the other. */
+export const TO_SOMEONE = new Set([...wordSet('assistant aide secretary'), ...SHORT_ASSISTANT]);
+/** What an assistant's title can say before it, beside how senior. */
+const BEFORE_ASSISTANT = wordSet('executive team');
+
 /**
- * Those who are "to" someone, each with what it's read as. An engineer "to" a manager is one becoming
- * the other. "PA" says someone's assistant only here: at a title's end it can be a state.
+ * A title's words with an assistant's short name as the word it's for: where they're "to" someone, or
+ * where all that's before it is what an assistant's title has. After a town or another job "PA" is a
+ * state, and so it can be by itself, in what someone lists of themselves.
  */
-export const TO_SOMEONE: ReadonlyMap<string, string> = new Map([
-  ['assistant', 'assistant'],
-  ['aide', 'aide'],
-  ['secretary', 'secretary'],
-  ['pa', 'assistant'],
-  ['ea', 'assistant'],
-]);
+function withAssistant(words: readonly string[]): readonly string[] {
+  const at = words.findIndex((word) => SHORT_ASSISTANT.has(word));
+  const isTheirs = (word: string) => LEVELS.has(word) || BEFORE_ASSISTANT.has(word);
+  const isOne = words[at + 1] === 'to' || (at > 0 && words.slice(0, at).every(isTheirs));
+  return at >= 0 && isOne ? words.with(at, 'assistant') : words;
+}
 
 /** Whether a small word comes right after the kind of work a title says, by the words before it. */
 function isAfterWork(small: string, before: readonly string[], work: string): boolean {
@@ -153,7 +160,8 @@ function isAfterWork(small: string, before: readonly string[], work: string): bo
  * Developer Relations" is a head in "developer relations". Whoever an assistant is "to" has a kind of
  * work that isn't theirs, so of them only what they're in is said.
  */
-export function mainWords(words: readonly string[]): string[] {
+export function mainWords(said: readonly string[]): string[] {
+  const words = withAssistant(said);
   for (const [at, small] of words.entries()) {
     if (small !== 'to' && !THEN_IN.has(small)) continue;
     const before = words.slice(0, at);
@@ -161,8 +169,7 @@ export function mainWords(words: readonly string[]): string[] {
     const work = first.pop() ?? '';
     if (!isAfterWork(small, before, work)) continue;
     const then = sayingWords(words.slice(at), small === 'of');
-    if (small !== 'to') return [...first, ...then, work];
-    return [...first, ...then.filter((word) => workOf(word) === 0), TO_SOMEONE.get(work) ?? work];
+    return [...first, ...(small === 'to' ? then.filter((word) => workOf(word) === 0) : then), work];
   }
   return sayingWords(words);
 }
