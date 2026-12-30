@@ -17,7 +17,15 @@ describe('some words of a site as they’re read', () => {
     ['Hafen&shy;meister', 'Hafenmeister'],
     ['Ha\u00adfen\u200bmei\u2060ster\ufeffin', 'Hafenmeisterin'],
     [' Night\n\tPilot &nbsp;\u0007 (m/w/d) ', 'Night Pilot (m/w/d)'],
+    // With an object of the site's program, and the rest of the page after it.
+    ['Night Pilot com.kelpline.jobs.ListItem@3f2b8c1e 20270311 <div\n class="a"', 'Night Pilot'],
+    ['Cook no.klp.Item@19c4\nYstad', 'Cook'],
+    ['no.klp.Item@19c4 Ystad', ''],
     // What's meant to be there stays.
+    ['Cook at jobs.kelpline.example, Ystad', 'Cook at jobs.kelpline.example, Ystad'],
+    ['Cook, ask crew.no.klp@cafe.example', 'Cook, ask crew.no.klp@cafe.example'],
+    ['Cook, ask our.crew@face today', 'Cook, ask our.crew@face today'],
+    ['Cook, ask our.crew.now@quay today', 'Cook, ask our.crew.now@quay today'],
     ['Pilot <your town> & Cook', 'Pilot <your town> & Cook'],
     ['Under 5 < 10 m, > 3 m', 'Under 5 < 10 m, > 3 m'],
     ['Pilot <Aft> <brig>', 'Pilot <Aft> <brig>'],
@@ -35,7 +43,8 @@ describe('some words of a site as they’re read', () => {
 
   it('takes no longer for a title that’s broken', () => {
     const began = performance.now();
-    for (const broken of ['<a ', '<', '&', '&amp;', ' ']) asRead(broken.repeat(100_000));
+    for (const broken of ['<a ', '<', '&', '&amp;', ' ', ' a.a', 'a.', '\na.b.c@'])
+      asRead(broken.repeat(100_000));
     expect(performance.now() - began).toBeLessThan(1000);
   });
 });
