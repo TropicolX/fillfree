@@ -217,11 +217,33 @@ describe('the board’s files', () => {
     };
     const own = [inTown('1', 'Nordhamn'), inTown('2', 'Fjordvik'), inTown('3', 'Fjordvik')];
 
-    listed(inTown('7', 'Fjordvik'), inTown('8', 'Fjordvik'), inTown('9', 'Fjordvik Office'));
-    filesOf(own);
-    // Each is on one row, and the one in a town that's written another way is on the row that's left.
+    // Each is on one row, and the one in a town that's written another way is on the row that's left,
+    // wherever it is among them.
+    const [office, ...there] = [
+      inTown('9', 'FJ HQ'),
+      inTown('7', 'Fjordvik'),
+      inTown('8', 'Fjordvik'),
+    ];
     const on = (id: string) => [`new-grad northwind-freight/${id}`];
-    expect(alsoOf('NO')).toEqual({ 1: on('9'), 2: on('7'), 3: on('8') });
+    for (const all of [
+      [office, ...there],
+      [...there, office],
+    ]) {
+      listed(...all);
+      filesOf(own);
+      expect(alsoOf('NO')).toEqual({ 1: on('9'), 2: on('7'), 3: on('8') });
+    }
+
+    // One that can be done from home as well is still in the town it names, before one that isn't or
+    // the row of one that says no town.
+    const remote = { remote: true };
+    const nowhere = job('4', { countries: ['NO'] });
+    listed(
+      inTown('6', 'Remote', remote),
+      inTown('7', 'Fjordvik', { places: ['Fjordvik', 'Remote (NO)'], ...remote }),
+    );
+    filesOf([nowhere, ...own.slice(0, 2)], [], NOW, { fewer: true });
+    expect(alsoOf('NO')).toEqual({ 4: on('6'), 1: [], 2: on('7') });
 
     // With none left, or only ones in another country, it's on no row, and none of its own either.
     listed(...['7', '8', '9', '10'].map((id) => inTown(id, 'Fjordvik')));
