@@ -37,19 +37,40 @@ interface System {
   domains: readonly string[];
   /** Where it's asked for: the page itself where it doesn't say. */
   at?: (page: URL) => string;
-  /** Its markup, asked for there. */
-  read: (address: string, send: typeof fetch, page: URL) => Promise<string | undefined>;
+  /** Its markup, asked for there, in pieces where the page has it under headings of its own. */
+  read: (
+    address: string,
+    send: typeof fetch,
+    page: URL,
+  ) => Promise<string | readonly Markup[] | undefined>;
 }
 
-/** On its page: in the part that shows it, where that has it whole, or else in the page's data. */
+/** The pieces that say something. */
+const saying = (pieces: readonly Markup[]) => pieces.filter(({ markup }) => markup.trim() !== '');
+
+/** The part of a page that shows a job's posting. */
+const partAt = (selector: string) => (page: Document) => [
+  { markup: page.querySelector(selector)?.innerHTML ?? '' },
+];
+/**
+ * A posting that a page has in parts, each after an element with its heading. The heading isn't
+ * put among a part's own, which can be of any level and would take the next part under them.
+ */
+const partsUnder = (heading: string) => (page: Document) =>
+  [...page.querySelectorAll(heading)].map((one) => ({
+    markup: one.nextElementSibling?.outerHTML ?? '',
+    under: [one.textContent.trim()],
+  }));
+
+/** On its page: as that shows it, where it has it whole there, or else in the page's data. */
 const onPage =
-  (part?: string): System['read'] =>
+  (shownOn?: (page: Document) => readonly Markup[]): System['read'] =>
   async (address, send) => {
     const answer = await askPage(address, send, POSTING_WAIT);
     if (answer === undefined) return undefined;
     const page = new DOMParser().parseFromString(answer, 'text/html');
-    const shown = part === undefined ? undefined : page.querySelector(part)?.innerHTML;
-    if (shown !== undefined && shown.trim() !== '') return shown;
+    const shown = saying(shownOn?.(page) ?? []);
+    if (shown.length > 0) return shown;
     const { description = '' } = jobIn(page) ?? {};
     return description.trim() === '' ? undefined : markupOf(description);
   };
@@ -64,7 +85,7 @@ const Zoho = z.object({ data: z.tuple([z.object({ Job_Description: z.string() })
 
 const SYSTEMS: readonly System[] = [
   // JazzHR's pages have their data for some 90 days alone.
-  { domains: ['applytojob.com'], read: onPage('#job-description') },
+  { domains: ['applytojob.com'], read: onPage(partAt('#job-description')) },
   {
     domains: ['bamboohr.com'],
     at: ({ origin, pathname }) => `${origin}${pathname}/detail`,
@@ -76,7 +97,7 @@ const SYSTEMS: readonly System[] = [
     domains: CAREERPLUGS,
     at: ({ hostname, pathname }) =>
       `https://${hostname.split('.').slice(0, -2).join('.')}.${CAREERPLUG}${pathname}`,
-    read: onPage('.job-description-container'),
+    read: onPage(partAt('.job-description-container')),
   },
   {
     domains: ['jobs.gem.com'],
@@ -92,6 +113,8 @@ const SYSTEMS: readonly System[] = [
   { domains: ['hire.trakstar.com'], read: onPage() },
   { domains: ['homerun.co'], read: onPage() },
   { domains: ['pinpointhq.com'], read: onPage() },
+  // Its data doesn't tell the parts apart, and is there only where the job has a town.
+  { domains: ['recruiting.paylocity.com'], read: onPage(partsUnder('.job-listing-header')) },
   { domains: ['softgarden.io'], read: onPage() },
   {
     domains: ZOHO_RECRUITS,
@@ -120,7 +143,8 @@ export function postingOnSystem(
   if (system === undefined) return undefined;
   const at = system.at?.(page) ?? page.href;
   return async (send) => {
-    const markup = (await system.read(at, send, page))?.trim() ?? '';
-    return markup === '' ? undefined : [{ markup }];
+    const read = (await system.read(at, send, page)) ?? [];
+    const pieces = saying(typeof read === 'string' ? [{ markup: read }] : read);
+    return pieces.length === 0 ? undefined : pieces;
   };
 }

@@ -38,6 +38,7 @@ const SPEC_HOSTS = [
   'https://*.homerun.co/*',
   'https://*.pinpointhq.com/*',
   'https://*.softgarden.io/*',
+  'https://recruiting.paylocity.com/*',
   'https://*.myworkdayjobs.com/*',
   'https://*.myworkdaysite.com/*',
   'https://boards.greenhouse.io/*',
