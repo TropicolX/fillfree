@@ -10,6 +10,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { shownName } from '../../src/feed/add-employer';
 import { BoardEmployer, type BoardJob, type EmployerJobs } from '../../src/job-board/job';
+import { isAgencyName, isForClient } from './agency';
 import { boardAsker, wasAsked, type Answer, type Ask } from './ask';
 import { KEPT_FOR, workedOut } from './collect';
 import { readEntries, writeEntries } from './kept-files';
@@ -46,6 +47,8 @@ interface Kept {
   job?: BoardJob;
   /** Whose it is, where its posting says: a group's site can have the jobs of all its companies. */
   company?: string;
+  /** Whether it's for a client of theirs, as its posting says. */
+  forClient?: true;
 }
 
 /** What's kept of a site. */
@@ -69,6 +72,21 @@ const at = (folder: string) => join(folder, 'systems');
 const readSites = (folder: string): Map<string, Site> => readEntries(at(folder));
 
 const jobsOf = ({ jobs }: Site): BoardJob[] => Object.values(jobs).flatMap(({ job }) => job ?? []);
+
+/** What an employer is called until it's known: "Northwind Freight" for "northwind-freight". */
+const calledBy = (site: string): string => shownName(nameOn(site));
+
+/**
+ * Whether a site is a recruitment agency's: at least half of its jobs are for a client, or under a
+ * name that says so. Those are others' jobs, as on a careers site of its own (`careers.ts`).
+ */
+function isAgencys(site: string, { company: its = calledBy(site), jobs }: Site): boolean {
+  const all = Object.values(jobs).filter(({ job }) => job !== undefined);
+  const others = all.filter(
+    ({ company = its, forClient }) => forClient === true || isAgencyName(company),
+  );
+  return others.length > 0 && others.length >= all.length / 2;
+}
 
 /** The jobs of everyone on the systems that list them together. */
 interface Together {
@@ -148,9 +166,6 @@ const toldBy = (reasons: Reasons): string[] =>
       ([why, theirs]) =>
         `${why}: ${String(theirs.length)}, such as ${theirs.slice(0, 3).join(', ')}`,
     );
-
-/** What an employer is called until it's known: "Northwind Freight" for "northwind-freight". */
-const calledBy = (site: string): string => shownName(nameOn(site));
 
 /** An employer's list as it is now, where it has one of its own: or what came of asking for it. */
 async function listOf(
@@ -246,6 +261,7 @@ async function readSite(
       readAt: now,
       job: { ...job, foundAt: before?.job?.foundAt ?? now },
       ...(posted.company !== undefined && { company: posted.company }),
+      ...(isForClient(listed.posting ?? []) && { forClient: true }),
     };
   };
   for (const one of listed) {
@@ -310,16 +326,23 @@ export async function readSystems(folder: string, asker: Ask, now = Date.now()):
   writeEntries(at(folder), known);
   save();
 
-  const withJobs = [...known.values()].map(jobsOf).filter(({ length }) => length > 0);
+  const all = [...known.values()];
+  const agencies = new Set(
+    [...known].flatMap(([site, its]) => (isAgencys(site, its) ? [its] : [])),
+  );
+  const others = all.filter((site) => !agencies.has(site));
+  const withJobs = others.map(jobsOf).filter(({ length }) => length > 0);
   const read = due.length - [...reasons.values()].flat().length;
-  const postings = [...known.values()].flatMap(({ jobs }) => Object.values(jobs));
+  const postings = all.flatMap(({ jobs }) => Object.values(jobs));
   return [
     `${String(withJobs.flat().length)} jobs on ${String(withJobs.length)} sites on job systems, of ` +
       `${String(sites.length)}: ${String(read)} of the ${String(due.length)} due read`,
-    `  ${String([...known.values()].filter(({ gone }) => gone === true).length)} are gone, and ` +
-      `${String([...known.values()].filter(({ more }) => more === true).length)} have postings ` +
-      `still to be read; ${String(postings.filter(({ job }) => job === undefined).length)} ` +
+    `  ${String(all.filter(({ gone }) => gone === true).length)} are gone, and ` +
+      `${String(all.filter(({ more }) => more === true).length)} have postings still to be read; ` +
+      `${String(postings.filter(({ job }) => job === undefined).length)} ` +
       'postings have no job in them',
+    `  ${String(agencies.size)} are recruitment agencies’, whose ` +
+      `${String([...agencies].flatMap(jobsOf).length)} jobs are left out`,
     ...[...unread].map(
       ([domain, reason]) => `  The lists of ${domain} couldn’t be read: ${reason}`,
     ),
@@ -339,13 +362,13 @@ export interface OnSystem extends EmployerJobs {
 
 /**
  * What a folder's sites on job systems have at a time, each as an employer's own careers site, or as
- * that of each company whose jobs it has. Those that are gone aren't among them.
+ * that of each company whose jobs it has. Those that are gone aren't among them, nor agencies'.
  */
 export function onSystems(folder: string, now: number): OnSystem[] {
   const sites = readSites(folder);
   return [...new Set([...sites.keys(), ...readOnSystems(folder)])].flatMap((site) => {
     const last = sites.get(site) ?? NEW;
-    if (last.gone === true) return [];
+    if (last.gone === true || isAgencys(site, last)) return [];
     const isLate = now - last.readAt > KEPT_FOR;
     const kept = Object.values(last.jobs);
     const isWhole = !isLate && last.more !== true && kept.every(({ job }) => job);
