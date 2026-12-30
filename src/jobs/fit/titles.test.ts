@@ -55,6 +55,11 @@ describe('the main words of a title', () => {
     expect(words('Rope Assistant to the Manager')).toBe('rope assistant');
     expect(words('Personal Assistant to the Rope Manager')).toBe('personal rope assistant');
     expect(words('Assistant for the Rope Manager')).toBe('rope manager assistant');
+    // As short as many write it. By itself it can be where the job is.
+    expect(words('PA to the Rope Director')).toBe('rope assistant');
+    expect(words('EA to Rope Director')).toBe('rope assistant');
+    expect(words('Rope Diver, Erie PA')).toBe('rope diver');
+    expect(words('Rope Diver PA')).toBe('rope diver pa');
     // An officer who's a chief is one.
     expect(words('Chief Rope Officer')).toBe('rope chief');
     expect(words('Chief Officer, Night Ferry')).toBe('chief night ferry');
@@ -386,6 +391,9 @@ describe('how alike titles are', () => {
       expect(Math.max(...alikeSaid(said, boss)), said).toBeLessThan(0.4);
       expect(alikeSaid(said, ['Executive Assistant']), said).toEqual([1]);
     }
+    // It's in the same thing, and other work.
+    expect(alikeSaid('PA to the rope safety director at Kelpline', boss)[0]).toBe(0.4);
+    expect(alikeSaid('From PA to rope safety director', boss)[0]).toBe(1);
     expect(alikeSaid('Chief rope officer', boss)).toEqual([0.67, 1]);
     // A "from" in another thing they list is nothing to do with it.
     const now = 'Moved from diving, now assistant to the night nurse';

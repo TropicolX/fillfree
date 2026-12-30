@@ -2,7 +2,7 @@ import type { PostingPart } from '../../boards/description';
 import { degreeLevel, type DegreeLevel } from '../../engine/degrees';
 import { languageOf } from './language';
 import { languagesSaid } from './languages-asked';
-import { fieldOf, isSentence, mainWords, withDoer } from './title-words';
+import { fieldOf, isSentence, mainWords, TO_SOMEONE, withDoer } from './title-words';
 import {
   CUT_AT,
   isAdverb,
@@ -358,8 +358,10 @@ const LISTED = /\s[/+]\s|[^\p{L}\p{M}\p{N}\s./+#&'’\-‐‑–—]/gu;
  * someone who's "to" another ("Engineer to manager" and "From assistant to manager", not "Assistant
  * to the manager").
  */
-const TITLES_PART =
-  /&|(?<![\p{L}\p{M}\p{N}])(?:and|or)(?![\p{L}\p{M}\p{N}])|(?:(?<!\b(?:assistant|aide|secretary)\s*)|(?<=\bfrom\s.*))\sto\s/giu;
+const TITLES_PART = new RegExp(
+  String.raw`&|(?<![\p{L}\p{M}\p{N}])(?:and|or)(?![\p{L}\p{M}\p{N}])|(?:(?<!\b(?:${[...TO_SOMEONE.keys()].join('|')})\s*)|(?<=\bfrom\s.*))\sto\s`,
+  'giu',
+);
 /** What says where they work, or how, after what they are: "Night nurse with ten years at sea". */
 const AFTER_IT = /\s(?=(?:at|based|for|in|on|that|to|where|who|with)\s)/giu;
 

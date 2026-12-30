@@ -129,8 +129,17 @@ function sayingWords(words: readonly string[], isOf = false): string[] {
 
 /** Small words that what the work is of, who it's for or where it is comes after. */
 const THEN_IN = wordSet('of for on at in with');
-/** Those who are "to" someone. An engineer "to" a manager is one becoming the other. */
-const TO_SOMEONE = wordSet('assistant aide secretary');
+/**
+ * Those who are "to" someone, each with what it's read as. An engineer "to" a manager is one becoming
+ * the other. "PA" says someone's assistant only here: at a title's end it can be a state.
+ */
+export const TO_SOMEONE: ReadonlyMap<string, string> = new Map([
+  ['assistant', 'assistant'],
+  ['aide', 'aide'],
+  ['secretary', 'secretary'],
+  ['pa', 'assistant'],
+  ['ea', 'assistant'],
+]);
 
 /** Whether a small word comes right after the kind of work a title says, by the words before it. */
 function isAfterWork(small: string, before: readonly string[], work: string): boolean {
@@ -152,7 +161,8 @@ export function mainWords(words: readonly string[]): string[] {
     const work = first.pop() ?? '';
     if (!isAfterWork(small, before, work)) continue;
     const then = sayingWords(words.slice(at), small === 'of');
-    return [...first, ...(small === 'to' ? then.filter((word) => workOf(word) === 0) : then), work];
+    if (small !== 'to') return [...first, ...then, work];
+    return [...first, ...then.filter((word) => workOf(word) === 0), TO_SOMEONE.get(work) ?? work];
   }
   return sayingWords(words);
 }
