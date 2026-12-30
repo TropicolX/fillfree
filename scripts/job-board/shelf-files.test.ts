@@ -375,15 +375,16 @@ describe('the shelves’ files', () => {
     expect(Object.keys(index().shelves)).toEqual(['others']);
   });
 
-  it('have about 160 jobs to a pack, in a power of two of them from one to 1,024', () => {
+  it('have their words in one pack where they’re few, else in a power of two by their root', () => {
     const packs = (count: number) => {
       const held: EmployerJobs[] = [{ employer: NORTHWIND, jobs: jobs(0, count) }];
       rmSync(at(), { recursive: true, force: true });
       writeShelves(folder, held, NOW);
       return shelf().parts[0]?.packs;
     };
-    expect([1, 79, 320, 1_600].map(packs)).toEqual([1, 1, 2, 8]);
-    expect([1_400, 2_000, 120_000, 2_000_000].map(packsFor)).toEqual([8, 16, 1024, 1024]);
+    expect([1, 4_999, 5_000].map(packs)).toEqual([1, 1, 64]);
+    const many = [25_000, 100_000, 400_000, 1_600_000];
+    expect(many.map((count) => packsFor(count))).toEqual([128, 256, 512, 1024]);
   });
 
   it('say no more of the words someone asks for than the biggest shelf’s packs do', () => {
@@ -398,7 +399,7 @@ describe('the shelves’ files', () => {
         }),
       );
     expect(couldBe(30_000).length).toBeGreaterThan(10);
-    expect(couldBe(30_000, 8_000, 3_500, 1_300, 700, 300)).toEqual(couldBe(30_000));
+    expect(couldBe(30_000, 15_000, 8_000, 1_300)).toEqual(couldBe(30_000));
   });
 
   it('are written whole where a table’s packs were counted another way', () => {
@@ -412,7 +413,7 @@ describe('the shelves’ files', () => {
     );
     write(NOW + DAY, ...jobs(0, 241));
     expect(partsOf()).toEqual([['2027-03-02', 241, 0]]);
-    expect(shelf().parts[0]?.packs).toBe(2);
+    expect(shelf().parts[0]?.packs).toBe(1);
     // And then goes on from it.
     write(NOW + 2 * DAY, ...jobs(0, 242));
     expect(partsOf()).toEqual([
