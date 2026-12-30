@@ -119,7 +119,8 @@ async function listsOf(
     }
     return lists;
   };
-  if (last !== undefined && now - last.foundAt < LASTS) {
+  // One with more to read is gone on with first: the way there can be all there's time for.
+  if (last !== undefined && (last.more === true || now - last.foundAt < LASTS)) {
     const { company, foundAt, on } = last;
     const lists = await read(on.map(at));
     const links = jobLinksOn(lists, titles);
@@ -188,7 +189,8 @@ export async function readLinked(
   const unread = [...asked]
     .filter(([address, { kind }]) => kind === 'failed' && !isJobs(address))
     .map(([address]) => nameIn(address));
-  const mayStay = (name: string) => listed.has(name) || unread.length > 0;
+  // Or on one that hasn't been come to, where not all of the way was read.
+  const mayStay = (name: string) => listed.has(name) || unread.length > 0 || foundAt === 0;
   const jobs = new Map(
     [...before].filter(
       ([name, { readAt, until = Infinity }]) =>

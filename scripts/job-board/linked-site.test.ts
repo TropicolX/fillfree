@@ -429,6 +429,58 @@ describe('a site with more to read than there’s time for', () => {
     expect((await read({ ...WEB, careers: REFUSED })).came).not.toHaveProperty('more');
   });
 
+  it('is all read in the end, however little there’s time for at once', async () => {
+    const names = Array.from({ length: 6 }, (_, i) => `careers/night-pilot-${String(i)}`);
+    const lists = page(link('/careers') + link('/jobs-at-sea') + link('/jobs-by-night'));
+    const web: Record<string, Answer> = {
+      '': lists,
+      careers: page(names.map((name) => link(`/${name}`, 'Night Pilot')).join('')),
+      ...Object.fromEntries(names.map((name) => [name, job('Night Pilot')])),
+      'jobs-at-sea': page(link('/jobs/cook')),
+      'jobs/cook': job('Cook'),
+      'jobs-by-night': page(''),
+    };
+    /** How many of its jobs it has after each run of so many requests. */
+    const after = async (requests: number, runs: number) => {
+      let last: Linked | undefined;
+      const had: number[] = [];
+      for (let run = 0; run < runs; run += 1) {
+        let left = requests;
+        const slow = new Proxy(web, {
+          get: (all, name: string) => {
+            left -= 1;
+            return left < 0 ? LATE : all[name];
+          },
+        });
+        ({ came: last } = await read(slow, { last, now: NOW + run * DAY }));
+        had.push(Object.keys(last?.jobs ?? {}).length);
+      }
+      return had;
+    };
+    expect(await after(6, 4)).toEqual([2, 6, 7, 7]);
+    expect(await after(4, 5)).toEqual([0, 2, 4, 6, 7]);
+  });
+
+  it('keeps a job on a list that all of the way there is needed for', async () => {
+    const [sea, deep] = ['jobs', 'deep-sea'];
+    const web = (many: number) => ({
+      ...withJobs(many),
+      '': page(link('/careers') + link(`/${sea}`)),
+      ...{ [sea]: page(link(`/${deep}`, 'Careers')), [deep]: page(link('/jobs/cook')) },
+      'jobs/cook': job('Cook'),
+    });
+    const first = await readBefore(web(1));
+    expect(first.on).toEqual(['careers', deep]);
+    // A page on the way refuses, and there are more jobs than one run has time for.
+    const on15 = await read({ ...web(120), [sea]: REFUSED }, { last: first, now: NOW + 15 * DAY });
+    expect(on15.came).toMatchObject({ more: true, on: ['careers', sea], foundAt: 0 });
+    const on16 = await read(web(120), { last: on15.came, now: NOW + 16 * DAY });
+    expect(on16.asked).not.toContain(deep);
+    expect(on16.came?.jobs).toHaveProperty(['jobs/cook']);
+    const on17 = await read(web(120), { last: on16.came, now: NOW + 17 * DAY });
+    expect(on17.came).toMatchObject({ on: ['careers', deep], foundAt: NOW + 17 * DAY });
+  });
+
   it('goes by a list whose jobs it hasn’t come to, or that couldn’t be read', async () => {
     const both = page(link('/careers') + link('/jobs-at-sea'));
     const jobs = { 'jobs-at-sea': page(link('/jobs/cook')), 'jobs/cook': job('Cook') };
