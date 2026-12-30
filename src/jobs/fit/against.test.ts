@@ -55,12 +55,20 @@ describe('a profile as jobs are measured against it', () => {
       'Harbour pilot OR night cook',
       'Harbour pilot & night cook',
     ]) {
-      expect(read({ headline })?.compared.titles).toEqual([
+      expect(read({ headline })?.compared.said).toEqual([
         ['harbour', 'pilot', 'night', 'cook'],
         ['harbour', 'pilot'],
         ['night', 'cook'],
       ]);
     }
+  });
+
+  it('takes a headline that says no kind of work for the kinds their roles are', () => {
+    const experience = [{ ...ROLE, title: 'Rope engineer' }];
+    const { titleIn } = read({ experience, headline: 'Tides' }) ?? {};
+    const likes = (...words: string[]) => titleIn?.(words).map(({ like }) => like);
+    expect(likes('tide', 'engineer')).toEqual([0.2, 1, 0]);
+    expect(likes('tide', 'manager')).toEqual([0, 0.4, 0]);
   });
 
   it('says how alike a job’s title is to each of theirs, and how many of its words each has', () => {

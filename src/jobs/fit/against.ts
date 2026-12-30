@@ -94,9 +94,13 @@ export function againstOf({ profile, wants, now }: FitAgainst): Against | undefi
   ];
   // A headline or what they want next can say several, one after another.
   const partsOf = titles.map(({ title, from }) =>
-    from === 'role' ? [titleWords(title)] : titlesIn(title),
+    from === 'role'
+      ? { roles: [titleWords(title)], said: [] }
+      : { roles: [], said: titlesIn(title) },
   );
-  const kinds = kindsOf(partsOf.flat());
+  const roles = partsOf.flatMap((parts) => parts.roles);
+  const said = partsOf.flatMap((parts) => parts.said);
+  const kinds = kindsOf([...roles, ...said]);
   const skills = new Set(profile.skills.map(({ name }) => keyOf(wordsOf(name))));
   const degrees = profile.education
     .map((school) => degreeLevel(school.degree))
@@ -108,12 +112,14 @@ export function againstOf({ profile, wants, now }: FitAgainst): Against | undefi
     phrases,
     words: new Set([...phrases].filter((phrase) => !phrase.includes(' '))),
     titles,
-    compared: { titles: partsOf.flat(), kinds, skills },
+    compared: { roles, said, kinds, skills },
     titleIn: (asked) => {
       const one = manyWords([asked], (words) => words);
       return partsOf.map((parts) => ({
-        like: likenessOfEach(one, { titles: parts, kinds, skills })[0] ?? 0,
-        has: asked.filter((word) => parts.some((its) => its.includes(word))).length,
+        like: likenessOfEach(one, { ...parts, kinds, skills })[0] ?? 0,
+        has: asked.filter((word) =>
+          [...parts.roles, ...parts.said].some((its) => its.includes(word)),
+        ).length,
       }));
     },
     years: yearsWith(profile, { of: 'all-work' }, now),

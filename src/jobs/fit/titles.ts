@@ -15,7 +15,7 @@ const A_SKILL = 0.6;
 const OTHER_KIND = 0.4;
 /** How alike two titles are that only the kind of work is the same in. */
 const KIND_ALONE = 0.2;
-/** Past this many main words it's a sentence: only a title that's said in it is alike. */
+/** Past this many main words a headline is a sentence: only a title that's said in it is alike. */
 const LONGEST_TITLE = 4;
 
 /**
@@ -27,8 +27,10 @@ export const manyTitles = (titles: readonly string[]): ManyWords => manyWords(ti
 
 /** What someone's titles are compared by. */
 export interface TheirTitles {
-  /** The main words of each. */
-  titles: readonly (readonly string[])[];
+  /** The main words of the title of each of their roles. */
+  roles: readonly (readonly string[])[];
+  /** Those of what they say of themselves and of what they want next (`titlesIn`). */
+  said: readonly (readonly string[])[];
   /** Every kind of work they do (`kindOf`), for a title that says none, such as "Backend". */
   kinds: number;
   /** Their skills, as a title's words are compared: one of one word can be one of those. */
@@ -46,8 +48,10 @@ interface Compared {
   /** How many of its words say what the work is in, and which of those are software. */
   count: number;
   software: number;
-  /** All its words by their places among the many, where it's a sentence. */
-  sentence: readonly number[] | undefined;
+  /** All its words by their places among the many, where they say it themselves. */
+  said: readonly number[] | undefined;
+  /** Whether that's a sentence, and not a title or little more. */
+  isSentence: boolean;
 }
 
 /** Every kind of work that some titles say, by the main words of each. */
@@ -57,14 +61,14 @@ export const kindsOf = (titles: readonly (readonly string[])[]): number =>
 /** How alike each title is to the closest of someone's, 0 to 1: NaN for one with no main words. */
 export function likenessOfEach(
   { words, counts, places }: ManyWords,
-  { titles, kinds: every, skills }: TheirTitles,
+  { roles, said, kinds: every, skills }: TheirTitles,
 ): Float64Array {
   const kinds = Uint16Array.from(words, workOf);
   const isSkill = Uint8Array.from(words, (word, at) => Number(kinds[at] === 0 && skills.has(word)));
   const software = Uint8Array.from(words, (word) => Number(isSoftware(word)));
   const known = new Map(words.map((word, at) => [word, at]));
 
-  const compared = titles.map((title): Compared => {
+  const compare = (title: readonly string[], isSaid: boolean): Compared => {
     // One that says its kind of work alone is in that.
     const field = fieldOf(title);
     const its = [...new Set(field.length > 0 ? field : title)];
@@ -79,10 +83,14 @@ export function likenessOfEach(
       kind: kindOf(title),
       count: its.length,
       software: its.reduce((all, word, at) => (isSoftware(word) ? all | (1 << at) : all), 0),
-      sentence:
-        title.length > LONGEST_TITLE ? title.map((word) => known.get(word) ?? -1) : undefined,
+      said: isSaid ? title.map((word) => known.get(word) ?? -1) : undefined,
+      isSentence: isSaid && title.length > LONGEST_TITLE,
     };
-  });
+  };
+  const compared = [
+    ...roles.map((title) => compare(title, false)),
+    ...said.map((title) => compare(title, true)),
+  ];
   /** Whether a word is anything to any of them, as most are nothing to all. */
   const isAnything = Uint8Array.from(words, (_, at) =>
     Number(compared.some((one) => (one.like[at] ?? 0) > 0 || ((kinds[at] ?? 0) & one.kind) > 0)),
@@ -118,14 +126,14 @@ export function likenessOfEach(
     const besides = count > 0 ? its : 0;
     let most = 0;
     for (const one of compared) {
-      if (one.sentence !== undefined) {
-        // One word of it, such as "product", could be anything there.
-        if (to - from > 1 && count > 0 && isIn(one.sentence, places, from, to)) most = 1;
-        continue;
-      }
       // One that says no kind of work, such as "Backend", is of the kinds that they do.
       const isSameKind =
         (its & (one.kind === 0 ? every : one.kind)) > 0 || (its === 0 && one.kind === 0);
+      // "Product manager at a startup" is a product manager. One word of it, such as "product",
+      // could be anything there.
+      const canBeIn = to - from > 1 && count > 0 && (isSameKind || one.isSentence);
+      if (canBeIn && one.said !== undefined && isIn(one.said, places, from, to)) most = 1;
+      if (one.isSentence) continue;
       let sum = 0;
       let shared = 0;
       for (let at = from; at < to; at += 1) {
@@ -150,16 +158,16 @@ export function likenessOfEach(
   return alike;
 }
 
-/** Whether a title's words are said in a sentence, one after another. */
+/** Whether a title's words are in what someone says, one after another. */
 function isIn(
-  sentence: readonly number[],
+  said: readonly number[],
   places: ManyWords['places'],
   from: number,
   to: number,
 ): boolean {
-  return sentence.some((_, start) => {
+  return said.some((_, start) => {
     for (let at = from; at < to; at += 1) {
-      if (sentence[start + at - from] !== places[at]) return false;
+      if (said[start + at - from] !== places[at]) return false;
     }
     return true;
   });

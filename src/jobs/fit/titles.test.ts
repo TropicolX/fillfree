@@ -116,15 +116,19 @@ describe('the main words of many titles', () => {
 });
 
 describe('how alike titles are', () => {
-  /** How alike each is to the closest of someone's. */
-  const alike = (theirs: readonly string[], titles: readonly string[], skills: string[] = []) =>
-    [
-      ...likenessOfEach(manyTitles(titles), {
-        titles: theirs.map(titleWords),
-        kinds: kindsOf(theirs.map(titleWords)),
-        skills: new Set(skills),
-      }),
-    ].map((one) => Math.round(one * 100) / 100);
+  const rounded = (many: Float64Array) => [...many].map((one) => Math.round(one * 100) / 100);
+  /** How alike each is to the closest of the titles of someone's roles. */
+  const alike = (theirs: readonly string[], titles: readonly string[], skills: string[] = []) => {
+    const roles = theirs.map(titleWords);
+    const compared = { roles, said: [], kinds: kindsOf(roles), skills: new Set(skills) };
+    return rounded(likenessOfEach(manyTitles(titles), compared));
+  };
+  /** How alike each is to what someone says of themselves. */
+  const alikeSaid = (theirs: string, titles: readonly string[]) => {
+    const said = titlesIn(theirs);
+    const compared = { roles: [], said, kinds: kindsOf(said), skills: new Set<string>() };
+    return rounded(likenessOfEach(manyTitles(titles), compared));
+  };
 
   it('is by how much of both of them they share', () => {
     expect(alike(['Harbour Pilot', 'Night Boatman', 'Purser'], TITLES)).toEqual([
@@ -205,15 +209,43 @@ describe('how alike titles are', () => {
     expect(alike(['Tide Developer'], ['Rope Analyst'], ['analyst'])).toEqual([0]);
   });
 
+  it('is of a role’s title however long that is', () => {
+    const long = ['Ferry Crew and Night Safety Manager'];
+    const titles = ['Ferry Crew Manager', 'Night Safety Manager', ...long, 'Rope Manager'];
+    expect(alike(long, titles)).toEqual([0.67, 0.67, 1, 0.2]);
+  });
+
+  it('is of a title in what they say of themselves, with where or for whom beside it', () => {
+    const titles = ['Rope Manager', 'Rope Assistant', 'Tide Manager', 'Manager', 'Rope'];
+    for (const said of [
+      'Rope manager at a startup',
+      'Looking for a rope manager role',
+      'Senior rope manager',
+    ]) {
+      expect(alikeSaid(said, titles)[0], said).toBe(1);
+    }
+    expect(alikeSaid('Rope manager at a startup', titles)).toEqual([1, 0.27, 0.2, 0.2, 0.27]);
+    // What comes after can say it's other work.
+    expect(alikeSaid('Rope manager assistant', titles)[0]).toBe(0.27);
+    // A role's title has only what's in it.
+    expect(alike(['Rope Manager at a startup'], titles)[0]).toBe(0.67);
+  });
+
   it('is only of a title said in a sentence, one word after another', () => {
-    const theirs = ['Night harbour pilot who charts tides for ferries'];
+    const theirs = 'Night harbour pilot who charts tides for ferries';
     const titles = [
       ...['Harbour Pilot', 'Senior Night Harbour Pilot', 'Night Pilot', 'Pilot', 'Ferries'],
       ...['Tides for Ferries and Boats', 'Pilot Harbour'],
     ];
-    expect(alike(theirs, titles)).toEqual([1, 1, 0, 0, 0, 0, 0]);
+    expect(alikeSaid(theirs, titles)).toEqual([1, 1, 0, 0, 0, 0, 0]);
+    // Whatever other work it goes on to name.
+    const more = 'Tide analyst who trains every new assistant on board';
+    expect(alikeSaid(more, ['Tide Analyst', 'Tide Tables'])).toEqual([1, 0]);
+    // Four words are a title still, and shared as one is.
+    expect(alikeSaid('Night harbour boat pilot', ['Night Pilot'])).toEqual([0.67]);
     // Nor the kinds of work alone.
-    expect(alike(['Rope writer editor of sails and winches'], ['Writer Editor'])).toEqual([0]);
+    expect(alikeSaid('Rope writer editor of sails, winches', ['Writer Editor'])).toEqual([0.2]);
+    expect(alikeSaid('Rope writer editor of sails in winches', ['Writer Editor'])).toEqual([0]);
   });
 
   it('is of the closest of theirs, and none where they have none', () => {
