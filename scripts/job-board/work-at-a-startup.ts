@@ -9,6 +9,7 @@ import {
   workAtAStartupPosting,
 } from '../../src/boards/work-at-a-startup';
 import { factsOf, payOf, type Pay } from '../../src/jobs/facts';
+import { webAddress } from './leads';
 import type { InList, ListingEach } from './systems';
 
 /*
@@ -43,9 +44,15 @@ const Listed = z.object({
 });
 const CompanyPage = z.object({
   props: z.object({
-    company: z.object({ name: z.string().trim().min(1), jobs: z.array(z.unknown()) }),
+    company: z.object({
+      name: z.string().trim().min(1),
+      jobs: z.array(z.unknown()),
+      url: z.unknown().optional(),
+    }),
   }),
 });
+const companyOn = (data: unknown) =>
+  CompanyPage.safeParse(dataOnPage(String(data))).data?.props.company;
 const JobPage = z.object({
   props: z.object({
     job: z.object({
@@ -215,7 +222,7 @@ export const workAtAStartup: ListingEach = {
   listAt: (site) => companyPageAt(site.slice(HOST.length + 1)),
   listIs: 'page',
   readList(data) {
-    const its = CompanyPage.safeParse(dataOnPage(String(data))).data?.props.company;
+    const its = companyOn(data);
     return its?.jobs.flatMap((job): InList[] => {
       const { id, minExperience = '' } = Listed.safeParse(job).data ?? {};
       if (id === undefined) return [];
@@ -224,6 +231,7 @@ export const workAtAStartup: ListingEach = {
       return [{ page: id, said, company: its.name }];
     });
   },
+  websiteOn: (data) => webAddress(companyOn(data)?.url),
   postingAt: (_, page) => workAtAStartupPage(page),
   postingIs: 'page',
   readPosting(data) {

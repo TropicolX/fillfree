@@ -68,6 +68,8 @@ interface Site {
   agency?: true;
   /** What its employer is called, once it's been asked. */
   company?: string;
+  /** The employer's own website, where its list says it: it may have more of its jobs (`sites.ts`). */
+  website?: string;
   /** Its jobs, by where each is on the site (`InList`). */
   jobs: Record<string, Kept>;
   /** Whether it has postings that are still to be read. */
@@ -194,15 +196,25 @@ const toldBy = (reasons: Reasons): string[] =>
         `${why}: ${String(theirs.length)}, such as ${theirs.slice(0, 3).join(', ')}`,
     );
 
+/** What an employer's list says. */
+interface Listed {
+  jobs: readonly InList[];
+  website?: string;
+}
+
 /** An employer's list as it is now, where it has one of its own: or what came of asking for it. */
 async function listOf(
   site: string,
   system: System,
   { together: { lists }, found, ask }: Reading,
-): Promise<readonly InList[] | 'gone' | 'agency' | Unread> {
-  if (listsAll(system)) return lists.get(site) ?? 'gone';
+): Promise<Listed | 'gone' | 'agency' | Unread> {
+  if (listsAll(system)) {
+    const jobs = lists.get(site);
+    return jobs === undefined ? 'gone' : { jobs };
+  }
   const { aPage = Infinity } = system;
   const listed = new Map<string, InList>();
+  let website: string | undefined;
   for (let page = 1; ; page += 1) {
     const answer = await ask(system.listAt(site, page), system.listIs);
     if (answer.kind === 'gone') {
@@ -216,10 +228,13 @@ async function listOf(
     const some = system.readList(answer.data);
     // Without one of its pages, every job on that would look closed.
     if (some === undefined) return { why: 'a list in another shape', wasTried: true };
+    website ??= system.websiteOn?.(answer.data);
     const before = listed.size;
     for (const one of some) listed.set(one.page, one);
     // A site that gives the same page for every one of them would never come to the last.
-    if (some.length < aPage || listed.size === before) return [...listed.values()];
+    if (some.length < aPage || listed.size === before) {
+      return { jobs: [...listed.values()], ...(website !== undefined && { website }) };
+    }
   }
 }
 
@@ -250,9 +265,10 @@ async function readSite(
   reading: Reading,
 ): Promise<Site | Unread> {
   const { postings, ask, now } = reading;
-  const listed = await listOf(site, system, reading);
-  if (listed === 'gone' || listed === 'agency') return { ...NEW, triedAt: now, [listed]: true };
-  if ('why' in listed) return listed;
+  const list = await listOf(site, system, reading);
+  if (list === 'gone' || list === 'agency') return { ...NEW, triedAt: now, [list]: true };
+  if ('why' in list) return list;
+  const { jobs: listed, website } = list;
 
   let { company } = last;
   if (company === undefined && listed.length > 0) company = await nameOf(site, system, ask);
@@ -310,6 +326,7 @@ async function readSite(
     triedAt: now,
     jobs,
     ...(company !== undefined && { company }),
+    ...(website !== undefined && { website }),
     ...(left > 0 && { more: true }),
   };
 }
@@ -402,6 +419,13 @@ export async function readSystems(folder: string, asker: Ask, now = Date.now()):
     ...toldBy(unreadPostings).map((line) => `  Postings that couldn’t be read: ${line}`),
   ].join('\n');
 }
+
+/** The websites of a folder's employers that have jobs on a job system, with what each is called. */
+export const websitesOnSystems = (folder: string): [website: string, company: string][] =>
+  [...readSites(folder)].flatMap(([site, its]): [string, string][] => {
+    const { website, company = calledBy(site) } = its;
+    return website === undefined || jobsOf(its).length === 0 ? [] : [[website, company]];
+  });
 
 /** What a site on a job system has. */
 export interface OnSystem extends EmployerJobs {
