@@ -15,8 +15,8 @@ import type { FitInUse } from './fit-scores';
  * or more, and what that finds takes their place.
  */
 
-/** Goes up as what's kept is written another way. */
-const FORM = 1;
+/** Goes up as what's kept is written another way, or its jobs' fits are worked out another way. */
+const FORM = 2;
 
 /** The list as it was left, and a way to keep it. */
 export interface ListAsLeft {

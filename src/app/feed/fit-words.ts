@@ -82,16 +82,11 @@ function askedWords(gap: Gap): string {
 
 /**
  * What holds its fit back most, on the job's head (DESIGN 7, "A thing's head"), led in by `lead`:
- * "What holds its fit back most: its title isn't in your roles." At 100, that everything it asks
- * for is there, with no lead.
+ * "What holds its fit back most: its title isn't in your roles." With nothing holding it back, that
+ * everything it asks for is there, with no lead.
  */
-export function heldWords({
-  score,
-  held,
-}: Pick<JobFit, 'score' | 'held'>): { lead?: string; why: string } | undefined {
-  if (held === undefined) {
-    return score >= 100 ? { why: 'Everything it asks for is in your profile.' } : undefined;
-  }
+export function heldWords({ held }: Pick<JobFit, 'held'>): { lead?: string; why: string } {
+  if (held === undefined) return { why: 'Everything it asks for is in your profile.' };
   const lead = 'What holds its fit back most:';
   switch (held.kind) {
     case 'title':
@@ -105,5 +100,7 @@ export function heldWords({
       return { lead, why: 'it uses words your profile doesn’t.' };
     case 'asks':
       return { lead, why: `it asks for ${askedWords(held.gap)}` };
+    case 'little':
+      return { lead, why: 'its posting says little of what it asks for.' };
   }
 }
