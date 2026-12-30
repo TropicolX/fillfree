@@ -96,6 +96,41 @@ TEST 2
 Testing
 test test
 2: test 14
+Deckhand, do not apply
+DO NOT USE Night Cook
+Job Template: Diver
+Deckhand Job Posting Template (Kelpwick)
+Job Ad Template - Purser
+Purser Template
+[Diver Template]
+TEMPLATE - Night Pilot
+[Template] Diver
+*Position Filled* Harbour Pilot
+Night Cook, position has been filled
+The position is filled: Diver
+[HIRED!] Ship’s Cook
+HIRED (Kelpwick) Night Cook
+Filled – Harbour Pilot
+[FILLED] Diver
+CLOSED: Night Pilot
+Closed | Night Pilot
+Cancelled - Purser
+Canceled - Purser
+On hold - Purser
+ON HOLD Purser
+TILLSATT Matros
+Tillsatt - Matros
+-POURVU-Matelot
+[Pourvue] Cuisinière de bord
+BESETZT – Matrose
+(Vervuld) Scheepskok
+Diver (Filled)
+Diver – FILLED!
+Diver (on hold)
+Diver | Closed
+Purser [ hired ]
+Matros - TILLSATT
+Matelot (H/F) : pourvu
 `;
 const OPENINGS = `
 Open Application Support Engineer
@@ -123,6 +158,28 @@ Resume Writer
 Interest Rate Analyst
 Operations Associate, Proactive Care
 Customer Interests Officer
+Template Engineer
+TEMPLATE Diver
+Purser, Template Design
+Contemplate - Yoga Teacher
+Yoga Teacher (Hypertemplate)
+On Holdover Crew Lead
+Closed-Loop Engineer
+Closed Loop Engineer
+Hired Hands Coordinator
+Filled Shell Inspector
+Cancelled Sailings Agent
+Diver (open until filled)
+Diver - open until filled
+Diver (open until position filled)
+Diver - open until position is filled
+Diver (until the position is filled)
+Diver, until this position has been filled
+Diver, semi-closed
+Pilot, Position Fillers
+Nurse, Closed
+Cook, Hired
+Unfilled – Diver
 `;
 const each = (list: string) => list.trim().split('\n');
 /** Jobs that are to do with applications, or with talent. */
