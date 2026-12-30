@@ -37,6 +37,7 @@ const JobPage = z.object({
       jobType: Said,
       minExperience: Said,
       sponsorsVisa: Said,
+      salaryRange: Said,
       equityRange: Said,
     }),
     company: z.object({
@@ -50,9 +51,21 @@ const JobPage = z.object({
 /** Words as markup that says them. */
 const asMarkup = (words: string): string => words.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
 
-/** Some of a page's markup, under a heading: nothing where it has no words. */
+/**
+ * Some of a page's markup, under a heading: nothing where it has no words. A heading of its own, or a
+ * bold line that reads as one, is a line like the rest, as the fit goes by the nearest to a line.
+ */
 const under = (heading: string, markup: string): Markup[] =>
-  plainWords(markup) === '' ? [] : [{ markup, under: [heading] }];
+  plainWords(markup) === ''
+    ? []
+    : [
+        {
+          markup: markup
+            .replace(/<(\/?)h[1-6]\b[^>]*>/gi, '<$1p>')
+            .replace(/<\/?(strong|b)\b[^>]*>/gi, ''),
+          under: [heading],
+        },
+      ];
 
 /** What a page says one thing at a time, each of them there is, as a list. */
 const listOf = (said: readonly (string | false | undefined)[]): string =>
@@ -66,7 +79,8 @@ export function workAtAStartupPosting(data: unknown): Markup[] | undefined {
   const page = JobPage.safeParse(data).data?.props;
   if (page === undefined) return undefined;
   const { job, company } = page;
-  const { minExperience: experience = '', sponsorsVisa: visa, equityRange: equity } = job;
+  const { minExperience: experience = '', sponsorsVisa: visa } = job;
+  const { salaryRange: salary, equityRange: equity } = job;
   const isYears = /^\d+\+? years?$/.test(experience);
   // Many say it in each job's words as well.
   const { description = '', hiringDescriptionHtml: ofItself = '' } = company;
@@ -79,12 +93,13 @@ export function workAtAStartupPosting(data: unknown): Markup[] | undefined {
       listOf([...job.skills, isYears && `${experience} of experience`]),
     ),
     ...under(
-      'Details',
+      'Pay, visa and hours',
       listOf([
+        salary && `Salary: ${salary}`,
+        equity && `Equity: ${equity}`,
+        visa && `Visa: ${visa}`,
         job.jobType,
         !isYears && experience !== '' && `Experience: ${experience}`,
-        visa && `Visa: ${visa}`,
-        equity && `Equity: ${equity}`,
       ]),
     ),
     ...under('Interview process', job.interviewProcessHtml ?? ''),

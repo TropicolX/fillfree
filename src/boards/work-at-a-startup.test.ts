@@ -11,7 +11,7 @@ const JOB = {
   interviewProcessHtml: '<p>A day aboard.</p>',
   skills: ['Sonar', 'Ropes & Knots'],
   ...{ minExperience: '3+ years', sponsorsVisa: 'Will sponsor' },
-  equityRange: '0.5% - 1%',
+  ...{ salaryRange: '$90K - $120K', equityRange: '0.5% - 1%' },
 };
 const COMPANY = {
   ...{ name: 'Northwind Freight', slug: 'northwind-freight', description: 'Ferries < 40 m' },
@@ -64,8 +64,9 @@ describe('a job on Work at a Startup', () => {
         under: ['Skills and experience'],
       },
       {
-        markup: '<ul><li>Full-time</li><li>Visa: Will sponsor</li><li>Equity: 0.5% - 1%</li></ul>',
-        under: ['Details'],
+        markup:
+          '<ul><li>Salary: $90K - $120K</li><li>Equity: 0.5% - 1%</li><li>Visa: Will sponsor</li><li>Full-time</li></ul>',
+        under: ['Pay, visa and hours'],
       },
       { markup: '<p>A day aboard.</p>', under: ['Interview process'] },
       {
@@ -77,11 +78,12 @@ describe('a job on Work at a Startup', () => {
   });
 
   it('says how much experience it takes in its own words, where that’s no number of years', async () => {
-    const details = await postingOf({ skills: [], minExperience: 'Any (new grads ok)' });
-    expect(details?.[1]).toEqual({
+    const none = { skills: [], salaryRange: null, equityRange: null };
+    const posting = await postingOf({ ...none, minExperience: 'Any (new grads ok)' });
+    expect(posting?.[1]).toEqual({
       markup:
-        '<ul><li>Full-time</li><li>Experience: Any (new grads ok)</li><li>Visa: Will sponsor</li><li>Equity: 0.5% - 1%</li></ul>',
-      under: ['Details'],
+        '<ul><li>Visa: Will sponsor</li><li>Full-time</li><li>Experience: Any (new grads ok)</li></ul>',
+      under: ['Pay, visa and hours'],
     });
     const said = async (minExperience: string) =>
       (await postingOf({ skills: [], minExperience }))?.[1]?.markup;
@@ -92,7 +94,8 @@ describe('a job on Work at a Startup', () => {
 
   it('has its description alone where its page says nothing else', async () => {
     const none = { skills: null, jobType: null, minExperience: null, sponsorsVisa: 7 };
-    const job = { ...none, equityRange: ' ', interviewProcessHtml: '<p> </p>' };
+    const pay = { salaryRange: 90, equityRange: ' ' };
+    const job = { ...none, ...pay, interviewProcessHtml: '<p> </p>' };
     const company = { description: '', hiringDescriptionHtml: null, techDescriptionHtml: '<br>' };
     expect(await postingOf(job, company)).toEqual([{ markup: '<p>We sail every night.</p>' }]);
   });
