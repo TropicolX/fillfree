@@ -90,6 +90,7 @@ const LONG_CODES = new Map(
 
 /** What some systems put where there's nothing to say, in the languages seen. */
 const UNSAID = new Set([
+  'none',
   'un specified',
   'unspecified',
   'not specified',
