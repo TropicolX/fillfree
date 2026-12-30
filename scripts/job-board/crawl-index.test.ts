@@ -67,7 +67,7 @@ describe('the sites with jobs in a crawl’s index', () => {
       'https://northwind.example/careers/ships-cook',
       'https://northwind.example/crew/careers/night-pilot',
     ]);
-    expect(await findPages(folder, CRAWL, ALL, send)).toBe(
+    expect(await findPages(folder, CRAWL, ALL, { send })).toBe(
       `${CRAWL}, 1-of-1: 1 sites with 2 pages like a job’s, and 0 more with a list of jobs, in 1 files of its index`,
     );
     const at = { file: 'crawl-data/a.warc.gz', from: 4096, length: 900 };
@@ -85,10 +85,22 @@ describe('the sites with jobs in a crawl’s index', () => {
       'https://northwind.example/careers/night-pilot',
       'https://tidewater.example/en/jobs',
     ]);
-    expect(await findPages(folder, CRAWL, ALL, send)).toContain(
+    expect(await findPages(folder, CRAWL, ALL, { send })).toContain(
       '1 sites with 1 pages like a job’s, and 2 more with a list of jobs, in 1 files',
     );
     expect(hosts()).toEqual(['kelpline.example', 'northwind.example', 'tidewater.example']);
+  });
+
+  it('are only those with a page where the lists aren’t asked for', async () => {
+    const { send } = archive([
+      'https://kelpline.example/careers',
+      'https://northwind.example/careers',
+      'https://northwind.example/careers/night-pilot',
+    ]);
+    expect(await findPages(folder, CRAWL, ALL, { send, withLists: false })).toContain(
+      '1 sites with 1 pages like a job’s, and 1 more with a list of jobs, which are left out, in 1 files',
+    );
+    expect(hosts()).toEqual(['northwind.example']);
   });
 
   it('are none that are left out, or whose jobs come from their boards', async () => {
@@ -100,15 +112,15 @@ describe('the sites with jobs in a crawl’s index', () => {
       'https://northwind.teamtailor.com/jobs/482137-night-pilot',
       'http://northwind.jobs.personio.de/job/482137',
     ]);
-    await findPages(folder, CRAWL, ALL, send);
+    await findPages(folder, CRAWL, ALL, { send });
     expect(found()).toEqual([]);
   });
 
   it('are a share of them, by the files of its index', async () => {
     const sites = ['a.example', 'b.example', 'c.example', 'd.example', 'e.example'];
     const { send, asked } = archive(...sites.map((site) => [`https://${site}/jobs/night-pilot`]));
-    await findPages(folder, CRAWL, { at: 1, of: 2 }, send);
-    await findPages(folder, CRAWL, { at: 2, of: 2 }, send);
+    await findPages(folder, CRAWL, { at: 1, of: 2 }, { send });
+    await findPages(folder, CRAWL, { at: 2, of: 2 }, { send });
     expect(readdirSync(join(folder, 'pages')).toSorted()).toEqual(['1-of-2.json', '2-of-2.json']);
     expect(hosts('1-of-2').toSorted()).toEqual(['a.example', 'c.example', 'e.example']);
     expect(hosts('2-of-2').toSorted()).toEqual(['b.example', 'd.example']);
@@ -117,7 +129,7 @@ describe('the sites with jobs in a crawl’s index', () => {
 
   it('are none in a file of it with no such page, which is no failure', async () => {
     const { send } = archive(['https://kelpline.example/'], []);
-    const said = await findPages(folder, CRAWL, ALL, send);
+    const said = await findPages(folder, CRAWL, ALL, { send });
     expect(said).toContain(
       '0 sites with 0 pages like a job’s, and 0 more with a list of jobs, in 2 files',
     );
@@ -130,7 +142,9 @@ describe('the sites with jobs in a crawl’s index', () => {
       if (!new Request(input).url.includes('cdx-')) return answer;
       return new Response((await answer.arrayBuffer()).slice(0, -9));
     };
-    await expect(findPages(folder, CRAWL, ALL, cut)).rejects.toThrow('Couldn’t look through');
+    await expect(findPages(folder, CRAWL, ALL, { send: cut })).rejects.toThrow(
+      'Couldn’t look through',
+    );
   });
 
   describe('that doesn’t come at once', () => {
@@ -158,7 +172,7 @@ describe('the sites with jobs in a crawl’s index', () => {
         vi.useRealTimers();
       });
       let said = '';
-      void findPages(folder, CRAWL, ALL, send).then(
+      void findPages(folder, CRAWL, ALL, { send }).then(
         (words) => {
           said = words;
         },
