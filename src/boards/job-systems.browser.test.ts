@@ -29,11 +29,14 @@ afterEach(() => {
   expect(kept).toEqual([]);
 });
 
-/** The lines of the posting of the job at a page, as fillfree shows them. */
-async function linesAt(page: string) {
+/** The parts of the posting of the job at a page, as fillfree shows them. */
+async function partsAt(page: string) {
   const markup = await postingOnSystem(page)?.(send);
-  return markup && partsHere(markup).flatMap(({ headings, lines }) => [...headings, ...lines]);
+  return markup && partsHere(markup);
 }
+/** Its lines. */
+const linesAt = async (page: string) =>
+  (await partsAt(page))?.flatMap(({ headings, lines }) => [...headings, ...lines]);
 
 /** A page with a job in its data, and more on it. */
 const inData = (description: string, more = '') => {
@@ -95,6 +98,23 @@ describe('a posting on a system many employers’ sites are on', () => {
     expect(asked).toEqual([page, page]);
   });
 
+  it('keeps Paylocity’s own parts apart, whatever headings the employer has in one', async () => {
+    const page = 'https://recruiting.paylocity.com/recruiting/jobs/Details/4100/x';
+    const part = (heading: string, shown: string) =>
+      `<div class="job-listing-header"> ${heading} </div><div>${shown}</div>`;
+    there[page] = [
+      part('Description', '<h1>The night</h1><p>Sail.</p><h2>The day</h2><p>Sleep.</p>'),
+      part('Requirements', '<h3>You</h3><p>Swim.</p>'),
+      part('Job Type', ''),
+    ].join('');
+    const parts = await partsAt(page);
+    expect(parts?.map(({ headings, lines }) => [...headings, ...lines])).toEqual([
+      ['Description', 'The night', 'Sail.'],
+      ['Description', 'The night', 'The day', 'Sleep.'],
+      ['Requirements', 'You', 'Swim.'],
+    ]);
+  });
+
   it('is asked for at CareerPlug’s own domain, whichever of its others the site is on', async () => {
     const at = 'https://northwind.careerplug.com/jobs/4100';
     there[at] = inData(SAILS);
@@ -104,13 +124,15 @@ describe('a posting on a system many employers’ sites are on', () => {
 
   it('is in the answer BambooHR’s own page is drawn from, while the job’s open', async () => {
     const page = 'https://northwind.bamboohr.com/careers/41';
-    const job = (jobOpeningStatus: string) => ({
-      result: { jobOpening: { jobOpeningStatus, description: SAILS } },
+    const job = (jobOpeningStatus: string, description = SAILS) => ({
+      result: { jobOpening: { jobOpeningStatus, description } },
     });
     there[`${page}/detail`] = job('Open');
     expect(await linesAt(page)).toEqual(AS_LINES);
     expect(asked).toEqual([`${page}/detail`]);
     there[`${page}/detail`] = job('Closed');
+    expect(await linesAt(page)).toBeUndefined();
+    there[`${page}/detail`] = job('Open', ' ');
     expect(await linesAt(page)).toBeUndefined();
   });
 
