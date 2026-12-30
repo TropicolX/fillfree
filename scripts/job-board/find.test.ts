@@ -101,6 +101,33 @@ describe('find', () => {
     expect(read('employers.json')).toEqual([]);
   });
 
+  it('reads a system’s own list of its employers once a month', async () => {
+    const CAREERPLUG = 'com,careerplug,';
+    const asked: string[] = [];
+    const { send: crawled } = web({});
+    const send: typeof fetch = (input, init) => {
+      const { hostname, pathname } = new URL(new Request(input).url);
+      if (hostname !== 's3.amazonaws.com') return crawled(input, init);
+      asked.push(pathname);
+      const page = 'https://app.careerplug.com/https://kelpline.careerplug.org/accounts/7';
+      return Promise.resolve(new Response(`<urlset><url><loc>${page}</loc></url></urlset>`));
+    };
+    const said: string[] = [];
+    const on = (day: string) =>
+      find(folder, (line) => said.push(line), send, [CAREERPLUG], Date.parse(day));
+    await on('2027-01-04');
+    expect(read('on-systems.json')).toEqual(['kelpline.careerplug.com']);
+    expect(said).toEqual([
+      'careerplug.com’s own list, 2027-01: 0 new, 0 in all; on job systems, 1 and 1',
+    ]);
+
+    await on('2027-01-30');
+    expect(asked).toHaveLength(1);
+    await on('2027-02-01');
+    expect(asked).toHaveLength(2);
+    expect(said).toHaveLength(2);
+  });
+
   it('reads only the crawls it hasn’t, and leaves what’s known of an employer', async () => {
     const northwind = { board: 'ashby', name: 'northwind', company: 'Northwind Freight' };
     writeFileSync(join(folder, 'employers.json'), JSON.stringify([northwind]));

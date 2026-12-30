@@ -68,8 +68,27 @@ function filledIn({ title, description, hiringOrganization, jobLocation }: Job):
  */
 const AGENTS = 'sfagentjobs.com';
 
+/** The domains that have a list of their pages, with their employers' first (`own-lists.ts`). */
+const LISTED = ['apscareerportal.com', 'careerplug.com', 'otrecruit.com', 'r365hire.com'];
+/** An employer's page there: "https://app.careerplug.com/https://kelpline.careerplug.org/accounts/7". */
+const ITS_PAGE = /\/https?:\/\/([^/]+)\/accounts\/\d+$/;
+/** Accounts that CareerPlug tries things on, by a part of their names: "test-7", "kelp-testing". */
+const A_TRIAL = /(?:^|-)test/i;
+/** The site an address there says, but a trial's. One of the domains has another ending there. */
+function siteIn(address: string): string | undefined {
+  const [, host] = ITS_PAGE.exec(address) ?? [];
+  if (host === undefined || A_TRIAL.test(host)) return undefined;
+  return host.replace(/\.careerplug\.org$/, '.careerplug.com');
+}
+
 const on = (domain: string): ListingEach => ({
   domain,
+  ...(LISTED.includes(domain) && {
+    itsSites: {
+      at: `https://s3.amazonaws.com/careerplug-sitemaps/${domain.replace('.', '_')}/sitemap.xml.gz`,
+      siteIn,
+    },
+  }),
   listAt: (host, page) =>
     page === 1 ? `https://${host}/account` : `https://${host}/jobs?page=${String(page)}`,
   listIs: 'page',
