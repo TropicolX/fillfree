@@ -22,12 +22,27 @@ export interface WithLogo extends Omit<Hiring, 'job'> {
 /** The most companies on one careers site that can be a group's, with the group's logo for each. */
 const FEW = 3;
 
+/** The share of a group's companies that go by a word of its name, at least. */
+const MOST = 0.8;
+/** The letters of a word that says something in a name, at least: “bank”, and not “the” or “and”. */
+const SAYS_SOMETHING = 4;
+
+/** Whether nearly all of some names have a word in common, wherever they have it. */
+function haveOneWord(names: readonly string[]): boolean {
+  const said = names.flatMap((name) => [...new Set(name.split(' '))]);
+  const words = Map.groupBy(said, (word) => word);
+  return [...words].some(
+    ([word, some]) => word.length >= SAYS_SOMETHING && some.length >= names.length * MOST,
+  );
+}
+
 const hostOf = (address: string) => domainOf(new URL(address).hostname);
 
 /**
  * Whether a picture is what a site builder or a job system gives to all its sites, by the companies
- * that have it: more than half have nothing in common by name, so there are three of them at least,
- * they're not all on one site, and it's not from the website of any of them.
+ * that have it: more than half begin with other words than the rest, so there are three of them at
+ * least, no word is in nearly all their names, as in those of a company's agents, they're not all on
+ * one site, and it's not from the website of any of them.
  */
 function isStock(its: readonly WithLogo[]): boolean {
   const names = [...new Set(its.map(({ employer }) => companyAsked(employer.company)))];
@@ -35,6 +50,7 @@ function isStock(its: readonly WithLogo[]): boolean {
   if (isOfOne) return false;
   const first = Map.groupBy(names, (name) => name.split(' ')[0]);
   if (Math.max(...[...first.values()].map((some) => some.length)) * 2 >= names.length) return false;
+  if (haveOneWord(names)) return false;
   const from = new Set(its.map(({ logo }) => hostOf(logo.from)?.domain));
   const name = hostOf(its[0]?.logo.from ?? '')?.name ?? '';
   return from.size > 1 || !its.some(({ employer }) => isNamedFor(name, employer.company));
