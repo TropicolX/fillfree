@@ -1,10 +1,8 @@
 import type { Employer } from './employer-board';
 
 /*
- * The employers the feed starts with where the job board is off (SPEC 4.3: "a sensible starter
- * list"), until the person says otherwise: well-known employers across the four boards fillfree
- * reads, each checked on 2026-12-02 to have a public list with jobs on it. About 1,200 jobs in all:
- * enough to fill the feed on the first day, without a refresh that reads thousands.
+ * The employers the feed once started with, before the job board had their jobs (SPEC 4.3b). A list
+ * kept then has them in it, whether or not the person ever looked at it.
  */
 export const STARTER_EMPLOYERS: readonly Employer[] = [
   { board: 'greenhouse', name: 'airbnb', company: 'Airbnb' },

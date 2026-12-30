@@ -18,11 +18,10 @@ import { DOT } from '../../lib/text';
 import { SettingsSection } from './SettingsSection';
 
 /*
- * Settings' "Job feed" (SPEC 4.3: "company list is editable, with a sensible starter list"): the
- * employers whose own boards the feed reads, each removable, and one added from its
- * jobs page's address, which is where a board's name for an employer is. Newest first, so the ones
- * they added lead any it came with, and only the first five until "Show all" (DESIGN 7, "Heads that
- * step back once learned").
+ * Settings' "Job feed" (SPEC 4.3: "company list is editable"): the employers whose own boards the
+ * feed reads, each removable, and one added from its jobs page's address, which is where a board's
+ * name for an employer is. Newest first, and only the first five until "Show all" (DESIGN 7, "Heads
+ * that step back once learned").
  */
 
 /** How many employers show before "Show all". */
@@ -58,11 +57,8 @@ export function JobFeed({
   read,
   keep,
   employerAt,
-  hasBoard = true,
   opened = false,
 }: JobFeedServices & {
-  /** Whether the job board is on: with it off, the feed has employers to start with. */
-  hasBoard?: boolean;
   /**
    * The page was opened for this section (the empty Jobs page's "Change them"): it's brought into
    * view, its heading with the keyboard, once its employers are read.
@@ -108,7 +104,7 @@ export function JobFeed({
     return () => {
       gone.abort();
     };
-  }, [read, hasBoard]);
+  }, [read]);
 
   useEffect(() => {
     if (!opened || employers === undefined || broughtIn.current) return;

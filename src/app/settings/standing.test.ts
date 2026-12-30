@@ -3,7 +3,6 @@ import { Dexie } from 'dexie';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Connection } from '../../ai/connection';
 import { Connections, DEFAULT_CAPABILITIES } from '../../ai/connections';
-import { STARTER_EMPLOYERS } from '../../feed/starter';
 import { AppDb } from '../../storage/db';
 import { SettingsRepository } from '../../storage/settings';
 import type { TotalsSwitch } from '../../totals/switch';
@@ -76,12 +75,15 @@ describe('how each part of Settings stands', () => {
     await connections.save(KEY);
     await settings.set('agentMode', 'auto-submit');
     await settings.set('boardPlaces', []);
+    await settings.set('feedEmployers', [
+      { board: 'ashby', name: 'kelpline', company: 'Kelpline' },
+    ]);
     await settings.set('totalsOn', false);
     await vi.waitFor(() => {
       expect([ai(), mode(), jobs(), totals()]).toEqual([
         'Your OpenAI key',
         'auto-submit',
-        { places: [], employers: STARTER_EMPLOYERS.length },
+        { places: [], employers: 1 },
         false,
       ]);
     });

@@ -148,8 +148,14 @@ test('what a press opens on Settings opens down, and what’s under it goes down
   await withMotion(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);
-  // With the job board off, the feed has more employers to start with than show at first.
-  await putSetting(page, 'boardPlaces', []);
+  // More employers in their feed than show at first.
+  await putSetting(
+    page,
+    'feedEmployers',
+    ['Kelpline', 'Tidewater', 'Nordhamn', 'Harbourside', 'Fjordvik', 'Brightwater', 'Pellworm'].map(
+      (company) => ({ board: 'lever', name: company.toLowerCase(), company }),
+    ),
+  );
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/applying`);
   const section = (name: string) =>
     page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name }) });

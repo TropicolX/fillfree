@@ -1,4 +1,3 @@
-import { STARTER_EMPLOYERS } from '../src/feed/starter';
 import { expect, test } from './fixtures';
 import { putSetting } from './onboarding-steps';
 
@@ -13,11 +12,14 @@ test('says what the feed reads, and “Change them” opens Settings at the feed
 }) => {
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);
   await putSetting(page, 'boardPlaces', []);
+  await putSetting(page, 'feedEmployers', [
+    { board: 'lever', name: 'northwind', company: 'Northwind Freight' },
+    { board: 'ashby', name: 'kelpline', company: 'Kelpline' },
+  ]);
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
   await expect(page.getByText('no jobs yet.')).toBeVisible();
-  const count = String(STARTER_EMPLOYERS.length);
   await expect(
-    page.getByText(`From ${count} employers’ job boards, Hacker News and Remote OK.`, {
+    page.getByText('From 2 employers’ job boards, Hacker News and Remote OK.', {
       exact: true,
     }),
   ).toBeVisible();

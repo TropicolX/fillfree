@@ -281,21 +281,23 @@ export const MIGRATIONS: readonly Migration[] = [
   // its name.
   { version: 32, stores: { shelves: 'name' } },
   {
-    // The employers fillfree starts with are read only where the job board is off (SPEC 4.3), so a
-    // list kept with them in it has those the person added, and there's none where they added none.
+    // The feed no longer starts with employers of fillfree's choosing, as the job board has their
+    // jobs (SPEC 4.3b), so they go from a list kept with them in it. With the board off they're
+    // where the person's jobs come from, so there they become the person's own.
     version: 33,
     stores: {},
     upgrade: async (tx) => {
       const settings = tx.table<{ key: string; value: unknown }>('settings');
       const [places, employers] = await settings.bulkGet(['boardPlaces', 'feedEmployers']);
-      const isOff = Array.isArray(places?.value) && places.value.length === 0;
-      if (isOff || !Array.isArray(employers?.value)) return;
-      const all = employers.value as readonly Employer[];
-      const theirs = all.filter(
-        (each) => !STARTER_EMPLOYERS.some((starter) => isSameEmployer(starter, each)),
-      );
-      if (theirs.length > 0) await settings.put({ key: 'feedEmployers', value: theirs });
-      else if (all.length > 0) await settings.delete('feedEmployers');
+      if (Array.isArray(places?.value) && places.value.length === 0) {
+        const theirs = employers ?? { key: 'feedEmployers', value: [...STARTER_EMPLOYERS] };
+        await settings.put(theirs);
+      } else if (Array.isArray(employers?.value)) {
+        const value = (employers.value as readonly Employer[]).filter(
+          (each) => !STARTER_EMPLOYERS.some((starter) => isSameEmployer(starter, each)),
+        );
+        await settings.put({ key: 'feedEmployers', value });
+      }
     },
   },
 ];

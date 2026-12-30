@@ -1,6 +1,5 @@
 import type { Mode } from '../../agent/policy';
 import type { Connections } from '../../ai/connections';
-import { employersInFeed } from '../../feed/employers-in-feed';
 import { logger } from '../../lib/logger';
 import type { SettingsRepository } from '../../storage/settings';
 import type { TotalsSwitch } from '../../totals/switch';
@@ -66,7 +65,7 @@ export const standingOf = ({
   jobs: live(async () => {
     const [places, employers] = await Promise.all([
       placesSeen(settings),
-      employersInFeed(settings),
+      settings.get('feedEmployers'),
     ]);
     return { places, employers: employers.length };
   }, undefined),

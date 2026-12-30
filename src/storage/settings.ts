@@ -124,11 +124,8 @@ const SETTINGS = {
    * "What goes in" folds what it takes from their contact details into one row (DESIGN 7).
    */
   filledBefore: { schema: z.boolean(), fallback: false },
-  /**
-   * The employers whose own boards the person has the feed read (SPEC 4.3), each on its board. Null
-   * until they change them, which is as `employersInFeed` has it.
-   */
-  feedEmployers: { schema: z.array(Employer).max(500).nullable(), fallback: null },
+  /** The employers whose own boards the feed reads (SPEC 4.3), each on its board: those they added. */
+  feedEmployers: { schema: z.array(Employer).max(500), fallback: [] },
   /**
    * The countries whose jobs the person sees on the job board (SPEC 4.3b), by code, in the order they
    * chose them; jobs that say nowhere are a choice of their own, and so is everywhere, with any left

@@ -639,9 +639,9 @@ describe('AppDb', () => {
     expect((await db.bank.toArray()).map((entry) => entry.id)).toEqual(['a1']);
   });
 
-  it('keeps only the employers they added, unless the job board is off', async () => {
+  it('keeps only the employers they added, or all the feed read where the job board is off', async () => {
     const kelpline = { board: 'ashby', name: 'kelpline', company: 'Kelpline' };
-    // One they added that fillfree starts with too, on the board as its address was typed.
+    // One of those fillfree chose that they added again, on the board as its address was typed.
     const [first, ...others] = STARTER_EMPLOYERS;
     const all = [{ ...first, name: first?.name.toUpperCase() }, ...others, kelpline];
     const after = async (rows: Record<string, unknown>) => {
@@ -654,11 +654,11 @@ describe('AppDb', () => {
     };
     expect(await after({ feedEmployers: all })).toEqual([kelpline]);
     expect(await after({ feedEmployers: all, boardPlaces: ['SE'] })).toEqual([kelpline]);
-    expect(await after({ feedEmployers: all, boardPlaces: [] })).toEqual(all);
-    // With none of theirs it's as if they'd said nothing, but taking them all away stays said.
-    expect(await after({ feedEmployers: others })).toBeUndefined();
-    expect(await after({ feedEmployers: [] })).toEqual([]);
+    expect(await after({ feedEmployers: others })).toEqual([]);
     expect(await after({ theme: 'dark' })).toBeUndefined();
+    expect(await after({ feedEmployers: all, boardPlaces: [] })).toEqual(all);
+    expect(await after({ feedEmployers: [], boardPlaces: [] })).toEqual([]);
+    expect(await after({ boardPlaces: [] })).toEqual(STARTER_EMPLOYERS);
     // One that can't be read doesn't stop the rest.
     expect(await after({ feedEmployers: 'Kelpline' })).toBe('Kelpline');
   });

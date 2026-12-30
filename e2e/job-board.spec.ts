@@ -401,7 +401,8 @@ test('every country’s jobs come with the first one chosen, and none again as t
   await page.getByRole('option', { name: /^Everywhere/ }).click();
   await page.getByRole('option', { name: /^Sweden/ }).click();
   await done();
-  await expect(page.getByText('Sweden', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Jobs and reminders Sweden' })).toBeVisible();
+  await expect(page.getByRole('paragraph').filter({ hasText: /^Sweden$/ })).toBeVisible();
   await expect.poll(() => asked).toContain('others-0123456789ab.json.gz');
 
   asked.length = 0;

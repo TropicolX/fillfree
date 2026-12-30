@@ -1,6 +1,5 @@
 import { partsHere } from '../../boards/description';
 import { type Employer, isSameEmployer, listingsOn, sourceKeyOf } from '../../feed/employer-board';
-import { employersInFeed } from '../../feed/employers-in-feed';
 import { findEmployer } from '../../feed/find-employer';
 import { employerPointedAt, type Pointed } from '../../feed/pointed-at';
 import type { Sourced } from '../../feed/source';
@@ -45,7 +44,7 @@ export function employerLookUp({
   longest = LONGEST,
 }: {
   db: AppDb;
-  settings: Pick<SettingsRepository, 'get' | 'update'>;
+  settings: Pick<SettingsRepository, 'update'>;
   send?: typeof fetch;
   longest?: number;
 }): LookFor {
@@ -55,9 +54,7 @@ export function employerLookUp({
   /** Puts an employer among those the feed reads: the one that was there, where it was. */
   const addToFeed = async (employer: Employer): Promise<Employer | undefined> => {
     let there: Employer | undefined;
-    const before = await employersInFeed(settings);
-    await settings.update('feedEmployers', (chosen) => {
-      const all = chosen ?? [...before];
+    await settings.update('feedEmployers', (all) => {
       there = all.find((each) => isSameEmployer(each, employer));
       return there === undefined ? [...all, employer] : all;
     });
@@ -122,7 +119,7 @@ export function employerLookUp({
         isUndone = true;
         if (isNew) {
           await settings.update('feedEmployers', (all) =>
-            (all ?? []).filter((each) => sourceKeyOf(each) !== key),
+            all.filter((each) => sourceKeyOf(each) !== key),
           );
         }
         await letGo(added);

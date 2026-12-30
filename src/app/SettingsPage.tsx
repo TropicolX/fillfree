@@ -104,7 +104,6 @@ export function SettingsPage({
   const focus = new URLSearchParams(useQuery()).get('focus');
   const part = settingsPartOf(useOpen());
   const way = useWay(part);
-  const jobs = useSyncExternalStore(standing.jobs.subscribe, standing.jobs.value);
   const sections: Readonly<Record<SettingsPart, ReactNode>> = {
     ai: (
       <>
@@ -136,7 +135,7 @@ export function SettingsPage({
             opened={focus === 'startup-jobs'}
           />
         )}
-        <JobFeed {...employers} hasBoard={jobs?.places.length !== 0} opened={focus === 'feed'} />
+        <JobFeed {...employers} opened={focus === 'feed'} />
         <Reminders {...reminders} />
         <CalendarsSetting {...calendars} opened={focus === 'calendars'} />
       </>

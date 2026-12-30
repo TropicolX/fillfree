@@ -1,4 +1,3 @@
-import { STARTER_EMPLOYERS } from '../src/feed/starter';
 import { expect, test } from './fixtures';
 import { putSetting, storedSetting } from './onboarding-steps';
 import { answerBoards } from './sites';
@@ -99,10 +98,7 @@ test('the feed’s refresh fetches a Greenhouse job’s posting apart, and keeps
   });
 });
 
-test('the feed reads the employers it starts with only while the job board is off', async ({
-  page,
-  extensionId,
-}) => {
+test('the feed reads no employer’s board until one is added', async ({ page, extensionId }) => {
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);
   /** The sources read at the feed's next turn, rung now. */
   const readNow = async () => {
@@ -115,8 +111,10 @@ test('the feed reads the employers it starts with only while the job board is of
   };
   // Hacker News' jobs, its thread and Remote OK.
   expect(await readNow()).toBe(3);
-  await putSetting(page, 'boardPlaces', []);
-  expect(await readNow()).toBe(3 + STARTER_EMPLOYERS.length);
+  await putSetting(page, 'feedEmployers', [
+    { board: 'lever', name: 'northwind', company: 'Northwind Freight' },
+  ]);
+  expect(await readNow()).toBe(4);
 });
 
 test('an employer added in Settings has its jobs in the feed at once, before the feed’s next turn', async ({

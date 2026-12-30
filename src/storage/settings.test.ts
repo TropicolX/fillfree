@@ -72,7 +72,7 @@ describe('SettingsRepository', () => {
       profileInUse: null,
       resumeText: null,
       resumeTemplate: 'plain',
-      feedEmployers: null,
+      feedEmployers: [],
       boardPlaces: null,
       boardSeenAt: 0,
       startupJobsSeenAt: 0,
