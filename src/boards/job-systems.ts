@@ -41,15 +41,23 @@ interface System {
   read: (address: string, send: typeof fetch, page: URL) => Promise<string | undefined>;
 }
 
-/** On its page: in the part that shows it, where that has it whole, or else in the page's data. */
+/** The part of a page that shows a job's posting. */
+const partAt = (selector: string) => (page: Document) => page.querySelector(selector)?.innerHTML;
+/** A posting that a page has in parts, each after an element with its heading. */
+const partsUnder = (heading: string) => (page: Document) =>
+  [...page.querySelectorAll(heading)]
+    .map((one) => `<h3>${one.innerHTML}</h3>${one.nextElementSibling?.outerHTML ?? ''}`)
+    .join('');
+
+/** On its page: as that shows it, where it has it whole there, or else in the page's data. */
 const onPage =
-  (part?: string): System['read'] =>
+  (shownOn?: (page: Document) => string | undefined): System['read'] =>
   async (address, send) => {
     const answer = await askPage(address, send, POSTING_WAIT);
     if (answer === undefined) return undefined;
     const page = new DOMParser().parseFromString(answer, 'text/html');
-    const shown = part === undefined ? undefined : page.querySelector(part)?.innerHTML;
-    if (shown !== undefined && shown.trim() !== '') return shown;
+    const shown = shownOn?.(page) ?? '';
+    if (shown.trim() !== '') return shown;
     const { description = '' } = jobIn(page) ?? {};
     return description.trim() === '' ? undefined : markupOf(description);
   };
@@ -64,7 +72,7 @@ const Zoho = z.object({ data: z.tuple([z.object({ Job_Description: z.string() })
 
 const SYSTEMS: readonly System[] = [
   // JazzHR's pages have their data for some 90 days alone.
-  { domains: ['applytojob.com'], read: onPage('#job-description') },
+  { domains: ['applytojob.com'], read: onPage(partAt('#job-description')) },
   {
     domains: ['bamboohr.com'],
     at: ({ origin, pathname }) => `${origin}${pathname}/detail`,
@@ -76,7 +84,7 @@ const SYSTEMS: readonly System[] = [
     domains: CAREERPLUGS,
     at: ({ hostname, pathname }) =>
       `https://${hostname.split('.').slice(0, -2).join('.')}.${CAREERPLUG}${pathname}`,
-    read: onPage('.job-description-container'),
+    read: onPage(partAt('.job-description-container')),
   },
   {
     domains: ['jobs.gem.com'],
@@ -92,6 +100,8 @@ const SYSTEMS: readonly System[] = [
   { domains: ['hire.trakstar.com'], read: onPage() },
   { domains: ['homerun.co'], read: onPage() },
   { domains: ['pinpointhq.com'], read: onPage() },
+  // Its data doesn't tell the parts apart, and is there only where the job has a town.
+  { domains: ['recruiting.paylocity.com'], read: onPage(partsUnder('.job-listing-header')) },
   { domains: ['softgarden.io'], read: onPage() },
   {
     domains: ZOHO_RECRUITS,

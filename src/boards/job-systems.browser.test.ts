@@ -79,6 +79,22 @@ describe('a posting on a system many employers’ sites are on', () => {
     expect(await linesAt(page)).toEqual(AS_LINES);
   });
 
+  it('is every part its page shows on Paylocity, or what its data has', async () => {
+    const page = 'https://recruiting.paylocity.com/recruiting/jobs/Details/4100/x';
+    const part = (heading: string, shown: string) =>
+      `<div class="job-listing-header">${heading}</div>${shown}`;
+    const parts = `<div>${part('Job Type', '<div>Full-time</div>')}</div>${part(
+      'Pay &amp; more',
+      '<div><p>Sail every night.</p></div>',
+    )}`;
+    there[page] = inData('<p>Sail.</p>', `${parts}<footer>Boats</footer>`);
+    const lines = ['Job Type', 'Full-time', 'Pay & more', 'Sail every night.'];
+    expect(await linesAt(page)).toEqual(lines);
+    there[page] = inData(SAILS);
+    expect(await linesAt(page)).toEqual(AS_LINES);
+    expect(asked).toEqual([page, page]);
+  });
+
   it('is asked for at CareerPlug’s own domain, whichever of its others the site is on', async () => {
     const at = 'https://northwind.careerplug.com/jobs/4100';
     there[at] = inData(SAILS);
