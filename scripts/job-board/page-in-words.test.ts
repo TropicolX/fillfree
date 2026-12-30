@@ -98,6 +98,26 @@ describe('the job on a page that has it only in words', () => {
     );
   });
 
+  it.each(['Night Boats at Kelpline', 'Night Boats team', 'Our night boats and their crew'])(
+    'isn’t one below a team’s heading that says more than the address: “%s”',
+    (heading) => {
+      const team = `<h1>${heading}</h1><h2>Night Boats Pilot</h2>${MUCH}`;
+      expect(read(team, { at: 'night-boats' })).toBeUndefined();
+      expect(read(team, { at: '104233', said: ['Night Boats'] })).toBeUndefined();
+      expect(read(team, { at: 'night-boats-pilot' })?.title).toBe('Night Boats Pilot');
+    },
+  );
+
+  it('is one below a heading that has all of its title in it', () => {
+    const page = `<h1>Start sailing with us</h1><h2>Sailing (m/f)</h2>${MUCH}`;
+    expect(read(page, { at: 'sailing' })?.title).toBe('Sailing (m/f)');
+  });
+
+  it('is one below a heading that has only some of the words', () => {
+    const page = `<h1>Working at night</h1><h2>Night Pilot, Ystad</h2>${MUCH}`;
+    expect(read(page, { at: 'night-pilot-ystad' })?.title).toBe('Night Pilot, Ystad');
+  });
+
   it('has a title that’s like those that are known', () => {
     expect(titled('Lamp Trimmer', { at: 'lamp-trimmer' })).toBeUndefined();
     expect(titled('Harbour Pilot', { at: 'harbour-pilot' })).toBe('Harbour Pilot');
@@ -261,6 +281,9 @@ describe('the job on a page that has it only in words', () => {
     'Closed · 12 May',
     'Hamburg · Closed',
     'Full-time | Closed | 12 May',
+    'Hamburg • Closed',
+    'Hamburg / Closed',
+    'Hamburg - Closed',
     'Status: Closed',
     'Job status:filled',
   ])('isn’t one that’s marked as taken beside its title: “%s”', (word) => {
@@ -280,8 +303,12 @@ describe('the job on a page that has it only in words', () => {
     expect(read(PILOT.replace('</h1>', `</h1><aside>${word}</aside>`))).toBeDefined();
   });
 
-  it('is one whose status says it’s open', () => {
-    expect(read(PILOT.replace('</h1>', '</h1><p>Status: Open</p>'))?.title).toBe('Night Pilot');
+  it.each(['&middot;', '&bull;'])('isn’t one that’s marked as taken after a “%s”', (dot) => {
+    expect(read(PILOT.replace('</h1>', `</h1><p>Hamburg ${dot} Closed</p>`))).toBeUndefined();
+  });
+
+  it.each(['Status: Open', 'Semi-closed decks', 'Semi-closed'])('is open beside “%s”', (line) => {
+    expect(read(PILOT.replace('</h1>', `</h1><p>${line}</p>`))?.title).toBe('Night Pilot');
   });
 
   it.each([
@@ -316,6 +343,7 @@ describe('the job on a page that has it only in words', () => {
     expect(read(PILOT, { said: ['Night Pilot', line] })).toBeUndefined();
     expect(titled(`Night Pilot (${line})`)).toBeUndefined();
     expect(titled(`Night Pilot | ${line}`)).toBeUndefined();
+    expect(titled(`Night Pilot - ${line}`)).toBeUndefined();
   });
 
   it.each([

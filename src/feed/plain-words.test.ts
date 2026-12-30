@@ -14,6 +14,7 @@ describe('words with their entities', () => {
     ],
     ['&ldquo;Cook&rdquo; &ndash; it&rsquo;s here&hellip;', '“Cook” – it’s here…'],
     ['&lsquo;N&aelig;r&rsquo; &mdash; it&apos;s', "‘Nær’ \u2014 it's"],
+    ['Pilots &middot; Ystad &bull; Now', 'Pilots · Ystad • Now'],
     ['&#70;jord &#x4B;elp', 'Fjord Kelp'],
     // Not twice, nor what's no entity.
     [
