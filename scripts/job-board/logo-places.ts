@@ -4,9 +4,13 @@ import { pointedAt } from '../../src/feed/pointed-at';
 import { dataOnPage } from '../../src/boards/work-at-a-startup';
 import type { BoardEmployer } from '../../src/job-board/job';
 import { domainOf } from '../../src/research/site';
+import { CAREERPLUGS, ZOHO_RECRUITS } from './ask';
+import { dataOn } from './job-page';
 import { webAddress } from './leads';
 import { isCalled, isNamedFor } from './logo-whose';
+import { SYSTEMS, systemOf } from './systems';
 import { companyPageAt } from './work-at-a-startup';
+import { websiteOn } from './zohorecruit';
 
 /*
  * Where an employer's logo is. Each board shows one on the employer's page there, or links to its
@@ -48,15 +52,19 @@ function givenBy(tag: string | undefined, name: string): string | undefined {
 const tagIn = (page: string, pattern: RegExp) => pattern.exec(page)?.[0];
 /** A value that's written into a page as JSON, by its name there. */
 function saidIn(page: string, name: string): string | undefined {
-  const [, said] = new RegExp(`"${name}":("(?:[^"\\\\]|\\\\.)*")`).exec(page) ?? [];
+  const [, said] = new RegExp(`"${name}"\\s*:\\s*("(?:[^"\\\\\n]|\\\\.)*")`).exec(page) ?? [];
   return said === undefined ? undefined : (JSON.parse(said) as string);
 }
 
-/** The boards' own domains, which their pages link to, and lead to once an employer has left. */
+/**
+ * The boards' and the job systems' own domains, which their pages link to, and lead to once an
+ * employer has left.
+ */
 const BOARDS = new Set([
   ...['greenhouse.io', 'greenhouse.com', 'lever.co', 'ashbyhq.com', 'workable.com', 'personio.de'],
-  ...['personio.com', 'recruitee.com', 'tellent.com', 'teamtailor.com', 'bamboohr.com'],
-  ...['applytojob.com', 'jazzhr.com', 'gem.com', 'pinpointhq.com'],
+  ...['personio.com', 'recruitee.com', 'tellent.com', 'teamtailor.com', 'jazzhr.com'],
+  ...['softgarden.com', 'softgarden.de', 'gupy.com.br', 'zoho.com'],
+  ...SYSTEMS.map(({ domain }) => domainOf(domain)?.domain ?? domain),
 ]);
 /** Sites with a page for every company, beside the ones `pointedAt` knows. */
 const PROFILES = new Set([
@@ -168,8 +176,41 @@ const onWorkAtAStartup = (came: unknown) => {
   return { logo: logoUrl, site: url };
 };
 
-/** The page that has an employer's logo or its website, on the boards that have one. */
-export function pageOf(on: On): Page | undefined {
+const onCareerPlug = (came: unknown) => {
+  const page = String(came);
+  // It's in an element of its own, by a link to the jobs.
+  const [, image] =
+    /<\w+\s[^<>]*brand-logo[^<>]*>\s*(?:<a\s[^<>]*>\s*)?(<img\s[^<>]*>)/.exec(page) ?? [];
+  return { logo: givenBy(image, 'src'), site: whoseJob(page).site };
+};
+
+const onZohoRecruit = (page: unknown) => ({ site: websiteOn(String(page)) });
+
+const onGupy = (came: unknown) => {
+  const page = String(came);
+  return { logo: saidIn(page, 'urlLogo'), site: saidIn(page, 'urlSite') };
+};
+
+/** What a job's page says of whose it is, in its data for search engines. */
+function whoseJob(page: unknown): { logo?: string | undefined; site?: string | undefined } {
+  const data = dataOn(String(page)).join('\n');
+  const [whose = ''] = /"hiringOrganization"\s*:\s*\{[^{}]*/.exec(data) ?? [];
+  // Some say its careers site on the system as one of them, and its own as the other.
+  const site = ['sameAs', 'url']
+    .map((name) => webAddress(saidIn(whose, name)))
+    .find((one) => one !== undefined && systemOf(new URL(one).hostname) === undefined);
+  return { logo: saidIn(whose, 'logo'), site };
+}
+/** The systems where that has an employer's logo, and more often than not its website. */
+const BY_JOB = ['hire.trakstar.com', 'homerun.co', 'pinpointhq.com', 'softgarden.io'];
+/** The job systems whose employers' own pages there say it, or their jobs'. */
+export const SAID_ON = [...CAREERPLUGS, ...ZOHO_RECRUITS, 'gupy.io', ...BY_JOB];
+
+/**
+ * The page that has an employer's logo or its website, on the boards that have one. `job` is one that
+ * it has, by its name on the board.
+ */
+export function pageOf(on: On, job?: string): Page | undefined {
   const { board, name, eu, company } = on;
   const its = encodeURIComponent(name);
   const page = (address: string, read: Page['read']): Page => ({
@@ -201,12 +242,19 @@ export function pageOf(on: On): Page | undefined {
       return page(`https://${name}.recruitee.com/`, onRecruitee(on));
     case 'teamtailor':
       return page(`https://${name}.teamtailor.com/`, onTeamtailor(on));
-    case 'careers':
-      if (name.endsWith('.bamboohr.com')) {
+    case 'careers': {
+      const system = systemOf(name)?.domain ?? '';
+      if (system === 'bamboohr.com') {
         return list(`https://${name}/careers/company-info`, onBambooHR);
       }
-      if (name.startsWith('jobs.gem.com/')) return page(`https://${name}`, onGem);
-      return name.endsWith('.applytojob.com') ? page(`https://${name}/apply`, onJazzHR) : undefined;
+      if (system === 'jobs.gem.com') return page(`https://${name}`, onGem);
+      if (system === 'applytojob.com') return page(`https://${name}/apply`, onJazzHR);
+      if (CAREERPLUGS.includes(system)) return page(`https://${name}/account`, onCareerPlug);
+      if (ZOHO_RECRUITS.includes(system)) return page(`https://${name}/careers`, onZohoRecruit);
+      if (system === 'gupy.io') return page(`https://${name}/`, onGupy);
+      const isByJob = BY_JOB.includes(system) && job !== undefined;
+      return isByJob ? page(`https://${name}/${job}`, whoseJob) : undefined;
+    }
     case 'work-at-a-startup':
       return page(companyPageAt(name), onWorkAtAStartup);
     case 'himalayas':
@@ -223,9 +271,9 @@ export function pageOf(on: On): Page | undefined {
  */
 export function placesOn(page: Page, came: unknown, from = page.address): Places {
   const { address, company, read } = page;
-  const { hostname } = new URL(from);
-  if (BOARDS.has(hostname.replace(/^www\./, ''))) return {};
-  const hasLed = domainOf(hostname)?.domain !== domainOf(new URL(address).hostname)?.domain;
+  const [asked, { hostname }] = [new URL(address).hostname, new URL(from)];
+  if (hostname !== asked && BOARDS.has(hostname.replace(/^www\./, ''))) return {};
+  const hasLed = domainOf(hostname)?.domain !== domainOf(asked)?.domain;
   const found = hasLed ? { site: from } : read(came);
   /** A picture's address, which can be by where the page is. */
   const picture = (said: unknown) =>

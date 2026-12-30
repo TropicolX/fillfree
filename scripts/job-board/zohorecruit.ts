@@ -58,6 +58,7 @@ const Whose = z.object({
     company_name: Part,
     hide_company_name: z.unknown().optional(),
     type: Part,
+    website: Part,
   }),
 });
 /** Whose the site of a page is: an agency's or not, and what it's called, unless it hides that. */
@@ -66,6 +67,10 @@ function whoseIs(page: string): { isAgencys: boolean; company?: string | undefin
   const name = whose?.hide_company_name === true ? undefined : whose?.company_name;
   return { isAgencys: whose?.type === 'staffing', company: namedInList({ name }) };
 }
+
+/** The website an employer's careers page says is its own. */
+export const websiteOn = (page: string): string | undefined =>
+  Whose.safeParse(fieldOf(page, 'meta')).data?.org_info.website ?? undefined;
 
 /** Whether a list has all of a job's posting. */
 const isWhole = ({ Job_Description: words }: z.infer<typeof Job>) =>

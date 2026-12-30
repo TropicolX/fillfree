@@ -471,6 +471,41 @@ describe('looking for an employer’s logo', () => {
       });
     });
 
+    it('finds it by a job’s page on a system where that has it', async () => {
+      const its = northwind({ board: 'careers', name: 'northwind.softgarden.io' });
+      const at = 'https://northwind.softgarden.io/job/7';
+      const web = {
+        [at]: answered(
+          '<script type="application/ld+json">{"@type":"JobPosting","title":"Diver",' +
+            '"hiringOrganization":{"logo":"https://files.example/logo.png"}}</script>',
+        ),
+        'https://files.example/logo.png': RED,
+      };
+      expect((await looked(web, its, undefined, 'job/7')).colour).toBe('red');
+      // It can be in a language the page is led to.
+      const led = { ...web, [at]: answered('', `${at}?l=en`), [`${at}?l=en`]: web[at] };
+      const { colour, addresses } = await looked(led, its, undefined, 'job/7');
+      expect([colour, addresses.slice(0, 2)]).toEqual(['red', [at, `${at}?l=en`]]);
+    });
+
+    it('asks for that page only where the employer lets a program, where each decides', async () => {
+      const its = northwind({ board: 'careers', name: 'northwind.pinpointhq.com' });
+      const there = 'https://northwind.pinpointhq.com';
+      const [at, rules] = [`${there}/en/postings/7`, `${there}/robots.txt`];
+      const on = (web: Web) => looked(web, its, undefined, 'en/postings/7');
+      const keptFrom = (path: string) => answered(`User-agent: *\nDisallow: ${path}`);
+      expect((await on({})).addresses).toEqual([rules, at]);
+      for (const why of ['TypeError', 'HTTP 403']) {
+        const { unanswered, addresses } = await on({ [rules]: failed(why) });
+        expect([unanswered, addresses]).toEqual([why === 'TypeError', [rules]]);
+      }
+      const shut = await on({ [rules]: keptFrom('/en/postings') });
+      expect([shut.unanswered, shut.addresses]).toEqual([false, [rules]]);
+      // It's led to a page that's kept from programs.
+      const led = await on({ [rules]: keptFrom('/fr/'), [at]: answered('', `${there}/fr/7`) });
+      expect([led.unanswered, led.addresses]).toEqual([false, [rules, at]]);
+    });
+
     it('never takes a job system’s icon for its own', async () => {
       const hosts = ['northwind.bamboohr.com', 'jobs.gem.com'];
       const web = Object.fromEntries(
@@ -812,18 +847,44 @@ describe('the logos of a folder’s employers', () => {
       [northwind({ board: 'lever' }), 1],
       [northwind({ board: 'teamtailor' }), 1],
     ]);
-    const [ON_LEVER, ON_TEAMTAILOR] = [
-      'https://jobs.lever.co/northwind',
-      'https://northwind.teamtailor.com/',
-    ];
+    const ON_LEVER = 'https://jobs.lever.co/northwind';
+    const ON_TEAMTAILOR = ['', 'robots.txt'].map((at) => `https://northwind.teamtailor.com/${at}`);
     /** The pages that were asked for, that many days after the last run without it. */
     const later = async (days: number) => {
       const { ask, addresses } = asker({});
       await findLogos(folder, ask, Date.parse('2026-12-29T19:00:00Z') + days * DAY);
       return addresses().toSorted();
     };
-    expect(await later(0)).toEqual([BOARD, ON_LEVER, ON_TEAMTAILOR]);
-    expect(await later(1)).toEqual([BOARD, ON_TEAMTAILOR]);
+    expect(await later(0)).toEqual([BOARD, ON_LEVER, ...ON_TEAMTAILOR]);
+    expect(await later(1)).toEqual([BOARD, ...ON_TEAMTAILOR]);
+    expect(await later(2)).toEqual([]);
+  });
+
+  it('are looked for once more on a job system whose pages were first looked at since', async () => {
+    const hosts = [
+      'bamboohr.com',
+      'careerplug.com',
+      'gupy.io',
+      'softgarden.io',
+      'zohorecruit.com',
+    ].map((domain) => `northwind.${domain}`);
+    hiring([[northwind(), 0]]);
+    const sites = hosts.map((host, at) => {
+      const job = { job: 'jobs/7', title: `Diver ${String(at)}`, places: [], countries: ['SE'] };
+      const its = { said: '', readAt: NOW, job: { ...job, regions: [], remote: false } };
+      const site = { readAt: NOW, triedAt: NOW, company: 'Northwind Freight' };
+      return [host, { ...site, jobs: { 'jobs/7': its } }] as const;
+    });
+    writeEntries(join(folder, 'systems'), sites);
+    writeFiles(folder, NOW, { fewer: true });
+    /** Whose pages were asked for, that many days after the last run without them. */
+    const later = async (days: number) => {
+      const { ask, addresses } = asker({});
+      await findLogos(folder, ask, Date.parse('2026-12-30T17:00:00Z') + days * DAY);
+      return addresses().map((address) => new URL(address).hostname);
+    };
+    expect(new Set(await later(0))).toEqual(new Set(hosts));
+    expect(new Set(await later(1))).toEqual(new Set(hosts.slice(1)));
     expect(await later(2)).toEqual([]);
   });
 

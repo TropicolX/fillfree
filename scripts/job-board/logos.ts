@@ -10,18 +10,18 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import type { BoardEmployer } from '../../src/job-board/job';
 import { domainOf } from '../../src/research/site';
-import { boardAsker, wasAsked, type Answer, type Ask } from './ask';
+import { boardAsker, wasAsked, type Answer, type Ask, type Asked } from './ask';
 import { keepsOut } from './careers';
 import { hiringIn, hiringKey, onItsOwn, type Hiring } from './hiring';
 import { jobOnPage } from './job-page';
 import { readEntries, writeEntries } from './kept-files';
 import { readLeads, webAddress, type Lead } from './leads';
 import { BEST, drawLogo, LAST, SQUARE } from './logo-image';
-import { domainFor, iconsOn, logoOn, pageOf, placesOn } from './logo-places';
+import { domainFor, iconsOn, logoOn, pageOf, placesOn, SAID_ON } from './logo-places';
 import { StockPictures } from './logo-stock';
 import { isNamedFor } from './logo-whose';
 import { memorySaid } from './memory';
-import { KEPT_OUT } from './robots-first';
+import { decidesForItself, KEPT_OUT } from './robots-first';
 import { systemOf } from './systems';
 import { LONGEST_GAP, ONCE, REFUSED, RulesOfPictures, RulesOfWebsites } from './website-rules';
 
@@ -56,6 +56,8 @@ const MORE_ON: ReadonlyMap<string, number> = new Map([
   ['greenhouse', Date.parse('2026-12-29T20:00:00Z')],
   // The page of one whose name on the board has a dot in it.
   ['teamtailor', Date.parse('2026-12-29T20:00:00Z')],
+  // What the pages on these say of whose they are.
+  ...SAID_ON.map((lane) => [lane, Date.parse('2026-12-30T18:00:00Z')] as const),
 ]);
 
 /** A logo that was found. */
@@ -327,14 +329,31 @@ class Search {
     if (isOpen) this.#keepTop(page, pause);
   }
 
+  /** An employer's page on its board, where the employer lets a program ask for it there. */
+  async #onBoard(address: string, what: Asked): Promise<Answer> {
+    const { origin, hostname } = new URL(address);
+    if (decidesForItself(hostname)) {
+      const rules = await this.#rules.of(origin);
+      if (rules?.mayAsk(address) !== true) return { kind: 'failed', why: KEPT_OUT };
+    }
+    return this.#ask(address, what, ONCE);
+  }
+
   /** Looks at an employer's page on its board, at its website by that, and at the logo it has there. */
-  async board(): Promise<void> {
-    const page = pageOf(this.#employer);
+  async board(job?: string): Promise<void> {
+    const page = pageOf(this.#employer, job);
     if (page === undefined || this.isDone) return;
-    const answer = await this.#ask(page.address, page.what, ONCE);
+    const { address, what } = page;
+    let answer = await this.#onBoard(address, what);
+    const led = answer.kind === 'answered' ? answer.from : undefined;
+    // One that leads elsewhere on its own host, such as to the same page in a language, is read there.
+    if (led !== undefined && new URL(led).host === new URL(address).host) {
+      answer = await this.#onBoard(led, what);
+    }
     const came = this.#answered(answer);
-    // A board shows anyone its employers' pages, so a refusal is of being asked too often.
-    if (answer.kind === 'failed' && !this.isCutShort) this.unanswered = true;
+    // A board shows anyone its employers' pages, so its refusal is of being asked too often.
+    const hasFailed = answer.kind === 'failed' && answer.why !== KEPT_OUT;
+    if (hasFailed && !this.isCutShort) this.unanswered = true;
     if (came === undefined) return;
     const { icon, logo, site } = placesOn(page, came.data, came.from);
     // One that isn't square was cut from something wider, through a word more often than not.
@@ -373,7 +392,7 @@ export async function look(
   await search.images([lead?.logo]);
   await search.site(lead?.site);
   // Workable answers for a few hundred accounts a run, so it's asked where there's nothing else.
-  if (search.isPoor) await search.board();
+  if (search.isPoor) await search.board(job);
   // A careers site on a host of its own often has the icon of whoever made it, and its company's
   // website never does.
   if (!search.isGood) await search.site(parentOf(employer));

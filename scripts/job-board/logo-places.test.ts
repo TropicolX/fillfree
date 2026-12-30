@@ -7,9 +7,9 @@ const on = (board: On['board'], name: string, company = 'Northwind Freight'): On
   name,
   company,
 });
-/** What an employer's page has of it, where this is what comes, and from there. */
-function placesFrom(its: On, came: unknown, from?: string): Places | undefined {
-  const page = pageOf(its);
+/** What an employer's page has of it, where this is what comes, and from there: `job` is one it has. */
+function placesFrom(its: On, came: unknown, from?: string, job?: string): Places | undefined {
+  const page = pageOf(its, job);
   return page && placesOn(page, came, from);
 }
 
@@ -31,6 +31,12 @@ const RECRUITEE =
 const TEAMTAILOR =
   '<link rel="apple-touch-icon" href="https://logos.example/icon/original.png?a=1&amp;b=2">' +
   '<img alt="Northwind career site" class="x logotype" src="https://logos.example/logo.png" />';
+/** A page with a job on it, whose employer its data says this of. */
+const JOB_AT = (whose: object) =>
+  `<script type="application/ld+json">${JSON.stringify({
+    ...{ '@type': 'JobPosting', title: 'Night Pilot' },
+    hiringOrganization: { '@type': 'Organization', name: 'Northwind Freight', ...whose },
+  })}</script>`;
 /** Links in a page, to these addresses. */
 const links = (...addresses: string[]) =>
   addresses.map((address) => `<a class="x" href="${address}">Read more</a>`).join('');
@@ -95,8 +101,24 @@ describe('an employer’s page on its board', () => {
     expect(pageOf(its)).toMatchObject({ address, what });
   });
 
+  it.each<[string, name: string, address: string, job?: string]>([
+    ['CareerPlug', 'northwind.careerplug.com', '/account'],
+    ['CareerPlug’s, on a domain of one company', 'northwind.sfagentjobs.com', '/account', 'jobs/7'],
+    ['Zoho Recruit', 'northwind.zohorecruit.eu', '/careers'],
+    ['Pinpoint', 'northwind.pinpointhq.com', '/en/postings/4f', 'en/postings/4f'],
+    ['Gupy', 'northwind.gupy.io', '/', 'jobs/7'],
+    ['Trakstar', 'northwind.hire.trakstar.com', '/jobs/fk0', 'jobs/fk0'],
+    ['softgarden', 'northwind.softgarden.io', '/job/7', 'job/7'],
+    ['Homerun', 'northwind.homerun.co', '/night-pilot/en', 'night-pilot/en'],
+  ])('is where %s has it, or a job’s where that says it', (_, name, address, job) => {
+    const page = pageOf(on('careers', name), job);
+    expect(page).toMatchObject({ address: `https://${name}${address}`, what: 'lead' });
+  });
+
   it.each<On>([
     on('careers', 'careers.northwind.example'),
+    // Where only a job's page says it, and there's none.
+    on('careers', 'northwind.pinpointhq.com'),
     on('careers', 'jobs.gem.com'),
     on('himalayas', 'northwind'),
     on('new-grad', 'Northwind'),
@@ -250,6 +272,62 @@ describe('what an employer’s page has of it', () => {
     const front = page({}).replace('company&quot;:', 'hiringCompanies&quot;:');
     expect(placesFrom(its, front, 'https://www.workatastartup.com/')).toEqual({});
     expect(placesFrom(its, '<title>Page not found</title>')).toEqual({});
+  });
+
+  it('is its logo on CareerPlug, and the website its jobs’ data names', () => {
+    const its = on('careers', 'northwind.careerplug.com');
+    const drawn = (image: string) => `<div class="x brand-logo"> ${image} </div>`;
+    const image = '<img alt="" src="/uploads/n.png">';
+    const logo = 'https://northwind.careerplug.com/uploads/n.png';
+    for (const page of [image, `<a href="/jobs"> ${image}</a>`]) {
+      expect(placesFrom(its, drawn(page))).toEqual({ logo });
+    }
+    const site = 'https://northwind.example/';
+    expect(placesFrom(its, drawn(image) + JOB_AT({ sameAs: site }))).toEqual({ logo, site });
+    expect(placesFrom(its, '<img src="/uploads/other.png">')).toEqual({});
+  });
+
+  it('is the website that Zoho Recruit has of it', () => {
+    const its = on('careers', 'northwind.zohorecruit.com');
+    const page = (website: unknown) => {
+      const data = JSON.stringify({ org_info: { company_name: 'Northwind', website } });
+      return `<input type="hidden" value="${data.replaceAll('"', '&#34;')}" id="meta">`;
+    };
+    expect(placesFrom(its, page('northwind.example'))).toEqual({
+      site: 'https://northwind.example/',
+    });
+    for (const website of ['', null, undefined, 'https://northwind.zohorecruit.com/']) {
+      expect(placesFrom(its, page(website))).toEqual({});
+    }
+    expect(placesFrom(its, '<title>Careers</title>')).toEqual({});
+  });
+
+  it('is the logo and the website that Gupy has of it', () => {
+    const its = on('careers', 'northwind.gupy.io');
+    const [logo, site] = ['https://logos.example/n.png', 'https://northwind.example/'];
+    const page = (urlSite: string | null) =>
+      `<script>${JSON.stringify({ careerPage: { urlLogo: logo, sections: [{ urlSite }] } })}</script>`;
+    expect(placesFrom(its, page(site))).toEqual({ logo, site });
+    for (const none of [null, '']) expect(placesFrom(its, page(none))).toEqual({ logo });
+  });
+
+  it('is what a job’s data says of whose it is, on the systems where that says it', () => {
+    const its = on('careers', 'northwind.softgarden.io');
+    const of = (whose: object) => placesFrom(its, JOB_AT(whose), undefined, 'job/7');
+    const [logo, site] = ['https://logos.example/n.png', 'https://northwind.example/'];
+    expect(of({ logo, sameAs: site })).toEqual({ logo, site });
+    expect(of({ url: site })).toEqual({ site });
+    // Its careers site on the system is no website of its own, whichever of the two says it.
+    const there = 'https://northwind.softgarden.io/';
+    expect(of({ sameAs: there, url: site })).toEqual({ site });
+    expect(of({ sameAs: there, url: there })).toEqual({});
+    expect(placesFrom(its, '<h1>Night Pilot</h1>', undefined, 'job/7')).toEqual({});
+  });
+
+  it('is nothing where its page leads to the system’s own', () => {
+    const page = JOB_AT({ logo: 'https://logos.example/n.png' });
+    const its = on('careers', 'northwind.softgarden.io');
+    expect(placesFrom(its, page, 'https://www.softgarden.io/', 'job/7')).toEqual({});
   });
 
   it('is only its website where its page on the board leads there', () => {
