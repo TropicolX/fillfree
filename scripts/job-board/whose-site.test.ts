@@ -42,6 +42,21 @@ describe('whose a site is', () => {
     expect(ownerOf('klp.example', page('', 'Kelp &amp; Line'))).toBe('Klp');
   });
 
+  it('is never by the name of the system it’s on', () => {
+    const [host, system] = ['kelpline.catsone.com', 'CATS'];
+    expect(ownerOf(host, page(system, `Careers | ${system}`))).toBe('Kelpline');
+    expect(ownerOf(host, page(system, `Kelpline Ports | ${system}`))).toBe('Kelpline Ports');
+    expect(ownerOf('klp.catsone.com', page('Kelp &amp; Line', 'Jobs | Kelp &amp; Line'))).toBe(
+      'Kelp & Line',
+    );
+    expect(ownerOf('kelpline.hire.trakstar.com', page('', 'Hire'))).toBe('Kelpline');
+    expect(ownerOf('www.catsone.com', page(system, system))).toBe('Catsone');
+    // The first part of another's address is a part of the company.
+    expect(ownerOf('pellworth.kelpline.example', page('', 'Kelpline Ports'))).toBe(
+      'Kelpline Ports',
+    );
+  });
+
   it('is else by its address, as where its pages have a name that’s nobody’s', () => {
     for (const nobody of ['Home', 'Careers', 'Startseite', 'My Site']) {
       expect(ownerOf('www.pike-and-harrow.example', page(nobody, nobody))).toBe('Pike And Harrow');
