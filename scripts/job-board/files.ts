@@ -142,8 +142,16 @@ function noneOpenAt(lists: readonly OwnList[], all: readonly EmployerJobs[]): st
   return [...names].flatMap(([by, name]) => (by === '' || mayHave.has(by) ? [] : [name])).sort();
 }
 
-/** What each employer has, by the name it's shown by, and the names of those with nothing open. */
-function heldIn(folder: string, now: number): { employers: EmployerJobs[]; none: string[] } {
+interface HeldIn {
+  /** What each employer has, by the name it's shown by. */
+  employers: EmployerJobs[];
+  /** The names of those with nothing open. */
+  none: string[];
+  /** What tells what a title is like: the jobs that weren't found by being like one themselves. */
+  telling: EmployerJobs[];
+}
+
+function heldIn(folder: string, now: number): HeldIn {
   const held = readHeld(folder);
   const known = readKnown(folder);
   // Going on without them would take every job off the board.
@@ -197,7 +205,13 @@ function heldIn(folder: string, now: number): { employers: EmployerJobs[]; none:
     const licensed = entries.length > 0 && { licensed: Object.fromEntries(entries) };
     return { employer: { ...employer, ...licensed }, jobs };
   });
-  return { employers, none: noneOpenAt(ownLists(known, held, systems, sites), employers) };
+  return {
+    employers,
+    none: noneOpenAt(ownLists(known, held, systems, sites), employers),
+    telling: employers.filter(
+      ({ employer: { board, name } }) => board !== 'careers' || !sites.inWords.has(name),
+    ),
+  };
 }
 
 /**
@@ -205,7 +219,7 @@ function heldIn(folder: string, now: number): { employers: EmployerJobs[]; none:
  * having `fewer` is said to be right.
  */
 export function writeFiles(folder: string, now = Date.now(), { fewer = false } = {}): string {
-  const { employers, none } = heldIn(folder, now);
+  const { employers, none, telling } = heldIn(folder, now);
   const said = writeShelves(folder, employers, now, { fewer, none });
   const to = join(folder, 'files');
   writeFileSync(join(to, '_headers'), HEADERS);
@@ -213,7 +227,7 @@ export function writeFiles(folder: string, now = Date.now(), { fewer = false } =
   writeFileSync(join(to, 'licences.txt'), LICENCE);
   // Those of the layout before the shelves, a file for each place, which nothing reads now.
   rmSync(join(to, '1'), { recursive: true, force: true });
-  writeTitles(folder, titlesOf(employers));
+  writeTitles(folder, titlesOf(telling));
   return said;
 }
 

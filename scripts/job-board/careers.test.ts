@@ -8,6 +8,8 @@ import { onCareers, readCareers } from './careers';
 import { careersAt, isIn } from './careers-shares';
 import type { Site } from './careers-site';
 import { readEntries, writeEntries } from './kept-files';
+import { writeTitles } from './known-titles';
+import type { Linked } from './linked-site';
 
 /* Many careers sites read into a folder. What's read of one is `careers-site.test.ts`'s. */
 
@@ -60,7 +62,8 @@ const hiring = (host: string, ...jobs: Answer[]): Web => {
 const WEB: Web = { ...hiring(BUSY), [`https://${QUIET}/sitemap.xml`]: pages(`https://${QUIET}/`) };
 
 /** Reads the sites, and gives what was asked for, in order, and what's kept. */
-const readKept = () => readEntries<Site & { whose?: string }>(join(folder, 'careers'));
+type Kept = Site & { whose?: string; linked?: Linked };
+const readKept = () => readEntries<Kept>(join(folder, 'careers'));
 
 /** Has a folder know of some sites, with how their jobs' pages were once written. */
 const know = (hosts: string[], shapes: string[] = []) => {
@@ -101,7 +104,11 @@ describe('the careers sites of a folder', () => {
     expect(Object.keys(kept).toSorted()).toEqual([QUIET, BUSY]);
     expect(kept[BUSY]?.jobs).toHaveProperty(['jobs/1-software-engineer', 'job', 'foundAt'], NOW);
     expect(said).toBe(
-      '1 jobs on 1 careers sites of 2, 2 of the 2 due read\n  0 with other companies’ jobs',
+      [
+        '1 jobs on 1 careers sites of 2, 2 of the 2 due read',
+        '  0 with other companies’ jobs',
+        '  0 jobs on 0 by their own links',
+      ].join('\n'),
     );
   });
 
@@ -147,28 +154,29 @@ describe('the careers sites of a folder', () => {
     expect(await at(NOW + 6 * DAY)).toEqual([BUSY, QUIET]);
   });
 
-  it('are left for ten hours with none, where only software jobs were looked for', async () => {
-    const first = Date.parse('2026-12-28T19:29:00Z');
+  it('are left for ten hours with none, where their links weren’t looked at', async () => {
+    const first = Date.parse('2026-12-30T03:00:00Z');
     const [last, refused] = ['careers.kelpline.example', 'careers.tidewater.example'];
-    const none = { triedAt: first, jobs: {}, others: {}, refused: {} };
+    const none = { jobs: {}, others: {}, refused: {} };
     writeEntries(join(folder, 'careers'), [
-      [last, { ...none, readAt: first - 1 }],
-      [QUIET, { ...none, readAt: first }],
-      // Never read, however often it's been tried.
-      [refused, { ...none, readAt: 0 }],
+      [last, { ...none, readAt: first - 1, triedAt: first - 1 }],
+      [QUIET, { ...none, readAt: first, triedAt: first }],
+      // It has no lists that can be read, and may have links that can.
+      [refused, { ...none, readAt: 0, triedAt: first - 1 }],
     ]);
     const web = { [`https://${last}/sitemap.xml`]: pages(`https://${last}/`) };
     const at = async (now: number) => (await read(web, [last, QUIET, refused], now)).hosts;
     expect(await at(first + 9 * HOUR)).toEqual([]);
-    expect(await at(first + 10 * HOUR)).toEqual([last]);
-    // It's been read for every kind since.
+    expect(await at(first + 10 * HOUR)).toEqual([last, refused]);
+    // Their links have been looked for since.
     expect(await at(first + 20 * HOUR)).toEqual([]);
   });
 
   it('are left for ten hours on SAP’s system, where less was read of a job’s page', async () => {
     const first = Date.parse('2026-12-30T04:00:00Z');
+    const tried = first + 2 * HOUR;
     const [others, none, since, refused] = ['a', 'b', 'c', 'd'].map((one) => `${one}.example`);
-    const last = { triedAt: first, readAt: first - 1, jobs: {}, others: {}, refused: {} };
+    const last = { triedAt: tried, readAt: first - 1, jobs: {}, others: {}, refused: {} };
     writeEntries(join(folder, 'careers'), [
       [others, { ...last, whose: 'others' }],
       [none, last],
@@ -177,12 +185,12 @@ describe('the careers sites of a folder', () => {
     ] as [string, unknown][]);
     const all = [others, none, since, refused] as string[];
     const at = async (now: number, shape: string) => (await read({}, all, now, [shape])).hosts;
-    expect(await at(first + 9 * HOUR, 'job/*/*')).toEqual([]);
+    expect(await at(tried + 9 * HOUR, 'job/*/*')).toEqual([]);
     for (const shape of ['jobs/*/*', 'job/*', 'job/*/*/*', 'job/pilot/*']) {
-      expect(await at(first + 10 * HOUR, shape)).toEqual([]);
+      expect(await at(tried + 10 * HOUR, shape)).toEqual([]);
     }
-    expect(await at(first + 10 * HOUR, 'job/*/*')).toEqual([others, none]);
-    expect(await at(first + 20 * HOUR, 'en/job/*/*')).toEqual([others, none]);
+    expect(await at(tried + 10 * HOUR, 'job/*/*')).toEqual([others]);
+    expect(await at(tried + 20 * HOUR, 'en/job/*/*')).toEqual([others]);
   });
 
   it('are read from the one it’s longest since it was tried', async () => {
@@ -390,6 +398,226 @@ describe('a site whose jobs are other companies’', () => {
   });
 });
 
+describe('a careers site read by its own links', () => {
+  const SITE = `https://${QUIET}`;
+  const [LIST, PILOT] = [`${SITE}/careers`, `${SITE}/careers/night-pilot`];
+  const link = (to: string) => `<a href="${to}">Night Pilot</a>`;
+  const words = `<h1>Night Pilot</h1><p>${'You sail our boats. '.repeat(25)}Send us your CV.</p>`;
+  /** One whose list for search engines has no job, but whose front page leads to one. */
+  const LINKED: Web = {
+    [`${SITE}/sitemap.xml`]: pages(`${SITE}/`),
+    [`${SITE}/`]: text(`<title>Brightwater</title><a href="/careers">Careers</a>`),
+    [LIST]: text(link('/careers/night-pilot')),
+    [PILOT]: text(words),
+  };
+  const asks = async (web: Web, now = NOW) =>
+    (await read(web, [QUIET], now)).asked.map(({ address }) => address.replace(SITE, ''));
+  const linkedJobs = () => Object.keys(readKept().get(QUIET)?.linked?.jobs ?? {});
+  const NAME = 'careers/night-pilot';
+  beforeEach(() => {
+    writeTitles(folder, { titles: new Set(['night pilot']), roles: new Set() });
+  });
+
+  it('is one whose lists have no job, with its front page asked for once', async () => {
+    const { said, kept, asked } = await read(LINKED, [QUIET]);
+    const at = ['/robots.txt', '/', '/sitemap.xml', '/careers', '/careers/night-pilot'];
+    expect(asked.map(({ address }) => address.replace(SITE, ''))).toEqual(at);
+    expect(kept[QUIET]).toMatchObject({
+      whose: 'its own',
+      jobs: {},
+      linked: { company: 'Brightwater', jobs: { [NAME]: { job: { title: 'Night Pilot' } } } },
+    });
+    expect(kept[QUIET]).not.toHaveProperty('more');
+    expect(said.split('\n').slice(0, 3)).toEqual([
+      '1 jobs on 1 careers sites of 1, 1 of the 1 due read',
+      '  0 with other companies’ jobs',
+      '  1 jobs on 1 by their own links',
+    ]);
+    // It has a job, so it's read again as soon as any that has.
+    expect(await asks(LINKED, NOW + 10 * HOUR)).toEqual([
+      '/robots.txt',
+      '/sitemap.xml',
+      '/careers',
+    ]);
+    expect(linkedJobs()).toEqual([NAME]);
+  });
+
+  it('is none before there’s anything to tell what a title is like', async () => {
+    rmSync(join(folder, 'titles.json'));
+    expect(await asks(LINKED)).toEqual(['/robots.txt', '/', '/sitemap.xml']);
+    expect(readKept().get(QUIET)).not.toHaveProperty('linked');
+  });
+
+  it('is none whose lists have a job, nor once they do', async () => {
+    const listed = { ...LINKED, [`${SITE}/sitemap.xml`]: pages(PILOT), [PILOT]: jobPage() };
+    await read(LINKED, [QUIET]);
+    expect(await asks(listed, NOW + DAY)).not.toContain('/careers');
+    expect(jobsOn(readKept().get(QUIET))).toBe(1);
+    expect(readKept().get(QUIET)).not.toHaveProperty('linked');
+    // They can't be read now, but may still have it.
+    const refusing = { ...LINKED, [`${SITE}/sitemap.xml`]: REFUSED };
+    expect(await asks(refusing, NOW + 2 * DAY)).toEqual(['/robots.txt', '/sitemap.xml']);
+    expect(jobsOn(readKept().get(QUIET))).toBe(1);
+  });
+
+  it('is none whose jobs say nothing of who’s hiring, nor where there’s no time', async () => {
+    const at = Array.from({ length: 10 }, (_, i) => `${SITE}/jobs/${String(i)}-night-pilot`);
+    const unnamed = Object.fromEntries(at.map((one) => [one, jobPage('')]));
+    const unsaid = { ...LINKED, ...unnamed, [`${SITE}/sitemap.xml`]: pages(...at) };
+    expect(await asks(unsaid)).not.toContain('/careers');
+    expect(readKept().get(QUIET)).toMatchObject({ whose: 'others' });
+    rmSync(join(folder, 'careers'), { recursive: true });
+    const late = { ...LINKED, [`${SITE}/sitemap.xml`]: LATE };
+    expect(await asks(late)).toEqual(['/robots.txt', '/', '/sitemap.xml']);
+  });
+
+  it('can be one with no list, or whose lists refuse, and those are read later', async () => {
+    const other = `${SITE}/other.xml`;
+    const robots = text(`Sitemap: ${SITE}/sitemap.xml\nSitemap: ${other}`);
+    const web = { ...LINKED, [`${SITE}/robots.txt`]: robots, [other]: LATE };
+    for (const last of [REFUSED, { kind: 'gone' } as const]) {
+      const { kept, said } = await read({ ...web, [`${SITE}/sitemap.xml`]: last }, [QUIET]);
+      expect(kept[QUIET]).toMatchObject({
+        ...{ host: QUIET, readAt: NOW, triedAt: NOW, whose: 'its own' },
+        ...{ jobs: {}, lists: [other], linked: { jobs: { [NAME]: { readAt: NOW } } } },
+      });
+      expect(said).toContain('1 of the 1 due read');
+      rmSync(join(folder, 'careers'), { recursive: true });
+    }
+  });
+
+  it('remembers its other pages, and has no lists left where there are none', async () => {
+    const [others, refused] = [{ 'jobs/1': { seenAt: 1, was: 'no job' } }, { 'jobs/2': 2 }];
+    writeEntries(join(folder, 'careers'), [
+      [QUIET, { readAt: 0, triedAt: 0, jobs: {}, others, refused }],
+    ]);
+    await read({ ...LINKED, [`${SITE}/sitemap.xml`]: { kind: 'gone' } }, [QUIET]);
+    expect(readKept().get(QUIET)).toMatchObject({ readAt: NOW, others, refused });
+    expect(readKept().get(QUIET)).not.toHaveProperty('lists');
+    expect(linkedJobs()).toEqual([NAME]);
+  });
+
+  it('keeps what it had where they can’t be read, as old as it was', async () => {
+    await read(LINKED, [QUIET]);
+    const refusing = { ...LINKED, [LIST]: REFUSED, [`${SITE}/`]: REFUSED };
+    const { kept } = await read(refusing, [QUIET], NOW + DAY);
+    expect(kept[QUIET]).toMatchObject({ readAt: NOW, triedAt: NOW + DAY });
+    expect(linkedJobs()).toEqual([NAME]);
+    // Nor are its lists there now.
+    const without = { ...refusing, [`${SITE}/sitemap.xml`]: { kind: 'gone' } as const };
+    const { said } = await read(without, [QUIET], NOW + 2 * DAY);
+    expect(said).toContain(`\n  no list of its pages: 1, such as ${QUIET}`);
+    expect(readKept().get(QUIET)).toMatchObject({ readAt: NOW, triedAt: NOW + 2 * DAY });
+    expect(linkedJobs()).toEqual([NAME]);
+  });
+
+  it('is read by its lists alone where its front page refuses', async () => {
+    const { kept } = await read({ ...LINKED, [`${SITE}/`]: REFUSED }, [QUIET]);
+    expect(kept[QUIET]).toMatchObject({ readAt: NOW, triedAt: NOW });
+    expect(kept[QUIET]).not.toHaveProperty('linked');
+  });
+
+  it('is as due as it was where there was no time for them', async () => {
+    await read(LINKED, [QUIET]);
+    const late = { ...LINKED, [LIST]: LATE, [`${SITE}/`]: LATE };
+    await read(late, [QUIET], NOW + DAY);
+    expect(readKept().get(QUIET)).toMatchObject({ readAt: NOW, triedAt: NOW });
+    expect(linkedJobs()).toEqual([NAME]);
+  });
+
+  it('is gone on with at once where there were more than there was time for', async () => {
+    const refusing = { ...LINKED, [PILOT]: LATE, [`${SITE}/sitemap.xml`]: REFUSED };
+    expect((await read(refusing, [QUIET])).kept[QUIET]).toMatchObject({ readAt: NOW, more: true });
+    rmSync(join(folder, 'careers'), { recursive: true });
+    const { kept } = await read({ ...LINKED, [PILOT]: LATE }, [QUIET]);
+    expect(kept[QUIET]).toMatchObject({ more: true, linked: { more: true } });
+    expect(await asks(LINKED, NOW + HOUR)).toContain('/careers/night-pilot');
+    expect(readKept().get(QUIET)).not.toHaveProperty('more');
+  });
+
+  it('can have other companies’ jobs, by what they say', async () => {
+    const names = ['Kelpline', 'Tidewater', 'Harbour Ferries', 'Pike and Harrow', 'Inkwell Maps'];
+    const jobs = names.map((name, i) => [`${PILOT}-${String(i)}`, jobPage(name)] as const);
+    const list = text(jobs.map(([address]) => link(address)).join(''));
+    const { kept } = await read({ ...LINKED, ...Object.fromEntries(jobs), [LIST]: list }, [QUIET]);
+    expect(kept[QUIET]).toMatchObject({ whose: 'others', jobs: {} });
+    expect(kept[QUIET]).not.toHaveProperty('linked');
+  });
+
+  it('isn’t told to have others’ by a few, where there was no time for the rest', async () => {
+    const names = ['Kelpline', 'Tidewater', 'Harbour Ferries', 'Pike and Harrow'];
+    const jobs = names.map((name, i) => [`${PILOT}-${String(i)}`, jobPage(name)] as const);
+    const list = text([...jobs.map(([address]) => address), PILOT].map(link).join(''));
+    const web = { ...LINKED, ...Object.fromEntries(jobs), [LIST]: list, [PILOT]: LATE };
+    const { kept } = await read(web, [QUIET]);
+    expect(kept[QUIET]).toMatchObject({ whose: 'its own', more: true });
+    expect(linkedJobs()).toHaveLength(4);
+    // Nor where its list, or its front page with it, can't be read the next times.
+    const without = { ...web, [LIST]: LATE };
+    const refusing = { ...web, [LIST]: REFUSED };
+    const others = [without, refusing, { ...refusing, [`${SITE}/`]: REFUSED }];
+    for (const [i, then] of others.entries()) {
+      const triedAt = NOW + (i + 1) * DAY;
+      const again = await read(then, [QUIET], triedAt);
+      expect(again.kept[QUIET]).toMatchObject({ whose: 'its own', triedAt });
+      expect(linkedJobs()).toHaveLength(4);
+    }
+    // Nor where it began to refuse before the rest, but where it was asked for all of them.
+    for (const [many, whose] of [
+      [4, 'its own'],
+      [3, 'others'],
+    ] as const) {
+      rmSync(join(folder, 'careers'), { recursive: true });
+      const refused = Array.from({ length: many }, (_, i) => `${PILOT}-x${String(i)}`);
+      const links = [...jobs.map(([address]) => address), ...refused].map(link).join('');
+      const refusing = Object.fromEntries(refused.map((address) => [address, REFUSED]));
+      const some = await read({ ...web, ...refusing, [LIST]: text(links) }, [QUIET]);
+      expect(some.kept[QUIET]).toMatchObject({ whose });
+      expect(some.kept[QUIET]).not.toHaveProperty('more');
+    }
+  });
+
+  it('isn’t gone on with at once where there was no time to find a list', async () => {
+    const { kept } = await read({ ...LINKED, [LIST]: LATE }, [QUIET]);
+    expect(kept[QUIET]).toMatchObject({ readAt: NOW, linked: { more: true, on: {} } });
+    expect(kept[QUIET]).not.toHaveProperty('more');
+    expect(await asks(LINKED, NOW + 9 * HOUR)).toEqual([]);
+    // But as soon as any that isn't all read.
+    expect(await asks(LINKED, NOW + 10 * HOUR)).toContain('/careers/night-pilot');
+    rmSync(join(folder, 'careers'), { recursive: true });
+    // Where its lists for search engines can't be read either, that's what is said of it.
+    const without = { ...LINKED, [LIST]: LATE, [`${SITE}/sitemap.xml`]: REFUSED };
+    const { said } = await read(without, [QUIET]);
+    expect(said).toContain(`\n  HTTP 403: 1, such as ${QUIET}`);
+    expect(readKept().get(QUIET)).toMatchObject({ readAt: 0, triedAt: NOW });
+  });
+
+  it('has them there as any, and told apart where only words tell of them', async () => {
+    await read({ ...LINKED, ...hiring(BUSY) }, [QUIET, BUSY]);
+    const there = onCareers(folder, NOW);
+    expect(there.employers.map(({ employer, jobs }) => [employer.name, jobs.length])).toEqual(
+      expect.arrayContaining([
+        [QUIET, 1],
+        [BUSY, 1],
+      ]),
+    );
+    expect([...there.inWords]).toEqual([QUIET]);
+    // It's known there by the host its pages are on.
+    const www = `www.${QUIET}`;
+    const moved = Object.entries(LINKED).map(
+      ([at, came]) => [at.replace(QUIET, www), came] as const,
+    );
+    const robots = { [`${SITE}/robots.txt`]: text('', `https://${www}/robots.txt`) };
+    rmSync(join(folder, 'careers'), { recursive: true });
+    await read({ ...Object.fromEntries<Answer>(moved), ...robots }, [QUIET]);
+    expect([...onCareers(folder, NOW).inWords]).toEqual([www]);
+    rmSync(join(folder, 'careers'), { recursive: true });
+    await read({ ...LINKED, [PILOT]: jobPage() }, [QUIET]);
+    expect(onCareers(folder, NOW).employers).toHaveLength(1);
+    expect([...onCareers(folder, NOW).inWords]).toEqual([]);
+  });
+});
+
 describe('a careers site that can’t be read', () => {
   it('keeps what it had, and is tried again as often as any', async () => {
     await read(WEB, [BUSY]);
@@ -402,6 +630,7 @@ describe('a careers site that can’t be read', () => {
       [
         '1 jobs on 1 careers sites of 1, 0 of the 1 due read',
         '  0 with other companies’ jobs',
+        '  0 jobs on 0 by their own links',
         `  HTTP 403: 1, such as ${BUSY}`,
       ].join('\n'),
     );
@@ -473,7 +702,7 @@ describe('a careers site that can’t be read', () => {
   it('is told with why, the commonest first, with some of each', async () => {
     const web = { [`https://${QUIET}/robots.txt`]: REFUSED };
     const { said } = await read(web, [QUIET, 'a.example', 'b.example', 'c.example', 'd.example']);
-    expect(said.split('\n').slice(2)).toEqual([
+    expect(said.split('\n').slice(3)).toEqual([
       '  no list of its pages: 4, such as a.example, b.example, c.example',
       `  HTTP 403: 1, such as ${QUIET}`,
     ]);

@@ -64,6 +64,15 @@ export interface Linked {
   more?: true;
 }
 
+/**
+ * Whether there are jobs it may have that it was never asked for: for want of time, or as others
+ * refused before them. What it has of the rest tells little of whose they are.
+ */
+export const isAskedInPart = ({ on, jobs, others }: Linked): boolean =>
+  Object.values(on).some(({ pages }) =>
+    pages.some((name) => !Object.hasOwn(jobs, name) && !Object.hasOwn(others, name)),
+  );
+
 /** What tells a job where nothing in a page's data does. */
 export interface Telling extends Towns {
   titles: Titles;
@@ -259,8 +268,8 @@ export async function readLinked(
     jobs.set(name, { ...kept, ...inWords, job: { ...kept.job, foundAt }, readAt: now });
   }
   const each = lists.map((list): [string, List] => {
-    const on = new Set([...pagesLinkedOn(list)].flatMap(([page]) => (links.has(page) ? page : [])));
-    return [nameIn(list.at), { pages: [...on].map(nameIn), readAt: now }];
+    const on = new Set([...pagesLinkedOn(list)].map(([page]) => nameIn(page)));
+    return [nameIn(list.at), { pages: [...on.intersection(listed)], readAt: now }];
   });
   /** Whether one that couldn't be read had a page that no other list links to: it may have moved. */
   const isNeeded = ([, { pages }]: (typeof unread)[number]) =>

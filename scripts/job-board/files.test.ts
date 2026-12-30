@@ -512,6 +512,21 @@ describe('the board’s files', () => {
     expect(readdirSync(at())).not.toContain('titles.json');
   });
 
+  it('don’t learn that from a job that was found by its title being like one', () => {
+    const company = 'Kelpline Ports';
+    const site = { readAt: NOW, triedAt: NOW, jobs: {}, others: {}, refused: {} };
+    const learnt = (inWords: object) => {
+      const job = { company, readAt: NOW, job: inSweden('jobs/7', 'Night Pilot'), ...inWords };
+      const linked = { company, on: {}, others: {}, jobs: { 'jobs/7': job } };
+      writeEntries(join(folder, 'careers'), [['kelpline.example', { ...site, linked }]]);
+      filesOf([inSweden('1', 'Night Pilot')]);
+      expect(jobsOf('SE')).toHaveLength(2);
+      return [...(readTitles(folder)?.titles ?? [])];
+    };
+    expect(learnt({})).toEqual(['night pilot']);
+    expect(learnt({ inWords: true })).toEqual([]);
+  });
+
   it('take away what’s left of the layout before the shelves', () => {
     mkdirSync(at('1'), { recursive: true });
     writeFileSync(at('1/index.json'), '{}');

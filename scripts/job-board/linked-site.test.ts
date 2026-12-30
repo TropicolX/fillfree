@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GIVEN_UP, OUT_OF_TIME, type Answer } from './ask';
 import type { Titles } from './known-titles';
-import { readLinked, type Linked } from './linked-site';
+import { isAskedInPart, readLinked, type Linked } from './linked-site';
 import { rulesIn } from './robots';
 
 const SITE = 'https://www.kelpline.example';
@@ -688,5 +688,9 @@ describe('a site with more to read than there’s time for', () => {
     const { came, asked } = await read(web);
     expect(asked).toHaveLength(8);
     expect(Object.keys(came?.jobs ?? {})).toHaveLength(2);
+    // Some were never asked for, until they are.
+    expect(came && isAskedInPart(came)).toBe(true);
+    const then = await read(web, { last: came, now: NOW + DAY });
+    expect(then.came && isAskedInPart(then.came)).toBe(false);
   });
 });
