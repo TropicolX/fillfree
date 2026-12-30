@@ -123,7 +123,8 @@ const readKnown = (folder: string): Map<string, Known> => readEntries(careersAt(
 const linkedOf = (site: Known | undefined) => Object.values(site?.linked?.jobs ?? {});
 const jobsOf = (site: Known | undefined) => [...Object.values(site?.jobs ?? {}), ...linkedOf(site)];
 /** Whether there are pages of a site, or lists of them, that there was no time for: jobs, maybe. */
-const isInPart = ({ more, lists }: Site) => more === true || lists !== undefined;
+const isInPart = ({ more, lists, linked }: Known) =>
+  more === true || lists !== undefined || linked?.more === true;
 /** When these were first read by their own links too: before, only what their lists have was found. */
 const BY_LINKS_FROM = Date.parse('2026-12-30T03:00:00Z');
 /** Whether a site was last tried before then: it may have jobs that nobody looked for. */
@@ -204,13 +205,22 @@ async function readEither(
     // What it had by its links is as old as it was.
     return { ...listed, readAt: last.readAt, linked: last.linked };
   }
+  // One with no list yet to go on from starts anew each time, so it isn't gone on with at once.
+  const canGoOn = linked.more === true && Object.keys(linked.on).length > 0;
+  if ('why' in listed && linked.more === true && !canGoOn) return listed;
   // What came of its other pages is remembered, as it is where its lists can be read.
   const { others, refused } = last;
   const { host } = new URL(site);
   const { lists = [] } = listed;
   const none: Known = { ...NEW, host, readAt: now, triedAt: now, others, refused };
   const its = 'why' in listed ? { ...none, ...(lists.length > 0 && { lists }) } : listed;
-  return { ...its, linked, ...(linked.more && { more: true }) };
+  return {
+    ...its,
+    linked,
+    ...(canGoOn && { more: true }),
+    // A few of its jobs don't tell yet whether they're its own.
+    ...(linked.more && { unasked: true }),
+  };
 }
 
 /** What a site has now, if its jobs are its own: its front page is looked at first, but only once. */

@@ -526,6 +526,9 @@ describe('a careers site read by its own links', () => {
   });
 
   it('is gone on with at once where there were more than there was time for', async () => {
+    const refusing = { ...LINKED, [PILOT]: LATE, [`${SITE}/sitemap.xml`]: REFUSED };
+    expect((await read(refusing, [QUIET])).kept[QUIET]).toMatchObject({ readAt: NOW, more: true });
+    rmSync(join(folder, 'careers'), { recursive: true });
     const { kept } = await read({ ...LINKED, [PILOT]: LATE }, [QUIET]);
     expect(kept[QUIET]).toMatchObject({ more: true, linked: { more: true } });
     expect(await asks(LINKED, NOW + HOUR)).toContain('/careers/night-pilot');
@@ -539,6 +542,31 @@ describe('a careers site read by its own links', () => {
     const { kept } = await read({ ...LINKED, ...Object.fromEntries(jobs), [LIST]: list }, [QUIET]);
     expect(kept[QUIET]).toMatchObject({ whose: 'others', jobs: {} });
     expect(kept[QUIET]).not.toHaveProperty('linked');
+  });
+
+  it('isn’t told to have others’ by a few, where there was no time for the rest', async () => {
+    const names = ['Kelpline', 'Tidewater', 'Harbour Ferries', 'Pike and Harrow'];
+    const jobs = names.map((name, i) => [`${PILOT}-${String(i)}`, jobPage(name)] as const);
+    const list = text([...jobs.map(([address]) => address), PILOT].map(link).join(''));
+    const web = { ...LINKED, ...Object.fromEntries(jobs), [LIST]: list, [PILOT]: LATE };
+    const { kept } = await read(web, [QUIET]);
+    expect(kept[QUIET]).toMatchObject({ whose: 'its own', more: true });
+    expect(linkedJobs()).toHaveLength(4);
+  });
+
+  it('isn’t gone on with at once where there was no time to find a list', async () => {
+    const { kept } = await read({ ...LINKED, [LIST]: LATE }, [QUIET]);
+    expect(kept[QUIET]).toMatchObject({ readAt: NOW, linked: { more: true, on: {} } });
+    expect(kept[QUIET]).not.toHaveProperty('more');
+    expect(await asks(LINKED, NOW + 9 * HOUR)).toEqual([]);
+    // But as soon as any that isn't all read.
+    expect(await asks(LINKED, NOW + 10 * HOUR)).toContain('/careers/night-pilot');
+    rmSync(join(folder, 'careers'), { recursive: true });
+    // Where its lists for search engines can't be read either, that's what is said of it.
+    const without = { ...LINKED, [LIST]: LATE, [`${SITE}/sitemap.xml`]: REFUSED };
+    const { said } = await read(without, [QUIET]);
+    expect(said).toContain(`\n  HTTP 403: 1, such as ${QUIET}`);
+    expect(readKept().get(QUIET)).toMatchObject({ readAt: 0, triedAt: NOW });
   });
 
   it('has them there as any, and told apart where only words tell of them', async () => {
