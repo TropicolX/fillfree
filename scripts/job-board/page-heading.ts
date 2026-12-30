@@ -28,7 +28,7 @@ const MOST = 0.6;
  * The words an address ends in, without numbers and codes: "night pilot" of "/night-pilot_R2/12".
  * None where that's only the part of the site it's in: "/careers/12".
  */
-function saidIn(address: string): string[] {
+export function saidIn(address: string): string[] {
   const parts = new URL(address).pathname.split('/').map((part) => {
     const name = readable(part).replace(/\.\w{2,5}$/, '');
     return { name, words: wordsOf(name).filter((word) => !/\d/.test(word)) };
@@ -40,7 +40,7 @@ function saidIn(address: string): string[] {
 /** The letters an address has two for, where it doesn't leave their marks out. */
 const AS_TWO: Readonly<Record<string, string>> = { ä: 'ae', ö: 'oe', ø: 'oe', ü: 'ue', å: 'aa' };
 /** A heading's words, each also as an address may spell it: "kuechenhilfe" beside "kuchenhilfe". */
-function spelledIn(heading: string): Set<string> {
+export function spelledIn(heading: string): Set<string> {
   const other = heading
     .normalize('NFC')
     .toLowerCase()
@@ -48,17 +48,33 @@ function spelledIn(heading: string): Set<string> {
   return new Set([...wordsOf(heading), ...wordsOf(other)]);
 }
 
+/** A heading on a page: what it says, and where it starts and ends in the markup. */
+export interface Heading {
+  says: string;
+  start: number;
+  end: number;
+}
+
+/** The headings on a page, as it's seen (`seenOf`). */
+export const headingsOn = (page: string): Heading[] =>
+  [...page.matchAll(HEADING)]
+    .map(({ 0: { length }, 1: held = '', index }) => ({
+      says: plainWords(held.slice(0, READ)),
+      start: index,
+      end: index + length,
+    }))
+    .filter(({ says }) => says !== '' && says.length <= LONGEST);
+
+/** Whether a heading has most of some words, where there are any. */
+export function saysSo(heading: string, said: readonly string[]): boolean {
+  const words = spelledIn(heading);
+  return said.length > 0 && said.filter((word) => words.has(word)).length >= MOST * said.length;
+}
+
 /** The first heading of a page that says what its address says, where it has one. */
 export function headingAt(address: string, page: string): string | undefined {
   const said = saidIn(address);
-  if (said.length === 0) return undefined;
-  return [...seenOf(page).matchAll(HEADING)]
-    .map(([, held = '']) => plainWords(held.slice(0, READ)))
-    .filter(({ length }) => length <= LONGEST)
-    .find((heading) => {
-      const words = spelledIn(heading);
-      return said.filter((word) => words.has(word)).length >= MOST * said.length;
-    });
+  return headingsOn(seenOf(page)).find(({ says }) => saysSo(says, said))?.says;
 }
 
 /** Such a page of each of some sites, by their hosts: its address, and its heading. */

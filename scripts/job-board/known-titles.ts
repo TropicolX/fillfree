@@ -15,7 +15,7 @@ import { writeWhole } from './kept-files';
 /** Where the part of a title that says what the job is ends: "Night Pilot" of "Night Pilot (Ystad)". */
 const ENDS = /,|\s[-–—|:•·/]\s|[([|]|:\s/u;
 /** That part's words, as they're compared. */
-const mainOf = (title: string): string => plain(title.split(ENDS)[0] ?? '');
+export const mainOf = (title: string): string => plain(title.split(ENDS)[0] ?? '');
 
 /** How many employers have to have a title. One of a single word can be a team's or a page's name. */
 const ENOUGH = 2;

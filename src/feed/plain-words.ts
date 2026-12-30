@@ -14,6 +14,8 @@ const ENTITIES: ReadonlyMap<string, string> = new Map(
     ndash: '–',
     mdash: '\u2014',
     hellip: '…',
+    middot: '·',
+    bull: '•',
     aelig: 'æ',
     AElig: 'Æ',
     oslash: 'ø',
