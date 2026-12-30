@@ -48,7 +48,7 @@ test('the panel away from a job lists the new jobs, each opening its own, until 
     /^Dock Scheduler\s*Island Lines\s·\sYstad, Sweden$/u,
     /^Route Analyst\s*Island Lines/u,
     /^Deck Officer\s*Island Lines/u,
-    '1 more on the Jobs page',
+    'More on the Jobs page',
   ]);
   const opened = context.waitForEvent('page');
   await fresh.getByRole('link', { name: /^Dock Scheduler/u }).click();
@@ -79,5 +79,5 @@ test('with a resume read, the panel’s new jobs are the best fits first, each w
   );
   await expect(rows.nth(1)).toHaveAccessibleName(/^Route Analyst .* Fit \d+ of 100$/u);
   await expect(rows.nth(2)).toHaveAccessibleName(/^Deck Officer .* Fit \d+ of 100$/u);
-  await expect(fresh.getByRole('link').last()).toHaveText('1 more on the Jobs page');
+  await expect(fresh.getByRole('link').last()).toHaveText('More on the Jobs page');
 });

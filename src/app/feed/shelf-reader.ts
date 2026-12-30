@@ -4,7 +4,6 @@ import {
   type FitsHere,
   fitsHere,
   jobsThere,
-  newSince,
 } from '../../job-board/board-here';
 import type { OnBoard } from '../../job-board/listed';
 import { comingTo } from '../../job-board/shelves';
@@ -128,13 +127,6 @@ export function shelfReader({
       },
       over: {
         ...{ table, lists, fits: measured?.fits, fitAt: measured?.fitAt, ...beside },
-      },
-      async newBeside(listed) {
-        last = await boardHere(db, last);
-        const now = thereIn(last, places, listed);
-        // One that will be joined to a job they've kept is no more of them.
-        const joining = keptBeside(last.table, listed, now).elsewhere();
-        return newSince(here, last, now.there, namesOf([...listed, ...joining]));
       },
     };
   };

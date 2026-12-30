@@ -1576,14 +1576,14 @@ describe('the Jobs page’s saved searches', () => {
     await expect.element(dialog()).not.toBeInTheDocument();
   });
 
-  it('puts a saved search in the fields and filters at a press, each saying what came since the last look', async () => {
+  it('puts a saved search in the fields and filters at a press, each by its name alone', async () => {
     const store = savedOf([
       saved('a', 'Remote', 'where=remote'),
       saved('b', 'Hybrid', 'work=hybrid'),
     ]);
     // Seen last after the second job: only the first, kept at 3, is new.
     show(three, 2, undefined, undefined, store.searches);
-    await expect.element(pill('Hybrid')).toMatchTextContent(/^Hybrid1 new$/);
+    await expect.element(pill('Hybrid')).toMatchTextContent(/^Hybrid$/);
     await expect.element(pill('Remote')).toMatchTextContent(/^Remote$/);
 
     await userEvent.click(pill('Remote'));

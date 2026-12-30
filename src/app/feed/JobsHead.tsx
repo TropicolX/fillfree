@@ -30,7 +30,7 @@ function Since({ since }: { since: SinceWords }) {
       {since.parts.map(({ words, to }, index) => (
         <Fragment key={words}>
           {index > 0 && ', '}
-          {to === undefined ? words : <a href={hrefOf(to)}>{words}</a>}
+          <a href={hrefOf(to)}>{words}</a>
         </Fragment>
       ))}
       .

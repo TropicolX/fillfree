@@ -26,7 +26,7 @@ import { type KeptStartupJob, STARTUP_JOBS, startupJobsChangedAt } from './start
 import { type BoardTable, readTable, tableOf } from './table';
 import { tableFits, type TitledTable, withTitles } from './table-fit';
 import { type Joined, joined, type Written } from './table-join';
-import { AWAY, placesOf as placesIn, THERE } from './table-kept';
+import { AWAY, THERE } from './table-kept';
 import { sayingIn } from './table-words';
 import { addEarned, sharesOfOne } from './word-index';
 
@@ -337,28 +337,3 @@ const jobsOf = (held: readonly EmployerJobs[]) => held.flatMap(({ jobs }) => job
 /** What each of some words that a job asks for earns of it. */
 const sharesIn = ({ asks }: Pick<BoardJob, 'asks'>, words: ReadonlySet<string>) =>
   new Map([...sharesOf(asks)].filter(([word]) => words.has(word)));
-
-/**
- * How many of the jobs there now weren't on the board before, nor are among the ones `kept`, by
- * their listings' names.
- */
-export function newSince(
-  before: Pick<BoardHere, 'table' | 'written'>,
-  now: Pick<BoardHere, 'table' | 'written' | 'from'>,
-  there: Uint8Array,
-  kept: ReadonlySet<string>,
-): number {
-  // A part that was here has none that's new, unless one that was gone from it has come back.
-  const wasGone = new Map(before.written.map(({ part, gone }) => [part?.name, gone]));
-  const isRead = now.written.map(({ part, gone }) => {
-    const still = new Set(gone);
-    return part !== undefined && wasGone.get(part.name)?.every((place) => still.has(place));
-  });
-  const names = new Set<string>();
-  for (const [at, is] of there.entries()) {
-    if (is !== 1 || isRead[now.from[at] ?? 0] === true) continue;
-    const name = nameOf(now.table, at);
-    if (name !== undefined && !kept.has(name)) names.add(name);
-  }
-  return names.size - placesIn(before.table, names).size;
-}

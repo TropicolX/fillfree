@@ -63,11 +63,9 @@ class JobsThere implements AskedJobs {
   private readonly listeners = new Set<() => void>();
   readonly all;
   readonly page;
-  readonly freshFor;
   readonly jobAt;
   readonly atCompanyOf;
   readonly become;
-  readonly newBeside;
 
   constructor(
     readonly of: number,
@@ -78,11 +76,9 @@ class JobsThere implements AskedJobs {
   ) {
     this.all = asker('all');
     this.page = asker('page');
-    this.freshFor = asker('freshFor');
     this.jobAt = asker('jobAt');
     this.atCompanyOf = asker('atCompanyOf');
     this.become = asker('become');
-    this.newBeside = asker('newBeside');
   }
 
   told(known: Known) {
@@ -226,16 +222,12 @@ function answerTo(jobs: AskedJobs, ask: Ask): Promise<unknown> {
       return jobs.all();
     case 'page':
       return jobs.page(...ask.with);
-    case 'freshFor':
-      return jobs.freshFor(...ask.with);
     case 'jobAt':
       return jobs.jobAt(...ask.with);
     case 'atCompanyOf':
       return jobs.atCompanyOf(...ask.with);
     case 'become':
       return jobs.become(...ask.with);
-    case 'newBeside':
-      return jobs.newBeside();
   }
 }
 

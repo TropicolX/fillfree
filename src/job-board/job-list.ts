@@ -121,9 +121,8 @@ export interface PageOf {
   at: Paged;
   /** None best fit first without the fits. */
   rows?: RowOf[];
-  /** How many the search finds in all, and how many of those are new. */
+  /** How many the search finds in all. */
   found: number;
-  fresh: number;
   /** How many more it would find in other places than they look in: 0 for one that says where. */
   elsewhere: number;
   /** The company the search names, where it has jobs. */
@@ -160,8 +159,6 @@ export interface AllOf {
 export interface JobList {
   all: () => AllOf;
   page: (asked: PageAsked) => PageOf;
-  /** How many jobs a saved search finds that came since they last looked. */
-  freshFor: (search: JobSearch, now: number) => number;
   /** A job by its address: its id, or one of the listings it's kept as. */
   jobAt: (address: string) => RowOf | undefined;
   /** The newest few of the other jobs at a job's company, and how many there are. */
@@ -472,7 +469,6 @@ function jobList(
         ...{ at: on, found: its, elsewhere },
         ...(company && { company }),
         ...(alone !== undefined && { alone }),
-        fresh: tellsApart ? countOf(isFound, (at) => isNew[at] === 1) : 0,
       };
       const inOrder =
         order === 'fit'
@@ -488,7 +484,6 @@ function jobList(
       }
       return { rows, ...found };
     },
-    freshFor: (search, now) => countOf(lookFor(search, now).found, (at) => isNew[at] === 1),
     jobAt(address) {
       const at = placeOf(address);
       const isListed = at !== undefined && at < first;

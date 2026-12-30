@@ -4,21 +4,21 @@ import { writtenIn } from '../../lib/written-in';
 /*
  * What came by itself since the dashboard was last open on an earlier day, as the Jobs head says
  * it under its sentence (DESIGN 7, "What changed since the last visit, on Jobs"): "Since
- * yesterday: 14 new jobs, 2 sent from your queue, 1 interview found."
+ * yesterday: 2 sent from your queue, 1 interview found." New jobs aren't among them, as none are
+ * counted (DESIGN 7, "New jobs aren't counted").
  */
 
-/** What came since a moment: jobs first kept, applications fillfree sent, interviews found. */
+/** What came since a moment: applications fillfree sent, interviews found. */
 export interface CameSince {
   since: number;
-  jobs: number;
   sent: number;
   interviews: number;
 }
 
-/** One part of the line, with the page it links to where it has one. */
+/** One part of the line, with the page it links to. */
 export interface SincePart {
   words: string;
-  to?: 'applications' | 'interviews';
+  to: 'applications' | 'interviews';
 }
 
 /** The line: when it counts from ("Since yesterday:"), and each part that isn't none, in order. */
@@ -61,8 +61,6 @@ export function sinceWords(
 ): SinceWords | undefined {
   const count = (figure: number) => figure.toLocaleString(locale);
   const parts: SincePart[] = [];
-  if (came.jobs > 0)
-    parts.push({ words: `${count(came.jobs)} new ${came.jobs === 1 ? 'job' : 'jobs'}` });
   if (came.sent > 0)
     parts.push({ words: `${count(came.sent)} sent from your queue`, to: 'applications' });
   if (came.interviews > 0) {

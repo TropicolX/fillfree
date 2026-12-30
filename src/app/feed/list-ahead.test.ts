@@ -9,7 +9,7 @@ import type { ReadAs } from './read-jobs';
 /* The Jobs page's list, ready before the page first opens. */
 
 const FIT: FitInUse = { of: () => undefined };
-const ROWS = { at: { page: 1, pages: 1, from: 0, to: 0 }, found: 3, fresh: 0, elsewhere: 0 };
+const ROWS = { at: { page: 1, pages: 1, from: 0, to: 0 }, found: 3, elsewhere: 0 };
 
 /** Has it made ready, of jobs with this known of them, and gives what was asked and kept. */
 async function ready({

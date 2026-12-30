@@ -315,7 +315,10 @@ describe('the Jobs page’s head', () => {
     const host = document.createElement('div');
     document.body.append(host);
     const its = (root = createRoot(host));
-    const since: SinceWords = { when: 'Since Monday:', parts: [{ words: '3 new jobs' }] };
+    const since: SinceWords = {
+      when: 'Since Monday:',
+      parts: [{ words: '3 interviews found', to: 'interviews' }],
+    };
     const draw = async () => {
       const all = await allOf(jobs, scores);
       const read = { all, fit: fitOf(), tally: all.tally, resumeVisit: '', since };
@@ -331,7 +334,7 @@ describe('the Jobs page’s head', () => {
     await draw();
     await expect
       .element(head())
-      .toMatchTextContent(/^Jobs1 fits you well\..*Since Monday: 3 new jobs\.$/u);
+      .toMatchTextContent(/^Jobs1 fits you well\..*Since Monday: 3 interviews found\.$/u);
   });
 
   it('says how many were ever sent and the week’s under its sentence, with the goal’s bar', async () => {
@@ -388,7 +391,6 @@ describe('the Jobs page’s head', () => {
     const since: SinceWords = {
       when: 'Since yesterday:',
       parts: [
-        { words: '14 new jobs' },
         { words: '2 sent from your queue', to: 'applications' },
         { words: '1 interview found', to: 'interviews' },
       ],
@@ -401,9 +403,7 @@ describe('the Jobs page’s head', () => {
       const line = lead.element().parentElement;
       if (line === null) throw new Error('No line.');
       expect(line.tagName).toBe('P');
-      expect(line.textContent).toBe(
-        'Since yesterday: 14 new jobs, 2 sent from your queue, 1 interview found.',
-      );
+      expect(line.textContent).toBe('Since yesterday: 2 sent from your queue, 1 interview found.');
       // A line of its own, under the sentence and over the week.
       const sentence = head()
         .getByText(/^(Of 2 jobs|From 2 boards)/u)
