@@ -135,17 +135,29 @@ const SHORT_ASSISTANT = wordSet('pa ea');
 export const TO_SOMEONE = new Set([...wordSet('assistant aide secretary'), ...SHORT_ASSISTANT]);
 /** What an assistant's title can say before it, beside how senior. */
 const BEFORE_ASSISTANT = wordSet('executive team');
+/** What nobody says before a state. */
+const ARTICLES = wordSet('a an');
 
 /**
- * A title's words with an assistant's short name as the word it's for: where they're "to" someone, or
- * where all that's before it is what an assistant's title has. After a town or another job "PA" is a
- * state, and so it can be by itself, in what someone lists of themselves.
+ * A title's words with an assistant's short name, or both of them ("EA/PA"), as the word it's for:
+ * where they're "to" someone, after an "a", or where all that's before it is what an assistant's title
+ * has. After a town or another job "PA" is a state, and so it can be by itself, in what someone lists
+ * of themselves.
  */
 function withAssistant(words: readonly string[]): readonly string[] {
   const at = words.findIndex((word) => SHORT_ASSISTANT.has(word));
+  if (at < 0) return words;
+  let end = at + 1;
+  while (SHORT_ASSISTANT.has(words[words[end] === 'and' ? end + 1 : end] ?? '')) end += 1;
+  const before = words.slice(0, at);
+  const last = before.at(-1) ?? '';
   const isTheirs = (word: string) => LEVELS.has(word) || BEFORE_ASSISTANT.has(word);
-  const isOne = words[at + 1] === 'to' || (at > 0 && words.slice(0, at).every(isTheirs));
-  return at >= 0 && isOne ? words.with(at, 'assistant') : words;
+  const isOne =
+    end > at + 1 ||
+    words[end] === 'to' ||
+    ARTICLES.has(last) ||
+    (isTheirs(last) && before.every((word) => isTheirs(word) || SMALL_WORDS.has(word)));
+  return isOne ? [...before, 'assistant', ...words.slice(end)] : words;
 }
 
 /** Whether a small word comes right after the kind of work a title says, by the words before it. */

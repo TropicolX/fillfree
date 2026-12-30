@@ -60,6 +60,11 @@ describe('the main words of a title', () => {
     expect(words('Rope EA to Director')).toBe('rope assistant');
     expect(words('Senior Executive PA, Ystad')).toBe('executive assistant');
     expect(words('Team PA for Ropes')).toBe('team rope assistant');
+    expect(words('Experienced PA and Diver')).toBe('assistant diver');
+    for (const both of ['EA/PA', 'PA & EA', 'PA and EA', 'EA PA']) {
+      expect(words(`${both} to the Rope Director`), both).toBe('rope assistant');
+      expect(words(`Rope ${both}, Ystad`), both).toBe('rope assistant');
+    }
     expect(words('Rope Diver, Erie PA')).toBe('rope diver');
     expect(words('Rope Diver PA')).toBe('rope diver pa');
     expect(words('PA')).toBe('pa');
@@ -397,8 +402,22 @@ describe('how alike titles are', () => {
     // It's in the same thing, and other work.
     expect(alikeSaid('PA to the rope safety director at Kelpline', boss)[0]).toBe(0.4);
     expect(alikeSaid('From PA to rope safety director', boss)[0]).toBe(1);
+    for (const said of [
+      'Looking for an executive PA role',
+      'I’m an executive PA',
+      'Rope manager and executive PA',
+      'Executive PA/EA to a rope director',
+    ]) {
+      expect(alikeSaid(said, ['Executive PA', 'Executive Assistant']), said).toEqual([1, 1]);
+    }
+    expect(alikeSaid('Now working as a PA', ['PA to the Director'])).toEqual([0.2]);
     // Living in a state called that is no kind of work.
-    for (const said of ['Rope diver in Erie, PA', 'Rope diver • Erie, PA with ten years at sea']) {
+    for (const said of [
+      'Rope diver in Erie, PA',
+      'Rope diver • Erie, PA with ten years at sea',
+      'Rope diver, remote in PA',
+      'Senior rope diver, remote, PA',
+    ]) {
       expect(alikeSaid(said, ['Assistant', 'Tide Assistant']), said).toEqual([0, 0]);
     }
     expect(alikeSaid('Chief rope officer', boss)).toEqual([0.67, 1]);
