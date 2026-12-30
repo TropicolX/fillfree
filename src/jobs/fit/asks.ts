@@ -2,7 +2,14 @@ import type { PostingPart } from '../../boards/description';
 import { degreeLevel, type DegreeLevel } from '../../engine/degrees';
 import { languageOf } from './language';
 import { languagesSaid } from './languages-asked';
-import { fieldOf, isSentence, mainWords, TO_SOMEONE, withDoer } from './title-words';
+import {
+  fieldOf,
+  isSentence,
+  mainWords,
+  SHORT_ASSISTANT,
+  TO_SOMEONE,
+  withDoer,
+} from './title-words';
 import {
   CUT_AT,
   isAdverb,
@@ -331,13 +338,20 @@ const wordsInParts = (title: string): string[][] =>
 const saysWhatIn = (words: readonly string[]): boolean => fieldOf(words).length > 0;
 
 /**
- * A title's main words: those before a comma, a dash or a bracket, and where they say only the kind
- * of work, those that say what in ("Developer, Route Maps").
+ * The main words of a title, or of what can be one: those before a comma, a dash or a bracket, and
+ * where they say only the kind of work, those that say what in ("Developer, Route Maps").
  */
-export function titleWords(title: string): readonly string[] {
+function wordsInTitle(title: string): readonly string[] {
   const [main = [], ...others] = wordsInParts(title);
   const more = saysWhatIn(withDoer(main)) ? [] : (others.find(saysWhatIn) ?? []);
   return withDoer([...main, ...more]);
+}
+
+/** A title's main words. One that's only a "PA" is an assistant: a state is no job. */
+export function titleWords(title: string): readonly string[] {
+  const words = wordsInTitle(title);
+  const isShort = words.length > 0 && words.every((word) => SHORT_ASSISTANT.has(word));
+  return isShort ? ['assistant'] : words;
 }
 
 /** The most of what someone says that's read for titles: an answer can go on for pages. */
@@ -392,7 +406,8 @@ function titlesInOne(sentence: string): (readonly string[])[] {
   const from = [0, ...[...sentence.matchAll(LISTED)].map(({ index }) => index)];
   const each = sentence.split(LISTED).flatMap(stretches).flatMap(wordsInParts);
   return [
-    ...from.flatMap((at) => asFarAs(sentence.slice(at))).map(titleWords),
+    // One that it starts with is a title. After something else, "PA" is as often where they live.
+    ...from.flatMap((at) => asFarAs(sentence.slice(at)).map(at === 0 ? titleWords : wordsInTitle)),
     ...each.map(withDoer),
   ];
 }

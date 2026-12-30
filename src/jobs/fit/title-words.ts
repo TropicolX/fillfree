@@ -130,7 +130,7 @@ function sayingWords(words: readonly string[], isOf = false): string[] {
 /** Small words that what the work is of, who it's for or where it is comes after. */
 const THEN_IN = wordSet('of for on at in with');
 /** An assistant, as short as many write it. */
-const SHORT_ASSISTANT = wordSet('pa ea');
+export const SHORT_ASSISTANT = wordSet('pa ea');
 /** Those who are "to" someone. An engineer "to" a manager is one becoming the other. */
 export const TO_SOMEONE = new Set([...wordSet('assistant aide secretary'), ...SHORT_ASSISTANT]);
 /** What an assistant's title can say before it, beside how senior. */
@@ -142,7 +142,7 @@ const ARTICLES = wordSet('a an');
  * A title's words with an assistant's short name, or both of them ("EA/PA"), as the word it's for:
  * where they're "to" someone, after an "a", or where all that's before it is what an assistant's title
  * has. After a town or another job "PA" is a state, and so it can be by itself, in what someone lists
- * of themselves.
+ * of themselves: one that's all of a title is for `titleWords`.
  */
 function withAssistant(words: readonly string[]): readonly string[] {
   const at = words.findIndex((word) => SHORT_ASSISTANT.has(word));
