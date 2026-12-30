@@ -18,7 +18,7 @@ it('asks only what the job’s own words and its skills do', () => {
     hiringDescriptionHtml:
       '<h3 class="big">What we look for</h3><p>10 years of experience with Oakum</p>' +
       // What a page wouldn't show is still left out.
-      '<h3 style="display: none">Unseen</h3><p>Boats<br>Nets <b hidden>Unseen</b></p>',
+      '<h3 hidden><p>Unseen</p></h3><p>Boats<br>Nets <b hidden>Unseen</p><p>Unseen</p></b>',
     techDescriptionHtml: '<p><b>Requirements:</b></p><p>Tide.js and Kelpline</p>',
   };
   const parts = partsHere(workAtAStartupPosting({ props: { job, company } }) ?? []);

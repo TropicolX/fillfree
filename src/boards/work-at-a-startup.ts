@@ -52,21 +52,11 @@ const JobPage = z.object({
 const asMarkup = (words: string): string => words.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
 
 /**
- * Some of a page's markup, under a heading: nothing where it has no words. A heading of its own, or a
- * bold line that reads as one, is a line like the rest, as the fit goes by the nearest to a line. Only
- * the names of their tags change, as what else is on one can say that it's hidden.
+ * Some of a page's markup, under a heading: nothing where it has no words. It's flat, as the fit goes
+ * by the heading nearest to a line, and one of its own ("Requirements") would ask it of the job.
  */
 const under = (heading: string, markup: string): Markup[] =>
-  plainWords(markup) === ''
-    ? []
-    : [
-        {
-          markup: markup
-            .replace(/<(\/?)h[1-6](?=[\s/>])/gi, '<$1p')
-            .replace(/<(\/?)(?:strong|b)(?=[\s/>])/gi, '<$1span'),
-          under: [heading],
-        },
-      ];
+  plainWords(markup) === '' ? [] : [{ markup, under: [heading], flat: true }];
 
 /** What a page says one thing at a time, each of them there is, as a list. */
 const listOf = (said: readonly (string | false | undefined)[]): string =>

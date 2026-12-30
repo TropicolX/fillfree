@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PostingPartSchema, partsOf, postingParts, type Markup } from './description';
+import { PostingPartSchema, partsHere, partsOf, postingParts, type Markup } from './description';
 import type { Posting } from './posting';
 import { position, positions } from './personio.fixture';
 import { feed, feedAnswer, item } from './teamtailor.fixture';
@@ -293,6 +293,18 @@ describe('a posting’s parts', () => {
         lines: ['Write to the crew, or read our story again.'],
         links: ['https://coastalcrossings.com/crew', 'http://coastalcrossings.com/story'],
       },
+    ]);
+  });
+
+  it('takes a heading as a line like the rest in markup that’s flat', () => {
+    const markup = `<h2><a href="https://coastalcrossings.com/crew">Crew</a></h2>
+      <p><b>Requirements:</b></p><ul><li>Knots</li></ul><h3 hidden><p>Hidden.</p></h3>`;
+    const links = ['https://coastalcrossings.com/crew'];
+    expect(partsHere([{ markup, under: ['About us'], flat: true }])).toEqual([
+      { headings: ['About us'], lines: ['Crew', 'Requirements:', 'Knots'], items: [2], links },
+    ]);
+    expect(partsHere([{ markup, under: ['About us'] }])).toEqual([
+      { headings: ['About us', 'Crew', 'Requirements'], lines: ['Knots'], items: [0], links },
     ]);
   });
 

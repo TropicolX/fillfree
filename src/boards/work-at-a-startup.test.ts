@@ -62,18 +62,25 @@ describe('a job on Work at a Startup', () => {
       {
         markup: '<ul><li>Sonar</li><li>Ropes &amp; Knots</li><li>3+ years of experience</li></ul>',
         under: ['Skills and experience'],
+        flat: true,
       },
       {
         markup:
           '<ul><li>Salary: $90K - $120K</li><li>Equity: 0.5% - 1%</li><li>Visa: Will sponsor</li><li>Full-time</li></ul>',
         under: ['Pay, visa and hours'],
+        flat: true,
       },
-      { markup: '<p>A day aboard.</p>', under: ['Interview process'] },
+      { markup: '<p>A day aboard.</p>', under: ['Interview process'], flat: true },
       {
         markup: '<p>Ferries &lt; 40 m</p><p>We’re nine people and two boats.</p>',
         under: ['About the company'],
+        flat: true,
       },
-      { markup: '<p>Tide.js, and paper charts.</p>', under: ['About the company’s technology'] },
+      {
+        markup: '<p>Tide.js, and paper charts.</p>',
+        under: ['About the company’s technology'],
+        flat: true,
+      },
     ]);
   });
 
@@ -84,6 +91,7 @@ describe('a job on Work at a Startup', () => {
       markup:
         '<ul><li>Visa: Will sponsor</li><li>Full-time</li><li>Experience: Any (new grads ok)</li></ul>',
       under: ['Pay, visa and hours'],
+      flat: true,
     });
     const said = async (minExperience: string) =>
       (await postingOf({ skills: [], minExperience }))?.[1]?.markup;
