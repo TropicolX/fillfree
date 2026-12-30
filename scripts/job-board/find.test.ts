@@ -101,6 +101,60 @@ describe('find', () => {
     expect(read('employers.json')).toEqual([]);
   });
 
+  it('reads a system’s own list of its employers once a month', async () => {
+    const CAREERPLUG = 'com,careerplug,';
+    const asked: string[] = [];
+    const { send: crawled } = web({});
+    const send: typeof fetch = (input, init) => {
+      const { hostname, pathname } = new URL(new Request(input).url);
+      if (hostname !== 's3.amazonaws.com') return crawled(input, init);
+      asked.push(pathname);
+      const page = 'https://app.careerplug.com/https://kelpline.careerplug.org/accounts/7';
+      return Promise.resolve(new Response(`<urlset><url><loc>${page}</loc></url></urlset>`));
+    };
+    const said: string[] = [];
+    const on = (day: string) =>
+      find(folder, (line) => said.push(line), send, [CAREERPLUG], Date.parse(day));
+    await on('2027-01-04');
+    expect(read('on-systems.json')).toEqual(['kelpline.careerplug.com']);
+    expect(said).toEqual([
+      'careerplug.com’s own list, 2027-01: 0 new, 0 in all; on job systems, 1 and 1',
+    ]);
+
+    await on('2027-01-30');
+    expect(asked).toHaveLength(1);
+    await on('2027-02-01');
+    expect(asked).toHaveLength(2);
+    expect(said).toHaveLength(2);
+  });
+
+  it('reads the other systems’ lists where one can’t be read, and fails for that one', async () => {
+    const { send: crawled } = web({});
+    const answers: Record<string, () => Response> = {
+      apscareerportal_com: () => new Response('', { status: 403 }),
+      otrecruit_com: () => {
+        const page = 'https://app.otrecruit.com/https://kelpline.otrecruit.com/accounts/7';
+        return new Response(`<urlset><url><loc>${page}</loc></url></urlset>`);
+      },
+    };
+    const asked: string[] = [];
+    const send: typeof fetch = (input, init) => {
+      const { hostname, pathname } = new URL(new Request(input).url);
+      const [, , name = ''] = pathname.split('/');
+      const answer = answers[name];
+      if (hostname !== 's3.amazonaws.com' || answer === undefined) return crawled(input, init);
+      asked.push(name);
+      return Promise.resolve(answer());
+    };
+    const both = ['com,apscareerportal,', 'com,otrecruit,'];
+    const again = () => find(folder, () => undefined, send, both, Date.parse('2027-01-04'));
+    await expect(again()).rejects.toThrow(/apscareerportal_com/);
+    expect(read('on-systems.json')).toEqual(['kelpline.otrecruit.com']);
+    // Only the one that failed is asked for again.
+    await expect(again()).rejects.toThrow(/apscareerportal_com/);
+    expect(asked).toEqual(['apscareerportal_com', 'otrecruit_com', 'apscareerportal_com']);
+  });
+
   it('reads only the crawls it hasn’t, and leaves what’s known of an employer', async () => {
     const northwind = { board: 'ashby', name: 'northwind', company: 'Northwind Freight' };
     writeFileSync(join(folder, 'employers.json'), JSON.stringify([northwind]));

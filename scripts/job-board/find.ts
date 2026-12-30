@@ -6,16 +6,19 @@
 // What's read is kept in `crawls.json` beside it, crawls (`crawl.ts`) and web graphs (`web-graph.ts`),
 // each with the boards' hosts it was read for: the next time only newer ones are, and the others only
 // for a board that's new here. So are the links that `pnpm jobs:crawl-careers` found in a crawl's pages
-// (`page-links.ts`), in the folder's `crawled/`, each with the employers taken up from it. An employer
-// isn't asked for here: `pnpm jobs:collect` does that, and takes out the ones that are gone.
+// (`page-links.ts`), in the folder's `crawled/`, each with the employers taken up from it. A list that a
+// job system keeps of its own employers (`own-lists.ts`) is read once a month. An employer isn't asked
+// for here: `pnpm jobs:collect` does that, and takes out the ones that are gone.
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+import { boardAsker } from './ask';
 import { keyOf } from './collect';
 import { crawls, employersIn, HOSTS, type Seen } from './crawl';
 import { writeWhole } from './kept-files';
 import { readOnSystems, readKnown, writeOnSystems, writeKnown } from './known';
+import { employersListed, LISTS_ITS_OWN } from './own-lists';
 import { linksIn } from './page-links';
 import { employersLinked, graphs } from './web-graph';
 
@@ -54,6 +57,7 @@ export async function find(
   say: (line: string) => void,
   send: typeof fetch = fetch,
   hosts = HOSTS,
+  now = Date.now(),
 ): Promise<void> {
   const at = join(folder, 'crawls.json');
   const read = existsSync(at) ? Read.parse(JSON.parse(readFileSync(at, 'utf8'))) : {};
@@ -100,6 +104,18 @@ export async function find(
   for (const graph of (await graphs(send)).slice(0, NEWEST_GRAPHS)) {
     await add(graph, (unread) => employersLinked(graph, send, unread), own);
   }
+  const ask = boardAsker(send);
+  const month = new Date(now).toISOString().slice(0, 7);
+  // One that can't be read says nothing of the others, so they're read before the run fails for it.
+  const failed: string[] = [];
+  for (const domain of LISTS_ITS_OWN) {
+    const host = `${domain.split('.').reverse().join(',')},`;
+    const those = own.includes(host) ? [host] : [];
+    await add(`${domain}’s own list, ${month}`, () => employersListed(domain, ask), those).catch(
+      (error: unknown) => failed.push(String(error)),
+    );
+  }
+  if (failed.length > 0) throw new Error(failed.join('\n'));
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

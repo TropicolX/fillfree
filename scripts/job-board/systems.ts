@@ -44,6 +44,8 @@ interface Any {
   isOneHost?: true;
   /** The names in its addresses that are no employer's: customers' trials of it, say. */
   nobodys?: RegExp;
+  /** The list of its employers' sites it keeps for search engines, and the site an address there says. */
+  itsSites?: { at: string; siteIn: (address: string) => string | undefined };
   /** A job from its posting: nothing where it isn't open, or can't be read. */
   readPosting: (data: unknown) => Posted | undefined;
 }
