@@ -73,6 +73,8 @@ describe('whose a site is', () => {
     ['kelpline', 'www.KelpLine, KelpLine.example, KelpLine@tide.example', 'Kelpline'],
     ['kelpline', 'tide.example/KelpLine, @KelpLine, a-KelpLine, tide_KelpLine', 'Kelpline'],
     ['kelpline', 'KelpLines, KelpLine_2, KelpLine/tide, KelpLine-tide', 'Kelpline'],
+    ['kelpline', 'ÉKelpLine', 'Kelpline'],
+    ['kelpline', 'KelpLinées', 'Kelpline'],
     ['kelpline', '<script>KelpLine</script><!-- KelpLine -->', 'Kelpline'],
     ['kelpline', 'Our kelp line', 'Kelpline'],
   ])('is else its address’s as its page writes it: %s, %s', (name, words, owner) => {

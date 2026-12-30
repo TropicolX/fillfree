@@ -68,7 +68,7 @@ function writtenOn(front: string, name: string): string | undefined {
   const isShort = letters.length < TELLING;
   // Not one that's part of another word, or of an address.
   const said = new RegExp(
-    `(?<![\\p{L}\\p{N}@./_-])${letters.join(isShort ? '' : BETWEEN)}(?![\\p{L}\\p{N}@_]|[./-]\\w)`,
+    `(?<![\\p{L}\\p{M}\\p{N}@./_-])${letters.join(isShort ? '' : BETWEEN)}(?![\\p{L}\\p{M}\\p{N}@_]|[./-]\\w)`,
     'giu',
   );
   const times = new Map<string, number>();
