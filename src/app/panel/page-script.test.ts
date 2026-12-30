@@ -23,13 +23,11 @@ const EMPLOYER = 'https://careers.practice-studio.example/jobs/harbour-pilot/app
  */
 function browserWith(url: string | undefined, refuses?: Error, allowed = true) {
   const put: unknown[] = [];
-  const asked: string[][] = [];
+  const asked: string[] = [];
   const api: Putting = {
-    permissions: {
-      contains: ({ origins }) => {
-        asked.push(origins);
-        return Promise.resolve(allowed);
-      },
+    mayUse: (address) => {
+      asked.push(address);
+      return Promise.resolve(allowed);
     },
     tabs: {
       get: (tabId) =>
@@ -58,7 +56,7 @@ describe('putting fillfree’s page script into a tab', () => {
     const { api, put, asked } = browserWith(EMPLOYER);
 
     expect(await putPageScriptIn(TAB, api)).toBe(true);
-    expect(asked).toEqual([['https://careers.practice-studio.example/*']]);
+    expect(asked).toEqual([EMPLOYER]);
     expect(put).toEqual([
       { target: { tabId: TAB, allFrames: true }, files: ['/content-scripts/job-page.js'] },
     ]);
@@ -111,7 +109,7 @@ describe('a site to ask the person for', () => {
     const { api, asked } = browserWith(EMPLOYER, undefined, false);
 
     expect(await isToAsk(EMPLOYER, api)).toBe(true);
-    expect(asked).toEqual([['https://careers.practice-studio.example/*']]);
+    expect(asked).toEqual([EMPLOYER]);
     expect(await isToAsk(EMPLOYER, browserWith(EMPLOYER).api)).toBe(false);
   });
 
@@ -129,9 +127,9 @@ describe('a site to ask the person for', () => {
   it('isn’t one the browser can’t say of, and says why', async () => {
     const logged: { level: string; message: string; details: unknown[] }[] = [];
     unsink = setLogSink((level, message, details) => logged.push({ level, message, details }));
-    const permissions = { contains: () => Promise.reject(new Error('Invalid value for origin.')) };
+    const mayUse = () => Promise.reject(new Error('Invalid value for origin.'));
 
-    expect(await isToAsk(EMPLOYER, { permissions })).toBe(false);
+    expect(await isToAsk(EMPLOYER, { mayUse })).toBe(false);
     expect(logged.map(({ level, message }) => [level, message])).toEqual([
       ['warn', 'Page script: the browser didn’t say whether a site is allowed'],
     ]);
@@ -153,7 +151,7 @@ function countingWith(
 ) {
   const counted: unknown[] = [];
   const api: Counting = {
-    permissions: { contains: () => Promise.resolve(allowed) },
+    mayUse: () => Promise.resolve(allowed),
     tabs: { get: () => Promise.resolve(url === undefined ? {} : { url }) },
     scripting: {
       executeScript: (injection) => {

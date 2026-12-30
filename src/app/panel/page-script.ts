@@ -1,7 +1,7 @@
 import { browser } from 'wxt/browser';
 import { logger } from '../../lib/logger';
 import { holdsAForm } from '../../page/form-on-page';
-import { sitePattern } from '../../permissions/access';
+import { createSiteAccess } from '../../permissions/access';
 import { takesPageScript } from '../../permissions/hosts';
 
 /*
@@ -19,7 +19,8 @@ const PAGE_SCRIPT = '/content-scripts/job-page.js' as const;
 /** The parts of the browser putting the script in uses, so a test can stand in for them. */
 export interface Putting {
   tabs: { get: (tabId: number) => Promise<{ url?: string }> };
-  permissions: { contains: (permissions: { origins: string[] }) => Promise<boolean> };
+  /** Whether the person let fillfree be on the site at an address (`createSiteAccess`). */
+  mayUse: (address: string) => Promise<boolean>;
   scripting: {
     executeScript: (injection: {
       target: { tabId: number; allFrames: true };
@@ -31,7 +32,7 @@ export interface Putting {
 /** The parts of the browser counting a page's fields uses, so a test can stand in for them. */
 export interface Counting {
   tabs: Putting['tabs'];
-  permissions: Putting['permissions'];
+  mayUse: Putting['mayUse'];
   scripting: {
     executeScript: (injection: {
       target: { tabId: number };
@@ -40,6 +41,12 @@ export interface Counting {
   };
 }
 
+const inBrowser = () => ({
+  tabs: browser.tabs,
+  scripting: browser.scripting,
+  mayUse: createSiteAccess().has,
+});
+
 /**
  * A tab's page as fillfree may take it: its address, where the browser gives one, on a site
  * fillfree doesn't require (`takesPageScript`), and whether the person allowed the site. The
@@ -47,14 +54,14 @@ export interface Counting {
  */
 async function pageIn(
   tabId: number,
-  { tabs, permissions }: Pick<Putting, 'tabs' | 'permissions'>,
+  { tabs, mayUse }: Pick<Putting, 'tabs' | 'mayUse'>,
 ): Promise<{ url: string; allowed: boolean } | undefined> {
   const url = await tabs.get(tabId).then(
     (tab) => tab.url,
     () => undefined,
   );
   if (url === undefined || !takesPageScript(url)) return undefined;
-  const allowed = await permissions.contains({ origins: [sitePattern(url)] }).catch(() => false);
+  const allowed = await mayUse(url).catch(() => false);
   return { url, allowed };
 }
 
@@ -65,11 +72,11 @@ async function pageIn(
  */
 export async function isToAsk(
   address: string,
-  { permissions }: Pick<Putting, 'permissions'> = browser,
+  { mayUse }: Pick<Putting, 'mayUse'> = inBrowser(),
 ): Promise<boolean> {
   if (!takesPageScript(address)) return false;
   try {
-    return !(await permissions.contains({ origins: [sitePattern(address)] }));
+    return !(await mayUse(address));
   } catch (error) {
     logger.warn('Page script: the browser didn’t say whether a site is allowed', error);
     return false;
@@ -85,9 +92,9 @@ export async function isToAsk(
  */
 export async function putPageScriptIn(
   tabId: number,
-  { tabs, permissions, scripting }: Putting = browser,
+  { tabs, mayUse, scripting }: Putting = inBrowser(),
 ): Promise<boolean> {
-  const page = await pageIn(tabId, { tabs, permissions });
+  const page = await pageIn(tabId, { tabs, mayUse });
   if (page?.allowed !== true) return false;
   try {
     await scripting.executeScript({ target: { tabId, allFrames: true }, files: [PAGE_SCRIPT] });
@@ -106,9 +113,9 @@ export async function putPageScriptIn(
  */
 export async function formToAllowIn(
   tabId: number,
-  { tabs, permissions, scripting }: Counting = browser,
+  { tabs, mayUse, scripting }: Counting = inBrowser(),
 ): Promise<string | undefined> {
-  const page = await pageIn(tabId, { tabs, permissions });
+  const page = await pageIn(tabId, { tabs, mayUse });
   if (page === undefined || page.allowed) return undefined;
   try {
     const [counted] = await scripting.executeScript({ target: { tabId }, func: holdsAForm });

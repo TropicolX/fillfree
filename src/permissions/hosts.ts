@@ -108,8 +108,11 @@ export const NOT_APPLICATIONS = BOARDS_AT.flatMap((board) =>
   ['', ...[...BOARDS_OWN].map((name) => `${name}.`)].map((name) => `https://${name}${board}/*`),
 );
 
-/** Whether a pattern as they're written here (a host, or `*.` and a domain, with any path) covers a URL. */
-function covers(pattern: string, url: URL): boolean {
+/**
+ * Whether a pattern as they're written here (a host, or `*.` and a domain, with any path) covers a
+ * URL. One for every site covers none, as it names none.
+ */
+export function covers(pattern: string, url: URL): boolean {
   const [scheme = '', rest = ''] = pattern.split('://');
   const host = rest.slice(0, rest.indexOf('/'));
   if (url.protocol !== `${scheme}:`) return false;

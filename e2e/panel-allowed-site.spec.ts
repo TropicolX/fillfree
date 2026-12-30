@@ -60,6 +60,31 @@ test.describe('on a site the person allowed', () => {
   });
 });
 
+test.describe('where the browser lets fillfree into every site', () => {
+  test.use({ grantedSites: ['https://*/*'] });
+
+  test('the side panel still asks to be allowed on this one before it reads its form', async ({
+    context,
+    page,
+    extensionId,
+  }) => {
+    await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+    await giveResume(page, 'alex-rivera.pdf');
+    const { panel, job } = await panelBeside(context, extensionId, EMPLOYER_FORM);
+
+    await expect(panel.getByRole('heading', { name: 'allow fillfree here.' })).toBeVisible();
+    await expect(job.getByLabel('First name')).toHaveValue('');
+    // The browser says yes by itself, as it has let fillfree in there already.
+    await panel.getByRole('button', { name: 'Allow this site' }).click();
+    await expect(panel.getByText('Ready to fill 5 of 7 fields.')).toBeVisible();
+
+    // Kept, so another panel there doesn't ask again.
+    await panel.reload();
+    await expect(panel.getByText('Ready to fill 5 of 7 fields.')).toBeVisible();
+    expect((await siteSaw(job)).submissions).toBe(0);
+  });
+});
+
 test(`reads nothing on ${SITE} before the person allows it`, async ({
   context,
   page,

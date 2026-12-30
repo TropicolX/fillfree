@@ -1,13 +1,31 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeBrowser } from 'wxt/testing/fake-browser';
 import { createSiteAccess, sitePattern, type PermissionsApi } from './access';
+import { allowedSites } from './allowed-sites';
 import { REQUIRED_HOSTS } from './hosts';
+
+beforeEach(() => {
+  fakeBrowser.reset();
+});
+
+/** What a browser's own setting for every site lets an extension into. */
+const EVERY_SITE = 'https://*/*';
+
+/** Whether what a browser granted has a site in it, as `contains` reads it. */
+const holds = (granted: string, site: string) =>
+  granted === site ||
+  (granted === EVERY_SITE && site.startsWith('https:')) ||
+  (granted.startsWith('https://*.') &&
+    (site === granted.replace('*.', '') || site.endsWith(granted.slice('https://*'.length))));
 
 /** A browser's permissions, as far as site access sees them. */
 function fakePermissions(granted: string[], answer = true) {
   const origins = new Set(granted);
   const listeners = new Set<(permissions: { origins?: string[] }) => void>();
   const request = vi.fn(({ origins: asked }: { origins: string[] }) => {
-    if (answer) for (const origin of asked) origins.add(origin);
+    // One it's let into already it says yes to, and keeps as it was.
+    const isNew = (site: string) => ![...origins].some((origin) => holds(origin, site));
+    if (answer) for (const site of asked.filter(isNew)) origins.add(site);
     return Promise.resolve(answer);
   });
   const remove = vi.fn(({ origins: removed }: { origins: string[] }) => {
@@ -16,7 +34,8 @@ function fakePermissions(granted: string[], answer = true) {
     return Promise.resolve(true);
   });
   const api: PermissionsApi = {
-    contains: ({ origins: asked }) => Promise.resolve(asked.every((origin) => origins.has(origin))),
+    contains: ({ origins: asked }) =>
+      Promise.resolve(asked.every((site) => [...origins].some((origin) => holds(origin, site)))),
     request,
     remove,
     getAll: () => Promise.resolve({ origins: [...origins] }),
@@ -76,9 +95,12 @@ describe('site access', () => {
   });
 
   it('reports a refusal, so the run can skip the job', async () => {
-    const access = createSiteAccess(fakePermissions(REQUIRED, false).api);
+    const { api, origins } = fakePermissions(REQUIRED, false);
+    const access = createSiteAccess(api);
 
     expect(await access.request('https://careers.example.com/jobs/1')).toBe(false);
+    expect(await access.has('https://careers.example.com/jobs/1')).toBe(false);
+    origins.add(EVERY_SITE);
     expect(await access.has('https://careers.example.com/jobs/1')).toBe(false);
   });
 
@@ -93,7 +115,84 @@ describe('site access', () => {
     expect(removed).toEqual([['https://careers.example.com/*']]);
     expect(await access.has('https://careers.example.com/jobs/1')).toBe(false);
     expect(await access.request('https://careers.example.com/jobs/1')).toBe(true);
+    expect(await access.has('https://careers.example.com/jobs/1')).toBe(true);
+    await api.remove({ origins: ['https://careers.example.com/*'] });
+    expect(await access.has('https://careers.example.com/jobs/1')).toBe(false);
     stop();
+  });
+
+  it('isn’t let into a site by a leave for every one of them, until the person allows it', async () => {
+    const { api } = fakePermissions([...REQUIRED, EVERY_SITE]);
+    const access = createSiteAccess(api);
+    const [jobs, elsewhere] = ['https://careers.example.com/jobs/1', 'https://example.org/'];
+
+    expect(await access.has(jobs)).toBe(false);
+    expect(await access.request(jobs)).toBe(true);
+    // Everywhere fillfree asks, as each has a site access of its own.
+    expect(await createSiteAccess(api).has(jobs)).toBe(true);
+    expect(await access.has(elsewhere)).toBe(false);
+    // The ones it came with, and a company's own site it only reads, are as they were.
+    expect(await access.has('https://jobs.lever.co/parcel/123/apply')).toBe(true);
+    expect(await access.hasDomain('example.com')).toBe(true);
+  });
+
+  it('is in a site under a domain the person allowed', async () => {
+    const access = createSiteAccess(fakePermissions([...REQUIRED, 'https://*.example.com/*']).api);
+    const asked = ['https://example.com/', 'https://www.example.com/', 'https://example.org/'];
+    expect(await Promise.all(asked.map((url) => access.has(url)))).toEqual([true, true, false]);
+  });
+
+  it('forgets a site once it’s taken back, so a later leave for every one isn’t a yes to it', async () => {
+    const { api, origins } = fakePermissions(REQUIRED);
+    const access = createSiteAccess(api);
+    access.forgetRemoved();
+    const jobs = 'https://careers.example.com/jobs/1';
+    await access.request(jobs);
+
+    await api.remove({ origins: ['https://careers.example.com/*'] });
+    origins.add(EVERY_SITE);
+
+    await expect.poll(() => access.has(jobs)).toBe(false);
+  });
+
+  it('forgets the sites allowed while it was let into every one, once that’s taken back', async () => {
+    const { api, origins } = fakePermissions([...REQUIRED, EVERY_SITE]);
+    const access = createSiteAccess(api);
+    access.forgetRemoved();
+    const jobs = 'https://careers.example.com/jobs/1';
+    await access.request(jobs);
+    await access.request('https://boards.greenhouse.io/northwind');
+
+    await api.remove({ origins: [EVERY_SITE] });
+
+    // What it's still let into stays.
+    await expect.poll(() => allowedSites().all()).toEqual(['https://boards.greenhouse.io/*']);
+    origins.add(EVERY_SITE);
+    expect(await access.has(jobs)).toBe(false);
+  });
+
+  it('forgets one taken back by itself while it’s let into every one', async () => {
+    const jobs = 'https://careers.example.com/jobs/1';
+    const { api } = fakePermissions([...REQUIRED, 'https://careers.example.com/*']);
+    const access = createSiteAccess(api);
+    access.forgetRemoved();
+    await access.request(jobs);
+    await api.request({ origins: [EVERY_SITE] });
+
+    await api.remove({ origins: ['https://careers.example.com/*'] });
+
+    await expect.poll(() => access.has(jobs)).toBe(false);
+  });
+
+  it('forgets what they allowed on delete all', async () => {
+    const { api, origins } = fakePermissions(REQUIRED);
+    const access = createSiteAccess(api);
+    await access.request('https://careers.example.com/jobs/1');
+
+    await access.removeAllowedSites();
+    origins.add(EVERY_SITE);
+
+    expect(await access.has('https://careers.example.com/jobs/1')).toBe(false);
   });
 
   it('stops calling back once unsubscribed', async () => {
