@@ -1162,7 +1162,7 @@ describe('the job board on the Jobs page', () => {
     await expect.element(page.getByText('Tidal modelling').first()).toBeVisible();
     await expect.element(page.getByText(/gives only the title/)).not.toBeInTheDocument();
     await expect
-      .element(page.getByText('Everything it asks for is in your profile.'))
+      .element(page.getByText(/its posting says little of what it asks for\.$/))
       .toBeVisible();
   });
 

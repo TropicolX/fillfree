@@ -2706,6 +2706,7 @@ describe('a job’s detail', () => {
           named: 'Pilotage roles',
           of: () => ({
             score: 82,
+            held: { kind: 'asks', gap: { kind: 'degree', asked: 'master' } },
             fits: [
               { kind: 'title', title: 'Senior Harbour Pilot', from: 'role' },
               { kind: 'terms', terms: ['tidal modelling', 'route planning'] },
@@ -2724,7 +2725,11 @@ describe('a job’s detail', () => {
 
     const fits = article().getByRole('heading', { name: 'What fits', level: 3 });
     await expect.element(fits).toBeVisible();
-    await expect.element(article()).toMatchTextContent(/Posted 3 days ago\s*Fit 82 of 100/);
+    await expect
+      .element(article())
+      .toMatchTextContent(
+        /Posted 3 days ago\s*What holds its fit back most: it asks for a master’s degree\.\s*Fit 82/,
+      );
     await expect
       .element(article())
       .toMatchTextContent(

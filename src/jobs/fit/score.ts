@@ -42,23 +42,54 @@ export interface Counted extends Met {
   title: number | undefined;
 }
 
-/** How much of each part they have, 0 to 1: of the title and terms only what the job says. */
-export const sharesOf = ({ total, earned, title, asked, met }: Counted) => ({
-  terms: total === 0 ? undefined : termsEarned(earned / total),
-  title,
-  asks: asked === 0 ? 1 : met / asked,
-});
+/**
+ * How much of what a job asks someone is taken to have before any of it is read, by how alike its
+ * title is to theirs: what they have of the postings that say plenty.
+ */
+const EXPECTED = { least: 0.05, alike: 0.25 };
+/**
+ * How much of a posting's words that counts for, in what words earn (`shares.ts`): some six asked
+ * for. A posting says about three times it, and one that says a word or two is told by it.
+ */
+const EXPECTED_FOR = 300;
 
-/** The points someone has, of those there are, and what they come to of 100. */
+/** How much of the terms' part someone has, 0 to 1. */
+function termsHad({ total, earned, title = 0 }: Counted): number {
+  const expected = EXPECTED.least + EXPECTED.alike * title;
+  return termsEarned((earned + EXPECTED_FOR * expected) / (total + EXPECTED_FOR));
+}
+
+/**
+ * The points someone has, of 100, and what's left of them without a language it needs. A part the
+ * job says nothing of earns nothing, as nothing shows that it's theirs.
+ */
 export function scoreOf(counted: Counted) {
-  const { terms, title, asks } = sharesOf(counted);
+  const { total, title, asked, met, speaks } = counted;
   // Years, a degree and languages say too little alone.
-  if (terms === undefined && title === undefined) return undefined;
-  const most =
-    (terms === undefined ? 0 : SHARE.terms) + (title === undefined ? 0 : SHARE.title) + SHARE.asks;
-  const points = SHARE.terms * (terms ?? 0) + SHARE.title * (title ?? 0) + SHARE.asks * asks;
-  const left = counted.speaks ? 1 : WITHOUT_LANGUAGE;
-  return { points, score: Math.round((points / most) * left * 100) };
+  if (total === 0 && title === undefined) return undefined;
+  const points =
+    SHARE.terms * termsHad(counted) +
+    SHARE.title * (title ?? 0) +
+    SHARE.asks * (asked === 0 ? 1 : met / asked);
+  return { points, score: Math.round(points * (speaks ? 1 : WITHOUT_LANGUAGE)) };
+}
+
+/**
+ * The points each part costs a fit for what they don't have of it, and those it costs that the job
+ * says `little`: too few words to tell by, or a title with none. Where it does, what its words cost
+ * is only what having them all would add.
+ */
+export function costsOf(counted: Counted) {
+  const { total, earned, title, asked, met } = counted;
+  const saysLittle = total < EXPECTED_FOR;
+  const most = saysLittle ? termsHad({ ...counted, earned: total }) : 1;
+  const had = saysLittle ? termsHad(counted) : termsEarned(earned / total);
+  return {
+    terms: SHARE.terms * (most - had),
+    title: SHARE.title * (1 - (title ?? 1)),
+    asks: asked === 0 ? 0 : SHARE.asks * (1 - met / asked),
+    little: SHARE.terms * (1 - most) + (title === undefined ? SHARE.title : 0),
+  };
 }
 
 /** What a job asks, with its words only counted. */

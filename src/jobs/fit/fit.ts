@@ -1,7 +1,7 @@
 import type { DegreeLevel } from '../../engine/degrees';
 import { type Against, againstOf, type FitAgainst, type TheirTitle } from './against';
 import { keyOf, tellingWords, type PostingAsks, type Term, wordsOf } from './asks';
-import { type Asked, scoreOf, SHARE, sharesOf, WITHOUT_LANGUAGE } from './score';
+import { type Asked, costsOf, scoreOf, SHARE, WITHOUT_LANGUAGE } from './score';
 import { countedTerms, earnedInAll, shareOf } from './shares';
 
 /*
@@ -38,12 +38,14 @@ export type Held =
   /** Key terms it asks for that the profile doesn't use, or uses only some words of. */
   | { kind: 'terms' }
   /** What it asks in years, a degree or languages: the first the profile doesn't show. */
-  | { kind: 'asks'; gap: Gap };
+  | { kind: 'asks'; gap: Gap }
+  /** Its posting, which says too little of what it asks to tell. */
+  | { kind: 'little' };
 
 export interface JobFit {
   /** 0 to 100. */
   score: number;
-  /** What holds it back most; none at 100. */
+  /** What holds it back most; none where everything it asks for is theirs. */
   held?: Held;
   /** Three at most, the strongest first. */
   fits: readonly FitPoint[];
@@ -59,17 +61,6 @@ export const STRONG_FIT = 70;
 export const WEAK_FIT = 50;
 const MOST_POINTS = 3;
 const MOST_WORDS = 8;
-
-/** What holds a fit back, from the part that cost it the most points. */
-function heldBy(
-  part: 'terms' | 'title' | 'asks',
-  hasPart: boolean,
-  gap: Gap | undefined,
-): Held | undefined {
-  if (part === 'title') return { kind: 'title', part: hasPart };
-  if (part === 'terms') return { kind: 'terms' };
-  return gap === undefined ? undefined : { kind: 'asks', gap };
-}
 
 /** What someone has of the words a job asks for. */
 interface WordsHad {
@@ -93,7 +84,6 @@ function fitOf(
   const inEach = titleIn(asks.title);
   const title =
     asks.title.length === 0 ? undefined : Math.max(0, ...inEach.map(({ like }) => like));
-  const hasPart = inEach.some(({ has }) => has > 0);
   const whole =
     titles[inEach.findIndex(({ like, has }) => like === 1 && has === asks.title.length)];
   if (whole !== undefined) fits.push({ kind: 'title', ...whole });
@@ -139,31 +129,29 @@ function fitOf(
   // First, as it costs the most.
   gaps.unshift(...lacking);
 
-  const [language] = lacking;
-  const counted = {
-    ...{ total: asks.total, earned, title, asked, met },
-    speaks: language === undefined,
-  };
+  const speaksAll = lacking.length === 0;
+  const counted = { total: asks.total, earned, title, asked, met, speaks: speaksAll };
   const scored = scoreOf(counted);
   if (scored === undefined) return undefined;
   const { points, score } = scored;
-  const left = language === undefined ? 1 : WITHOUT_LANGUAGE;
-  const shares = sharesOf(counted);
-  const known = (['terms', 'title', 'asks'] as const)
-    .map((part) => ({ part, most: SHARE[part], share: shares[part] }))
-    .filter(({ share }) => share !== undefined);
+  const costs = costsOf(counted);
   // The part that cost it the most points; the first of them where two cost it the same.
-  const cost = ({ most, share = 0 }: (typeof known)[number]) => most * (1 - share);
-  const costliest = known.reduce((most, part) => (cost(part) > cost(most) ? part : most));
+  const parts = ['terms', 'title', 'asks', 'little'] as const;
+  const costliest = parts.reduce((most, part) => (costs[part] > costs[most] ? part : most));
+  const [gap] = gaps;
+  const heldBy = (part: (typeof parts)[number]): Held | undefined => {
+    if (costs[part] === 0) return undefined;
+    if (part === 'title') return { kind: part, part: inEach.some(({ has }) => has > 0) };
+    if (part !== 'asks') return { kind: part };
+    return gap && { kind: part, gap };
+  };
   // What speaking all it asks for would give back, the half that's gone and the languages' own
   // share, against what making up that part would, without them.
-  const held =
-    language !== undefined &&
-    points * (1 - left) + (SHARE.asks * lacking.length) / asked >= cost(costliest) * left
-      ? heldBy('asks', hasPart, language)
-      : score === 100
-        ? undefined
-        : heldBy(costliest.part, hasPart, gaps[0]);
+  const isLanguage =
+    !speaksAll &&
+    points * (1 - WITHOUT_LANGUAGE) + (SHARE.asks * lacking.length) / asked >=
+      costs[costliest] * WITHOUT_LANGUAGE;
+  const held = heldBy(isLanguage ? 'asks' : costliest);
   return {
     score,
     ...(held !== undefined && { held }),
