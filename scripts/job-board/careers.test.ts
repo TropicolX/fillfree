@@ -117,7 +117,8 @@ describe('the careers sites of a folder', () => {
     const { hosts } = await read({}, ['amazon.jobs', 'www.amazon.jobs', 'notamazon.jobs']);
     expect(hosts).toEqual(['notamazon.jobs']);
     // An employer's site on a job system that says so is one too.
-    expect((await read({}, ['northwind.breezy.hr'])).hosts).toEqual([]);
+    const onSystems = ['northwind.breezy.hr', 'northwind.csod.com', 'northwind.fa.oraclecloud.com'];
+    expect((await read({}, onSystems)).hosts).toEqual([]);
     // So is a job board that has a site for each town, in each of the countries it's in.
     expect((await read({}, ['kelpwick.hh.kz', 'rabota.by', 'hh.md'])).hosts).toEqual([]);
   });
