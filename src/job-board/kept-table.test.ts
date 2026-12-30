@@ -136,6 +136,9 @@ describe('a table as it’s kept in the browser', () => {
     const found = {
       'Senior Harbour Pilots': ['harbour', 'pilot'],
       'Head of Tides and Moorings': ['head', 'tide', 'mooring'],
+      'Head Cook': ['cook'],
+      'IT Manager': ['it', 'manager'],
+      'Manager, Rope Engineering': ['manager', 'rope', 'engineering'],
       'Purser II (Night)': ['purser'],
       'Cooks / Bakers, Ystad': ['cook', 'baker'],
       'Jr. Fleet-Planning Manager - Nordhamn': ['fleet', 'planning', 'manager'],

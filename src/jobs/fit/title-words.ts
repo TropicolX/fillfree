@@ -6,18 +6,23 @@ import { SMALL_WORDS, wordSet } from './words';
  * work, say nothing of what the job is.
  */
 
+/** Small words that are what a job is in, in a title: "IT Manager". */
+const NOT_SMALL = 'it';
+
 /**
  * Words for how senior or how qualified a job is, or how someone would work, and those that only
  * join others in the languages of most titles: left out of a title.
  */
 const LEVELS = wordSet(`senior sr snr junior jr lead principal staff head intern internship graduate
   grad new trainee apprentice apprenticeship placement student associate entry mid level i ii iii iv
-  vp vice president deputy acting interim registered licensed certified role job position opportunity
+  vice deputy acting interim registered licensed certified role job position opportunity
   vacancy needed remote hybrid onsite contract contractor freelance permanent temporary temp seasonal
   summer parttime fulltime ausbildung werkstudent praktikum praktikant stage stagiaire stagiair
   alternance vacature
   de du des la le les et en der die das und fur im zum zur als van het een voor el los y e di del da
   do dos para`);
+/** Those of them that a job can be in, said right before the kind of work: "Contracts Manager". */
+const ALSO_IN = wordSet('contract placement stage student');
 
 /** The kinds of work, each with the words that say it, as a title's words are compared. */
 const KINDS = [
@@ -29,10 +34,9 @@ const KINDS = [
   'assistant aide clerk coordinator administrator officer secretary',
   'consultant advisor adviser',
   'representative executive agent rep associate',
-  'technician operator mechanic worker',
+  'technician operator worker',
   'architect',
   'writer editor author',
-  'teacher instructor trainer lecturer tutor',
 ].map((said) => said.split(' '));
 
 /** Each word that says a kind of work, with a bit of its own for each kind. */
@@ -40,8 +44,20 @@ const KIND_OF: ReadonlyMap<string, number> = new Map(
   KINDS.flatMap((words, kind) => words.map((word) => [word, 2 ** kind] as const)),
 );
 
-/** The kind of work a title's word says, as a bit of its own: 0 for one that says what in. */
+/** The kind of work a word can say, as a bit of its own: 0 for one that never does. */
 export const workOf = (word: string): number => KIND_OF.get(word) ?? 0;
+
+/**
+ * The kind of work a title says, by its main words: the last of them that says one, as those before
+ * it say what in ("Executive Assistant", "Assistant Manager"). 0 where none does.
+ */
+export const kindOf = (words: readonly string[]): number => workOf(words.findLast(workOf) ?? '');
+
+/** The words of a title that say what the work is in: none for one that says its kind alone. */
+export function fieldOf(words: readonly string[]): string[] {
+  const kind = kindOf(words);
+  return kind === 0 ? [...words] : words.filter((word) => workOf(word) !== kind);
+}
 
 /** What someone who does it is called, for a title that names only the work: "Software Engineering". */
 const DOER: ReadonlyMap<string, string> = new Map([
@@ -70,25 +86,38 @@ const SOFTWARE = wordSet('software fullstack frontend backend web application ap
 /** Whether a word is one of those for making software of any sort, which say much the same. */
 export const isSoftware = (word: string): boolean => SOFTWARE.has(word);
 
-/** A title's main words, or those of a part of it, from all of them as terms are compared. */
+/** The main words of a title, or of a part of it, from all of them as terms are compared. */
 export function mainWords(words: readonly string[]): string[] {
   const main: string[] = [];
+  /** Where in it each one is that's said to be of something. */
+  const heads = new Set<number>();
   for (let at = 0; at < words.length; at += 1) {
     const word = words[at] ?? '';
     const joined = JOINED.get(word)?.get(words[at + 1] ?? '');
     if (joined !== undefined) {
       main.push(joined);
       at += 1;
-    } else if (!SMALL_WORDS.has(word) && !/^\d*$/.test(word)) {
+    } else if ((word === NOT_SMALL || !SMALL_WORDS.has(word)) && !/^\d*$/.test(word)) {
+      if (words[at + 1] === 'of') heads.add(main.length);
       main.push(word);
     }
   }
-  const isWork = (word: string) => workOf(word) > 0;
-  const said = main.filter((word) => !LEVELS.has(word));
+  const isWork = (word = '') => workOf(word) > 0;
+  const isSaid = (word: string, at: number) =>
+    !LEVELS.has(word) || (ALSO_IN.has(word) && isWork(main[at + 1]));
+  const said = main.filter(isSaid);
   if (said.some(isWork)) return said;
-  // A lead or a head of something is a kind of work where the title says no other.
-  const withLead = main.filter((word) => !LEVELS.has(word) || isWork(word));
-  if (withLead.length > said.length) return withLead;
-  const doing = said.findLastIndex((word) => DOER.has(word));
-  return said.map((word, at) => (at === doing ? (DOER.get(word) ?? word) : word));
+  // Where it says no other kind of work, a head of something is one, and a lead said last. One said
+  // first, as in "Head Cook", is how senior it is.
+  const last = main.findLastIndex((word) => !LEVELS.has(word) || isWork(word));
+  return main.filter(
+    (word, at) => isSaid(word, at) || (isWork(word) && (at === last || heads.has(at))),
+  );
+}
+
+/** A title's main words with who does the work, where they name only the work. */
+export function withDoer(words: readonly string[]): readonly string[] {
+  if (kindOf(words) > 0) return words;
+  const doing = words.findLastIndex((word) => DOER.has(word));
+  return words.map((word, at) => (at === doing ? (DOER.get(word) ?? word) : word));
 }

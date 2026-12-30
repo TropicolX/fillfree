@@ -49,13 +49,14 @@ describe('a profile as jobs are measured against it', () => {
     expect(phrases?.has('day to day quay to quay sailing')).toBe(false);
   });
 
-  it('takes a headline for a title each side of an “and”, an “or” or an “&”', () => {
+  it('takes a headline for a title, and for one each side of an “and”, an “or” or an “&”', () => {
     for (const headline of [
       'Harbour pilot and night cook',
       'Harbour pilot OR night cook',
       'Harbour pilot & night cook',
     ]) {
       expect(read({ headline })?.compared.titles).toEqual([
+        ['harbour', 'pilot', 'night', 'cook'],
         ['harbour', 'pilot'],
         ['night', 'cook'],
       ]);

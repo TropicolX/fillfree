@@ -1,10 +1,10 @@
 import { degreeLevel, type DegreeLevel } from '../../engine/degrees';
 import { yearsWith } from '../../engine/years';
 import type { Profile } from '../../profiles/profile';
-import { keyOf, titleParts, titleWords, wordsOf } from './asks';
+import { keyOf, titlesIn, titleWords, wordsOf } from './asks';
 import { languageOf } from './language';
 import { languagesSpoken } from './spoken';
-import { kindsIn, likenessOfEach, type TheirTitles } from './titles';
+import { kindsOf, likenessOfEach, type TheirTitles } from './titles';
 import { manyWords } from '../many-words';
 import { languageNamed } from './words';
 
@@ -94,9 +94,9 @@ export function againstOf({ profile, wants, now }: FitAgainst): Against | undefi
   ];
   // A headline or what they want next can say several, one after another.
   const partsOf = titles.map(({ title, from }) =>
-    from === 'role' ? [titleWords(title)] : title.split(/\b(?:and|or)\b|&/i).flatMap(titleParts),
+    from === 'role' ? [titleWords(title)] : titlesIn(title),
   );
-  const kinds = kindsIn(partsOf.flat(2));
+  const kinds = kindsOf(partsOf.flat());
   const skills = new Set(profile.skills.map(({ name }) => keyOf(wordsOf(name))));
   const degrees = profile.education
     .map((school) => degreeLevel(school.degree))

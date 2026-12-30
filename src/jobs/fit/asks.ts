@@ -2,7 +2,7 @@ import type { PostingPart } from '../../boards/description';
 import { degreeLevel, type DegreeLevel } from '../../engine/degrees';
 import { languageOf } from './language';
 import { languagesSaid } from './languages-asked';
-import { mainWords, workOf } from './title-words';
+import { fieldOf, mainWords, withDoer } from './title-words';
 import {
   CUT_AT,
   isAdverb,
@@ -311,10 +311,10 @@ const languagesIn = (lines: readonly PostingLine[]): string[] => [
 /** What parts a title's words. */
 const TITLE_PARTS = /[,(|]|\s[-–—]\s/;
 /** Said of who can apply, as German titles must: "m/w/d". */
-const ANY_GENDER = /^\p{L}(?:\/\p{L})+$/u;
+const ANY_GENDER = /^[dfhikmvwx](?:\/[dfhikmvwx])+$/;
 
 /** A title's words in its parts, those of each with a hyphen's or a slash's apart. */
-export const titleParts = (title: string): string[][] =>
+const wordsInParts = (title: string): string[][] =>
   title
     .split(TITLE_PARTS)
     .map((part) =>
@@ -328,16 +328,28 @@ export const titleParts = (title: string): string[][] =>
     .filter((words) => words.length > 0);
 
 /** Whether a title's words say what the work is in, and not its kind alone. */
-export const saysWhat = (words: readonly string[]): boolean =>
-  words.some((word) => workOf(word) === 0);
+const saysWhatIn = (words: readonly string[]): boolean => fieldOf(words).length > 0;
 
 /**
  * A title's main words: those before a comma, a dash or a bracket, and where they say only the kind
  * of work, those that say what in ("Developer, Route Maps").
  */
-export function titleWords(title: string): string[] {
-  const [main = [], ...others] = titleParts(title);
-  return saysWhat(main) ? main : [...main, ...(others.find(saysWhat) ?? [])];
+export function titleWords(title: string): readonly string[] {
+  const [main = [], ...others] = wordsInParts(title);
+  const more = saysWhatIn(withDoer(main)) ? [] : (others.find(saysWhatIn) ?? []);
+  return withDoer([...main, ...more]);
+}
+
+/**
+ * The titles in what someone says of themselves, each by its main words: all of it, as "Health and
+ * Safety Manager" is one, then each side of an "and", an "or", a comma or a bar.
+ */
+export function titlesIn(said: string): (readonly string[])[] {
+  const parts = said
+    .split(/\b(?:and|or)\b|&/i)
+    .flatMap(wordsInParts)
+    .map(withDoer);
+  return parts.length > 1 ? [titleWords(said), ...parts] : parts;
 }
 
 /**

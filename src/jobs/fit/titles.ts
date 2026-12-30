@@ -1,6 +1,6 @@
 import { type ManyWords, manyWords } from '../many-words';
 import { titleWords } from './asks';
-import { isSoftware, workOf } from './title-words';
+import { fieldOf, isSoftware, kindOf, workOf } from './title-words';
 
 /*
  * How alike the titles of jobs are to someone's (DESIGN 7, "How alike two titles are"), 0 to 1. The
@@ -29,7 +29,7 @@ export const manyTitles = (titles: readonly string[]): ManyWords => manyWords(ti
 export interface TheirTitles {
   /** The main words of each. */
   titles: readonly (readonly string[])[];
-  /** Every kind of work they do (`workOf`), for a title that says none, such as "Backend". */
+  /** Every kind of work they do (`kindOf`), for a title that says none, such as "Backend". */
   kinds: number;
   /** Their skills, as a title's words are compared: one of one word can be one of those. */
   skills: ReadonlySet<string>;
@@ -41,8 +41,8 @@ interface Compared {
   like: Float64Array;
   /** For each word, one more than its place among those of it that say what the work is in. */
   at: Uint8Array;
-  /** The kinds of work it says. */
-  kinds: number;
+  /** The kind of work it says. */
+  kind: number;
   /** How many of its words say what the work is in, and which of those are software. */
   count: number;
   software: number;
@@ -50,9 +50,9 @@ interface Compared {
   sentence: readonly number[] | undefined;
 }
 
-/** The kinds of work that a title's words say, or many titles' do. */
-export const kindsIn = (words: readonly string[]): number =>
-  words.reduce((all, word) => all | workOf(word), 0);
+/** Every kind of work that some titles say, by the main words of each. */
+export const kindsOf = (titles: readonly (readonly string[])[]): number =>
+  titles.reduce((all, words) => all | kindOf(words), 0);
 
 /** How alike each title is to the closest of someone's, 0 to 1: NaN for one with no main words. */
 export function likenessOfEach(
@@ -65,7 +65,9 @@ export function likenessOfEach(
   const known = new Map(words.map((word, at) => [word, at]));
 
   const compared = titles.map((title): Compared => {
-    const its = [...new Set(title.filter((word) => workOf(word) === 0))];
+    // One that says its kind of work alone is in that.
+    const field = fieldOf(title);
+    const its = [...new Set(field.length > 0 ? field : title)];
     const isAny = its.some(isSoftware);
     return {
       like: Float64Array.from(words, (word, at) => {
@@ -74,7 +76,7 @@ export function likenessOfEach(
         return isSkill[at] === 1 ? A_SKILL : 0;
       }),
       at: Uint8Array.from(words, (word) => its.indexOf(word) + 1),
-      kinds: kindsIn(title),
+      kind: kindOf(title),
       count: its.length,
       software: its.reduce((all, word, at) => (isSoftware(word) ? all | (1 << at) : all), 0),
       sentence:
@@ -83,7 +85,7 @@ export function likenessOfEach(
   });
   /** Whether a word is anything to any of them, as most are nothing to all. */
   const isAnything = Uint8Array.from(words, (_, at) =>
-    Number(compared.some((one) => (one.like[at] ?? 0) > 0 || ((kinds[at] ?? 0) & one.kinds) > 0)),
+    Number(compared.some((one) => (one.like[at] ?? 0) > 0 || ((kinds[at] ?? 0) & one.kind) > 0)),
   );
 
   const alike = new Float64Array(counts.length);
@@ -92,20 +94,30 @@ export function likenessOfEach(
     const to = from + (counts[title] ?? 0);
     let isAlike = 0;
     let its = 0;
+    for (let at = from; at < to; at += 1) {
+      const word = places[at] ?? 0;
+      isAlike |= isAnything[word] ?? 0;
+      // The last that says one, as `kindOf` has it.
+      if ((kinds[word] ?? 0) > 0) its = kinds[word] ?? 0;
+    }
+    if (isAlike === 0) {
+      alike[title] = from === to ? NaN : 0;
+      from = to;
+      continue;
+    }
     let count = 0;
     let hasSoftware = 0;
     let hasSkill = 0;
     for (let at = from; at < to; at += 1) {
       const word = places[at] ?? 0;
-      const kind = kinds[word] ?? 0;
-      isAlike |= isAnything[word] ?? 0;
-      its |= kind;
-      count += Number(kind === 0);
+      count += Number(its === 0 || kinds[word] !== its);
       hasSoftware |= software[word] ?? 0;
       hasSkill |= isSkill[word] ?? 0;
     }
-    let most = from === to ? NaN : 0;
-    for (const one of isAlike === 1 ? compared : []) {
+    /** The kind of work that isn't what it's in: none where it says no more than that. */
+    const besides = count > 0 ? its : 0;
+    let most = 0;
+    for (const one of compared) {
       if (one.sentence !== undefined) {
         // One word of it, such as "product", could be anything there.
         if (to - from > 1 && count > 0 && isIn(one.sentence, places, from, to)) most = 1;
@@ -113,24 +125,22 @@ export function likenessOfEach(
       }
       // One that says no kind of work, such as "Backend", is of the kinds that they do.
       const isSameKind =
-        (its & (one.kinds === 0 ? every : one.kinds)) > 0 || (its === 0 && one.kinds === 0);
-      let field = 0;
-      if (count > 0) {
-        let sum = 0;
-        let shared = 0;
-        for (let at = from; at < to; at += 1) {
-          const word = places[at] ?? 0;
-          sum += one.like[word] ?? 0;
-          const place = one.at[word] ?? 0;
-          if (place > 0) shared |= 1 << (place - 1);
-        }
-        for (let at = 0; at < one.count; at += 1) {
-          if ((shared & (1 << at)) > 0) sum += 1;
-          else if (hasSoftware === 1 && (one.software & (1 << at)) > 0) sum += BOTH_SOFTWARE;
-          else if (hasSkill === 1) sum += A_SKILL;
-        }
-        field = sum / (count + one.count);
+        (its & (one.kind === 0 ? every : one.kind)) > 0 || (its === 0 && one.kind === 0);
+      let sum = 0;
+      let shared = 0;
+      for (let at = from; at < to; at += 1) {
+        const word = places[at] ?? 0;
+        if (besides > 0 && kinds[word] === besides) continue;
+        sum += one.like[word] ?? 0;
+        const place = one.at[word] ?? 0;
+        if (place > 0) shared |= 1 << (place - 1);
       }
+      for (let at = 0; at < one.count; at += 1) {
+        if ((shared & (1 << at)) > 0) sum += 1;
+        else if (hasSoftware === 1 && (one.software & (1 << at)) > 0) sum += BOTH_SOFTWARE;
+        else if (hasSkill === 1) sum += A_SKILL;
+      }
+      const field = sum / ((count > 0 ? count : to - from) + one.count);
       const like = isSameKind ? Math.max(field, its > 0 ? KIND_ALONE : 0) : field * OTHER_KIND;
       if (like > most) most = like;
     }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { titleParts, titleWords } from './asks';
-import { kindsIn, likenessOfEach, manyTitles } from './titles';
+import { titlesIn, titleWords } from './asks';
+import { kindsOf, likenessOfEach, manyTitles } from './titles';
 
 const TITLES = [
   'Harbour Pilot',
@@ -26,9 +26,22 @@ describe('the main words of a title', () => {
     expect(words('Deputy Harbour Pilot, Full Time')).toBe('harbour pilot');
     expect(words('Registered Ferry Nurse')).toBe('ferry nurse');
     expect(words('Chef de Partie')).toBe('chef partie');
-    // One in charge of something is a kind of work where the title says no other.
-    expect(words('VP of Ropes')).toBe('vp rope');
     expect(words('Vice President, Ropes')).toBe('president rope');
+    // What it's in, where it says nothing else of that.
+    expect(words('IT Manager')).toBe('it manager');
+    expect(words('Student Advisor')).toBe('student advisor');
+    expect(words('Contracts Manager')).toBe('contract manager');
+    expect(words('Contract Rope Engineer')).toBe('rope engineer');
+  });
+
+  it('say a head of something or a lead does the work, where they name no one else', () => {
+    expect(words('Team Lead')).toBe('team lead');
+    expect(words('Ferry Associate, Part-time')).toBe('ferry associate');
+    expect(words('Sail Lead Intern')).toBe('sail lead');
+    // Said first, it's how senior a cook they are.
+    expect(words('Head Cook')).toBe('cook');
+    expect(words('Lead Diver')).toBe('diver');
+    expect(words('Rope Engineer Lead')).toBe('rope engineer');
     // Those for how senior it is alone say nothing of it.
     expect(words('Senior Staff')).toBe('');
     expect(words('Sales Associate')).toBe('sale associate');
@@ -41,6 +54,7 @@ describe('the main words of a title', () => {
     expect(words('Developer, Route Maps')).toBe('developer route map');
     expect(words('Developer | Remote | Route Maps – Ystad')).toBe('developer route map');
     expect(words('Engineer (m/w/d) - Ropes')).toBe('engineer rope');
+    expect(words('A/V Technician (f/m/x)')).toBe('v technician');
     expect(words('Developer, Engineer, Route Maps')).toBe('developer route map');
     // With no more to say it by, the kind of work alone.
     expect(words('Junior Developer (Remote)')).toBe('developer');
@@ -63,15 +77,27 @@ describe('the main words of a title', () => {
     expect(words('Engineering Manager')).toBe('engineering manager');
     // The last it names is the work, as in what comes before says of what.
     expect(words('Design Engineering')).toBe('design engineer');
+    expect(words('Manager, Rope Engineering')).toBe('manager rope engineering');
+    expect(words('Engineering, Route Maps')).toBe('engineer route map');
   });
 
-  it('come in each part of what someone says of themselves', () => {
-    expect(titleParts('Senior Tide Analyst | Sonar, Charts')).toEqual([
+  it('come in all that someone says of themselves, and in each part', () => {
+    expect(titlesIn('Senior Tide Analyst | Sonar, Rope Design')).toEqual([
+      ['tide', 'analyst'],
       ['tide', 'analyst'],
       ['sonar'],
-      ['chart'],
+      ['rope', 'designer'],
     ]);
-    expect(titleParts('Senior, 2027')).toEqual([]);
+    expect(titlesIn('Crew and Safety Manager')).toEqual([
+      ['crew', 'safety', 'manager'],
+      ['crew'],
+      ['safety', 'manager'],
+    ]);
+    for (const said of ['Pilot and cook', 'Pilot OR cook', 'Pilot & cook']) {
+      expect(titlesIn(said)).toEqual([['pilot', 'cook'], ['pilot'], ['cook']]);
+    }
+    expect(titlesIn('Harbour Pilot')).toEqual([['harbour', 'pilot']]);
+    expect(titlesIn('Senior, 2027')).toEqual([]);
   });
 });
 
@@ -95,7 +121,7 @@ describe('how alike titles are', () => {
     [
       ...likenessOfEach(manyTitles(titles), {
         titles: theirs.map(titleWords),
-        kinds: kindsIn(theirs.flatMap(titleWords)),
+        kinds: kindsOf(theirs.map(titleWords)),
         skills: new Set(skills),
       }),
     ].map((one) => Math.round(one * 100) / 100);
@@ -126,11 +152,32 @@ describe('how alike titles are', () => {
     ]);
   });
 
+  it('is by the last kind of work a title says, the ones before it being what in', () => {
+    const titles = ['Executive Assistant', 'Assistant Manager', 'Rope Engineering Manager'];
+    expect(alike(titles, titles)).toEqual([1, 1, 1]);
+    expect(alike(['Executive Assistant'], ['Rope Assistant', 'Account Executive'])).toEqual([
+      0.2, 0,
+    ]);
+    // Written the other way round it's the same, and an engineer's job is another.
+    const manager = ['Manager, Rope Engineering'];
+    expect(alike(['Rope Engineering Manager'], manager)).toEqual([1]);
+    expect(alike(['Rope Engineer'], manager)).toEqual([0.27]);
+    // Two words for one kind of work say nothing more.
+    expect(alike(['Rope Engineer'], ['Rope Engineer / Developer'])).toEqual([1]);
+  });
+
+  it('is of the kind of work where that’s all either says', () => {
+    const titles = ['Developer', 'Engineer', 'Rope Developer', 'Manager'];
+    expect(alike(['Senior Developer'], titles)).toEqual([1, 0.2, 0.2, 0]);
+  });
+
   it('is less where what it’s in is the same, and the kind of work another', () => {
     const titles = ['Tide Analyst', 'Tide Scientist', 'Tide Consultant', 'Tide Tables'];
     expect(alike(['Tide Analyst'], titles)).toEqual([1, 1, 0.4, 0.27]);
     // A title that says no kind is of any they do, as "Backend" beside "Software Engineer".
     expect(alike(['Tides', 'Rope Analyst'], titles)).toEqual([1, 1, 0.4, 0.67]);
+    const both = ['Tides', 'Rope Analyst', 'Sail Designer'];
+    expect(alike(both, ['Tide Analyst', 'Tide Designer'])).toEqual([1, 1]);
     // Two that say none are no more alike for that.
     expect(alike(['Night Crew Manager', 'Harbour Pilot'], ['Night Boat Cook'])).toEqual([0.16]);
   });
@@ -153,7 +200,7 @@ describe('how alike titles are', () => {
     expect(alike(['Tide Developer'], titles)).toEqual([0.2, 0.2, 0, 0.2]);
     // Where theirs says only the kind of work, their skills say what in.
     const plain = ['Sonar Developer', 'Rope Developer', 'Developer'];
-    expect(alike(['Developer'], plain, ['sonar'])).toEqual([0.6, 0.2, 0.2]);
+    expect(alike(['Developer'], plain, ['sonar'])).toEqual([0.6, 0.2, 1]);
     // A skill named as a kind of work is no more than that.
     expect(alike(['Tide Developer'], ['Rope Analyst'], ['analyst'])).toEqual([0]);
   });
