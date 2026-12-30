@@ -158,6 +158,18 @@ export type Listing = Omit<JobInput, 'application' | 'alsoOn'>;
 /** A listing, with the others of the same job where its source knows of them. */
 export type WithOthers<T> = T & { alsoOn?: readonly Listed[] };
 
+/** Whether a kept job has a listing on a source. */
+const isOn = (job: Job, source: string): boolean =>
+  [job, ...job.alsoOn].some((each) => each.source === source);
+
+/**
+ * Whether a kept job is a listing's: it's kept as that, or as one of the others of the same job and
+ * as no other on the listing's own source, as one source's two listings are two jobs.
+ */
+export const isKeptAs = (job: Job, { alsoOn = [], ...listing }: WithOthers<Listed>): boolean =>
+  job.listed.includes(listedKey(listing)) ||
+  (!isOn(job, listing.source) && alsoOn.some((one) => job.listed.includes(listedKey(one))));
+
 /**
  * Whether a kept job and a listing with its company and title (`match`) can be one job: from
  * other sources, as one source's two listings are two jobs, and in a place that can be the same.
@@ -169,14 +181,15 @@ export function canBeOne(
   const theirs = [source, ...alsoOn.map((each) => each.source)];
   return (
     job.alsoOn.length + theirs.length <= MOST_LISTINGS &&
-    ![job, ...job.alsoOn].some((each) => theirs.includes(each.source)) &&
+    !theirs.some((each) => isOn(job, each)) &&
     placesFit(job.place, place ?? '')
   );
 }
 
-/** A kept job with more listings of it, as far as there's room for them. */
+/** A kept job with more listings of it, on sources it has none on, as far as there's room. */
 export function withListings<T extends Job>(job: T, more: readonly Listed[]): T {
-  const added = more.slice(0, MOST_LISTINGS - job.alsoOn.length);
+  const others = more.filter(({ source }) => !isOn(job, source));
+  const added = others.slice(0, MOST_LISTINGS - job.alsoOn.length);
   return {
     ...job,
     alsoOn: [...job.alsoOn, ...added],

@@ -4,6 +4,7 @@ import { EntityRepository, type RepositoryOptions } from '../storage/entity-repo
 import {
   canBeOne,
   foundOnBoard,
+  isKeptAs,
   Job,
   listedKey,
   withListings,
@@ -62,7 +63,7 @@ export class JobsRepository extends EntityRepository<Job, JobInput> {
    */
   keepFromBoard(job: Job): Promise<Job> {
     const said = saidOf(job);
-    return this.keepOr(said, () => this.createAt(said, job.createdAt, job.id));
+    return this.keepOr(said, (alsoOn) => this.createAt({ ...said, alsoOn }, job.createdAt, job.id));
   }
 
   /**
@@ -73,18 +74,23 @@ export class JobsRepository extends EntityRepository<Job, JobInput> {
     return this.keepOr(saidOf(job), () => Promise.resolve(undefined));
   }
 
-  private keepOr<T>(found: WithOthers<Listing>, create: () => Promise<T>): Promise<Job | T> {
+  /** `create` is given the others of the listing's that none is kept as. */
+  private keepOr<T>(
+    found: WithOthers<Listing>,
+    create: (alsoOn: Listed[]) => Promise<T>,
+  ): Promise<Job | T> {
     const { alsoOn = [], ...listing } = found;
     return this.table.db.transaction('rw', this.table, async () => {
       const names = [listing, ...alsoOn].map(listedKey);
       const those = await this.table.where('listed').anyOf(names).toArray();
       const keptAs = (name: string) => those.find(({ listed }) => listed.includes(name));
       // The one of this listing, before any of another's: two can be kept that a board has as one.
-      const kept = names.flatMap((name) => keptAs(name) ?? [])[0];
+      const own = keptAs(listedKey(listing));
+      const kept = own ?? those.find((job) => isKeptAs(job, found));
+      // Each listing is one job's, so none is given to another as well.
+      const more = alsoOn.filter((one) => keptAs(listedKey(one)) === undefined);
       if (kept !== undefined) {
-        const its = keptAs(listedKey(listing)) === undefined ? joined : seenAgain;
-        // Each listing is one job's, so none is given to another as well.
-        const more = alsoOn.filter((one) => keptAs(listedKey(one)) === undefined);
+        const its = own === undefined ? joined : seenAgain;
         return this.update(kept.id, (job) => withListings(its(job, listing), more));
       }
       const match = matchOf(listing);
@@ -98,8 +104,8 @@ export class JobsRepository extends EntityRepository<Job, JobInput> {
       // than the wrong one.
       const [same] = fits;
       return same === undefined || fits.length > 1
-        ? create()
-        : this.update(same.id, (job) => withListings(joined(job, listing), alsoOn));
+        ? create(more)
+        : this.update(same.id, (job) => withListings(joined(job, listing), more));
     });
   }
 

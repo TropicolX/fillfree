@@ -131,6 +131,22 @@ describe('a job that’s on another board too', () => {
     ]);
   });
 
+  it('isn’t one they keep that’s another job on the same board, whichever has the other listing', () => {
+    const [their, there] = [{ source: 'ashby' }, { source: 'work-at-a-startup' }];
+    const { listing } = kept();
+    const at = (one: { source: string }, sourceId: string) => ({ ...one, sourceId, listing });
+    // Joined by its title and place to the first, before the board said it's the second.
+    const first = kept({ ...at(their, 'northwind/1'), alsoOn: [at(there, 'freight/4021')] });
+    const beside = keptBeside(ON_BOTH, [first], { isWhole: true });
+    expect([[...beside.same], beside.places.get(first.id)]).toEqual([[0], 0]);
+    expect(beside.kept.map(({ listed }) => listed)).toEqual([first.listed]);
+    expect(beside.toJoin()).toEqual([]);
+    // Nor is it given a second listing on a board it's on already, each time it's read.
+    const second = kept({ ...at(their, 'northwind/2'), alsoOn: [at(there, 'freight/4099')] });
+    const its = keptBeside(ON_BOTH, [second], { isWhole: true });
+    expect([[...its.same], its.kept[0]?.listed, its.toJoin()]).toEqual([[1], second.listed, []]);
+  });
+
   it('is one with no other job on that board, whose title and place are the same', () => {
     const freight = {
       board: 'work-at-a-startup' as const,
@@ -204,7 +220,7 @@ describe('the kept jobs beside a table', () => {
     expect(listed[0]?.said?.countries).toEqual(['SE']);
     expect([...same]).toEqual([4]);
     expect(toJoin()).toEqual([]);
-    expect(jobAt.mock.calls).toEqual([[4]]);
+    expect(new Set(jobAt.mock.calls.flat())).toEqual(new Set([4]));
   });
 
   it('say what the board does of the one where they look, of two that are there', () => {

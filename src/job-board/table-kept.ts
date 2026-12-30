@@ -1,4 +1,4 @@
-import { foundOnBoard, type Job, listedKey, withListings } from '../jobs/job';
+import { foundOnBoard, isKeptAs, type Job, listedKey, withListings } from '../jobs/job';
 import { companyKey } from '../jobs/match';
 import {
   factsOf,
@@ -88,7 +88,15 @@ export function keptBeside(
 ): KeptBeside {
   const names = new Set(kept.flatMap(({ listed }) => listed));
   const byName = placesOf(table, names);
-  const placesIn = ({ listed }: Job) => listed.flatMap((name) => byName.get(name) ?? []);
+  /** Where in the table a kept job is, by every listing it's kept as. */
+  const placesIn = (job: Job): number[] => {
+    const its = new Set(job.listed.flatMap((name) => byName.get(name) ?? []));
+    return [...its].filter((at) => {
+      const filed = table.jobAt(at);
+      return filed !== undefined && isKeptAs(job, listedFrom(filed));
+    });
+  };
+  const same = new Set<number>();
   const places = new Map<string, number>();
   const unlisted = new Set<Job>();
   const away: ListedJob[] = [];
@@ -102,8 +110,8 @@ export function keptBeside(
     const more = [{ source, sourceId, listing }, ...alsoOn].filter(
       (one) => !names.has(listedKey(one)),
     );
-    for (const one of more) names.add(listedKey(one));
     const listed = withListings(job, more);
+    for (const name of listed.listed) names.add(name);
     if (listed.alsoOn.length > job.alsoOn.length) onMore.push(its);
     return { ...listed, said: factsOf(filed) };
   };
@@ -117,6 +125,7 @@ export function keptBeside(
       its.find((one) => whereIs(one) === THERE) ??
       its.find((one) => whereIs(one) === AWAY) ??
       its[0];
+    for (const one of its) same.add(one);
     if (at !== undefined) places.set(job.id, at);
     const filed = at === undefined ? undefined : table.jobAt(at);
     const listed = filed === undefined ? job : besideBoard(job, filed);
@@ -128,7 +137,6 @@ export function keptBeside(
     else unlisted.add(job);
     return [];
   });
-  const same = new Set(byName.values());
   return {
     ...{ kept: listed, away, places, same, unlisted },
     // With every board the table has them on, as no job is one with another of the same board's.

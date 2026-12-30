@@ -333,6 +333,27 @@ describe('the jobs fillfree keeps', () => {
       expect(await jobs.get(other.id)).toMatchObject({ title: 'Planner', alsoOn: [] });
     });
 
+    it('is another job than one of its own board’s that’s kept as its listing on another', async () => {
+      const { source, sourceId, listing } = LISTING;
+      const alsoOn = [{ source, sourceId, listing }];
+      const jobs = new JobsRepository(freshDb());
+      // Two there of one title in one place: the listing was joined to the first, and is the second's.
+      const [first, second] = ['a1', 'b2'].map((name) => ({
+        ...ON_BOARD,
+        ...{
+          id: boardId(`lever|northwind-freight/${name}`),
+          sourceId: `northwind-freight/${name}`,
+        },
+      }));
+      if (first === undefined || second === undefined) throw new Error('There are two');
+      const kept = await jobs.keepFromBoard({ ...first, alsoOn });
+      expect(await jobs.join({ ...second, alsoOn })).toBeUndefined();
+      const other = await jobs.keepFromBoard({ ...second, alsoOn });
+      // That stays with the one that has it.
+      expect(other).toMatchObject({ id: second.id, alsoOn: [] });
+      expect(await jobs.get(kept.id)).toEqual(kept);
+    });
+
     it('is another job than one kept from a board that has it by another name', async () => {
       const { source, listing } = LISTING;
       const alsoOn = [{ source, sourceId: 'rh-90413', listing: `${listing}3` }];
