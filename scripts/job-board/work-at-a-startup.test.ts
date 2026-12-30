@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { drawnFrom } from '../../src/boards/work-at-a-startup.fixture';
+import { workedOut } from './collect';
 import { siteOf, systemOf } from './systems';
 import { workAtAStartup } from './work-at-a-startup';
 
@@ -82,6 +83,21 @@ describe('a job on Work at a Startup, as it’s collected', () => {
         ]) as unknown,
       },
     });
+  });
+
+  it('asks for what its words do too, where they have no heading for that', () => {
+    const words = '<p>You have 5 years at sea.</p><p>Fluent German is required.</p>';
+    const asks = (job: object) => {
+      const { listed, company = '' } = posted(job) ?? {};
+      return listed && workedOut({ ...listed, job: '4021' }, company).asks;
+    };
+    for (const skills of [[], ['Sonar']]) {
+      const any = { skills, minExperience: 'Any (new grads ok)' };
+      expect(asks({ ...any, descriptionHtml: words })).toMatchObject({
+        ...{ years: 5, languages: ['German'] },
+      });
+      expect(asks(any)).toMatchObject({ years: 0 });
+    }
   });
 
   it('is none where its page has moved, or has no words of it', () => {

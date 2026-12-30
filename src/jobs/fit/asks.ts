@@ -180,11 +180,13 @@ export interface PostingLine {
   /** Its part's place in the posting, and its own in the part. */
   part: number;
   at: number;
+  /** Whether its part's heading isn't the posting's own (`PostingPart`). */
+  flat?: true;
 }
 
 /** A posting's lines that say what the job is, in its order. */
 export function linesOf(parts: readonly PostingPart[]): PostingLine[] {
-  return parts.flatMap(({ headings, lines }, part) => {
+  return parts.flatMap(({ headings, lines, flat }, part) => {
     const kind = kindOf(headings, parts.length === 1);
     if (kind === 'other') return [];
     const ends = lines.findIndex((line) => NOTICE.test(line));
@@ -194,15 +196,20 @@ export function linesOf(parts: readonly PostingPart[]): PostingLine[] {
         kind: BONUS_LINE.test(line) ? ('bonus' as const) : kind,
         part,
         at,
+        ...(flat && { flat }),
       }))
       .filter(({ line }) => line.split(/\s+/).length <= LONGEST_LINE && !GIVES.test(line));
   });
 }
 
-/** The lines that say what it asks: those under what it asks, else all that aren't a bonus. */
+/**
+ * The lines that say what it asks: those under what it asks, else all that aren't a bonus. What a
+ * board lists beside a posting doesn't say where the posting's own words ask.
+ */
 export function askingLines(lines: readonly PostingLine[]): PostingLine[] {
   const asking = lines.filter(({ kind }) => kind === 'asks');
-  return asking.length > 0 ? asking : lines.filter(({ kind }) => kind !== 'bonus');
+  const isSaid = asking.some(({ flat }) => flat !== true);
+  return isSaid ? asking : lines.filter(({ kind }) => kind !== 'bonus');
 }
 
 /** Those that say what it asks in years and a degree: less any that would only like it. */
