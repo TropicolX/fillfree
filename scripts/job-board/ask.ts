@@ -71,6 +71,16 @@ export const CAREERPLUGS = [
   'sfagentjobs.com',
   'vzwirelessjobs.com',
 ];
+/** Zoho Recruit's domains (`zohorecruit.ts`), each of its own servers in another part of the world. */
+export const ZOHO_RECRUITS = [
+  'zohorecruit.ca',
+  'zohorecruit.com',
+  'zohorecruit.com.au',
+  'zohorecruit.eu',
+  'zohorecruit.in',
+  'zohorecruit.jp',
+  'zohorecruit.sa',
+];
 /** The domains on which each employer has a host of its own: their hosts are paced as one. */
 const EACH_ON_ITS_OWN = [
   ...CAREERPLUGS,
@@ -84,6 +94,7 @@ const EACH_ON_ITS_OWN = [
   'recruitee.com',
   'softgarden.io',
   'teamtailor.com',
+  ...ZOHO_RECRUITS,
 ];
 /** What a host is paced by: its own name, or the domain all its board's employers are on. */
 const pacedBy = (address: string): string => {
@@ -127,6 +138,7 @@ const PACES: Readonly<Record<string, Pace>> = {
   'recruitee.com': { gap: 400, atOnce: 3 },
   'softgarden.io': { gap: 400, atOnce: 3 },
   'teamtailor.com': { gap: 400, atOnce: 3 },
+  ...Object.fromEntries(ZOHO_RECRUITS.map((domain) => [domain, { gap: 400, atOnce: 3 }])),
 };
 /** Any other host's, until its own is known. */
 const CAREFUL: Pace = { gap: 2000, atOnce: 1 };

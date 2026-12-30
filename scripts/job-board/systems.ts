@@ -6,6 +6,7 @@ import { careerplug } from './careerplug';
 import { gem } from './gem';
 import { jazzhr } from './jazzhr';
 import { pinpoint } from './pinpoint';
+import { zohorecruit } from './zohorecruit';
 
 /*
  * The systems employers keep their jobs on that aren't boards the extension reads for itself
@@ -24,6 +25,8 @@ export interface InList {
   said: string;
   /** Its posting, where the list has it. */
   posting?: unknown;
+  /** What its employer is called there, where the list says and its posting may not. */
+  company?: string | undefined;
 }
 
 /** A job as its posting has it, and what its employer is called there, where it says. */
@@ -68,6 +71,8 @@ export interface ListingEach extends Any, Partial<Postings>, Partial<Naming> {
   aPage?: number;
   /** The jobs in an employer's list: nothing where it's in a shape that isn't known. */
   readList: (data: unknown) => InList[] | undefined;
+  /** What it says where it's no employer's: that the site is gone, or is a recruitment agency's. */
+  whoseElse?: (data: unknown) => 'gone' | 'agency' | undefined;
 }
 
 /** One that lists every employer's jobs together, in a few files. */
@@ -87,6 +92,7 @@ export const SYSTEMS: readonly System[] = [
   gem,
   jazzhr,
   pinpoint,
+  ...zohorecruit,
 ];
 
 /** The site a job is on, by its host and its page there: an employer's own on a host of many. */

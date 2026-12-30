@@ -58,6 +58,8 @@ interface Site {
   triedAt: number;
   /** Whether it was gone when it was last asked for. */
   gone?: true;
+  /** Whether it said then that it's a recruitment agency's. */
+  agency?: true;
   /** What its employer is called, once it's been asked. */
   company?: string;
   /** Its jobs, by where each is on the site (`InList`). */
@@ -77,10 +79,11 @@ const jobsOf = ({ jobs }: Site): BoardJob[] => Object.values(jobs).flatMap(({ jo
 const calledBy = (site: string): string => shownName(nameOn(site));
 
 /**
- * Whether a site is a recruitment agency's: at least half of its jobs are for a client, or under a
- * name that says so. Those are others' jobs, as on a careers site of its own (`careers.ts`).
+ * Whether a site is a recruitment agency's: it says so, or at least half of its jobs are for a client
+ * or under an agency's name. Those are others' jobs, as on a careers site of its own (`careers.ts`).
  */
-function isAgencys(site: string, { company: its = calledBy(site), jobs }: Site): boolean {
+function isAgencys(site: string, { company: its = calledBy(site), jobs, agency }: Site): boolean {
+  if (agency === true) return true;
   const all = Object.values(jobs).filter(({ job }) => job !== undefined);
   const others = all.filter(
     ({ company = its, forClient }) => forClient === true || isAgencyName(company),
@@ -130,8 +133,8 @@ function dueNow(
   const leftFor = (site: string) => {
     // What it has now is here already, so there's only what's new to ask for.
     if (lists.has(site)) return 0;
-    const { gone, more } = lastOf(site);
-    if (gone === true) return GONE_FOR;
+    const { gone, agency, more } = lastOf(site);
+    if (gone === true || agency === true) return GONE_FOR;
     if (more === true) return 0;
     return hasJobs(site) ? LEFT_FOR : QUIET_FOR;
   };
@@ -173,7 +176,7 @@ async function listOf(
   system: System,
   { lists }: Together,
   ask: Ask,
-): Promise<readonly InList[] | 'gone' | Unread> {
+): Promise<readonly InList[] | 'gone' | 'agency' | Unread> {
   if (listsAll(system)) return lists.get(site) ?? 'gone';
   const { aPage = Infinity } = system;
   const listed = new Map<string, InList>();
@@ -184,6 +187,8 @@ async function listOf(
       return page === 1 ? 'gone' : { why: 'a page of its list is gone', wasTried: true };
     }
     if (answer.kind === 'failed') return { why: answer.why, wasTried: wasAsked(answer) };
+    const whose = system.whoseElse?.(answer.data);
+    if (whose !== undefined) return whose;
     const some = system.readList(answer.data);
     // Without one of its pages, every job on that would look closed.
     if (some === undefined) return { why: 'a list in another shape', wasTried: true };
@@ -219,7 +224,7 @@ async function readSite(
   { together, postings, ask, now }: Reading,
 ): Promise<Site | Unread> {
   const listed = await listOf(site, system, together, ask);
-  if (listed === 'gone') return { ...NEW, triedAt: now, gone: true };
+  if (listed === 'gone' || listed === 'agency') return { ...NEW, triedAt: now, [listed]: true };
   if ('why' in listed) return listed;
 
   let { company } = last;
@@ -250,7 +255,8 @@ async function readSite(
     }
     const posted = answer.kind === 'answered' ? system.readPosting(answer.data) : undefined;
     if (posted === undefined) return { said, readAt: now };
-    company = posted.company ?? company;
+    const theirs = posted.company ?? one.company;
+    company = theirs ?? company;
     // A page can stop saying when its job was posted.
     const postedAt = posted.listed.postedAt ?? before?.job?.postedAt;
     const listed = { ...posted.listed, job: page, ...(postedAt !== undefined && { postedAt }) };
@@ -260,7 +266,7 @@ async function readSite(
       said,
       readAt: now,
       job: { ...job, foundAt: before?.job?.foundAt ?? now },
-      ...(posted.company !== undefined && { company: posted.company }),
+      ...(theirs !== undefined && { company: theirs }),
       ...(isForClient(listed.posting ?? []) && { forClient: true }),
     };
   };

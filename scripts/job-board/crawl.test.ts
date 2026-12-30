@@ -231,8 +231,8 @@ describe('employersIn', () => {
       [row('https://jobs.asda.com/a'), row('https://jobs.ashbyhq.com/kelpline')],
       // Workable's and Greenhouse's would come after this one's first.
       [row('https://news.example.com/a')],
-      [row('https://zebra.example.org/z')],
-      [row('https://zoo.example.org/z')],
+      [row('https://zebra.example.xyz/z')],
+      [row('https://zoo.example.xyz/z')],
     );
     expect((await employersIn(CRAWL, send)).employers.map(({ name }) => name)).toEqual([
       'northwind',
