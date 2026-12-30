@@ -11,9 +11,9 @@ name: Crawled
 
 on:
   schedule:
-    # Not on the hour, when GitHub has the most to start. A run opens pages for five hours, and one
-    # that comes meanwhile waits for its end, so there's always one while a crawl has some left.
-    - cron: '53 */3 * * *'
+    # Not on the hour, when GitHub has the most to start. A run opens pages for five hours, so there's
+    # nearly always one while a crawl has some left.
+    - cron: '53 */5 * * *'
   workflow_dispatch:
     inputs:
       crawl:
@@ -29,8 +29,11 @@ permissions:
   actions: read
   contents: read
 
+# One that comes while another is going waits its turn. By itself a group lets only the newest wait,
+# and one started by hand, with a crawl of its own, would be dropped for the next by the clock.
 concurrency:
   group: crawled
+  queue: max
 
 env:
   # What the last run on main found, by its artifact, for `jq` to find in the list of them. Never one
