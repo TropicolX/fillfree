@@ -70,13 +70,16 @@ async function readBefore(web = WEB, now = NOW): Promise<Linked> {
   return came;
 }
 
+/** The lists it's read by the next time. */
+const listsOf = (one: Linked | undefined) => Object.keys(one?.on ?? {});
+
 describe('a site read by its own links', () => {
   it('has the jobs its lists link to, found from its front page on', async () => {
     const { came, asked } = await read(WEB);
     expect(asked).toEqual(['', 'careers', 'careers/night-pilot', 'careers/fleet-planner']);
     expect(came).toMatchObject({
       company: 'Kelpline Ports',
-      on: ['careers'],
+      on: { careers: ['careers/night-pilot', 'careers/fleet-planner'] },
       jobs: {
         'careers/night-pilot': {
           company: 'Kelpline Ports',
@@ -242,11 +245,16 @@ describe('a site read by its own links again', () => {
     };
     const soon = await read(web, { last, now: NOW + 13 * DAY });
     expect(soon.asked).toEqual(['careers']);
-    expect(soon.came).toMatchObject({ on: ['careers'], foundAt: NOW });
+    expect(listsOf(soon.came)).toEqual(['careers']);
+    expect(soon.came?.foundAt).toBe(NOW);
     const now = NOW + 14 * DAY;
     const { came, titles } = await read(web, { last: soon.came, now });
     expect(titles?.toSorted()).toEqual(['Cook', 'Fleet Planner', 'Night Pilot']);
-    expect(came).toMatchObject({ on: ['careers', 'jobs'], foundAt: now });
+    expect(listsOf(came)).toEqual(['careers', 'jobs']);
+    expect(came?.foundAt).toBe(now);
+    // So may one that still has pages to read.
+    const unfinished = await read(web, { last: { ...last, more: true }, now });
+    expect(unfinished.titles).toContain('Cook');
   });
 
   it('keeps a job in the language it was read in', async () => {
@@ -287,7 +295,7 @@ describe('a site read by its own links again', () => {
       'careers/fleet-planner': job('Fleet Planner'),
       'careers/cook': job('Cook'),
     };
-    expect((await readBefore(web)).on).toEqual(['jobs', 'jobs/crew']);
+    expect(listsOf(await readBefore(web))).toEqual(['jobs', 'jobs/crew']);
   });
 
   it('has its pages opened again after two weeks, with a job and with none', async () => {
@@ -297,7 +305,7 @@ describe('a site read by its own links again', () => {
     expect(soon.asked).toEqual(['careers']);
     const now = NOW + 14 * DAY;
     const { asked, came } = await read(WEB, { last, now });
-    expect(asked).toEqual(['', 'careers', 'careers/night-pilot', 'careers/fleet-planner']);
+    expect(asked).toEqual(['careers', '', 'careers/night-pilot', 'careers/fleet-planner']);
     expect(came?.jobs).toMatchObject({
       'careers/night-pilot': { readAt: now, job: { foundAt: NOW } },
       'careers/fleet-planner': { readAt: now, job: { foundAt: now } },
@@ -320,12 +328,15 @@ describe('a site read by its own links again', () => {
     const then = { last: refused.came, now: NOW + 30 * DAY };
     expect((await read(web, then)).titles).toEqual(['Fleet Planner']);
 
-    const two = { ...last, on: ['careers', 'jobs'] };
+    const on = { careers: ['careers/night-pilot'], jobs: ['careers/fleet-planner'] };
     const some = { careers: page(link('/careers/night-pilot')), jobs: REFUSED };
-    expect((await read(some, { last: two, now: later })).titles).toHaveLength(2);
-    expect((await read({ ...some, jobs: page('') }, { last: two, now: later })).titles).toEqual([
-      'Night Pilot',
-    ]);
+    const left = async (more: object, now = later) =>
+      (await read({ ...some, ...more }, { last: { ...last, on }, now })).titles;
+    expect(await left({})).toEqual(['Night Pilot', 'Fleet Planner']);
+    expect(await left({ jobs: page('') })).toEqual(['Night Pilot']);
+    expect(await left({ jobs: { kind: 'gone' } })).toEqual(['Night Pilot']);
+    // One that wasn't on the list that can't be read isn't open for that.
+    expect(await left({ careers: page(link('/careers/cook')) })).toEqual(['Fleet Planner']);
   });
 
   it('keeps a list that can’t be read among those it goes by', async () => {
@@ -338,7 +349,8 @@ describe('a site read by its own links again', () => {
     };
     for (const last of [await readBefore(web), undefined]) {
       const some = await read({ ...web, jobs: REFUSED }, { last, now: later });
-      expect(some.came?.on).toEqual(['careers', 'jobs']);
+      // Where it's not known for one yet, they're all looked for the next time.
+      expect(listsOf(some.came)).toEqual(last === undefined ? ['careers'] : ['jobs', 'careers']);
       expect(some.came).not.toHaveProperty('more');
       const { titles } = await read(web, { last: some.came, now: later + DAY });
       expect(titles?.toSorted()).toEqual(['Cook', 'Night Pilot']);
@@ -353,10 +365,10 @@ describe('a site read by its own links again', () => {
       'careers/cook': job('Cook'),
     };
     const last = await readBefore(web);
-    expect(last.on).toEqual(['careers', 'careers/at-sea']);
+    expect(listsOf(last)).toEqual(['careers', 'careers/at-sea']);
     const some = await read({ ...web, 'careers/at-sea': REFUSED }, { last, now: later });
     expect(some.titles?.toSorted()).toEqual(['Cook', 'Night Pilot']);
-    expect(some.came?.on).toEqual(['careers', 'careers/at-sea']);
+    expect(listsOf(some.came).toSorted()).toEqual(['careers', 'careers/at-sea']);
   });
 
   it('has no job that no list links to, though another’s page always refuses', async () => {
@@ -371,6 +383,63 @@ describe('a site read by its own links again', () => {
     expect(then.titles).toEqual(['Fleet Planner']);
   });
 
+  it('has its lists asked for themselves, whatever the way to them does', async () => {
+    const [students, graduates] = ['careers/students', 'jobs/graduates'];
+    const web = {
+      ...WEB,
+      '': page(link('/careers') + link(`/${students}`)),
+      [students]: page(link(`/${graduates}`)),
+      [graduates]: page(link('/jobs/cook')),
+      'jobs/cook': job('Cook'),
+    };
+    const last = await readBefore(web);
+    expect(listsOf(last)).toEqual(['careers', graduates]);
+    const now = NOW + 14 * DAY;
+    for (const way of [
+      { [students]: REFUSED },
+      { '': REFUSED },
+      { '': { kind: 'gone' } } as const,
+    ]) {
+      const { came } = await read({ ...web, ...way }, { last, now });
+      expect(came?.jobs).toHaveProperty(['jobs/cook', 'job', 'foundAt'], NOW);
+      expect(listsOf(came)).toEqual(expect.arrayContaining(['careers', graduates]));
+      // They're looked for from its front page on again as soon as it's read.
+      const then = await read(web, { last: came, now: now + DAY });
+      expect(then.came?.foundAt).toBe(now + DAY);
+    }
+    // Once nothing leads to a list, it isn't one of what's open.
+    const without = { ...web, [students]: page('') };
+    const { titles, came } = await read(without, { last, now });
+    expect(titles?.toSorted()).toEqual(['Fleet Planner', 'Night Pilot']);
+    expect(listsOf(came)).toEqual(['careers']);
+  });
+
+  it('goes by a list that can’t be read for as long as it may have a job', async () => {
+    const names = ['careers/night-pilot', 'careers/fleet-planner'];
+    const links = [...names, 'careers/our/boats'].map((name) => link(`/${name}`)).join('');
+    const last = await readBefore({ ...WEB, careers: page(links) });
+    expect(last.on).toEqual({ careers: names });
+    const onBoth = { ...last, on: { ...last.on, jobs: ['jobs/cook'] } };
+    const web = { ...WEB, jobs: REFUSED };
+    const { came } = await read(web, { last: onBoth, now: later });
+    expect(listsOf(came)).toEqual(['careers', 'jobs']);
+    const hadNone = { ...onBoth, others: { 'jobs/cook': NOW } };
+    const without = await read(web, { last: hadNone, now: later });
+    expect(listsOf(without.came)).toEqual(['careers']);
+    // Nor for one whose job has been kept for as long as one is.
+    const [cook] = Object.values(
+      (await readBefore({ ...WEB, careers: page(link('/jobs/cook')), 'jobs/cook': job('Cook') }))
+        .jobs,
+    );
+    if (cook === undefined) throw new Error('It has none');
+    const hadOne = { ...onBoth, jobs: { ...last.jobs, 'jobs/cook': cook } };
+    const [inTime, late] = await Promise.all(
+      [29, 30].map((days) => read(web, { last: hadOne, now: NOW + days * DAY })),
+    );
+    expect(listsOf(inTime?.came)).toEqual(['careers', 'jobs']);
+    expect(listsOf(late?.came)).toEqual(['careers']);
+  });
+
   it('is looked for from its front page on again where a page on the way refused', async () => {
     const web = {
       ...WEB,
@@ -381,10 +450,11 @@ describe('a site read by its own links again', () => {
     const now = NOW + 14 * DAY;
     for (const last of [await readBefore(web), undefined]) {
       const some = await read({ ...web, careers: REFUSED }, { last, now });
-      expect(some.came).toMatchObject({ on: ['careers'], foundAt: 0 });
+      expect(some.came?.foundAt).toBe(0);
       const { titles, came } = await read(web, { last: some.came, now: now + DAY });
       expect(titles?.toSorted()).toEqual(['Cook', 'Night Pilot']);
-      expect(came).toMatchObject({ on: ['jobs/all'], foundAt: now + DAY });
+      expect(listsOf(came)).toEqual(['jobs/all']);
+      expect(came?.foundAt).toBe(now + DAY);
     }
     // One that's gone leads nowhere.
     expect((await read({ '': page(link('/careers') + link('/jobs')) })).came?.foundAt).toBe(NOW);
@@ -443,12 +513,13 @@ describe('a site with more to read than there’s time for', () => {
     const careers = page(link('/careers/night-pilot') + link('/careers/cook'));
     const last = await readBefore();
     const { came } = await read({ ...WEB, careers, 'careers/cook': LATE }, { last });
-    expect(came).toMatchObject({ more: true, on: ['careers'] });
+    expect(came?.more).toBe(true);
+    expect(listsOf(came)).toEqual(['careers']);
   });
 
   it('is gone on with where there was no time for its lists', async () => {
     const { came } = await read({ ...WEB, careers: LATE });
-    expect(came).toMatchObject({ more: true, on: ['careers'], jobs: {} });
+    expect(came).toMatchObject({ more: true, foundAt: 0, jobs: {} });
     expect((await read(WEB, { last: came })).titles).toEqual(['Night Pilot', 'Fleet Planner']);
     // One that refuses was asked for.
     expect((await read({ ...WEB, careers: REFUSED })).came).not.toHaveProperty('more');
@@ -495,15 +566,15 @@ describe('a site with more to read than there’s time for', () => {
       'jobs/cook': job('Cook'),
     });
     const first = await readBefore(web(1));
-    expect(first.on).toEqual(['careers', deep]);
+    expect(listsOf(first)).toEqual(['careers', deep]);
     // A page on the way refuses, and there are more jobs than one run has time for.
-    const on15 = await read({ ...web(120), [sea]: REFUSED }, { last: first, now: NOW + 15 * DAY });
-    expect(on15.came).toMatchObject({ more: true, on: ['careers', sea], foundAt: 0 });
-    const on16 = await read(web(120), { last: on15.came, now: NOW + 16 * DAY });
-    expect(on16.asked).not.toContain(deep);
-    expect(on16.came?.jobs).toHaveProperty(['jobs/cook']);
-    const on17 = await read(web(120), { last: on16.came, now: NOW + 17 * DAY });
-    expect(on17.came).toMatchObject({ on: ['careers', deep], foundAt: NOW + 17 * DAY });
+    const refusing = { ...web(120), [sea]: REFUSED };
+    const some = await read(refusing, { last: first, now: NOW + 15 * DAY });
+    expect(some.came).toMatchObject({ more: true, foundAt: 0 });
+    expect(some.came?.jobs).toHaveProperty(['jobs/cook', 'job', 'foundAt'], NOW);
+    expect(listsOf(some.came)).toEqual(['careers', deep]);
+    const { came } = await read(web(120), { last: some.came, now: NOW + 16 * DAY });
+    expect(came?.jobs).toHaveProperty(['jobs/cook', 'job', 'foundAt'], NOW);
   });
 
   it('goes by a list whose jobs it hasn’t come to, or that couldn’t be read', async () => {
@@ -511,19 +582,19 @@ describe('a site with more to read than there’s time for', () => {
     const jobs = { 'jobs-at-sea': page(link('/jobs/cook')), 'jobs/cook': job('Cook') };
     const web = { '': both, ...jobs };
     const { came } = await read({ ...withJobs(100), ...web });
-    expect(came).toMatchObject({ more: true, on: ['careers', 'jobs-at-sea'] });
+    expect(came?.more).toBe(true);
+    expect(listsOf(came)).toEqual(['careers', 'jobs-at-sea']);
     expect(came?.jobs).not.toHaveProperty(['jobs/cook']);
     const then = await read({ ...withJobs(100), ...web }, { last: came });
     expect(then.asked).toEqual(['careers', 'jobs-at-sea', 'jobs/cook']);
     expect(then.came?.jobs).toHaveProperty(['jobs/cook']);
 
-    expect((await read({ ...WEB, ...web, 'jobs/cook': REFUSED })).came?.on).toEqual([
-      'careers',
-      'jobs-at-sea',
-    ]);
+    const refusing = await read({ ...WEB, ...web, 'jobs/cook': REFUSED });
+    expect(listsOf(refusing.came)).toEqual(['careers', 'jobs-at-sea']);
     // One that has no job, or is gone, isn't one to go by.
     for (const none of [page('<h1>Our crew</h1>'), { kind: 'gone' } as const]) {
-      expect((await read({ ...WEB, ...web, 'jobs/cook': none })).came?.on).toEqual(['careers']);
+      const { came: some } = await read({ ...WEB, ...web, 'jobs/cook': none });
+      expect(listsOf(some)).toEqual(['careers']);
     }
   });
 

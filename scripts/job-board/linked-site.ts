@@ -35,15 +35,15 @@ const ENOUGH_REFUSED = 3;
 
 /** How long before a page is read again, whether it had a job or not, and its lists looked for. */
 const LASTS = 14 * DAY;
-/** How long a job is kept where neither its page can be read, nor all the lists. */
+/** How long a job is kept where neither its page can be read, nor the list it was on. */
 const GIVEN_UP_AFTER = 30 * DAY;
 
 /** What's kept of such a site. */
 export interface Linked {
   /** Whose it is. */
   company: string;
-  /** Its pages that list its jobs, by where each is on the site: "about/careers". */
-  on: string[];
+  /** Its pages that list its jobs, by where each is on the site, and the pages each links to. */
+  on: Record<string, string[]>;
   /** When those were last looked for, from its front page on: 0 where not all of the way was read. */
   foundAt: number;
   /** Its jobs, by the same. */
@@ -68,21 +68,21 @@ function pageOf(site: string, address: string, answer: Answer): PageOf | undefin
 }
 
 /** The fewest of some lists, or nearly, that have a link to each of the jobs that any of them has. */
-function fewestOf(lists: readonly PageOf[], isJob: (name: string) => boolean): string[] {
-  const each = lists.map((list) => ({
-    on: nameIn(list.at),
-    jobs: new Set([...pagesLinkedOn(list)].map(([page]) => nameIn(page)).filter(isJob)),
+function fewestOf(lists: Linked['on'], isJob: (name: string) => boolean): Linked['on'] {
+  const each = Object.entries(lists).map(([list, pages]) => ({
+    ...{ list, pages },
+    jobs: new Set(pages.filter(isJob)),
   }));
   const mostOf = (left: ReadonlySet<string>) =>
     each.reduce((best, one) =>
       one.jobs.intersection(left).size > best.jobs.intersection(left).size ? one : best,
     );
-  const fewest: string[] = [];
+  const fewest: Linked['on'] = {};
   let left = new Set(each.flatMap(({ jobs }) => [...jobs]));
   while (left.size > 0) {
-    const best = mostOf(left);
-    fewest.push(best.on);
-    left = left.difference(best.jobs);
+    const { list, pages, jobs } = mostOf(left);
+    fewest[list] = pages;
+    left = left.difference(jobs);
   }
   return fewest;
 }
@@ -119,36 +119,39 @@ async function listsOf(
     }
     return lists;
   };
+  const { company: its = '', foundAt = 0, more, on = {} } = last ?? {};
+  const before = await read(Object.keys(on).map(at));
+  const theirs = jobLinksOn(before, titles);
+  const asBefore = { company: its, foundAt, lists: before, links: theirs, asked };
   // One with more to read is gone on with first: the way there can be all there's time for.
-  if (last !== undefined && (last.more === true || now - last.foundAt < LASTS)) {
-    const { company, foundAt, on } = last;
-    const lists = await read(on.map(at));
-    const links = jobLinksOn(lists, titles);
-    if (links.size > 0) return { company, foundAt, lists, links, asked };
-  }
+  const isFresh = now - foundAt < LASTS || (foundAt === 0 && more === true);
+  if (isFresh && theirs.size > 0) return asBefore;
 
   const front = at('');
-  const lists = await read([front]);
-  const [first] = lists;
+  const [first] = await read([front]);
   if (first === undefined) {
+    if (theirs.size > 0) return asBefore;
     const answer = asked.get(front);
     return { why: answer?.kind === 'failed' ? answer.why : 'its front page isn’t there' };
   }
   const { host, hostname } = new URL(site);
   const isOnSite = (other: string) => bare(other) === bare(hostname);
   const had = new Set([front]);
-  let from = lists;
+  const found = [first];
+  let from = found;
   for (let depth = 1; depth <= DEEPEST; depth += 1) {
     const linked = from.flatMap((page) => jobsPagesOn(page.markup, page.at, isOnSite));
     const pages = new Set(linked.length === 0 && depth === 1 ? USUAL.map(at) : linked);
     const next = [...pages.difference(had)].slice(0, MOST_LISTS);
     for (const address of next) had.add(address);
     from = await read(next);
-    lists.push(...from);
+    found.push(...from);
   }
   // Copied out: words cut from a page keep all of it.
   const company = structuredClone(ownerOf(host, first.markup));
   const isWhole = [...asked.values()].every(({ kind }) => kind !== 'failed');
+  // One that nothing leads to any more isn't a list of what's open, where all of the way was read.
+  const lists = isWhole ? found : [...before, ...found];
   const links = jobLinksOn(lists, titles);
   return { company, foundAt: isWhole ? now : 0, lists, links, asked };
 }
@@ -183,15 +186,12 @@ export async function readLinked(
   const isKnown = (name: string) => before.has(name);
   const pages = jobsAmong([...links.keys()].filter(mayAsk), { isKnown });
   const listed = new Set(pages.map(nameIn));
-  /** The lists that couldn't be read: a job that nothing links to may be on one. */
-  const isJobs = (address: string) =>
-    links.has(address) && last?.on.includes(nameIn(address)) !== true;
-  const unread = [...asked]
-    .filter(([address, { kind }]) => kind === 'failed' && !isJobs(address))
-    .map(([address]) => nameIn(address));
-  // Or on one that hasn't been come to, where this goes on from before all of the way was read.
-  const isOnTheWay = last?.more === true && foundAt === 0;
-  const mayStay = (name: string) => listed.has(name) || unread.length > 0 || isOnTheWay;
+  /** The lists that couldn't be read, as they were: what they had may be there still. */
+  const unread = Object.entries(last?.on ?? {}).filter(
+    ([name]) => asked.get(`${site}/${name}`)?.kind === 'failed',
+  );
+  const held = new Set(unread.flatMap(([, on]) => on));
+  const mayStay = (name: string) => listed.has(name) || held.has(name);
   const jobs = new Map(
     [...before].filter(
       ([name, { readAt, until = Infinity }]) =>
@@ -211,7 +211,8 @@ export async function readLinked(
   let refused = 0;
   let more = due.length > MOST_PAGES || [...asked.values()].some((answer) => !wasAsked(answer));
   /** Those that may still have a job, so the lists with them are kept too. */
-  const untold = new Set(due.map(nameIn));
+  const isNew = (name: string) => !before.has(name) && !others.has(name);
+  const untold = new Set([...due.map(nameIn), ...[...held].filter(isNew)]);
   for (const address of due.slice(0, MOST_PAGES)) {
     if (refused >= ENOUGH_REFUSED) break;
     const answer = asked.get(address) ?? (await ask(address, 'page', within));
@@ -242,9 +243,16 @@ export async function readLinked(
     const inWords = inData === undefined && { inWords: true as const };
     jobs.set(name, { ...kept, ...inWords, job: { ...kept.job, foundAt }, readAt: now });
   }
+  const each = lists.map((list) => {
+    const on = new Set([...pagesLinkedOn(list)].flatMap(([page]) => (links.has(page) ? page : [])));
+    return [nameIn(list.at), [...on].map(nameIn)] as const;
+  });
   return {
     ...underOneName(jobs, company),
-    on: [...new Set([...fewestOf(lists, (name) => jobs.has(name) || untold.has(name)), ...unread])],
+    on: fewestOf(
+      { ...Object.fromEntries(unread), ...Object.fromEntries(each) },
+      (name) => jobs.has(name) || untold.has(name),
+    ),
     foundAt,
     others: Object.fromEntries(others),
     ...(more && { more }),
