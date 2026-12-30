@@ -313,10 +313,16 @@ class Search {
   }
 
   /** Looks at an employer's page on its board, at its website by that, and at the logo it has there. */
-  async board(): Promise<void> {
-    const page = pageOf(this.#employer);
+  async board(job?: string): Promise<void> {
+    const page = pageOf(this.#employer, job);
     if (page === undefined || this.isDone) return;
-    const answer = await this.#ask(page.address, page.what, ONCE);
+    const { address, what } = page;
+    let answer = await this.#ask(address, what, ONCE);
+    const led = answer.kind === 'answered' ? answer.from : undefined;
+    // One that leads elsewhere on its own host, such as to the same page in a language, is read there.
+    if (led !== undefined && new URL(led).host === new URL(address).host) {
+      answer = await this.#ask(led, what, ONCE);
+    }
     const came = this.#answered(answer);
     // A board shows anyone its employers' pages, so a refusal is of being asked too often.
     if (answer.kind === 'failed' && !this.isCutShort) this.unanswered = true;
@@ -353,7 +359,7 @@ export async function look(
   await search.images([lead?.logo]);
   await search.site(lead?.site);
   // Workable answers for a few hundred accounts a run, so it's asked where there's nothing else.
-  if (search.isPoor) await search.board();
+  if (search.isPoor) await search.board(job);
   // A careers site on a host of its own often has the icon of whoever made it, and its company's
   // website never does.
   if (!search.isGood) await search.site(parentOf(employer));

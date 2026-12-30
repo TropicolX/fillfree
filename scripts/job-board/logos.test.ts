@@ -470,6 +470,23 @@ describe('looking for an employer’s logo', () => {
       });
     });
 
+    it('finds it by a job’s page on a system where that has it', async () => {
+      const its = northwind({ board: 'careers', name: 'northwind.softgarden.io' });
+      const at = 'https://northwind.softgarden.io/job/7';
+      const web = {
+        [at]: answered(
+          '<script type="application/ld+json">{"@type":"JobPosting","title":"Diver",' +
+            '"hiringOrganization":{"logo":"https://files.example/logo.png"}}</script>',
+        ),
+        'https://files.example/logo.png': RED,
+      };
+      expect((await looked(web, its, undefined, 'job/7')).colour).toBe('red');
+      // It can be in a language the page is led to.
+      const led = { ...web, [at]: answered('', `${at}?l=en`), [`${at}?l=en`]: web[at] };
+      const { colour, addresses } = await looked(led, its, undefined, 'job/7');
+      expect([colour, addresses.slice(0, 2)]).toEqual(['red', [at, `${at}?l=en`]]);
+    });
+
     it('never takes a job system’s icon for its own', async () => {
       const hosts = ['northwind.bamboohr.com', 'jobs.gem.com'];
       const web = Object.fromEntries(
