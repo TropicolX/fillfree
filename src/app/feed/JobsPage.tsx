@@ -632,7 +632,8 @@ export function JobsPage({
     // A job that's open closes with it, and the list isn't put back where it was.
     before.current = undefined;
     scrollTo(0, 0);
-    void showNew();
+    // Beside the list as it was left, the latest is on its way already, with this visit's own look.
+    if (asksNow.current?.read.isAsLeft !== true) void showNew();
   }, [showNew]);
   usePressed('jobs', showLatest);
   const choice = useBoardChoice(jobBoard, asks?.read, search, all.everywhere);

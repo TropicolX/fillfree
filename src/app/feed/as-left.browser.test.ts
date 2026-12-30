@@ -156,6 +156,23 @@ describe('the list as it was left', () => {
     await expect.element(page.getByText('New', { exact: true })).toBeVisible();
   });
 
+  it('is read once where “Jobs” is pressed before what there is now has come', async () => {
+    await openAndLeave({ seenAt: () => Promise.resolve(50) });
+    const reading = Promise.withResolvers<undefined>();
+    const { seen } = open({
+      ...{ jobs: [PILOT, DIVER, COOK], until: reading.promise, kept: 1 },
+      seenAt: () => Promise.resolve(350),
+    });
+    await expect.poll(titles).toEqual(['Pilot', 'Diver']);
+    sayPressed('jobs');
+    reading.resolve(undefined);
+    await expect.poll(titles).toEqual(['Cook', 'Pilot', 'Diver']);
+    await new Promise((done) => setTimeout(done, 200));
+    expect(seen).toHaveBeenCalledOnce();
+    // New since the last visit, not the one before.
+    await expect.element(page.getByText('New', { exact: true })).toHaveLength(1);
+  });
+
   it('is in the order it was in, with why the best of it fits, and stays so', async () => {
     const scored = fitBy({ pilot: 82, diver: 91, cook: 95 });
     await openAndLeave(scored);
