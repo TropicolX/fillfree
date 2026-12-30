@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { writeEntries } from './kept-files';
-import { careersAmong, findSites, readSites } from './sites';
+import { careersAmong, findLinked, findSites, readSites } from './sites';
+import { webGraph } from './web-graph.fixture';
 import { PARTS, type Seen } from './web-data';
 import { jobsPage, webOf } from './web-data.fixture';
 
@@ -230,6 +231,37 @@ describe('finding them', () => {
     expect(readSites(folder).sites).toEqual({
       'kelpline.example': ['jobs/*'],
       'www.northwind.example': [],
+    });
+  });
+
+  it('adds the sites a web graph has on some job systems, reading it once for each', async () => {
+    const graph = 'cc-main-2027-jan-feb-mar';
+    const sites = { 'kelpline.varbi.com': ['what:job/*'] };
+    writeFileSync(join(folder, 'sites.json'), JSON.stringify({ read: PARTS, sites }));
+    const { send, asked } = webGraph(graph, [
+      'www.tidewater.catsone.com',
+      'tidewater.catsone.com',
+      'varbi.com',
+      'kelpline.varbi.com',
+      'northwind.varbi.com',
+      'notvarbi.com',
+    ]);
+    const said: string[] = [];
+    const add = (...systems: string[]) =>
+      findLinked(folder, (line) => said.push(line), send, systems);
+    await add('varbi.com');
+    await add('varbi.com');
+    expect(asked).toEqual(['the start of 0', 'all of 0']);
+    expect(readSites(folder).sites).toEqual({ ...sites, 'northwind.varbi.com': [] });
+    // Only for one that's new, and what's known stays.
+    await add('catsone.com', 'varbi.com');
+    expect(said).toEqual([
+      `${graph}: 2 careers sites, 2 in all`,
+      `${graph}: 1 careers sites, 3 in all`,
+    ]);
+    expect(readSites(folder)).toEqual({
+      read: [...PARTS, `${graph}, varbi.com`, `${graph}, catsone.com`],
+      sites: { ...sites, 'northwind.varbi.com': [], 'tidewater.catsone.com': [] },
     });
   });
 

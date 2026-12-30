@@ -229,6 +229,17 @@ describe('the careers sites of a folder', () => {
     expect(new URL(apart.asked[1]?.address ?? '').host).toBe('jobs.pike.co.uk');
   });
 
+  it('are read a few at a time on a job system with hundreds of them', async () => {
+    const hosts = Array.from({ length: 12 }, (_, i) => `kelp-${String(i)}.varbi.com`);
+    const web = Object.assign({}, ...hosts.map((host) => hiring(host))) as typeof WEB;
+    const { asked } = await read(web, hosts);
+    const order = asked.map(({ address }) => new URL(address).host);
+    // Each turn's first is begun on before any site is done with.
+    expect(new Set(order.slice(0, 3)).size).toBe(3);
+    expect(order[3]).toBe(order[0]);
+    expect(new Set(order).size).toBe(12);
+  });
+
   it('are read one at a time, slowly, where they share a guard', async () => {
     const hosts = ['a', 'b', 'c'].map((one) => `${one}.example`);
     const web = Object.fromEntries(

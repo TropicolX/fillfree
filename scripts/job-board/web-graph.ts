@@ -60,6 +60,27 @@ async function filesOf(
     .map(({ address }) => address);
 }
 
+/** The hosts that a graph has whose names from the end start in one of some ways ("com.varbi."). */
+export async function hostsIn(
+  graph: string,
+  send: typeof fetch,
+  starts: readonly string[],
+): Promise<string[]> {
+  const found: string[] = [];
+  for (const address of await filesOf(graph, starts, send)) {
+    const { body } = await got(address, send);
+    if (body === null) throw new Error(`Nothing at ${address}`);
+    await pipeline(body, createGunzip(), async (chunks: AsyncIterable<Uint8Array>) => {
+      for await (const line of linesOf(chunks)) {
+        const host = hostOf(line);
+        if (!starts.some((start) => host.startsWith(start))) continue;
+        found.push(host.split('.').reverse().join('.'));
+      }
+    });
+  }
+  return found;
+}
+
 /**
  * The employers a graph has hosts of on some of the boards and the systems, each once. The hosts are
  * as `crawl.ts` has them, and only one that each employer's own are under says who they are.
@@ -69,18 +90,8 @@ export async function employersLinked(
   send: typeof fetch,
   hosts: readonly string[],
 ): Promise<Seen> {
-  const starts = hosts.map((host) => host.replaceAll(',', '.'));
   const { add, seen } = whoseAre();
-  for (const address of await filesOf(graph, starts, send)) {
-    const { body } = await got(address, send);
-    if (body === null) throw new Error(`Nothing at ${address}`);
-    await pipeline(body, createGunzip(), async (chunks: AsyncIterable<Uint8Array>) => {
-      for await (const line of linesOf(chunks)) {
-        const host = hostOf(line);
-        if (!starts.some((start) => host.startsWith(start))) continue;
-        add(`https://${host.split('.').reverse().join('.')}/`);
-      }
-    });
-  }
+  const starts = hosts.map((host) => host.replaceAll(',', '.'));
+  for (const host of await hostsIn(graph, send, starts)) add(`https://${host}/`);
   return seen();
 }
