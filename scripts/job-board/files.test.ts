@@ -304,6 +304,41 @@ describe('the board’s files', () => {
     expect(alsoOf('SE')).toMatchObject({ 1: both.slice(0, 1) });
   });
 
+  it('say of a job what only a list does, its pay and the visa, where it’s the one the list has', () => {
+    const company = 'Northwind Freight';
+    const pay = (min: number) => ({ currency: 'SEK', min, per: 'year' as const });
+    const [on, his] = ['www.workatastartup.com/northwind', { readAt: NOW, triedAt: NOW, company }];
+    const listed = (over: Partial<BoardJob>) => {
+      const its = { ...inSweden('7', 'Diver'), places: ['Ystad'], ...over };
+      const jobs = { 7: { said: '', readAt: NOW, job: its } };
+      writeEntries(join(folder, 'systems'), [[on, { ...his, jobs }]]);
+    };
+    const said = (over: Partial<BoardJob> = {}) => {
+      filesOf([{ ...inSweden('1', 'Diver'), places: ['Ystad'], ...over }]);
+      return inPlace('SE').map((one) => [one.pay, one.visa, one.relocation]);
+    };
+    listed({ pay: pay(50_000), visa: 'yes', relocation: true });
+    expect(said()).toEqual([[pay(50_000), 'yes', true]]);
+    // What its employer's own board says stands.
+    expect(said({ pay: pay(60_000), visa: 'no' })).toEqual([[pay(60_000), 'no', true]]);
+    // One with no place of its own can be the list's, and one in another town can't, as its pay can be
+    // another.
+    expect(said({ places: [] })).toEqual([[pay(50_000), 'yes', true]]);
+    expect(said({ places: ['Kelpwick'] })).toEqual([[undefined, undefined, undefined]]);
+
+    // The nearer list's before the other's, which says the rest.
+    const list = (over: Partial<BoardJob>) => {
+      const second = { ...inSweden('8', 'Diver'), ...over };
+      const jobs = [{ company, job: second }];
+      writeFileSync(join(folder, 'new-grad.json'), JSON.stringify({ readAt: NOW, jobs }));
+    };
+    listed({ pay: pay(50_000), visa: 'no', places: [] });
+    list({ pay: pay(40_000), relocation: true, places: ['Ystad'] });
+    expect(said()).toEqual([[pay(40_000), 'no', true]]);
+    list({ pay: pay(40_000), relocation: true, places: ['Kelpwick'] });
+    expect(said()).toEqual([[pay(50_000), 'no', undefined]]);
+  });
+
   describe('have a list’s job, and its employer’s site’s of the same title,', () => {
     const company = 'Northwind Freight';
     /** Which are there: '7' is the site's and '8' the list's, both in Fjordvik unless it's said. */

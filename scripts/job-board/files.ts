@@ -96,6 +96,9 @@ const isTown = (name: string) =>
 /** What a town that two jobs share says beside a country they do: more than all of those there are. */
 const A_TOWN = 1000;
 
+/** How near a list's job is, at the least, to one of its employer's own that can be the same one. */
+const CAN_BE_ONE = 2;
+
 /**
  * How near a list's job is to one of its employer's own: by how many of its towns are there, by name
  * before any that's written another way, then of its countries and parts of the world. Then by whether
@@ -114,7 +117,7 @@ function nearness(listed: BoardJob, own: BoardJob): number {
   });
   if (shared.some((one) => one > 0)) return shared.reduce((all, one) => all + one, 3);
   if (inOnePlace(listed, own)) return 3;
-  return canBeOne(listed, own) ? 2 : 1;
+  return canBeOne(listed, own) ? CAN_BE_ONE : 1;
 }
 
 /** Two of one title at one company. */
@@ -154,27 +157,44 @@ function without(
   }));
 }
 
+/** What a list can say of a job where its employer's own board or site doesn't. */
+const besides = ({ pay, visa, relocation }: BoardJob): Partial<BoardJob> => ({
+  ...(pay !== undefined && { pay }),
+  ...(visa !== undefined && { visa }),
+  ...(relocation !== undefined && { relocation }),
+});
+
+/** The lists that have a job too, and what they say of it. */
+interface OnLists {
+  also: AlsoThere[];
+  said: Partial<BoardJob>;
+}
+
 /**
  * The lists that have each job too, from their copies of it. A copy goes with one of the jobs it's the
  * same as that has none of its list's yet, the nearest there is, as an employer can have a title open
  * in many towns: the nearest pairs of them all first. The least near is only in the same country, as
  * each writes a town its own way ("New York, NY" and "NYC Office"). Where the jobs are all in other
  * countries it goes with none, as its link there would be to another job.
+ *
+ * What a copy says is only taken where it can be the same job, as pay can differ by town, and of two
+ * lists' the nearer's is.
  */
-function onListsToo(copies: readonly Copy[]): ReadonlyMap<BoardJob, readonly AlsoThere[]> {
+function onListsToo(copies: readonly Copy[]): ReadonlyMap<BoardJob, OnLists> {
   const pairs = copies
     .flatMap(({ there, listed, same }) =>
-      same.map((job) => ({ there, job, near: nearness(listed, job) })),
+      same.map((job) => ({ there, listed, job, near: nearness(listed, job) })),
     )
     .filter(({ near }) => near > 0)
     .sort((one, other) => other.near - one.near);
-  const onEach = new Map<BoardJob, AlsoThere[]>();
+  const onEach = new Map<BoardJob, OnLists>();
   const placed = new Set<AlsoThere>();
-  for (const { there, job } of pairs) {
-    const its = onEach.get(job) ?? [];
-    if (placed.has(there) || its.some(({ board }) => board === there.board)) continue;
+  for (const { there, listed, job, near } of pairs) {
+    const { also, said } = onEach.get(job) ?? { also: [], said: {} };
+    if (placed.has(there) || also.some(({ board }) => board === there.board)) continue;
     placed.add(there);
-    onEach.set(job, [...its, there]);
+    const more = near >= CAN_BE_ONE && besides(listed);
+    onEach.set(job, { also: [...also, there], said: { ...more, ...said } });
   }
   return onEach;
 }
@@ -294,8 +314,8 @@ function heldIn(folder: string, now: number): HeldIn {
   const others = without(shared, [...careers, ...onStartups], canBeOne, copies);
   const alsoOn = onListsToo(copies);
   const withLists = (job: BoardJob): BoardJob => {
-    const also = alsoOn.get(job);
-    return also === undefined ? job : { ...job, also: [...also] };
+    const { also, said } = alsoOn.get(job) ?? {};
+    return also === undefined ? job : { ...said, ...job, also };
   };
   const all = [...own, ...careers, ...onStartups, ...others];
   const employers = all.map(({ employer, jobs: listed }) => {
