@@ -180,6 +180,8 @@ describe('employersIn', () => {
       row('https://jobs.gem.com/kelpline/am9i-4'),
       row('https://jobs.gem.com/northwind-com'),
       row('https://jobs.gem.com/robots.txt'),
+      // Those there are found on its own pages.
+      row('https://www.workatastartup.com/companies/tidewater'),
     ]);
     expect((await employersIn(CRAWL, send)).sites).toEqual([
       'jobs.gem.com/kelpline',

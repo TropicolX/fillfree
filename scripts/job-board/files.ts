@@ -186,7 +186,10 @@ function heldIn(folder: string, now: number): HeldIn {
       const titled = jobs.map(placed).filter(({ title }) => title !== '');
       return [{ employer: { ...employer, company }, jobs: titled }];
     });
-  const systems = onSystems(folder, now);
+  const read = onSystems(folder, now);
+  const systems = read.filter(({ employer: { board } }) => board === 'careers');
+  // A board of many employers' jobs may not have all of anyone's.
+  const startups = read.filter(({ employer: { board } }) => board !== 'careers');
   const sites = onCareers(folder, now);
   const own = allPlaced([
     ...known.flatMap((employer) => {
@@ -198,9 +201,12 @@ function heldIn(folder: string, now: number): HeldIn {
   ]);
   // A job in two of these is the first's. An employer's own board is asked for all of its jobs each
   // time. Its careers site is read a page at a time, so one of a title there may not be all of them.
-  const careers = without(allPlaced(sites.employers), own);
-  const shared = without(allPlaced([...onHimalayas(folder, now), ...onNewGrad(folder, now)]), own);
-  const all = [...own, ...careers, ...without(shared, careers, canBeOne)];
+  const lessOwn = (employers: readonly EmployerJobs[]) => without(allPlaced(employers), own);
+  const careers = lessOwn(sites.employers);
+  const onStartups = without(lessOwn(startups), careers, canBeOne);
+  const shared = lessOwn([...onHimalayas(folder, now), ...onNewGrad(folder, now)]);
+  const onLists = [...onStartups, ...without(shared, [...careers, ...onStartups], canBeOne)];
+  const all = [...own, ...careers, ...onLists];
   const employers = all.map(({ employer, jobs: listed }) => {
     const jobs = listed.filter(({ title }) => isOpening(title));
     // Only where it has jobs, as most have none in either country.

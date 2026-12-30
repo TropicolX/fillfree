@@ -2,7 +2,8 @@
 //
 // Run: pnpm jobs:systems <folder>
 // The folder holds `on-systems.json`, the sites, which `pnpm jobs:find` makes; those on a
-// system that lists everyone's jobs together are in its lists. What they have is written to
+// system that lists everyone's jobs together are in its lists, and those on one whose pages name each
+// other (`names`) are found as they're read. What they have is written to
 // `systems/` beside it, by site, and read back the next time: a list says what's open and not what it
 // asks, so each posting is a request of its own, made once. It asks for two hours at most, those
 // with jobs first: the sites it doesn't come to wait for the next run.
@@ -73,6 +74,12 @@ const at = (folder: string) => join(folder, 'systems');
 /** What a folder has of its sites, by what each goes by. Written by this alone. */
 const readSites = (folder: string): Map<string, Site> => readEntries(at(folder));
 
+/** The system a site is on, where each there has a list of its own. */
+function ownSystemOf(site: string) {
+  const system = systemOf(site);
+  return system === undefined || listsAll(system) ? undefined : system;
+}
+
 const jobsOf = ({ jobs }: Site): BoardJob[] => Object.values(jobs).flatMap(({ job }) => job ?? []);
 
 /** What an employer is called until it's known: "Northwind Freight" for "northwind-freight". */
@@ -121,6 +128,18 @@ async function listedTogether(ask: Ask): Promise<Together> {
   return { lists, unread };
 }
 
+/** The sites on the page that a system has to begin from, where its own pages name them. */
+async function sitesNamed(ask: Ask): Promise<string[]> {
+  const systems = SYSTEMS.flatMap((system) => (listsAll(system) ? [] : (system.names ?? [])));
+  const named = await Promise.all(
+    systems.map(async ({ from, sitesIn }) => {
+      const answer = await ask(from, 'page');
+      return answer.kind === 'answered' ? sitesIn(answer.data) : [];
+    }),
+  );
+  return named.flat();
+}
+
 /** The sites to read now: those with jobs, then the rest, each from the longest untried. */
 function dueNow(
   sites: readonly string[],
@@ -136,7 +155,7 @@ function dueNow(
     const { gone, agency, more } = lastOf(site);
     if (gone === true || agency === true) return GONE_FOR;
     if (more === true) return 0;
-    return hasJobs(site) ? LEFT_FOR : QUIET_FOR;
+    return hasJobs(site) ? (ownSystemOf(site)?.leftFor ?? LEFT_FOR) : QUIET_FOR;
   };
   return sites
     .filter((site) => now - lastOf(site).triedAt >= leftFor(site))
@@ -174,8 +193,7 @@ const toldBy = (reasons: Reasons): string[] =>
 async function listOf(
   site: string,
   system: System,
-  { lists }: Together,
-  ask: Ask,
+  { together: { lists }, found, ask }: Reading,
 ): Promise<readonly InList[] | 'gone' | 'agency' | Unread> {
   if (listsAll(system)) return lists.get(site) ?? 'gone';
   const { aPage = Infinity } = system;
@@ -187,6 +205,7 @@ async function listOf(
       return page === 1 ? 'gone' : { why: 'a page of its list is gone', wasTried: true };
     }
     if (answer.kind === 'failed') return { why: answer.why, wasTried: wasAsked(answer) };
+    found(system.names?.sitesIn(answer.data) ?? []);
     const whose = system.whoseElse?.(answer.data);
     if (whose !== undefined) return whose;
     const some = system.readList(answer.data);
@@ -212,6 +231,8 @@ interface Reading {
   together: Together;
   /** The postings that couldn't be read. */
   postings: Reasons;
+  /** Takes up the sites that a page names. */
+  found: (sites: readonly string[]) => void;
   ask: Ask;
   now: number;
 }
@@ -221,9 +242,10 @@ async function readSite(
   site: string,
   system: System,
   last: Site,
-  { together, postings, ask, now }: Reading,
+  reading: Reading,
 ): Promise<Site | Unread> {
-  const listed = await listOf(site, system, together, ask);
+  const { postings, ask, now } = reading;
+  const listed = await listOf(site, system, reading);
   if (listed === 'gone' || listed === 'agency') return { ...NEW, triedAt: now, [listed]: true };
   if ('why' in listed) return listed;
 
@@ -291,13 +313,27 @@ export async function readSystems(folder: string, asker: Ask, now = Date.now()):
   const { lists, unread } = together;
   /** Those that stay as they are, as their system's lists can't be read now. */
   const put = [...kept.keys()].filter((site) => unread.has(systemOf(site)?.domain ?? ''));
-  const sites = [...readOnSystems(folder), ...lists.keys()];
-  const listed = new Set([...sites, ...put]);
+  const sites = new Set([
+    ...readOnSystems(folder),
+    ...lists.keys(),
+    ...[...kept.keys()].filter((site) => ownSystemOf(site)?.names !== undefined),
+    ...(await sitesNamed(ask)),
+  ]);
+  const listed = sites.union(new Set(put));
   const known = new Map([...kept].filter(([site]) => listed.has(site)));
-  const due = dueNow(sites, known, together, now);
+  const due = dueNow([...sites], known, together, now);
+  const waiting = Map.groupBy(due, systemOf);
   const reasons: Reasons = new Map();
   const unreadPostings: Reasons = new Map();
-  const reading = { together, postings: unreadPostings, ask, now };
+  /** Has those a page names that aren't known yet wait for their turn with the others. */
+  const found = (named: readonly string[]) => {
+    for (const site of new Set(named).difference(sites)) {
+      sites.add(site);
+      due.push(site);
+      waiting.get(systemOf(site))?.push(site);
+    }
+  };
+  const reading = { together, postings: unreadPostings, found, ask, now };
   let written = Date.now();
 
   const look = async (site: string, system: System) => {
@@ -318,14 +354,14 @@ export async function readSystems(folder: string, asker: Ask, now = Date.now()):
     writeEntries(at(folder), known);
     written = Date.now();
   };
-  const work = async (system: System, waiting: string[]) => {
-    for (let site = waiting.shift(); site !== undefined; site = waiting.shift()) {
+  const work = async (system: System, theirs: string[]) => {
+    for (let site = theirs.shift(); site !== undefined; site = theirs.shift()) {
       await look(site, system);
     }
   };
   // Each system's take their own turns, so that none waits for one that's slower.
   await Promise.all(
-    [...Map.groupBy(due, systemOf)].flatMap(([system, theirs]) =>
+    [...waiting].flatMap(([system, theirs]) =>
       system === undefined ? [] : Array.from({ length: AT_ONCE }, () => work(system, theirs)),
     ),
   );
@@ -342,7 +378,7 @@ export async function readSystems(folder: string, asker: Ask, now = Date.now()):
   const postings = all.flatMap(({ jobs }) => Object.values(jobs));
   return [
     `${String(withJobs.flat().length)} jobs on ${String(withJobs.length)} sites on job systems, of ` +
-      `${String(sites.length)}: ${String(read)} of the ${String(due.length)} due read`,
+      `${String(sites.size)}: ${String(read)} of the ${String(due.length)} due read`,
     `  ${String(all.filter(({ gone }) => gone === true).length)} are gone, and ` +
       `${String(all.filter(({ more }) => more === true).length)} have postings still to be read; ` +
       `${String(postings.filter(({ job }) => job === undefined).length)} ` +
@@ -368,7 +404,8 @@ export interface OnSystem extends EmployerJobs {
 
 /**
  * What a folder's sites on job systems have at a time, each as an employer's own careers site, or as
- * that of each company whose jobs it has. Those that are gone aren't among them, nor agencies'.
+ * that of each company whose jobs it has, or as an employer's on the board that its system is. Those
+ * that are gone aren't among them, nor agencies'.
  */
 export function onSystems(folder: string, now: number): OnSystem[] {
   const sites = readSites(folder);
@@ -381,10 +418,12 @@ export function onSystems(folder: string, now: number): OnSystem[] {
     const byCompany = Map.groupBy(kept, ({ company }) => company ?? last.company);
     // One with no jobs is still an employer's.
     if (byCompany.size === 0) byCompany.set(last.company, []);
-    const [name] = site.split('/');
+    const [host, own] = site.split('/');
+    const { board } = ownSystemOf(site) ?? {};
+    const on = board === undefined ? { board: 'careers', name: host } : { board, name: own };
     return [...byCompany].flatMap(([said, theirs]) => {
       const company = said ?? calledBy(site);
-      const employer = BoardEmployer.safeParse({ board: 'careers', name, company }).data;
+      const employer = BoardEmployer.safeParse({ ...on, company }).data;
       // What one had when it was last read still says whose it is.
       const jobs = isLate ? [] : theirs.flatMap(({ job }) => job ?? []);
       return employer ? [{ employer, isNamed: said !== undefined, jobs, isWhole }] : [];

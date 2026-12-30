@@ -35,8 +35,10 @@ public sector information licensed under the
 and the Netherlands’ is published by the Immigration and Naturalisation Service (IND).
 
 Some of the remote jobs on the job board are from [Himalayas](https://himalayas.app/), each applied to
-by its own link there. Some of its startups’ jobs are from [Startup Jobs](https://startup.jobs/), each
-linked to its page there, and asked for by the extension itself, with your own key where you add one.
+by its own link there. Some of its startups’ jobs are from [Work at a
+Startup](https://www.workatastartup.com/), Y Combinator’s own job board, each linked to its page there,
+and some from [Startup Jobs](https://startup.jobs/), each linked to its page there too, and asked for
+by the extension itself, with your own key where you add one.
 
 Some of the new graduates’ jobs on the job board are from the
 [New Grad 2027 list](https://github.com/vanshb03/New-Grad-2027), copyright (c) 2025 Vansh Bataviya,

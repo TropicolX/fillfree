@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { workAtAStartupMarkup, workAtAStartupPage } from './work-at-a-startup';
+import { drawnFrom, pageOf } from './work-at-a-startup.fixture';
 
 /* Made-up jobs, in the shape Work at a Startup's pages give one. */
 
@@ -18,17 +19,6 @@ const COMPANY = {
   hiringDescriptionHtml: '<p>We’re nine people and two boats.</p>',
   techDescriptionHtml: '<p>Tide.js, and paper charts.</p>',
 };
-
-/** A page as it's written: what it's drawn from is in an attribute, escaped. */
-const pageOf = (data: string) =>
-  `<!DOCTYPE html><html><body><div id="app" data-page="${data
-    .replaceAll('&', '&amp;')
-    .replaceAll('"', '&quot;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('\x27', '&#39;')}"></div></body></html>`;
-const drawnFrom = (props: unknown) =>
-  pageOf(JSON.stringify({ component: 'JobDetail', props, url: '/jobs/4021' }));
 
 /** What's asked for, and the posting read from this answer. */
 async function read(answer: Response) {
