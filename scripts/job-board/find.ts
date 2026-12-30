@@ -32,6 +32,10 @@ const NEWEST = 24;
 /** And how many web graphs: a year of them, as most hosts only an older one has are gone. */
 const NEWEST_GRAPHS = 12;
 
+/** What crawls and web graphs go by, among all that `crawls.json` has. */
+const A_CRAWL = /^CC-MAIN-\d{4}-\d{2}$/;
+const A_GRAPH = /^cc-main-\d{4}-/;
+
 /** The hosts of the four boards there were when `crawls.json` named only its crawls. */
 const FIRST = [
   'co,lever,eu,jobs)/',
@@ -99,12 +103,23 @@ export async function find(
     };
     await add(`links in ${from}`, those, [...links.employers.map(keyOf), ...links.sites]);
   }
-  for (const crawl of (await crawls(send)).slice(0, NEWEST)) {
+  /**
+   * The ones there are, by their list. It's on a server of its own, and while that doesn't answer,
+   * those it had the last time are read for the boards that are new since.
+   */
+  const namesOf = (list: typeof crawls, is: RegExp) =>
+    list(send).catch((error: unknown) => {
+      const before = Object.keys(read).filter((name) => is.test(name));
+      if (before.length === 0) throw error;
+      say(`${String(error)}, so it goes by the ${String(before.length)} it had`);
+      return before.toSorted().reverse();
+    });
+  for (const crawl of (await namesOf(crawls, A_CRAWL)).slice(0, NEWEST)) {
     await add(crawl, (unread) => employersIn(crawl, send, unread), hosts);
   }
   // A graph has no pages, only hosts, which say who's there where each employer has its own.
   const own = hosts.filter((host) => host.endsWith(','));
-  for (const graph of (await graphs(send)).slice(0, NEWEST_GRAPHS)) {
+  for (const graph of (await namesOf(graphs, A_GRAPH)).slice(0, NEWEST_GRAPHS)) {
     await add(graph, (unread) => employersLinked(graph, send, unread), own);
   }
   const ask = boardAsker(send);
