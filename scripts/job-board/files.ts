@@ -19,6 +19,7 @@ import { NOWHERE_SAID, placesFor, placesOf } from '../../src/job-board/places';
 import { goesBy } from '../../src/job-board/none-open';
 import { SHELF_FILES } from '../../src/job-board/shelf-index';
 import { matchOf, placesFit } from '../../src/jobs/match';
+import { asRead } from './as-read';
 import { onCareers, type OnCareers } from './careers';
 import { keyOf, type Held } from './collect';
 import { readTowns } from './gazetteer';
@@ -107,23 +108,24 @@ const ownLists = (
   held: ReadonlyMap<string, Held>,
   systems: readonly OnSystem[],
   careers: OnCareers,
-): OwnList[] => [
-  ...known
-    .map((employer) => ({ ...employer, isRead: held.has(keyOf(employer)) }))
-    .filter(({ isRead, goneSince }) => isRead || goneSince === undefined)
-    .map(({ name, company, isRead }) => ({
-      name: company?.trim() ?? shownName(name),
-      isItsOwn: company !== undefined,
-      isRead,
+): OwnList[] =>
+  [
+    ...known
+      .map((employer) => ({ ...employer, isRead: held.has(keyOf(employer)) }))
+      .filter(({ isRead, goneSince }) => isRead || goneSince === undefined)
+      .map(({ name, company, isRead }) => ({
+        name: company?.trim() ?? shownName(name),
+        isItsOwn: company !== undefined,
+        isRead,
+      })),
+    ...systems.map(({ employer: { company }, isNamed, isWhole }) => ({
+      name: company,
+      isItsOwn: isNamed,
+      isRead: isWhole,
     })),
-  ...systems.map(({ employer: { company }, isNamed, isWhole }) => ({
-    name: company,
-    isItsOwn: isNamed,
-    isRead: isWhole,
-  })),
-  // A careers site that's all read may still not say all it has, so it says nothing of having none.
-  ...careers.unread.map((name) => ({ name, isItsOwn: true, isRead: false })),
-];
+    // A careers site that's all read may still not say all it has, so it says nothing of having none.
+    ...careers.unread.map((name) => ({ name, isItsOwn: true, isRead: false })),
+  ].map((list) => ({ ...list, name: asRead(list.name) }));
 
 /**
  * The names of the employers that have nothing open: whose own lists are all read, and that have no
@@ -155,19 +157,21 @@ function heldIn(folder: string, now: number): { employers: EmployerJobs[]; none:
     (country) => [country, licensedAmong(registers[country]?.names ?? [])] as const,
   );
   const { named } = readTowns(folder);
-  /** Their jobs, each whose list names no country, nor a part of the world, with its towns'. */
-  const placed = (employers: readonly EmployerJobs[]): EmployerJobs[] =>
+  /** A job as it's read, with its towns' countries where its list names none. */
+  const placed = (job: BoardJob): BoardJob => {
+    const places = job.places.map(asRead);
+    const isSaid = job.countries.length + job.regions.length > 0;
+    const countries = isSaid ? job.countries : countriesByTown(places, named);
+    return { ...job, title: asRead(job.title), places, countries };
+  };
+  const allPlaced = (employers: readonly EmployerJobs[]): EmployerJobs[] =>
     employers.map(({ employer, jobs }) => ({
-      employer,
-      jobs: jobs.map((job) =>
-        job.countries.length + job.regions.length > 0
-          ? job
-          : { ...job, countries: countriesByTown(job.places, named) },
-      ),
+      employer: { ...employer, company: asRead(employer.company) },
+      jobs: jobs.map(placed),
     }));
   const systems = onSystems(folder, now);
   const sites = onCareers(folder, now);
-  const own = placed([
+  const own = allPlaced([
     ...known.flatMap((employer) => {
       const its = held.get(keyOf(employer));
       const company = employer.company ?? employer.name;
@@ -177,8 +181,8 @@ function heldIn(folder: string, now: number): { employers: EmployerJobs[]; none:
   ]);
   // A job in two of these is the first's. An employer's own board is asked for all of its jobs each
   // time. Its careers site is read a page at a time, so one of a title there may not be all of them.
-  const careers = without(placed(sites.employers), own);
-  const shared = without(placed([...onHimalayas(folder, now), ...onNewGrad(folder, now)]), own);
+  const careers = without(allPlaced(sites.employers), own);
+  const shared = without(allPlaced([...onHimalayas(folder, now), ...onNewGrad(folder, now)]), own);
   const all = [...own, ...careers, ...without(shared, careers, canBeOne)];
   const employers = all.map(({ employer, jobs: listed }) => {
     const jobs = listed.filter(({ title }) => isOpening(title));

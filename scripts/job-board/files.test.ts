@@ -250,6 +250,25 @@ describe('the board’s files', () => {
     expect(jobsOf('unsaid')).toEqual([['Northwind Freight', '4']]);
   });
 
+  it('have what a list says as it’s read, however it’s written', () => {
+    writeFileSync(join(folder, 'gazetteer.json'), '{"readAt":0,"names":{"DE":{"fohrhafen":9000}}}');
+    const page = {
+      company: 'Pike &amp; Harrow',
+      readAt: NOW,
+      job: job('jobs/7', { title: 'Pilot &#8211; Night', places: ['F&ouml;hrhafen'] }),
+    };
+    const site = { readAt: NOW, triedAt: NOW, others: {}, refused: {} };
+    const jobs = { 'jobs/7': page };
+    writeEntries(join(folder, 'careers'), [['pike.example', { ...site, jobs }]]);
+    filesOf([inSweden('1')]);
+    expect(inPlace('DE')).toMatchObject([
+      {
+        employer: { company: 'Pike & Harrow' },
+        ...{ title: 'Pilot – Night', places: ['Föhrhafen'] },
+      },
+    ]);
+  });
+
   describe('name the companies with nothing open,', () => {
     /** The names, as the last files have them. */
     const none = () => {
@@ -284,6 +303,15 @@ describe('the board’s files', () => {
       expect(said).toBe('1 jobs on 1 shelves, 1 written whole, and 5 companies with none');
       const names = ['Kelpline', 'Northwind Freight', 'Pilot Soner', 'quaySide', 'tide.app'];
       expect(none()).toEqual(names);
+
+      know({ kelp: 'Kelp &amp; Line', pike: 'Pike &amp; Harrow' });
+      const pike = { company: 'Pike & Harrow', readAt: NOW, job: inSweden('jobs/7') };
+      const site = { readAt: NOW, triedAt: NOW, others: {}, refused: {} };
+      writeEntries(join(folder, 'careers'), [
+        ['pike.example', { ...site, jobs: { 'jobs/7': pike } }],
+      ]);
+      holds({ harbour: [inSweden('1')], kelp: [], pike: [] });
+      expect(none()).toEqual(['Kelp & Line']);
     });
 
     it('but for those with another board or site that couldn’t be read, or not all of it', () => {
