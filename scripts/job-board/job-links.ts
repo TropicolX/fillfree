@@ -16,6 +16,8 @@ import { bare } from './sites';
 const IS_FILE = /\.(?:pdf|docx?|odt|rtf|png|jpe?g|gif|webp|svg|zip|ics|xml|json|md)$/i;
 /** What an address has to say where its visitor came from. */
 const IS_TRACK = /^(?:utm_.*|fbclid|gclid)$/i;
+/** The page with a job's form, under the job's own: "/jobs/12-night-pilot/apply". */
+const ITS_FORM = /\/apply\/?$/i;
 /** How many of a set have to be like a title: some of a site's own are known nowhere else. */
 const ENOUGH = 0.3;
 /** The longest a title is, near enough: words past that tell something of the job. */
@@ -79,5 +81,9 @@ export function jobLinksOn(lists: readonly PageOf[], titles: Titles): Map<string
   const jobs = new Set(
     sets.filter((set) => set.filter(isTitled).length >= ENOUGH * set.length).flat(),
   );
-  return new Map([...said].filter(([page]) => jobs.has(page)));
+  const isFormOf = (page: string) => {
+    const job = page.replace(ITS_FORM, '');
+    return job !== page && (jobs.has(job) || jobs.has(`${job}/`));
+  };
+  return new Map([...said].filter(([page]) => jobs.has(page) && !isFormOf(page)));
 }

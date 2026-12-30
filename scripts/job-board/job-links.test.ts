@@ -34,6 +34,18 @@ describe('the links to jobs on a site’s lists of them', () => {
     },
   );
 
+  it('are not to the page with a job’s form, where its own is linked to', () => {
+    const jobs = ['/jobs/night-pilot', '/jobs/purser/'];
+    const forms = ['/jobs/night-pilot/apply', '/jobs/purser/Apply/'].map((to) =>
+      link(to, 'Apply to Night Pilot'),
+    );
+    expect(pages(...jobs.map((to) => link(to)), ...forms)).toEqual(jobs);
+    // By itself it's all there is of the job.
+    expect(pages(...forms)).toHaveLength(2);
+    // Nor is a job one whose title is only like that.
+    expect(pages(link('/jobs'), link('/jobs/pilot-apply'))).toEqual(['/jobs/pilot-apply']);
+  });
+
   it('are taken with the others written the same way, where three in ten are like a job', () => {
     const other = (at: number) => link(`/jobs/harbour-${'abcdefgh'.charAt(at)}`);
     const others = (count: number) => Array.from({ length: count }, (_, at) => other(at));
