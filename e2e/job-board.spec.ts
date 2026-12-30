@@ -378,6 +378,36 @@ test('a job on a system many employers’ sites are on opens with its posting', 
   expect(await violations(page)).toEqual([]);
 });
 
+test.describe('where the browser lets fillfree into every site', () => {
+  test.use({ grantedSites: ['https://*/*'] });
+
+  test('a job on an employer’s own site opens with what its page there says', async ({
+    context,
+    page,
+    extensionId,
+  }) => {
+    const [first] = madeUp(1, 'Ystad, Sweden', { countries: ['SE'] });
+    const site = 'jobs.harbour-ferries.example';
+    const employer = { board: 'careers' as const, name: site, company: 'Harbour Ferries' };
+    const jobs = (first?.jobs ?? []).map((job) => ({ ...job, job: 'jobs/7', title: 'Engineer' }));
+    await hostBoard(context, { SE: [{ employer, jobs }] });
+    const says = '<p>We sail every night, and mend the boats by day.</p>'.repeat(5);
+    await context.route(`https://${site}/jobs/7`, (route) =>
+      route.fulfill({
+        contentType: 'text/html; charset=utf-8',
+        body: `<!doctype html><nav>Boats</nav><h1>Engineer</h1>${says}<footer>Kelp</footer>`,
+      }),
+    );
+    await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
+    await putSetting(page, 'boardPlaces', ['SE']);
+    await page.reload();
+    await page.getByRole('link', { name: 'Engineer', exact: true }).click();
+    await expect(page.getByText('We sail every night, and mend the boats by day.')).toHaveCount(5);
+    await expect(page.getByText('Kelp', { exact: true })).toHaveCount(0);
+    await expect(page.getByText(/The whole posting is on its page/)).toHaveCount(0);
+  });
+});
+
 test('a job on Himalayas opens with its posting, and is applied to there', async ({
   context,
   page,

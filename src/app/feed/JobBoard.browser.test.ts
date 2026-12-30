@@ -112,6 +112,8 @@ let browserSays: () => Promise<boolean>;
 let keys: (string | null)[];
 /** Their key for Startup Jobs. */
 let startupJobsKey: string | undefined;
+/** Whether the browser lets fillfree into every site. */
+let isInEverySite: boolean;
 /** What a board's answer waits for. */
 let held: Promise<void> | undefined;
 /** How often the page read the job board, and up to when it said the feed was looked at. */
@@ -135,6 +137,7 @@ beforeEach(() => {
   asked = [];
   keys = [];
   startupJobsKey = undefined;
+  isInEverySite = false;
   held = undefined;
   reads = 0;
   lookedAt = undefined;
@@ -271,6 +274,7 @@ const boardHere = () =>
       return came();
     },
     startupJobsKey: () => Promise.resolve(startupJobsKey),
+    isInEverySite: () => Promise.resolve(isInEverySite),
     send,
   });
 
@@ -994,9 +998,7 @@ describe('the job board on the Jobs page', () => {
     await kept(2000, { SE: [{ ...job('1'), job: 'careers/1' }] });
     show();
     await open('Software Engineer 1');
-    await expect
-      .element(page.getByText('fillfree couldn’t get the posting from its board.'))
-      .toBeVisible();
+    await expect.element(page.getByText('fillfree couldn’t get this job’s posting.')).toBeVisible();
     await expect
       .element(page.getByRole('link', { name: 'Read it there' }))
       .toHaveAttribute('href', 'https://northwind.bamboohr.com/careers/1');
@@ -1012,6 +1014,28 @@ describe('the job board on the Jobs page', () => {
     await expect.element(page.getByText('We sail every night.')).toBeVisible();
     await expect.element(page.getByRole('link', { name: 'Read it there' })).not.toBeInTheDocument();
     await expect.element(page.getByText(/The whole posting is on/)).not.toBeInTheDocument();
+  });
+
+  it('reads one on its employer’s own site where the browser lets it into every one', async () => {
+    isInEverySite = true;
+    await settings.set('boardPlaces', ['SE']);
+    employer = { board: 'careers', name: 'jobs.northwind.example', company: 'Northwind Freight' };
+    await kept(2000, { SE: [{ ...job('1'), job: 'jobs/1' }] });
+    show();
+    await open('Software Engineer 1');
+    await expect.element(page.getByText('fillfree couldn’t get this job’s posting.')).toBeVisible();
+    const there = 'https://jobs.northwind.example/jobs/1';
+    await expect
+      .element(page.getByRole('link', { name: 'Read it there' }))
+      .toHaveAttribute('href', there);
+    expect(asked).toEqual([there]);
+
+    const words = '<p>We sail every night, and mend the boats by day.</p>'.repeat(5);
+    postings.set(there, `<nav>Boats</nav><h1>Software Engineer 1</h1>${words}`);
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect.element(page.getByText(/We sail every night/).first()).toBeVisible();
+    await expect.element(page.getByText('Boats', { exact: true })).not.toBeInTheDocument();
+    await expect.element(page.getByRole('link', { name: 'Read it there' })).not.toBeInTheDocument();
   });
 
   it('says a posting on its employer’s own site asked for too little to work out a fit', async () => {
@@ -1238,9 +1262,7 @@ describe('the job board on the Jobs page', () => {
       .element(page.getByText(fitFrom('Software Engineer 1')).first())
       .toBeInTheDocument();
     answer?.();
-    await expect
-      .element(page.getByText('fillfree couldn’t get the posting from its board.'))
-      .toBeVisible();
+    await expect.element(page.getByText('fillfree couldn’t get this job’s posting.')).toBeVisible();
     await expectReportIt('E610', 'jobs');
 
     postings.set(`${POSTING}1`, POSTED);

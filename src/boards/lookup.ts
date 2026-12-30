@@ -277,10 +277,33 @@ const LOOKED_ON: ReadonlySet<Board> = new Set(['ashby', 'lever', 'greenhouse', '
  * panel waits on it before it shows a form.
  */
 const ASK_WAIT = 5000;
+/**
+ * And how long a posting is waited for on an employer's own site. Each is one the browser may never
+ * have been to, and only finding it can take seconds of these.
+ */
+export const POSTING_WAIT = 15_000;
 
 /** What an answer holds, or its text where it's XML: throws where it's neither that nor JSON. */
 export const heldIn = async (answer: Response): Promise<unknown> =>
   /\bxml\b/.test(answer.headers.get('content-type') ?? '') ? answer.text() : answer.json();
+
+/**
+ * A page as it's written, in the letters it says it's in: its answer, or its own head, which has it
+ * in the first 1,024 bytes. Most are in UTF-8, and one that says nothing is taken to be.
+ */
+async function pageIn(answer: Response): Promise<string> {
+  const bytes = await answer.arrayBuffer();
+  const head = new TextDecoder('windows-1252').decode(bytes.slice(0, 1024));
+  const letters =
+    /charset=["']?([\w-]+)/i.exec(answer.headers.get('content-type') ?? '')?.[1] ??
+    /<meta[^>]+charset=["']?([\w-]+)/i.exec(head)?.[1];
+  try {
+    return new TextDecoder(letters).decode(bytes);
+  } catch {
+    // No letters the browser knows.
+    return new TextDecoder().decode(bytes);
+  }
+}
 
 /** What a board answers with, read with `read`, or nothing: no answer in time, or a refusal. */
 async function answered<T>(
@@ -323,7 +346,7 @@ export const askPage = (
   send: typeof fetch,
   wait = ASK_WAIT,
 ): Promise<string | undefined> =>
-  answered(address, { accept: 'text/html', read: (answer) => answer.text(), send, wait });
+  answered(address, { accept: 'text/html', read: pageIn, send, wait });
 
 /**
  * Where a board lists an employer's jobs, by the employer's name there. Nothing for a board
