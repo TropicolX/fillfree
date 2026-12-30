@@ -233,6 +233,48 @@ describe('the shelves’ files', () => {
     expect(days).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 1, 2]);
   });
 
+  const inNorway = (from: number, to: number) => jobs(from, to, { countries: ['NO'] });
+  it('are as few as can be put up, by writing whole the shelves in the most tables', () => {
+    // Two files a table, as so few jobs' words are in one pack.
+    const days = (most?: number) => {
+      rmSync(join(folder, 'files'), { recursive: true, force: true });
+      const goOn = (day: number, some: BoardJob[], how = {}) =>
+        writeShelves(folder, [{ employer: NORTHWIND, jobs: some }], NOW + day * DAY, how);
+      goOn(0, [...jobs(0, 40), ...inNorway(100, 140)]);
+      goOn(1, [...jobs(0, 41), ...inNorway(100, 141)]);
+      const third = [...jobs(1, 42), ...inNorway(100, 141)];
+      const said = goOn(2, third, most === undefined ? {} : { most });
+      expect(read('SE').map((one) => one.job?.job)).toEqual(jobs(1, 42).map((one) => one.job));
+      expect(read('others')).toHaveLength(41);
+      return [said.slice(-15), partsOf('SE').length, partsOf('others').length];
+    };
+    expect(days()).toEqual(['0 written whole', 3, 2]);
+    expect(days(10)).toEqual(['0 written whole', 3, 2]);
+    expect(days(9)).toEqual(['1 written whole', 1, 2]);
+    expect(days(6)).toEqual(['1 written whole', 1, 2]);
+    expect(days(5)).toEqual(['2 written whole', 1, 1]);
+    // Fewer than the shelves take whole is more than this can do.
+    expect(days(1)).toEqual(['2 written whole', 1, 1]);
+  });
+
+  it('are counted as they’ll be, and a shelf’s left that would take as many written whole', () => {
+    // From twenty jobs on, a shelf's written whole in two tables: four files.
+    const goOn = (day: number, some: BoardJob[], most = 100) => {
+      const how = { newest: 5, most };
+      writeShelves(folder, [{ employer: NORTHWIND, jobs: some }], NOW + day * DAY, how);
+      return [partsOf('SE').length, partsOf('others').length];
+    };
+    expect(goOn(0, inNorway(100, 116))).toEqual([0, 1]);
+    expect(goOn(1, inNorway(100, 117))).toEqual([0, 2]);
+    // The day's table is written again, in the last one's place.
+    expect(goOn(1, inNorway(100, 118), 4)).toEqual([0, 2]);
+    // With Sweden's two, new, there'd be eight.
+    expect(goOn(1, [...jobs(0, 40), ...inNorway(100, 118)], 7)).toEqual([2, 1]);
+
+    goOn(2, [...jobs(0, 40), ...inNorway(100, 121)], 1);
+    expect(partsOf('others').map(([, count]) => count)).toEqual([18, 3]);
+  });
+
   it('stay in fifteen while nothing new comes', () => {
     for (let day = 0; day < 15; day += 1) write(NOW + day * DAY, ...jobs(0, 90 + day));
     expect(shelf().gone).toBeUndefined();
