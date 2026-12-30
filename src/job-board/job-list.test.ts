@@ -277,6 +277,27 @@ describe('the list over the board’s table', () => {
     }
   });
 
+  it('finds each of two they keep that the board has as one job', () => {
+    const there = { source: 'work-at-a-startup', sourceId: 'freight/7' };
+    const also = [{ board: 'work-at-a-startup' as const, name: 'freight', job: '7' }];
+    const [employer] = EMPLOYERS;
+    if (employer === undefined) throw new Error('No employer');
+    const both = openTable(tableOf([{ employer, jobs: [{ ...madeUp(0, 7), also }] }]));
+    const { source, sourceId } = onBoard(7);
+    const [own, other] = [{ source, sourceId }, there].map((listing, at) =>
+      kept(at, { ...listing, id: `board|${listing.source}|${listing.sourceId}` }),
+    );
+    if (own === undefined || other === undefined) throw new Error('None kept');
+    const mine = keptBeside(both, [own, other], { isWhole: true });
+    expect(mine.kept.map(({ listed }) => listed.length)).toEqual([2, 2]);
+    const list = listsOver(both)({ ...mine, look: LOOK });
+    for (const { id } of [own, other]) expect(list.jobAt(id)?.job.id).toBe(id);
+    // One of them kept is at the other's address too.
+    const { kept: alone, same: its } = keptBeside(both, [own], { isWhole: true });
+    const less = listsOver(both)({ kept: alone, same: its, look: LOOK });
+    expect(less.jobAt(other.id)?.job.id).toBe(own.id);
+  });
+
   it('finds one they keep that isn’t listed by its address alone', () => {
     const [gone, also] = [kept(9), kept(8, { alsoOn: [{ ...ALSO, sourceId: '8' }] })];
     const some = listsOver(TABLE)({ ...OF, unlisted: [gone, also, kept(1, { title: 'Cook' })] });

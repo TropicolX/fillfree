@@ -213,6 +213,18 @@ export function listsOver(table: BoardTable, saying?: Saying): (of: ListOf) => J
   return (of) => jobList(table, search, of);
 }
 
+/**
+ * Where the job at an address is among some they keep, or -1: the one of that ID, before one that's
+ * kept as that listing too, as two can be kept that the board has as one.
+ */
+function atAddress(jobs: readonly Job[], address: string): number {
+  const own = jobs.findIndex(({ id }) => id === address);
+  const listing = listingIn(address);
+  return own !== -1 || listing === undefined
+    ? own
+    : jobs.findIndex(({ listed }) => listed.includes(listing));
+}
+
 function jobList(
   table: BoardTable,
   { find, kindsAmong }: TableSearch,
@@ -392,15 +404,10 @@ function jobList(
     if (score === undefined) return [row];
     return [{ ...row, score, ...(asksFor !== undefined && { asksFor }) }];
   };
-  /** Whether a kept job is the one at an address. */
-  const isAt =
-    (address: string, listing = listingIn(address)) =>
-    (job: Job) =>
-      job.id === address || (listing !== undefined && job.listed.includes(listing));
   /** Where the job at an address is. */
   const placeOf = (address: string): number | undefined => {
+    const at = atAddress(mine, address);
     const listing = listingIn(address);
-    const at = mine.findIndex(isAt(address, listing));
     if (at !== -1 || listing === undefined) return at === -1 ? undefined : at;
     const there = placesOf(table, [listing]).get(listing);
     return there === undefined ? undefined : first + there;
@@ -488,7 +495,8 @@ function jobList(
       const at = placeOf(address);
       const isListed = at !== undefined && at < first;
       // One they keep that isn't listed can be the table's too, which hasn't what they've made of it.
-      const job = isListed ? undefined : [...unlisted].find(isAt(address));
+      const others = [...unlisted];
+      const job = isListed ? undefined : others[atAddress(others, address)];
       if (job !== undefined) return { job, isNew: false };
       return at === undefined ? undefined : rowOf(at)[0];
     },

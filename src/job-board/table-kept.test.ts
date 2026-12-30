@@ -105,6 +105,23 @@ describe('a job that’s on another board too', () => {
       { listed: both.listed, alsoOn: both.alsoOn },
     ]);
   });
+
+  it('is one with no other job on that board, whose title and place are the same', () => {
+    const freight = {
+      board: 'work-at-a-startup' as const,
+      name: 'freight',
+      company: 'Northwind Freight',
+    };
+    const its = { ...job('2'), also: [{ ...freight, job: '4021' }] };
+    const table = openTable(tableOf([by(NORTHWIND, its), by(freight, job('4022'))]));
+    const names = { title: 'Purser', company: 'Northwind Freight', place: 'Ystad' };
+    const mine = kept({ source: 'ashby', sourceId: 'northwind/2', ...names });
+    expect(keptBeside(table, [mine], { isWhole: true }).elsewhere()).toEqual([]);
+    // Kept from elsewhere, it's one of the two, and nothing says which.
+    const other = kept({ source: 'remote-ok', sourceId: '9', ...names });
+    const { same, elsewhere } = keptBeside(table, [other], { isWhole: true });
+    expect([same.size, elsewhere()]).toEqual([0, []]);
+  });
 });
 
 describe('the kept jobs beside a table', () => {

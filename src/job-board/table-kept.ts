@@ -108,6 +108,8 @@ export function keptBeside(
   const places = new Map<string, number>();
   const unlisted = new Set<Job>();
   const away: ListedJob[] = [];
+  /** The kept ones as they're listed, whether or not they are. */
+  const beside: ListedJob[] = [];
   const listed = kept.flatMap((job): ListedJob[] => {
     const its = placesIn(job);
     const whereIs = (one: number) => (there === undefined ? THERE : there[one]);
@@ -119,6 +121,7 @@ export function keptBeside(
     if (at !== undefined) places.set(job.id, at);
     const filed = at === undefined ? undefined : table.jobAt(at);
     const listed = filed === undefined ? job : besideBoard(job, filed);
+    beside.push(listed);
     if (!foundOnBoard(job)) return [listed];
     const is = at === undefined ? Number(!isWhole) : whereIs(at);
     if (is === THERE) return [listed];
@@ -129,8 +132,9 @@ export function keptBeside(
   const same = new Set(byName.values());
   return {
     ...{ kept: listed, away, places, same, unlisted },
+    // With every board the table has them on, as no job is one with another of the same board's.
     elsewhere: () =>
-      isWhole ? keptElsewhere(atTheirCompanies(table, kept, same, there), kept) : [],
+      isWhole ? keptElsewhere(atTheirCompanies(table, kept, same, there), beside) : [],
   };
 }
 
