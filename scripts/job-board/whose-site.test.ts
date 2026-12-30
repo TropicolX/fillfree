@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { READ_AS_ANY } from './sites';
 import { countryOf, ownerOf } from './whose-site';
 
 const page = (site: string, title: string) =>
@@ -103,6 +104,26 @@ describe('whose a site is', () => {
     expect(ownerOf('pellworth.kelpline.example', page('', 'Kelpline Ports'))).toBe(
       'Kelpline Ports',
     );
+  });
+
+  it.each(READ_AS_ANY)('is never by the name of one that’s read as any site is: %s', (system) => {
+    const said = system.split('.')[0]?.replaceAll('-', ' ').toUpperCase() ?? '';
+    const front = page(said, `Jobs | ${said}`);
+    expect(ownerOf(`kelpline.${system}`, front)).toBe('Kelpline');
+  });
+
+  it.each([
+    ['jobs.kelpline.bizneo.cloud', 'Kelpline'],
+    ['vagas.kelpline.bizneo.cloud', 'Kelpline'],
+    ['trabajo.kelp-line.bizneo.cloud', 'Kelp Line'],
+    ['kelpline.careers.ats.bizneo.cloud', 'Kelpline'],
+    ['www.careers.kelpline.careers.flair.hr', 'Kelpline'],
+    // A word for jobs is a part of the name where it isn't all of the part, or there's no other.
+    ['jobsatsea.varbi.com', 'Jobsatsea'],
+    ['jobs.varbi.com', 'Varbi'],
+    ['varbi.com', 'Varbi'],
+  ])('is by the part of its address that’s a name: %s', (host, owner) => {
+    expect(ownerOf(host, page('', 'Night boats'))).toBe(owner);
   });
 
   it('is else by its address, as where its pages have a name that’s nobody’s', () => {
