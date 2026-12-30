@@ -110,7 +110,14 @@ describe('a job on Work at a Startup, as it’s collected', () => {
     [null, [''], undefined],
     // A town twice, by its region's code and its name; and a country beside a town in it.
     ['Pune, MH, IN / Pune, Maharashtra, IN', ['Pune, India'], ['IN']],
+    ['Reno, NV, US / Reno, Nevada, US', ['Reno, NV, US'], ['US']],
+    // Its state's code is one of Australia's as well.
+    ['Kelpwick, WA, US / Kelpwick, Washington, US', ['Kelpwick, WA, US'], ['US']],
+    ['Kelpwick, ON, CA / Kelpwick, Ontario, CA', ['Kelpwick, ON, CA'], ['CA']],
     ['IN / Pune, MH, IN', ['Pune, India'], ['IN']],
+    // Two towns of one name.
+    ['Portland, OR, US / Portland, ME, US', ['Portland, OR, US', 'Portland, ME, US'], ['US']],
+    ['Portland, OR / Portland, ME', ['Portland, OR', 'Portland, ME'], undefined],
     ['Reno, NV, US / Ystad, M, SE', ['Reno, NV, US', 'Ystad, Sweden'], ['US', 'SE']],
     [
       'Haarlem, NH, NL / Haarlem, WC, ZA',

@@ -56,7 +56,7 @@ const JobPage = z.object({
 /** A place as a page there writes it. */
 interface Place {
   words: string;
-  /** Its town, or what else it's told from the others by. */
+  /** Its town, with its state where it's said with one, or what else it's told from the others by. */
   town: string;
   /** Its country's code, where that's sure. */
   code?: string;
@@ -73,6 +73,12 @@ const isRegionOf = (country: string, code: string): boolean =>
   CODE.test(code) &&
   (country !== 'CA' || statesNamed(code).some((state) => state.country === country));
 
+/** A town and its state's code, which "Nevada" has as well: there's a Portland in two of them. */
+const townIn = (town: string, region = '', country?: string): string => {
+  const its = statesNamed(region).filter((state) => (country ?? state.country) === state.country);
+  return [town, ...its.map(({ code }) => code)].join();
+};
+
 /**
  * A place by its parts: a town, its region and its country's code ("Pune, MH, IN"), or the last of
  * them alone. Of two, the last can be a state's code instead: "Erie, PA" isn't in Panama.
@@ -84,13 +90,15 @@ function placeFrom(said: string): Place {
   const isSure = parts.length !== 2 || isRegionOf(code, town) || !namesState(code);
   if (!COUNTRY_CODES.includes(code) || !isSure) {
     const named = namesState(said) ? undefined : countryCodeOf(said);
-    return { words: said, town, ...(named !== undefined && { code: named, isCountry: true }) };
+    const isCountry = named !== undefined && { code: named, isCountry: true as const };
+    return { words: said, town: townIn(town, region), ...isCountry };
   }
   const country = NAMES.of(code) ?? code;
   // A region's code alone says little to anyone from elsewhere, as "MH, IN": the country does.
   const isCountry = region === undefined || (CODE.test(town) && !WITH_STATES.includes(code));
   if (isCountry) return { words: country, town: country, code, isCountry };
-  return { words: WITH_STATES.includes(code) ? said : line(town, country), town, code };
+  if (!WITH_STATES.includes(code)) return { words: line(town, country), town, code };
+  return { words: said, town: townIn(town, region, code), code };
 }
 
 /** Some places, each once: a town is often there twice, with its region's code and with its name. */
