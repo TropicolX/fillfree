@@ -12,6 +12,7 @@ import { rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { COUNTRY_CODES } from '../../src/bank/standing';
 import { shownName } from '../../src/feed/add-employer';
 import {
   REGISTERS,
@@ -83,17 +84,29 @@ const canBeOne = (listed: BoardJob, own: BoardJob): boolean =>
   (canMeet(listed, own) &&
     (listed.remote || [listed, own].some(({ places }) => places.length === 0)));
 
+/** The countries, as `nameOfPlace` has them. */
+const COUNTRIES = new Set(COUNTRY_CODES.map((code) => code.toLowerCase()));
+const isTown = (name: string) => name !== '' && !COUNTRIES.has(name);
+/** What a town that two jobs share says beside a country they do: more than all of those there are. */
+const A_TOWN = 1000;
+
 /**
- * How near a list's job is to one of its employer's own: by how many of its places are there by name,
- * then by whether it's in one that can be the same, whether it can be the same job, and whether it's
- * in one country. 0 is a job in another.
+ * How near a list's job is to one of its employer's own: by how many of its towns are there, by name
+ * before any that's written another way, then of its countries. Then by whether it's in a place that
+ * can be the same, whether it can be the same job, and whether it's in one country. 0 is a job in
+ * another.
  */
 function nearness(listed: BoardJob, own: BoardJob): number {
   if (!canMeet(listed, own)) return 0;
-  const theirs = new Set(own.places.map(nameOfPlace));
-  const shared = new Set(listed.places.map(nameOfPlace)).intersection(theirs);
-  shared.delete('');
-  if (shared.size > 0) return 3 + shared.size;
+  const names = new Set(own.places.map(nameOfPlace));
+  const towns = own.places.filter((place) => isTown(nameOfPlace(place)));
+  const shared = listed.places.map((place) => {
+    const name = nameOfPlace(place);
+    if (!isTown(name)) return Number(name !== '' && names.has(name));
+    if (names.has(name)) return 2 * A_TOWN;
+    return towns.some((town) => placesFit(town, place)) ? A_TOWN : 0;
+  });
+  if (shared.some((one) => one > 0)) return shared.reduce((all, one) => all + one, 3);
   if (inOnePlace(listed, own)) return 3;
   return canBeOne(listed, own) ? 2 : 1;
 }

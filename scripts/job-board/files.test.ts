@@ -246,13 +246,25 @@ describe('the board’s files', () => {
     expect(alsoOf('NO')).toEqual({ 4: on('6'), 1: [], 2: on('7') });
 
     // Being “Remote” too, or from the same country, says less than the town does.
-    for (const also of ['Remote', 'Remote (NO)']) {
-      const orRemote = (id: string, town: string) =>
-        inTown(id, town, { places: [town, also], ...remote });
-      listed(orRemote('7', 'Fjordvik'));
-      filesOf([orRemote('1', 'Nordhamn'), orRemote('2', 'Fjordvik')], [], NOW, { fewer: true });
+    const orElse = (id: string, ...places: string[]) => job(id, { places, countries: ['NO'] });
+    listed(orElse('7', 'Fjordvik', 'Remote (NO)'));
+    for (const [its, theirs] of [
+      [['Remote'], ['Remote']],
+      [['Remote (NO)'], ['Remote (NO)']],
+      [['Remote (NO)'], ['Remote']],
+      [['Remote (NO)'], []],
+    ] as const) {
+      const both = [orElse('1', 'Nordhamn', ...its), orElse('2', 'Fjordvik', ...theirs)];
+      filesOf(both, [], NOW, { fewer: true });
       expect(alsoOf('NO')).toEqual({ 1: [], 2: on('7') });
     }
+    // So does a town that’s written another way, but not before the one by its name.
+    listed(orElse('7', 'Fjordvik, VL', 'Remote (NO)'));
+    const [near, far] = [orElse('2', 'Fjordvik Harbour, VL'), orElse('1', 'Nordhamn', 'Norway')];
+    filesOf([far, near], [], NOW, { fewer: true });
+    expect(alsoOf('NO')).toEqual({ 1: [], 2: on('7') });
+    filesOf([near, orElse('3', 'Fjordvik')], [], NOW, { fewer: true });
+    expect(alsoOf('NO')).toEqual({ 2: [], 3: on('7') });
     // One that’s from anywhere in a country is the row that says the same, before a town there.
     listed(inTown('7', 'Norway', remote));
     const [town, anywhere] = [inTown('1', 'Nordhamn, Norway'), inTown('2', 'Remote (NO)', remote)];
