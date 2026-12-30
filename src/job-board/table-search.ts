@@ -6,6 +6,7 @@ import {
   type Checks,
   type Level,
 } from '../jobs/search';
+import { once } from '../lib/once';
 import { listedFrom, type ListedJob } from './listed';
 import type { BoardTable } from './table';
 import { type Saying, sayingIn, wordsIn } from './table-words';
@@ -28,22 +29,45 @@ interface Kinds {
 /** What a filter reads of a job: any two with the same are found by it alike. */
 type Reads = Record<Exclude<keyof Checks, 'role'>, (at: number) => number | string>;
 
-const readsOf = ({ jobs, employers, isLicensedAt, wheres }: BoardTable): Reads => {
+const readsOf = ({
+  jobs,
+  employers,
+  isLicensedAt,
+  wheres,
+  length,
+  onOthers,
+}: BoardTable): Reads => {
   const read = (column: Uint32Array, at: number) => column[at] ?? 0;
-  const employerOf = (at: number) => employers[read(jobs.employer, at)];
+  const boardOf = (at: number) => employers[read(jobs.employer, at)]?.board ?? '';
+  /** 1 for each job that's on another board too: a look at a list is quicker than one in a map. */
+  const isOnOthers = once(() => {
+    const is = new Uint8Array(length);
+    for (const at of onOthers().keys()) is[at] = 1;
+    return is;
+  });
+  /** The other boards a job is on: none for nearly all of them. */
+  const othersOf = (at: number): readonly string[] | undefined =>
+    isOnOthers()[at] === 1
+      ? onOthers()
+          .get(at)
+          ?.map(({ board }) => board)
+      : undefined;
   return {
     place: (at) =>
       (read(jobs.place, at) * wheres.length + read(jobs.where, at)) * 4 + read(jobs.workplace, at),
     level: (at): Level => {
       const years = read(jobs.years, at);
-      const isOnTheList = employerOf(at)?.board === 'new-grad';
+      const isOnTheList = boardOf(at) === 'new-grad' || othersOf(at)?.includes('new-grad') === true;
       return levelIn(jobs.title[at] ?? '', years === 0 ? undefined : years - 1, isOnTheList);
     },
     moving: (at) => (read(jobs.visa, at) * 2 + read(jobs.moves, at)) * 2 + Number(isLicensedAt(at)),
     languages: (at) => read(jobs.language, at),
     pay: (at) => read(jobs.pay, at),
     company: (at) => read(jobs.employer, at),
-    foundOn: (at) => employerOf(at)?.board ?? '',
+    foundOn: (at) => {
+      const others = othersOf(at);
+      return others === undefined ? boardOf(at) : [boardOf(at), ...others].join();
+    },
     posted: (at) => read(jobs.posted, at),
   };
 };

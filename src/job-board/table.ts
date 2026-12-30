@@ -7,11 +7,13 @@ import { earnedInAll } from '../jobs/fit/shares';
 import {
   BoardEmployer,
   REGISTERS,
+  type AlsoThere,
   type BoardJob,
   type EmployerJobs,
   type Licences,
   type Region,
 } from './job';
+import { once } from '../lib/once';
 import { sharesOf } from './job-asks';
 
 /*
@@ -35,6 +37,8 @@ const placeIn = <T>(list: readonly T[], value: T | undefined): number =>
   value === undefined ? 0 : list.indexOf(value) + 1;
 
 const BOARDS: ReadonlySet<string> = new Set(BoardEmployer.shape.board.options);
+/** Whether this copy knows a board that a table names. */
+const isKnown = (board: string): board is BoardEmployer['board'] => BOARDS.has(board);
 /**
  * The employers in a table, each with its entry on each register by its country's code. The tables
  * are written by the newest collector, and read by copies of fillfree that may be older: an employer
@@ -43,7 +47,7 @@ const BOARDS: ReadonlySet<string> = new Set(BoardEmployer.shape.board.options);
 export const FiledEmployers = z.array(
   z.union([
     BoardEmployer.extend({ licensed: z.record(z.string(), z.string()).optional() }),
-    z.object({ board: z.string().refine((it) => !BOARDS.has(it)) }).transform(() => undefined),
+    z.object({ board: z.string().refine((it) => !isKnown(it)) }).transform(() => undefined),
   ]),
 );
 
@@ -109,6 +113,11 @@ export const TableFile = z
     pays: z.array(z.tuple([z.string(), z.number(), z.number(), z.number()])),
     /** Those a posting asks for. */
     languages: z.array(z.array(z.string())),
+    /**
+     * The jobs that are on another board too, in their order: a job's place in the table, and then
+     * the board, and the names its employer and it go by there. Few are, so they've no column.
+     */
+    also: z.array(z.tuple([z.number(), z.string(), z.string(), z.string()])).optional(),
     jobs: Columns,
   })
   .refine(({ jobs }) => Object.values(jobs).every(({ length }) => length === jobs.job.length));
@@ -147,11 +156,15 @@ export function tableOf(held: readonly EmployerJobs[]): TableFile {
     ...{ workplace: [], pay: [], visa: [], degree: [], language: [], moves: [], years: [] },
     asked: [],
   };
+  const also: NonNullable<TableFile['also']> = [];
   for (const [employer, { jobs: its }] of held.entries()) {
     for (const one of its) {
       const { asks, pay } = one;
       const [only = ''] = one.places;
       const asked = askedIn(one);
+      for (const { board, name, job } of one.also ?? []) {
+        also.push([jobs.job.length, board, name, job]);
+      }
       jobs.employer.push(employer);
       jobs.job.push(one.job);
       jobs.title.push(one.title);
@@ -183,6 +196,7 @@ export function tableOf(held: readonly EmployerJobs[]): TableFile {
     times: times.list,
     pays: pays.list,
     languages: languages.list,
+    ...(also.length > 0 && { also }),
     jobs,
   };
 }
@@ -270,6 +284,8 @@ export interface BoardTable extends OpenedTable {
   asksAt: (at: number) => Asked | undefined;
   /** Whether its employer is on the register of one of its countries. */
   isLicensedAt: (at: number) => boolean;
+  /** The jobs that are on other boards too, by their places: those of the boards this copy knows. */
+  onOthers: () => ReadonlyMap<number, readonly AlsoThere[]>;
 }
 
 /** Opens a table as it was written. */
@@ -286,6 +302,13 @@ export function readTable(opened: OpenedTable): BoardTable {
   const { employers, places, wheres, times, pays, languages, jobs } = opened;
   const { job, title } = jobs;
   const read = (column: Uint32Array, at: number) => column[at] ?? 0;
+  const onOthers = once(() => {
+    const there = new Map<number, AlsoThere[]>();
+    for (const [at, board, name, its] of opened.also ?? []) {
+      if (isKnown(board)) there.set(at, [...(there.get(at) ?? []), { board, name, job: its }]);
+    }
+    return there;
+  });
 
   const jobAt = (at: number): FiledJob | undefined => {
     const employer = employers[read(jobs.employer, at)];
@@ -303,6 +326,7 @@ export function readTable(opened: OpenedTable): BoardTable {
     const years = read(jobs.years, at);
     const asked = languages[read(jobs.language, at) - 1];
     const licensed = licencesIn(employer.licensed, countries);
+    const also = onOthers().get(at);
     return {
       ...{ employer, at, job: name, title: title[at] ?? '', countries, remote: remote === 1 },
       places: typeof place === 'string' ? (place === '' ? [] : [place]) : place,
@@ -316,6 +340,7 @@ export function readTable(opened: OpenedTable): BoardTable {
       ...(years > 0 && { years: years - 1 }),
       ...(asked !== undefined && { languages: asked }),
       ...(licensed !== undefined && { licensed }),
+      ...(also !== undefined && { also }),
     };
   };
 
@@ -343,5 +368,5 @@ export function readTable(opened: OpenedTable): BoardTable {
     return (theirs & (inTheirs[read(jobs.where, at)] ?? 0)) !== 0;
   };
 
-  return { ...opened, length: job.length, jobAt, asksAt, isLicensedAt };
+  return { ...opened, length: job.length, jobAt, asksAt, isLicensedAt, onOthers };
 }

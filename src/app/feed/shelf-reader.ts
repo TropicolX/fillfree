@@ -73,13 +73,13 @@ export function shelfReader({
   };
 
   /**
-   * The kept jobs, with each of the board's that they've kept from elsewhere joined to that one. One
-   * that couldn't be is listed as the board has it, beside the one kept.
+   * The kept jobs, with each of the board's that's one of them joined to that one. One that couldn't
+   * be is listed as the board has it, beside the one kept.
    */
-  const joined = async (kept: readonly Job[], elsewhere: readonly OnBoard[]): Promise<Job[]> => {
+  const joined = async (kept: readonly Job[], toJoin: readonly OnBoard[]): Promise<Job[]> => {
     const now = new Map<string, Job>();
     try {
-      for (const job of elsewhere) {
+      for (const job of toJoin) {
         const one = await jobs.join(job);
         if (one !== undefined) now.set(one.id, one);
       }
@@ -100,8 +100,8 @@ export function shelfReader({
     last = here;
     const { table, lists } = here;
     const beside = thereIn(here, places, found);
-    const elsewhere = keptBeside(table, found, beside).elsewhere();
-    const kept = elsewhere.length === 0 ? found : await joined(found, elsewhere);
+    const toJoin = keptBeside(table, found, beside).toJoin();
+    const kept = toJoin.length === 0 ? found : await joined(found, toJoin);
     const measured =
       against &&
       (await fitsOf(here, against).catch((error: unknown) => {

@@ -965,6 +965,7 @@ export function JobsPage({
                   before={from}
                   count={found}
                   theirs={shown.jobs.read.theirs}
+                  foundOn={listed.search.foundOn}
                   readAt={shown.jobs.read.readAt}
                   best={listed.best}
                   why={listed.why}

@@ -81,6 +81,7 @@ const Listed = z.object({
   sourceId: SourceId,
   listing: WebAddress,
 });
+export type Listed = z.infer<typeof Listed>;
 
 /** The most other sources a job is kept as listed on. */
 export const MOST_LISTINGS = 20;
@@ -154,11 +155,44 @@ export type JobInput = Omit<z.input<typeof Job>, 'id' | 'createdAt' | 'updatedAt
 /** A listing as a source gives it: a job, less what fillfree finds out for itself. */
 export type Listing = Omit<JobInput, 'application' | 'alsoOn'>;
 
+/** A listing, with the others of the same job where its source knows of them. */
+export type WithOthers<T> = T & { alsoOn?: readonly Listed[] };
+
+/** Whether a kept job has a listing on a source. */
+const isOn = (job: Job, source: string): boolean =>
+  [job, ...job.alsoOn].some((each) => each.source === source);
+
+/**
+ * Whether a kept job is a listing's: it's kept as that, or as one of the others of the same job and
+ * as no other on the listing's own source, as one source's two listings are two jobs.
+ */
+export const isKeptAs = (job: Job, { alsoOn = [], ...listing }: WithOthers<Listed>): boolean =>
+  job.listed.includes(listedKey(listing)) ||
+  (!isOn(job, listing.source) && alsoOn.some((one) => job.listed.includes(listedKey(one))));
+
 /**
  * Whether a kept job and a listing with its company and title (`match`) can be one job: from
- * another source, as one source's two listings are two jobs, and in a place that can be the same.
+ * other sources, as one source's two listings are two jobs, and in a place that can be the same.
  */
-export const canBeOne = (job: Job, { source, place }: Pick<Listing, 'source' | 'place'>): boolean =>
-  job.alsoOn.length < MOST_LISTINGS &&
-  ![job, ...job.alsoOn].some((each) => each.source === source) &&
-  placesFit(job.place, place ?? '');
+export function canBeOne(
+  job: Job,
+  { source, place, alsoOn = [] }: WithOthers<Pick<Listing, 'source' | 'place'>>,
+): boolean {
+  const theirs = [source, ...alsoOn.map((each) => each.source)];
+  return (
+    job.alsoOn.length + theirs.length <= MOST_LISTINGS &&
+    !theirs.some((each) => isOn(job, each)) &&
+    placesFit(job.place, place ?? '')
+  );
+}
+
+/** A kept job with more listings of it, on sources it has none on, as far as there's room. */
+export function withListings<T extends Job>(job: T, more: readonly Listed[]): T {
+  const others = more.filter(({ source }) => !isOn(job, source));
+  const added = others.slice(0, MOST_LISTINGS - job.alsoOn.length);
+  return {
+    ...job,
+    alsoOn: [...job.alsoOn, ...added],
+    listed: [...job.listed, ...added.map(listedKey)],
+  };
+}

@@ -46,6 +46,13 @@ const AS_SAID: Partial<BoardJob>[] = [
   { places: ['Ystad, Sweden', 'Kiel'] },
   { countries: ['SE'], remote: true },
   { regions: ['anywhere'] },
+  {
+    also: [
+      { board: 'work-at-a-startup', name: 'harbour', job: '4021' },
+      { board: 'himalayas', name: 'harbour-ferries', job: 'night-purser' },
+    ],
+  },
+  { also: [{ board: 'new-grad', name: 'harbour', job: '4k2' }] },
   ...(['remote', 'hybrid', 'onsite'] as const).map((workplace) => ({ workplace })),
   ...(['yes', 'no'] as const).map((visa) => ({ visa })),
   ...(['year', 'month', 'week', 'day', 'hour'] as const).flatMap((per) => [
@@ -184,6 +191,18 @@ describe('a table of the board’s jobs', () => {
     expect(table.jobAt(2)?.employer).toEqual(HARBOUR);
     const known = through(HELD);
     expect([-1, known.length].map(known.jobAt)).toEqual([undefined, undefined]);
+  });
+
+  it('says where else a job is but for a board this copy doesn’t know', () => {
+    const also = [{ board: 'himalayas' as const, name: 'northwind', job: 'night-purser' }];
+    const file = tableOf([{ employer: NORTHWIND, jobs: [PLAIN, { ...PLAIN, also }] }]);
+    expect(file.also).toEqual([[1, 'himalayas', 'northwind', 'night-purser']]);
+    const newer = { ...file, also: [[1, 'newest', 'northwind', '7'], ...(file.also ?? [])] };
+    const table = openTable(TableFile.parse(newer));
+    expect(table.jobAt(1)?.also).toEqual(also);
+    expect([...table.onOthers()]).toEqual([[1, also]]);
+    // Nothing's said of it where none is, as in the files from before there was any.
+    expect(tableOf([{ employer: NORTHWIND, jobs: [PLAIN] }])).not.toHaveProperty('also');
   });
 
   it('has no pay for a job paid by a span this copy doesn’t know', () => {

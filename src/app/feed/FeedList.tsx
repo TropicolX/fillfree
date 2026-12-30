@@ -11,7 +11,7 @@ import type { FitPoint } from '../../jobs/fit/fit';
 import { logoOfJob } from '../../job-board/logo-packs';
 import { CompanyMark } from '../CompanyMark';
 import { ApplyAction } from './ApplyAction';
-import { FoundOn } from './FoundOn';
+import { FoundOn, listedIn } from './FoundOn';
 import { whyFits } from './fit-words';
 import { MarkedPoint } from './FitView';
 import { QueueAction, QueuedMark, queueOffered, type Queueing } from './QueueAction';
@@ -138,6 +138,7 @@ export function FeedList({
   before,
   count,
   theirs = NOWHERE_KNOWN,
+  foundOn,
   readAt,
   find,
   queued,
@@ -160,6 +161,8 @@ export function FeedList({
   count: number;
   /** The countries they can work in as they are, as far as is known. */
   theirs?: readonly string[];
+  /** The board they look for jobs on, by its name in "Found on", where they chose one. */
+  foundOn?: string | undefined;
   /** When the jobs were read, that each one's age is counted back from. */
   readAt: number;
   /** Where each job's detail is, its title a link there. */
@@ -265,7 +268,7 @@ export function FeedList({
                 )}
                 <span className={styles['via']}>
                   {`${job.company === '' && job.place === '' ? '' : DOT}via `}
-                  <FoundOn job={job} />
+                  <FoundOn job={job} listed={[listedIn(job, foundOn)]} />
                 </span>
               </p>
               <Moving said={job.said} theirs={theirs} asksFor={asksFor} />

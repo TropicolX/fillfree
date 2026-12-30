@@ -166,6 +166,33 @@ describe('the board’s jobs on the Jobs page', () => {
     ]);
   });
 
+  it('have the other boards they’re on, each with its page there', () => {
+    const also = [
+      { board: 'work-at-a-startup' as const, name: 'harbour', job: '4021' },
+      { board: 'himalayas' as const, name: 'harbour-ferries', job: 'purser' },
+    ];
+    expect(listedOf([{ ...job('a-1'), also }])).toMatchObject([
+      {
+        source: 'ashby',
+        alsoOn: [
+          {
+            ...{ source: 'work-at-a-startup', sourceId: 'harbour/4021' },
+            listing: 'https://www.workatastartup.com/jobs/4021',
+          },
+          {
+            ...{ source: 'himalayas', sourceId: 'harbour-ferries/purser' },
+            listing: 'https://himalayas.app/companies/harbour-ferries/jobs/purser?utm_source=api',
+          },
+        ],
+        listed: [
+          expect.stringMatching(/^ashby\|/),
+          ...['work-at-a-startup|harbour/4021', 'himalayas|harbour-ferries/purser'],
+        ],
+      },
+    ]);
+    expect(listedOf([job('a-1')])).toMatchObject([{ alsoOn: [] }]);
+  });
+
   it('link to Startup Jobs by the address it gave, and go by the number in it', () => {
     const employer = { board: 'startup-jobs' as const, name: 'harbour', company: 'Harbour' };
     const at = 'route-engineer-harbour-71?utm_source=mine';
