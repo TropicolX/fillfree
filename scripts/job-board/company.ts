@@ -24,6 +24,24 @@ export function cleaned(name: string): string | undefined {
   return first === '' || first.length > 100 ? undefined : first;
 }
 
+/** What a careers page has before its employer's name: "Werken bij Kelpline", "#VemSerKelpline". */
+const PAGE_OF =
+  /^(?:(?:(?:arbeiten|jobs|karriere) bei|(?:careers|jobs) at|carreiras(?: n[ao])?|carrières(?: chez)?|(?:vacatures|werken) bij|werken voor|vem ser)\s+|#vem ?ser\s*)/i;
+/** And after it: "Kelpline Karriere", "Kelpline Internal Job Board". */
+const ITS_PAGE =
+  /(?:\s+(?:corporate|internal|private|public))?\s+(?:careers(?: (?:page|portal|site))?|career (?:page|portal|site)|carreiras|carrières?|job ?(?:board|portal)|karriere(?:portal|seite)?|karriär|stellenangebote|vacatures)$/i;
+/** What's left of one that names nobody, "Our" or "Private", or is cut in the middle: "Beruf &". */
+const NO_NAME =
+  /^(?:aktuelle|alle|campus|corporate|external|internal|my|nos|offene|ons|onze|our|private|public|student program|the|uns|unsere?|us)$|(?:[&/]|\s(?:and|en|et|och|og|und))$/i;
+
+/** What an employer goes by, where it's called what its careers page is: "Kelpline Karriere". */
+export function withoutItsPage(name: string): string {
+  const left = name.replace(PAGE_OF, '').replace(ITS_PAGE, '');
+  if (left === name) return name;
+  const its = left.replace(/^(?:der|het|the) |^[\s:,|–—-]+|\s*[:,|–—-]+$/g, '');
+  return its === '' || NO_NAME.test(its) ? name : its;
+}
+
 /** What an employer is called in its board's list, where the list says. */
 export function namedInList(data: unknown): string | undefined {
   if (typeof data === 'string') return cleaned(saidIn(allIn(readXml(data), 'channel')[0], 'title'));

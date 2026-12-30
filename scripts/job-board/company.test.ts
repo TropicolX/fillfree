@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { position, positions } from '../../src/boards/personio.fixture';
 import { feed, item } from '../../src/boards/teamtailor.fixture';
-import { namedInList, namedInTitle, namedOnPage, pageNaming } from './company';
+import { namedInList, namedInTitle, namedOnPage, pageNaming, withoutItsPage } from './company';
 
 describe('namedInList', () => {
   const greenhouse = (company: unknown) => ({ jobs: [{ id: 1, company_name: company }] });
@@ -39,6 +39,96 @@ describe('namedInList', () => {
       expect(namedInList(data)).toBeUndefined();
     },
   );
+});
+
+describe('withoutItsPage', () => {
+  it.each([
+    ['Werken bij Kelpline', 'Kelpline'],
+    ['Werken bij het Kelp Museum', 'Kelp Museum'],
+    ['Werken bij De Kelp', 'De Kelp'],
+    ['werken voor Pellworth', 'Pellworth'],
+    ['Vacatures bij Kelpline', 'Kelpline'],
+    ['Karriere bei der Kelp Group', 'Kelp Group'],
+    ['Arbeiten bei KLP', 'KLP'],
+    ['Jobs bei Kelpline GmbH', 'Kelpline GmbH'],
+    ['CAREERS AT KLP', 'KLP'],
+    ['Jobs at the Kelp Museum', 'Kelp Museum'],
+    ['Carreiras Kelpline', 'Kelpline'],
+    ['Carreiras na Kelpline', 'Kelpline'],
+    ['Carrières chez Kelpline', 'Kelpline'],
+    ['Vem ser Kelpline', 'Kelpline'],
+    ['#VemserKelpline', 'Kelpline'],
+    ['#Vem Ser Kelpline', 'Kelpline'],
+    ['Kelpline Karriere', 'Kelpline'],
+    ['Kelpline: Karriere', 'Kelpline'],
+    ['Karriere bei Kelpline –', 'Kelpline'],
+    ['Carreiras – Kelpline', 'Kelpline'],
+    ['Kelpline GmbH Karriereseite', 'Kelpline GmbH'],
+    ['Kelpline Jobportal', 'Kelpline'],
+    ['Kelpline Stellenangebote', 'Kelpline'],
+    ['Kelpline vacatures', 'Kelpline'],
+    ['Kelpline Carrières', 'Kelpline'],
+    ['Kelpline Carreiras', 'Kelpline'],
+    ['Kelpline karriär', 'Kelpline'],
+    ['Kelpline Careers', 'Kelpline'],
+    ['Kelpline Career site', 'Kelpline'],
+    ['Kelpline Careers Page', 'Kelpline'],
+    ['Kelpline Corporate Career Portal', 'Kelpline'],
+    ['Kelpline Internal Job Board', 'Kelpline'],
+  ])('calls “%s” %s', (said, company) => {
+    expect(withoutItsPage(said)).toBe(company);
+  });
+
+  it.each([
+    'Kelpline',
+    'the Kelp Museum',
+    'The Kelp Museum',
+    'Kelp Jobs',
+    'Kelp Recruitment',
+    'Work at Kelp',
+    'Jobs for Pilots',
+    'Kelp Global Career',
+    'Kelp Careers Group',
+    'Karriere Tutor',
+    'Vem ser',
+    'Vem Serviços',
+    'vemser-kelpline',
+    'Kelpline:',
+    'Careers at',
+    'Karriere',
+    // What's left would be nobody's.
+    'My Career Site',
+    'Internal Job Board',
+    'Campus Private Job Board',
+    'Student Program Job Board',
+    'Corporate Career Site',
+    'External Career Site',
+    'Our Job Board',
+    'The Careers Page',
+    'Private Job Board',
+    'Public Job Board',
+    '#VemSer',
+    'Karriere bei uns',
+    'Careers at us',
+    'Werken bij ons',
+    'Unser Karriereportal',
+    'Unsere Stellenangebote',
+    'Aktuelle Stellenangebote',
+    'Alle vacatures',
+    'Offene Stellenangebote',
+    'Onze vacatures',
+    'Nos carrières',
+    'Job og Karriere',
+    'Kelpline Beruf & Karriere',
+    'Beruf und Karriere',
+    'Jobs and Careers',
+    'Stages en vacatures',
+    'Emplois et carrières',
+    'Jobb och karriär',
+    'Kelpline // Karriere',
+  ])('leaves “%s” as it is', (said) => {
+    expect(withoutItsPage(said)).toBe(said);
+  });
 });
 
 describe('pageNaming', () => {
