@@ -93,9 +93,15 @@ describe('a list on Paylocity', () => {
     expect(paylocity.listAt(SITE, 1)).toBe(
       `https://recruiting.paylocity.com/recruiting/jobs/All/${ID}`,
     );
-    const website = 'https://northwind.example/careers';
-    expect(paylocity.websiteOn?.(list([], { LogoHref: website }))).toBe(website);
-    expect(paylocity.websiteOn?.(list([]))).toBeUndefined();
+  });
+
+  it('has its employer’s website, where that’s an address', () => {
+    const websiteOf = (LogoHref: unknown) => paylocity.websiteOn?.(list([], { LogoHref }));
+    expect(websiteOf('https://northwind.example/careers')).toBe(
+      'https://northwind.example/careers',
+    );
+    expect(websiteOf('www.northwind.example')).toBe('https://www.northwind.example/');
+    for (const none of [null, '', '/careers']) expect(websiteOf(none)).toBeUndefined();
   });
 });
 
@@ -107,6 +113,8 @@ describe('who a list on Paylocity is of', () => {
     ['Northwind Job Openings', 'Northwind'],
     ['Northwind Freight Career Opportunities', 'Northwind Freight'],
     ['Northwind Jobs', 'Northwind'],
+    ['Northwind - Job Openings', 'Northwind'],
+    ['Northwind | Jobs', 'Northwind'],
     ['Northwind Careers', 'Northwind'],
     ['All Hands Ferries', 'All Hands Ferries'],
     ['Open Water Jobs', 'Open Water'],
@@ -120,6 +128,7 @@ describe('who a list on Paylocity is of', () => {
     'All Jobs ',
     'Current Job Openings',
     'Our Careers',
+    'Job Openings - Harbour',
     'Default',
     'DO NOT USE - Harbour',
     '',

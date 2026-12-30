@@ -6,6 +6,7 @@ import { plainWords } from '../../src/feed/plain-words';
 import { factsOf, momentOf } from '../../src/jobs/facts';
 import { cleaned } from './company';
 import { jobOnPage } from './job-page';
+import { webAddress } from './leads';
 import type { InList, ListingEach } from './systems';
 
 /*
@@ -60,7 +61,9 @@ const NOBODYS =
 /** The employer a list is named for. */
 function namedFor(title: string): string | undefined {
   const name = title.trim();
-  return NOBODYS.test(name) ? undefined : cleaned(name.replace(ITS_LIST, ''));
+  if (NOBODYS.test(name)) return undefined;
+  const its = cleaned(name)?.replace(ITS_LIST, '');
+  return its === undefined || NOBODYS.test(its) ? undefined : its;
 }
 
 function placeOf({ LocationName, ShouldDisplayLocation, JobLocation }: Job): string {
@@ -122,7 +125,7 @@ export const paylocity: ListingEach = {
   listsFirst: true,
   jobOn: (page) => `${HOST}/${JOB.exec(page)?.[1] ?? page}`,
   companyOn: (page) => namedFor(listOn(page)?.ModuleTitle ?? ''),
-  websiteOn: (page) => listOn(page)?.LogoHref ?? undefined,
+  websiteOn: (page) => webAddress(listOn(page)?.LogoHref),
   whoseElse(page) {
     const list = listOn(page);
     const isNobodys = list !== undefined && namedFor(list.ModuleTitle) === undefined;
