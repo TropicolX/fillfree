@@ -384,8 +384,11 @@ describe('reading sites on job systems', () => {
       [NORTHWIND, 'Northwind Air', true, true, 'Diver', 'Cook'],
       [NORTHWIND, 'Northwind Group', true, true, 'Purser'],
     ]);
-    // Once it's been unread for days, it's the site's again, and nobody's jobs are known.
-    expect(by(NOW + 30 * DAY)).toEqual([[NORTHWIND, 'Northwind Group', true, false]]);
+    // Once it's been unread for days, neither's jobs are known, so neither has nothing open.
+    expect(by(NOW + 30 * DAY)).toEqual([
+      [NORTHWIND, 'Northwind Air', true, false],
+      [NORTHWIND, 'Northwind Group', true, false],
+    ]);
   });
 
   it('keeps whose a job is, where its posting says it', async () => {

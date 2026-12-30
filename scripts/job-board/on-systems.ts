@@ -350,7 +350,7 @@ export function onSystems(folder: string, now: number): OnSystem[] {
     const last = sites.get(site) ?? NEW;
     if (last.gone === true) return [];
     const isLate = now - last.readAt > KEPT_FOR;
-    const kept = isLate ? [] : Object.values(last.jobs);
+    const kept = Object.values(last.jobs);
     const isWhole = !isLate && last.more !== true && kept.every(({ job }) => job);
     const byCompany = Map.groupBy(kept, ({ company }) => company ?? last.company);
     // One with no jobs is still an employer's.
@@ -359,7 +359,8 @@ export function onSystems(folder: string, now: number): OnSystem[] {
     return [...byCompany].flatMap(([said, theirs]) => {
       const company = said ?? calledBy(site);
       const employer = BoardEmployer.safeParse({ board: 'careers', name, company }).data;
-      const jobs = theirs.flatMap(({ job }) => job ?? []);
+      // What one had when it was last read still says whose it is.
+      const jobs = isLate ? [] : theirs.flatMap(({ job }) => job ?? []);
       return employer ? [{ employer, isNamed: said !== undefined, jobs, isWhole }] : [];
     });
   });
