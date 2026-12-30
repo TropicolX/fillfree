@@ -1,7 +1,7 @@
 import type { DegreeLevel } from '../../engine/degrees';
 import { type Against, againstOf, type FitAgainst, type TheirTitle } from './against';
 import { keyOf, tellingWords, type PostingAsks, type Term, wordsOf } from './asks';
-import { type Asked, costsOf, scoreOf, SHARE, WITHOUT_LANGUAGE } from './score';
+import { type Asked, asksForYears, costsOf, scoreOf, SHARE, WITHOUT_LANGUAGE } from './score';
 import { countedTerms, earnedInAll, shareOf } from './shares';
 
 /*
@@ -93,7 +93,7 @@ function fitOf(
   // What it asks in years, degree and languages.
   let asked = 0;
   let met = 0;
-  if (asks.years !== undefined) {
+  if (asksForYears(asks.years)) {
     asked += 1;
     if (years !== undefined && years >= asks.years) {
       met += 1;

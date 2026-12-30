@@ -102,6 +102,10 @@ export interface Asked {
   languages: readonly string[];
 }
 
+/** Whether a job asks for any years: "0 to 2 years" asks for none, so there's nothing to meet. */
+export const asksForYears = (years: number | undefined): years is number =>
+  years !== undefined && years > 0;
+
 export interface Scorer {
   /** The profile's words, as those a posting asks for are compared. */
   words: ReadonlySet<string>;
@@ -127,9 +131,9 @@ export function scorer(from: FitAgainst): Scorer | undefined {
     met: ({ years, degree, languages }) => {
       const spoken = languages.filter(speaks).length;
       return {
-        asked: Number(years !== undefined) + Number(degree !== undefined) + languages.length,
+        asked: Number(asksForYears(years)) + Number(degree !== undefined) + languages.length,
         met:
-          Number(years !== undefined && have >= years) +
+          Number(asksForYears(years) && have >= years) +
           Number(degree !== undefined && hasDegree(degree)) +
           spoken,
         speaks: spoken === languages.length,
