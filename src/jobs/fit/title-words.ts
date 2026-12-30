@@ -104,11 +104,13 @@ function sayingWords(words: readonly string[], isOf = false): string[] {
       main.push(word);
     }
   }
-  // "Chief Financial Officer" is a chief: said last, as the kind of work is.
+  // "Chief Financial Officer" is a chief, as "Chief Executive" is: said last, as the kind of work is.
   const chief = main.indexOf('chief');
   const officer = main.indexOf('officer');
   if (chief >= 0 && officer > chief) {
     main.splice(chief, officer + 1 - chief, ...main.slice(chief + 1, officer), 'chief');
+  } else if (chief >= 0 && main[chief + 1] === 'executive') {
+    main.splice(chief, 2, 'executive', 'chief');
   }
   const isWork = (word: string) => workOf(word) > 0;
   const next = words[words.indexOf(main[0] ?? '') + 1] ?? '';

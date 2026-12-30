@@ -59,6 +59,12 @@ describe('the main words of a title', () => {
     expect(words('Chief Rope Officer')).toBe('rope chief');
     expect(words('Chief Officer, Night Ferry')).toBe('chief night ferry');
     expect(words('Rope Officer to the Chief')).toBe('rope officer chief');
+    // And a chief executive, with their "officer" or without.
+    expect(words('Chief Executive Officer')).toBe('executive chief');
+    expect(words('Chief Executive')).toBe('executive chief');
+    expect(words('Group Chief Executive, Ferries')).toBe('group executive chief');
+    expect(words('Executive Assistant')).toBe('executive assistant');
+    expect(words('Chief Rope Executive')).toBe('chief rope executive');
     expect(words('Rope Engineer in Training')).toBe('rope training engineer');
     // A head or a lead of something, whoever they're of.
     expect(words('Head of Ropes and Sails')).toBe('rope sail head');
@@ -385,6 +391,16 @@ describe('how alike titles are', () => {
     const now = 'Moved from diving, now assistant to the night nurse';
     expect(alikeSaid(now, nurse)[1]).toBeLessThan(0.5);
     expect(alikeSaid('Rope manager. Writer. Diver.', titles)[0]).toBe(1);
+    // A letter with a mark on it is one of its word's, at a sentence's end or beside an "or".
+    for (const said of [
+      'Rope manager diplômé. Writer.',
+      'Diver at a café. Rope manager.',
+      'Engineer in tech. Rope manager.',
+    ]) {
+      expect(alikeSaid(said, titles)[0], said).toBe(1);
+    }
+    expect(titlesIn('Señor Rope')).toEqual([['senor', 'rope']]);
+    expect(titlesIn('Rope Orderly')).toEqual([['rope', 'orderly']]);
     // What comes after can say it's other work.
     expect(alikeSaid('Rope manager assistant', titles)[0]).toBe(0.27);
     // A role's title has only what's in it.

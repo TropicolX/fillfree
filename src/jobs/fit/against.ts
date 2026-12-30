@@ -101,7 +101,10 @@ export function againstOf({ profile, wants, now }: FitAgainst): Against | undefi
   const roles = partsOf.flatMap((parts) => parts.roles);
   const said = partsOf.flatMap((parts) => parts.said);
   const kinds = kindsOf([...roles, ...said]);
-  const skills = new Set(profile.skills.map(({ name }) => keyOf(wordsOf(name))));
+  // One that's all marks, as a resume's stray "•" is, has no words to be found by.
+  const skills = new Set(
+    profile.skills.map(({ name }) => keyOf(wordsOf(name))).filter((key) => key !== ''),
+  );
   const degrees = profile.education
     .map((school) => degreeLevel(school.degree))
     .filter((level) => level !== undefined)

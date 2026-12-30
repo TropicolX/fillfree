@@ -77,7 +77,7 @@ describe('a profile as jobs are measured against it', () => {
         {
           experience: [{ ...ROLE, title: 'Night Purser, Ystad' }],
           headline: 'Harbour pilot | Tide analyst',
-          skills: ['Sonar', 'Route planning'].map((name) => ({ id: name, name })),
+          skills: ['Sonar', 'Route planning', '•'].map((name) => ({ id: name, name })),
         },
         'Fleet planner or tide engineer',
       ) ?? {};
@@ -102,7 +102,7 @@ describe('a profile as jobs are measured against it', () => {
       [0, 0],
       [0, 0],
     ]);
-    // Of one word, a skill of theirs is something of what a job is in.
+    // Of one word, a skill of theirs is something of what a job is in. One that's all marks is none.
     expect(said('sonar', 'engineer')?.[2]).toEqual([0.6, 1]);
     expect(said('route', 'engineer')?.[2]).toEqual([0.2, 1]);
   });

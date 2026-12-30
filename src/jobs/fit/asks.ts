@@ -347,7 +347,7 @@ const LONGEST_SAID = 2000;
  * cuts a word short ("Asst. Manager").
  */
 const SENTENCE_ENDS =
-  /\n|[!?]\s|(?<!\b(?:assoc|asst|co|dept|dir|dr|eng|exec|gen|intl|jr|mgr|no|prof|reg|sr|st|tech|vs|\p{L}))\.\s/giu;
+  /\n|[!?]\s|(?<!(?<![\p{L}\p{M}\p{N}])(?:assoc|asst|co|dept|dir|dr|eng|exec|gen|intl|jr|mgr|no|prof|reg|sr|st|vs|\p{L}))\.\s/giu;
 /**
  * What parts the things someone says of themselves in a list: any mark but those within a word. A
  * dash parts a title's own words as well (`TITLE_PARTS`).
@@ -359,7 +359,7 @@ const LISTED = /\s[/+]\s|[^\p{L}\p{M}\p{N}\s./+#&'’\-‐‑–—]/gu;
  * to the manager").
  */
 const TITLES_PART =
-  /&|\b(?:and|or)\b|(?:(?<!\b(?:assistant|aide|secretary)\s*)|(?<=\bfrom\s.*))\sto\s/giu;
+  /&|(?<![\p{L}\p{M}\p{N}])(?:and|or)(?![\p{L}\p{M}\p{N}])|(?:(?<!\b(?:assistant|aide|secretary)\s*)|(?<=\bfrom\s.*))\sto\s/giu;
 /** What says where they work, or how, after what they are: "Night nurse with ten years at sea". */
 const AFTER_IT = /\s(?=(?:at|based|for|in|on|that|to|where|who|with)\s)/giu;
 

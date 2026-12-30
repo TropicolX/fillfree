@@ -137,6 +137,7 @@ describe('a table as it’s kept in the browser', () => {
       'Senior Harbour Pilots': ['harbour', 'pilot'],
       'Head of Tides and Moorings': ['tide', 'mooring', 'head'],
       'Head Cook': ['cook'],
+      'Chief Executive': ['executive', 'chief'],
       'IT Manager': ['it', 'manager'],
       'Manager, Rope Engineering': ['manager', 'rope', 'engineering'],
       'Purser II (Night)': ['purser'],
