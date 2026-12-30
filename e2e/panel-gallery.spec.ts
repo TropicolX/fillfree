@@ -201,7 +201,7 @@ for (const scheme of SCHEMES) {
     await shoot(panel, scheme, 'job-saved');
     await panel.getByRole('button', { name: 'Skip' }).click();
     await expect(
-      panel.getByRole('region', { name: 'Harbour Pilot' }).getByText('Fit 82 of 100'),
+      panel.getByRole('region', { name: 'Harbour Pilot' }).getByText('Fit 69 of 100'),
     ).toBeVisible();
     await shoot(panel, scheme, 'job-in-applications');
 

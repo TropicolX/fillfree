@@ -50,7 +50,7 @@ describe('the fit of a table’s jobs', () => {
     const fits = [...tableFits(table, its, earned)];
     expect(fits).toEqual(asked.map(({ asks }) => ((asks && fit(asks)?.score) ?? -1) + 1));
     // One more than its score, and 0 where the posting wasn't read or says too little.
-    expect(fits).toEqual([101, 44, 0, 68, 1, 0, 1]);
+    expect(fits).toEqual([76, 31, 0, 57, 5, 0, 4]);
   });
 
   it('goes by everything a job asks, whatever others ask the same of', () => {

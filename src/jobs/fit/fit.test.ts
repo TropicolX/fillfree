@@ -40,29 +40,55 @@ const PLANNER = profileOf({
   languages: [{ id: 'l', name: 'Norwegian' }],
 });
 
+/** A posting that says plenty of what it asks for, and someone who has it all. */
+const PLENTY: PostingAsks = {
+  ...ASKS,
+  terms: ['Sonar', 'AIS', 'Radar', 'Mooring', 'Pilotage', 'Dredging', 'Buoys', 'Charts'].map(
+    (shown) => term(shown, 5),
+  ),
+};
+const EXPERT = profileOf({
+  ...PLANNER,
+  skills: PLENTY.terms.map(({ shown }) => ({ id: shown, name: shown })),
+});
+
 const fitOf = (profile: Profile, asks: PostingAsks = ASKS, wants?: string) =>
   fitter({ profile, now: NOW, ...(wants !== undefined && { wants }) })?.(asks);
 
 describe('a job’s fit against a profile', () => {
   it('scores 0 to 100: its key terms, then its title, then the years, degree and languages', () => {
-    expect(fitOf(PLANNER)?.score).toBe(100);
-    // Half the terms' weight earns 69% of their 60.
-    const half = profileOf({ ...PLANNER, skills: [] });
-    expect(fitOf(half)?.score).toBe(82);
-    // Neither term, the title or any of the three it asks.
-    const other = profileOf({ experience: [role('Deckhand', '2025-01', 'Mooring lines')] });
-    expect(fitOf(other)?.score).toBe(0);
+    expect(fitOf(EXPERT, PLENTY)?.score).toBe(97);
+    // Half the terms' weight earns 64% of their 60.
+    const half = profileOf({ ...EXPERT, skills: EXPERT.skills.slice(4) });
+    expect(fitOf(half, PLENTY)?.score).toBe(78);
+    // None of the terms, the title or any of the three it asks.
+    const other = profileOf({ experience: [role('Deckhand', '2025-01', 'Night watches')] });
+    expect(fitOf(other, PLENTY)?.score).toBe(1);
+  });
+
+  it('is surer of it the more its posting says', () => {
+    const saying = (count: number) => ({ ...PLENTY, terms: PLENTY.terms.slice(0, count) });
+    const counts = [0, 1, 2, 4, 8];
+    // All theirs, from what its title alone says of someone.
+    expect(counts.map((count) => fitOf(EXPERT, saying(count))?.score)).toEqual([
+      67, 82, 88, 94, 97,
+    ]);
+    // And with none of them theirs, down from the same.
+    const without = profileOf({ ...EXPERT, skills: [] });
+    expect(counts.map((count) => fitOf(without, saying(count))?.score)).toEqual([
+      67, 60, 56, 51, 47,
+    ]);
   });
 
   it('counts the title where one of their roles, their headline or what they want next has it', () => {
     const asks = { ...ASKS, terms: [], years: undefined, degree: undefined, languages: [] };
-    expect(fitOf(profileOf({ headline: 'Fleet planner and navigator' }), asks)?.score).toBe(100);
-    // Nothing asked of years, degree or languages counts as all of it met: 15 of 40.
+    expect(fitOf(profileOf({ headline: 'Fleet planner and navigator' }), asks)?.score).toBe(67);
+    // Nothing asked of years, degree or languages counts as all of it met: 15.
     const navigator = profileOf({ headline: 'Navigator' });
-    expect(fitOf(navigator, asks)?.score).toBe(38);
-    expect(fitOf(navigator, asks, 'A fleet planner role')?.score).toBe(100);
+    expect(fitOf(navigator, asks)?.score).toBe(20);
+    expect(fitOf(navigator, asks, 'A fleet planner role')?.score).toBe(67);
     // One of its two words, and all of theirs: two thirds alike.
-    expect(fitOf(profileOf({ headline: 'Planner' }), asks)?.score).toBe(79);
+    expect(fitOf(profileOf({ headline: 'Planner' }), asks)?.score).toBe(52);
     // And says which has it.
     expect(fitOf(profileOf({ headline: 'Fleet planner and navigator' }), asks)?.fits).toEqual([
       { kind: 'title', title: 'Fleet planner and navigator', from: 'headline' },
@@ -72,12 +98,12 @@ describe('a job’s fit against a profile', () => {
     ]);
   });
 
-  it('leaves out of the number a part the posting doesn’t say', () => {
-    expect(fitOf(PLANNER, { ...ASKS, terms: [] })?.score).toBe(100);
-    const noTitle = { ...ASKS, title: [] };
-    expect(fitOf(PLANNER, noTitle)?.score).toBe(100);
-    // Half the terms: 41.5 of their 60, and the 15 it asks, of 75.
-    expect(fitOf(profileOf({ ...PLANNER, skills: [] }), noTitle)?.score).toBe(75);
+  it('is no more for a part the posting doesn’t say', () => {
+    // It’s still of 100, so one that says next to nothing is never the best of them.
+    expect(fitOf(PLANNER, { ...ASKS, terms: [] })?.score).toBe(67);
+    // Without a title, the 25 for it aren’t there to have.
+    expect(fitOf(EXPERT, { ...PLENTY, title: [] })?.score).toBe(70);
+    expect(fitOf(PLANNER, { ...ASKS, title: [] })?.score).toBe(47);
   });
 
   it('has no fit for a posting with neither key terms nor a title to measure', () => {
@@ -85,8 +111,10 @@ describe('a job’s fit against a profile', () => {
   });
 
   it('counts only the terms it asks for, where it says what it asks', () => {
-    const asks = { ...ASKS, terms: [term('Route planning', 3), term('Tide tables', 9, false)] };
-    expect(fitOf(PLANNER, asks)?.score).toBe(100);
+    const asked = { ...ASKS, terms: [term('Route planning', 3)] };
+    const asks = { ...ASKS, terms: [...asked.terms, term('Tide tables', 9, false)] };
+    expect(fitOf(PLANNER, asks)?.score).toBe(77);
+    expect(fitOf(PLANNER, asks)).toEqual(fitOf(PLANNER, asked));
     expect(fitOf(PLANNER, asks)?.words).toEqual([]);
   });
 
@@ -108,13 +136,13 @@ describe('a job’s fit against a profile', () => {
 
   it('gives a longer term’s weight by how many of its words the profile uses', () => {
     const fit = fitOf(PLANNER, { ...ASKS, terms: [term('Night route planning', 4)] });
-    // Two thirds of the weight earn 85% of 60, with the title, years, degree and language met.
-    expect(fit?.score).toBe(91);
+    // 64 of the 96 it earns, with the title, years, degree and language met.
+    expect(fit?.score).toBe(74);
     // Most of it is theirs, so it isn't a word they don't use.
     expect(fit?.words).toEqual([]);
     // One word of the three is still something they don't show.
     const night = fitOf(PLANNER, { ...ASKS, terms: [term('Night tide planning', 4)] });
-    expect(night?.score).toBe(70);
+    expect(night?.score).toBe(68);
     expect(night?.words).toEqual(['Night tide planning']);
   });
 
@@ -140,7 +168,7 @@ describe('a job’s fit against a profile', () => {
       (each) => fitOf(PLANNER, { ...ASKS, terms: each })?.score,
     );
     expect(first).toBe(last);
-    expect(first).toBe(70);
+    expect(first).toBe(68);
   });
 
   it('gives nothing for the small words of a term with hyphens', () => {
@@ -196,12 +224,12 @@ describe('a job’s fit against a profile', () => {
   it('halves the number of a job in a language that isn’t theirs, once however many it asks', () => {
     const only = { ...ASKS, years: undefined, degree: undefined };
     const asksFor = (...languages: string[]) => fitOf(PLANNER, { ...only, languages });
-    expect(asksFor('Norwegian')?.score).toBe(100);
+    expect(asksFor('Norwegian')?.score).toBe(83);
     // All 15 of what it asks are gone too, and the rest is halved: never a strong fit.
-    expect(asksFor('German')?.score).toBe(43);
-    expect(asksFor('German', 'Finnish')?.score).toBe(43);
-    // One of the two: 92.5 without the halving.
-    expect(asksFor('Norwegian', 'German')?.score).toBe(46);
+    expect(asksFor('German')?.score).toBe(34);
+    expect(asksFor('German', 'Finnish')?.score).toBe(34);
+    // One of the two: 75.7 without the halving.
+    expect(asksFor('Norwegian', 'German')?.score).toBe(38);
   });
 
   it('says a language holds it back most where speaking it would give back the most', () => {
@@ -225,7 +253,7 @@ describe('a job’s fit against a profile', () => {
       ...oneTerm,
       skills: terms.map(({ shown }) => ({ id: shown, name: shown })),
     });
-    expect([without?.score, speaking?.score, fitOf(every, alone)?.score]).toEqual([12, 38, 30]);
+    expect([without?.score, speaking?.score, fitOf(every, alone)?.score]).toEqual([5, 25, 13]);
     expect(without?.held).toEqual(german);
   });
 
@@ -273,23 +301,54 @@ describe('a job’s fit against a profile', () => {
   });
 
   it('says what holds it back most: the part that cost it the most points', () => {
-    // At 100, nothing does.
-    expect(fitOf(PLANNER)?.held).toBeUndefined();
-    // Neither of its title's words in their roles: all 25 of the title's points, more than the 18
-    // that route planning, a term their profile doesn't use, costs.
-    const deckhand = profileOf({ ...PLANNER, experience: [role('Deckhand', '2018-01', 'ECDIS')] });
-    expect(fitOf(deckhand)?.held).toEqual({ kind: 'title', part: false });
-    // One of its two words: half the title's 25, the only part it lost.
-    const planner = profileOf({ ...PLANNER, experience: [role('Planner', '2018-01')] });
-    expect(fitOf(planner, { ...ASKS, terms: [] })?.held).toEqual({ kind: 'title', part: true });
+    // With everything it asks for theirs, nothing does.
+    expect(fitOf(EXPERT, PLENTY)).not.toHaveProperty('held');
+    // Neither of its title's words in their roles: all 25 of the title's points, more than two of
+    // its eight terms cost.
+    const deckhand = { ...EXPERT, experience: [role('Deckhand', '2018-01')] };
+    const without = (count: number) =>
+      fitOf(profileOf({ ...deckhand, skills: EXPERT.skills.slice(count) }), PLENTY);
+    expect(without(2)?.held).toEqual({ kind: 'title', part: false });
+    expect(without(6)?.held).toEqual({ kind: 'terms' });
+    // One of its two words: a third of the title's 25, the only part it lost.
+    const planner = profileOf({ ...EXPERT, experience: [role('Planner', '2018-01')] });
+    expect(fitOf(planner, PLENTY)?.held).toEqual({ kind: 'title', part: true });
     // Half the terms' weight: 18 of their 60.
-    expect(fitOf(profileOf({ ...PLANNER, skills: [] }))?.held).toEqual({ kind: 'terms' });
+    const half = profileOf({ ...EXPERT, skills: EXPERT.skills.slice(4) });
+    expect(fitOf(half, PLENTY)?.held).toEqual({ kind: 'terms' });
     // Only what it asks: its first gap.
-    const newer = profileOf({ ...PLANNER, experience: [role('Fleet Planner', '2024-06')] });
-    expect(fitOf(newer, { ...ASKS, terms: [] })?.held).toEqual({
+    const newer = profileOf({ ...EXPERT, experience: [role('Fleet Planner', '2024-06')] });
+    expect(fitOf(newer, PLENTY)?.held).toEqual({
       kind: 'asks',
       gap: { kind: 'years', asked: 5, have: 2 },
     });
+    // The title before what it asks, where both cost it 15: the same work, of another kind.
+    const analyst = profileOf({ ...EXPERT, experience: [], headline: 'Fleet analyst' });
+    const manager = { ...PLENTY, title: ['fleet', 'manager'], degree: undefined, languages: [] };
+    expect(fitOf(analyst, manager)?.held).toEqual({ kind: 'title', part: true });
+  });
+
+  it('says its posting holds it back most where that says too little to tell by', () => {
+    const little = { kind: 'little' };
+    // All that it asks for is theirs, and it's only two things.
+    expect(fitOf(PLANNER)?.held).toEqual(little);
+    expect(fitOf(PLANNER, { ...ASKS, terms: [] })?.held).toEqual(little);
+    // Or it has a title that says nothing.
+    expect(fitOf(EXPERT, { ...PLENTY, title: [] })?.held).toEqual(little);
+    // One word of three that isn't theirs costs less than there being so few.
+    const one = { ...ASKS, terms: [term('Night route planning', 3)] };
+    expect(fitOf(PLANNER, one)?.held).toEqual(little);
+    // Nor is it the one word there is, though it isn't theirs, nor a title of another kind.
+    const sonar = { ...ASKS, terms: [term('Sonar', 3)] };
+    expect(fitOf(PLANNER, sonar)?.held).toEqual(little);
+    const manager = { ...sonar, title: ['fleet', 'manager'] };
+    expect(fitOf(PLANNER, manager)?.held).toEqual(little);
+    // A language that isn't theirs costs more than either.
+    const german = { kind: 'asks', gap: { kind: 'language', language: 'German' } };
+    expect(fitOf(PLANNER, { ...manager, languages: ['German'] })?.held).toEqual(german);
+    // Half of what says plenty, none of it theirs: that's what does.
+    const half = { ...PLENTY, terms: PLENTY.terms.slice(0, 4) };
+    expect(fitOf(profileOf({ ...EXPERT, skills: [] }), half)?.held).toEqual({ kind: 'terms' });
   });
 
   it('has no fit for a profile with nothing to measure', () => {

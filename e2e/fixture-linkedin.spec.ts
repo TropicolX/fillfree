@@ -368,18 +368,18 @@ test.describe('saving the job open on the LinkedIn stand-in', () => {
 
     await panel.getByRole('button', { name: 'Save this job' }).click();
     const saved = panel.getByRole('region', { name: 'Harbour Pilot' });
-    await expect(saved.getByText('Fit 82 of 100')).toBeVisible();
+    await expect(saved.getByText('Fit 69 of 100')).toBeVisible();
 
     await panel.getByRole('button', { name: 'Skip' }).click();
     const kept = panel.getByRole('region', { name: 'Harbour Pilot' });
     await expect(kept.getByRole('status')).toBeFocused();
     await expect(kept.getByRole('status')).toHaveText('In your applications, at Saved.');
-    await expect(kept.getByText('Fit 82 of 100')).toBeVisible();
+    await expect(kept.getByText('Fit 69 of 100')).toBeVisible();
     await expect(
       panel.getByRole('region', { name: 'How you fit this job' }).getByRole('listitem').first(),
     ).toHaveText('Your roles include Deputy Harbour Pilot, its title.');
     // From what was kept of it: opened again, nothing on the page is read.
     await panel.reload();
-    await expect(kept.getByText('Fit 82 of 100')).toBeVisible();
+    await expect(kept.getByText('Fit 69 of 100')).toBeVisible();
   });
 });
