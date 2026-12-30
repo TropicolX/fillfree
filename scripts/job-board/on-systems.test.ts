@@ -438,6 +438,55 @@ describe('reading sites on job systems', () => {
     expect(await on('Northwind Staffing', [])).toEqual([[0], '0 jobs on 0', leftOut(0, 0)]);
   });
 
+  it('takes whose a job is from its list, where its own page doesn’t say', async () => {
+    writeOnSystems(folder, ['northwind.zohorecruit.com']);
+    const inField = (id: string, value: unknown) =>
+      `<input type="hidden" value="${JSON.stringify(value).replaceAll('"', '&#34;')}" id="${id}">`;
+    const diver = { id: '4401', Posting_Title: 'Diver', Publish: true, Is_Locked: false };
+    const list =
+      inField('meta', { org_info: { company_name: 'Northwind Freight AB', type: 'internal' } }) +
+      inField('jobs', [diver, { ...diver, id: '4402', Job_Description: 'Go down.' }]);
+    const own = `<script>var jobs = JSON.parse('${JSON.stringify([diver])}');</script>`;
+    const ask: Ask = (address) =>
+      Promise.resolve(
+        address.startsWith('https://app.jazz.co/')
+          ? { kind: 'failed', why: 'HTTP 503' }
+          : { kind: 'answered', data: address.endsWith('/careers') ? list : own },
+      );
+    await readSystems(folder, ask, NOW);
+    const [site, ...others] = onSystems(folder, NOW);
+    expect(others).toEqual([]);
+    expect(site).toMatchObject({ isNamed: true, employer: { company: 'Northwind Freight AB' } });
+    expect(site?.jobs.map(({ job }) => job)).toEqual(['jobs/Careers/4401', 'jobs/Careers/4402']);
+  });
+
+  it('leaves alone for two months a site that says it’s an agency’s, or gone', async () => {
+    const hosts = ['northwind', 'kelpline', 'tidewater'].map((one) => `${one}.zohorecruit.com`);
+    writeOnSystems(folder, hosts);
+    const field = (id: string, value: unknown) =>
+      `<input type="hidden" value="${JSON.stringify(value).replaceAll('"', '&#34;')}" id="${id}">`;
+    const theirs = (type: string) => field('meta', { org_info: { type } }) + field('jobs', []);
+    const pages = [theirs('internal'), theirs('staffing'), '<title>Page does not exist</title>'];
+    const asked: string[] = [];
+    const ask: Ask = (address) => {
+      const { hostname } = new URL(address);
+      const at = hosts.indexOf(hostname);
+      if (at >= 0) asked.push(hostname);
+      return Promise.resolve(
+        at < 0 ? { kind: 'failed', why: 'HTTP 503' } : { kind: 'answered', data: pages[at] },
+      );
+    };
+    const said = await readSystems(folder, ask, NOW);
+    expect(said).toContain('\n  1 are gone, and 0 have');
+    expect(said).toContain('\n  1 are recruitment agencies’, whose 0 jobs are left out');
+    expect(onSystems(folder, NOW).map(({ employer }) => employer.name)).toEqual([hosts[0]]);
+    expect(asked).toHaveLength(3);
+    await readSystems(folder, ask, NOW + 59 * DAY);
+    expect(asked.slice(3)).toEqual([hosts[0]]);
+    await readSystems(folder, ask, NOW + 60 * DAY);
+    expect(asked.slice(4).sort()).toEqual(hosts.slice(1).sort());
+  });
+
   it('keeps whose a job is, where its posting says it', async () => {
     writeOnSystems(folder, ['northwind.careerplug.com']);
     const item = (id: number, name: string) => ({
