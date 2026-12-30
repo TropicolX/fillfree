@@ -44,7 +44,7 @@ export interface Linked {
   company: string;
   /** Its pages that list its jobs, by where each is on the site: "about/careers". */
   on: string[];
-  /** When those were last looked for, from its front page on. */
+  /** When those were last looked for, from its front page on: 0 where not all of the way was read. */
   foundAt: number;
   /** Its jobs, by the same. */
   jobs: Record<string, Kept>;
@@ -147,7 +147,9 @@ async function listsOf(
   }
   // Copied out: words cut from a page keep all of it.
   const company = structuredClone(ownerOf(host, first.markup));
-  return { company, foundAt: now, lists, links: jobLinksOn(lists, titles), asked };
+  const isWhole = [...asked.values()].every(({ kind }) => kind !== 'failed');
+  const links = jobLinksOn(lists, titles);
+  return { company, foundAt: isWhole ? now : 0, lists, links, asked };
 }
 
 /** Jobs with those only words told of under the name that all of the others' data has, if it's one. */
@@ -181,8 +183,10 @@ export async function readLinked(
   const pages = jobsAmong([...links.keys()].filter(mayAsk), { isKnown });
   const listed = new Set(pages.map(nameIn));
   /** The lists that couldn't be read: a job that nothing links to may be on one. */
+  const isJobs = (address: string) =>
+    links.has(address) && last?.on.includes(nameIn(address)) !== true;
   const unread = [...asked]
-    .filter(([address, { kind }]) => kind === 'failed' && !links.has(address))
+    .filter(([address, { kind }]) => kind === 'failed' && !isJobs(address))
     .map(([address]) => nameIn(address));
   const mayStay = (name: string) => listed.has(name) || unread.length > 0;
   const jobs = new Map(

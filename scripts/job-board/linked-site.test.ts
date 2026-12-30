@@ -344,6 +344,39 @@ describe('a site read by its own links again', () => {
       expect(titles?.toSorted()).toEqual(['Cook', 'Night Pilot']);
     }
   });
+
+  it('keeps one whose address is like its jobs’ too', async () => {
+    const web = {
+      ...WEB,
+      careers: page(link('/careers/night-pilot') + link('/careers/at-sea')),
+      'careers/at-sea': page(link('/careers/cook')),
+      'careers/cook': job('Cook'),
+    };
+    const last = await readBefore(web);
+    expect(last.on).toEqual(['careers', 'careers/at-sea']);
+    const some = await read({ ...web, 'careers/at-sea': REFUSED }, { last, now: later });
+    expect(some.titles?.toSorted()).toEqual(['Cook', 'Night Pilot']);
+    expect(some.came?.on).toEqual(['careers', 'careers/at-sea']);
+  });
+
+  it('is looked for from its front page on again where a page on the way refused', async () => {
+    const web = {
+      ...WEB,
+      careers: page(link('/careers/night-pilot') + link('/jobs/all')),
+      'jobs/all': page(link('/careers/night-pilot') + link('/careers/cook')),
+      'careers/cook': job('Cook'),
+    };
+    const now = NOW + 14 * DAY;
+    for (const last of [await readBefore(web), undefined]) {
+      const some = await read({ ...web, careers: REFUSED }, { last, now });
+      expect(some.came).toMatchObject({ on: ['careers'], foundAt: 0 });
+      const { titles, came } = await read(web, { last: some.came, now: now + DAY });
+      expect(titles?.toSorted()).toEqual(['Cook', 'Night Pilot']);
+      expect(came).toMatchObject({ on: ['jobs/all'], foundAt: now + DAY });
+    }
+    // One that's gone leads nowhere.
+    expect((await read({ '': page(link('/careers') + link('/jobs')) })).came?.foundAt).toBe(NOW);
+  });
 });
 
 describe('a site with more to read than there’s time for', () => {
