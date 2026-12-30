@@ -44,7 +44,7 @@ const ENOUGH_REFUSED = 3;
 const LONGEST_ADDRESS = 2000;
 
 /** A job as it's kept between runs. */
-interface Kept {
+export interface Kept {
   company: string;
   job: BoardJob;
   /** When its page was last read. */
@@ -53,6 +53,8 @@ interface Kept {
   until?: number;
   /** Whether it says it's for a client of whoever wrote it. */
   forClient?: true;
+  /** Whether nothing but its page's words told of it, as its title and all. */
+  inWords?: true;
 }
 
 /** A page that looks like a job's, and had none to keep when it was read. */
@@ -154,7 +156,7 @@ async function listOf(
 }
 
 /** What a job's page says, as it's kept: none where it's closed. */
-function keptFrom(
+export function keptFrom(
   { listed, regions, until }: JobPage,
   company: string,
   name: string,

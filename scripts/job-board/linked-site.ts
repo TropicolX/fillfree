@@ -1,0 +1,234 @@
+import { jobsPagesOn } from '../../src/boards/on-page';
+import { wasAsked, type Answer, type Ask } from './ask';
+import { keptFrom, type Kept, type Unread } from './careers-site';
+import { namedInList } from './company';
+import type { Towns } from './gazetteer';
+import { jobLinksOn, pagesLinkedOn, type PageOf } from './job-links';
+import { jobOnPage } from './job-page';
+import type { Titles } from './known-titles';
+import { jobInWords } from './page-in-words';
+import type { Rules } from './robots';
+import { jobsAmong, nameIn, shapeOf } from './site-pages';
+import { bare } from './sites';
+import { countryOf, ownerOf } from './whose-site';
+
+/*
+ * The jobs on an employer's own site that says them to people alone: its lists for search engines
+ * don't have them, or their pages have no data. So it's read as a person reads it: from its front
+ * page to the pages that list its jobs, and by the links there. A job is open for as long as one of
+ * those still links to it.
+ */
+
+const MINUTE = 60 * 1000;
+const DAY = 24 * 60 * MINUTE;
+
+/** How far from the front page its lists are looked for, and how many pages are read that far. */
+const DEEPEST = 2;
+const MOST_LISTS = 3;
+/** Where a site has its jobs whose front page doesn't link to them. */
+const USUAL = ['careers', 'jobs'];
+/** The most pages that a run opens of those the lists link to, and how long it takes over a site. */
+const MOST_PAGES = 100;
+const LONGEST = 10 * MINUTE;
+/** How many of those in a row can be refused before a site is left for the run. */
+const ENOUGH_REFUSED = 3;
+
+/** How long before a page is read again, whether it had a job or not. */
+const LASTS = 14 * DAY;
+/** How long a job is kept where neither its page can be read, nor all the lists. */
+const GIVEN_UP_AFTER = 30 * DAY;
+
+/** What's kept of such a site. */
+export interface Linked {
+  /** Whose it is. */
+  company: string;
+  /** Its pages that list its jobs, by where each is on the site: "about/careers". */
+  on: string[];
+  /** Its jobs, by the same. */
+  jobs: Record<string, Kept>;
+  /** The pages its lists link to that had no job to keep, and when they were last asked for. */
+  others: Record<string, number>;
+  /** Whether there are any it wasn't asked for, for want of time. */
+  more?: true;
+}
+
+/** What tells a job where nothing in a page's data does. */
+export interface Telling extends Towns {
+  titles: Titles;
+}
+
+/** A page of a site that came of asking, where it's still on it. */
+function pageOf(site: string, address: string, answer: Answer): PageOf | undefined {
+  if (answer.kind !== 'answered') return undefined;
+  const { from: at = address } = answer;
+  const isThere = bare(new URL(at).host) === bare(new URL(site).host);
+  return isThere ? { at, markup: String(answer.data) } : undefined;
+}
+
+/** The fewest of some lists, or nearly, that have a link to each of the jobs that any of them has. */
+function fewestOf(lists: readonly PageOf[], isJob: (name: string) => boolean): string[] {
+  const each = lists.map((list) => ({
+    on: nameIn(list.at),
+    jobs: new Set([...pagesLinkedOn(list)].map(([page]) => nameIn(page)).filter(isJob)),
+  }));
+  const mostOf = (left: ReadonlySet<string>) =>
+    each.reduce((best, one) =>
+      one.jobs.intersection(left).size > best.jobs.intersection(left).size ? one : best,
+    );
+  const fewest: string[] = [];
+  let left = new Set(each.flatMap(({ jobs }) => [...jobs]));
+  while (left.size > 0) {
+    const best = mostOf(left);
+    fewest.push(best.on);
+    left = left.difference(best.jobs);
+  }
+  return fewest;
+}
+
+/** A site's lists of its jobs, as far as they could be read. */
+interface Lists {
+  company: string;
+  lists: PageOf[];
+  /** The jobs' pages they link to, with what the links say. */
+  links: Map<string, string[]>;
+  /** What came of each page asked for, as one can be a job's page too. */
+  asked: Map<string, Answer>;
+}
+
+/** Finds a site's lists: where they were the last time, else from its front page on. */
+async function listsOf(
+  site: string,
+  last: Linked | undefined,
+  titles: Titles,
+  ask: (address: string) => Promise<Answer | undefined>,
+): Promise<Lists | Unread> {
+  const asked: Lists['asked'] = new Map();
+  const at = (name: string) => `${site}/${name}`;
+  const read = async (addresses: readonly string[]): Promise<PageOf[]> => {
+    const lists: PageOf[] = [];
+    for (const address of addresses) {
+      const answer = asked.get(address) ?? (await ask(address));
+      if (answer === undefined) continue;
+      asked.set(address, answer);
+      const page = pageOf(site, address, answer);
+      if (page !== undefined) lists.push(page);
+    }
+    return lists;
+  };
+  if (last !== undefined) {
+    const lists = await read(last.on.map(at));
+    const links = jobLinksOn(lists, titles);
+    if (links.size > 0) return { company: last.company, lists, links, asked };
+  }
+
+  const front = at('');
+  const lists = await read([front]);
+  const [first] = lists;
+  if (first === undefined) {
+    const answer = asked.get(front);
+    return { why: answer?.kind === 'failed' ? answer.why : 'its front page isn’t there' };
+  }
+  const { host, hostname } = new URL(site);
+  const isOnSite = (other: string) => bare(other) === bare(hostname);
+  const had = new Set([front]);
+  let from = lists;
+  for (let depth = 1; depth <= DEEPEST; depth += 1) {
+    const linked = from.flatMap((page) => jobsPagesOn(page.markup, page.at, isOnSite));
+    const pages = new Set(linked.length === 0 && depth === 1 ? USUAL.map(at) : linked);
+    const next = [...pages.difference(had)].slice(0, MOST_LISTS);
+    for (const address of next) had.add(address);
+    from = await read(next);
+    lists.push(...from);
+  }
+  // Copied out: words cut from a page keep all of it.
+  const company = structuredClone(ownerOf(host, first.markup));
+  return { company, lists, links: jobLinksOn(lists, titles), asked };
+}
+
+/** Jobs with those only words told of under the name that all of the others' data has, if it's one. */
+function underOneName(jobs: ReadonlyMap<string, Kept>, company: string) {
+  const said = new Set([...jobs.values()].flatMap((job) => (job.inWords ? [] : job.company)));
+  const [name = company] = said.size === 1 ? said : [];
+  const theirs = [...jobs].map(
+    ([at, job]) => [at, job.inWords ? { ...job, company: name } : job] as const,
+  );
+  return { company: name, jobs: Object.fromEntries(theirs) } satisfies Partial<Linked>;
+}
+
+/** What a site has now by its own links, by its origin, from what it had the last time. */
+export async function readLinked(
+  site: string,
+  { mayAsk, gap }: Rules,
+  last: Linked | undefined,
+  { titles, ...towns }: Telling,
+  ask: Ask,
+  now: number,
+): Promise<Linked | Unread> {
+  const within = { gap, until: Date.now() + LONGEST };
+  const askFor = (address: string) =>
+    mayAsk(address) ? ask(address, 'page', within) : Promise.resolve(undefined);
+  const found = await listsOf(site, last, titles, askFor);
+  if ('why' in found) return found;
+  const { company, lists, links, asked } = found;
+
+  const before = new Map(Object.entries(last?.jobs ?? {}));
+  const isKnown = (name: string) => before.has(name);
+  const pages = jobsAmong([...links.keys()].filter(mayAsk), { isKnown });
+  const listed = new Set(pages.map(nameIn));
+  /** One that nothing links to may be on a list that couldn't be read. */
+  const isWhole = [...asked.values()].every(({ kind }) => kind !== 'failed');
+  const mayStay = (name: string) => listed.has(name) || !isWhole;
+  const jobs = new Map(
+    [...before].filter(
+      ([name, { readAt, until = Infinity }]) =>
+        mayStay(name) && until > now && now - readAt < GIVEN_UP_AFTER,
+    ),
+  );
+  const others = new Map(Object.entries(last?.others ?? {}).filter(([name]) => mayStay(name)));
+  const askedAt = (address: string) => {
+    const name = nameIn(address);
+    return Math.max(jobs.get(name)?.readAt ?? 0, others.get(name) ?? 0);
+  };
+  const due = pages
+    .filter((address) => now - askedAt(address) >= LASTS)
+    .sort((one, other) => askedAt(one) - askedAt(other));
+
+  const places = { titles, ...towns, country: countryOf(new URL(site).host) };
+  let refused = 0;
+  let more = due.length > MOST_PAGES;
+  for (const address of due.slice(0, MOST_PAGES)) {
+    if (refused >= ENOUGH_REFUSED) break;
+    const answer = asked.get(address) ?? (await ask(address, 'page', within));
+    if (!wasAsked(answer)) {
+      more = true;
+      break;
+    }
+    const name = nameIn(address);
+    others.set(name, now);
+    if (answer.kind === 'failed') {
+      refused += 1;
+      continue;
+    }
+    refused = 0;
+    jobs.delete(name);
+    const page = pageOf(site, address, answer);
+    // A closed job's can lead to the site's list of them.
+    if (page === undefined || shapeOf(page.at) !== shapeOf(address)) continue;
+    const inData = jobOnPage(page.markup);
+    const listed = inData?.listed ?? jobInWords(page, links.get(address) ?? [], places);
+    if (listed === undefined) continue;
+    const theirs = namedInList({ name: inData?.company }) ?? company;
+    const kept = keptFrom({ company, ...inData, listed }, theirs, name, now);
+    if (kept === undefined) continue;
+    others.delete(name);
+    const foundAt = before.get(name)?.job.foundAt ?? now;
+    const inWords = inData === undefined && { inWords: true as const };
+    jobs.set(name, { ...kept, ...inWords, job: { ...kept.job, foundAt }, readAt: now });
+  }
+  return {
+    ...underOneName(jobs, company),
+    on: fewestOf(lists, (name) => jobs.has(name)),
+    others: Object.fromEntries(others),
+    ...(more && { more }),
+  };
+}

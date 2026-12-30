@@ -1,0 +1,350 @@
+import { describe, expect, it } from 'vitest';
+import { GIVEN_UP, OUT_OF_TIME, type Answer } from './ask';
+import type { Titles } from './known-titles';
+import { readLinked, type Linked } from './linked-site';
+import { rulesIn } from './robots';
+
+const SITE = 'https://www.kelpline.example';
+const NOW = Date.UTC(2027, 0, 11);
+const DAY = 24 * 60 * 60 * 1000;
+const TITLES: Titles = {
+  titles: new Set(['night pilot', 'fleet planner', 'cook']),
+  roles: new Set(['pilot']),
+};
+const TOWNS = new Map([['Pellworth', { country: 'NO', size: 9000 }]]);
+const TELLING = {
+  titles: TITLES,
+  named: (name: string) => TOWNS.get(name),
+  isTown: (name: string) => TOWNS.has(name),
+};
+
+const page = (data: string, from?: string): Answer => ({
+  kind: 'answered',
+  data,
+  ...(from !== undefined && { from }),
+});
+const REFUSED: Answer = { kind: 'failed', why: 'HTTP 403' };
+const LATE: Answer = { kind: 'failed', why: OUT_OF_TIME };
+
+const link = (to: string, says = to) => `<a href="${to}">${says}</a>`;
+const MUCH = `<p>${'You sail our boats at night. '.repeat(14)}Send us your CV.</p>`;
+/** A job's page with nothing but words on it. */
+const job = (title: string, place = '') => page(`<h1>${title}</h1><p>${place}</p>${MUCH}`);
+const FRONT = page(
+  `<title>Kelpline Ports | Night boats</title>${link('/careers', 'Careers')}
+  ${link('https://tidewater.example/careers', 'Careers at Tidewater')}`,
+);
+/** A site whose front page leads to a list of two jobs. */
+const WEB: Record<string, Answer> = {
+  '': FRONT,
+  careers: page(link('/careers/night-pilot') + link('/careers/fleet-planner')),
+  'careers/night-pilot': job('Night Pilot', 'Location: Pellworth'),
+  'careers/fleet-planner': job('Fleet Planner', 'Hamburg'),
+};
+
+/** Reads a site, and gives what's kept and what was asked for, by where it is on the site. */
+async function read(
+  web: Record<string, Answer>,
+  {
+    last,
+    now = NOW,
+    robots = '',
+    site = SITE,
+  }: { last?: Linked; now?: number; robots?: string; site?: string } = {},
+) {
+  const asked: string[] = [];
+  const ask = (address: string): Promise<Answer> => {
+    const name = address.replace(`${site}/`, '');
+    asked.push(name);
+    return Promise.resolve(web[name] ?? { kind: 'gone' });
+  };
+  const came = await readLinked(site, rulesIn(robots, site), last, TELLING, ask, now);
+  if ('why' in came) return { asked, why: came.why };
+  const titles = Object.values(came.jobs).map(({ job }) => job.title);
+  return { asked, came, titles };
+}
+/** What a site had when it was read before. */
+async function readBefore(web = WEB, now = NOW): Promise<Linked> {
+  const { came } = await read(web, { now });
+  if (came === undefined) throw new Error('It has none');
+  return came;
+}
+
+describe('a site read by its own links', () => {
+  it('has the jobs its lists link to, found from its front page on', async () => {
+    const { came, asked } = await read(WEB);
+    expect(asked).toEqual(['', 'careers', 'careers/night-pilot', 'careers/fleet-planner']);
+    expect(came).toMatchObject({
+      company: 'Kelpline Ports',
+      on: ['careers'],
+      jobs: {
+        'careers/night-pilot': {
+          company: 'Kelpline Ports',
+          readAt: NOW,
+          inWords: true,
+          job: { title: 'Night Pilot', places: ['Pellworth'], countries: ['NO'], foundAt: NOW },
+        },
+        'careers/fleet-planner': { job: { places: ['Hamburg'], countries: ['DE'] } },
+      },
+      others: {},
+    });
+    expect(came).not.toHaveProperty('more');
+  });
+
+  it('is looked for at the usual pages where its front page leads to none', async () => {
+    const web = { ...WEB, '': page('<title>Kelpline</title>') };
+    const { asked, titles } = await read(web);
+    expect(asked.slice(0, 3)).toEqual(['', 'careers', 'jobs']);
+    expect(titles).toEqual(['Night Pilot', 'Fleet Planner']);
+  });
+
+  it('is looked for two pages from the front one, three at each, and no further', async () => {
+    const to = (...names: string[]) => page(names.map((name) => link(`/${name}`)).join(''));
+    const { asked } = await read({
+      '': to('jobs/a', 'jobs/b', 'jobs/c', 'jobs/d'),
+      'jobs/a': to('jobs/b', 'jobs/a/1'),
+      'jobs/b': page(['', 'jobs/a/1', 'jobs/b/1'].map((at) => link(`/${at}`, 'Jobs')).join('')),
+      'jobs/c': to('jobs/c/1', 'jobs/c/2'),
+      'jobs/a/1': to('jobs/a/1/x'),
+    });
+    expect(asked.slice(0, 4)).toEqual(['', 'jobs/a', 'jobs/b', 'jobs/c']);
+    expect(asked.slice(4)).toEqual(['jobs/a/1', 'jobs/b/1', 'jobs/c/1']);
+  });
+
+  it('has what the links to a job say of it, and the country the site is in', async () => {
+    const says = link('/careers/night-pilot', 'Night Pilot<br>Hamburg');
+    const web = {
+      ...WEB,
+      careers: page(says + link('/careers/fleet-planner')),
+      'careers/night-pilot': job('Night Pilot'),
+      'careers/fleet-planner': job('Fleet Planner'),
+    };
+    const { came } = await read(web, { site: 'https://kelpline.se' });
+    expect(came?.jobs).toMatchObject({
+      'careers/night-pilot': { job: { places: ['Hamburg'], countries: ['DE'] } },
+      'careers/fleet-planner': { job: { places: [], countries: ['SE'] } },
+    });
+  });
+
+  it('is asked for only what its rules let in, at the pace they ask for', async () => {
+    const { asked, titles } = await read(WEB, {
+      robots: 'User-agent: *\nDisallow: /careers/fleet-planner',
+    });
+    expect(asked).not.toContain('careers/fleet-planner');
+    expect(titles).toEqual(['Night Pilot']);
+    expect((await read(WEB, { robots: 'User-agent: *\nDisallow: /careers' })).asked).toEqual(['']);
+    const none = await read(WEB, { robots: 'User-agent: *\nDisallow: /' });
+    expect(none).toEqual({ asked: [], why: 'its front page isn’t there' });
+  });
+
+  /** A job's page with data on it that says whose it is. */
+  const cookAt = (name: string) => {
+    const data = { '@type': 'JobPosting', title: 'Cook', hiringOrganization: { name } };
+    return page(`<script type="application/ld+json">${JSON.stringify(data)}</script>`);
+  };
+
+  it('goes by the name in its data everywhere, where that’s one', async () => {
+    const lists = page(`${link('/careers/night-pilot')}${link('/careers/a')}${link('/careers/b')}`);
+    const web = { ...WEB, careers: lists, 'careers/a': cookAt('Kelp & Line') };
+    const { came } = await read({ ...web, 'careers/b': cookAt('Kelp & Line') });
+    expect(came?.company).toBe('Kelp & Line');
+    const whose = (linked?: Linked) => Object.values(linked?.jobs ?? {}).map((job) => job.company);
+    expect(whose(came)).toEqual(['Kelp & Line', 'Kelp & Line', 'Kelp & Line']);
+
+    const { came: two } = await read({ ...web, 'careers/b': cookAt('Tidewater') });
+    expect(two?.company).toBe('Kelpline Ports');
+    expect(whose(two)).toEqual(['Kelpline Ports', 'Kelp & Line', 'Tidewater']);
+  });
+
+  it('can have data on some of its pages, which says whose the job is too', async () => {
+    const { came } = await read({ ...WEB, 'careers/night-pilot': cookAt('Tidewater') });
+    expect(came?.jobs['careers/night-pilot']).not.toHaveProperty('inWords');
+    expect(came?.jobs['careers/night-pilot']).toMatchObject({
+      company: 'Tidewater',
+      job: { title: 'Cook' },
+    });
+  });
+
+  it('has none on a page that’s gone, leads elsewhere or has no job', async () => {
+    const both = link('/careers/night-pilot') + link('/careers/fleet-planner');
+    for (const other of [
+      page(`<h1>Night Pilot</h1>${MUCH}${both}`, `${SITE}/careers`),
+      page(`<h1>Night Pilot</h1>${MUCH}`, 'https://tidewater.example/careers/night-pilot'),
+      page('<h1>Our crew</h1>'),
+      { kind: 'gone' } as const,
+    ]) {
+      const { came, titles } = await read({ ...WEB, 'careers/night-pilot': other });
+      expect(titles).toEqual(['Fleet Planner']);
+      expect(came?.others).toEqual({ 'careers/night-pilot': NOW });
+    }
+  });
+
+  it('is told why it can’t be read by its front page', async () => {
+    expect(await read({ '': REFUSED })).toMatchObject({ why: 'HTTP 403' });
+    expect(await read({})).toMatchObject({ why: 'its front page isn’t there' });
+  });
+});
+
+describe('a site read by its own links again', () => {
+  const later = NOW + 2 * DAY;
+
+  it('is asked for its lists and what’s new on them alone', async () => {
+    const last = await readBefore();
+    const more = page(link('/careers/night-pilot') + link('/careers/cook'));
+    const { asked, came, titles } = await read(
+      { ...WEB, careers: more, 'careers/cook': job('Cook') },
+      { last, now: later },
+    );
+    expect(asked).toEqual(['careers', 'careers/cook']);
+    // What no list links to is no longer open.
+    expect(titles).toEqual(['Night Pilot', 'Cook']);
+    expect(came?.jobs['careers/night-pilot']?.readAt).toBe(NOW);
+  });
+
+  it('is looked for from its front page on where its lists have none', async () => {
+    const last = await readBefore();
+    const { asked, titles } = await read(
+      { '': page(link('/jobs')), jobs: page(link('/jobs/cook')), 'jobs/cook': job('Cook') },
+      { last, now: later },
+    );
+    expect(asked).toEqual(['careers', '', 'jobs', 'jobs/cook']);
+    expect(titles).toEqual(['Cook']);
+    expect((await read({ '': FRONT }, { last, now: later })).came?.jobs).toEqual({});
+    // The list can be there still, and lead to another.
+    const moved = {
+      ...WEB,
+      careers: page(link('/careers/open')),
+      'careers/open': page(link('/careers/cook')),
+      'careers/cook': job('Cook'),
+    };
+    const again = await read(moved, { last, now: later });
+    expect(again.asked).toEqual(['careers', '', 'careers/open', 'careers/cook']);
+    expect(again.titles).toEqual(['Cook']);
+  });
+
+  it('keeps a job in the language it was read in', async () => {
+    const swedish = 'careers/sv/night-pilot';
+    const last = await readBefore({
+      ...WEB,
+      careers: page(link(`/${swedish}`)),
+      [swedish]: job('Night Pilot'),
+    });
+    const careers = page(link(`/${swedish}`) + link('/careers/en/night-pilot'));
+    const { asked, came } = await read({ ...WEB, careers }, { last, now: later });
+    expect(asked).toEqual(['careers']);
+    expect(Object.keys(came?.jobs ?? {})).toEqual([swedish]);
+  });
+
+  it('has no job past the last day its page gives', async () => {
+    const data = JSON.stringify({
+      '@type': 'JobPosting',
+      title: 'Cook',
+      validThrough: new Date(NOW + DAY).toISOString(),
+    });
+    const web = {
+      ...WEB,
+      'careers/night-pilot': page(`<script type="application/ld+json">${data}</script>`),
+    };
+    const last = await readBefore(web);
+    expect(Object.keys(last.jobs)).toContain('careers/night-pilot');
+    expect((await read(web, { last, now: NOW + 5 * DAY })).titles).toEqual(['Fleet Planner']);
+  });
+
+  it('keeps the only lists it needs, those that have the most jobs first', async () => {
+    const web = {
+      '': page(link('/careers') + link('/jobs') + link('/jobs/crew')),
+      careers: page(link('/careers/night-pilot')),
+      jobs: page(link('/careers/night-pilot') + link('/careers/fleet-planner')),
+      'jobs/crew': page(link('/careers/fleet-planner') + link('/careers/cook')),
+      'careers/night-pilot': job('Night Pilot'),
+      'careers/fleet-planner': job('Fleet Planner'),
+      'careers/cook': job('Cook'),
+    };
+    expect((await readBefore(web)).on).toEqual(['jobs', 'jobs/crew']);
+  });
+
+  it('has its pages opened again after two weeks, with a job and with none', async () => {
+    const web = { ...WEB, 'careers/fleet-planner': page('<h1>Our fleet</h1>') };
+    const last = await readBefore(web);
+    const soon = await read(web, { last, now: NOW + 13 * DAY });
+    expect(soon.asked).toEqual(['careers']);
+    const now = NOW + 14 * DAY;
+    const { asked, came } = await read(WEB, { last, now });
+    expect(asked).toEqual(['careers', 'careers/night-pilot', 'careers/fleet-planner']);
+    expect(came?.jobs).toMatchObject({
+      'careers/night-pilot': { readAt: now, job: { foundAt: NOW } },
+      'careers/fleet-planner': { readAt: now, job: { foundAt: now } },
+    });
+    expect(came?.others).toEqual({});
+    // One can have no job by then, and one that nothing links to is forgotten.
+    const gone = await read({ ...WEB, 'careers/night-pilot': { kind: 'gone' } }, { last, now });
+    expect(gone.titles).toEqual(['Fleet Planner']);
+    expect(gone.came?.others).toEqual({ 'careers/night-pilot': now });
+    const careers = page(link('/careers/night-pilot'));
+    expect((await read({ ...web, careers }, { last, now: later })).came?.others).toEqual({});
+  });
+
+  it('keeps a job whose page can’t be read for a month, and one whose list can’t', async () => {
+    const last = await readBefore();
+    const web = { ...WEB, 'careers/night-pilot': REFUSED };
+    const refused = await read(web, { last, now: NOW + 14 * DAY });
+    expect(refused.came?.jobs['careers/night-pilot']?.readAt).toBe(NOW);
+    expect(refused.came?.others).toEqual({ 'careers/night-pilot': NOW + 14 * DAY });
+    const then = { last: refused.came, now: NOW + 30 * DAY };
+    expect((await read(web, then)).titles).toEqual(['Fleet Planner']);
+
+    const two = { ...last, on: ['careers', 'jobs'] };
+    const some = { careers: page(link('/careers/night-pilot')), jobs: REFUSED };
+    expect((await read(some, { last: two, now: later })).titles).toHaveLength(2);
+    expect((await read({ ...some, jobs: page('') }, { last: two, now: later })).titles).toEqual([
+      'Night Pilot',
+    ]);
+  });
+});
+
+describe('a site with more to read than there’s time for', () => {
+  /** A site with so many jobs. */
+  const withJobs = (many: number): Record<string, Answer> => {
+    const names = Array.from({ length: many }, (_, i) => `careers/night-pilot-${String(i)}`);
+    return {
+      '': FRONT,
+      careers: page(names.map((name) => link(`/${name}`)).join('')),
+      ...Object.fromEntries(names.map((name) => [name, job('Night Pilot')])),
+    };
+  };
+
+  it('has a hundred of its pages read, and the rest the next time', async () => {
+    const web = withJobs(130);
+    const first = await readBefore(web);
+    expect(Object.keys(first.jobs)).toHaveLength(100);
+    expect(first.more).toBe(true);
+    const { came, asked } = await read(web, { last: first, now: NOW + 1 });
+    expect(asked).toHaveLength(31);
+    expect(Object.keys(came?.jobs ?? {})).toHaveLength(130);
+    expect(came).not.toHaveProperty('more');
+  });
+
+  it('has the pages first that it was never asked for', async () => {
+    const last = await readBefore(withJobs(100));
+    const { asked } = await read(withJobs(101), { last, now: NOW + 14 * DAY });
+    expect(asked).toHaveLength(101);
+    expect(asked[1]).toBe('careers/night-pilot-100');
+  });
+
+  it('has what was read by then kept, and is gone on with', async () => {
+    for (const why of [OUT_OF_TIME, GIVEN_UP]) {
+      const { came } = await read({ ...WEB, 'careers/fleet-planner': { kind: 'failed', why } });
+      expect(came).toMatchObject({ more: true, others: {} });
+      expect(Object.keys(came?.jobs ?? {})).toEqual(['careers/night-pilot']);
+    }
+    expect(await read({ '': LATE })).toMatchObject({ why: OUT_OF_TIME });
+  });
+
+  it('is left alone once three pages in a row refused', async () => {
+    const web = withJobs(9);
+    for (const at of [1, 3, 4, 5]) web[`careers/night-pilot-${String(at)}`] = REFUSED;
+    const { came, asked } = await read(web);
+    expect(asked).toHaveLength(8);
+    expect(Object.keys(came?.jobs ?? {})).toHaveLength(2);
+  });
+});
