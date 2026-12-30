@@ -23,6 +23,9 @@ describe('a visa', () => {
     'No matter where you live, we sponsor visas.',
     'You don’t need to be in Sweden: we sponsor visas.',
     'If you’re not in Sweden yet, we can sponsor your visa.',
+    'US citizenship/visa not required, we will sponsor you',
+    'US citizenship or a work permit is not required: we’ll sponsor you',
+    'US citizenship or a visa isn’t needed, as we sponsor',
   ])('is sponsored: “%s”', (line) => {
     expect(said(line)).toMatchObject({ visa: 'yes' });
   });
@@ -46,6 +49,24 @@ describe('a visa', () => {
     '• US Citizen or permanent resident',
     'Clearance: US Citizen, able to be cleared',
     'Currently a US citizen',
+    'Visa: US citizen/visa only',
+    'US citizens, screening not required',
+    'US citizenship is required while a drug test is not necessary',
+    'US citizenship, and screening is not required',
+    'US citizen (a drug test is not required)',
+    'US citizen – screening not required',
+    'US citizens only - screening not required',
+    'US citizens & screening not required',
+    'US Citizen: clearance not required',
+    'US citizens only: screening not required',
+    'US citizens only / drug test not required',
+    'US citizens/drug test not required',
+    'US Citizen or Green Card holder: sponsorship not needed',
+    'No sponsorship, US citizenship required',
+    'No exceptions: US citizenship is required',
+    'US citizenship and a drug test that’s not mandatory',
+    'US citizens and those with a green card; a clearance isn’t needed',
+    'US citizenship not required, but we can’t sponsor visas',
   ])('isn’t: “%s”', (line) => {
     expect(said(line)).toEqual({ visa: 'no' });
   });
@@ -62,6 +83,18 @@ describe('a visa', () => {
     'We don’t support Mastercard or Visa yet.',
     'We never discriminate on citizenship, and none is required.',
     'We make the web a first-class citizen.',
+    'Visa: US citizenship/visa not required',
+    'US citizenship or a green card is not needed.',
+    'US Citizenship: not a requirement',
+    'US citizenship - not required',
+    'US citizenship/permanent residency: not required',
+    'US citizenship status isn’t a requirement',
+    'US citizenship – not required',
+    'US citizenship or residency are not needed',
+    'US citizenship or a work permit aren’t mandatory',
+    'United States citizenship isn’t necessary.',
+    'No US citizenship is needed.',
+    'No United States citizenship required',
   ])('isn’t said of: “%s”', (line) => {
     expect(said(line)).toEqual({});
   });
