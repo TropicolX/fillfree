@@ -170,11 +170,15 @@ describe('reading sites on job systems', () => {
     expect(await reads(both, NOW + 31 * DAY)).toEqual(found);
     // Nor one that could have come at any time since: it's long since the site was read.
     const three = { ...both, 67: 'Diver' };
-    expect(await reads(three, NOW + 34 * DAY)).toEqual([...found, ['Diver', undefined]]);
+    expect(await reads(three, NOW + 35 * DAY)).toEqual([...found, ['Diver', undefined]]);
     // Or it was there the last time, and couldn't be read.
     const four = { ...three, 68: 'Purser' };
-    expect(await reads(four, NOW + 35 * DAY, ['/68/detail'])).toHaveLength(3);
-    expect((await reads(four, NOW + 36 * DAY)).at(-1)).toEqual(['Purser', undefined]);
+    expect(await reads(four, NOW + 36 * DAY, ['/68/detail'])).toHaveLength(3);
+    expect((await reads(four, NOW + 37 * DAY)).at(-1)).toEqual(['Purser', undefined]);
+    // The first since it had none, though a site with no jobs is left for longer.
+    expect(await reads({}, NOW + 38 * DAY)).toEqual([]);
+    expect(await reads(pilot, NOW + 40 * DAY)).toEqual([]);
+    expect(await reads(pilot, NOW + 41 * DAY)).toEqual([['Harbour Pilot', 41]]);
   });
 
   it('keeps a job whose posting can’t be read now as it was, and asks for it in the next run', async () => {

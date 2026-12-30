@@ -36,8 +36,11 @@ const QUIET_FOR = 3 * DAY;
 const GONE_FOR = 60 * DAY;
 /** How long before a posting is read again, for what its list doesn't say has changed. */
 const POSTING_LASTS = 30 * DAY;
-/** How long after a site was last read a job that wasn't there then is as new as when it's found. */
-const NEWS_FOR = 3 * DAY;
+/**
+ * How long after a site was last read a job that wasn't there then is as new as when it's found:
+ * longer than one with no jobs is left, or its next would never be new.
+ */
+const NEWS_FOR = QUIET_FOR + DAY;
 /** The most postings a site is asked for in a run, so that one with thousands leaves others time. */
 const MOST_POSTINGS = 200;
 
