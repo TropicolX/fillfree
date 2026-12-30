@@ -372,6 +372,10 @@ describe('a site with more to read than there’s time for', () => {
       expect(Object.keys(came?.jobs ?? {})).toEqual(['careers/night-pilot']);
     }
     expect(await read({ '': LATE })).toMatchObject({ why: OUT_OF_TIME });
+    const careers = page(link('/careers/night-pilot') + link('/careers/cook'));
+    const last = await readBefore();
+    const { came } = await read({ ...WEB, careers, 'careers/cook': LATE }, { last });
+    expect(came).toMatchObject({ more: true, on: ['careers'] });
   });
 
   it('is gone on with where there was no time for its lists', async () => {
