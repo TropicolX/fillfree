@@ -4,9 +4,8 @@
 // They're picked from what pages told search engines in a crawl of the web (`web-data.ts`). The names
 // of its files that have been read are kept with the sites, so once they all are there's nothing more
 // to ask for. To them are added those that `pnpm jobs:crawl-careers` has found so far in newer crawls,
-// from the folder's `crawled/`: by their data, and by a heading that's like the title of a job on the
-// board; and the websites of the employers with jobs on a job system (`on-systems.ts`), which may have
-// more of them. No site is asked for anything here.
+// from the folder's `crawled/`, and the websites of the employers with jobs on a job system
+// (`on-systems.ts`), which may have more of them. No site is asked for anything here.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,10 +13,8 @@ import { z } from 'zod';
 import { postingAt } from '../../src/boards/posting';
 import { isAgencyName } from './agency';
 import { writeWhole } from './kept-files';
-import { isLikeTitle, readTitles, type Titles } from './known-titles';
 import { domainFor } from './logo-places';
 import { websitesOnSystems } from './on-systems';
-import { readHeadings } from './page-heading';
 import { PARTS, sitesIn, type Seen } from './web-data';
 
 const Sites = z.object({
@@ -125,35 +122,17 @@ function byHost(hosts: readonly string[]): Sites['sites'] {
   return Object.fromEntries([...once].map((host) => [host, []]));
 }
 
-/**
- * The sites whose page in a crawl may have a job in its words alone, by what it says it's about. How
- * their jobs' pages are written is looked for among pages with data.
- */
-const headedIn = (from: string, crawl: string, titles: Titles): Sites['sites'] =>
-  byHost(
-    Object.entries(readHeadings(from, crawl))
-      .filter(([, [address, heading]]) => isLikeTitle(titles, heading) && !isOnBoard(address))
-      .map(([host]) => host),
-  );
-
 /** The careers sites found in newer crawls, by the crawls' names, the newest last. */
 function crawledIn(folder: string): [from: string, sites: Sites['sites']][] {
   const from = join(folder, 'crawled');
-  // There are none before a folder's first files.
-  const titles = readTitles(folder);
   const files = existsSync(from) ? readdirSync(from).toSorted() : [];
   // Beside them are the links in their pages, for `find.ts`.
   return files
     .filter((file) => file.endsWith('.json'))
-    .flatMap((file): [string, Sites['sites']][] => {
-      const crawl = file.replace(/\.json$/, '');
-      const sites = Sites.shape.sites.parse(JSON.parse(readFileSync(join(from, file), 'utf8')));
-      const headed = titles === undefined ? {} : headedIn(from, crawl, titles);
-      return [
-        [crawl, sites],
-        [`${crawl}, by a heading`, headed],
-      ];
-    });
+    .map((file) => [
+      file.replace(/\.json$/, ''),
+      Sites.shape.sites.parse(JSON.parse(readFileSync(join(from, file), 'utf8'))),
+    ]);
 }
 
 /** The websites of a folder's employers that have jobs on a job system: any that can be their own. */

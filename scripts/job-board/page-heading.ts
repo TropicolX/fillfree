@@ -1,10 +1,6 @@
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { z } from 'zod';
 import { plainWords as wordsOf } from '../../src/engine/fit';
 import { plainWords } from '../../src/feed/plain-words';
 import { saysNoJob } from './crawl-pages';
-import { writeWhole } from './kept-files';
 import { readable } from './site-pages';
 
 /*
@@ -69,30 +65,4 @@ export const headingsOn = (page: string): Heading[] =>
 export function saysSo(heading: string, said: readonly string[]): boolean {
   const words = spelledIn(heading);
   return said.length > 0 && said.filter((word) => words.has(word)).length >= MOST * said.length;
-}
-
-/** The first heading of a page that says what its address says, where it has one. */
-export function headingAt(address: string, page: string): string | undefined {
-  const said = saidIn(address);
-  return headingsOn(seenOf(page)).find(({ says }) => saysSo(says, said))?.says;
-}
-
-/** Such a page of each of some sites, by their hosts: its address, and its heading. */
-export type Headings = Record<string, [address: string, heading: string]>;
-const Headings = z.record(
-  z.string(),
-  z.tuple([z.string(), z.string()]),
-) satisfies z.ZodType<Headings>;
-
-const at = (folder: string, crawl: string) => join(folder, 'headings', `${crawl}.json`);
-
-/** Those a folder has of a crawl's pages so far. */
-export const readHeadings = (folder: string, crawl: string): Headings =>
-  existsSync(at(folder, crawl))
-    ? Headings.parse(JSON.parse(readFileSync(at(folder, crawl), 'utf8')))
-    : {};
-
-export function writeHeadings(folder: string, crawl: string, headings: Headings): void {
-  mkdirSync(join(folder, 'headings'), { recursive: true });
-  writeWhole(at(folder, crawl), headings);
 }
