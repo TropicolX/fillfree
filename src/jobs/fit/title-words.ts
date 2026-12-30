@@ -16,7 +16,7 @@ const NOT_SMALL = 'it';
 const LEVELS = wordSet(`senior sr snr junior jr lead principal staff head intern internship graduate
   grad new trainee apprentice apprenticeship placement student associate entry mid level i ii iii iv
   vice deputy acting interim registered licensed certified role job position opportunity
-  vacancy needed remote hybrid onsite contract contractor freelance permanent temporary temp seasonal
+  vacancy needed experienced remote hybrid onsite contract contractor freelance permanent temporary temp seasonal
   summer parttime fulltime ausbildung werkstudent praktikum praktikant stage stagiaire stagiair
   alternance vacature
   de du des la le les et en der die das und fur im zum zur als van het een voor el los y e di del da
@@ -88,9 +88,10 @@ export const isSoftware = (word: string): boolean => SOFTWARE.has(word);
 
 /**
  * The words of a title that say something of the job, in the order they're said.
- * @param next What's as good as said right after them.
+ * @param isOf Whether they're what a kind of work is of. The first of them is then what it's in,
+ *   whatever it says elsewhere: "Chief of Staff", "Director of Student Travel".
  */
-function sayingWords(words: readonly string[], next = ''): string[] {
+function sayingWords(words: readonly string[], isOf = false): string[] {
   const main: string[] = [];
   for (let at = 0; at < words.length; at += 1) {
     const word = words[at] ?? '';
@@ -104,7 +105,9 @@ function sayingWords(words: readonly string[], next = ''): string[] {
   }
   const isWork = (word: string) => workOf(word) > 0;
   const isSaid = (word: string, at: number) =>
-    !LEVELS.has(word) || (ALSO_IN.has(word) && isWork(main[at + 1] ?? next));
+    !LEVELS.has(word) ||
+    (isOf && at === 0) ||
+    (ALSO_IN.has(word) && (isOf || isWork(main[at + 1] ?? '')));
   const said = main.filter(isSaid);
   if (said.some(isWork)) return said;
   // Where it says no other kind of work, a head or a lead said last is one. One said first, as in
@@ -113,10 +116,16 @@ function sayingWords(words: readonly string[], next = ''): string[] {
   return main.filter((word, at) => isSaid(word, at) || (isWork(word) && at === last));
 }
 
-/** Small words that what the work is in, or who it's for, comes after: "Manager of Engineers". */
+/** Small words that what the work is of, who it's for or where it is comes after. */
 const THEN_IN = wordSet('of for on at in with');
 /** Those who are "to" someone. An engineer "to" a manager is one becoming the other. */
 const TO_SOMEONE = wordSet('assistant aide secretary');
+
+/** Whether a small word comes right after the kind of work a title says, by the words before it. */
+function isAfterWork(small: string, before: readonly string[], work: string): boolean {
+  if (small === 'to') return TO_SOMEONE.has(work) && !before.includes('from');
+  return workOf(work) > 0;
+}
 
 /**
  * The main words of a title, or of a part of it, from all of them as terms are compared. A kind of
@@ -124,13 +133,13 @@ const TO_SOMEONE = wordSet('assistant aide secretary');
  * Developer Relations" is a head in "developer relations".
  */
 export function mainWords(words: readonly string[]): string[] {
-  for (const [at, word] of words.entries()) {
-    if (word !== 'to' && !THEN_IN.has(word)) continue;
-    const first = sayingWords(words.slice(0, at));
-    const work = first.at(-1) ?? '';
-    if (word === 'to' ? !TO_SOMEONE.has(work) : workOf(work) === 0) continue;
-    // A "Director of Contracts" is in contracts, and an "Engineer on Contract" isn't.
-    return [...sayingWords(words.slice(at), word === 'of' ? work : ''), ...first];
+  for (const [at, small] of words.entries()) {
+    if (small !== 'to' && !THEN_IN.has(small)) continue;
+    const before = words.slice(0, at);
+    const first = sayingWords(before);
+    const work = first.pop() ?? '';
+    if (!isAfterWork(small, before, work)) continue;
+    return [...first, ...sayingWords(words.slice(at), small === 'of'), work];
   }
   return sayingWords(words);
 }
