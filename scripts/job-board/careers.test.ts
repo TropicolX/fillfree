@@ -856,9 +856,13 @@ describe('the jobs on careers sites', () => {
   describe('on one of SAP’s sites that has its code for a company', () => {
     const SITE = 'careers.kelpline.example';
     /** The companies that a site's jobs are given out under. */
-    const under = (companies: string[], page = 'job/Ystad-Cook', over: object = {}) => {
+    const under = (
+      companies: string[],
+      page = 'job/Ystad-Cook',
+      { end = '/', ...over }: { end?: string; [more: string]: unknown } = {},
+    ) => {
       const jobs = companies.map((company, i) => {
-        const [job, where] = [`${page}/${String(i + 1)}/`, { places: [], countries: ['SE'] }];
+        const [job, where] = [`${page}/${String(i + 1)}${end}`, { places: [], countries: ['SE'] }];
         return [job, { company, readAt: NOW, job: { job, title: `Cook ${job}`, ...where } }];
       });
       const site = { readAt: NOW, triedAt: NOW, others: {}, refused: {}, goesBy: 'Kelpline Ports' };
@@ -904,6 +908,10 @@ describe('the jobs on careers sites', () => {
       expect(under(['kelpline'], 'jobs/ystad-cook')).toEqual(['kelpline']);
       expect(under(['kelpline'], 'job/cook/2027/ystad')).toEqual(['kelpline']);
       expect(under(['kelpline'], 'en/job/Ystad-Cook')).toEqual(['Kelpline Ports']);
+      for (const end of ['', '-en_GB', '-en_GB/']) {
+        expect(under(['kelpline'], 'job/Ystad-Cook', { end })).toEqual(['Kelpline Ports']);
+      }
+      expect(under(['kelpline'], 'job/Ystad-Cook', { end: '-cook' })).toEqual(['kelpline']);
     });
 
     it('are one company’s, whichever of its codes they’re under', () => {

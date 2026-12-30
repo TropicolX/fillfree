@@ -363,8 +363,8 @@ export async function readCareers(
 type Kept = Site['jobs'][string];
 /** What SAP's sites can have for a company's name: its code there, such as "klpportsP2" or "2027". */
 const IS_CODE = /^[a-z][a-z\d]*(?:P\d)?$|^\d+$/;
-/** The name of a job's page on one of those: "job/Ystad-Cook/2027/". */
-const IS_SAPS_JOB = /(?:^|\/)job\/[^/]+\/\d+\/$/;
+/** The name of a job's page on one of those: "job/Ystad-Cook/2027/", or "…/2027-en_GB". */
+const IS_SAPS_JOB = /(?:^|\/)job\/[^/]+\/\d+(?:-[a-z]{2}_[A-Z]{2})?\/?$/;
 /** A site's jobs under their companies' names, by what it's known by. */
 const namedOn = (known: string, site: Known): Kept[] =>
   Object.entries({ ...site.jobs, ...site.linked?.jobs }).map(([page, one]) =>
