@@ -10,9 +10,10 @@ name: Jobs
 
 on:
   schedule:
-    # Each hour, for `due` to say which go on. GitHub starts a scheduled run hours late where it's
-    # busy, or never: of the first five due here, four hours apart, two came. Not on the hour, when
-    # it has the most to start.
+    # A run on main starts the next one itself (`again`). This is for where one failed before that:
+    # each hour, for `due` to say which go on, as GitHub starts a scheduled run hours late where it's
+    # busy, or never: of the 24 due here on a day, 3 came. Not on the hour, when it has the most to
+    # start.
     - cron: '23 * * * *'
   workflow_dispatch:
     inputs:
@@ -44,8 +45,8 @@ env:
   NODE_OPTIONS: --max-old-space-size=10240
 
 jobs:
-  # A run by hand always goes on. A scheduled one does where the last on main left its files over
-  # three hours ago: they take over an hour, so that's one every four to five.
+  # One that the last run or a person started always goes on. A scheduled one does where the last on
+  # main left its files over three hours ago, so where nothing has gone on from it.
   due:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -273,3 +274,23 @@ jobs:
             if curl -fsS https://jobs.fillfree.app/2/index.json | cmp - jobs/files/2/index.json; then exit 0; fi
           done
           exit 1
+
+  # A run takes about two and a half hours, and an hour and a half after its files are up comes the
+  # next: about one every four. The wait is the environment's own, set in the repository (Settings >
+  # Environments), and takes no machine. The run isn't over until then, so one started by hand has to
+  # wait too: cancel this one for it to go on at once.
+  again:
+    name: Start the next run
+    needs: put-up
+    if: ${{ !cancelled() && needs.put-up.result == 'success' }}
+    environment:
+      name: next-jobs-run
+      deployment: false
+    permissions:
+      actions: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: gh workflow run jobs.yml -R "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
