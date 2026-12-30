@@ -36,6 +36,11 @@ const QUIET_FOR = 3 * DAY;
 const GONE_FOR = 60 * DAY;
 /** How long before a posting is read again, for what its list doesn't say has changed. */
 const POSTING_LASTS = 30 * DAY;
+/**
+ * How long after a site was last read a job that wasn't there then is as new as when it's found:
+ * longer than one with no jobs is left, or its next would never be new.
+ */
+const NEWS_FOR = QUIET_FOR + DAY;
 /** The most postings a site is asked for in a run, so that one with thousands leaves others time. */
 const MOST_POSTINGS = 200;
 
@@ -252,6 +257,9 @@ async function readSite(
   let { company } = last;
   if (company === undefined && listed.length > 0) company = await nameOf(site, system, ask);
 
+  // Whether a job that isn't among those is new: all of them were read, and not long before this.
+  const tellsNew = last.more !== true && now - last.readAt < NEWS_FOR;
+
   const jobs: Record<string, Kept> = {};
   let asked = 0;
   /** How many postings are still to be read. */
@@ -279,8 +287,9 @@ async function readSite(
     if (posted === undefined) return { said, readAt: now };
     const theirs = posted.company ?? one.company;
     company = theirs ?? company;
-    // A page can stop saying when its job was posted.
-    const postedAt = posted.listed.postedAt ?? before?.job?.postedAt;
+    // A page can stop saying when its job was posted, and some never do.
+    const foundNew = before === undefined && tellsNew ? now : undefined;
+    const postedAt = posted.listed.postedAt ?? before?.job?.postedAt ?? foundNew;
     const listed = { ...posted.listed, job: page, ...(postedAt !== undefined && { postedAt }) };
     // Copied out: words cut from a posting keep all of it.
     const job = structuredClone(workedOut(listed, company ?? calledBy(site)));
