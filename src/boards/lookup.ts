@@ -277,6 +277,11 @@ const LOOKED_ON: ReadonlySet<Board> = new Set(['ashby', 'lever', 'greenhouse', '
  * panel waits on it before it shows a form.
  */
 const ASK_WAIT = 5000;
+/**
+ * And how long a posting is waited for on an employer's own site. Each is one the browser may never
+ * have been to, and only finding it can take seconds of these.
+ */
+export const POSTING_WAIT = 15_000;
 
 /** What an answer holds, or its text where it's XML: throws where it's neither that nor JSON. */
 export const heldIn = async (answer: Response): Promise<unknown> =>

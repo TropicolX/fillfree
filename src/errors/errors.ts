@@ -792,8 +792,8 @@ export const ERRORS = {
   postingUnreached: {
     code: 'E610',
     cause:
-      'A job on the job board was opened, and the board it was found on didn’t give its posting: it couldn’t be reached, or the job has just closed there.',
-    words: 'fillfree couldn’t get the posting from its board.',
+      'A job on the job board was opened, and the site it was found on didn’t give its posting: it couldn’t be reached or read, or the job has just closed there.',
+    words: 'fillfree couldn’t get this job’s posting.',
   },
   boardUnreached: {
     code: 'E611',

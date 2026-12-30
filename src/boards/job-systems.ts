@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { jobIn, markupOf } from '../page/posting/data-on-page';
 import type { Markup } from './description';
-import { ask, askPage } from './lookup';
+import { ask, askPage, POSTING_WAIT } from './lookup';
 
 /*
  * The systems on which many employers have a careers site of their own, under the system's domain.
@@ -31,12 +31,6 @@ export const ZOHO_RECRUITS: readonly string[] = [
   'zohorecruit.jp',
   'zohorecruit.sa',
 ];
-
-/**
- * How long a posting is waited for, in milliseconds. Each employer's site is one the browser may
- * never have been to, and only finding it can take seconds of these.
- */
-const POSTING_WAIT = 15_000;
 
 /** How a system gives the posting of the job at a page. */
 interface System {

@@ -66,7 +66,8 @@ posting, straight from your browser and without your cookies. That's a job board
 employer's careers site is on: those in Settings, "Sites fillfree may use", and Gem and Zoho
 Recruit, which let any page read their postings. The site can tell that someone at your address
 opened that job, as it can when you go to its page yourself, and is told nothing else about you. A
-job on an employer's site that's on none of these is a link there, and nothing is asked for.
+job on an employer's site that's on none of these is a link there, and nothing is asked for, unless
+your browser lets fillfree into every site. Then the job's page is asked for in the same way.
 
 **Companies' logos.** Beside each job in the list, and on each of your applications' cards, fillfree
 shows the company's logo, from logos.fillfree.app. They're hosted as the job board's files are: the

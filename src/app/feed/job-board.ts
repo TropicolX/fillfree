@@ -1,4 +1,4 @@
-import { CAREERS } from '../../boards/careers';
+import { CAREERS, careersMarkup } from '../../boards/careers';
 import { canBeAsked, partsHere, postingMarkup } from '../../boards/description';
 import { himalayasMarkup } from '../../boards/himalayas';
 import { postingOnSystem } from '../../boards/job-systems';
@@ -142,12 +142,15 @@ export function jobBoard(
   {
     ask,
     startupJobsKey,
+    isInEverySite,
     send = fetch,
   }: {
     /** Asks the background for the files, or the counts alone. */
     ask: (only?: 'counts') => Promise<boolean>;
     /** Their key for Startup Jobs, where they've given one. */
     startupJobsKey: () => Promise<string | undefined>;
+    /** Whether the browser lets fillfree into every site, to read a posting on an employer's own. */
+    isInEverySite: () => Promise<boolean>;
     send?: typeof fetch;
   },
 ): JobBoard {
@@ -160,7 +163,8 @@ export function jobBoard(
   /**
    * Where a job's posting can be asked for, of what it's listed on: its employer's own board first,
    * then the others as it's kept. Startup Jobs gives one only with a key of theirs, an employer's own
-   * site only on a system many are on, and the New Grad list has none.
+   * site that's on no system many are on only where fillfree is let into every site, and the New Grad
+   * list has none.
    */
   const askedAt = async (job: Job): Promise<Asked[]> => {
     const listings = [job, ...job.alsoOn];
@@ -171,6 +175,8 @@ export function jobBoard(
     });
     const isThere = listings.some(({ source }) => source === STARTUP_JOBS);
     const key = isThere ? await startupJobsKeyTaken() : undefined;
+    const isOnOwnSite = listings.some(({ source }) => source === CAREERS);
+    const mayRead = isOnOwnSite && (await isInEverySite());
     const others = listings.flatMap((listing): Asked[] => {
       if (listing.source === 'himalayas') {
         return [{ listing, fetch: () => himalayasMarkup(listing.listing, send) }];
@@ -179,8 +185,13 @@ export function jobBoard(
         return [{ listing, fetch: () => workAtAStartupMarkup(listing.listing, send) }];
       }
       if (listing.source === CAREERS) {
-        const ask = postingOnSystem(listing.listing);
-        return ask === undefined ? [] : [{ listing, fetch: () => ask(send) }];
+        const { listing: at } = listing;
+        const ask = postingOnSystem(at);
+        if (ask !== undefined) return [{ listing, fetch: () => ask(send) }];
+        const { title } = job;
+        return mayRead
+          ? [{ listing, fetch: () => careersMarkup({ listing: at, title }, send) }]
+          : [];
       }
       if (listing.source !== STARTUP_JOBS || key === undefined) return [];
       const fetch = async () => (await askStartupJob(listing.sourceId, key, send)).posting;
