@@ -1,4 +1,4 @@
-import { foundOnBoard, type Job, listedKey } from '../jobs/job';
+import { foundOnBoard, type Job, listedKey, withListings } from '../jobs/job';
 import { companyKey } from '../jobs/match';
 import {
   factsOf,
@@ -74,24 +74,10 @@ export interface KeptBeside {
   /** The kept ones that were found on the board and aren't there now, so aren't listed. */
   unlisted: ReadonlySet<Job>;
   /**
-   * The board's jobs, in the places someone looks in, that they've kept from another source alone,
-   * to be joined to that one.
+   * The board's jobs to be joined to the kept: those it has on more boards than they're kept as on,
+   * and the ones, in the places someone looks in, that they've kept from another source alone.
    */
-  elsewhere: () => OnBoard[];
-}
-
-/** A kept job as it's listed: with what the board says of it, and where the board has it too. */
-function besideBoard(job: Job, filed: FiledJob): ListedJob {
-  const { source, sourceId, listing, alsoOn } = listedFrom(filed);
-  const more = [{ source, sourceId, listing }, ...alsoOn].filter(
-    (one) => !job.listed.includes(listedKey(one)),
-  );
-  return {
-    ...job,
-    said: factsOf(filed),
-    alsoOn: [...job.alsoOn, ...more],
-    listed: [...job.listed, ...more.map(listedKey)],
-  };
+  toJoin: () => OnBoard[];
 }
 
 /** The kept jobs beside a table. */
@@ -100,14 +86,27 @@ export function keptBeside(
   kept: readonly Job[],
   { isWhole, there }: Has,
 ): KeptBeside {
-  const byName = placesOf(
-    table,
-    kept.flatMap(({ listed }) => listed),
-  );
+  const names = new Set(kept.flatMap(({ listed }) => listed));
+  const byName = placesOf(table, names);
   const placesIn = ({ listed }: Job) => listed.flatMap((name) => byName.get(name) ?? []);
   const places = new Map<string, number>();
   const unlisted = new Set<Job>();
   const away: ListedJob[] = [];
+  /** The board's that it has on more boards than any is kept as on. */
+  const onMore: OnBoard[] = [];
+  /** A kept job with what the board says of it, and each board it's on. */
+  const besideBoard = (job: Job, filed: FiledJob): ListedJob => {
+    const its = listedFrom(filed);
+    const { source, sourceId, listing, alsoOn } = its;
+    // Two can be kept that the board has as one now. Each listing stays the one's that has it.
+    const more = [{ source, sourceId, listing }, ...alsoOn].filter(
+      (one) => !names.has(listedKey(one)),
+    );
+    for (const one of more) names.add(listedKey(one));
+    const listed = withListings(job, more);
+    if (listed.alsoOn.length > job.alsoOn.length) onMore.push(its);
+    return { ...listed, said: factsOf(filed) };
+  };
   /** The kept ones as they're listed, whether or not they are. */
   const beside: ListedJob[] = [];
   const listed = kept.flatMap((job): ListedJob[] => {
@@ -133,8 +132,10 @@ export function keptBeside(
   return {
     ...{ kept: listed, away, places, same, unlisted },
     // With every board the table has them on, as no job is one with another of the same board's.
-    elsewhere: () =>
-      isWhole ? keptElsewhere(atTheirCompanies(table, kept, same, there), beside) : [],
+    toJoin: () => [
+      ...onMore,
+      ...(isWhole ? keptElsewhere(atTheirCompanies(table, kept, same, there), beside) : []),
+    ],
   };
 }
 

@@ -185,6 +185,31 @@ describe('every job there is, with the board’s on its shelves', () => {
     expect((await jobs.get(mine.id))?.listed).toEqual(['ashby|northwind/1', 'remote-ok|8']);
   });
 
+  it('keeps one with each board it’s on once the board says, so another there is another job', async () => {
+    const freight = {
+      board: 'work-at-a-startup',
+      name: 'freight',
+      company: NORTHWIND.company,
+    } as const;
+    await settings.set('boardPlaces', ['SE']);
+    await keepBoard(db, { SE }, { at: 7 });
+    const read = reader();
+    await keepOne(await read({ since: 0 }), PILOT);
+
+    const also = [{ board: freight.board, name: freight.name, job: '4021' }];
+    const newer = [by(NORTHWIND, job('1', { also })), by(freight, job('4022'))];
+    await keepBoard(db, { SE: newer }, { at: 8 });
+    const second = 'board|work-at-a-startup|freight/4022';
+    const here = await read({ since: 0 });
+    expect(await idsOf(here)).toEqual(new Set([PILOT, second]));
+    const kept = await jobs.get(PILOT);
+    expect(kept?.listed).toEqual(['ashby|northwind/1', 'work-at-a-startup|freight/4021']);
+    expect((await keepOne(here, second)).id).toBe(second);
+    expect(await idsOf(await read({ since: 0 }))).toEqual(new Set([PILOT, second]));
+    // It's written once, and not each time the board's read.
+    expect(await jobs.get(PILOT)).toEqual(kept);
+  });
+
   it('lists the two beside each other where they can’t be joined', async () => {
     await keepBoard(db, { SE }, { at: 7 });
     await settings.set('boardPlaces', ['SE']);

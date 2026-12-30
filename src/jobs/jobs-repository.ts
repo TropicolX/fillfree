@@ -6,20 +6,25 @@ import {
   foundOnBoard,
   Job,
   listedKey,
+  withListings,
   type Application,
   type JobInput,
+  type Listed,
   type Listing,
+  type WithOthers,
 } from './job';
 import { matchOf } from './match';
 
 /** The listing a job is kept from, as one of its other sources' listings is kept. */
-const asListed = ({ source, sourceId, listing }: Listing | Job) => ({ source, sourceId, listing });
+const asListed = ({ source, sourceId, listing }: Listing | Job): Listed => ({
+  ...{ source, sourceId, listing },
+});
 
-/** What a job's listing said of it, less what fillfree has found out for itself. */
-const saidOf = (job: Job): Listing => {
+/** What the board says of a job, less what fillfree has found out for itself. */
+const saidOf = (job: Job): Listing & Pick<Job, 'alsoOn'> => {
   const { source, sourceId, title, company, place, listing, postedAt, workplace, pay } = job;
   return {
-    ...{ source, sourceId, title, company, place, listing },
+    ...{ source, sourceId, title, company, place, listing, alsoOn: job.alsoOn },
     ...(postedAt !== undefined && { postedAt }),
     ...(workplace !== undefined && { workplace }),
     ...(pay !== undefined && { pay }),
@@ -57,32 +62,44 @@ export class JobsRepository extends EntityRepository<Job, JobInput> {
    */
   keepFromBoard(job: Job): Promise<Job> {
     const said = saidOf(job);
-    const { alsoOn, createdAt, id } = job;
-    return this.keepOr(said, () => this.createAt({ ...said, alsoOn }, createdAt, id));
+    return this.keepOr(said, () => this.createAt(said, job.createdAt, job.id));
   }
 
-  /** Joins a job on the job board to the one it's kept as already, by the rules above, if any. */
+  /**
+   * Joins a job on the job board, with the other boards it's on, to the one it's kept as already, by
+   * the rules above, if any.
+   */
   join(job: Job): Promise<Job | undefined> {
     return this.keepOr(saidOf(job), () => Promise.resolve(undefined));
   }
 
-  private keepOr<T>(listing: Listing, create: () => Promise<T>): Promise<Job | T> {
+  private keepOr<T>(found: WithOthers<Listing>, create: () => Promise<T>): Promise<Job | T> {
+    const { alsoOn = [], ...listing } = found;
     return this.table.db.transaction('rw', this.table, async () => {
-      const kept = await this.table.where('listed').equals(listedKey(listing)).first();
-      if (kept !== undefined) return this.update(kept.id, (job) => seenAgain(job, listing));
+      const names = [listing, ...alsoOn].map(listedKey);
+      const those = await this.table.where('listed').anyOf(names).toArray();
+      const keptAs = (name: string) => those.find(({ listed }) => listed.includes(name));
+      // The one of this listing, before any of another's: two can be kept that a board has as one.
+      const kept = names.flatMap((name) => keptAs(name) ?? [])[0];
+      if (kept !== undefined) {
+        const its = keptAs(listedKey(listing)) === undefined ? joined : seenAgain;
+        // Each listing is one job's, so none is given to another as well.
+        const more = alsoOn.filter((one) => keptAs(listedKey(one)) === undefined);
+        return this.update(kept.id, (job) => withListings(its(job, listing), more));
+      }
       const match = matchOf(listing);
       const fits =
         match === ''
           ? []
           : (await this.table.where('match').equals(match).toArray()).filter((job) =>
-              canBeOne(job, listing),
+              canBeOne(job, found),
             );
       // Joined only where it's one job it can be: with two it could be, it's neither, rather
       // than the wrong one.
       const [same] = fits;
       return same === undefined || fits.length > 1
         ? create()
-        : this.update(same.id, (job) => joined(job, listing));
+        : this.update(same.id, (job) => withListings(joined(job, listing), alsoOn));
     });
   }
 

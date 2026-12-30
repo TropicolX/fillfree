@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AppDb } from '../storage/db';
-import { boardId, Job, type Application } from './job';
+import { boardId, Job, MOST_LISTINGS, type Application } from './job';
 import { JobsRepository } from './jobs-repository';
 import { matchOf } from './match';
 
@@ -299,6 +299,63 @@ describe('the jobs fillfree keeps', () => {
       expect(kept).toMatchObject({ id: ON_BOARD.id, alsoOn: [also] });
       expect(await jobs.keep(LISTING)).toMatchObject({ id: ON_BOARD.id });
       expect(await jobs.list()).toHaveLength(1);
+    });
+
+    it('is the one it’s kept as from another board that has it, and has the rest of them then', async () => {
+      const { source, sourceId, listing } = LISTING;
+      const [also, third] = [
+        { source, sourceId, listing },
+        { source: 'harbour-list', sourceId: '3', listing: 'https://harbours.example/3' },
+      ];
+      const onAll = { ...ON_BOARD, alsoOn: [also, third] };
+      // Its words there needn't be the same, as the board says it's one job.
+      const jobs = new JobsRepository(freshDb(), { newId: () => 'mine' });
+      await jobs.keep({ ...LISTING, title: 'Planner', place: 'Haarlem' });
+      const kept = await jobs.keepFromBoard(onAll);
+      expect(kept).toMatchObject({ id: 'mine', title: SAID.title, listing: SAID.listing });
+      expect(kept.alsoOn).toEqual([also, third]);
+      expect(await jobs.join(onAll)).toMatchObject({ id: 'mine', alsoOn: [also, third] });
+      expect(await jobs.list()).toHaveLength(1);
+    });
+
+    it('is the one it’s kept as itself, where another is kept as its listing on another board', async () => {
+      let made = 0;
+      const jobs = new JobsRepository(freshDb(), { newId: () => String((made += 1)) });
+      const { sourceId, listing } = LISTING;
+      // Before its own by name, as the store finds them.
+      const alsoOn = [{ source: 'a-list', sourceId, listing }];
+      const other = await jobs.keep({ ...LISTING, source: 'a-list', title: 'Planner' });
+      await jobs.keepFromBoard(ON_BOARD);
+      expect(await jobs.keepFromBoard({ ...ON_BOARD, alsoOn })).toMatchObject({
+        id: ON_BOARD.id,
+        alsoOn: [],
+      });
+      expect(await jobs.get(other.id)).toMatchObject({ title: 'Planner', alsoOn: [] });
+    });
+
+    it('is another job than one kept from a board that has it by another name', async () => {
+      const { source, listing } = LISTING;
+      const alsoOn = [{ source, sourceId: 'rh-90413', listing: `${listing}3` }];
+      const jobs = new JobsRepository(freshDb(), { newId: () => 'mine' });
+      await jobs.keep(LISTING);
+      expect(await jobs.join({ ...ON_BOARD, alsoOn })).toBeUndefined();
+      expect(await jobs.keepFromBoard({ ...ON_BOARD, alsoOn })).toMatchObject({ id: ON_BOARD.id });
+      expect(await jobs.list()).toHaveLength(2);
+    });
+
+    it('is joined with every board it’s on, as far as there’s room for them', async () => {
+      const others = Array.from({ length: MOST_LISTINGS - 1 }, (_, at) => ({
+        ...{ source: `list-${String(at)}`, sourceId: '1', listing: 'https://harbours.example/1' },
+      }));
+      const jobs = new JobsRepository(freshDb(), { newId: () => 'mine' });
+      await jobs.keep(LISTING);
+      const full = [...others, { ...others[0], source: 'one-more' } as (typeof others)[number]];
+      expect(await jobs.join({ ...ON_BOARD, alsoOn: full })).toBeUndefined();
+      const joined = await jobs.join({ ...ON_BOARD, alsoOn: others });
+      expect(joined?.alsoOn).toHaveLength(MOST_LISTINGS);
+      // One on a board more than there's room for is still the one it's kept as.
+      const again = await jobs.join({ ...ON_BOARD, alsoOn: full });
+      expect(again).toEqual({ ...joined, updatedAt: again?.updatedAt });
     });
 
     it('is the job it’s kept as already, where the feed found it first', async () => {

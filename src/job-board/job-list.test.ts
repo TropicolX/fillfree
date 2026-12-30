@@ -289,7 +289,9 @@ describe('the list over the board’s table', () => {
     );
     if (own === undefined || other === undefined) throw new Error('None kept');
     const mine = keptBeside(both, [own, other], { isWhole: true });
-    expect(mine.kept.map(({ listed }) => listed.length)).toEqual([2, 2]);
+    // Neither takes the other's listing for its own.
+    expect(mine.kept.map(({ listed }) => listed.length)).toEqual([1, 1]);
+    expect(mine.toJoin()).toEqual([]);
     const list = listsOver(both)({ ...mine, look: LOOK });
     for (const { id } of [own, other]) expect(list.jobAt(id)?.job.id).toBe(id);
     // One of them kept is at the other's address too.
