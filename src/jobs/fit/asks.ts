@@ -404,11 +404,14 @@ function stretches(one: string): string[] {
  */
 function titlesInOne(sentence: string): (readonly string[])[] {
   const from = [0, ...[...sentence.matchAll(LISTED)].map(({ index }) => index)];
-  const each = sentence.split(LISTED).flatMap(stretches).flatMap(wordsInParts);
+  const things = sentence.split(LISTED);
+  const each = things.flatMap(stretches).flatMap(wordsInParts);
+  // What it starts with is a title. After something else, "PA" is as often where they live.
+  const [first = ''] = (things[0] ?? '').split(TITLES_PART);
   return [
-    // One that it starts with is a title. After something else, "PA" is as often where they live.
-    ...from.flatMap((at) => asFarAs(sentence.slice(at)).map(at === 0 ? titleWords : wordsInTitle)),
+    ...from.flatMap((at) => asFarAs(sentence.slice(at)).map(wordsInTitle)),
     ...each.map(withDoer),
+    ...asFarAs(first).map(titleWords),
   ];
 }
 

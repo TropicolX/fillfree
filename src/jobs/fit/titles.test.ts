@@ -414,7 +414,10 @@ describe('how alike titles are', () => {
       expect(alikeSaid(said, ['Executive PA', 'Executive Assistant']), said).toEqual([1, 1]);
     }
     expect(alikeSaid('Now working as a PA', ['PA to the Director'])).toEqual([0.2]);
-    for (const said of ['PA', 'PA at Kelpline', 'I’m a PA', 'Looking for an EA role, or diving']) {
+    for (const said of [
+      ...['PA', 'PA at Kelpline', 'I’m a PA', 'Looking for an EA role, or diving'],
+      ...['PA and rope manager', 'PA / Rope Manager', 'EA for ten years, or rope manager'],
+    ]) {
       expect(alikeSaid(said, ['PA', 'EA (Night Cover)', 'Assistant']), said).toEqual([1, 1, 1]);
     }
     expect(alike(['PA'], ['PA', 'Executive PA to the Director'])).toEqual([1, 0.2]);
@@ -425,6 +428,7 @@ describe('how alike titles are', () => {
       'Rope diver, remote in PA',
       'Senior rope diver, remote, PA',
       'Rope diver | PA',
+      'Rope diver licensed in NJ and PA',
     ]) {
       expect(alikeSaid(said, ['Assistant', 'Tide Assistant']), said).toEqual([0, 0]);
     }
