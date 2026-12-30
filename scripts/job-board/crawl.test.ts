@@ -156,6 +156,7 @@ describe('employersIn', () => {
       BEFORE,
       row('https://bamboohr.com/pricing'),
       row('https://help.bamboohr.com/hc/en-us'),
+      row('https://embed.bamboohr.com/js/embed.js'),
       row('https://images.kelpline.bamboohr.com/logo'),
       row('https://kelpline.bamboohr.com/careers'),
       row('https://kelpline.bamboohr.com/careers/65'),

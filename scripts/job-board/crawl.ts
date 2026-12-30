@@ -116,6 +116,9 @@ function employerOf(address: string): OnBoard | undefined {
   return { board, name, ...(eu === true && { eu }) };
 }
 
+/** Where the systems keep what employers' own pages show, and no employer is. */
+const SHOWN_ON_PAGES = new Set(['cdn', 'embed', 'feed', 'img', 'static', 'tracking']);
+
 /** The site an employer has on a system (`systems.ts`), where an address is on one. */
 function siteOf(address: string): string | undefined {
   // An address in the index can be any words, and one mustn't stop the rest from being read.
@@ -131,7 +134,7 @@ function siteOf(address: string): string | undefined {
   }
   const [name = '', ...rest] = hostname.split('.');
   const isTheirs = FOUND_ON.some(({ domain }) => domain === rest.join('.'));
-  return isTheirs && !BOARDS_OWN.has(name) ? hostname : undefined;
+  return isTheirs && !BOARDS_OWN.has(name) && !SHOWN_ON_PAGES.has(name) ? hostname : undefined;
 }
 
 /** The employers a crawl saw pages of: those on a board, and the sites of those on a system. */
@@ -144,21 +147,25 @@ export interface Seen {
  * Who the addresses added to it are of, each once, with those `before` them. Adding one says whether
  * it's somebody's.
  */
-export function whoseAre(before: Seen = { employers: [], sites: [] }): {
+export function whoseAre(...before: readonly Seen[]): {
   add: (address: string) => boolean;
   seen: () => Seen;
 } {
-  const found = new Map(before.employers.map((employer) => [keyOf(employer), employer]));
-  const sites = new Set(before.sites);
+  const found = new Map<string, OnBoard>();
+  const sites = new Set(before.flatMap((seen) => seen.sites));
+  const put = (employer: OnBoard) => {
+    // One of Greenhouse's EU employers has pages on its main site too.
+    const key = keyOf(employer);
+    if (employer.eu === true || !found.has(key)) found.set(key, employer);
+  };
+  before.flatMap((seen) => seen.employers).forEach(put);
   return {
     add: (address) => {
       const site = siteOf(address);
       if (site !== undefined) sites.add(site);
       const employer = employerOf(address);
       if (employer === undefined) return site !== undefined;
-      // One of Greenhouse's EU employers has pages on its main site too.
-      const key = keyOf(employer);
-      if (employer.eu === true || !found.has(key)) found.set(key, employer);
+      put(employer);
       return true;
     },
     seen: () => ({ employers: [...found.values()], sites: [...sites] }),

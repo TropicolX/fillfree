@@ -10,11 +10,12 @@
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { addressesOn } from '../../src/boards/on-page';
 import { BoardEmployer, type EmployerJobs } from '../../src/job-board/job';
 import { matchOf } from '../../src/jobs/match';
 import { isForOthers } from './agency';
 import { boardAsker, OUT_OF_TIME, type Answer, type Ask } from './ask';
-import { careersAt, domainOf, isIn, shareNamed, type Share } from './careers-shares';
+import { careersAt, domainOf, isIn, ON_SITES, shareNamed, type Share } from './careers-shares';
 import {
   FILLED_IN_FROM,
   NOBODY_NAMED,
@@ -24,11 +25,13 @@ import {
   type Unread,
 } from './careers-site';
 import { KEPT_FOR } from './collect';
+import { whoseAre } from './crawl';
 import { readTowns } from './gazetteer';
 import { readEntries, writeEntries } from './kept-files';
 import { readTitles } from './known-titles';
 import { isAskedInPart, readLinked, type Linked, type Telling } from './linked-site';
 import { memorySaid } from './memory';
+import { readLinks, writeLinks } from './page-links';
 import { rulesIn, type Rules } from './robots';
 import { bare, isOneEmployers, readSites } from './sites';
 import { SYSTEMS } from './systems';
@@ -280,8 +283,19 @@ export async function readCareers(
   const reasons = new Map<string, string[]>();
   let written = Date.now();
 
+  // Whose board a site leads to is noted on the way, as many have their jobs there and none here.
+  const links = whoseAre(readLinks(careersAt(folder), ON_SITES));
+  const asking: Ask = async (address, what, within) => {
+    const answer = await ask(address, what, within);
+    if (answer.kind !== 'answered') return answer;
+    if (answer.from !== undefined) links.add(answer.from);
+    if (what === 'page') for (const each of addressesOn(String(answer.data))) links.add(each);
+    return answer;
+  };
+
   const save = () => {
     writeEntries(careersAt(folder, share), known);
+    writeLinks(careersAt(folder, share), ON_SITES, links.seen());
   };
   const keep = (host: string, came: Known | Unread) => {
     if ('why' in came) {
@@ -306,7 +320,7 @@ export async function readCareers(
   /** The sites that share a guard, one after another, while the others go on. */
   let guarded = Promise.resolve();
   const look = async (host: string) => {
-    const answer = await ask(`https://${host}/robots.txt`, 'file');
+    const answer = await asking(`https://${host}/robots.txt`, 'file');
     if (answer.kind === 'failed') {
       keep(host, answer);
       return;
@@ -322,13 +336,13 @@ export async function readCareers(
     const rules: Guide = { ...rulesIn(said, site.origin), shapes: found[host] ?? [] };
     const last = known.get(host) ?? NEW;
     if (!isGuarded(rules)) {
-      keep(host, await readOwn(site.origin, rules, last, telling, ask, now));
+      keep(host, await readOwn(site.origin, rules, last, telling, asking, now));
       return;
     }
     const slow = { ...rules, gap: Math.max(rules.gap ?? 0, GUARDED_GAP) };
     guarded = guarded
       .then(async () => {
-        keep(host, await readOwn(site.origin, slow, last, telling, ask, now));
+        keep(host, await readOwn(site.origin, slow, last, telling, asking, now));
       })
       .catch(orSay(host));
   };

@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { ON_SITES } from './careers-shares';
 import { find } from './find';
 import { writeLinks } from './page-links';
 import { webGraph } from './web-graph.fixture';
@@ -237,6 +238,17 @@ describe('find', () => {
       'links in first: 0 new, 2 in all; on job systems, 1 and 2',
       'links in second: 1 new, 3 in all; on job systems, 0 and 2',
     ]);
+  });
+
+  it('adds those that the careers sites it has read link to', async () => {
+    mkdirSync(join(folder, 'careers'));
+    const links = { employers: on('northwind'), sites: ['kelpline.bamboohr.com'] };
+    writeLinks(join(folder, 'careers'), ON_SITES, links);
+    const said: string[] = [];
+    await findOn(web({}).send, [ASHBY], (line) => said.push(line));
+    expect(read('employers.json')).toEqual(on('northwind'));
+    expect(read('on-systems.json')).toEqual(['kelpline.bamboohr.com']);
+    expect(said).toEqual(['links in careers sites: 1 new, 1 in all; on job systems, 1 and 1']);
   });
 
   it('takes a list of crawls alone as read for the first four boards', async () => {

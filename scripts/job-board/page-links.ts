@@ -6,8 +6,9 @@ import type { Seen } from './crawl';
 import { writeWhole } from './kept-files';
 
 /*
- * The employers that the pages opened in a crawl link to (`crawl-careers.ts`), for `pnpm jobs:find` to
- * add to those there are: kept in a folder's `links/`, by the crawl's name.
+ * The employers that the pages opened in a crawl link to (`crawl-careers.ts`), and those that careers
+ * sites do as they're read (`careers.ts`), for `pnpm jobs:find` to add to those there are: kept in a
+ * folder's `links/`, by the crawl's name or what else they were found in.
  */
 
 const Links = z.object({
