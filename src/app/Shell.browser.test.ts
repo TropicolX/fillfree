@@ -14,8 +14,8 @@ import { Shell } from './Shell';
 import type { Waiting } from './waiting';
 
 /*
- * The dashboard's rail, with the feed's new jobs counted beside "Jobs" (SPEC 4.3), and what's
- * waiting beside "Applications" and "Interviews" (DESIGN 7, "The rail").
+ * The dashboard's rail, with what's waiting beside "Applications" and "Interviews" (DESIGN 7, "The
+ * rail"), and nothing beside "Jobs".
  */
 
 let root: Root | undefined;

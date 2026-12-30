@@ -6,7 +6,6 @@ import { DAILY_CAP, DEFAULT_POLICY, MODES } from '../agent/policy';
 import { AT_ONCE } from '../queue/at-once';
 import { CalendarSetting, MOST_CALENDARS } from '../calendars/setting';
 import { Employer } from '../feed/employer-board';
-import { STARTER_EMPLOYERS } from '../feed/starter';
 import { CountryCode } from '../bank/standing';
 import { EVERYWHERE, LEFT_OUT, NOWHERE_SAID } from '../job-board/places';
 import { TEMPLATE_IDS, type TemplateId } from '../documents/template-ids';
@@ -126,10 +125,10 @@ const SETTINGS = {
    */
   filledBefore: { schema: z.boolean(), fallback: false },
   /**
-   * The employers whose own boards the feed reads (SPEC 4.3), each on its board: the starter set
-   * until the person changes it, and theirs once they do, none included.
+   * The employers whose own boards the person has the feed read (SPEC 4.3), each on its board. Null
+   * until they change them, which is as `employersInFeed` has it.
    */
-  feedEmployers: { schema: z.array(Employer).max(500), fallback: STARTER_EMPLOYERS },
+  feedEmployers: { schema: z.array(Employer).max(500).nullable(), fallback: null },
   /**
    * The countries whose jobs the person sees on the job board (SPEC 4.3b), by code, in the order they
    * chose them; jobs that say nowhere are a choice of their own, and so is everywhere, with any left

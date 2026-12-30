@@ -2,7 +2,6 @@ import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ZodError } from 'zod';
-import { STARTER_EMPLOYERS } from '../feed/starter';
 import { AppDb } from './db';
 import { isValidSetting, SETTING_KEYS, settingDefault, SettingsRepository } from './settings';
 
@@ -73,7 +72,7 @@ describe('SettingsRepository', () => {
       profileInUse: null,
       resumeText: null,
       resumeTemplate: 'plain',
-      feedEmployers: STARTER_EMPLOYERS,
+      feedEmployers: null,
       boardPlaces: null,
       boardSeenAt: 0,
       startupJobsSeenAt: 0,

@@ -48,6 +48,16 @@ function show(
   const kept: (readonly Employer[])[] = [];
   let stored: readonly Employer[] = employers instanceof Error ? [] : employers;
   const host = document.createElement('div');
+  const keep = (list: readonly Employer[]) => {
+    kept.push(list);
+    if (failing === true || (failing !== false && kept.length > failing)) {
+      return Promise.reject(new Error('Database closed.'));
+    }
+    stored = list;
+    return Promise.resolve();
+  };
+  const read = () =>
+    reading ?? (employers instanceof Error ? Promise.reject(employers) : Promise.resolve(stored));
   if (opened !== undefined) {
     const above = document.createElement('div');
     above.style.height = '3000px';
@@ -56,32 +66,25 @@ function show(
   document.body.append(host);
   const shown = createRoot(host);
   root = shown;
-  flushSync(() => {
-    shown.render(
-      createElement(
-        Fragment,
-        null,
-        createElement(JobFeed, {
-          read: () =>
-            reading ??
-            (employers instanceof Error ? Promise.reject(employers) : Promise.resolve(stored)),
-          keep: (list) => {
-            kept.push(list);
-            if (failing === true || (failing !== false && kept.length > failing)) {
-              return Promise.reject(new Error('Database closed.'));
-            }
-            stored = list;
-            return Promise.resolve();
-          },
-          employerAt: at,
-          ...(opened !== undefined && { opened }),
-        }),
-        createElement(Toasts),
-      ),
-    );
-  });
+  const draw = (hasBoard: boolean) => {
+    flushSync(() => {
+      shown.render(
+        createElement(
+          Fragment,
+          null,
+          createElement(JobFeed, {
+            ...{ read, keep, hasBoard, employerAt: at },
+            ...(opened !== undefined && { opened }),
+          }),
+          createElement(Toasts),
+        ),
+      );
+    });
+  };
+  draw(true);
   return {
     kept,
+    draw,
     /** Keeps a list from another of fillfree's tabs. */
     elsewhere: (list: readonly Employer[]) => {
       stored = list;
@@ -106,6 +109,16 @@ describe('settings’ “Job feed”', () => {
 
     await expect.element(listed()).toHaveLength(1);
     expect(kept).toEqual([[PIKE]]);
+  });
+
+  it('lists the ones it starts with as the job board is turned off, and what’s typed stays', async () => {
+    const { elsewhere, draw } = show([]);
+    await expect.element(page.getByText('No employers yet.')).toBeVisible();
+    await field().fill('jobs.lever.co/tidewater');
+    elsewhere([NORTHWIND, PIKE]);
+    draw(false);
+    await expect.element(listed()).toHaveLength(2);
+    await expect.element(field()).toHaveValue('jobs.lever.co/tidewater');
   });
 
   it('shows a row’s “Remove” only while the pointer or the keyboard is on it, and takes no press unseen', async () => {

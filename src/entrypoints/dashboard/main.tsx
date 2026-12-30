@@ -75,6 +75,7 @@ import { employerLookUp } from '../../app/feed/look-for';
 import { fitKeeper, type PostingsOf } from '../../app/feed/fit-scores';
 import { jobsInWorker } from '../../app/feed/jobs-worker';
 import { employerAt } from '../../feed/add-employer';
+import { employersInFeed } from '../../feed/employers-in-feed';
 import { removeSearch, restoreSearch, saveSearch } from '../../jobs/saved-searches';
 import { pagesFor } from '../../app/pages';
 import { standingOf } from '../../app/settings/standing';
@@ -662,7 +663,7 @@ async function start() {
     version: browser.runtime.getManifest().version,
     browser: browserOf(navigator.userAgent),
     employers: {
-      read: () => settings.get('feedEmployers'),
+      read: () => employersInFeed(settings),
       // The feed reads one just added now, not at its next turn, with nobody waiting on it here.
       keep: async (list) => {
         await settings.set('feedEmployers', [...list]);

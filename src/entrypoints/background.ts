@@ -30,6 +30,7 @@ import { startTotalsSend } from '../background/totals-send';
 import { queueServices } from '../background/queue-services';
 import { heldNotice, pauseNotice } from '../app/applications/queue-notices';
 import { BankRepository } from '../bank/repository';
+import { employersInFeed } from '../feed/employers-in-feed';
 import { feedSources } from '../feed/feed';
 import { refresh } from '../feed/refresh';
 import { openedStartupJobs } from '../job-board/opened-startup-jobs';
@@ -140,7 +141,7 @@ export default defineBackground(() => {
   const keepPosting = postingKeeper(getDb(), backgroundMarkupReader());
   const refreshFeed = oneAtATime(() =>
     refresh({
-      sources: async () => feedSources(await settings.get('feedEmployers')),
+      sources: async () => feedSources(await employersInFeed(settings)),
       keep: (listing) => jobs.keep(listing),
       keepPosting,
       readAt: () => settings.get('feedReadAt'),

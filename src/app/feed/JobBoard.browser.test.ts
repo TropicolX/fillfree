@@ -7,6 +7,7 @@ import { page, userEvent } from 'vitest/browser';
 import { ShownAt } from '../../errors/Failure';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { inApi } from '../../boards/startup-jobs.fixture';
+import { employersInFeed } from '../../feed/employers-in-feed';
 import type { BoardEmployer, BoardJob, Region } from '../../job-board/job';
 import { shelvesHere } from '../../job-board/kept-shelves';
 import { keepBoard } from '../../job-board/kept-shelves.fixture';
@@ -1946,7 +1947,7 @@ describe('a company fillfree doesn’t know, on the Jobs page', () => {
   const said = () => page.getByRole('status').first().element().textContent;
   const text = (words: string) => page.getByText(words, { exact: true });
   const press = (name: string) => page.getByRole('button', { name, exact: true });
-  const employers = async () => (await settings.get('feedEmployers')).map(({ company }) => company);
+  const employers = async () => (await employersInFeed(settings)).map(({ company }) => company);
   /** Long enough for what comes an answer or two later to have come. */
   const settled = () =>
     new Promise((done) => {

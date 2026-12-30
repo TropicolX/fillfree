@@ -147,6 +147,9 @@ test('what a press opens on Settings opens down, and what’s under it goes down
 }) => {
   await withMotion(page);
   await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);
+  // With the job board off, the feed has more employers to start with than show at first.
+  await putSetting(page, 'boardPlaces', []);
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/applying`);
   const section = (name: string) =>
     page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name }) });
@@ -341,7 +344,7 @@ test('Settings is in five parts, each at its own address with a tile that says h
 
   // How each stands is said before it's opened.
   await expect(part(page, 'Applying')).toHaveAccessibleName('Applying Stops before submitting');
-  await expect(part(page, 'Jobs and reminders')).toHaveAccessibleName(/ \d+ employers$/u);
+  await expect(part(page, 'Jobs and reminders')).toHaveAccessibleName(/ All countries$/u);
   await expect(part(page, 'Privacy and data')).toHaveAccessibleName(/ Anonymous totals on$/u);
 
   // One part at a time, its tile following what's changed in it.

@@ -1,6 +1,7 @@
 import Dexie from 'dexie';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { JobsRepository } from '../../jobs/jobs-repository';
+import { STARTER_EMPLOYERS } from '../../feed/starter';
 import { AppDb } from '../../storage/db';
 import { SettingsRepository } from '../../storage/settings';
 import { employerLookUp } from './look-for';
@@ -81,6 +82,18 @@ describe('a company looked for by its name', () => {
     await found.undo();
     expect(await settings.get('feedEmployers')).toEqual([KELPLINE, PILOT]);
     expect(await titles()).toEqual(['Purser']);
+  });
+
+  it('is the feed’s first, or after those the feed starts with where the job board is off', async () => {
+    for (const [places, before] of [
+      [null, []],
+      [[], STARTER_EMPLOYERS],
+    ] as const) {
+      await db.settings.clear();
+      await settings.set('boardPlaces', places && [...places]);
+      await lookFor(boards(TWO));
+      expect(await settings.get('feedEmployers')).toEqual([...before, KELPLINE]);
+    }
   });
 
   it('knows it in the feed where its name on the board has other capitals there', async () => {

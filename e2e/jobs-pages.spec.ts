@@ -84,11 +84,13 @@ test('“Jobs” pressed in the rail shows the latest jobs, from the top of the 
   await expect(line).toHaveText('103 jobs');
   const [first] = (await readStore(page, 'fillfree', 'jobs')) as string[];
   const one = (await readStore(page, 'fillfree', 'jobs', first)) as object;
-  await putRecord(page, 'fillfree', 'jobs', {
-    ...one,
-    ...{ id: 'late', title: 'Lamp Trimmer', source: 'lever', sourceId: 'northwind/late' },
-    ...{ listed: ['lever|northwind/late'], createdAt: Date.now(), postedAt: Date.now() },
-  });
+  const comes = (id: string, title: string) =>
+    putRecord(page, 'fillfree', 'jobs', {
+      ...one,
+      ...{ id, title, source: 'lever', sourceId: `northwind/${id}` },
+      ...{ listed: [`lever|northwind/${id}`], createdAt: Date.now(), postedAt: Date.now() },
+    });
+  await comes('late', 'Lamp Trimmer');
   // The list stays as it is under them, with nothing beside it to press.
   await page.waitForTimeout(500);
   await expect(line).toHaveText('103 jobs');
@@ -97,13 +99,19 @@ test('“Jobs” pressed in the rail shows the latest jobs, from the top of the 
   await page.mouse.wheel(0, 900);
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
   const rail = page.getByRole('navigation', { name: 'fillfree' });
-  await expect(rail.getByRole('link', { name: /^Jobs/ })).toHaveText('Jobs');
   await rail.getByRole('link', { name: 'Jobs' }).click();
   await expect(line).toHaveText('104 jobs');
   await expect(page).toHaveURL(/#\/jobs$/);
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
   await page.getByRole('textbox', { name: 'Role or company' }).fill('lamp trimmer');
   await expect(page.getByRole('link', { name: 'Lamp Trimmer', exact: true })).toBeVisible();
+
+  // Nor does the rail say there are more, on another page.
+  await rail.getByRole('link', { name: 'Applications' }).click();
+  await expect(page).toHaveURL(/#\/applications$/);
+  await comes('later', 'Purser');
+  await page.waitForTimeout(500);
+  await expect(rail.getByRole('link', { name: /^Jobs/ })).toHaveText('Jobs');
 });
 
 test('a page of the Jobs list has nothing a screen reader or the eye would miss', async ({

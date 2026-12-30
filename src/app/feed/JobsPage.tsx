@@ -89,8 +89,7 @@ import { figure } from '../../lib/written-in';
  * read once as the page opens, and again as "Jobs" is pressed in the rail, so the list never moves
  * under them while the background's refresh keeps more, and nothing counts those. The first of all,
  * with no list yet to move, come in by themselves.
- * Opening it is looking at the feed, so the rail's count goes, and what's new since the last
- * look says so.
+ * Opening it is looking at the feed, and what's new since the last look says so on its row.
  * Over the list, its search: the list shows what it finds, a page at a time, and the count line how
  * many of all.
  */
