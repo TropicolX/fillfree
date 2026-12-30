@@ -71,10 +71,16 @@ describe('a list on Zoho Recruit', () => {
     expect(system).toMatchObject({ listIs: 'page', postingIs: 'page' });
   });
 
-  it('says something else of a job once anything in it has changed', () => {
-    const saidOf = (over?: object) => readList(page(job(over)))?.[0]?.said;
+  it('says something else of a job once anything in it has changed, or its employer’s name', () => {
+    const saidOf = (over?: object, its?: object) => {
+      const [first] = readList(whose(its) + field(inField(JSON.stringify([job(over)])))) ?? [];
+      return first?.said;
+    };
     expect(saidOf()).toBe(saidOf());
     expect(saidOf({ Industry: 'Shipping' })).not.toBe(saidOf());
+    expect(saidOf({}, { company_name: 'Northwind Group' })).not.toBe(saidOf());
+    // What else is said of the employer isn't kept with a job.
+    expect(saidOf({}, { website: 'https://northwind.example' })).toBe(saidOf());
   });
 
   it('can have none, and can’t be read where it’s some other page', () => {

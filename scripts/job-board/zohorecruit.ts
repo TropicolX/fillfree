@@ -91,7 +91,10 @@ const on = (domain: string): ListingEach => ({
     return Jobs.safeParse(fieldOf(String(data), 'jobs')).data?.flatMap((one): InList[] => {
       const job = Job.safeParse(one).data;
       if (job === undefined) return [];
-      const said = createHash('sha256').update(JSON.stringify(one)).digest('base64url');
+      // With whose it is, as that's kept with the job.
+      const said = createHash('sha256')
+        .update(JSON.stringify([company, one]))
+        .digest('base64url');
       const page = `jobs/Careers/${job.id}`;
       return [{ page, said, company, ...(isWhole(job) && { posting: job }) }];
     });
