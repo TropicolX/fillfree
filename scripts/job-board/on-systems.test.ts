@@ -150,6 +150,33 @@ describe('reading sites on job systems', () => {
     expect(await postedAt(dated('2027-04-20'), NOW + 60 * DAY)).toBe(Date.parse('2027-04-20'));
   });
 
+  it('takes one that’s new on a site as posted when it’s found, where nothing says when it was', async () => {
+    const reads = async (jobs: Record<string, string>, now: number, refusing: string[] = []) => {
+      await readSystems(folder, system({ [NORTHWIND]: northwind(jobs) }, refusing).ask, now);
+      const kept = onSystems(folder, now).flatMap((each) => each.jobs);
+      return kept.map(({ title, postedAt }) => [title, postedAt && (postedAt - NOW) / DAY]);
+    };
+    const pilot = { 65: 'Harbour Pilot' };
+    // The first time, any could have been there for long.
+    expect(await reads(pilot, NOW)).toEqual([['Harbour Pilot', undefined]]);
+    const both = { ...pilot, 66: 'Night Cook' };
+    const found = [
+      ['Harbour Pilot', undefined],
+      ['Night Cook', 1],
+    ];
+    expect(await reads(both, NOW + DAY)).toEqual(found);
+    // It stays so once it's read again, a month later, and so does one that was there before.
+    expect(await reads(both, NOW + 29 * DAY)).toEqual(found);
+    expect(await reads(both, NOW + 31 * DAY)).toEqual(found);
+    // Nor one that could have come at any time since: it's long since the site was read.
+    const three = { ...both, 67: 'Diver' };
+    expect(await reads(three, NOW + 34 * DAY)).toEqual([...found, ['Diver', undefined]]);
+    // Or it was there the last time, and couldn't be read.
+    const four = { ...three, 68: 'Purser' };
+    expect(await reads(four, NOW + 35 * DAY, ['/68/detail'])).toHaveLength(3);
+    expect((await reads(four, NOW + 36 * DAY)).at(-1)).toEqual(['Purser', undefined]);
+  });
+
   it('keeps a job whose posting can’t be read now as it was, and asks for it in the next run', async () => {
     await readSystems(folder, system({ [NORTHWIND]: northwind({ 65: 'Diver' }) }).ask, NOW);
     const all = { [NORTHWIND]: northwind({ 65: 'Night Diver', 66: 'Purser' }) };
