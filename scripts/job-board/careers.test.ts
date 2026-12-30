@@ -552,10 +552,16 @@ describe('a careers site read by its own links', () => {
     const { kept } = await read(web, [QUIET]);
     expect(kept[QUIET]).toMatchObject({ whose: 'its own', more: true });
     expect(linkedJobs()).toHaveLength(4);
-    // Nor where there was none for its list the next time.
-    const late = await read({ ...web, [LIST]: LATE }, [QUIET], NOW + DAY);
-    expect(late.kept[QUIET]).toMatchObject({ whose: 'its own', readAt: NOW + DAY });
-    expect(linkedJobs()).toHaveLength(4);
+    // Nor where its list, or its front page with it, can't be read the next times.
+    const without = { ...web, [LIST]: LATE };
+    const refusing = { ...web, [LIST]: REFUSED };
+    const others = [without, refusing, { ...refusing, [`${SITE}/`]: REFUSED }];
+    for (const [i, then] of others.entries()) {
+      const triedAt = NOW + (i + 1) * DAY;
+      const again = await read(then, [QUIET], triedAt);
+      expect(again.kept[QUIET]).toMatchObject({ whose: 'its own', triedAt });
+      expect(linkedJobs()).toHaveLength(4);
+    }
     // Nor where it began to refuse before the rest, but where it was asked for all of them.
     for (const [many, whose] of [
       [4, 'its own'],

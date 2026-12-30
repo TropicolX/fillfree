@@ -27,7 +27,7 @@ import { KEPT_FOR } from './collect';
 import { readTowns } from './gazetteer';
 import { readEntries, writeEntries } from './kept-files';
 import { readTitles } from './known-titles';
-import { readLinked, type Linked, type Telling } from './linked-site';
+import { isAskedInPart, readLinked, type Linked, type Telling } from './linked-site';
 import { memorySaid } from './memory';
 import { rulesIn, type Rules } from './robots';
 import { bare, isOneEmployers, readSites } from './sites';
@@ -181,6 +181,13 @@ function areOthers(site: Known): boolean {
   );
 }
 
+/** A site with what it has by its own links. */
+const withLinks = (site: Known, linked: Linked): Known => ({
+  ...site,
+  linked,
+  ...(isAskedInPart(linked) && { unasked: true }),
+});
+
 /** What a site has now: by its lists, or where they have no job, by its own links. */
 async function readEither(
   site: string,
@@ -203,7 +210,7 @@ async function readEither(
     if (linked.why === OUT_OF_TIME) return linked;
     if ('why' in listed || last.linked === undefined) return listed;
     // What it had by its links is as old as it was.
-    return { ...listed, readAt: last.readAt, linked: last.linked };
+    return withLinks({ ...listed, readAt: last.readAt }, last.linked);
   }
   // One with no list yet to go on from starts anew each time, so it isn't gone on with at once.
   const canGoOn = linked.more === true && Object.keys(linked.on).length > 0;
@@ -214,13 +221,7 @@ async function readEither(
   const { lists = [] } = listed;
   const none: Known = { ...NEW, host, readAt: now, triedAt: now, others, refused };
   const its = 'why' in listed ? { ...none, ...(lists.length > 0 && { lists }) } : listed;
-  return {
-    ...its,
-    linked,
-    ...(canGoOn && { more: true }),
-    // A few of its jobs don't tell yet whether they're its own.
-    ...((linked.more ?? linked.unasked) && { unasked: true }),
-  };
+  return { ...withLinks(its, linked), ...(canGoOn && { more: true }) };
 }
 
 /** What a site has now, if its jobs are its own: its front page is looked at first, but only once. */
