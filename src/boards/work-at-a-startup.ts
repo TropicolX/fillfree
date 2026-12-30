@@ -53,7 +53,8 @@ const asMarkup = (words: string): string => words.replaceAll('&', '&amp;').repla
 
 /**
  * Some of a page's markup, under a heading: nothing where it has no words. A heading of its own, or a
- * bold line that reads as one, is a line like the rest, as the fit goes by the nearest to a line.
+ * bold line that reads as one, is a line like the rest, as the fit goes by the nearest to a line. Only
+ * the names of their tags change, as what else is on one can say that it's hidden.
  */
 const under = (heading: string, markup: string): Markup[] =>
   plainWords(markup) === ''
@@ -61,8 +62,8 @@ const under = (heading: string, markup: string): Markup[] =>
     : [
         {
           markup: markup
-            .replace(/<(\/?)h[1-6]\b[^>]*>/gi, '<$1p>')
-            .replace(/<\/?(strong|b)\b[^>]*>/gi, ''),
+            .replace(/<(\/?)h[1-6](?=[\s/>])/gi, '<$1p')
+            .replace(/<(\/?)(?:strong|b)(?=[\s/>])/gi, '<$1span'),
           under: [heading],
         },
       ];

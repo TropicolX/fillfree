@@ -16,7 +16,9 @@ it('asks only what the job’s own words and its skills do', () => {
   const company = {
     description: 'Ferries',
     hiringDescriptionHtml:
-      '<h3 class="big">What we look for</h3><p>10 years of experience with Oakum</p>',
+      '<h3 class="big">What we look for</h3><p>10 years of experience with Oakum</p>' +
+      // What a page wouldn't show is still left out.
+      '<h3 style="display: none">Unseen</h3><p>Boats<br>Nets <b hidden>Unseen</b></p>',
     techDescriptionHtml: '<p><b>Requirements:</b></p><p>Tide.js and Kelpline</p>',
   };
   const parts = partsHere(workAtAStartupPosting({ props: { job, company } }) ?? []);
@@ -28,7 +30,10 @@ it('asks only what the job’s own words and its skills do', () => {
       ['Salary: $90K - $120K', 'Equity: 0.5% - 1%', 'Visa: Will sponsor', 'Full-time'],
     ],
     [['Interview process'], ['Technical screen', 'Knots, then Tidewater']],
-    [['About the company'], ['Ferries', 'What we look for', '10 years of experience with Oakum']],
+    [
+      ['About the company'],
+      ['Ferries', 'What we look for', '10 years of experience with Oakum', 'Boats', 'Nets'],
+    ],
     [['About the company’s technology'], ['Requirements:', 'Tide.js and Kelpline']],
   ]);
   const asks = asksOf({ title: job.title, company: 'Northwind Freight', place: 'Ystad' }, parts);
