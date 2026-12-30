@@ -172,10 +172,9 @@ export function levelFrom(
   years: number | undefined,
   isOnTheList: boolean,
 ): Level {
-  const level = said === 'past the first' ? undefined : said;
+  const level = said === 'past the first' ? 'mid' : said;
   if (isOnTheList && (level === undefined || !NOT_A_GRADUATE.has(level))) return 'graduate';
-  if (level !== undefined) return level;
-  return said === undefined && years !== undefined && years <= 1 ? 'junior' : 'mid';
+  return level ?? (years !== undefined && years <= 1 ? 'junior' : 'mid');
 }
 
 /** A job's level, by its title and the fewest years its posting asks for. */

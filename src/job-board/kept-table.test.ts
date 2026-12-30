@@ -71,6 +71,14 @@ describe('a table as it’s kept in the browser', () => {
     }
   });
 
+  it('keeps what its titles say of levels, and doesn’t read that from them again', () => {
+    const kept = keptTable(tableOf(HELD));
+    expect(kept.levels).toEqual(
+      saidByTitles(HELD.flatMap(({ jobs }) => jobs).map((one) => one.title)),
+    );
+    expect([...readKept({ ...kept, levels: Uint8Array.of(1, 2, 3) }).levels()]).toEqual([1, 2, 3]);
+  });
+
   it('has each column in the fewest bytes that its highest number takes', () => {
     for (const [most, bytes] of [
       ...[[0, 1] as const, [2 ** 8 - 1, 1] as const, [2 ** 8, 2] as const],
