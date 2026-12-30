@@ -1,10 +1,12 @@
 import { domainToUnicode } from 'node:url';
 import { COUNTRY_CODES } from '../../src/bank/standing';
 import { shownName } from '../../src/feed/add-employer';
-import { domainOf } from '../../src/research/site';
+import { plainWords } from '../../src/feed/plain-words';
+import { domainOf, spelled } from '../../src/research/site';
 import { cleaned, titleOf } from './company';
 import { siteOn } from './job-page';
 import { isCalled, isNamedFor } from './logo-whose';
+import { seenOf } from './page-heading';
 
 /*
  * Whose an employer's own site is, and which country it's in, by its front page and its address. Its
@@ -12,12 +14,15 @@ import { isCalled, isNamedFor } from './logo-whose';
  */
 
 /** What stands between a name and what else is said beside it, or nothing: "Kelpline | Night boats". */
-const APART = /(?:^|\s+)[-–—|·•→]+(?:\s+|$)|[:;]\s+/;
+const APART = /(?:^|\s+)[-–—|·•→]+(?:\s+|$)|[:;]\s+|\s*[｜：]\s*/;
 /** A name no company goes by, which a site can have on its pages for its own. */
 const IS_NOBODY =
-  /^(?:home(?:page)?|careers?|jobs?|welcome|website|my site|blog|index|start(?:seite)?)$/i;
+  /^(?:home(?:page)?|careers?|jobs?|welcome|website|my site|blog|index|start(?:seite)?|uns|us|ホーム|トップページ)$/i;
 
-/** What a site for a company's jobs has after the name: "Kelpline Career Site". */
+/** What a site for a company's jobs has before the name: "Careers at Kelpline". */
+const JOBS_AT =
+  /^.*\b(?:careers?|empleos?|jobs?|karriere|opportunities|stellen(?:angebote)?|vacancies)\s+(?:@|at|bei|en|with)\s+(?:the\s+)?/i;
+/** And after it: "Kelpline Career Site". */
 const ITS_JOBS = /\s+(?:career site|jobs|karriere|recruitment|vacatures)$/i;
 /** Systems for careers sites that are each a company's own, by the first name in its address. */
 const SYSTEMS = new Set([
@@ -48,13 +53,37 @@ const namesIn = (words: string): string[] =>
   words
     .replace(/[®™©]/g, '')
     .split(APART)
-    .flatMap((part) => cleaned(part.replace(ITS_JOBS, '')) ?? [])
+    .flatMap((part) => cleaned(part.replace(JOBS_AT, '').replace(ITS_JOBS, '')) ?? [])
     .filter((name) => !IS_NOBODY.test(name));
+
+/** The fewest letters a name is told by however it's written: with less, only its capitals do. */
+const TELLING = 4;
+/** What can stand between two letters of a name, where its address has nothing. */
+const BETWEEN = "(?: ?& ?|[ '’.-])?";
+
+/** An address's name as its page writes it most, for a person to read: "Kelp Line" for "kelpline". */
+function writtenOn(front: string, name: string): string | undefined {
+  const letters = Array.from(spelled(name), (letter) => `${letter}\\p{M}*`);
+  if (letters.length < 2) return undefined;
+  const isShort = letters.length < TELLING;
+  // Not one that's part of another word, or of an address.
+  const said = new RegExp(
+    `(?<![\\p{L}\\p{N}@./_-])${letters.join(isShort ? '' : BETWEEN)}(?![\\p{L}\\p{N}@_]|[./-]\\w)`,
+    'giu',
+  );
+  const times = new Map<string, number>();
+  for (const [one] of plainWords(seenOf(front)).normalize('NFD').matchAll(said)) {
+    const isName = isShort ? one === one.toUpperCase() : one !== one.toLowerCase();
+    if (isName) times.set(one, (times.get(one) ?? 0) + 1);
+  }
+  const [most] = [...times].toSorted(([, a], [, b]) => b - a);
+  return most?.[0].normalize('NFC');
+}
 
 /**
  * What the company goes by whose site a front page is: the name on it that its address has too, else
- * the one it has both for itself and in its title, else its address's own, as words. On a system's
- * domain that's never the system's.
+ * the one it has both for itself and in its title, else its address's own: as the page writes it, or
+ * as words. On a system's domain that's never the system's.
  */
 export function ownerOf(host: string, front: string): string {
   // The whole host, as a name that's a number would be read as an address: "3600" as 0.0.14.16.
@@ -73,6 +102,7 @@ export function ownerOf(host: string, front: string): string {
     either.find((one) => isCalled(name, one)) ??
     either.find((one) => isShort(one) && isNamedFor(name, one)) ??
     site.find((one) => title.includes(one)) ??
+    writtenOn(front, name) ??
     shownName(name)
   );
 }

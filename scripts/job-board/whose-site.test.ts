@@ -12,6 +12,8 @@ describe('whose a site is', () => {
     ['kelpline.example', page('', 'Welcome; Kelpline Ports'), 'Kelpline Ports'],
     ['kelpline.example', page('Kelpline Ports → Night boats', ''), 'Kelpline Ports'],
     ['careers.kelpline.example', page('Careers', 'Kelpline Ports Careers'), 'Kelpline Ports'],
+    ['kelpline.example', page('', 'Kelpline Ports｜Night boats'), 'Kelpline Ports'],
+    ['kelpline.example', page('', 'Welcome：Kelpline Ports'), 'Kelpline Ports'],
     // The name that's its address's goes before the one it has for itself.
     ['kelpline.example', page('Night Boats', 'Night Boats - Kelpline Ports'), 'Kelpline Ports'],
     // And the one that's all of it before one that only starts so, or is on many sites.
@@ -24,6 +26,16 @@ describe('whose a site is', () => {
     ['kelpline.example', page('', 'Kelpline takes you home by night'), 'Kelpline'],
     ['homeharbour.example', page('', 'Home | Homeharbour'), 'Homeharbour'],
     ['kelpline.example', page('Kelpline Ports Career Site', 'Jobs'), 'Kelpline Ports'],
+    // After what says it's for jobs, in one of a few languages.
+    ['kelpline.example', page('', 'Careers at Kelpline Ports'), 'Kelpline Ports'],
+    [
+      'kelpline.example',
+      page('', 'Our Job Opportunities with the Kelpline Ports'),
+      'Kelpline Ports',
+    ],
+    ['kelpline.example', page('', 'Jobs @ Kelpline Ports'), 'Kelpline Ports'],
+    ['kelpline.example', page('', 'Offene Stellen bei Kelpline Ports'), 'Kelpline Ports'],
+    ['kelpline.example', page('', 'Empleos en Kelpline Ports'), 'Kelpline Ports'],
     ['xn--fjrdvik-r1a.example', page('', 'Night boats | Fjørdvik'), 'Fjørdvik'],
     ['www.kelpline.or.jp', page('', 'Kelpline Ports'), 'Kelpline Ports'],
     // A name that's a number, and a title with nothing said beside the name.
@@ -40,6 +52,36 @@ describe('whose a site is', () => {
     );
     expect(ownerOf('klp.example', page('Kelp &amp; Line', 'Night boats'))).toBe('Klp');
     expect(ownerOf('klp.example', page('', 'Kelp &amp; Line'))).toBe('Klp');
+  });
+
+  it.each([
+    ['kelpline', '<footer>© 2027 Kelp Line AB</footer>', 'Kelp Line'],
+    ['kelpline', 'Sail with Kelp &amp; Line', 'Kelp & Line'],
+    ['kelpline', 'Sail with Kelp-Line', 'Kelp-Line'],
+    ['kelpline', 'Sail with KelpLine.', 'KelpLine'],
+    ['kelplines', '<b>Kelp</b> Line’s boats', 'Kelp Line’s'],
+    ['fohrhafen', 'In F&ouml;hrhafen', 'Föhrhafen'],
+    // The way it's written the most, or first.
+    ['kelpline', 'KELP LINE: Kelp Line sails. Kelp Line sings.', 'Kelp Line'],
+    ['kelpline', 'KELP LINE: Kelp Line sails.', 'KELP LINE'],
+    // One with few letters is only told by its capitals, with nothing between.
+    ['klp', 'Sail with KLP', 'KLP'],
+    ['klp', 'Sail with KLp', 'Klp'],
+    ['klp', 'Sail with K LP or K&amp;LP', 'Klp'],
+    ['kelp', 'Sail with KeLP', 'KeLP'],
+    // Not where it's an address, another word's part or not seen, nor all in small letters.
+    ['kelpline', 'www.KelpLine, KelpLine.example, KelpLine@tide.example', 'Kelpline'],
+    ['kelpline', 'tide.example/KelpLine, @KelpLine, a-KelpLine, tide_KelpLine', 'Kelpline'],
+    ['kelpline', 'KelpLines, KelpLine_2, KelpLine/tide, KelpLine-tide', 'Kelpline'],
+    ['kelpline', '<script>KelpLine</script><!-- KelpLine -->', 'Kelpline'],
+    ['kelpline', 'Our kelp line', 'Kelpline'],
+  ])('is else its address’s as its page writes it: %s, %s', (name, words, owner) => {
+    expect(ownerOf(`${name}.example`, `<title>Night boats</title><p>${words}</p>`)).toBe(owner);
+  });
+
+  it('is its address’s own where that’s no letters a text can be searched for', () => {
+    expect(ownerOf('xn--j6w.example', '<p>Night – boats</p>')).toBe('港');
+    expect(ownerOf('k.example', '<p>Dock K</p>')).toBe('K');
   });
 
   it('is never by the name of the system it’s on', () => {
@@ -59,7 +101,7 @@ describe('whose a site is', () => {
   });
 
   it('is else by its address, as where its pages have a name that’s nobody’s', () => {
-    for (const nobody of ['Home', 'Careers', 'Startseite', 'My Site']) {
+    for (const nobody of ['Home', 'Careers', 'Startseite', 'Karriere bei uns', 'ホーム']) {
       expect(ownerOf('www.pike-and-harrow.example', page(nobody, nobody))).toBe('Pike And Harrow');
     }
     expect(ownerOf('pike.example', '')).toBe('Pike');
