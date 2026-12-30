@@ -62,7 +62,7 @@ const hiring = (host: string, ...jobs: Answer[]): Web => {
 const WEB: Web = { ...hiring(BUSY), [`https://${QUIET}/sitemap.xml`]: pages(`https://${QUIET}/`) };
 
 /** Reads the sites, and gives what was asked for, in order, and what's kept. */
-type Kept = Site & { whose?: string; linked?: Linked };
+type Kept = Site & { whose?: string; goesBy?: string; linked?: Linked };
 const readKept = () => readEntries<Kept>(join(folder, 'careers'));
 
 /** Has a folder know of some sites, with how their jobs' pages were once written. */
@@ -314,14 +314,14 @@ describe('a site whose jobs are other companies’', () => {
     ['one in each ten says so', inPlaces(...nine(''), closed, by(''), by('Pike')), 1],
   ])('isn’t one where %s', async (_, jobs, many) => {
     const { kept } = await read(hiring(BUSY, ...jobs), [BUSY]);
-    expect(kept[BUSY]).toMatchObject({ whose: 'its own' });
+    expect(kept[BUSY]).toMatchObject({ goesBy: 'Northwind' });
     expect(jobsOn(kept[BUSY])).toBe(many);
   });
 
   it('isn’t told by a few of its jobs, where there was no time for the rest', async () => {
     const [first, ...rest] = inPlaces(forClient, ...Array.from({ length: 10 }, () => forItself));
     const some = await read(hiring(BUSY, first ?? LATE, LATE), [BUSY]);
-    expect(some.kept[BUSY]).toMatchObject({ whose: 'its own', more: true });
+    expect(some.kept[BUSY]).toMatchObject({ goesBy: 'Northwind', more: true });
     expect(jobsOn(some.kept[BUSY])).toBe(1);
     const all = await read(hiring(BUSY, first ?? LATE, ...rest), [BUSY], NOW + HOUR);
     expect(jobsOn(all.kept[BUSY])).toBe(11);
@@ -332,7 +332,7 @@ describe('a site whose jobs are other companies’', () => {
   it('isn’t told by a few of its jobs, where it began to refuse before the rest', async () => {
     const [first, ...rest] = inPlaces(forClient, ...Array.from({ length: 20 }, () => forItself));
     const some = await read(hiring(BUSY, first ?? LATE, ...rest.map(() => REFUSED)), [BUSY]);
-    expect(some.kept[BUSY]).toMatchObject({ whose: 'its own' });
+    expect(some.kept[BUSY]).toMatchObject({ goesBy: 'Northwind' });
     expect(jobsOn(some.kept[BUSY])).toBe(1);
     const all = await read(hiring(BUSY, first ?? LATE, ...rest), [BUSY], NOW + DAY);
     expect(jobsOn(all.kept[BUSY])).toBe(21);
@@ -357,7 +357,7 @@ describe('a site whose jobs are other companies’', () => {
     expect(kept[BUSY]).toMatchObject({ whose: 'others', jobs: {} });
     rmSync(join(folder, 'careers'), { recursive: true });
     const nineOnly = await read(hiring(BUSY, ...jobs.slice(1), LATE), [BUSY]);
-    expect(nineOnly.kept[BUSY]).toMatchObject({ whose: 'its own' });
+    expect(nineOnly.kept[BUSY]).toMatchObject({ goesBy: 'Northwind' });
   });
 
   it('is told by the jobs it has, though it lists more than a run can read', async () => {
@@ -377,7 +377,7 @@ describe('a site whose jobs are other companies’', () => {
     await read(agency, [BUSY]);
     expect((await read(WEB, [BUSY], NOW + 89 * DAY)).asked).toEqual([]);
     const { kept } = await read(WEB, [BUSY], NOW + 90 * DAY);
-    expect(kept[BUSY]).toMatchObject({ whose: 'its own' });
+    expect(kept[BUSY]).toMatchObject({ goesBy: 'Northwind' });
     expect(jobsOn(kept[BUSY])).toBe(1);
   });
 
@@ -388,10 +388,10 @@ describe('a site whose jobs are other companies’', () => {
     expect(await wasAsked({ ...WEB, [front]: REFUSED }, 0)).toBe(true);
     expect(await wasAsked(WEB, 1)).toBe(true);
     expect(await wasAsked(WEB, 2)).toBe(false);
-    // It's looked at for more since then.
-    const readAt = Date.UTC(2026, 11, 29);
-    writeEntries(join(folder, 'careers'), [[BUSY, { ...readKept().get(BUSY), readAt }]]);
-    expect(await wasAsked(WEB, 3)).toBe(true);
+    // Nor where there's none.
+    rmSync(join(folder, 'careers'), { recursive: true });
+    expect(await wasAsked(hiring(BUSY), 0)).toBe(true);
+    expect(await wasAsked(hiring(BUSY), 1)).toBe(false);
     const closed = text('User-agent: *\nDisallow: /$');
     rmSync(join(folder, 'careers'), { recursive: true });
     expect(await wasAsked({ ...WEB, [`https://${BUSY}/robots.txt`]: closed }, 3)).toBe(false);
@@ -423,7 +423,7 @@ describe('a careers site read by its own links', () => {
     const at = ['/robots.txt', '/', '/sitemap.xml', '/careers', '/careers/night-pilot'];
     expect(asked.map(({ address }) => address.replace(SITE, ''))).toEqual(at);
     expect(kept[QUIET]).toMatchObject({
-      whose: 'its own',
+      goesBy: 'Brightwater',
       jobs: {},
       linked: { company: 'Brightwater', jobs: { [NAME]: { job: { title: 'Night Pilot' } } } },
     });
@@ -478,7 +478,7 @@ describe('a careers site read by its own links', () => {
     for (const last of [REFUSED, { kind: 'gone' } as const]) {
       const { kept, said } = await read({ ...web, [`${SITE}/sitemap.xml`]: last }, [QUIET]);
       expect(kept[QUIET]).toMatchObject({
-        ...{ host: QUIET, readAt: NOW, triedAt: NOW, whose: 'its own' },
+        ...{ host: QUIET, readAt: NOW, triedAt: NOW, goesBy: 'Brightwater' },
         ...{ jobs: {}, lists: [other], linked: { jobs: { [NAME]: { readAt: NOW } } } },
       });
       expect(said).toContain('1 of the 1 due read');
@@ -550,7 +550,7 @@ describe('a careers site read by its own links', () => {
     const list = text([...jobs.map(([address]) => address), PILOT].map(link).join(''));
     const web = { ...LINKED, ...Object.fromEntries(jobs), [LIST]: list, [PILOT]: LATE };
     const { kept } = await read(web, [QUIET]);
-    expect(kept[QUIET]).toMatchObject({ whose: 'its own', more: true });
+    expect(kept[QUIET]).toMatchObject({ goesBy: 'Brightwater', more: true });
     expect(linkedJobs()).toHaveLength(4);
     // Nor where its list, or its front page with it, can't be read the next times.
     const without = { ...web, [LIST]: LATE };
@@ -559,12 +559,12 @@ describe('a careers site read by its own links', () => {
     for (const [i, then] of others.entries()) {
       const triedAt = NOW + (i + 1) * DAY;
       const again = await read(then, [QUIET], triedAt);
-      expect(again.kept[QUIET]).toMatchObject({ whose: 'its own', triedAt });
+      expect(again.kept[QUIET]).toMatchObject({ goesBy: 'Brightwater', triedAt });
       expect(linkedJobs()).toHaveLength(4);
     }
     // Nor where it began to refuse before the rest, but where it was asked for all of them.
     for (const [many, whose] of [
-      [4, 'its own'],
+      [4, undefined],
       [3, 'others'],
     ] as const) {
       rmSync(join(folder, 'careers'), { recursive: true });
@@ -572,7 +572,7 @@ describe('a careers site read by its own links', () => {
       const links = [...jobs.map(([address]) => address), ...refused].map(link).join('');
       const refusing = Object.fromEntries(refused.map((address) => [address, REFUSED]));
       const some = await read({ ...web, ...refusing, [LIST]: text(links) }, [QUIET]);
-      expect(some.kept[QUIET]).toMatchObject({ whose });
+      expect(some.kept[QUIET]?.whose).toBe(whose);
       expect(some.kept[QUIET]).not.toHaveProperty('more');
     }
   });
@@ -851,6 +851,83 @@ describe('the jobs on careers sites', () => {
     const web = { ...hiring(BUSY, remoteIn('latam')), ...hiring(QUIET, remoteIn('eu')) };
     await read(web, [BUSY, QUIET]);
     expect(after(0)).toHaveLength(2);
+  });
+
+  describe('on one of SAP’s sites that has its code for a company', () => {
+    const SITE = 'careers.kelpline.example';
+    /** The companies that a site's jobs are given out under. */
+    const under = (companies: string[], page = 'job/Ystad-Cook', over: object = {}) => {
+      const jobs = companies.map((company, i) => {
+        const [job, where] = [`${page}/${String(i + 1)}/`, { places: [], countries: ['SE'] }];
+        return [job, { company, readAt: NOW, job: { job, title: `Cook ${job}`, ...where } }];
+      });
+      const site = { readAt: NOW, triedAt: NOW, others: {}, refused: {}, goesBy: 'Kelpline Ports' };
+      writeEntries(join(folder, 'careers'), [
+        [SITE, { ...site, jobs: Object.fromEntries(jobs) as unknown, ...over }],
+      ]);
+      return after(0).map(([, , company]) => company);
+    };
+
+    it('are under the name on its front page', async () => {
+      const page = `https://${SITE}/job/Ystad-Cook/2027/`;
+      const web = {
+        [`https://${SITE}/`]: text('<title>Careers at Kelpline Ports</title>'),
+        [`https://${SITE}/sitemap.xml`]: pages(page),
+        [page]: jobPage('kelplinepo', { title: 'Cook' }),
+      };
+      const { kept } = await read(web, [SITE]);
+      expect(kept[SITE]).toMatchObject({ goesBy: 'Kelpline Ports' });
+      expect(after(0)).toEqual([['careers', SITE, 'Kelpline Ports', 'job/Ystad-Cook/2027/']]);
+      // It's looked at no more, and still known.
+      await read(web, [SITE], NOW + DAY);
+      expect(after(1)).toHaveLength(1);
+      expect(after(1)[0]).toContain('Kelpline Ports');
+    });
+
+    it.each(['kelplinepo', 'kelplineP2', 'klp2027', 'klp', '0002027'])(
+      'are where it’s %s',
+      (code) => {
+        expect(under([code])).toEqual(['Kelpline Ports']);
+        expect(under([code], 'job/Ystad-Cook', { more: true })).toEqual(['Kelpline Ports']);
+        expect(unread()).toEqual(['Kelpline Ports']);
+      },
+    );
+
+    it.each(['Kelpline', 'KLP', 'kelpline ports', 'KelplineP2', 'kelp-line', 'kelplineP'])(
+      'are left under a name, such as %s',
+      (name) => {
+        expect(under([name])).toEqual([name]);
+      },
+    );
+
+    it('are told from a name in small letters by how their pages are written', () => {
+      expect(under(['kelpline'], 'jobs/ystad-cook')).toEqual(['kelpline']);
+      expect(under(['kelpline'], 'job/cook/2027/ystad')).toEqual(['kelpline']);
+      expect(under(['kelpline'], 'en/job/Ystad-Cook')).toEqual(['Kelpline Ports']);
+    });
+
+    it('are one company’s, whichever of its codes they’re under', () => {
+      expect(under(['kelplinepo', 'Tidewater', 'kelplineP2'])).toEqual([
+        'Kelpline Ports',
+        'Tidewater',
+      ]);
+    });
+
+    it('go by the site’s name where its front page hasn’t been read', () => {
+      expect(under(['klpP2'], 'job/Ystad-Cook', { goesBy: undefined })).toEqual(['Kelpline']);
+      const host = 'careers.tidewater.example';
+      expect(under(['klpP2'], 'job/Ystad-Cook', { goesBy: undefined, host })).toEqual([
+        'Tidewater',
+      ]);
+    });
+
+    it('are so too where they were found by its links', () => {
+      const job = { job: 'job/Ystad-Cook/7/', title: 'Cook', places: [], countries: ['SE'] };
+      const jobs = { [job.job]: { company: 'kelplinepo', readAt: NOW, job } };
+      expect(under([], '', { linked: { company: 'Kelpline', jobs, on: {}, others: {} } })).toEqual([
+        'Kelpline Ports',
+      ]);
+    });
   });
 
   it('are none on a site that’s left out since it was read', async () => {

@@ -32,6 +32,7 @@ import { memorySaid } from './memory';
 import { rulesIn, type Rules } from './robots';
 import { bare, isOneEmployers, readSites } from './sites';
 import { SYSTEMS } from './systems';
+import { ownerOf } from './whose-site';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -109,9 +110,12 @@ export const isLeftOut = (host: string) =>
     SYSTEMS.map(({ domain }) => domain),
   );
 
-/** What's kept of a site, with whose jobs it has, where that's been looked at. */
+/** What's kept of a site. */
 interface Known extends Site {
-  whose?: 'its own' | 'others';
+  /** Whether its jobs are other companies'. */
+  whose?: 'others';
+  /** What the company goes by on its front page, once that's been looked at. */
+  goesBy?: string;
   /** What it has by its own links, where its lists have no job. */
   linked?: Linked;
 }
@@ -133,9 +137,6 @@ const isOldTry = ({ triedAt }: Site) => triedAt < BY_LINKS_FROM;
 const IS_SAPS = /(?:^|\/)job\/\*\/\*$/;
 const isToReadAnew = ({ readAt }: Site, shapes: readonly string[]) =>
   readAt > 0 && readAt < FILLED_IN_FROM && shapes.some((shape) => IS_SAPS.test(shape));
-
-/** When a front page began to be looked at for what `takesJobs` finds: each is once more. */
-const LOOKED_AT_FROM = Date.parse('2026-12-30T06:00:00Z');
 
 /** The sites to read now: those with jobs, then the rest, each from the longest untried. */
 function dueNow(
@@ -234,13 +235,15 @@ async function readOwn(
   now: number,
 ): Promise<Known | Unread> {
   const others: Known = { ...NEW, readAt: now, triedAt: now, whose: 'others' };
-  let isLookedAt = last.whose === 'its own' && last.readAt >= LOOKED_AT_FROM;
+  let { goesBy } = last;
   let front: Answer | undefined;
-  if (!isLookedAt && rules.mayAsk(`${site}/`)) {
+  if (goesBy === undefined && rules.mayAsk(`${site}/`)) {
     front = await ask(`${site}/`, 'page', { gap: rules.gap });
     if (front.kind === 'failed' && front.why === OUT_OF_TIME) return front;
-    if (front.kind === 'answered' && isForOthers(String(front.data))) return others;
-    isLookedAt = front.kind !== 'failed';
+    const page = front.kind === 'answered' ? String(front.data) : '';
+    if (isForOthers(page)) return others;
+    // Copied out: words cut from a page keep all of it.
+    if (front.kind !== 'failed') goesBy = structuredClone(ownerOf(new URL(site).host, page));
   }
   /** Its links are read from there on. */
   const askOnce: Ask = (address, ...how) =>
@@ -250,7 +253,7 @@ async function readOwn(
   // A site of many lists has some left after every run, so only pages left unread put this off.
   const canTell = came.unasked !== true || jobsOf(came).length >= ENOUGH_TO_TELL;
   if (canTell && areOthers(came)) return others;
-  return { ...came, ...(isLookedAt && { whose: 'its own' }) };
+  return { ...came, ...(goesBy !== undefined && { goesBy }) };
 }
 
 /** Reads the careers sites of a folder that are due, or a share of them, and says how it went. */
@@ -358,6 +361,17 @@ export async function readCareers(
 }
 
 type Kept = Site['jobs'][string];
+/** What SAP's sites can have for a company's name: its code there, such as "klpportsP2" or "2027". */
+const IS_CODE = /^[a-z][a-z\d]*(?:P\d)?$|^\d+$/;
+/** The name of a job's page on one of those: "job/Ystad-Cook/2027/". */
+const IS_SAPS_JOB = /(?:^|\/)job\/[^/]+\/\d+\/$/;
+/** A site's jobs under their companies' names, by what it's known by. */
+const namedOn = (known: string, site: Known): Kept[] =>
+  Object.entries({ ...site.jobs, ...site.linked?.jobs }).map(([page, one]) =>
+    IS_CODE.test(one.company) && IS_SAPS_JOB.test(page)
+      ? { ...one, company: site.goesBy ?? ownerOf(site.host ?? known, '') }
+      : one,
+  );
 /** What tells a job from another one on some other site: whose it is, what, and where. */
 const toldBy = ({ company, job: { title, places, countries } }: Kept) =>
   JSON.stringify([matchOf({ company, title }), places, countries]);
@@ -381,13 +395,13 @@ export function onCareers(folder: string, now: number): OnCareers {
   const sites = [...readKnown(folder)].filter(([host]) => !isLeftOut(host));
   const unread = sites
     .filter(([, site]) => now - site.readAt > KEPT_FOR || isUnread(site))
-    .flatMap(([, site]) => jobsOf(site).map(({ company }) => company));
+    .flatMap(([known, site]) => namedOn(known, site).map(({ company }) => company));
   /** The jobs on the sites before: an employer can have the same ones on two, one a language. */
   const before = new Set<string>();
   const employers = sites.flatMap(([known, site]) => {
     if (now - site.readAt > KEPT_FOR) return [];
     const isOpen = ({ until = Infinity }: Kept) => until > now;
-    const jobs = jobsOf(site).filter((one) => isOpen(one) && !before.has(toldBy(one)));
+    const jobs = namedOn(known, site).filter((one) => isOpen(one) && !before.has(toldBy(one)));
     const theirs = [...Map.groupBy(jobs, ({ company }) => company)].flatMap(([company, some]) => {
       const name = site.host ?? known;
       const employer = BoardEmployer.safeParse({ board: 'careers', name, company }).data;
