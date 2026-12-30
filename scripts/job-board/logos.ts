@@ -153,6 +153,8 @@ class Search {
   readonly #been = new Set<string>();
   /** The images it has looked at: a site's pages can all name the same ones. */
   readonly #seen = new Set<string>();
+  /** The ones a robots.txt keeps programs from. */
+  readonly keptOut = new Set<string>();
   /** What each website it has asked lets a program do, and what any other host of pictures does. */
   readonly #rules: RulesOfWebsites;
   readonly #pictures: RulesOfPictures;
@@ -214,7 +216,9 @@ class Search {
       if (address === undefined || this.isDone || this.#seen.has(address)) continue;
       if (keepsOut(new URL(address).hostname)) continue;
       this.#seen.add(address);
-      const came = this.#answered(await this.#image(address, gap));
+      const answer = await this.#image(address, gap);
+      if (answer.kind === 'failed' && answer.why === KEPT_OUT) this.keptOut.add(address);
+      const came = this.#answered(answer);
       const logo = came && (await drawLogo(came.data as Buffer));
       if (logo === undefined || logo.rank < least || logo.rank <= this.#rank) continue;
       const image = logo.webp.toString('base64');
@@ -430,13 +434,15 @@ export async function findLogos(folder: string, ask: Ask, now = Date.now()): Pro
   };
   const lookFor = async ({ key, employer, job }: Looked) => {
     const lead = leads.get(key);
-    const { best, hasLooked, unanswered, isCutShort } = await look(employer, lead, ask, {
+    const { best, hasLooked, unanswered, isCutShort, keptOut } = await look(employer, lead, ask, {
       job,
       stock,
       pictures,
     });
     const had = found.get(key)?.logo;
-    const before = had !== undefined && stock.has(had.image) ? undefined : had;
+    // It's nobody's, or on a host that keeps programs from it, which wasn't asked when it was found.
+    const isLetGo = had !== undefined && (stock.has(had.image) || keptOut.has(had.from));
+    const before = isLetGo ? undefined : had;
     // Where not all of it answered, a worse one than there was may not be the best there is now.
     const isAll = !unanswered && !isCutShort;
     const isTaken = best !== undefined && (isAll || best.rank >= (before?.rank ?? 0));
