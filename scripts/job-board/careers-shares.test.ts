@@ -2,8 +2,10 @@ import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { careersAt, isIn, putTogether, shareNamed, type Share } from './careers-shares';
+import { careersAt, isIn, ON_SITES, putTogether, shareNamed, type Share } from './careers-shares';
+import type { OnBoard } from './collect';
 import { readEntries, writeEntries } from './kept-files';
+import { readLinks, writeLinks } from './page-links';
 
 let folder = '';
 beforeEach(() => {
@@ -60,6 +62,28 @@ describe('the shares put together', () => {
     });
     // Taken up once: left there, they'd be put over what later runs read.
     expect(readdirSync(folder)).toEqual(['careers']);
+  });
+
+  it('hold whom the sites of each link to, with those there were', () => {
+    const on = (name: string): OnBoard => ({ board: 'greenhouse', name });
+    // Its pages on the main site say nothing of the other.
+    const klpInEu: OnBoard = { ...on('klp'), eu: true };
+    const linked = (employers: OnBoard[], sites: string[], share?: Share) => {
+      keep({}, share);
+      writeLinks(careersAt(folder, share), ON_SITES, { employers, sites });
+    };
+    const [northwind, klp] = ['northwind.bamboohr.com', 'klp.bamboohr.com'];
+    linked([on('northwind'), klpInEu], [northwind]);
+    linked([on('northwind'), on('harbour')], [northwind, klp], { at: 1, of: 4 });
+    linked([on('tidewater'), on('klp')], [klp], { at: 2, of: 4 });
+    // One from before they were kept.
+    keep({ 'a.example': 'now' }, { at: 3, of: 4 });
+    putTogether(folder);
+    expect(readLinks(careersAt(folder), ON_SITES)).toEqual({
+      employers: [on('northwind'), klpInEu, on('harbour'), on('tidewater')],
+      sites: [northwind, klp],
+    });
+    expect(kept()).toEqual({ 'a.example': 'now' });
   });
 
   it('are what there was where none came', () => {

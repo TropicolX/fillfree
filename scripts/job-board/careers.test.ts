@@ -5,11 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { partNamed } from '../../src/job-board/places';
 import { OUT_OF_TIME, type Answer } from './ask';
 import { onCareers, readCareers } from './careers';
-import { careersAt, isIn } from './careers-shares';
+import { careersAt, isIn, ON_SITES } from './careers-shares';
 import type { Site } from './careers-site';
 import { readEntries, writeEntries } from './kept-files';
 import { writeTitles } from './known-titles';
 import type { Linked } from './linked-site';
+import { readLinks } from './page-links';
 
 /* Many careers sites read into a folder. What's read of one is `careers-site.test.ts`'s. */
 
@@ -754,6 +755,40 @@ describe('a run over careers sites', () => {
     expect([...readEntries(careersAt(folder, share)).keys()].toSorted()).toEqual(theirs.toSorted());
     expect([...readKept().keys()]).toEqual(hosts.slice(0, 1));
     expect(said).toContain(` careers sites of ${String(theirs.length)},`);
+    // Whom they link to is for `careers-shares.ts` to put with the others' too.
+    expect(existsSync(join(careersAt(folder, share), 'links'))).toBe(true);
+    expect(existsSync(join(careersAt(folder), 'links'))).toBe(false);
+  });
+
+  it('notes whose board or job system the sites lead to, as some have their jobs there', async () => {
+    const link = (to: string) => `<a href="${to}">Jobs</a>`;
+    const web = {
+      ...WEB,
+      // One on its front page, and one on a job's.
+      [`https://${QUIET}/`]: text(link('https://jobs.lever.co/brightwater')),
+      ...hiring(
+        BUSY,
+        jobPage('Northwind Freight', { url: 'https://northwind.bamboohr.com/careers/7' }),
+      ),
+      // What it lets a program read isn't a page.
+      [`https://${BUSY}/robots.txt`]: text('# As at https://jobs.lever.co/harbour'),
+      // On Eightfold's system, whose sites are read one after another.
+      [`https://${QUIET}/robots.txt`]: text(
+        `Sitemap: https://${QUIET}/careers/sitemap.xml?domain=brightwater.example`,
+      ),
+      // One that has moved to its board has no page of its own.
+      'https://jobs.kelpline.example/robots.txt': text('', 'https://klp.bamboohr.com/robots.txt'),
+    };
+    const seen = () => readLinks(join(folder, 'careers'), ON_SITES);
+    await read(web, [BUSY, QUIET, 'jobs.kelpline.example']);
+    expect(seen().employers).toEqual([{ board: 'lever', name: 'brightwater' }]);
+    expect(seen().sites.toSorted()).toEqual(['klp.bamboohr.com', 'northwind.bamboohr.com']);
+
+    // Those there were stay, as a site's front page is only looked at once.
+    const front = text(link('https://jobs.lever.co/tidewater'));
+    await read({ 'https://tidewater.example/': front }, ['tidewater.example']);
+    expect(seen().employers.map(({ name }) => name)).toEqual(['brightwater', 'tidewater']);
+    expect(seen().sites).toHaveLength(2);
   });
 
   it('goes on where something goes wrong with a site, and says what', async () => {

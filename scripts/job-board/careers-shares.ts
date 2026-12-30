@@ -6,7 +6,9 @@ import { readdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { packOf } from '../../src/job-board/word-index';
+import { whoseAre } from './crawl';
 import { readEntries, writeEntries } from './kept-files';
+import { readLinks, writeLinks } from './page-links';
 
 /** Which of the sites one machine reads, of all that share them: the second of four, say. */
 export interface Share {
@@ -27,6 +29,9 @@ export const careersAt = (folder: string, share?: Share) =>
     folder,
     share === undefined ? 'careers' : `careers-${String(share.at)}-of-${String(share.of)}`,
   );
+
+/** What the employers that the sites link to are kept by there (`page-links.ts`), for `find.ts`. */
+export const ON_SITES = 'careers sites';
 
 /** The domain a host is on: "careers.northwind.co.uk" is on "northwind.co.uk". */
 export function domainOf(host: string): string {
@@ -52,6 +57,8 @@ export function putTogether(folder: string): string {
     for (const [host, site] of readEntries(careersAt(folder, share))) sites.set(host, site);
   }
   writeEntries(careersAt(folder), sites);
+  const linked = [undefined, ...came].map((share) => readLinks(careersAt(folder, share), ON_SITES));
+  writeLinks(careersAt(folder), ON_SITES, whoseAre(...linked).seen());
   for (const share of came) rmSync(careersAt(folder, share), { recursive: true });
   return `${String(sites.size)} careers sites, ${String(before)} before the ${String(came.length)} shares`;
 }

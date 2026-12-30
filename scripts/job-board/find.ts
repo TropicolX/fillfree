@@ -6,14 +6,16 @@
 // What's read is kept in `crawls.json` beside it, crawls (`crawl.ts`) and web graphs (`web-graph.ts`),
 // each with the boards' hosts it was read for: the next time only newer ones are, and the others only
 // for a board that's new here. So are the links that `pnpm jobs:crawl-careers` found in a crawl's pages
-// (`page-links.ts`), in the folder's `crawled/`, each with the employers taken up from it. A list that a
-// job system keeps of its own employers (`own-lists.ts`) is read once a month. An employer isn't asked
-// for here: `pnpm jobs:collect` does that, and takes out the ones that are gone.
+// (`page-links.ts`), in the folder's `crawled/`, and those that `pnpm jobs:careers` found on careers
+// sites, in its `careers/`, each with the employers taken up from it. A list that a job system keeps of
+// its own employers (`own-lists.ts`) is read once a month. An employer isn't asked for here: `pnpm
+// jobs:collect` does that, and takes out the ones that are gone.
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { boardAsker } from './ask';
+import { careersAt } from './careers-shares';
 import { keyOf } from './collect';
 import { crawls, employersIn, HOSTS, type Seen } from './crawl';
 import { writeWhole } from './kept-files';
@@ -89,12 +91,13 @@ export async function find(
     );
   };
   // They're here already, so they're there on a day the crawls can't be read too.
-  for (const [crawl, links] of linksIn(join(folder, 'crawled'))) {
+  const linked = [join(folder, 'crawled'), careersAt(folder)].flatMap(linksIn);
+  for (const [from, links] of linked) {
     const those = (unread: readonly string[]): Seen => {
       const isNew = new Set(unread);
       return { ...links, employers: links.employers.filter((one) => isNew.has(keyOf(one))) };
     };
-    await add(`links in ${crawl}`, those, [...links.employers.map(keyOf), ...links.sites]);
+    await add(`links in ${from}`, those, [...links.employers.map(keyOf), ...links.sites]);
   }
   for (const crawl of (await crawls(send)).slice(0, NEWEST)) {
     await add(crawl, (unread) => employersIn(crawl, send, unread), hosts);
