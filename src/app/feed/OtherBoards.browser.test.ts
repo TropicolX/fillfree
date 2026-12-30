@@ -47,7 +47,7 @@ describe('the search on other boards', () => {
           'Your search on other boards',
           'Each opens in a new tab, with your search where the board takes it. fillfree doesn’t read those pages.',
           'Jobs',
-          'LinkedInIndeedWellfound',
+          'LinkedInIndeedWellfoundWork at a Startup',
           'Posts saying they’re hiring',
           'Fewer people answer a post than a listing.',
           'LinkedInX',
@@ -57,6 +57,7 @@ describe('the search on other boards', () => {
       'Jobs on LinkedIn',
       'Jobs on Indeed',
       'Jobs on Wellfound',
+      'Jobs on Work at a Startup',
       'Posts on LinkedIn saying they’re hiring',
       'Posts on X saying they’re hiring',
     ];

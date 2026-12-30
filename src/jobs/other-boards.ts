@@ -14,7 +14,7 @@ import { POSTED, type JobSearch } from './search';
 
 /** A board's job search for the search. */
 export interface BoardSearch {
-  board: 'linkedin' | 'indeed' | 'wellfound';
+  board: 'linkedin' | 'indeed' | 'wellfound' | 'workatastartup';
   href: string;
 }
 
@@ -146,6 +146,8 @@ export function otherBoards(
       board: 'wellfound',
       href: remote ? 'https://wellfound.com/remote' : 'https://wellfound.com/jobs',
     },
+    // Y Combinator's board for its startups, whose address takes no words of a search.
+    { board: 'workatastartup', href: 'https://www.workatastartup.com/jobs' },
   ];
   if (role === '') return { jobs };
 

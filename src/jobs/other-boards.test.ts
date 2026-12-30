@@ -75,6 +75,15 @@ describe('the search on other boards', () => {
     });
   });
 
+  it('opens Work at a Startup’s jobs as they are, as its address takes no words', () => {
+    for (const search of [{ role: 'Harbour pilot', where: 'Ystad' }, { work: 'remote' as const }]) {
+      expect(otherBoards(search).jobs[3]).toEqual({
+        board: 'workatastartup',
+        href: 'https://www.workatastartup.com/jobs',
+      });
+    }
+  });
+
   it('takes Indeed’s site from the profile’s country where Where names none', () => {
     expect(
       board(otherBoards({ role: 'Deck officer', where: 'Ystad' }, { country: 'GB' }), 'indeed')[

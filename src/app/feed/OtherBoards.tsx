@@ -15,6 +15,7 @@ const BOARD_NAMES: Record<BoardSearch['board'], string> = {
   linkedin: 'LinkedIn',
   indeed: 'Indeed',
   wellfound: 'Wellfound',
+  workatastartup: 'Work at a Startup',
 };
 const SITE_NAMES: Record<PostsSearch['site'], string> = { linkedin: 'LinkedIn', x: 'X' };
 
