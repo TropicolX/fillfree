@@ -429,6 +429,44 @@ describe('a page of a careers site', () => {
     expect((await read(web, { now: NOW + 31 * DAY, last })).addresses).toContain(at('2'));
   });
 
+  it('has a job where the address of its page says, on SAP’s system', async () => {
+    const page = `${SITE}/job/Reno-Harbour-Pilot-NV-89501/1234567890/`;
+    const { last } = await read({
+      [MAP]: pages(page),
+      [page]: text(`<title>Harbour Pilot Job Details | Northwind Freight</title>
+        <meta property="og:title" content="Harbour Pilot">
+        <div class="jobDisplayShell" itemscope itemtype="http://schema.org/JobPosting">
+        <p>Bring ships in.</p></div>`),
+    });
+    expect(Object.values(last.jobs)).toMatchObject([
+      { company: 'Northwind Freight', job: { places: ['Reno, NV, United States'] } },
+    ]);
+  });
+
+  it.each([
+    ['job/Kelpwick-Harbour-Pilot-KW1-4GG/1234567890/', 'no job', '2026-12-20', true],
+    ['kelpline/job/Harbour-Pilot/15514-en_GB', 'not one to keep', '2026-12-20', true],
+    ['job/Kelpwick-Harbour-Pilot-KW1-4GG/1234567890/', 'no job', '2027-01-02', false],
+    ['job/Kelpwick-Harbour-Pilot-KW1-4GG/1234567890/', 'gone', '2026-12-20', false],
+    ['job/Kelpwick-Harbour-Pilot-KW1-4GG/1234567890/', 'the same', '2026-12-20', false],
+    ['jobs/Harbour-Pilot/1234567890/', 'no job', '2026-12-20', false],
+    ['findajob/Harbour-Pilot/1234567890/', 'no job', '2026-12-20', false],
+    ['job/Harbour-Pilot/1234567890/apply', 'no job', '2026-12-20', false],
+    ['job/Harbour-Pilot/2026', 'no job', '2026-12-20', false],
+  ] as const)(
+    'at %s, with %s when it was read on %s, is read again before its month: %s',
+    async (name, was, day, isAgain) => {
+      const { last } = await read(WEB);
+      const of = was === 'the same' && { of: 'jobs/1-software-engineer' };
+      last.others[name] = { seenAt: Date.parse(day), was, ...of };
+      const { addresses } = await read(
+        { ...WEB, [MAP]: pages(ENGINEER, `${SITE}/${name}`) },
+        { last },
+      );
+      expect(addresses.includes(`${SITE}/${name}`)).toBe(isAgain);
+    },
+  );
+
   it('is asked for once, whichever languages it’s in', async () => {
     const versions = ['de/de', 'us/en'].map((one) => `${SITE}/${one}/job/R7/Software-Engineer`);
     const web = {
