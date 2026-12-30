@@ -104,6 +104,8 @@ test('from install to a working AI and an imported resume, with no payment and n
     await expect(question(asked)).toBeFocused();
     await page.keyboard.press(key);
   }
+  // The last question has a "Continue" of its own, which goes as its answer is saved.
+  await expect(question('That’s all of them.')).toBeFocused();
   await button('Continue').click();
   await page.evaluate(() => {
     (globalThis as unknown as { pinNow: () => void }).pinNow();
