@@ -49,7 +49,7 @@ const NOT_ONE = [
   phrase('job (?:ad |posting )?template'),
   /^[^\p{L}]*template(?: [-–—|:]|[\])*:])|(?<![\p{L}\p{N}])template[^\p{L}\p{N}]*$/iu,
   // One that's taken. Not "Closed-Loop Engineer", nor "Cook (open until filled)".
-  phrase('position (?:is |has been )?filled'),
+  phrase('(?<!until (?:the |this )?)position (?:is |has been )?filled'),
   new RegExp(
     String.raw`^[^\p{L}\p{N}]*(?:(?:${TAKEN_ALONE})${END}|(?:${TAKEN})(?: [-–—|:/(]|[\])!*:|]))`,
     'iu',

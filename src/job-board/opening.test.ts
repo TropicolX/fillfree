@@ -171,6 +171,10 @@ Filled Shell Inspector
 Cancelled Sailings Agent
 Diver (open until filled)
 Diver - open until filled
+Diver (open until position filled)
+Diver - open until position is filled
+Diver (until the position is filled)
+Diver, until this position has been filled
 Diver, semi-closed
 Pilot, Position Fillers
 Nurse, Closed
