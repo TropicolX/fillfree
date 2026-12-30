@@ -861,9 +861,13 @@ describe('the logos of a folder’s employers', () => {
   });
 
   it('are looked for once more on a job system whose pages were first looked at since', async () => {
-    const hosts = ['bamboohr.com', 'careerplug.com', 'gupy.io', 'zohorecruit.com'].map(
-      (domain) => `northwind.${domain}`,
-    );
+    const hosts = [
+      'bamboohr.com',
+      'careerplug.com',
+      'gupy.io',
+      'softgarden.io',
+      'zohorecruit.com',
+    ].map((domain) => `northwind.${domain}`);
     hiring([[northwind(), 0]]);
     const sites = hosts.map((host, at) => {
       const job = { job: 'jobs/7', title: `Diver ${String(at)}`, places: [], countries: ['SE'] };
