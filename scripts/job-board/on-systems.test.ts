@@ -80,7 +80,8 @@ describe('reading sites on job systems', () => {
     const { ask, asked } = system({ [NORTHWIND]: northwind({ 65: 'Harbour Pilot' }) });
     expect(await readSystems(folder, ask, NOW)).toBe(
       '1 jobs on 1 sites on job systems, of 1: 1 of the 1 due read\n' +
-        '  0 are gone, and 0 have postings still to be read; 0 postings have no job in them',
+        '  0 are gone, and 0 have postings still to be read; 0 postings have no job in them\n' +
+        '  0 are recruitment agencies’, whose 0 jobs are left out',
     );
     expect(asked).toEqual(['northwind/list', 'northwind/company-info', 'northwind/65/detail']);
     expect(onSystems(folder, NOW)).toMatchObject([
@@ -391,6 +392,43 @@ describe('reading sites on job systems', () => {
     ]);
   });
 
+  it('leaves out an agency’s site, by its name or by whom its postings are for', async () => {
+    const [ours, theirs] = ['<p>Our client in Ystad needs a diver.</p>', '<p>Join our crew.</p>'];
+    const on = async (name: string, ...words: string[]) => {
+      writeOnSystems(folder, [NORTHWIND]);
+      const jobs = words.map((description, at) => ({ id: String(at), description }));
+      const ask: Ask = (address) => {
+        const { pathname } = new URL(address);
+        const [, , id] = pathname.split('/');
+        const title = { jobOpeningName: 'Diver', ...where };
+        const { description } = jobs.find((one) => one.id === id) ?? {};
+        const result =
+          description !== undefined
+            ? { jobOpening: { ...title, jobOpeningStatus: 'Open', description } }
+            : id === 'list'
+              ? jobs.map((one) => ({ id: one.id, ...title }))
+              : { name };
+        return Promise.resolve({ kind: 'answered', data: { result } });
+      };
+      rmSync(join(folder, 'systems'), { recursive: true, force: true });
+      const [listed = '', , agencies = ''] = (await readSystems(folder, ask, NOW)).split('\n');
+      const sites = onSystems(folder, NOW).map(({ jobs: its }) => its.length);
+      return [sites, listed.split(' sites')[0], agencies.trim().split(' jobs')[0]];
+    };
+    const leftOut = (agencies: number, jobs: number) =>
+      `${String(agencies)} are recruitment agencies’, whose ${String(jobs)}`;
+    expect(await on('Northwind Freight', theirs, theirs, ours)).toEqual([
+      [3],
+      '3 jobs on 1',
+      leftOut(0, 0),
+    ]);
+    const left = [[], '0 jobs on 0'];
+    expect(await on('Northwind Freight', theirs, ours)).toEqual([...left, leftOut(1, 2)]);
+    expect(await on('Northwind Staffing', theirs)).toEqual([...left, leftOut(1, 1)]);
+    // It has none that are anybody's.
+    expect(await on('Northwind Staffing')).toEqual([[0], '0 jobs on 0', leftOut(0, 0)]);
+  });
+
   it('keeps whose a job is, where its posting says it', async () => {
     writeOnSystems(folder, ['northwind.careerplug.com']);
     const item = (id: number, name: string) => ({
@@ -550,6 +588,7 @@ describe('reading a system that lists everyone’s jobs together', () => {
     expect(said.split('\n')).toEqual([
       '0 jobs on 0 sites on job systems, of 2: 2 of the 2 due read',
       '  0 are gone, and 2 have postings still to be read; 0 postings have no job in them',
+      '  0 are recruitment agencies’, whose 0 jobs are left out',
       expect.stringContaining('Postings that couldn’t be read: the host stopped answering: 2, '),
       '  Postings that couldn’t be read: HTTP 403: 1, such as kelpline.applytojob.com/apply/aB1',
     ]);
