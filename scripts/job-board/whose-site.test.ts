@@ -60,6 +60,9 @@ describe('whose a site is', () => {
     ['kelpline', 'Sail with Kelp-Line', 'Kelp-Line'],
     ['kelpline', 'Sail with KelpLine.', 'KelpLine'],
     ['kelplines', '<b>Kelp</b> Line’s boats', 'Kelp Line’s'],
+    ['kelpline', '<h1><span class="big">K</span>elp<STRONG>Line</STRONG></h1>', 'KelpLine'],
+    ['kelpline', '<em>K</em><font>e</font><i>l</i><b>p</b>Line', 'KelpLine'],
+    ['kelpline', '<h1>Kelp<br>Line</h1>', 'Kelp Line'],
     ['fohrhafen', 'In F&ouml;hrhafen', 'Föhrhafen'],
     // The way it's written the most, or first.
     ['kelpline', 'KELP LINE: Kelp Line sails. Kelp Line sings.', 'Kelp Line'],
@@ -112,7 +115,7 @@ describe('whose a site is', () => {
 
   it('is told in no more time on a broken page', () => {
     const began = performance.now();
-    for (const broken of ['<title', '<meta ', 'content=', ' - ', '<']) {
+    for (const broken of ['<title', '<b ', '<meta ', 'content=', ' - ', '<']) {
       const page = broken.repeat(300_000 / broken.length);
       for (const front of [page, `<title>${page}</title>`]) ownerOf('klp.example', front);
     }

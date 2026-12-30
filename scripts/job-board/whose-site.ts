@@ -61,6 +61,9 @@ const TELLING = 4;
 /** What can stand between two letters of a name, where its address has nothing. */
 const BETWEEN = "(?: ?& ?|[ '’.-])?";
 
+/** The tags that only style letters, and put no space between them: "<b>K</b>elpline". */
+const STYLES = /<\/?(?:b|em|font|i|span|strong)(?=[\s/>])[^<>]*>/gi;
+
 /** An address's name as its page writes it most, for a person to read: "Kelp Line" for "kelpline". */
 function writtenOn(front: string, name: string): string | undefined {
   const letters = Array.from(spelled(name), (letter) => `${letter}\\p{M}*`);
@@ -72,7 +75,8 @@ function writtenOn(front: string, name: string): string | undefined {
     'giu',
   );
   const times = new Map<string, number>();
-  for (const [one] of plainWords(seenOf(front)).normalize('NFD').matchAll(said)) {
+  const seen = plainWords(seenOf(front).replace(STYLES, '')).normalize('NFD');
+  for (const [one] of seen.matchAll(said)) {
     const isName = isShort ? one === one.toUpperCase() : one !== one.toLowerCase();
     if (isName) times.set(one, (times.get(one) ?? 0) + 1);
   }
