@@ -5,6 +5,7 @@ import { bySitemap } from './by-sitemap';
 import { careerplug } from './careerplug';
 import { gem } from './gem';
 import { jazzhr } from './jazzhr';
+import { paylocity } from './paylocity';
 import { pinpoint } from './pinpoint';
 import { workAtAStartup } from './work-at-a-startup';
 import { zohorecruit } from './zohorecruit';
@@ -26,6 +27,8 @@ export interface InList {
   said: string;
   /** Its posting, where the list has it. */
   posting?: unknown;
+  /** The job as the list has it, where that's enough to show it by (`listsFirst`). */
+  listed?: Posted['listed'];
   /** What its employer is called there, where the list says and its posting may not. */
   company?: string | undefined;
 }
@@ -43,12 +46,14 @@ interface Any {
   /** The domain its employers' hosts are on, or the host all of them are on. */
   domain: string;
   isOneHost?: true;
+  /** An employer's name in where a page is on that, if it's not what that starts with. */
+  nameIn?: (path: string) => string | undefined;
   /** The names in its addresses that are no employer's: customers' trials of it, say. */
   nobodys?: RegExp;
   /** The list of its employers' sites it keeps for search engines, and the site an address there says. */
   itsSites?: { at: string; siteIn: (address: string) => string | undefined };
-  /** A job from its posting: nothing where it isn't open, or can't be read. */
-  readPosting: (data: unknown) => Posted | undefined;
+  /** A job from its posting, and from its list: nothing where it isn't open, or can't be read. */
+  readPosting: (data: unknown, one?: InList) => Posted | undefined;
 }
 
 /** How a job's posting is asked for, by its employer's site and its page there. */
@@ -72,8 +77,17 @@ export interface ListingEach extends Any, Partial<Postings>, Partial<Naming> {
   listIs?: Gives;
   /** How many jobs each page of a list has, where it's in pages. */
   aPage?: number;
-  /** The jobs in an employer's list: nothing where it's in a shape that isn't known. */
-  readList: (data: unknown) => InList[] | undefined;
+  /** The jobs in the list of a site's employer: nothing where it's in a shape that isn't known. */
+  readList: (data: unknown, site?: string) => InList[] | undefined;
+  /**
+   * Whether its lists say enough to show their jobs by. Then every site's list is read before any
+   * posting is, so that thousands of them needn't wait for each other's.
+   */
+  listsFirst?: true;
+  /** What a job goes by whichever list it's on, by its page, where one can be on two sites'. */
+  jobOn?: (page: string) => string;
+  /** What the employer is called, where its list says. */
+  companyOn?: (data: unknown) => string | undefined;
   /** The employer's own website, where its list's page has that. */
   websiteOn?: (data: unknown) => string | undefined;
   /** What it says where it's no employer's: that the site is gone, or is a recruitment agency's. */
@@ -105,15 +119,26 @@ export const SYSTEMS: readonly System[] = [
   ...careerplug,
   gem,
   jazzhr,
+  paylocity,
   pinpoint,
   workAtAStartup,
   ...zohorecruit,
 ];
 
+/** The system whose employers are all on one host, and the name of one in where a page is there. */
+export function sharedAt(
+  host: string,
+  path: string,
+): { system: System; name: string | undefined } | undefined {
+  const system = SYSTEMS.find(({ domain, isOneHost }) => isOneHost === true && domain === host);
+  if (system === undefined) return undefined;
+  return { system, name: system.nameIn ? system.nameIn(path) : path.split('/')[0] };
+}
+
 /** The site a job is on, by its host and its page there: an employer's own on a host of many. */
 export function siteOf(host: string, page: string): string {
-  const isShared = SYSTEMS.some(({ domain, isOneHost }) => isOneHost === true && domain === host);
-  return isShared ? `${host}/${page.split('/')[0] ?? ''}` : host;
+  const shared = sharedAt(host, page);
+  return shared === undefined ? host : `${host}/${shared.name ?? ''}`;
 }
 
 /** What an employer goes by in its site's address: "northwind" in both of those. */

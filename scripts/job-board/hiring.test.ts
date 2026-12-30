@@ -99,6 +99,25 @@ describe('who has jobs in a folder’s files', () => {
     ]);
   });
 
+  it('is told by its list where that’s last in its jobs’ addresses', () => {
+    const ids = ['1f0e8a52-0c1d-4b7e-9a36-1d2c3b4a5e6f', '2f0e8a52-0c1d-4b7e-9a36-1d2c3b4a5e6f'];
+    const site = (id: string, at: number) => {
+      const page = `recruiting/jobs/Details/${String(at)}/${id}`;
+      const job = { ...jobs('SE', 1)[0], job: page, title: `Diver ${String(at)}` };
+      const its = { readAt: NOW, triedAt: NOW, company: 'Kelpline' };
+      return [
+        `recruiting.paylocity.com/${id}`,
+        { ...its, jobs: { [page]: { said: '', readAt: NOW, job } } },
+      ] as const;
+    };
+    writeEntries(join(folder, 'systems'), ids.map(site));
+    filesOf({ 'lever:harbour': jobs('SE', 3) });
+    expect(hiringIn(folder).map(({ goesBy }) => goesBy)).toEqual([
+      'harbour',
+      ...ids.map((id) => `recruiting.paylocity.com/${id}`),
+    ]);
+  });
+
   it('is each company on a careers site by itself', () => {
     const page = (id: string, company: string) =>
       [id, { company, readAt: NOW, job: { ...jobs('SE', 1)[0], job: id } }] as const;

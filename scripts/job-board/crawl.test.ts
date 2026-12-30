@@ -1,6 +1,6 @@
 import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { crawls, employersIn } from './crawl';
+import { crawls, employersIn, whoseAre } from './crawl';
 
 const CRAWL = 'CC-MAIN-2027-09';
 const INDEXES = `https://data.commoncrawl.org/cc-index/collections/${CRAWL}/indexes`;
@@ -188,6 +188,21 @@ describe('employersIn', () => {
       'jobs.gem.com/kelpline',
       'jobs.gem.com/northwind-com',
     ]);
+  });
+
+  it('gives those whose addresses there have something else first', async () => {
+    const id = '4f0e8a52-0c1d-4b7e-9a36-1d2c3b4a5e6f';
+    const { send } = index([
+      BEFORE,
+      row('https://recruiting.paylocity.com/recruiting/jobs/Details/4402/Kelpline/Ystad'),
+      row(`https://recruiting.paylocity.com/Recruiting/Jobs/All/${id.toUpperCase()}/Kelpline`),
+      row(`https://recruiting.paylocity.com/recruiting/jobs/All/${id}`),
+    ]);
+    expect((await employersIn(CRAWL, send)).sites).toEqual([`recruiting.paylocity.com/${id}`]);
+  });
+
+  it('takes nobody by the address of a system that names its own', () => {
+    expect(whoseAre().add('https://www.workatastartup.com/tidewater')).toBe(false);
   });
 
   it('goes on past an address that can’t be read', async () => {

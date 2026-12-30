@@ -117,6 +117,7 @@ const PACES: Readonly<Record<string, Pace>> = {
   'jobs.personio.de': { gap: 400, atOnce: 3 },
   'pinpointhq.com': { gap: 500, atOnce: 2 },
   'recruitee.com': { gap: 400, atOnce: 3 },
+  'recruiting.paylocity.com': { gap: 400, atOnce: 3 },
   'softgarden.io': { gap: 400, atOnce: 3 },
   'teamtailor.com': { gap: 400, atOnce: 3 },
   ...Object.fromEntries(ZOHO_RECRUITS.map((domain) => [domain, { gap: 400, atOnce: 3 }])),
