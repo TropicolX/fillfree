@@ -116,7 +116,7 @@ const starts = (asked: readonly string[], words: readonly string[]) =>
  * The words of a title that say its level, the highest first, as "Senior Director" is a
  * director. No "manager": a berth or fleet manager may manage no one.
  */
-const LEVEL_WORDS: readonly (readonly [Level, RegExp])[] = [
+const LEVEL_WORDS: readonly (readonly [Exclude<Level, 'mid'>, RegExp])[] = [
   ['intern', /\b(intern|interns|internship|co op|coop|placement|working student)\b/],
   ['director', /\b(director|head of|vp|svp|evp|vice president|chief|cto|ceo|cfo|coo|cpo)\b/],
   // "Staff" is a rank only before a ladder's job: a staff accountant or nurse isn't a lead.
@@ -146,19 +146,41 @@ const HIRES_GRADUATES =
 /** "Software Engineer II": a rung past the first, whatever its posting asks for. */
 const PAST_FIRST = /\b(engineer|developer|programmer|scientist) (ii|iii|iv|v|[2-5])\b/;
 
-/**
- * A job's level from its title's words, and where they say none, from the fewest years its posting
- * asks for: a year or less is junior, and any more, or nothing said of it, mid-level.
- */
-export function levelOf(title: string, years?: number): Level {
+/** What a title says of a job's level: the level, or only that it's past the first rung. */
+export type SaidOfLevel = Exclude<Level, 'mid'> | 'past the first';
+
+/** What a title's words say of its job's level: nothing, for most. */
+export function saidOfLevel(title: string): SaidOfLevel | undefined {
   const words = plain(title);
   const says = LEVEL_WORDS.find(
     ([level, pattern]) =>
       pattern.test(words) && !(level === 'graduate' && HIRES_GRADUATES.test(words)),
   )?.[0];
-  if (says !== undefined) return says;
-  return years !== undefined && years <= 1 && !PAST_FIRST.test(words) ? 'junior' : 'mid';
+  return says ?? (PAST_FIRST.test(words) ? 'past the first' : undefined);
 }
+
+/** A rank or an internship, which a list of new graduates' jobs has a few of. */
+const NOT_A_GRADUATE: ReadonlySet<Level> = new Set(['intern', 'senior', 'lead', 'director']);
+
+/**
+ * A job's level from what its title says, and where that's none, from the fewest years its posting
+ * asks for: a year or less is junior, and any more, or nothing said of it, mid-level. One on the New
+ * Grad list is a new graduate's, whatever else its title says.
+ */
+export function levelFrom(
+  said: SaidOfLevel | undefined,
+  years: number | undefined,
+  isOnTheList: boolean,
+): Level {
+  const level = said === 'past the first' ? undefined : said;
+  if (isOnTheList && (level === undefined || !NOT_A_GRADUATE.has(level))) return 'graduate';
+  if (level !== undefined) return level;
+  return said === undefined && years !== undefined && years <= 1 ? 'junior' : 'mid';
+}
+
+/** A job's level, by its title and the fewest years its posting asks for. */
+export const levelOf = (title: string, years?: number, isOnTheList = false): Level =>
+  levelFrom(saidOfLevel(title), years, isOnTheList);
 
 /** How a job is worked: as its source says, or where it doesn't, as its place does. */
 export function workingOf({ workplace, place }: Pick<Job, 'workplace' | 'place'>) {
@@ -179,15 +201,6 @@ const IN_A_YEAR: Readonly<Record<Pay['per'], number>> = {
 
 /** Pay as a year's, the top of its range where it has one. */
 export const yearly = ({ min, max, per }: Pay): number => (max ?? min ?? 0) * IN_A_YEAR[per];
-
-/** A rank or an internship, which a list of new graduates' jobs has a few of. */
-const NOT_A_GRADUATE: ReadonlySet<Level> = new Set(['intern', 'senior', 'lead', 'director']);
-
-/** A job's level. One on the New Grad list is a new graduate's, whatever else its title says. */
-export function levelIn(title: string, years: number | undefined, isOnTheList: boolean): Level {
-  const level = levelOf(title, years);
-  return isOnTheList && !NOT_A_GRADUATE.has(level) ? 'graduate' : level;
-}
 
 /** The languages a job's posting asks for but English, where that's known. */
 export type LanguagesOf = (job: ListedJob) => readonly string[] | undefined;
@@ -220,7 +233,7 @@ function readOf(job: ListedJob): Read {
     place: plainWords(job.place),
     working,
     remote: working === 'remote' || job.said?.remote === true,
-    level: levelIn(
+    level: levelOf(
       job.title,
       job.said?.years,
       [job, ...job.alsoOn].some(({ source }) => source === 'new-grad'),

@@ -12,6 +12,7 @@ import {
 import type { BoardJob, EmployerJobs } from './job';
 import { listedFrom, type ListedJob } from './listed';
 import { openTable, TableFile, tableOf } from './table';
+import { saidByTitles } from './table-levels';
 import { searchTable } from './table-search';
 
 const NOW = Date.parse('2027-03-01T12:00:00Z');
@@ -182,6 +183,21 @@ describe('searching a table of the board’s jobs', () => {
     once.fill(0);
     expect([...again]).toEqual(asList({ role: 'pilot' }));
     expect([...find({ posted: 'day' }, NOW + 60 * 24 * 60 * 60 * 1000)]).toEqual(jobs.map(() => 0));
+  });
+
+  it('goes by what the titles say of levels, read once, for the first search that asks', () => {
+    const levels = vi.fn(() => saidByTitles(jobs.map(() => 'Senior')));
+    const { find: findHere } = searchTable(table, undefined, levels);
+    expect([...findHere({ role: 'pilot' }, NOW)]).toEqual(asList({ role: 'pilot' }));
+    expect(levels).not.toHaveBeenCalled();
+    // They're all of one kind by those, so each is found where the first is.
+    const its = LEVELS.filter((level) => asList({ levels: [level] })[0] === 1);
+    expect(its).toHaveLength(1);
+    for (const level of LEVELS) {
+      const is = Number(its.includes(level));
+      expect([...findHere({ levels: [level] }, NOW)]).toEqual(jobs.map(() => is));
+    }
+    expect(levels).toHaveBeenCalledOnce();
   });
 
   it('asks a filter of one job of each kind, not of them all', () => {

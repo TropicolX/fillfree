@@ -4,6 +4,7 @@ import { Dexie } from 'dexie';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { scorer } from '../jobs/fit/score';
 import type { ManyWords } from '../jobs/many-words';
+import type { JobSearch, Level } from '../jobs/search';
 import { type LogLevel, setLogSink } from '../lib/logger';
 import { Profile } from '../profiles/profile';
 import { AppDb } from '../storage/db';
@@ -16,6 +17,7 @@ import { STARTUP_JOBS_CHANGED } from './startup-jobs';
 import { openTable, tableOf } from './table';
 import { tableFits, withTitles } from './table-fit';
 import { AWAY, THERE } from './table-kept';
+import { saidByTitles } from './table-levels';
 import { addEarned, packOf, wordPacksOf } from './word-index';
 
 /* The job board as it's kept in the browser, read back as one table. */
@@ -88,10 +90,11 @@ const namesIn = ({ table }: Here, there?: Uint8Array) =>
     if (filed === undefined || there?.[at] === 0) return [];
     return [`${filed.employer.name}/${filed.job}`];
   });
-/** The titles of the jobs that some words find. */
-const foundIn = ({ lists }: Here, role: string) => {
+/** The titles of the jobs that some words find, or another search. */
+const foundIn = ({ lists }: Here, search: string | JobSearch) => {
   const look = { feed: 0, files: 0, startupJobs: 0 };
-  const asked = { search: { role }, now: 0, order: 'newest', page: 1, size: 9 } as const;
+  const role = typeof search === 'string' ? { role: search } : search;
+  const asked = { search: role, now: 0, order: 'newest', page: 1, size: 9 } as const;
   const { rows } = lists({ kept: [], same: new Set(), look }).page({ ...asked, sent: new Set() });
   return rows?.map(({ job }) => job.title);
 };
@@ -179,6 +182,27 @@ describe('the job board kept in the browser', () => {
     expect(foundIn(await boardHere(db), 'diver')).toEqual(['Purser 5']);
   });
 
+  it('is searched by the levels kept with a table, each job in its own place', async () => {
+    const senior = await keepPart('SE-a', [by(NORTHWIND, job('1', { title: 'Senior Cook' }))]);
+    const two = await keepPart('SE-b', [by(HARBOUR, job('2'), job('3'), job('4'))]);
+    const gone = await keepGone('SE-gone', [[], [0]]);
+    await say(7, { SE: { jobs: 3, parts: [senior, two], gone } });
+    const found = async (...levels: Level[]) => foundIn(await boardHere(db), { levels });
+    expect([await found('senior'), await found('mid')]).toEqual([
+      ...[['Senior Cook'], ['Purser 3', 'Purser 4']],
+    ]);
+
+    // By what they were read as when the table was kept, not by its titles again.
+    const name = tableFile('SE-b');
+    const row = await db.shelves.get(name);
+    if (row === undefined || !('table' in row)) throw new Error('No table');
+    const levels = saidByTitles(['Lead', 'Purser', 'Senior']);
+    await db.shelves.put({ name, table: { ...row.table, levels } });
+    expect([await found('senior'), await found('mid')]).toEqual([
+      ...[['Senior Cook', 'Purser 4'], ['Purser 3']],
+    ]);
+  });
+
   it('is the same from tables that an older copy of this kept as they came', async () => {
     await keepSome();
     const now = await boardHere(db);
@@ -202,6 +226,9 @@ describe('the job board kept in the browser', () => {
     );
     expect(older.written.map(({ titles }) => titles.words)).toEqual(
       now.written.map(({ titles }) => titles.words),
+    );
+    expect(older.written.map(({ levels }) => levels())).toEqual(
+      now.written.map(({ levels }) => levels()),
     );
     expect(older.isWhole).toBe(true);
   });
