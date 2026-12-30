@@ -62,6 +62,8 @@ export interface Linked {
   others: Record<string, number>;
   /** Whether there are any it wasn't asked for, for want of time. */
   more?: true;
+  /** Whether one of those its lists link to never was, for that or as others refused before it. */
+  unasked?: true;
 }
 
 /** What tells a job where nothing in a page's data does. */
@@ -274,5 +276,6 @@ export async function readLinked(
     },
     others: Object.fromEntries(others),
     ...(more && { more }),
+    ...(due.some((address) => askedAt(address) === 0) && { unasked: true }),
   };
 }

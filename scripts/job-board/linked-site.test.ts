@@ -688,5 +688,9 @@ describe('a site with more to read than there’s time for', () => {
     const { came, asked } = await read(web);
     expect(asked).toHaveLength(8);
     expect(Object.keys(came?.jobs ?? {})).toHaveLength(2);
+    // It says that some were never asked for, until they are.
+    expect(came).toMatchObject({ unasked: true });
+    const then = await read(web, { last: came, now: NOW + DAY });
+    expect(then.came).not.toHaveProperty('unasked');
   });
 });

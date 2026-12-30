@@ -552,6 +552,23 @@ describe('a careers site read by its own links', () => {
     const { kept } = await read(web, [QUIET]);
     expect(kept[QUIET]).toMatchObject({ whose: 'its own', more: true });
     expect(linkedJobs()).toHaveLength(4);
+    // Nor where there was none for its list the next time.
+    const late = await read({ ...web, [LIST]: LATE }, [QUIET], NOW + DAY);
+    expect(late.kept[QUIET]).toMatchObject({ whose: 'its own', readAt: NOW + DAY });
+    expect(linkedJobs()).toHaveLength(4);
+    // Nor where it began to refuse before the rest, but where it was asked for all of them.
+    for (const [many, whose] of [
+      [4, 'its own'],
+      [3, 'others'],
+    ] as const) {
+      rmSync(join(folder, 'careers'), { recursive: true });
+      const refused = Array.from({ length: many }, (_, i) => `${PILOT}-x${String(i)}`);
+      const links = [...jobs.map(([address]) => address), ...refused].map(link).join('');
+      const refusing = Object.fromEntries(refused.map((address) => [address, REFUSED]));
+      const some = await read({ ...web, ...refusing, [LIST]: text(links) }, [QUIET]);
+      expect(some.kept[QUIET]).toMatchObject({ whose });
+      expect(some.kept[QUIET]).not.toHaveProperty('more');
+    }
   });
 
   it('isn’t gone on with at once where there was no time to find a list', async () => {

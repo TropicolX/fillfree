@@ -219,7 +219,7 @@ async function readEither(
     linked,
     ...(canGoOn && { more: true }),
     // A few of its jobs don't tell yet whether they're its own.
-    ...(linked.more && { unasked: true }),
+    ...((linked.more ?? linked.unasked) && { unasked: true }),
   };
 }
 
