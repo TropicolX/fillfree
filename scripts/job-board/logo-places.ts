@@ -8,6 +8,7 @@ import { CAREERPLUGS, ZOHO_RECRUITS } from '../../src/boards/job-systems';
 import { dataOn } from './job-page';
 import { webAddress } from './leads';
 import { isCalled, isNamedFor } from './logo-whose';
+import { paylocity } from './paylocity';
 import { SYSTEMS, systemOf } from './systems';
 import { companyPageAt } from './work-at-a-startup';
 import { websiteOn } from './zohorecruit';
@@ -191,6 +192,11 @@ const onGupy = (came: unknown) => {
   return { logo: saidIn(page, 'urlLogo'), site: saidIn(page, 'urlSite') };
 };
 
+const onPaylocity = (came: unknown) => {
+  const page = String(came);
+  return { logo: saidIn(page, 'LogoUrl'), site: saidIn(page, 'LogoHref') };
+};
+
 /** What a job's page says of whose it is, in its data for search engines. */
 function whoseJob(page: unknown): { logo?: string | undefined; site?: string | undefined } {
   const data = dataOn(String(page)).join('\n');
@@ -252,6 +258,7 @@ export function pageOf(on: On, job?: string): Page | undefined {
       if (CAREERPLUGS.includes(system)) return page(`https://${name}/account`, onCareerPlug);
       if (ZOHO_RECRUITS.includes(system)) return page(`https://${name}/careers`, onZohoRecruit);
       if (system === 'gupy.io') return page(`https://${name}/`, onGupy);
+      if (system === paylocity.domain) return page(paylocity.listAt(name, 1), onPaylocity);
       const isByJob = BY_JOB.includes(system) && job !== undefined;
       return isByJob ? page(`https://${name}/${job}`, whoseJob) : undefined;
     }
