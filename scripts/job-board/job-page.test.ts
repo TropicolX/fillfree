@@ -445,6 +445,40 @@ describe('the job marked on a page’s own tags', () => {
       expect(posting?.[0]?.markup).toContain(WORDS);
     });
 
+    it('is whose the page says, and where, though its marks have those and say nothing', () => {
+      const address = 'https://klp.example/job/Reno-Harbour-Pilot-(mf)-NV-89501/104233/';
+      const read = (marks: string) => jobOnPage(saps(marks + WORDS), address);
+      const inside = (name: string, held: string) =>
+        `<span itemprop="${name}" itemscope itemtype="http://schema.org/Thing">${held}</span>`;
+      for (const place of [
+        '<span itemprop="jobLocation"> </span>',
+        inside('jobLocation', inside('address', meta('streetAddress', ' '))),
+      ]) {
+        expect(read(place)?.listed.countries).toEqual(['US']);
+      }
+      for (const whose of [
+        meta('hiringOrganization', ''),
+        inside('hiringOrganization', meta('logo', 'https://klp.example/logo.png')),
+      ]) {
+        expect(read(whose)?.company).toBe('Kelpline');
+      }
+      const named = inside('hiringOrganization', meta('name', 'Northwind'));
+      expect(read(named)?.company).toBe('Northwind');
+    });
+
+    it.each(['Harbour Pilot Job Details', 'Harbour Pilot | ', 'Harbour Pilot - Kelpline'])(
+      'is nobody’s where the page is called “%s”',
+      (title) => {
+        const page = saps(WORDS).replace(/<title>.*<\/title>/, `<title>${title}</title>`);
+        expect(jobOnPage(page)?.company).toBe('');
+      },
+    );
+
+    it('is whose the page’s title says with nothing else before it', () => {
+      const page = saps(WORDS).replace(/<title>.*<\/title>/, '<title>Pilot | Kelpline</title>');
+      expect(jobOnPage(page)?.company).toBe('Kelpline');
+    });
+
     it('is called what its marks say, where they do', () => {
       const page = saps(`<b itemprop="title">Night Pilot</b>${WORDS}`);
       expect(jobOnPage(page)?.listed.title).toBe('Night Pilot');

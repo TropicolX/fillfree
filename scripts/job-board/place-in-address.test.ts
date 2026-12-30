@@ -9,6 +9,9 @@ describe('the place in the address of a job on one of SAP’s careers sites', ()
   it.each([
     ['Reno-Night-Pilot-(mf)-NV-89501', 'Reno', 'NV', 'US'],
     ['Ogden-Night-Pilot-(mf)-UT-84401-1234', 'Ogden', 'UT', 'US'],
+    // The first and the last of a state's.
+    ['Kelpton-Night-Pilot-(mf)-GA-30002', 'Kelpton', 'GA', 'US'],
+    ['Kelpton-Night-Pilot-(mf)-GA-39901', 'Kelpton', 'GA', 'US'],
     ['Calder-Quay-Night-Pilot-(mf)-ON-K1A-0B1', 'Calder Quay', 'ON', 'CA'],
     ['Port-Inkwell-Night-Pilot-(mf)-BC-V6B1A1', 'Port Inkwell', 'BC', 'CA'],
   ])('has its state: %s', (said, addressLocality, addressRegion, addressCountry) => {
@@ -30,6 +33,16 @@ describe('the place in the address of a job on one of SAP’s careers sites', ()
     ['Nordholm-Night-Pilot-(mf)-WA-6058', 'Nordholm'],
     // The state of no such postcode, which another country can have for its own: Milan's.
     ['Kelpton-Night-Pilot-(mf)-MI-20121', 'Kelpton'],
+    // Nor of one that's near: Varese's, Viterbo's, Catalonia's, Madrid's and Galicia's.
+    ['Kelpton-Night-Pilot-(mf)-VA-21013', 'Kelpton'],
+    ['Kelpton-Night-Pilot-(mf)-VT-01100', 'Kelpton'],
+    ['Kelpton-Night-Pilot-(mf)-CT-08001', 'Kelpton'],
+    ['Kelpton-Night-Pilot-(mf)-MD-28001', 'Kelpton'],
+    ['Kelpton-Night-Pilot-(mf)-GA-36201', 'Kelpton'],
+    // The Channel Islands and the Isle of Man have postcodes like the UK's.
+    ['Kelpton-Night-Pilot-(mf)-JE4-8PN', 'Kelpton'],
+    ['Kelpton-Night-Pilot-(mf)-GY1-1AR', 'Kelpton'],
+    ['Kelpton-Night-Pilot-(mf)-IM1-1AG', 'Kelpton'],
     ['Kelpton-Night-Pilot-(mf)-CA', 'Kelpton'],
     // As it's written there, or in more than one way.
     ['St_-Pellworth-Night-Pilot-(mf)', 'St. Pellworth'],

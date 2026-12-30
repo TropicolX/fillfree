@@ -115,6 +115,12 @@ const saidOf = (thing: Thing, name: string): string => {
   return typeof said === 'string' ? said.trim() : '';
 };
 
+/** Whether there's a word in something a page's marks say. */
+const isSaid = (value: unknown): boolean =>
+  isThing(value)
+    ? Object.entries(value).some(([name, held]) => !name.startsWith('@') && isSaid(held))
+    : typeof value === 'string' && value.trim() !== '';
+
 /** What SAP's careers sites have a job in. */
 const IS_SAPS = /\bjobDisplayShell\b/;
 
@@ -137,13 +143,16 @@ function markedOn(page: string, at: string): string[] {
   const posting = titled ?? (isSaps ? postings[0] : undefined);
   if (posting === undefined) return [];
   const title = saidOf(posting, 'title') || sharedAs(page, /\bog:title\b/i);
-  const jobLocation = listOf(posting['jobLocation'] ?? []).flatMap(placesApart);
+  const jobLocation = listOf(posting['jobLocation']).flatMap(placesApart);
+  const whose = listOf(posting['hiringOrganization']).map((one) =>
+    isThing(one) ? one['name'] : one,
+  );
   const leftOut = isSaps && {
     ...(saidOf(posting, 'description') === '' && { description: heldBy(posting) }),
-    ...(posting['hiringOrganization'] === undefined && {
-      hiringOrganization: { name: titleOf(page).split(' | ').at(-1) },
+    ...(!whose.some(isSaid) && {
+      hiringOrganization: { name: titleOf(page).split(' | ').slice(1).at(-1) ?? '' },
     }),
-    ...(jobLocation.length === 0 && { jobLocation: { address: placeInAddress(at, title) } }),
+    ...(!jobLocation.some(isSaid) && { jobLocation: { address: placeInAddress(at, title) } }),
   };
   return [JSON.stringify({ ...posting, title, jobLocation, ...leftOut })];
 }
