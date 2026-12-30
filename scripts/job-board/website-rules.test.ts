@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Answer, Ask } from './ask';
-import { RulesOfWebsites } from './website-rules';
+import { KEPT_OUT } from './robots-first';
+import { RulesOfPictures, RulesOfWebsites } from './website-rules';
 
 const [SITE, WWW] = ['https://kelpline.example', 'https://www.kelpline.example'];
 const answered = (data: string, from?: string): Answer => ({
@@ -8,14 +9,19 @@ const answered = (data: string, from?: string): Answer => ({
   ...(from !== undefined && { from }),
 });
 
-/** The rules of websites that answer so, by the address of each one's robots.txt. */
-function rulesOf(robots: Record<string, Answer>) {
+/** An asker of websites that answer so, by the address of each one's robots.txt. */
+function asker(robots: Record<string, Answer>) {
   const asked: string[] = [];
   const ask: Ask = (address, what, within) => {
     expect([what, within]).toEqual(['file', { once: true }]);
     asked.push(address);
     return Promise.resolve(robots[address] ?? { kind: 'gone' });
   };
+  return { ask, asked };
+}
+/** The rules of websites that answer so. */
+function rulesOf(robots: Record<string, Answer>) {
+  const { ask, asked } = asker(robots);
   return { rules: new RulesOfWebsites(ask), asked };
 }
 
@@ -78,5 +84,41 @@ describe('what a website lets a program do', () => {
     expect(await rules.of(WWW)).toBeUndefined();
     expect(rules.had(WWW)).toBeUndefined();
     expect(asked).toHaveLength(2);
+  });
+});
+
+describe('what a host of pictures lets a program do', () => {
+  const RULES = `${SITE}/robots.txt`;
+  const picturesOf = (robots: Record<string, Answer>) => {
+    const { ask, asked } = asker(robots);
+    return { pictures: new RulesOfPictures(ask), asked };
+  };
+  const shut = { kind: 'failed', why: KEPT_OUT };
+
+  it('is by its robots.txt, asked for once for all that ask meanwhile and later', async () => {
+    const { pictures, asked } = picturesOf({
+      [RULES]: answered('User-agent: *\nDisallow: /letters/'),
+    });
+    const both = [`${SITE}/logos/1.png`, `${SITE}/letters/1.png`];
+    expect(await Promise.all(both.map((one) => pictures.whyNot(one)))).toEqual([undefined, shut]);
+    expect(await pictures.whyNot(`${SITE}/letters/2.png`)).toEqual(shut);
+    expect(await pictures.whyNot(`${WWW}/letters/2.png`)).toBeUndefined();
+    expect(asked).toEqual([RULES, `${WWW}/robots.txt`]);
+  });
+
+  it('is everything where it refuses to say', async () => {
+    const { pictures, asked } = picturesOf({ [RULES]: { kind: 'failed', why: 'HTTP 403' } });
+    expect(await pictures.whyNot(`${SITE}/1.png`)).toBeUndefined();
+    expect(await pictures.whyNot(`${SITE}/2.png`)).toBeUndefined();
+    expect(asked).toHaveLength(1);
+  });
+
+  it('isn’t known where it doesn’t answer, and is asked for with the next picture', async () => {
+    const failed: Answer = { kind: 'failed', why: 'HTTP 503' };
+    const robots: Record<string, Answer> = { [RULES]: failed };
+    const { pictures } = picturesOf(robots);
+    expect(await pictures.whyNot(`${SITE}/1.png`)).toEqual(failed);
+    robots[RULES] = answered('User-agent: *\nDisallow: /');
+    expect(await pictures.whyNot(`${SITE}/1.png`)).toEqual(shut);
   });
 });

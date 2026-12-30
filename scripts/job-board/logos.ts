@@ -21,8 +21,9 @@ import { domainFor, iconsOn, logoOn, pageOf, placesOn } from './logo-places';
 import { StockPictures } from './logo-stock';
 import { isNamedFor } from './logo-whose';
 import { memorySaid } from './memory';
+import { KEPT_OUT } from './robots-first';
 import { systemOf } from './systems';
-import { LONGEST_GAP, ONCE, RulesOfWebsites } from './website-rules';
+import { LONGEST_GAP, ONCE, REFUSED, RulesOfPictures, RulesOfWebsites } from './website-rules';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -130,8 +131,8 @@ function dueNow(
     .toSorted((a, b) => triedAt(a) - triedAt(b));
 }
 
-/** A refusal, which would be the same in a few days. A busy or slow host's answer isn't one. */
-const REFUSED = /^HTTP 4(?!08|29)/;
+/** Whether what came of asking says it's not for a program, which it would again in a few days. */
+const isRefusal = (why: string) => REFUSED.test(why) || why === KEPT_OUT;
 /** How many times a website can lead to another, such as from its old name to its new. */
 const MOST_HOPS = 3;
 
@@ -150,14 +151,22 @@ class Search {
   readonly #been = new Set<string>();
   /** The images it has looked at: a site's pages can all name the same ones. */
   readonly #seen = new Set<string>();
-  /** What each website it has asked lets a program do. */
+  /** The ones a robots.txt keeps programs from. */
+  readonly keptOut = new Set<string>();
+  /** What each website it has asked lets a program do, and what any other host of pictures does. */
   readonly #rules: RulesOfWebsites;
+  readonly #pictures: RulesOfPictures;
   /** The logos at the top of the pages it has read, and the pause before each. */
   readonly #tops: { address: string; gap: number }[] = [];
 
-  constructor(employer: BoardEmployer, ask: Ask, stock: Pick<StockPictures, 'has'>) {
+  constructor(
+    employer: BoardEmployer,
+    ask: Ask,
+    { stock, pictures }: { stock: Pick<StockPictures, 'has'>; pictures: RulesOfPictures },
+  ) {
     this.#employer = employer;
     this.#stock = stock;
+    this.#pictures = pictures;
     this.#ask = (...asked) => {
       this.hasLooked = true;
       return ask(...asked);
@@ -194,7 +203,7 @@ class Search {
     if (answer.kind === 'answered') return answer;
     if (answer.kind === 'failed') {
       if (!wasAsked(answer)) this.isCutShort = true;
-      else if (!REFUSED.test(answer.why)) this.unanswered = true;
+      else if (!isRefusal(answer.why)) this.unanswered = true;
     }
     return undefined;
   }
@@ -203,10 +212,11 @@ class Search {
   async images(addresses: readonly (string | undefined)[], { least = 0, gap = 0 } = {}) {
     for (const address of addresses) {
       if (address === undefined || this.isDone || this.#seen.has(address)) continue;
-      if (!this.#mayAsk(address)) continue;
+      if (keepsOut(new URL(address).hostname)) continue;
       this.#seen.add(address);
-      if (gap > 0) await sleep(gap);
-      const came = this.#answered(await this.#ask(address, 'image', ONCE));
+      const answer = await this.#image(address, gap);
+      if (answer.kind === 'failed' && answer.why === KEPT_OUT) this.keptOut.add(address);
+      const came = this.#answered(answer);
       const logo = came && (await drawLogo(came.data as Buffer));
       if (logo === undefined || logo.rank < least || logo.rank <= this.#rank) continue;
       const image = logo.webp.toString('base64');
@@ -238,10 +248,15 @@ class Search {
     return answer && { data: String(answer.data), from: answer.from ?? address };
   }
 
-  /** Whether a picture may be asked for: by its site's rules where those were read, and its terms. */
-  #mayAsk(address: string): boolean {
-    const { origin, hostname } = new URL(address);
-    return !keepsOut(hostname) && (this.#rules.had(origin)?.mayAsk(address) ?? true);
+  /** A picture, where the robots.txt of the website or the host it's on lets a program ask for it. */
+  async #image(address: string, gap: number): Promise<Answer> {
+    this.hasLooked = true;
+    const its = this.#rules.had(new URL(address).origin);
+    if (its?.mayAsk(address) === false) return { kind: 'failed', why: KEPT_OUT };
+    const whyNot = its === undefined ? await this.#pictures.whyNot(address) : undefined;
+    if (whyNot !== undefined) return whyNot;
+    if (gap > 0) await sleep(gap);
+    return this.#ask(address, 'image', ONCE);
   }
 
   /**
@@ -341,15 +356,20 @@ const systemAt = (name: string) => systemOf(name) ?? systemOf(`${name}/`);
 
 /**
  * Looks for an employer's logo in all the places it can be, the likeliest to be good first. `job` is
- * one it has, by its name on the employer's board, and `stock` the pictures that are nobody's.
+ * one it has, by its name on the employer's board, `stock` the pictures that are nobody's, and
+ * `pictures` what the hosts of the ones asked for so far let a program do.
  */
 export async function look(
   employer: BoardEmployer,
   lead: Lead | undefined,
   ask: Ask,
-  { job, stock = new Set() }: { job?: string; stock?: Pick<StockPictures, 'has'> } = {},
+  {
+    job,
+    stock = new Set(),
+    pictures = new RulesOfPictures(ask),
+  }: { job?: string; stock?: Pick<StockPictures, 'has'>; pictures?: RulesOfPictures } = {},
 ): Promise<Search> {
-  const search = new Search(employer, ask, stock);
+  const search = new Search(employer, ask, { stock, pictures });
   await search.images([lead?.logo]);
   await search.site(lead?.site);
   // Workable answers for a few hundred accounts a run, so it's asked where there's nothing else.
@@ -384,6 +404,7 @@ export async function findLogos(folder: string, ask: Ask, now = Date.now()): Pro
   );
   const leads = readLeads(folder);
   const stock = new StockPictures(folder);
+  const pictures = new RulesOfPictures(ask);
   const learnStock = () => stock.learnFrom(hiring, (key) => found.get(key)?.logo);
   let [looked, dueInAll, written] = [0, 0, Date.now()];
   const wentWrong: string[] = [];
@@ -394,12 +415,15 @@ export async function findLogos(folder: string, ask: Ask, now = Date.now()): Pro
   };
   const lookFor = async ({ key, employer, job }: Looked) => {
     const lead = leads.get(key);
-    const { best, hasLooked, unanswered, isCutShort } = await look(employer, lead, ask, {
+    const { best, hasLooked, unanswered, isCutShort, keptOut } = await look(employer, lead, ask, {
       job,
       stock,
+      pictures,
     });
     const had = found.get(key)?.logo;
-    const before = had !== undefined && stock.has(had.image) ? undefined : had;
+    // It's nobody's, or on a host that keeps programs from it, which wasn't asked when it was found.
+    const isLetGo = had !== undefined && (stock.has(had.image) || keptOut.has(had.from));
+    const before = isLetGo ? undefined : had;
     // Where not all of it answered, a worse one than there was may not be the best there is now.
     const isAll = !unanswered && !isCutShort;
     const isTaken = best !== undefined && (isAll || best.rank >= (before?.rank ?? 0));
