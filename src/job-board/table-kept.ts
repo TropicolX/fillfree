@@ -106,9 +106,12 @@ export function keptBeside(
   const besideBoard = (job: Job, filed: FiledJob): ListedJob => {
     const its = listedFrom(filed);
     const { source, sourceId, listing, alsoOn } = its;
-    // Two can be kept that the board has as one now. Each listing stays the one's that has it.
+    // Two can be kept that the board has as one now. Each listing stays the one's that has it, and
+    // any more are for the one that's kept as the board's own (`JobsRepository.join`).
+    const own = listedKey(its);
+    const isIts = job.listed.includes(own) || !names.has(own);
     const more = [{ source, sourceId, listing }, ...alsoOn].filter(
-      (one) => !names.has(listedKey(one)),
+      (one) => isIts && !names.has(listedKey(one)),
     );
     const listed = withListings(job, more);
     for (const name of listed.listed) names.add(name);

@@ -145,6 +145,16 @@ describe('a job that’s on another board too', () => {
     const second = kept({ ...at(their, 'northwind/2'), alsoOn: [at(there, 'freight/4099')] });
     const its = keptBeside(ON_BOTH, [second], { isWhole: true });
     expect([[...its.same], its.kept[0]?.listed, its.toJoin()]).toEqual([[1], second.listed, []]);
+    // Nor is another they keep, that the board has as one with it now.
+    const also = [
+      { board: 'work-at-a-startup' as const, name: 'freight', job: '4021' },
+      { board: 'new-grad' as const, name: 'freight', job: '9' },
+    ];
+    const onThree = openTable(tableOf([by(NORTHWIND, { ...job('2'), also })]));
+    const third = kept({ ...at({ source: 'new-grad' }, 'freight/9'), id: 'third' });
+    const two = keptBeside(onThree, [second, third], { isWhole: true });
+    expect(two.kept.map(({ listed }) => listed)).toEqual([second.listed, third.listed]);
+    expect(two.toJoin()).toEqual([]);
   });
 
   it('is one with no other job on that board, whose title and place are the same', () => {
