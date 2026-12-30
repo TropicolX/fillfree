@@ -267,6 +267,64 @@ describe('reading sites on job systems', () => {
     expect(asked).toEqual(['pilots/postings.json']);
   });
 
+  describe('with a list in pages', () => {
+    const SITE = 'northwind.careerplug.com';
+    const from = (first: number, length: number) => Array.from({ length }, (_, i) => first + i);
+    /** Reads a site whose pages have jobs with these IDs: what it asked for, and what came of it. */
+    const read = async (pages: readonly (readonly number[] | Answer)[], now = NOW) => {
+      writeFileSync(join(folder, 'on-systems.json'), JSON.stringify([SITE]));
+      const asked: (string | undefined)[] = [];
+      const ask: Ask = (address, what) => {
+        const { hostname, pathname, search } = new URL(address);
+        if (hostname !== SITE) return Promise.resolve({ kind: 'failed', why: 'HTTP 503' });
+        asked.push(what, `${pathname}${search}`);
+        const some = pages[Number(new URLSearchParams(search).get('page') ?? 1) - 1] ?? [];
+        if ('kind' in some) return Promise.resolve(some);
+        const itemListElement = some.map((id) => ({
+          item: {
+            '@type': 'JobPosting',
+            title: `Deckhand ${String(id)}`,
+            description: '',
+            identifier: { value: String(id) },
+            hiringOrganization: { name: 'Northwind Freight, LLC' },
+          },
+        }));
+        const data = `<body class="microsite"><script type="application/ld+json">${JSON.stringify({ itemListElement })}</script>`;
+        return Promise.resolve({ kind: 'answered', data });
+      };
+      const said = await readSystems(folder, ask, now);
+      const [on] = onSystems(folder, now);
+      return { asked, said, company: on?.employer.company, jobs: on?.jobs.map(({ job }) => job) };
+    };
+
+    it('reads each, until one that isn’t full', async () => {
+      const { asked, company, jobs } = await read([from(1, 30), from(31, 30), [61, 62]]);
+      expect(asked).toEqual(['page', '/account', 'page', '/jobs?page=2', 'page', '/jobs?page=3']);
+      expect(jobs).toEqual(from(1, 62).map((id) => `jobs/${String(id)}`));
+      expect(company).toBe('Northwind Freight, LLC');
+      expect((await read([from(1, 29), [30]], NOW + DAY)).jobs).toHaveLength(29);
+    });
+
+    it('stops at a page with nothing new, as where they’re all the same', async () => {
+      const { asked, jobs } = await read([from(1, 30), from(1, 30), from(31, 30)]);
+      expect(asked).toHaveLength(4);
+      expect(jobs).toHaveLength(30);
+      expect((await read([from(1, 30)], NOW + DAY)).jobs).toHaveLength(30);
+    });
+
+    it('keeps what it had where a page can’t be read', async () => {
+      await read([from(1, 30), [31]]);
+      const down: Answer = { kind: 'failed', why: 'HTTP 503' };
+      const { said, jobs } = await read([from(1, 30), down], NOW + DAY);
+      expect(said).toContain(`  HTTP 503: 1, such as ${SITE}`);
+      expect(jobs).toHaveLength(31);
+      const other: Answer = { kind: 'answered', data: '<body class="login">' };
+      const after = await read([from(1, 30), other], NOW + 2 * DAY);
+      expect(after.said).toContain(`  a list in another shape: 1, such as ${SITE}`);
+      expect(after.jobs).toHaveLength(31);
+    });
+  });
+
   it('says why sites couldn’t be read, and doesn’t count them as read', async () => {
     const down: Answer = { kind: 'failed', why: 'HTTP 503' };
     const all = { [NORTHWIND]: down, [HARBOUR]: down, 'kelpline.bamboohr.com': northwind({}) };

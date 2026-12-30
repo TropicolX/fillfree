@@ -61,8 +61,19 @@ export interface Pace {
   atOnce: number;
 }
 
+/** CareerPlug's domains (`careerplug.ts`): a site there is the same one on each, so on one server. */
+export const CAREERPLUGS = [
+  'apscareerportal.com',
+  'careerplug.com',
+  'careinhomesjobs.com',
+  'otrecruit.com',
+  'r365hire.com',
+  'sfagentjobs.com',
+  'vzwirelessjobs.com',
+];
 /** The domains on which each employer has a host of its own: their hosts are paced as one. */
 const EACH_ON_ITS_OWN = [
+  ...CAREERPLUGS,
   'applytojob.com',
   'bamboohr.com',
   'jobs.personio.de',
@@ -73,7 +84,8 @@ const EACH_ON_ITS_OWN = [
 /** What a host is paced by: its own name, or the domain all its board's employers are on. */
 const pacedBy = (address: string): string => {
   const { hostname } = new URL(address);
-  return EACH_ON_ITS_OWN.find((domain) => hostname.endsWith(`.${domain}`)) ?? hostname;
+  const domain = EACH_ON_ITS_OWN.find((one) => hostname.endsWith(`.${one}`)) ?? hostname;
+  return CAREERPLUGS.includes(domain) ? 'careerplug.com' : domain;
 };
 /** Whether an address is on a host of its employer's own, among those paced as one. */
 const isOnItsOwn = (address: string) => pacedBy(address) !== new URL(address).hostname;
@@ -99,6 +111,7 @@ const PACES: Readonly<Record<string, Pace>> = {
   'api.gem.com': { gap: 500, atOnce: 2 },
   'applytojob.com': { gap: 400, atOnce: 3 },
   'bamboohr.com': { gap: 400, atOnce: 3 },
+  'careerplug.com': { gap: 400, atOnce: 3 },
   // For parts of its files it asks for fewer than ten a second, but after five minutes of seven it
   // refused.
   'data.commoncrawl.org': { gap: 250, atOnce: 4 },

@@ -161,17 +161,28 @@ async function listOf(
   ask: Ask,
 ): Promise<readonly InList[] | 'gone' | Unread> {
   if (listsAll(system)) return lists.get(site) ?? 'gone';
-  const answer = await ask(system.listAt(site));
-  if (answer.kind === 'gone') return 'gone';
-  if (answer.kind === 'failed') return { why: answer.why, wasTried: wasAsked(answer) };
-  return system.readList(answer.data) ?? { why: 'a list in another shape', wasTried: true };
+  const { aPage = Infinity } = system;
+  const listed = new Map<string, InList>();
+  for (let page = 1; ; page += 1) {
+    const answer = await ask(system.listAt(site, page), system.listIs);
+    if (answer.kind === 'gone') return 'gone';
+    if (answer.kind === 'failed') return { why: answer.why, wasTried: wasAsked(answer) };
+    const some = system.readList(answer.data);
+    // Without one of its pages, every job on that would look closed.
+    if (some === undefined) return { why: 'a list in another shape', wasTried: true };
+    const before = listed.size;
+    for (const one of some) listed.set(one.page, one);
+    // A site that gives the same page for every one of them would never come to the last.
+    if (some.length < aPage || listed.size === before) return [...listed.values()];
+  }
 }
 
 /** What an employer is called, where that's to be asked for apart from its jobs. */
 async function nameOf(site: string, system: System, ask: Ask): Promise<string | undefined> {
-  if (listsAll(system)) return undefined;
-  const answer = await ask(system.nameAt(site), system.nameIs);
-  return answer.kind === 'answered' ? system.readName(answer.data) : undefined;
+  const address = listsAll(system) ? undefined : system.nameAt?.(site);
+  if (listsAll(system) || address === undefined) return undefined;
+  const answer = await ask(address, system.nameIs);
+  return answer.kind === 'answered' ? system.readName?.(answer.data) : undefined;
 }
 
 /** What reading a site needs from the run it's part of. */

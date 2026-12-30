@@ -170,10 +170,8 @@ function fromMany(from: readonly { country: string }[]) {
   return { ...where, places: [`Remote (${places.join(', ')})`] };
 }
 
-/** The job a page's data says it has; none where it says none. `at` is the page's address. */
-export function jobOnPage(page: string, at = ''): JobPage | undefined {
-  const said = postingIn(dataOn(page)) ?? postingIn(markedOn(page, at));
-  if (said === undefined) return undefined;
+/** The job in a posting's data; `site` is what the site it's on is called. */
+function jobFrom(said: NonNullable<ReturnType<typeof postingIn>>, site: () => string): JobPage {
   const { title, company, logo, place, places, from, facts, closesAt, description } = said;
   // A remote one is where people may apply from, whichever office it's under.
   const many = fromMany(from);
@@ -183,7 +181,7 @@ export function jobOnPage(page: string, at = ''): JobPage | undefined {
   };
   return {
     ...(many && { regions: many.regions }),
-    company: SAYS_NOTHING.test(company) ? siteOn(page) : company,
+    company: SAYS_NOTHING.test(company) ? site() : company,
     ...(logo !== undefined && { logo }),
     listed: {
       title,
@@ -196,4 +194,16 @@ export function jobOnPage(page: string, at = ''): JobPage | undefined {
     // Through that day, wherever in the world it ends: a date is read as its start in UTC.
     ...(closesAt !== undefined && { until: closesAt + 2 * DAY }),
   };
+}
+
+/** The job a page's data says it has; none where it says none. `at` is the page's address. */
+export function jobOnPage(page: string, at = ''): JobPage | undefined {
+  const said = postingIn(dataOn(page)) ?? postingIn(markedOn(page, at));
+  return said && jobFrom(said, () => siteOn(page));
+}
+
+/** The job in one posting's data, as a page of an employer's jobs has it for each. */
+export function jobIn(posting: unknown): JobPage | undefined {
+  const said = postingIn([JSON.stringify(posting)]);
+  return said && jobFrom(said, () => '');
 }

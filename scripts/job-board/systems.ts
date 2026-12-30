@@ -1,6 +1,7 @@
 import type { Listed } from '../../src/boards/listed';
 import type { Asked } from './ask';
 import { bamboohr } from './bamboohr';
+import { careerplug } from './careerplug';
 import { gem } from './gem';
 import { jazzhr } from './jazzhr';
 import { pinpoint } from './pinpoint';
@@ -49,15 +50,23 @@ interface Postings {
   postingIs: Gives;
 }
 
-/** A system where each employer has a list of its own jobs, by its site: with their postings or not. */
-export interface ListingEach extends Any, Partial<Postings> {
-  listAt: (site: string) => string;
-  /** The jobs in an employer's list: nothing where it's in a shape that isn't known. */
-  readList: (data: unknown) => InList[] | undefined;
-  /** Where it says what an employer is called, and that. */
+/** Where a system says what an employer is called, and that: its postings can say it too. */
+interface Naming {
   nameAt: (site: string) => string;
   nameIs: Gives;
   readName: (data: unknown) => string | undefined;
+}
+
+/** A system where each employer has a list of its own jobs, by its site: with their postings or not. */
+export interface ListingEach extends Any, Partial<Postings>, Partial<Naming> {
+  /** Where an employer's list is: the first page of it, and those after, where it has `aPage`. */
+  listAt: (site: string, page: number) => string;
+  /** What that gives, where it isn't data. */
+  listIs?: Gives;
+  /** How many jobs each page of a list has, where it's in pages. */
+  aPage?: number;
+  /** The jobs in an employer's list: nothing where it's in a shape that isn't known. */
+  readList: (data: unknown) => InList[] | undefined;
 }
 
 /** One that lists every employer's jobs together, in a few files. */
@@ -70,7 +79,7 @@ export interface ListingAll extends Any, Postings {
 export type System = ListingEach | ListingAll;
 export const listsAll = (system: System): system is ListingAll => 'lists' in system;
 
-export const SYSTEMS: readonly System[] = [bamboohr, gem, jazzhr, pinpoint];
+export const SYSTEMS: readonly System[] = [bamboohr, ...careerplug, gem, jazzhr, pinpoint];
 
 /** The site a job is on, by its host and its page there: an employer's own on a host of many. */
 export function siteOf(host: string, page: string): string {

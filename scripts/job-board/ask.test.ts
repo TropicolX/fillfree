@@ -326,6 +326,27 @@ describe('a host’s pace', () => {
     expect(times).toEqual([0, 400, 800]);
   });
 
+  it('is one for all of CareerPlug’s domains, and a site that leads to its sign-in is gone', async () => {
+    const times: number[] = [];
+    const ask = boardAsker((address) => {
+      times.push(Date.now() - START);
+      const { hostname } = new URL(new Request(address).url);
+      const answer = new Response('<body class="microsite">');
+      const at = hostname.startsWith('gone') ? 'https://app.careerplug.com/user/sign_in' : address;
+      Object.defineProperty(answer, 'url', { value: at });
+      return Promise.resolve(answer);
+    });
+    const hosts = ['harbour.careerplug.com', 'kelpline.r365hire.com', 'gone.sfagentjobs.com'];
+    const answers = hosts.map((host) => ask(`https://${host}/account`, 'page'));
+    await vi.runAllTimersAsync();
+    expect((await Promise.all(answers)).map(({ kind }) => kind)).toEqual([
+      'answered',
+      'answered',
+      'gone',
+    ]);
+    expect(times).toEqual([0, 400, 800]);
+  });
+
   it.each([
     ['refuse', status(403), 'HTTP 403'],
     ['give a web page for their list', () => new Response('<html>'), 'SyntaxError'],
