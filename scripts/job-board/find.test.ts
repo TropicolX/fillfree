@@ -65,6 +65,13 @@ function web(all: Record<string, string[] | 'down'>, linked: Record<string, stri
   return { send, asked };
 }
 const on = (...names: string[]) => names.map((name) => ({ board: 'ashby' as const, name }));
+/** The same web on a day the server with the lists of crawls and graphs doesn't answer. */
+const withoutLists =
+  (send: typeof fetch): typeof fetch =>
+  (input, init) =>
+    new URL(new Request(input).url).hostname === 'index.commoncrawl.org'
+      ? Promise.reject(new TypeError('fetch failed'))
+      : send(input, init);
 /** Finds the employers on Ashby alone, or on other hosts. */
 const findOn = (
   send: typeof fetch,
@@ -266,6 +273,51 @@ describe('find', () => {
 
     expect(read('employers.json')).toEqual(on('northwind'));
     expect(read('crawls.json')).toEqual({ second: [ASHBY] });
+  });
+
+  it('goes by the crawls and the graphs it had where their lists can’t be read', async () => {
+    const [older, newer] = ['CC-MAIN-2027-05', 'CC-MAIN-2027-09'];
+    const graph = 'cc-main-2027-jan-feb-mar';
+    const known = { [older]: [ASHBY], [newer]: [ASHBY], [graph]: [] };
+    writeFileSync(join(folder, 'crawls.json'), JSON.stringify({ ...known, 'links in a': ['b'] }));
+    const all = web(
+      { [older]: ['northwind'], [newer]: ['harbour'] },
+      { [graph]: ['kelpline.bamboohr.com'] },
+    );
+    const without = withoutLists(all.send);
+    const said: string[] = [];
+    await findOn(without, [ASHBY, BAMBOOHR], (line) => said.push(line));
+    expect(all.asked).toEqual([newer, older, graph]);
+    expect(read('on-systems.json')).toEqual(
+      ['harbour', 'northwind', 'kelpline'].map((name) => `${name}.bamboohr.com`),
+    );
+    expect(said).toContain('TypeError: fetch failed, so it goes by the 2 it had');
+    // With none known there's nothing to go by.
+    writeFileSync(join(folder, 'crawls.json'), '{}');
+    await expect(findOn(without)).rejects.toThrow('fetch failed');
+  });
+
+  it('takes the graphs it had by the month they end in, and the newest dozen', async () => {
+    const graphs = [
+      'cc-main-2027-oct-nov-dec',
+      'cc-main-2027-sep-oct-nov',
+      'cc-main-2027-aug-sep-oct',
+      'cc-main-2027-jul-aug-sep',
+      'cc-main-2027-jun-jul-aug',
+      'cc-main-2027-may-jun-jul',
+      'cc-main-2027-apr-may-jun',
+      'cc-main-2027-mar-apr-may',
+      'cc-main-2027-feb-mar-apr',
+      'cc-main-2027-jan-feb-mar',
+      'cc-main-2026-27-dec-jan-feb',
+      'cc-main-2026-27-nov-dec-jan',
+      'cc-main-2026-oct-nov-dec',
+    ];
+    const known = Object.fromEntries(graphs.toReversed().map((graph) => [graph, []]));
+    writeFileSync(join(folder, 'crawls.json'), JSON.stringify({ 'CC-MAIN-2027-51': [], ...known }));
+    const all = web({ 'CC-MAIN-2027-51': [] }, Object.fromEntries(graphs.map((one) => [one, []])));
+    await findOn(withoutLists(all.send), [BAMBOOHR]);
+    expect(all.asked).toEqual(['CC-MAIN-2027-51', ...graphs.slice(0, 12)]);
   });
 
   it('reads two years of crawls at most', async () => {

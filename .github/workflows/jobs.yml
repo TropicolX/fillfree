@@ -85,16 +85,21 @@ jobs:
         run: |
           # Some of the same are there from the last run, and `gh` doesn't write over a file.
           rm -rf jobs/crawled
+          # Where their list can't be had, all that the last run knew of.
           newest() {
-            curl -fsS --retry 5 --retry-all-errors "https://index.commoncrawl.org/$1.json" | jq -r '.[:4][].id'
+            if list=$(curl -fsS --retry 5 --retry-all-errors "https://index.commoncrawl.org/$1.json"); then
+              jq -r '.[:4][].id' <<< "$list"
+            else
+              jq -r --arg its "$2" 'keys[] | select(startswith($its))' jobs/crawls.json
+            fi
           }
           take() {
             run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$1&per_page=100" \
               --jq "$LEFT"' | .workflow_run.id // empty')
             if [ -n "$run" ]; then gh run download "$run" --name "$1" --dir "$2"; fi
           }
-          for crawl in $(newest collinfo); do take "crawled-$crawl" jobs/crawled; done
-          for graph in $(newest graphinfo); do take "linking-$graph" jobs/crawled/links; done
+          for crawl in $(newest collinfo CC-MAIN-); do take "crawled-$crawl" jobs/crawled; done
+          for graph in $(newest graphinfo cc-main-); do take "linking-$graph" jobs/crawled/links; done
         continue-on-error: true
       # The employers already known can still be read on a day the crawls can't.
       - run: pnpm jobs:find jobs
