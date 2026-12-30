@@ -1,9 +1,11 @@
 import { degreeLevel, type DegreeLevel } from '../../engine/degrees';
 import { yearsWith } from '../../engine/years';
 import type { Profile } from '../../profiles/profile';
-import { keyOf, wordsOf } from './asks';
+import { keyOf, titleParts, titleWords, wordsOf } from './asks';
 import { languageOf } from './language';
 import { languagesSpoken } from './spoken';
+import { kindsIn, likenessOfEach, type TheirTitles } from './titles';
+import { manyWords } from '../many-words';
 import { languageNamed } from './words';
 
 /*
@@ -32,10 +34,13 @@ export interface Against {
   /** The same one at a time, as the index of words has them. */
   words: ReadonlySet<string>;
   titles: readonly TheirTitle[];
-  /** The words of each of those, as a job's title's are compared. */
-  titleSets: readonly ReadonlySet<string>[];
-  /** How much of a job's title each of those has, 0 to 1, by its main words. */
-  titleShares: (words: readonly string[]) => number[];
+  /** What jobs' titles are compared with. */
+  compared: TheirTitles;
+  /**
+   * How alike a job's title is to each of those, 0 to 1, and how many of its words each has, by its
+   * main words.
+   */
+  titleIn: (words: readonly string[]) => { like: number; has: number }[];
   /** The years their roles add up to, where their dates say. */
   years: number | undefined;
   hasDegree: (asked: DegreeLevel) => boolean;
@@ -87,7 +92,12 @@ export function againstOf({ profile, wants, now }: FitAgainst): Against | undefi
     { title: profile.headline, from: 'headline' as const },
     { title: wants ?? '', from: 'wants' as const },
   ];
-  const titleSets = titles.map(({ title }) => new Set(keyOf(wordsOf(title)).split(' ')));
+  // A headline or what they want next can say several, one after another.
+  const partsOf = titles.map(({ title, from }) =>
+    from === 'role' ? [titleWords(title)] : title.split(/\b(?:and|or)\b|&/i).flatMap(titleParts),
+  );
+  const kinds = kindsIn(partsOf.flat(2));
+  const skills = new Set(profile.skills.map(({ name }) => keyOf(wordsOf(name))));
   const degrees = profile.education
     .map((school) => degreeLevel(school.degree))
     .filter((level) => level !== undefined)
@@ -98,9 +108,14 @@ export function againstOf({ profile, wants, now }: FitAgainst): Against | undefi
     phrases,
     words: new Set([...phrases].filter((phrase) => !phrase.includes(' '))),
     titles,
-    titleSets,
-    titleShares: (asked) =>
-      titleSets.map((words) => asked.filter((word) => words.has(word)).length / asked.length),
+    compared: { titles: partsOf.flat(), kinds, skills },
+    titleIn: (asked) => {
+      const one = manyWords([asked], (words) => words);
+      return partsOf.map((parts) => ({
+        like: likenessOfEach(one, { titles: parts, kinds, skills })[0] ?? 0,
+        has: asked.filter((word) => parts.some((its) => its.includes(word))).length,
+      }));
+    },
     years: yearsWith(profile, { of: 'all-work' }, now),
     hasDegree: (asked) => degrees.some((level) => level >= DEGREES.indexOf(asked)),
     speaks: (language) => languages.has(languageNamed(language)),

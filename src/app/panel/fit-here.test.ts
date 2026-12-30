@@ -18,7 +18,7 @@ const FIT: FitInUse = {
 
 const JOB = {
   id: 'j1',
-  title: 'Senior Harbour Pilot Trainee',
+  title: 'Senior Night Harbour Pilot',
   company: 'Harbour Ferries',
   place: 'Ystad, Sweden',
 } as Job;

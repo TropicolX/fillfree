@@ -1,7 +1,7 @@
 import type { DegreeLevel } from '../../engine/degrees';
 import { againstOf, type FitAgainst } from './against';
 import type { ManyWords } from '../many-words';
-import { sharesOfEach } from './titles';
+import { likenessOfEach } from './titles';
 
 /*
  * The number of a job's fit, from how much of each part someone has: the words it asks for, its
@@ -38,7 +38,7 @@ export interface Counted extends Met {
   /** What the words it asks for earn in all, and what those they use do. */
   total: number;
   earned: number;
-  /** How much of its title the closest of theirs has, or none where it says nothing. */
+  /** How alike its title is to the closest of theirs, or none where it says nothing. */
   title: number | undefined;
 }
 
@@ -74,7 +74,7 @@ export interface Asked {
 export interface Scorer {
   /** The profile's words, as those a posting asks for are compared. */
   words: ReadonlySet<string>;
-  /** How much of each of many titles the closest of theirs has: NaN for one that says nothing. */
+  /** How alike each of many titles is to the closest of theirs: NaN for one that says nothing. */
   titled: (titles: ManyWords) => Float64Array;
   /** What they have of what a job asks beside its title and words. */
   met: (asks: Pick<Asked, 'years' | 'degree' | 'languages'>) => Met;
@@ -89,10 +89,10 @@ export interface Scorer {
 export function scorer(from: FitAgainst): Scorer | undefined {
   const against = againstOf(from);
   if (against === undefined) return undefined;
-  const { words, titleSets, years: have = -1, hasDegree, speaks } = against;
+  const { words, compared, years: have = -1, hasDegree, speaks } = against;
   return {
     words,
-    titled: (titles) => sharesOfEach(titles, titleSets),
+    titled: (titles) => likenessOfEach(titles, compared),
     met: ({ years, degree, languages }) => {
       const spoken = languages.filter(speaks).length;
       return {

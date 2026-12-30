@@ -6,7 +6,8 @@ import { ALPHA_3 } from '../../engine/country-codes';
  * posting asks for: "public policy", "SQL", "route planning".
  */
 
-const wordSet = (words: string): ReadonlySet<string> => new Set(words.split(/\s+/).filter(Boolean));
+export const wordSet = (words: string): ReadonlySet<string> =>
+  new Set(words.split(/\s+/).filter(Boolean));
 
 /** Words that join others rather than name anything. */
 const SMALL = `a about above across after again against all also although am among an and any are

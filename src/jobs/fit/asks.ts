@@ -2,6 +2,7 @@ import type { PostingPart } from '../../boards/description';
 import { degreeLevel, type DegreeLevel } from '../../engine/degrees';
 import { languageOf } from './language';
 import { languagesSaid } from './languages-asked';
+import { mainWords, workOf } from './title-words';
 import {
   CUT_AT,
   isAdverb,
@@ -307,16 +308,36 @@ const languagesIn = (lines: readonly PostingLine[]): string[] => [
   ...new Set(lines.flatMap(({ line }) => languagesSaid(line).map(({ says }) => says))),
 ];
 
-/** Level words in a title, which say how senior, not what the job is. */
-const TITLE_LEVEL =
-  /^(senior|sr|snr|junior|jr|lead|principal|staff|head|intern|graduate|associate|entry|mid|level|i|ii|iii|iv)$/;
+/** What parts a title's words. */
+const TITLE_PARTS = /[,(|]|\s[-–—]\s/;
+/** Said of who can apply, as German titles must: "m/w/d". */
+const ANY_GENDER = /^\p{L}(?:\/\p{L})+$/u;
 
-/** A title's main words: before a comma, a dash or a bracket, less its level. */
+/** A title's words in its parts, those of each with a hyphen's or a slash's apart. */
+export const titleParts = (title: string): string[][] =>
+  title
+    .split(TITLE_PARTS)
+    .map((part) =>
+      mainWords(
+        wordsOf(part)
+          .filter((word) => !ANY_GENDER.test(word))
+          .flatMap((word) => (/[-‐‑/]/.test(word) ? word.split(/[-‐‑/]/) : word))
+          .map(stem),
+      ),
+    )
+    .filter((words) => words.length > 0);
+
+/** Whether a title's words say what the work is in, and not its kind alone. */
+export const saysWhat = (words: readonly string[]): boolean =>
+  words.some((word) => workOf(word) === 0);
+
+/**
+ * A title's main words: those before a comma, a dash or a bracket, and where they say only the kind
+ * of work, those that say what in ("Developer, Route Maps").
+ */
 export function titleWords(title: string): string[] {
-  const [main = ''] = title.split(/,|\s[-–—|]\s|\(/);
-  return wordsOf(main)
-    .filter((word) => !TITLE_LEVEL.test(word) && !SMALL_WORDS.has(word))
-    .map(stem);
+  const [main = [], ...others] = titleParts(title);
+  return saysWhat(main) ? main : [...main, ...(others.find(saysWhat) ?? [])];
 }
 
 /**

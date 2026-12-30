@@ -13,9 +13,9 @@ export interface ManyWords {
   places: ArrayLike<number>;
 }
 
-export function manyWords(
-  texts: readonly string[],
-  wordsOf: (text: string) => readonly string[],
+export function manyWords<Text>(
+  texts: readonly Text[],
+  wordsOf: (text: Text) => readonly string[],
 ): ManyWords {
   const known = new Map<string, number>();
   const counts: number[] = [];

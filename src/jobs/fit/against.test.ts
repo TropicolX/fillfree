@@ -49,6 +49,55 @@ describe('a profile as jobs are measured against it', () => {
     expect(phrases?.has('day to day quay to quay sailing')).toBe(false);
   });
 
+  it('takes a headline for a title each side of an “and”, an “or” or an “&”', () => {
+    for (const headline of [
+      'Harbour pilot and night cook',
+      'Harbour pilot OR night cook',
+      'Harbour pilot & night cook',
+    ]) {
+      expect(read({ headline })?.compared.titles).toEqual([
+        ['harbour', 'pilot'],
+        ['night', 'cook'],
+      ]);
+    }
+  });
+
+  it('says how alike a job’s title is to each of theirs, and how many of its words each has', () => {
+    const { titles, titleIn } =
+      read(
+        {
+          experience: [{ ...ROLE, title: 'Night Purser, Ystad' }],
+          headline: 'Harbour pilot | Tide analyst',
+          skills: ['Sonar', 'Route planning'].map((name) => ({ id: name, name })),
+        },
+        'Fleet planner or tide engineer',
+      ) ?? {};
+    expect(titles?.map(({ from }) => from)).toEqual(['role', 'headline', 'wants']);
+    const said = (...words: string[]) =>
+      titleIn?.(words).map(({ like, has }) => [Math.round(like * 100) / 100, has]);
+    // Each part of a headline, and of what they want next, is a title of its own.
+    expect(said('tide', 'analyst')).toEqual([
+      [0, 0],
+      [1, 2],
+      [0.4, 1],
+    ]);
+    expect(said('harbour', 'tide', 'engineer')).toEqual([
+      [0, 0],
+      // "Harbour pilot" says no kind of work, so it's of any they do, and an engineer's is one.
+      [0.5, 2],
+      [0.67, 2],
+    ]);
+    // Not where they were a purser, which is only after the comma.
+    expect(said('ystad')).toEqual([
+      [0, 0],
+      [0, 0],
+      [0, 0],
+    ]);
+    // Of one word, a skill of theirs is something of what a job is in.
+    expect(said('sonar', 'engineer')?.[2]).toEqual([0.6, 1]);
+    expect(said('route', 'engineer')?.[2]).toEqual([0.2, 1]);
+  });
+
   it('needs a role, a skill, a headline or a summary', () => {
     expect(read({})).toBeUndefined();
     expect(read({}, 'Harbour pilot')).toBeUndefined();

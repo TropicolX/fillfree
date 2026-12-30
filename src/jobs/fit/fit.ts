@@ -63,10 +63,10 @@ const MOST_WORDS = 8;
 /** What holds a fit back, from the part that cost it the most points. */
 function heldBy(
   part: 'terms' | 'title' | 'asks',
-  titleShare: number | undefined,
+  hasPart: boolean,
   gap: Gap | undefined,
 ): Held | undefined {
-  if (part === 'title') return { kind: 'title', part: (titleShare ?? 0) > 0 };
+  if (part === 'title') return { kind: 'title', part: hasPart };
   if (part === 'terms') return { kind: 'terms' };
   return gap === undefined ? undefined : { kind: 'asks', gap };
 }
@@ -82,17 +82,20 @@ interface WordsHad {
 
 /** A job's fit, from what it asks and what someone's profile has of it. */
 function fitOf(
-  { titles, titleShares, years, hasDegree, speaks }: Against,
+  { titles, titleIn, years, hasDegree, speaks }: Against,
   asks: Asked,
   { earned, matched, missing }: WordsHad,
 ): JobFit | undefined {
   const fits: FitPoint[] = [];
   const gaps: Gap[] = [];
 
-  // The title: how many of its main words the closest of their titles has.
-  const shared = titleShares(asks.title);
-  const titleShare = asks.title.length === 0 ? undefined : Math.max(0, ...shared);
-  const whole = titles[shared.findIndex((share) => share === 1)];
+  // The title: how alike it is to the closest of theirs.
+  const inEach = titleIn(asks.title);
+  const title =
+    asks.title.length === 0 ? undefined : Math.max(0, ...inEach.map(({ like }) => like));
+  const hasPart = inEach.some(({ has }) => has > 0);
+  const whole =
+    titles[inEach.findIndex(({ like, has }) => like === 1 && has === asks.title.length)];
   if (whole !== undefined) fits.push({ kind: 'title', ...whole });
 
   if (matched.length > 0) fits.push({ kind: 'terms', terms: matched.slice(0, MOST_POINTS) });
@@ -138,7 +141,7 @@ function fitOf(
 
   const [language] = lacking;
   const counted = {
-    ...{ total: asks.total, earned, title: titleShare, asked, met },
+    ...{ total: asks.total, earned, title, asked, met },
     speaks: language === undefined,
   };
   const scored = scoreOf(counted);
@@ -157,10 +160,10 @@ function fitOf(
   const held =
     language !== undefined &&
     points * (1 - left) + (SHARE.asks * lacking.length) / asked >= cost(costliest) * left
-      ? heldBy('asks', titleShare, language)
+      ? heldBy('asks', hasPart, language)
       : score === 100
         ? undefined
-        : heldBy(costliest.part, titleShare, gaps[0]);
+        : heldBy(costliest.part, hasPart, gaps[0]);
   return {
     score,
     ...(held !== undefined && { held }),
