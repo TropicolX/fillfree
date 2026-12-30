@@ -205,13 +205,16 @@ export async function readLinked(
   );
   const held = new Set(unread.flatMap(([, { pages }]) => pages));
   const mayStay = (name: string) => listed.has(name) || held.has(name);
+  const others = new Map(Object.entries(last?.others ?? {}).filter(([name]) => mayStay(name)));
+  // One whose page hasn't failed since it was read only waits for its turn, however long that takes.
+  const isGivenUp = (name: string, readAt: number) =>
+    others.has(name) && now - readAt >= GIVEN_UP_AFTER;
   const jobs = new Map(
     [...before].filter(
       ([name, { readAt, until = Infinity }]) =>
-        mayStay(name) && until > now && now - readAt < GIVEN_UP_AFTER,
+        mayStay(name) && until > now && !isGivenUp(name, readAt),
     ),
   );
-  const others = new Map(Object.entries(last?.others ?? {}).filter(([name]) => mayStay(name)));
   const askedAt = (address: string) => {
     const name = nameIn(address);
     return Math.max(jobs.get(name)?.readAt ?? 0, others.get(name) ?? 0);

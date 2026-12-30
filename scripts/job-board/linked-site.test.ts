@@ -325,8 +325,13 @@ describe('a site read by its own links again', () => {
     const refused = await read(web, { last, now: NOW + 14 * DAY });
     expect(refused.came?.jobs['careers/night-pilot']?.readAt).toBe(NOW);
     expect(refused.came?.others).toEqual({ 'careers/night-pilot': NOW + 14 * DAY });
-    const then = { last: refused.came, now: NOW + 30 * DAY };
-    expect((await read(web, then)).titles).toEqual(['Fleet Planner']);
+    for (const [days, titles] of [
+      [29, ['Night Pilot', 'Fleet Planner']],
+      [30, ['Fleet Planner']],
+    ] as const) {
+      const then = await read(web, { last: refused.came, now: NOW + days * DAY });
+      expect(then.titles?.toSorted()).toEqual(titles.toSorted());
+    }
 
     const on = {
       careers: { pages: ['careers/night-pilot'], readAt: NOW },
@@ -508,6 +513,23 @@ describe('a site with more to read than there’s time for', () => {
     };
   };
 
+  /** Reads a site with so many requests, some days after the first time. */
+  const readOn = (
+    day: number,
+    web: Record<string, Answer>,
+    last: Linked | undefined,
+    requests = 8,
+  ) => {
+    let left = requests;
+    const slow = new Proxy(web, {
+      get: (all, name: string) => {
+        left -= 1;
+        return left < 0 ? LATE : all[name];
+      },
+    });
+    return read(slow, { last, now: NOW + day * DAY });
+  };
+
   it('has a hundred of its pages read, and the rest the next time', async () => {
     const web = withJobs(130);
     const first = await readBefore(web);
@@ -577,14 +599,7 @@ describe('a site with more to read than there’s time for', () => {
       let last: Linked | undefined;
       const had: number[] = [];
       for (let run = 0; run < runs; run += 1) {
-        let left = requests;
-        const slow = new Proxy(web, {
-          get: (all, name: string) => {
-            left -= 1;
-            return left < 0 ? LATE : all[name];
-          },
-        });
-        ({ came: last } = await read(slow, { last, now: NOW + run * DAY }));
+        ({ came: last } = await readOn(run, web, last, requests));
         had.push(Object.keys(last?.jobs ?? {}).length);
       }
       return had;
@@ -593,32 +608,35 @@ describe('a site with more to read than there’s time for', () => {
     expect(await after(4, 5)).toEqual([0, 2, 4, 6, 7]);
   });
 
+  it('keeps each job a list links to for as long as it takes to read them all', async () => {
+    const web = withJobs(60);
+    const foundAt = (one: Linked | undefined) =>
+      Object.entries(one?.jobs ?? {}).map(([name, { job }]) => [name, job.foundAt] as const);
+    let last: Linked | undefined;
+    for (let day = 0; day < 70; day += 1) {
+      const { came } = await readOn(day, web, last, 3);
+      // None goes, to be found again as new.
+      expect(foundAt(came)).toEqual(expect.arrayContaining(foundAt(last)));
+      last = came;
+    }
+    expect(Object.keys(last?.jobs ?? {})).toHaveLength(60);
+  });
+
   it('has its lists looked for again after two weeks, however much of them is left to read', async () => {
     const web = {
       ...withJobs(120),
       '': page(link('/careers') + link('/jobs')),
       ...{ jobs: page(link('/jobs/cook')), 'jobs/cook': job('Cook') },
     };
-    /** Reads the site as it was a few requests at a time, on some of the days. */
-    const readOn = async (last: Linked | undefined, day: number, its = web) => {
-      let left = 8;
-      const slow = new Proxy<Record<string, Answer>>(its, {
-        get: (all, name: string) => {
-          left -= 1;
-          return left < 0 ? LATE : all[name];
-        },
-      });
-      return read(slow, { last, now: NOW + day * DAY });
-    };
-    let { came } = await readOn(undefined, 0, { ...web, jobs: REFUSED });
+    let { came } = await readOn(0, { ...web, jobs: REFUSED }, undefined);
     expect(came).toMatchObject({ more: true, inPart: true });
     for (let day = 1; day < 14; day += 1) {
-      const then = await readOn(came, day);
+      const then = await readOn(day, web, came);
       expect(then.asked).not.toContain('');
       ({ came } = then);
     }
     expect(came).toMatchObject({ more: true, inPart: true, foundAt: NOW });
-    ({ came } = await readOn(came, 14));
+    ({ came } = await readOn(14, web, came));
     expect(listsOf(came)).toEqual(['careers', 'jobs']);
     expect(came).not.toHaveProperty('inPart');
   });
