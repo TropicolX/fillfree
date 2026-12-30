@@ -106,11 +106,16 @@ export async function find(
   }
   const ask = boardAsker(send);
   const month = new Date(now).toISOString().slice(0, 7);
+  // One that can't be read says nothing of the others, so they're read before the run fails for it.
+  const failed: string[] = [];
   for (const domain of LISTS_ITS_OWN) {
     const host = `${domain.split('.').reverse().join(',')},`;
     const those = own.includes(host) ? [host] : [];
-    await add(`${domain}’s own list, ${month}`, () => employersListed(domain, ask), those);
+    await add(`${domain}’s own list, ${month}`, () => employersListed(domain, ask), those).catch(
+      (error: unknown) => failed.push(String(error)),
+    );
   }
+  if (failed.length > 0) throw new Error(failed.join('\n'));
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
