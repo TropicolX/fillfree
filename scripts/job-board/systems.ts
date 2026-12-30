@@ -1,6 +1,7 @@
 import type { Listed } from '../../src/boards/listed';
 import type { Asked } from './ask';
 import { bamboohr } from './bamboohr';
+import { bySitemap } from './by-sitemap';
 import { careerplug } from './careerplug';
 import { gem } from './gem';
 import { jazzhr } from './jazzhr';
@@ -31,8 +32,8 @@ export interface Posted {
   company?: string | undefined;
 }
 
-/** What an address on a system gives: data as a list is, or a page. */
-type Gives = Extract<Asked, 'list' | 'page'>;
+/** What an address on a system gives: data as a list is, a page or another file. */
+type Gives = Extract<Asked, 'list' | 'page' | 'file'>;
 
 interface Any {
   /** The domain its employers' hosts are on, or the host all of them are on. */
@@ -79,7 +80,14 @@ export interface ListingAll extends Any, Postings {
 export type System = ListingEach | ListingAll;
 export const listsAll = (system: System): system is ListingAll => 'lists' in system;
 
-export const SYSTEMS: readonly System[] = [bamboohr, ...careerplug, gem, jazzhr, pinpoint];
+export const SYSTEMS: readonly System[] = [
+  bamboohr,
+  ...bySitemap,
+  ...careerplug,
+  gem,
+  jazzhr,
+  pinpoint,
+];
 
 /** The site a job is on, by its host and its page there: an employer's own on a host of many. */
 export function siteOf(host: string, page: string): string {

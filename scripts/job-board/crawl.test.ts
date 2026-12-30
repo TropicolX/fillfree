@@ -223,7 +223,7 @@ describe('employersIn', () => {
 
   it('asks only for the blocks that can hold a board’s addresses', async () => {
     const { send, asked } = index(
-      [row('https://harbour.co/a')],
+      [row('https://island.co/a')],
       // Lever's and Ashby's first addresses are in blocks that start before them.
       [row('https://jobs.kelp.co/a'), row('https://jobs.lever.co/northwind')],
       [row('https://jobs.lever.co/tidewater'), row('https://abacus.com/a')],
