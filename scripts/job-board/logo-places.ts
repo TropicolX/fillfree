@@ -1,10 +1,12 @@
 import { z } from 'zod';
 import { inCharacters } from '../../src/feed/plain-words';
 import { pointedAt } from '../../src/feed/pointed-at';
+import { dataOnPage } from '../../src/boards/work-at-a-startup';
 import type { BoardEmployer } from '../../src/job-board/job';
 import { domainOf } from '../../src/research/site';
 import { webAddress } from './leads';
 import { isCalled, isNamedFor } from './logo-whose';
+import { companyPageAt } from './work-at-a-startup';
 
 /*
  * Where an employer's logo is. Each board shows one on the employer's page there, or links to its
@@ -156,6 +158,16 @@ const onGem = (came: unknown) => {
   return { logo: logo?.startsWith('https://gem.com/') === true ? undefined : logo };
 };
 
+const Startup = z.object({
+  props: z.object({
+    company: z.object({ logoUrl: z.unknown().optional(), url: z.unknown().optional() }),
+  }),
+});
+const onWorkAtAStartup = (came: unknown) => {
+  const { logoUrl, url } = Startup.safeParse(dataOnPage(String(came))).data?.props.company ?? {};
+  return { logo: logoUrl, site: url };
+};
+
 /** The page that has an employer's logo or its website, on the boards that have one. */
 export function pageOf(on: On): Page | undefined {
   const { board, name, eu, company } = on;
@@ -195,10 +207,11 @@ export function pageOf(on: On): Page | undefined {
       }
       if (name.startsWith('jobs.gem.com/')) return page(`https://${name}`, onGem);
       return name.endsWith('.applytojob.com') ? page(`https://${name}/apply`, onJazzHR) : undefined;
+    case 'work-at-a-startup':
+      return page(companyPageAt(name), onWorkAtAStartup);
     case 'himalayas':
     case 'new-grad':
     case 'startup-jobs':
-    case 'work-at-a-startup':
       return undefined;
   }
 }
