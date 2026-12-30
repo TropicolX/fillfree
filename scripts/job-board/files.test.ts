@@ -245,6 +245,22 @@ describe('the board’s files', () => {
     filesOf([nowhere, ...own.slice(0, 2)], [], NOW, { fewer: true });
     expect(alsoOf('NO')).toEqual({ 4: on('6'), 1: [], 2: on('7') });
 
+    // Being “Remote” too, or from the same country, says less than the town does.
+    for (const also of ['Remote', 'Remote (NO)']) {
+      const orRemote = (id: string, town: string) =>
+        inTown(id, town, { places: [town, also], ...remote });
+      listed(orRemote('7', 'Fjordvik'));
+      filesOf([orRemote('1', 'Nordhamn'), orRemote('2', 'Fjordvik')], [], NOW, { fewer: true });
+      expect(alsoOf('NO')).toEqual({ 1: [], 2: on('7') });
+    }
+    // One that’s from anywhere in a country is the row that says the same, before a town there.
+    listed(inTown('7', 'Norway', remote));
+    const [town, anywhere] = [inTown('1', 'Nordhamn, Norway'), inTown('2', 'Remote (NO)', remote)];
+    filesOf([town, anywhere], [], NOW, { fewer: true });
+    expect(alsoOf('NO')).toEqual({ 1: [], 2: on('7') });
+    filesOf([town, inTown('3', 'Fjordvik')], [], NOW, { fewer: true });
+    expect(alsoOf('NO')).toEqual({ 1: on('7'), 3: [] });
+
     // With none left, or only ones in another country, it's on no row, and none of its own either.
     listed(...['7', '8', '9', '10'].map((id) => inTown(id, 'Fjordvik')));
     filesOf(own.slice(0, 2), [], NOW, { fewer: true });

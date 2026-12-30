@@ -23,7 +23,7 @@ import { isOpening } from '../../src/job-board/opening';
 import { NOWHERE_SAID, placesFor, placesOf } from '../../src/job-board/places';
 import { goesBy } from '../../src/job-board/none-open';
 import { SHELF_FILES } from '../../src/job-board/shelf-index';
-import { matchOf, placesFit } from '../../src/jobs/match';
+import { matchOf, nameOfPlace, placesFit } from '../../src/jobs/match';
 import { asRead } from './as-read';
 import { onCareers, type OnCareers } from './careers';
 import { keyOf, type Held } from './collect';
@@ -83,6 +83,21 @@ const canBeOne = (listed: BoardJob, own: BoardJob): boolean =>
   (canMeet(listed, own) &&
     (listed.remote || [listed, own].some(({ places }) => places.length === 0)));
 
+/**
+ * How near a list's job is to one of its employer's own: by how many of its places are there by name,
+ * then by whether it's in one that can be the same, whether it can be the same job, and whether it's
+ * in one country. 0 is a job in another.
+ */
+function nearness(listed: BoardJob, own: BoardJob): number {
+  if (!canMeet(listed, own)) return 0;
+  const theirs = new Set(own.places.map(nameOfPlace));
+  const shared = new Set(listed.places.map(nameOfPlace)).intersection(theirs);
+  shared.delete('');
+  if (shared.size > 0) return 3 + shared.size;
+  if (inOnePlace(listed, own)) return 3;
+  return canBeOne(listed, own) ? 2 : 1;
+}
+
 /** Two of one title at one company. */
 const alike = () => true;
 
@@ -122,23 +137,25 @@ function without(
 
 /**
  * The lists that have each job too, from their copies of it. A copy goes with one of the jobs it's the
- * same as that has none of its list's yet: one in its own place, as an employer can have a title open
- * in many towns, before one that it can be, and that before any in its country, as each writes a town
- * its own way ("New York, NY" and "NYC Office"). All that go by one of these do before any go by the
- * next, which could take their place. Where the jobs are all in other countries it goes with none, as
- * its link there would be to another job.
+ * same as that has none of its list's yet, the nearest there is, as an employer can have a title open
+ * in many towns: the nearest pairs of them all first. The least near is only in the same country, as
+ * each writes a town its own way ("New York, NY" and "NYC Office"). Where the jobs are all in other
+ * countries it goes with none, as its link there would be to another job.
  */
 function onListsToo(copies: readonly Copy[]): ReadonlyMap<BoardJob, readonly AlsoThere[]> {
+  const pairs = copies
+    .flatMap(({ there, listed, same }) =>
+      same.map((job) => ({ there, job, near: nearness(listed, job) })),
+    )
+    .filter(({ near }) => near > 0)
+    .sort((one, other) => other.near - one.near);
   const onEach = new Map<BoardJob, AlsoThere[]>();
-  let left = copies;
-  for (const fits of [inOnePlace, canBeOne, canMeet]) {
-    left = left.filter(({ there, listed, same }) => {
-      const isFree = (job: BoardJob) =>
-        onEach.get(job)?.some(({ board }) => board === there.board) !== true;
-      const job = same.find((one) => isFree(one) && fits(listed, one));
-      if (job !== undefined) onEach.set(job, [...(onEach.get(job) ?? []), there]);
-      return job === undefined;
-    });
+  const placed = new Set<AlsoThere>();
+  for (const { there, job } of pairs) {
+    const its = onEach.get(job) ?? [];
+    if (placed.has(there) || its.some(({ board }) => board === there.board)) continue;
+    placed.add(there);
+    onEach.set(job, [...its, there]);
   }
   return onEach;
 }
