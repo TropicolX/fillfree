@@ -52,8 +52,9 @@
   font: var(--type-small);
 }
 
+/* Still there for a screen reader to hear change, and out of the way. */
 .said:empty {
-  display: none;
+  position: absolute;
 }
 
 .problem {

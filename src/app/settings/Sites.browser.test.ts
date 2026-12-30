@@ -132,12 +132,15 @@ describe('settings’ “Sites fillfree may use”', () => {
     await expect
       .element(allowed().last())
       .toHaveTextContent('generativelanguage.googleapis.comFor your Gemini keyRemove');
+    // There before it has anything to say, as a screen reader says only what changes in it.
+    const status = page.getByRole('status');
+    await expect.element(status).toBeEmptyDOMElement();
 
     await pressInRow(page.getByRole('button', { name: 'Remove careers.example.com' }));
 
     await expect.element(allowed()).toHaveLength(1);
     await expect
-      .element(page.getByRole('status'))
+      .element(status)
       .toHaveTextContent('Removed careers.example.com. fillfree asks before it uses it again.');
     await expect.element(page.getByRole('heading', { name: 'Sites you allowed' })).toHaveFocus();
   });
@@ -248,7 +251,7 @@ describe('settings’ “Sites fillfree may use”', () => {
     show(browserSites(off, { answer: 'no' }).services);
     await userEvent.click(page.getByRole('button', { name: 'Allow again: www.linkedin.com' }));
     await expect
-      .element(page.getByRole('status'))
+      .element(page.getByRole('status').last())
       .toHaveTextContent('www.linkedin.com is still turned off.');
 
     root?.unmount();
