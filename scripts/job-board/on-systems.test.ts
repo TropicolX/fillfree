@@ -322,6 +322,10 @@ describe('reading sites on job systems', () => {
       const after = await read([from(1, 30), other], NOW + 2 * DAY);
       expect(after.said).toContain(`  a list in another shape: 1, such as ${SITE}`);
       expect(after.jobs).toHaveLength(31);
+      const { said: why, jobs: still } = await read([from(1, 30), { kind: 'gone' }], NOW + 3 * DAY);
+      expect(why).toContain(`  a page of its list is gone: 1, such as ${SITE}`);
+      expect(still).toHaveLength(31);
+      expect(await read([{ kind: 'gone' }], NOW + 4 * DAY)).toMatchObject({ jobs: undefined });
     });
   });
 

@@ -19,9 +19,12 @@ const A_PAGE = 30;
 /** What every site's pages have, with jobs or without. */
 const IS_SITE = /<body class="[^"]*\bmicrosite\b/;
 
+/** The data that's a list of jobs. */
+const IS_LIST = '"itemListElement"';
+
 const Part = z.string().optional().catch(undefined);
 const Address = z.looseObject({ addressLocality: Part, addressRegion: Part, postalCode: Part });
-const Listed = z.object({ itemListElement: z.array(z.object({ item: z.unknown() })) });
+const Listed = z.object({ itemListElement: z.array(z.object({ item: z.unknown().optional() })) });
 const InItsList = z.object({ identifier: z.object({ value: z.string().regex(/^\d+$/) }) });
 const Job = z.looseObject({
   title: z.string(),
@@ -74,9 +77,12 @@ const on = (domain: string): ListingEach => ({
   readList(data) {
     const page = String(data);
     if (!IS_SITE.test(page)) return undefined;
-    const lists = dataOn(page).flatMap((script) => Listed.safeParse(dataIn(script)).data ?? []);
-    return lists.flatMap(({ itemListElement }) =>
-      itemListElement.flatMap(({ item }): InList[] => {
+    const lists = dataOn(page).filter((script) => script.includes(IS_LIST));
+    const read = lists.map((script) => Listed.safeParse(dataIn(script)).data?.itemListElement);
+    // One that's broken isn't one with no jobs.
+    if (read.includes(undefined)) return undefined;
+    return read.flatMap((items = []) =>
+      items.flatMap(({ item }): InList[] => {
         const id = InItsList.safeParse(item).data?.identifier.value;
         if (id === undefined) return [];
         // It doesn't say when a posting was changed.
@@ -94,7 +100,8 @@ const on = (domain: string): ListingEach => ({
       applicantLocationRequirements: said.applicationLocationRequirement,
     });
     if (job === undefined) return undefined;
-    const company = domain === AGENTS ? job.company : namedInList({ name: job.company });
+    const company =
+      domain === AGENTS ? job.company || undefined : namedInList({ name: job.company });
     return { listed: job.listed, company };
   },
 });

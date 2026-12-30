@@ -53,6 +53,9 @@ describe('a list on CareerPlug', () => {
   it('has none where its page has none, and can’t be read where it’s some other page', () => {
     expect(readList(page())).toEqual([]);
     expect(readList(page('{"@type": "Organization"}', '{broken'))).toEqual([]);
+    expect(readList(page('{"itemListElement": [{"name": "Careers"}]}'))).toEqual([]);
+    expect(readList(page(`${listOf(job())},`))).toBeUndefined();
+    expect(readList(page('{"itemListElement": "Harbour Pilot"}', listOf(job())))).toBeUndefined();
     expect(readList('<body class="login">')).toBeUndefined();
     expect(readList('')).toBeUndefined();
   });
@@ -109,6 +112,9 @@ describe('a posting on CareerPlug', () => {
       'Alex Rivera - Kelp & Line Agent',
     );
     expect(on('r365hire.com').readPosting(agent)?.company).toBe('Alex Rivera');
+    for (const domain of ['careerplug.com', 'sfagentjobs.com']) {
+      expect(on(domain).readPosting(by('N/A'))).toMatchObject({ company: undefined });
+    }
   });
 
   it('is open to where a remote one is done from', () => {

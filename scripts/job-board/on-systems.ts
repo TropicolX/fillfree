@@ -165,7 +165,10 @@ async function listOf(
   const listed = new Map<string, InList>();
   for (let page = 1; ; page += 1) {
     const answer = await ask(system.listAt(site, page), system.listIs);
-    if (answer.kind === 'gone') return 'gone';
+    if (answer.kind === 'gone') {
+      // Its first page alone can say that the site is.
+      return page === 1 ? 'gone' : { why: 'a page of its list is gone', wasTried: true };
+    }
     if (answer.kind === 'failed') return { why: answer.why, wasTried: wasAsked(answer) };
     const some = system.readList(answer.data);
     // Without one of its pages, every job on that would look closed.
