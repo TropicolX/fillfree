@@ -146,7 +146,8 @@ describe('looking for an employer’s logo', () => {
       [`${SITE}/icon.png`]: RED,
     };
     const fed = await looked(web, undefined, { logo: 'https://logos.example/fed', site: SITE });
-    expect([fed.colour, fed.addresses]).toEqual(['green', ['https://logos.example/fed']]);
+    const there = ['https://logos.example/robots.txt', 'https://logos.example/fed'];
+    expect([fed.colour, fed.addresses]).toEqual(['green', there]);
     const site = await looked(web, undefined, { site: `${SITE}/` });
     expect(site.colour).toBe('red');
     expect(site.addresses).not.toContain(BOARD);
@@ -154,7 +155,7 @@ describe('looking for an employer’s logo', () => {
     expect(gone.addresses).toContain(BOARD);
     const poor = { ...web, 'https://logos.example/fed': await icon('#1a4', 24) };
     const small = await looked(poor, undefined, { logo: 'https://logos.example/fed' });
-    expect([small.colour, small.addresses]).toEqual(['green', ['https://logos.example/fed']]);
+    expect([small.colour, small.addresses]).toEqual(['green', there]);
   });
 
   it('goes on from one that’s only better than none, to its board and to a tiny icon', async () => {
@@ -610,6 +611,42 @@ describe('looking for an employer’s logo', () => {
     }
   });
 
+  describe('by a picture on a host of its own', () => {
+    const [LOGO, RULES] = ['https://logos.example/marks/n.png', 'https://logos.example/robots.txt'];
+    const lead = { logo: LOGO };
+
+    it('asks what that lets a program do before it takes it', async () => {
+      const keptFrom = (path: string) => ({
+        ...{ [LOGO]: GREEN, [BOARD]: boardPage(null) },
+        [RULES]: answered(`User-agent: *\nDisallow: ${path}`),
+      });
+      for (const path of ['/', '/marks/']) {
+        const { best, unanswered, addresses } = await looked(keptFrom(path), undefined, lead);
+        expect([best, unanswered]).toEqual([undefined, false]);
+        expect(addresses).toEqual([RULES, BOARD]);
+      }
+      expect((await looked(keptFrom('/letters/'), undefined, lead)).colour).toBe('green');
+    });
+
+    it('takes it where the host refuses to say, as a file host does of what it hasn’t got', async () => {
+      const web = { [LOGO]: GREEN, [RULES]: failed('HTTP 403') };
+      expect(await looked(web, undefined, lead)).toMatchObject({
+        ...{ colour: 'green', unanswered: false },
+      });
+    });
+
+    it('leaves it for another day where the host doesn’t answer', async () => {
+      for (const why of ['TypeError', 'HTTP 503', 'HTTP 429']) {
+        const web = { [LOGO]: GREEN, [RULES]: failed(why) };
+        const { best, unanswered, addresses } = await looked(web, undefined, lead);
+        expect([best, unanswered]).toEqual([undefined, true]);
+        expect(addresses).not.toContain(LOGO);
+      }
+      const late = await looked({ [LOGO]: GREEN, [RULES]: failed(OUT_OF_TIME) }, undefined, lead);
+      expect(late).toMatchObject({ isCutShort: true, unanswered: false });
+    });
+  });
+
   it.each([OUT_OF_TIME, GIVEN_UP])('stops where it can’t ask: %s', async (why) => {
     const web = { [BOARD]: boardPage(SITE), [`${SITE}/robots.txt`]: failed(why) };
     const careers = northwind({ board: 'careers', name: 'careers.northwind.example' });
@@ -660,6 +697,15 @@ describe('the logos of a folder’s employers', () => {
     );
     writeFiles(folder, NOW, { fewer: true });
   }
+  /** Writes them with a job that only a feed has, whose board has no page for an employer's logo. */
+  function hiringByFeed() {
+    hiring([[northwind(), 0]]);
+    const job = { job: '1', title: 'Diver', places: [], countries: ['SE'], regions: [] };
+    const listed = { company: 'Northwind Freight', seenAt: NOW, job: { ...job, remote: true } };
+    writeFileSync(join(folder, 'himalayas.json'), JSON.stringify({ readAt: NOW, front: [] }));
+    writeEntries(join(folder, 'himalayas-jobs'), [['northwind/1', listed]]);
+    writeFiles(folder, NOW);
+  }
   const HARBOUR = northwind({ name: 'harbour', company: 'Harbour Ferries' });
   const HARBOURS = 'https://job-boards.greenhouse.io/harbour';
   const LOGO = 'https://logos.example/northwind';
@@ -695,7 +741,32 @@ describe('the logos of a folder’s employers', () => {
     addLeads(folder, new Map([['greenhouse:northwind', { logo: 'https://logos.example/fed' }]]));
     const { ask, addresses } = asker({ 'https://logos.example/fed': GREEN });
     await findLogos(folder, ask, NOW);
-    expect(addresses()).toEqual(['https://logos.example/fed']);
+    expect(addresses()).toEqual(['https://logos.example/robots.txt', 'https://logos.example/fed']);
+  });
+
+  it('ask the host of their pictures once what it lets a program do, for them all', async () => {
+    hiring([
+      [northwind(), 2],
+      [HARBOUR, 1],
+    ]);
+    const rules = 'https://logos.example/robots.txt';
+    const web = { ...WEB, [HARBOURS]: boardPage(null, 'https://logos.example/harbour') };
+    const { ask, addresses } = asker({ ...web, 'https://logos.example/harbour': BLUE });
+    await findLogos(folder, ask, NOW);
+    expect(addresses().filter((address) => address === rules)).toHaveLength(1);
+    expect([...readLogos(folder).values()].filter(({ logo }) => logo)).toHaveLength(2);
+  });
+
+  it('are left for 30 days where their picture’s host keeps programs out', async () => {
+    hiringByFeed();
+    addLeads(folder, new Map([['himalayas:northwind', { logo: LOGO }]]));
+    const web = { 'https://logos.example/robots.txt': answered('User-agent: *\nDisallow: /') };
+    const asked = async (days: number) => {
+      const { ask, addresses } = asker({ ...web, [LOGO]: RED });
+      await findLogos(folder, ask, NOW + days * DAY);
+      return addresses().length;
+    };
+    expect([await asked(0), await asked(29), await asked(30)]).toEqual([1, 0, 1]);
   });
 
   it('are left for 90 days, and for 30 where there was none, and 3 where one didn’t answer', async () => {
@@ -965,12 +1036,7 @@ describe('the logos of a folder’s employers', () => {
   it('are as due as they were where there’s nowhere to look until a feed says', async () => {
     const fed = 'https://logos.example/fed';
     const { ask, addresses } = asker({ [fed]: GREEN });
-    hiring([[northwind(), 0]]);
-    const job = { job: '1', title: 'Diver', places: [], countries: ['SE'], regions: [] };
-    const listed = { company: 'Northwind Freight', seenAt: NOW, job: { ...job, remote: true } };
-    writeFileSync(join(folder, 'himalayas.json'), JSON.stringify({ readAt: NOW, front: [] }));
-    writeEntries(join(folder, 'himalayas-jobs'), [['northwind/1', listed]]);
-    writeFiles(folder, NOW);
+    hiringByFeed();
     expect(await findLogos(folder, ask, NOW)).toContain('0 of the 1 due looked at');
     expect([addresses(), readLogos(folder).size]).toEqual([[], 0]);
     addLeads(folder, new Map([['himalayas:northwind', { logo: fed }]]));
