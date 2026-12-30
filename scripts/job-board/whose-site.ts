@@ -19,6 +19,27 @@ const IS_NOBODY =
 
 /** What a site for a company's jobs has after the name: "Kelpline Career Site". */
 const ITS_JOBS = /\s+(?:career site|jobs|karriere|recruitment|vacatures)$/i;
+/** Systems for careers sites that are each a company's own, by the first name in its address. */
+const SYSTEMS = new Set([
+  'applicantpool.com',
+  'applicantpro.com',
+  'catsone.com',
+  'csod.com',
+  'current-vacancies.com',
+  'eightfold.ai',
+  'freshteam.com',
+  'gupy.io',
+  'isolvedhire.com',
+  'jobsoid.com',
+  'keka.com',
+  'mysmarthire.com',
+  'reachmee.com',
+  'recman.page',
+  'softgarden.io',
+  'trakstar.com',
+  'welcomekit.co',
+]);
+
 /** The longest a name is, in words, where the address has only its start: past that it's a sentence. */
 const MOST_WORDS = 5;
 
@@ -32,12 +53,20 @@ const namesIn = (words: string): string[] =>
 
 /**
  * What the company goes by whose site a front page is: the name on it that its address has too, else
- * the one it has both for itself and in its title, else its address's own, as words.
+ * the one it has both for itself and in its title, else its address's own, as words. On a system's
+ * domain that's never the system's.
  */
 export function ownerOf(host: string, front: string): string {
   // The whole host, as a name that's a number would be read as an address: "3600" as 0.0.14.16.
-  const { name } = domainOf(domainToUnicode(host)) ?? { name: host };
-  const [site, title] = [namesIn(siteOn(front)), namesIn(titleOf(front))];
+  const written = domainToUnicode(host);
+  const on = domainOf(written) ?? { name: host, domain: host };
+  const system = SYSTEMS.has(on.domain) ? on.name : undefined;
+  // Some have a part of the system's own between the two: "kelpline.hire.trakstar.com".
+  const [first] = written.replace(/^www\./, '').split('.');
+  const name = (system === undefined ? undefined : first) ?? on.name;
+  const theirs = (words: string) =>
+    namesIn(words).filter((one) => system === undefined || !isNamedFor(system, one));
+  const [site, title] = [theirs(siteOn(front)), theirs(titleOf(front))];
   const either = [...site, ...title];
   const isShort = (one: string) => one.split(' ').length <= MOST_WORDS;
   return (
