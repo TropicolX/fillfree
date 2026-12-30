@@ -21,7 +21,8 @@ import {
   type EmployerJobs,
 } from '../../src/job-board/job';
 import { isOpening } from '../../src/job-board/opening';
-import { NOWHERE_SAID, placesFor, placesOf } from '../../src/job-board/places';
+import { NOWHERE_SAID, partNamed, placesFor, placesOf } from '../../src/job-board/places';
+import { groupNamed } from '../../src/job-board/regions';
 import { goesBy } from '../../src/job-board/none-open';
 import { SHELF_FILES } from '../../src/job-board/shelf-index';
 import { matchOf, nameOfPlace, placesFit } from '../../src/jobs/match';
@@ -86,15 +87,20 @@ const canBeOne = (listed: BoardJob, own: BoardJob): boolean =>
 
 /** The countries, as `nameOfPlace` has them. */
 const COUNTRIES = new Set(COUNTRY_CODES.map((code) => code.toLowerCase()));
-const isTown = (name: string) => name !== '' && !COUNTRIES.has(name);
+/** Whether a place's name is a town's, and not a country's or a part of the world's. */
+const isTown = (name: string) =>
+  name !== '' &&
+  !COUNTRIES.has(name) &&
+  partNamed(name) === undefined &&
+  groupNamed(name) === undefined;
 /** What a town that two jobs share says beside a country they do: more than all of those there are. */
 const A_TOWN = 1000;
 
 /**
  * How near a list's job is to one of its employer's own: by how many of its towns are there, by name
- * before any that's written another way, then of its countries. Then by whether it's in a place that
- * can be the same, whether it can be the same job, and whether it's in one country. 0 is a job in
- * another.
+ * before any that's written another way, then of its countries and parts of the world. Then by whether
+ * it's in a place that can be the same, whether it can be the same job, and whether it's in one
+ * country. 0 is a job in another.
  */
 function nearness(listed: BoardJob, own: BoardJob): number {
   if (!canMeet(listed, own)) return 0;

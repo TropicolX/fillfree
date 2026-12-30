@@ -245,15 +245,17 @@ describe('the board’s files', () => {
     filesOf([nowhere, ...own.slice(0, 2)], [], NOW, { fewer: true });
     expect(alsoOf('NO')).toEqual({ 4: on('6'), 1: [], 2: on('7') });
 
-    // Being “Remote” too, or from the same country, says less than the town does.
+    // Being “Remote” too, or from the same country or part of the world, says less than the town.
     const orElse = (id: string, ...places: string[]) => job(id, { places, countries: ['NO'] });
-    listed(orElse('7', 'Fjordvik', 'Remote (NO)'));
-    for (const [its, theirs] of [
-      [['Remote'], ['Remote']],
-      [['Remote (NO)'], ['Remote (NO)']],
-      [['Remote (NO)'], ['Remote']],
-      [['Remote (NO)'], []],
+    for (const [from, its, theirs] of [
+      ['Remote (NO)', ['Remote'], ['Remote']],
+      ['Remote (NO)', ['Remote (NO)'], ['Remote (NO)']],
+      ['Remote (NO)', ['Remote (NO)'], ['Remote']],
+      ['Remote (NO)', ['Remote (NO)'], []],
+      ['Remote (EU)', ['Remote (EU)'], []],
+      ['Remote (Nordics)', ['Remote (Nordics)'], []],
     ] as const) {
+      listed(orElse('7', 'Fjordvik', from));
       const both = [orElse('1', 'Nordhamn', ...its), orElse('2', 'Fjordvik', ...theirs)];
       filesOf(both, [], NOW, { fewer: true });
       expect(alsoOf('NO')).toEqual({ 1: [], 2: on('7') });
