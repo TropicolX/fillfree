@@ -9,6 +9,7 @@ import { LIST_AS_LEFT } from '../../job-board/list-as-left';
 import { Job } from '../../jobs/job';
 import { Profile } from '../../profiles/profile';
 import { AppDb } from '../../storage/db';
+import { sayPressed } from '../router';
 import { type ListAsLeft, listAsLeft } from './as-left';
 import type { FitInUse, PostingsOf } from './fit-scores';
 import { type FeedServices, JobsPage } from './JobsPage';
@@ -147,13 +148,29 @@ describe('the list as it was left', () => {
     await expect.poll(titles).toEqual(['Pilot', 'Diver']);
     await expect.element(page.getByText('2 jobs', { exact: true })).toBeVisible();
     // Nothing's new, or seen, until what there is now has been read.
-    expect(document.body.textContent).not.toContain('Show 1 new job');
     expect(page.getByText('New', { exact: true }).elements()).toEqual([]);
     expect(seen).not.toHaveBeenCalled();
     reading.resolve(undefined);
     await expect.poll(titles).toEqual(['Cook', 'Pilot']);
     expect(seen).toHaveBeenCalledOnce();
-    await expect.element(page.getByText('1 new', { exact: true })).toBeVisible();
+    await expect.element(page.getByText('New', { exact: true })).toBeVisible();
+  });
+
+  it('is read once where “Jobs” is pressed before what there is now has come', async () => {
+    await openAndLeave({ seenAt: () => Promise.resolve(50) });
+    const reading = Promise.withResolvers<undefined>();
+    const { seen } = open({
+      ...{ jobs: [PILOT, DIVER, COOK], until: reading.promise, kept: 1 },
+      seenAt: () => Promise.resolve(350),
+    });
+    await expect.poll(titles).toEqual(['Pilot', 'Diver']);
+    sayPressed('jobs');
+    reading.resolve(undefined);
+    await expect.poll(titles).toEqual(['Cook', 'Pilot', 'Diver']);
+    await new Promise((done) => setTimeout(done, 200));
+    expect(seen).toHaveBeenCalledOnce();
+    // New since the last visit, not the one before.
+    await expect.element(page.getByText('New', { exact: true })).toHaveLength(1);
   });
 
   it('is in the order it was in, with why the best of it fits, and stays so', async () => {
@@ -281,7 +298,7 @@ describe('the list as it was left', () => {
     jobs.push(COOK);
     count = 1;
     hear();
-    await page.getByRole('button', { name: 'Show 1 new job' }).click();
+    sayPressed('jobs');
     // The list stays the newest first for this visit, and the next opens best fit first.
     await expect.element(page.getByText('1 fits you well.')).toBeVisible();
     await new Promise((done) => setTimeout(done, 900));
@@ -384,7 +401,7 @@ describe('the list as it was left', () => {
       jobs.push(COOK);
       count = 1;
       hear();
-      await page.getByRole('button', { name: 'Show 1 new job' }).click();
+      sayPressed('jobs');
       await expect.poll(titles).toEqual(['Cook', ...two]);
       await expect.poll(() => keep.mock.lastCall?.[1].all.count).toBe(3);
       await new Promise((done) => setTimeout(done, 700));

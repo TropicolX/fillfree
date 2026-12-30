@@ -35,7 +35,7 @@ import type { QueueItem } from '../../queue/item';
 import type { Letters } from '../documents/letters';
 import type { Tailorings } from '../documents/tailorings';
 import type { Live } from '../live';
-import { openOf, useOpen } from '../router';
+import { openOf, useOpen, usePressed } from '../router';
 import type { NewJobs } from '../new-jobs';
 import { PageBody, PageHead } from '../PageHead';
 import type { Employer } from '../../feed/employer-board';
@@ -86,9 +86,9 @@ import { figure } from '../../lib/written-in';
 
 /*
  * The feed's page (SPEC 4.3): every job fillfree keeps, newest first or best fit first. It's
- * read once as the page opens, and again only at the person's word, so the list never moves
- * under them while the background's refresh keeps more: "Show 3 new jobs" brings those in. The
- * first of all, with no list yet to move, come in by themselves.
+ * read once as the page opens, and again as "Jobs" is pressed in the rail, so the list never moves
+ * under them while the background's refresh keeps more, and nothing counts those. The first of all,
+ * with no list yet to move, come in by themselves.
  * Opening it is looking at the feed, so the rail's count goes, and what's new since the last
  * look says so.
  * Over the list, its search: the list shows what it finds, a page at a time, and the count line how
@@ -300,7 +300,7 @@ export function JobsPage({
   const kept = useSyncExternalStore(fresh.subscribe, fresh.count);
   const inQueue = useSyncExternalStore(queued.subscribe, queued.value);
   const { sent, read: boardRead } = useSent(board);
-  const { search, order: chosen, page: asked, setSearch, setOrder, toFirstPage } = useJobsAddress();
+  const { search, order: chosen, page: asked, setSearch, setOrder } = useJobsAddress();
   const searching = isSet(search);
   const now = shown.is === 'shown' ? shown : undefined;
   const asks = now?.jobs;
@@ -390,9 +390,6 @@ export function JobsPage({
   const onThis = listed?.at ?? NO_PAGES;
   const { page, pages, from } = onThis;
   const found = listed?.found ?? 0;
-  // How many of those listed are new, beside the count, as their rows say "New" (DESIGN 7, "New
-  // jobs, counted").
-  const newCount = listed?.fresh ?? 0;
   const isOfSearch = listed !== undefined && isSet(listed.search);
   // Out of the ones it looks among: every country's, where it says where.
   const among = listed !== undefined && saysWhere(listed.search) ? all.everywhere : all.count;
@@ -537,7 +534,7 @@ export function JobsPage({
   }, [page, onPage, found]);
 
   // Every job, and that they've been seen as they were read, not after: one kept in between is still
-  // new, and comes in with "Show new jobs".
+  // new, and is there the next time.
   const readEvery = useCallback(
     async (as: ReadAs): Promise<AskedJobs> => {
       const jobs = await read(as);
@@ -629,7 +626,16 @@ export function JobsPage({
     },
     [readEvery, fit, hadSome],
   );
-  const onBoard = useBoardNews(jobBoard, asks, showNew);
+  useBoardNews(jobBoard, asks, among === 0, showNew);
+  // Pressed with the page open, "Jobs" is the page as it opens: the latest, from the top.
+  const showLatest = useCallback(() => {
+    // A job that's open closes with it, and the list isn't put back where it was.
+    before.current = undefined;
+    scrollTo(0, 0);
+    // Beside the list as it was left, the latest is on its way already, with this visit's own look.
+    if (asksNow.current?.read.isAsLeft !== true) void showNew();
+  }, [showNew]);
+  usePressed('jobs', showLatest);
   const choice = useBoardChoice(jobBoard, asks?.read, search, all.everywhere);
   // Nothing's said of what a search finds before the jobs it's for are here.
   const awaited = found === 0 && choice.lacks === 'coming';
@@ -663,10 +669,8 @@ export function JobsPage({
     },
   );
   const emptyBoard = known?.company ?? empty;
-  // The jobs being kept as it's looked for show with what came of it, and what's new beside the list
-  // as it was left is on its way.
-  const isHeld = looking?.is === 'looking' || asks?.read.isAsLeft === true;
-  const waiting = isHeld ? 0 : kept + onBoard;
+  // The jobs being kept as it's looked for show with what came of it.
+  const isFirst = now !== undefined && all.count === 0 && looking?.is !== 'looking';
   const none = {
     ...{ places: asks?.read.places ?? [], isSearch: isOfSearch, elsewhere },
     ...{ isSaved: inUse !== undefined, company, emptyBoard, looking },
@@ -693,7 +697,7 @@ export function JobsPage({
         : [countLine, pageLine, aside, moreLine, lookLine].filter(Boolean).join('. '),
     `${String(searchQuery(search))} ${String(asked)} ${whereItStands ?? ''}`,
   );
-  useFirstShown(now !== undefined && all.count === 0 ? waiting : 0, showNew);
+  useFirstShown(isFirst ? kept : 0, showNew);
 
   // A job on the board opened: kept, with its posting from its employer's board. Where it's one the
   // feed kept from elsewhere, that one is opened in its place, whether or not it's listed yet.
@@ -893,19 +897,18 @@ export function JobsPage({
             <div className={styles['countLine']}>
               <div className={styles['counted']}>
                 <p className={styles['count']}>{countLine}</p>
-                {newCount > 0 && <p className={styles['newCount']}>{figure(newCount)} new</p>}
                 {pageLine !== undefined && <p className={styles['onPage']}>{DOT + pageLine}</p>}
               </div>
               <VisuallyHidden role="status">{said}</VisuallyHidden>
-              {(searching || waiting > 0) && (
+              {searching && (
                 <div className={styles['searched']} data-glide>
                   {/* With nothing found, the state's own "Clear search" is the way. */}
-                  {searching && found > 0 && (
+                  {found > 0 && (
                     <Button variant="link" onPress={clear}>
                       Clear search
                     </Button>
                   )}
-                  {searching && inUse === undefined && (
+                  {inUse === undefined && (
                     <SaveSearch
                       search={search}
                       saved={saved}
@@ -916,17 +919,6 @@ export function JobsPage({
                     />
                   )}
                   {takesWords(search) && <OtherBoards search={search} country={shown.country} />}
-                  {waiting > 0 && (
-                    <Button
-                      variant="secondary"
-                      onPress={() => {
-                        toFirstPage();
-                        void showNew();
-                      }}
-                    >
-                      {waiting === 1 ? 'Show 1 new job' : `Show ${figure(waiting)} new jobs`}
-                    </Button>
-                  )}
                 </div>
               )}
               {shown.fit !== undefined && order !== undefined && (

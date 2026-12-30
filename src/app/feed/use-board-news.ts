@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { logger } from '../../lib/logger';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { samePlaces } from './board-places';
 import type { AskedJobs, ReadOf } from './asked-jobs';
 import { sameAt, type BoardNow, type JobBoard } from './job-board';
@@ -22,17 +21,18 @@ const lacksSome = (read: ReadOf | undefined) =>
 /**
  * What comes to the job board while the page is open. The countries they've just chosen are shown at
  * once (`show`), as they asked for them, and so are the first of the board's jobs, in any country,
- * and the fits that were still to come. What a later refresh brings waits for their word, so the list never moves under
- * them, and this is how many there are of those.
+ * and the fits that were still to come. What a later refresh brings is there the next time the jobs
+ * are read, so the list never moves under them, unless there's none yet.
  */
 export function useBoardNews(
   board: JobBoard | undefined,
   shown: AskedJobs | undefined,
+  /** Whether there's none to list, among the ones it's a list of. */
+  isEmpty: boolean,
   show: (as?: Pick<ReadAs, 'lastly'>) => Promise<void>,
-): number {
+): void {
   const live = board?.now ?? NO_BOARD;
   const now = useSyncExternalStore(live.subscribe, live.value);
-  const [news, setNews] = useState<{ on: AskedJobs; count: number }>();
   const lacksFits = lacksSome(shown?.read);
   useEffect(() => {
     if (board === undefined || !lacksFits) return;
@@ -67,22 +67,6 @@ export function useBoardNews(
       if (was !== undefined && was !== now) void show();
       return;
     }
-    if (sameAt(now.at, shown.read.at)) return;
-    let live = true;
-    shown.newBeside().then(
-      (count) => {
-        if (!live) return;
-        setNews({ on: shown, count });
-        // With none of it for them there's nothing to press, so it's seen as it is.
-        if (count === 0 && shown.read.places.length > 0) board.seen(now.at);
-      },
-      (error: unknown) => {
-        logger.warn('Jobs: what’s new on the job board couldn’t be read', error);
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, [board, shown, now, show]);
-  return news !== undefined && news.on === shown ? news.count : 0;
+    if (isEmpty && !sameAt(now.at, shown.read.at)) void show();
+  }, [board, shown, isEmpty, now, show]);
 }

@@ -15,7 +15,7 @@ import type { Live } from './live';
 import type { NewJobs } from './new-jobs';
 import { PageFrameContext, type PageFrame } from './PageHead';
 import { SHOWN_ON, TITLES } from './pages';
-import { hrefOf, RAIL, useRoute, type Route } from './router';
+import { hrefOf, RAIL, sayPressed, useRoute, type Route } from './router';
 import styles from './shell.module.css';
 import { NOTHING, useWaiting, type Waiting } from './waiting';
 
@@ -154,6 +154,9 @@ export function Shell({
                     data-own-focus
                     // The page shown, or the one it's part of: where they are, not the page.
                     aria-current={page === route ? 'page' : page === partOf ? 'true' : undefined}
+                    onClick={({ metaKey, ctrlKey, shiftKey, altKey }) => {
+                      if (!(metaKey || ctrlKey || shiftKey || altKey)) sayPressed(page);
+                    }}
                   >
                     {TITLES[page]}
                     {/* Named from what it shows, count and all, so a voice press of the
