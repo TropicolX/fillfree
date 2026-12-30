@@ -262,7 +262,7 @@ const token = (name: string) => {
 };
 
 describe('the feed’s page', () => {
-  it('lists each job with who and where, the sources it’s on linked back, and what’s new since the last look', async () => {
+  it('lists each job with who and where, the board it’s from linked back, and what’s new since the last look', async () => {
     const both = job(2, 200, {
       title: 'Senior Fleet Planner',
       source: 'greenhouse',
@@ -277,12 +277,10 @@ describe('the feed’s page', () => {
     await expect.element(page.getByText('2 jobs')).toBeVisible();
     await expect.element(rows().first()).toMatchTextContent(/^NFNewSenior Fleet Planner/);
     await expect.element(rows().nth(1)).not.toMatchTextContent(/New/);
-    // Who and where, then the boards it's on, on the one line under the title.
+    // Who and where, then the board it's from, on the one line under the title: its page has the rest.
     await expect
       .element(rows().first())
-      .toMatchTextContent(
-        /Northwind Freight · Ystad, Sweden · via Greenhouse and Remote OK \(job board\)/,
-      );
+      .toMatchTextContent(/Northwind Freight · Ystad, Sweden · via Greenhouse(?! and)/);
     await expect
       .element(rows().nth(1))
       .toMatchTextContent(/Fleet Planner 1Northwind Freight · via Remote OK \(job board\)/);
@@ -292,8 +290,8 @@ describe('the feed’s page', () => {
     await expect.element(greenhouse).toHaveAttribute('target', '_blank');
     // A board whose name alone reads as a promise of remote work says what it is.
     await expect
-      .element(rows().first().getByRole('link', { name: 'Remote OK (job board)', exact: true }))
-      .toHaveAttribute('href', 'https://remoteok.com/remote-jobs/9');
+      .element(rows().nth(1).getByRole('link', { name: 'Remote OK (job board)', exact: true }))
+      .toHaveAttribute('href', 'https://remoteok.com/remote-jobs/1');
     // Looking at it is seeing it, as it was when read.
     expect(seen()).toBe(1);
   });

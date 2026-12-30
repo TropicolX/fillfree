@@ -62,6 +62,51 @@ describe('where a table’s jobs are', () => {
   });
 });
 
+describe('a job that’s on another board too', () => {
+  const ON_BOTH = openTable(
+    tableOf([
+      by(NORTHWIND, job('1'), {
+        ...job('2', { title: 'Cook', visa: 'yes' }),
+        also: [{ board: 'work-at-a-startup', name: 'freight', job: '4021' }],
+      }),
+    ]),
+  );
+  const THERE_TOO = 'work-at-a-startup|freight/4021';
+
+  it('is found by its name on either', () => {
+    expect([...placesOf(ON_BOTH, [THERE_TOO, 'ashby|northwind/2'])]).toEqual([
+      [THERE_TOO, 1],
+      ['ashby|northwind/2', 1],
+    ]);
+    expect([...placesOf(ON_BOTH, ['work-at-a-startup|freight/1', '4021'])]).toEqual([]);
+  });
+
+  it('is one with the job they kept from either, which has them both then', () => {
+    const own = { source: 'ashby', sourceId: 'northwind/2' };
+    const other = { source: 'work-at-a-startup', sourceId: 'freight/4021' };
+    for (const [mine, rest] of [
+      [own, other],
+      [other, own],
+    ] as const) {
+      const one = kept({ id: `board|${mine.source}|${mine.sourceId}`, ...mine });
+      const { kept: listed, same, unlisted } = keptBeside(ON_BOTH, [one], { isWhole: true });
+      expect(listed).toMatchObject([
+        { ...{ id: one.id, source: mine.source, said: { visa: 'yes' } }, alsoOn: [rest] },
+      ]);
+      expect(listed[0]?.listed).toEqual(
+        [mine, rest].map(({ source, sourceId }) => `${source}|${sourceId}`),
+      );
+      expect([[...same], unlisted.size]).toEqual([[1], 0]);
+    }
+    // Kept with both already, it has each once.
+    const { listing } = kept();
+    const both = kept({ ...own, alsoOn: [{ ...other, listing }] });
+    expect(keptBeside(ON_BOTH, [both], { isWhole: true }).kept).toMatchObject([
+      { listed: both.listed, alsoOn: both.alsoOn },
+    ]);
+  });
+});
+
 describe('the kept jobs beside a table', () => {
   const MINE = [
     from('ashby', 'northwind/1'),

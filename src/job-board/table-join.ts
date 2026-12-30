@@ -17,7 +17,7 @@ export interface Joined {
   together: (each: readonly ArrayLike<number>[]) => Uint32Array;
 }
 
-type Lists = Omit<OpenedTable, 'jobs'>;
+type Lists = Omit<OpenedTable, 'jobs' | 'also'>;
 
 /** The list each of these columns has places in: from 0, or from 1 where a job can have none. */
 const PLACES_IN: Partial<Record<NumberColumn, { list: keyof Lists; from: 0 | 1 }>> = {
@@ -68,6 +68,18 @@ export function joined(written: readonly Written[]): Joined {
     }
     return all;
   };
+  const also: NonNullable<OpenedTable['also']> = [];
+  // How many are left of the tables before.
+  let before = 0;
+  for (const { table, isGone, left } of tables) {
+    // They're in the jobs' order, so the ones gone before each are counted in one go.
+    let [next, gone] = [0, 0];
+    for (const [at, ...there] of table.also ?? []) {
+      for (; next < at; next += 1) gone += isGone[next] ?? 0;
+      if (isGone[at] !== 1) also.push([before + at - gone, ...there]);
+    }
+    before += left;
+  }
   return {
     table: {
       employers: written.flatMap(({ table: { employers } }) => employers),
@@ -76,6 +88,7 @@ export function joined(written: readonly Written[]): Joined {
       times: written.flatMap(({ table: { times } }) => times),
       pays: written.flatMap(({ table: { pays } }) => pays),
       languages: written.flatMap(({ table: { languages } }) => languages),
+      also,
       jobs: {
         job: texts('job'),
         title: texts('title'),

@@ -65,6 +65,14 @@ const EMPLOYERS: EmployerJobs['employer'][] = [
   },
   { board: 'new-grad', name: 'pilot', company: 'Pilot & Söner' },
 ];
+const ALSO: BoardJob['also'][] = [
+  ...[undefined, undefined, undefined],
+  [{ board: 'new-grad', name: 'freight', job: '4k2' }],
+  [
+    { board: 'work-at-a-startup', name: 'freight', job: '4021' },
+    { board: 'himalayas', name: 'freight', job: 'pilot' },
+  ],
+];
 
 /** Many jobs at each of the employers, as they are after being a file and back. */
 function madeUp(count: number) {
@@ -83,6 +91,7 @@ function madeUp(count: number) {
         pick([undefined, 0, 1, 5]),
         pick([[], ['Swedish'], ['German', 'Danish']]),
       );
+      const also = pick(ALSO);
       return {
         ...{ job: String(at), title: pick(TITLES), ...pick(PLACES) },
         ...(days !== undefined && { postedAt: daysAgo(days) }),
@@ -91,6 +100,7 @@ function madeUp(count: number) {
         ...(moves && { relocation: true as const }),
         ...(pay !== undefined && { pay }),
         ...(pick([true, true, false]) && { asks }),
+        ...(also !== undefined && { also }),
       };
     }),
   }));
@@ -129,7 +139,7 @@ const EACH: { [K in keyof AskedSearch]-?: readonly AskedSearch[K][] } = {
     { atLeast: 700_000, currency: 'SEK' },
   ],
   showsPay: [true, false],
-  foundOn: ['Ashby', 'Lever', 'New Grad list', 'Himalayas'],
+  foundOn: ['Ashby', 'Lever', 'New Grad list', 'Himalayas', 'Work at a Startup', 'Remote OK'],
   posted: Object.keys(POSTED) as (keyof typeof POSTED)[],
 };
 const alone = Object.entries(EACH).flatMap(([thing, asked]) =>
@@ -231,9 +241,14 @@ describe('searching a table of the board’s jobs', () => {
 
   it('gives no kind that none of the jobs asked about are', () => {
     const lever = find({ foundOn: 'Lever' }, NOW);
-    expect(kindsAmong('foundOn', lever).map(({ job, count }) => [job.source, count])).toEqual([
-      ['lever', 300],
-    ]);
+    const boardsOf = ({ source, alsoOn }: ListedJob) =>
+      [source, ...alsoOn.map((also) => also.source)].join(' and ');
+    const theirs = Map.groupBy(jobs.slice(300, 600), boardsOf);
+    expect(theirs.size).toBe(3);
+    const kinds = kindsAmong('foundOn', lever).map(({ job, count }) => [boardsOf(job), count]);
+    expect(new Map(kinds as [string, number][])).toEqual(
+      new Map([...theirs].map(([its, { length }]) => [its, length])),
+    );
     expect(kindsAmong('foundOn', new Uint8Array(table.length))).toEqual([]);
   });
 });

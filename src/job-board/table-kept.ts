@@ -8,7 +8,7 @@ import {
   type ListedJob,
   type OnBoard,
 } from './listed';
-import type { BoardTable } from './table';
+import type { BoardTable, FiledJob } from './table';
 
 /*
  * The jobs kept in the browser beside a table of the board's: which of them the board has too, so
@@ -17,7 +17,7 @@ import type { BoardTable } from './table';
 
 /** Where in a table the jobs with these listings are, each by its listing's name (`listedKey`). */
 export function placesOf(
-  { employers, jobs, length }: BoardTable,
+  { employers, jobs, length, onOthers }: BoardTable,
   listings: Iterable<string>,
 ): Map<string, number> {
   const wanted = new Set(listings);
@@ -30,6 +30,12 @@ export function placesOf(
     (employer) => employer !== undefined && starts.has(listedKey(sourceOf(employer, ''))),
   );
   const places = new Map<string, number>();
+  for (const [at, others] of onOthers()) {
+    for (const { job, ...there } of others) {
+      const name = listedKey(sourceOf(there, job));
+      if (wanted.has(name)) places.set(name, at);
+    }
+  }
   for (let at = 0; at < length; at += 1) {
     const its = jobs.employer[at] ?? 0;
     const employer = employers[its];
@@ -74,6 +80,20 @@ export interface KeptBeside {
   elsewhere: () => OnBoard[];
 }
 
+/** A kept job as it's listed: with what the board says of it, and where the board has it too. */
+function besideBoard(job: Job, filed: FiledJob): ListedJob {
+  const { source, sourceId, listing, alsoOn } = listedFrom(filed);
+  const more = [{ source, sourceId, listing }, ...alsoOn].filter(
+    (one) => !job.listed.includes(listedKey(one)),
+  );
+  return {
+    ...job,
+    said: factsOf(filed),
+    alsoOn: [...job.alsoOn, ...more],
+    listed: [...job.listed, ...more.map(listedKey)],
+  };
+}
+
 /** The kept jobs beside a table. */
 export function keptBeside(
   table: BoardTable,
@@ -98,7 +118,7 @@ export function keptBeside(
       its[0];
     if (at !== undefined) places.set(job.id, at);
     const filed = at === undefined ? undefined : table.jobAt(at);
-    const listed: ListedJob = filed === undefined ? job : { ...job, said: factsOf(filed) };
+    const listed = filed === undefined ? job : besideBoard(job, filed);
     if (!foundOnBoard(job)) return [listed];
     const is = at === undefined ? Number(!isWhole) : whereIs(at);
     if (is === THERE) return [listed];

@@ -53,11 +53,12 @@ export class JobsRepository extends EntityRepository<Job, JobInput> {
 
   /**
    * Keeps a job on the job board, as they open it or queue it, by the ID and in the place it has
-   * there; or gives the job it's kept as already, by the rules above.
+   * there, with the other boards it's on; or gives the job it's kept as already, by the rules above.
    */
   keepFromBoard(job: Job): Promise<Job> {
     const said = saidOf(job);
-    return this.keepOr(said, () => this.createAt(said, job.createdAt, job.id));
+    const { alsoOn, createdAt, id } = job;
+    return this.keepOr(said, () => this.createAt({ ...said, alsoOn }, createdAt, id));
   }
 
   /** Joins a job on the job board to the one it's kept as already, by the rules above, if any. */

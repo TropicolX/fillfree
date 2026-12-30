@@ -291,6 +291,16 @@ describe('the jobs fillfree keeps', () => {
       expect(await beside.join(longest)).toMatchObject({ alsoOn: [listing] });
     });
 
+    it('is kept with the other boards it’s on, and is one kept already by any of them', async () => {
+      const jobs = new JobsRepository(freshDb());
+      const { source, sourceId, listing } = LISTING;
+      const also = { source, sourceId, listing };
+      const kept = await jobs.keepFromBoard({ ...ON_BOARD, alsoOn: [also] });
+      expect(kept).toMatchObject({ id: ON_BOARD.id, alsoOn: [also] });
+      expect(await jobs.keep(LISTING)).toMatchObject({ id: ON_BOARD.id });
+      expect(await jobs.list()).toHaveLength(1);
+    });
+
     it('is the job it’s kept as already, where the feed found it first', async () => {
       const jobs = new JobsRepository(freshDb(), { newId: () => 'mine' });
       await jobs.keep(LISTING);

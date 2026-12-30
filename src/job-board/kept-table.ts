@@ -85,12 +85,12 @@ function wordsKept(
 
 /** A table's file in the form it's kept in. One that isn't a table's is an error. */
 export function keptTable(file: unknown): KeptTable {
-  const { places, wheres, times, pays, languages, jobs } = TableFile.parse(file);
+  const { places, wheres, times, pays, languages, also, jobs } = TableFile.parse(file);
   // As the file has them: one on a board this copy doesn't know is nothing to it, and is there for
   // the copy that does.
   const { employers } = file as { employers: unknown };
   return {
-    lists: written(JSON.stringify({ employers, places, wheres, times, pays, languages })),
+    lists: written(JSON.stringify({ employers, places, wheres, times, pays, languages, also })),
     job: inOne(jobs.job),
     title: inOne(jobs.title),
     numbers: Object.fromEntries(

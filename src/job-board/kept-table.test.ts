@@ -25,6 +25,7 @@ const HELD = heldOf(
       ...{ title: ['harbour', 'pilot'], years: 5, degree: 'master', languages: ['Danish'] },
       terms: [{ key: 'tide', shown: 'tide', weight: 2, asked: true }],
     },
+    also: [{ board: 'work-at-a-startup', name: 'northwind', job: '4021' }],
   }),
   jobOf('Night Cook'),
   jobOf('Senior'),

@@ -48,6 +48,8 @@ export interface BoardJob extends Facts, BoardFacts {
    * ended has its phrases too, until it's read again (`sharesOf`).
    */
   asks?: JobAsks | PostingAsks;
+  /** The other boards that have it too, for a job on its employer's own that's on a list as well. */
+  also?: readonly AlsoThere[];
 }
 
 /** An employer as the board's files have it: on a board of its own, or one it shares. */
@@ -63,6 +65,11 @@ export const BoardEmployer = Employer.extend({
   ]),
 });
 export type BoardEmployer = z.infer<typeof BoardEmployer> & { licensed?: Licences | undefined };
+
+/** Where a job is on another board: which, and the names its employer and it go by there. */
+export interface AlsoThere extends Pick<BoardEmployer, 'board' | 'name'> {
+  job: string;
+}
 
 /** An employer, and the jobs its board has. */
 export interface EmployerJobs {

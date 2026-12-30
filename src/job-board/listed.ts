@@ -34,7 +34,7 @@ export const isOnBoard = (job: Job): job is OnBoard => 'onBoard' in job;
  * As the feed names a job from the same employer's board, so one in both is known as one. One on
  * Startup Jobs goes by its number, as its feed and its API write its address differently.
  */
-export const sourceOf = ({ board, name }: BoardEmployer, job: string) => ({
+export const sourceOf = ({ board, name }: Pick<BoardEmployer, 'board' | 'name'>, job: string) => ({
   source: board,
   sourceId: board === 'startup-jobs' ? (startupJobsId(job) ?? job) : `${name}/${job}`,
 });
@@ -64,9 +64,13 @@ export const factsOf = (filed: FiledJob): Said => {
 
 /** A job of the board's as the page lists it. */
 export function listedFrom(filed: FiledJob): OnBoard {
-  const { employer, job, title, places, postedAt = 0, workplace, pay, foundAt } = filed;
+  const { employer, job, title, places, postedAt = 0, workplace, pay, foundAt, also = [] } = filed;
   const source = sourceOf(employer, job);
   const key = listedKey(source);
+  const alsoOn = also.map(({ job: its, ...there }) => ({
+    ...sourceOf(there, its),
+    listing: listingOf({ ...there, company: employer.company }, its),
+  }));
   return {
     ...source,
     id: boardId(key),
@@ -84,10 +88,10 @@ export function listedFrom(filed: FiledJob): OnBoard {
     onBoard: true,
     said: factsOf(filed),
     application: { state: 'unknown' },
-    alsoOn: [],
+    alsoOn,
     // For finding it again once it's kept, which works it out then.
     match: '',
-    listed: [key],
+    listed: [key, ...alsoOn.map(listedKey)],
   };
 }
 

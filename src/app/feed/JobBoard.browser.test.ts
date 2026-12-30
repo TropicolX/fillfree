@@ -899,6 +899,37 @@ describe('the job board on the Jobs page', () => {
     await expect.element(page.getByRole('button', { name: /queue/ })).not.toBeInTheDocument();
   });
 
+  it('lists one that’s on two boards under either, and keeps it with both', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    const also = [{ board: 'work-at-a-startup' as const, name: 'freight', job: '4021' }];
+    await kept(2000, { SE: [job('1'), job('2', { also })] });
+    postings.set(`${POSTING}2`, POSTED);
+    show();
+    await expect.poll(titles).toEqual(['Software Engineer 1', 'Software Engineer 2']);
+    // Its row names the board it's from, and the one they look on.
+    await expect.element(row(1)).toMatchTextContent(/· via Lever(?! and)/);
+    await page.getByRole('button', { name: /^Found on/ }).click();
+    await page.getByRole('option', { name: /^Work at a Startup/ }).click();
+    await expect.poll(titles).toEqual(['Software Engineer 2']);
+    const there = 'https://www.workatastartup.com/jobs/4021';
+    const link = page.getByRole('link', { name: /^Work at a Startup$/ });
+    await expect.element(link).toHaveAttribute('href', there);
+    await expect.element(row(0)).toMatchTextContent(/· via Work at a Startup/);
+
+    await open('Software Engineer 2');
+    await expect.element(page.getByText('We sail every night.')).toBeVisible();
+    // Its page names both. Its employer's own board has its words, and its form.
+    await expect.element(page.getByText(/via\sLever and Work at a Startup/).first()).toBeVisible();
+    await expect.element(link).toHaveAttribute('href', there);
+    expect(asked).toEqual([`${POSTING}2`]);
+    await expect
+      .element(page.getByRole('link', { name: 'Apply: Software Engineer 2' }))
+      .toHaveAttribute('href', 'https://jobs.lever.co/northwind/2/apply');
+    expect(await db.jobs.get('board|lever|northwind/2')).toMatchObject({
+      alsoOn: [{ source: 'work-at-a-startup', sourceId: 'freight/4021', listing: there }],
+    });
+  });
+
   it('opens one on the New Grad list with the way to its employer’s page, and no posting or fit', async () => {
     await settings.set('boardPlaces', ['US']);
     employer = { board: 'new-grad', name: 'northwind', company: 'Northwind Freight' };
