@@ -1,4 +1,5 @@
-// Reads employers' own careers sites (`careers-site.ts`) for the jobs on them.
+// Reads employers' own careers sites for the jobs on them: by the lists they have for search engines
+// (`careers-site.ts`), or where those have none, by the links on their pages (`linked-site.ts`).
 //
 // Run: pnpm jobs:careers <folder> [<share>]
 // The folder holds `sites.json`, which `pnpm jobs:sites` makes. What the sites have is written to
@@ -12,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { BoardEmployer, type EmployerJobs } from '../../src/job-board/job';
 import { matchOf } from '../../src/jobs/match';
 import { isForOthers } from './agency';
-import { boardAsker, OUT_OF_TIME, type Ask } from './ask';
+import { boardAsker, OUT_OF_TIME, type Answer, type Ask } from './ask';
 import { careersAt, domainOf, isIn, shareNamed, type Share } from './careers-shares';
 import {
   FILLED_IN_FROM,
@@ -23,7 +24,10 @@ import {
   type Unread,
 } from './careers-site';
 import { KEPT_FOR } from './collect';
+import { readTowns } from './gazetteer';
 import { readEntries, writeEntries } from './kept-files';
+import { readTitles } from './known-titles';
+import { readLinked, type Linked, type Telling } from './linked-site';
 import { memorySaid } from './memory';
 import { rulesIn, type Rules } from './robots';
 import { bare, isOneEmployers, readSites } from './sites';
@@ -108,19 +112,22 @@ export const isLeftOut = (host: string) =>
 /** What's kept of a site, with whose jobs it has, where that's been looked at. */
 interface Known extends Site {
   whose?: 'its own' | 'others';
+  /** What it has by its own links, where its lists have no job. */
+  linked?: Linked;
 }
 const NEW: Known = { readAt: 0, triedAt: 0, jobs: {}, others: {}, refused: {} };
 
 /** What a folder has of its sites, by their hosts. */
 const readKnown = (folder: string): Map<string, Known> => readEntries(careersAt(folder));
 
-const jobsOf = (site: Known | undefined) => Object.values(site?.jobs ?? {});
+const linkedOf = (site: Known | undefined) => Object.values(site?.linked?.jobs ?? {});
+const jobsOf = (site: Known | undefined) => [...Object.values(site?.jobs ?? {}), ...linkedOf(site)];
 /** Whether there are pages of a site, or lists of them, that there was no time for: jobs, maybe. */
 const isInPart = ({ more, lists }: Site) => more === true || lists !== undefined;
-/** When these were first read for every kind of job: before, only software ones were looked for. */
-const EVERY_KIND_FROM = Date.parse('2026-12-28T19:29:00Z');
-/** Whether a site was last read before then: it may have jobs that weren't. */
-const isOldReading = ({ readAt }: Site) => readAt > 0 && readAt < EVERY_KIND_FROM;
+/** When these were first read by their own links too: before, only what their lists have was found. */
+const BY_LINKS_FROM = Date.parse('2026-12-30T03:00:00Z');
+/** Whether a site was last tried before then: it may have jobs that nobody looked for. */
+const isOldTry = ({ triedAt }: Site) => triedAt < BY_LINKS_FROM;
 /** How SAP's sites write the address of a job's page: one read too soon is read again. */
 const IS_SAPS = /(?:^|\/)job\/\*\/\*$/;
 const isToReadAnew = ({ readAt }: Site, shapes: readonly string[]) =>
@@ -140,12 +147,12 @@ function dueNow(
   const triedAt = (host: string) => known.get(host)?.triedAt ?? 0;
   const leftFor = (host: string) => {
     const site = known.get(host) ?? NEW;
-    const isAnew = isToReadAnew(site, found[host] ?? []);
-    if (site.whose === 'others') return isAnew ? LEFT_FOR : OTHERS_FOR;
+    if (site.whose === 'others') {
+      return isToReadAnew(site, found[host] ?? []) ? LEFT_FOR : OTHERS_FOR;
+    }
     // One that couldn't be read since waits as long as any, though it has pages left to read.
     if (site.more === true && site.readAt === site.triedAt) return 0;
-    const isSoon = hasJobs(host) || isInPart(site) || isOldReading(site) || isAnew;
-    return isSoon ? LEFT_FOR : QUIET_FOR;
+    return hasJobs(host) || isInPart(site) || isOldTry(site) ? LEFT_FOR : QUIET_FOR;
   };
   return hosts
     .filter((host) => now - triedAt(host) >= leftFor(host))
@@ -159,7 +166,7 @@ const isGuarded = ({ sitemaps }: Rules) =>
 const GUARDED_GAP = 3000;
 
 /** Whether the jobs on a site are other companies', by what they say themselves. */
-function areOthers(site: Site): boolean {
+function areOthers(site: Known): boolean {
   const jobs = jobsOf(site);
   const companies = new Map<string, number>();
   for (const { company } of jobs) {
@@ -173,23 +180,61 @@ function areOthers(site: Site): boolean {
   );
 }
 
+/** What a site has now: by its lists, or where they have no job, by its own links. */
+async function readEither(
+  site: string,
+  rules: Guide,
+  last: Known,
+  telling: Telling | undefined,
+  ask: Ask,
+  now: number,
+): Promise<Known | Unread> {
+  const listed = await readSite(site, rules, last, ask, now);
+  // Lists that can't be read now may still have the jobs they had.
+  const hasNone =
+    'why' in listed
+      ? ![NOBODY_NAMED, OUT_OF_TIME].includes(listed.why) && Object.keys(last.jobs).length === 0
+      : Object.keys(listed.jobs).length === 0;
+  if (telling === undefined || !hasNone) return listed;
+
+  const linked = await readLinked(site, rules, last.linked, telling, ask, now);
+  if ('why' in linked) {
+    if (linked.why === OUT_OF_TIME) return linked;
+    if ('why' in listed || last.linked === undefined) return listed;
+    // What it had by its links is as old as it was.
+    return { ...listed, readAt: last.readAt, linked: last.linked };
+  }
+  // What came of its other pages is remembered, as it is where its lists can be read.
+  const { others, refused } = last;
+  const { host } = new URL(site);
+  const { lists = [] } = listed;
+  const none: Known = { ...NEW, host, readAt: now, triedAt: now, others, refused };
+  const its = 'why' in listed ? { ...none, ...(lists.length > 0 && { lists }) } : listed;
+  return { ...its, linked, ...(linked.more && { more: true }) };
+}
+
 /** What a site has now, if its jobs are its own: its front page is looked at first, but only once. */
 async function readOwn(
   site: string,
   rules: Guide,
   last: Known,
+  telling: Telling | undefined,
   ask: Ask,
   now: number,
 ): Promise<Known | Unread> {
   const others: Known = { ...NEW, readAt: now, triedAt: now, whose: 'others' };
   let isLookedAt = last.whose === 'its own' && last.readAt >= LOOKED_AT_FROM;
+  let front: Answer | undefined;
   if (!isLookedAt && rules.mayAsk(`${site}/`)) {
-    const front = await ask(`${site}/`, 'page', { gap: rules.gap });
+    front = await ask(`${site}/`, 'page', { gap: rules.gap });
     if (front.kind === 'failed' && front.why === OUT_OF_TIME) return front;
     if (front.kind === 'answered' && isForOthers(String(front.data))) return others;
     isLookedAt = front.kind !== 'failed';
   }
-  const came = await readSite(site, rules, last, ask, now);
+  /** Its links are read from there on. */
+  const askOnce: Ask = (address, ...how) =>
+    front !== undefined && address === `${site}/` ? Promise.resolve(front) : ask(address, ...how);
+  const came = await readEither(site, rules, last, telling, askOnce, now);
   if ('why' in came) return came.why === NOBODY_NAMED ? others : came;
   // A site of many lists has some left after every run, so only pages left unread put this off.
   const canTell = came.unasked !== true || jobsOf(came).length >= ENOUGH_TO_TELL;
@@ -215,6 +260,9 @@ export async function readCareers(
   const listed = new Set(sites);
   const known = new Map([...readKnown(folder)].filter(([host]) => listed.has(host)));
   const due = dueNow(sites, found, known, now);
+  // There are none before a folder's first files.
+  const titles = readTitles(folder);
+  const telling = titles && { titles, ...readTowns(folder) };
   const reasons = new Map<string, string[]>();
   let written = Date.now();
 
@@ -260,13 +308,13 @@ export async function readCareers(
     const rules: Guide = { ...rulesIn(said, site.origin), shapes: found[host] ?? [] };
     const last = known.get(host) ?? NEW;
     if (!isGuarded(rules)) {
-      keep(host, await readOwn(site.origin, rules, last, ask, now));
+      keep(host, await readOwn(site.origin, rules, last, telling, ask, now));
       return;
     }
     const slow = { ...rules, gap: Math.max(rules.gap ?? 0, GUARDED_GAP) };
     guarded = guarded
       .then(async () => {
-        keep(host, await readOwn(site.origin, slow, last, ask, now));
+        keep(host, await readOwn(site.origin, slow, last, telling, ask, now));
       })
       .catch(orSay(host));
   };
@@ -283,12 +331,14 @@ export async function readCareers(
 
   const all = [...known.values()];
   const withJobs = all.map(jobsOf).filter(({ length }) => length > 0);
+  const byLinks = all.map(linkedOf).filter(({ length }) => length > 0);
   const unread = [...reasons].sort(([, a], [, b]) => b.length - a.length);
   const read = due.length - unread.reduce((sum, [, hosts]) => sum + hosts.length, 0);
   return [
     `${String(withJobs.flat().length)} jobs on ${String(withJobs.length)} careers sites of ` +
       `${String(sites.length)}, ${String(read)} of the ${String(due.length)} due read`,
     `  ${String(all.filter(({ whose }) => whose === 'others').length)} with other companies’ jobs`,
+    `  ${String(byLinks.flat().length)} jobs on ${String(byLinks.length)} by their own links`,
     ...unread.map(
       ([why, hosts]) =>
         `  ${why}: ${String(hosts.length)}, such as ${hosts.slice(0, 3).join(', ')}`,
@@ -310,6 +360,8 @@ export interface OnCareers {
   employers: EmployerJobs[];
   /** The companies with a job on a site that isn't all read, or hasn't been for days. */
   unread: string[];
+  /** The sites with a job that nothing but words told of: what's called one there may be none. */
+  inWords: ReadonlySet<string>;
 }
 
 /** What a folder's careers sites have at a time. */
@@ -333,7 +385,12 @@ export function onCareers(folder: string, now: number): OnCareers {
     for (const one of theirs.flatMap(({ some }) => some)) before.add(toldBy(one));
     return theirs.map(({ employer, some }) => ({ employer, jobs: some.map(({ job }) => job) }));
   });
-  return { employers, unread };
+  const inWords = new Set(
+    sites.flatMap(([known, site]) =>
+      linkedOf(site).some((one) => one.inWords === true) ? [site.host ?? known] : [],
+    ),
+  );
+  return { employers, unread, inWords };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
