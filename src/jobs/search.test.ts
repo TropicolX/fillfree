@@ -879,6 +879,7 @@ describe('a search in the page’s address', () => {
   it('is written in a fixed order and read back the same', () => {
     const search: JobSearch = {
       role: 'fleet planner',
+      title: 'Fleet Planner (Night)',
       where: 'Ystad',
       work: 'hybrid',
       levels: ['junior', 'senior'],
@@ -890,7 +891,7 @@ describe('a search in the page’s address', () => {
     };
     const query = searchQuery(search);
     expect(query.toString()).toBe(
-      'role=fleet+planner&where=Ystad&work=hybrid&level=junior&level=senior&moving=not-ruled-out' +
+      'role=fleet+planner&title=Fleet+Planner+%28Night%29&where=Ystad&work=hybrid&level=junior&level=senior&moving=not-ruled-out' +
         '&pay=520000&currency=SEK&shows-pay=yes&found-on=Remote+OK&posted=week',
     );
     expect(searchFrom(query)).toEqual(search);
@@ -934,6 +935,11 @@ describe('a search in the page’s address', () => {
     });
     // Words are kept to 200 characters.
     expect(searchFrom(new URLSearchParams(`role=${'a'.repeat(300)}`)).role).toHaveLength(200);
+    expect(searchFrom(new URLSearchParams(`title=${'a'.repeat(300)}`)).title).toHaveLength(200);
+    // One with a longer title is still found by it.
+    const title = 'Deckhand '.repeat(30);
+    const itself = searchFrom(searchQuery({ title }));
+    expect(matches(job({ title }), itself, NOW)).toBe(true);
     expect(isSet({})).toBe(false);
     expect(isSet({ role: '', showsPay: false })).toBe(false);
     expect(isSet({ role: '   ', where: ' ' })).toBe(false);

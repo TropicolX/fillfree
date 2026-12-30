@@ -19,6 +19,7 @@ import {
   type PlaceAsked,
 } from './place-asked';
 import { inState } from './place-states';
+import { LONGEST, sameTitle } from './same-title';
 
 /*
  * The Jobs page's search (SPEC 4.3): what each field and filter finds, and the page's address
@@ -64,6 +65,8 @@ export const MOVING = Object.keys(MOVES) as Moving[];
 export interface JobSearch {
   /** Words found in the title or the company. */
   role?: string;
+  /** All of the title, whatever its capitals: for each place of one job that's in many. */
+  title?: string;
   /**
    * Words found in the place: a country's name finds every job there, and "remote" the jobs that
    * can be done from home.
@@ -281,7 +284,16 @@ type Check = (job: ListedJob) => boolean;
 /** What a search asks of a job, each by what it reads of one: only those it asks for. */
 export type Checks = Partial<
   Record<
-    'role' | 'company' | 'place' | 'level' | 'moving' | 'languages' | 'pay' | 'foundOn' | 'posted',
+    | 'role'
+    | 'title'
+    | 'company'
+    | 'place'
+    | 'level'
+    | 'moving'
+    | 'languages'
+    | 'pay'
+    | 'foundOn'
+    | 'posted',
     Check
   >
 >;
@@ -293,9 +305,13 @@ export function checksOf(
   languagesOf: LanguagesOf = ONLY_THE_BOARD,
 ): Checks {
   const checks: Checks = {};
-  const { company, work, from, levels, moving, languages, pay, foundOn, posted } = search;
+  const { title, company, work, from, levels, moving, languages, pay, foundOn, posted } = search;
   const role = roleWords(search);
   if (role.length > 0) checks.role = (job) => starts(role, readOf(job).role);
+  if (title !== undefined) {
+    const asked = sameTitle(title);
+    checks.title = (job) => sameTitle(job.title) === asked;
+  }
   if (company !== undefined) checks.company = (job) => companyAsked(job.company) === company;
 
   const places = placesAsked(search.where ?? '').map((asked) => ({
@@ -420,9 +436,6 @@ export function languageWords(languages: readonly string[]): string {
   return `${['English', ...others.slice(0, -1)].join(', ')} or ${last}`;
 }
 
-/** The most a search's words are kept to, in the address and in a saved search. */
-const LONGEST = 200;
-
 /** A positive whole number, as an address writes one; nothing for anything else. */
 const amountOf = (text: string | null) => {
   const amount = Number(text);
@@ -449,6 +462,7 @@ export function searchFrom(query: URLSearchParams): JobSearch {
   const currency = query.get('currency')?.toUpperCase();
   const search: JobSearch = {
     role: words('role'),
+    title: words('title'),
     where: words('where'),
     work,
     from: work === 'remote' ? oneOf(COUNTRY_CODES, query.get('from')) : undefined,
@@ -473,6 +487,7 @@ export function searchQuery(search: JobSearch): URLSearchParams {
     if (value !== undefined && value.trim() !== '') query.set(key, value);
   };
   put('role', search.role);
+  put('title', search.title);
   put('where', search.where);
   put('work', search.work);
   put('from', search.from);

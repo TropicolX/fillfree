@@ -133,6 +133,8 @@ describe('the search on other boards', () => {
     expect(its('cook at Look at Kelpwick')[2]).toBe('hiring "cook" "Look at Kelpwick"');
     expect(its('cook at AT & Tide')[2]).toBe('hiring "cook" "AT & Tide"');
     expect(its('at Andrew')[0]).toBe('Andrew');
+    const each = otherBoards({ role: 'at Kelpline', title: 'Night “Cook”' });
+    expect(board(each, 'linkedin')['keywords']).toBe('Night Cook Kelpline');
     const whole = ['Boat hand', 'at', 'Cook at', 'At-sea cook'];
     for (const role of [...whole, 'AT & Tide', 'AT and Tide', 'AT + Tide']) {
       expect(its(role)).toEqual([role, role, `hiring "${role}"`]);
@@ -194,6 +196,7 @@ describe('what goes to the other boards', () => {
   it('takes a search with words in "Role or company" or "Where", not a filter alone', () => {
     expect(takesWords({ role: 'Harbour pilot' })).toBe(true);
     expect(takesWords({ where: 'Ystad' })).toBe(true);
+    expect(takesWords({ title: 'Harbour Pilot' })).toBe(true);
     expect(takesWords({ work: 'remote', posted: 'week' })).toBe(false);
     expect(takesWords({ role: '  ', where: '"' })).toBe(false);
     expect(takesWords({ where: 'All countries' })).toBe(false);

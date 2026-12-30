@@ -125,6 +125,7 @@ const EACH: { [K in keyof AskedSearch]-?: readonly AskedSearch[K][] } = {
     ],
     ...['purser purser', 'engineer ii', 'freight fleet', 'zebra', ' '],
   ],
+  title: ['Pilot', 'senior FLEET planner', ' c++ developer ', '航海士', 'Purser', 'Fleet'],
   where: [
     ...['Ystad', 'Sweden', 'Poland', 'Germany or UK', 'Europe', 'EU', 'Nordics', 'Scotland', 'kie'],
     ...['remote', 'Remote, Sweden', 'anywhere', 'Leeds or remote', 'worldwide', 'Harbourside', ' '],
@@ -164,9 +165,9 @@ describe('searching a table of the board’s jobs', () => {
     for (const search of alone) {
       expect([...find(search, NOW)], JSON.stringify(search)).toEqual(asList(search));
     }
-    // All but nine of those tell some of the jobs from others.
+    // All but eleven of those tell some of the jobs from others.
     const telling = alone.filter((search) => new Set(asList(search)).size === 2);
-    expect(telling).toHaveLength(alone.length - 9);
+    expect(telling).toHaveLength(alone.length - 11);
   });
 
   it('finds what a list’s search does for several things together', () => {

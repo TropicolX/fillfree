@@ -1258,6 +1258,23 @@ describe('the Jobs page’s search', () => {
     });
   });
 
+  it('shows the one title a search is for as a filter, and goes back to its first field without it', async () => {
+    location.hash = '#/jobs?title=senior+deckhand';
+    show(three, 10);
+    await expect.element(counted('1 of 3 jobs')).toBeVisible();
+    await expect.poll(titles).toEqual(['Senior Deckhand']);
+
+    await userEvent.click(pill(/“senior deckhand”/));
+    await userEvent.click(page.getByRole('option', { name: 'Any title' }));
+    await expect.element(counted('3 jobs')).toBeVisible();
+    expect(location.hash).toBe('#/jobs');
+    expect(pill(/deckhand|Title/).elements()).toHaveLength(0);
+    await expect.element(role()).toHaveFocus();
+    // It stays there once the list it was pressed in has gone.
+    await new Promise((settle) => setTimeout(settle, 300));
+    expect(document.activeElement).toBe(role().element());
+  });
+
   it('offers "Clear search" beside the count while a search finds something', async () => {
     show(three, 10);
     await expect.element(counted('3 jobs')).toBeVisible();
