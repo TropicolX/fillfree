@@ -269,6 +269,31 @@ describe('the board’s files', () => {
     ]);
   });
 
+  it('leave out a company, a job or a place whose name reads as nothing', () => {
+    const page = (id: string, over: Partial<BoardJob>, company = 'Pike & Harrow') => ({
+      ...{ company, readAt: NOW },
+      job: job(id, { countries: ['DE'], ...over }),
+    });
+    const site = { readAt: NOW, triedAt: NOW, others: {}, refused: {} };
+    writeEntries(join(folder, 'careers'), [
+      ['kelpline.example', { ...site, jobs: { 1: page('1', { title: 'Cook' }, '&nbsp;') } }],
+      [
+        'pike.example',
+        {
+          ...site,
+          jobs: {
+            2: page('2', { title: '&nbsp;' }),
+            3: page('3', { title: 'Pilot', places: ['<br>', 'Föhrhafen'] }),
+          },
+        },
+      ],
+    ]);
+    filesOf([inSweden('1')]);
+    expect(inPlace('DE')).toMatchObject([
+      { employer: { company: 'Pike & Harrow' }, title: 'Pilot', places: ['Föhrhafen'] },
+    ]);
+  });
+
   describe('name the companies with nothing open,', () => {
     /** The names, as the last files have them. */
     const none = () => {

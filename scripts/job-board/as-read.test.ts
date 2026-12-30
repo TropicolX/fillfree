@@ -5,6 +5,8 @@ describe('some words of a site as they’re read', () => {
   it.each([
     ['Night Pilot &#8211; Pellworth', 'Night Pilot – Pellworth'],
     ['F&ouml;hrhafen, K&#246;chin &amp; Koch', 'Föhrhafen, Köchin & Koch'],
+    ['Pilot&#146;s Cook &#150; Pellworth', 'Pilot’s Cook – Pellworth'],
+    ['Pilot\u0092s Cook \u0096 80\u0096100%', 'Pilot’s Cook – 80–100%'],
     // Written for a page more than once over, and with its tags.
     ['Ropes &amp;amp;amp; Sails', 'Ropes & Sails'],
     ['Night Pilot&lt;br /&gt;Pellworth', 'Night Pilot Pellworth'],

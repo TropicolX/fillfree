@@ -55,6 +55,15 @@ function marked(name: string): string | undefined {
   return mark === undefined ? undefined : `${name.slice(0, 1)}${mark}`.normalize('NFC');
 }
 
+const WINDOWS = new TextDecoder('windows-1252');
+/**
+ * A character by its number, as HTML reads it. Older sites write some by the numbers they have on
+ * Windows, where 146 is ’. Its 256 are everyone's but for those from 128 to 159, which are signs for
+ * a machine that nobody writes.
+ */
+export const characterOf = (point: number): string =>
+  point <= 0xff ? WINDOWS.decode(Uint8Array.of(point)) : String.fromCodePoint(point);
+
 /** Words with their entities as the characters they stand for, each once: `&amp;lt;` is `&lt;`. */
 export const inCharacters = (words: string): string =>
   words.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, name: string) => {
@@ -63,7 +72,7 @@ export const inCharacters = (words: string): string =>
         ? Number.parseInt(name.slice(2), 16)
         : Number.parseInt(name.slice(1), 10);
       // Past the last character there is, it's left as written: anyone writes these.
-      return point <= 0x10ffff ? String.fromCodePoint(point) : whole;
+      return point <= 0x10ffff ? characterOf(point) : whole;
     }
     // As it's written first, as a letter's name has its case: then any way, for "&AMP;".
     return ENTITIES.get(name) ?? ENTITIES.get(name.toLowerCase()) ?? marked(name) ?? whole;

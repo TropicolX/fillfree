@@ -159,16 +159,19 @@ function heldIn(folder: string, now: number): { employers: EmployerJobs[]; none:
   const { named } = readTowns(folder);
   /** A job as it's read, with its towns' countries where its list names none. */
   const placed = (job: BoardJob): BoardJob => {
-    const places = job.places.map(asRead);
+    const places = job.places.map(asRead).filter((place) => place !== '');
     const isSaid = job.countries.length + job.regions.length > 0;
     const countries = isSaid ? job.countries : countriesByTown(places, named);
     return { ...job, title: asRead(job.title), places, countries };
   };
   const allPlaced = (employers: readonly EmployerJobs[]): EmployerJobs[] =>
-    employers.map(({ employer, jobs }) => ({
-      employer: { ...employer, company: asRead(employer.company) },
-      jobs: jobs.map(placed),
-    }));
+    employers.flatMap(({ employer, jobs }) => {
+      const company = asRead(employer.company);
+      // One with no name left, such as "&nbsp;", would fail the check of the whole table it's in.
+      if (company === '') return [];
+      const titled = jobs.map(placed).filter(({ title }) => title !== '');
+      return [{ employer: { ...employer, company }, jobs: titled }];
+    });
   const systems = onSystems(folder, now);
   const sites = onCareers(folder, now);
   const own = allPlaced([

@@ -1,4 +1,4 @@
-import { inCharacters } from '../../src/feed/plain-words';
+import { characterOf, inCharacters } from '../../src/feed/plain-words';
 
 /*
  * What a site says of a job in a few words, such as its title, as a person would read it. Those are
@@ -13,6 +13,8 @@ const TAGS =
   /<\/?(?:a|b|br|div|em|font|h[1-6]|hr|i|img|li|ol|p|small|span|strong|su[bp]|u|ul)(?:\s[^<>]*)?\/?>/gi;
 /** What says only where a word can be broken, which nobody sees and no search would find. */
 const UNSEEN = /[\u00ad\u200b\u2060\ufeff]/g;
+/** Some that a site gave by their numbers on Windows, and were read by their own before this. */
+const WINDOWS = /[\u0080-\u009f]/g;
 
 /** Some words of a site as they're read. */
 export function asRead(words: string): string {
@@ -21,6 +23,7 @@ export function asRead(words: string): string {
     read = inCharacters(read);
   }
   return read
+    .replace(WINDOWS, (one) => characterOf(one.charCodeAt(0)))
     .replace(TAGS, ' ')
     .replace(UNSEEN, '')
     .replace(/[\s\p{Cc}]+/gu, ' ')

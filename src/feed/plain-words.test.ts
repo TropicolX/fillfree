@@ -19,6 +19,9 @@ describe('words with their entities', () => {
     ['&minus;5&deg;, &copy; Tide&trade;', '−5°, © Tide™'],
     ['Last&shy;b&aring;t', 'Last\u00adbåt'],
     ['&#70;jord &#x4B;elp', 'Fjord Kelp'],
+    // By the numbers they have on Windows, from the first of those to the last.
+    ['Pilot&#146;s &#x96; &#128;20, &#x9F;', 'Pilot’s – €20, Ÿ'],
+    ['&#126;&#160;&#246;&#255;&#256;&#8211;', '~\u00a0öÿĀ–'],
     // Not twice, nor what's no entity.
     [
       '&amp;lt; &unknown; &xuml &constructor; &#1114112;',
