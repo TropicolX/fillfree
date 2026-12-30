@@ -381,7 +381,7 @@ describe('a site read by its own links again', () => {
       careers: page(some.map((name) => link(`/${name}`)).join('')),
     });
     const last = await readBefore(listing(names));
-    expect(last.foundAt).toBe(0);
+    expect(last.inPart).toBe(true);
     const then = await read(listing(names.slice(1)), { last, now: NOW + DAY });
     expect(then.titles).toEqual(['Fleet Planner']);
   });
@@ -484,14 +484,16 @@ describe('a site read by its own links again', () => {
     const now = NOW + 14 * DAY;
     for (const last of [await readBefore(web), undefined]) {
       const some = await read({ ...web, careers: REFUSED }, { last, now });
-      expect(some.came?.foundAt).toBe(0);
+      expect(some.came).toMatchObject({ foundAt: now, inPart: true });
       const { titles, came } = await read(web, { last: some.came, now: now + DAY });
       expect(titles?.toSorted()).toEqual(['Cook', 'Night Pilot']);
       expect(listsOf(came)).toEqual(['jobs/all']);
       expect(came?.foundAt).toBe(now + DAY);
+      expect(came).not.toHaveProperty('inPart');
     }
     // One that's gone leads nowhere.
-    expect((await read({ '': page(link('/careers') + link('/jobs')) })).came?.foundAt).toBe(NOW);
+    const { came } = await read({ '': page(link('/careers') + link('/jobs')) });
+    expect(came).not.toHaveProperty('inPart');
   });
 });
 
@@ -553,7 +555,7 @@ describe('a site with more to read than there’s time for', () => {
 
   it('is gone on with where there was no time for its lists', async () => {
     const { came } = await read({ ...WEB, careers: LATE });
-    expect(came).toMatchObject({ more: true, foundAt: 0, jobs: {} });
+    expect(came).toMatchObject({ more: true, inPart: true, jobs: {} });
     expect((await read(WEB, { last: came })).titles).toEqual(['Night Pilot', 'Fleet Planner']);
     // One that refuses was asked for.
     expect((await read({ ...WEB, careers: REFUSED })).came).not.toHaveProperty('more');
@@ -591,6 +593,36 @@ describe('a site with more to read than there’s time for', () => {
     expect(await after(4, 5)).toEqual([0, 2, 4, 6, 7]);
   });
 
+  it('has its lists looked for again after two weeks, however much of them is left to read', async () => {
+    const web = {
+      ...withJobs(120),
+      '': page(link('/careers') + link('/jobs')),
+      ...{ jobs: page(link('/jobs/cook')), 'jobs/cook': job('Cook') },
+    };
+    /** Reads the site as it was a few requests at a time, on some of the days. */
+    const readOn = async (last: Linked | undefined, day: number, its = web) => {
+      let left = 8;
+      const slow = new Proxy<Record<string, Answer>>(its, {
+        get: (all, name: string) => {
+          left -= 1;
+          return left < 0 ? LATE : all[name];
+        },
+      });
+      return read(slow, { last, now: NOW + day * DAY });
+    };
+    let { came } = await readOn(undefined, 0, { ...web, jobs: REFUSED });
+    expect(came).toMatchObject({ more: true, inPart: true });
+    for (let day = 1; day < 14; day += 1) {
+      const then = await readOn(came, day);
+      expect(then.asked).not.toContain('');
+      ({ came } = then);
+    }
+    expect(came).toMatchObject({ more: true, inPart: true, foundAt: NOW });
+    ({ came } = await readOn(came, 14));
+    expect(listsOf(came)).toEqual(['careers', 'jobs']);
+    expect(came).not.toHaveProperty('inPart');
+  });
+
   it('keeps a job on a list that all of the way there is needed for', async () => {
     const [sea, deep] = ['jobs', 'deep-sea'];
     const web = (many: number) => ({
@@ -604,7 +636,7 @@ describe('a site with more to read than there’s time for', () => {
     // A page on the way refuses, and there are more jobs than one run has time for.
     const refusing = { ...web(120), [sea]: REFUSED };
     const some = await read(refusing, { last: first, now: NOW + 15 * DAY });
-    expect(some.came).toMatchObject({ more: true, foundAt: 0 });
+    expect(some.came).toMatchObject({ more: true, inPart: true });
     expect(some.came?.jobs).toHaveProperty(['jobs/cook', 'job', 'foundAt'], NOW);
     expect(listsOf(some.came)).toEqual(['careers', deep]);
     const { came } = await read(web(120), { last: some.came, now: NOW + 16 * DAY });

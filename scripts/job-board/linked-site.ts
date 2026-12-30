@@ -52,8 +52,10 @@ export interface Linked {
   company: string;
   /** Its lists, by where each is on the site: "about/careers". */
   on: Record<string, List>;
-  /** When those were last looked for, from its front page on: 0 where not all of the way was read. */
+  /** When those were last looked for, from its front page on. */
   foundAt: number;
+  /** Whether a page on the way there couldn't be read, so there may be others. */
+  inPart?: true;
   /** Its jobs, by the same. */
   jobs: Record<string, Kept>;
   /** The pages its lists link to that had no job to keep, and when they were last asked for. */
@@ -97,8 +99,7 @@ function fewestOf(lists: Linked['on'], isJob: (name: string) => boolean): Linked
 
 /** A site's lists of its jobs, as far as they could be read. */
 interface Lists {
-  company: string;
-  foundAt: number;
+  found: Pick<Linked, 'company' | 'foundAt' | 'inPart'>;
   lists: PageOf[];
   /** The jobs' pages they link to, with what the links say. */
   links: Map<string, string[]>;
@@ -127,13 +128,14 @@ async function listsOf(
     }
     return lists;
   };
-  const { company: its = '', foundAt = 0, more, on = {} } = last ?? {};
+  const { company: its = '', foundAt = 0, inPart, more, on = {} } = last ?? {};
   const before = await read(Object.keys(on).map(at));
   const theirs = jobLinksOn(before, titles);
-  const asBefore = { company: its, foundAt, lists: before, links: theirs, asked };
+  const were = { company: its, foundAt, ...(inPart && { inPart }) };
+  const asBefore = { found: were, lists: before, links: theirs, asked };
   // One with more to read is gone on with first: the way there can be all there's time for.
-  const isFresh = now - foundAt < LASTS || (foundAt === 0 && more === true);
-  if (isFresh && theirs.size > 0) return asBefore;
+  const isEnough = inPart !== true || more === true;
+  if (isEnough && now - foundAt < LASTS && theirs.size > 0) return asBefore;
 
   const front = at('');
   const [first] = await read([front]);
@@ -145,23 +147,24 @@ async function listsOf(
   const { host, hostname } = new URL(site);
   const isOnSite = (other: string) => bare(other) === bare(hostname);
   const had = new Set([front]);
-  const found = [first];
-  let from = found;
+  const way = [first];
+  let from = way;
   for (let depth = 1; depth <= DEEPEST; depth += 1) {
     const linked = from.flatMap((page) => jobsPagesOn(page.markup, page.at, isOnSite));
     const pages = new Set(linked.length === 0 && depth === 1 ? USUAL.map(at) : linked);
     const next = [...pages.difference(had)].slice(0, MOST_LISTS);
     for (const address of next) had.add(address);
     from = await read(next);
-    found.push(...from);
+    way.push(...from);
   }
   // Copied out: words cut from a page keep all of it.
   const company = structuredClone(ownerOf(host, first.markup));
   const isWhole = [...asked.values()].every(({ kind }) => kind !== 'failed');
   // One that nothing leads to any more isn't a list of what's open, where all of the way was read.
-  const lists = isWhole ? found : [...before, ...found];
+  const lists = isWhole ? way : [...before, ...way];
   const links = jobLinksOn(lists, titles);
-  return { company, foundAt: isWhole ? now : 0, lists, links, asked };
+  const found = { company, foundAt: now, ...(!isWhole && { inPart: true as const }) };
+  return { found, lists, links, asked };
 }
 
 /** Jobs with those only words told of under the name that all of the others' data has, if it's one. */
@@ -186,9 +189,10 @@ export async function readLinked(
   const within = { gap, until: Date.now() + LONGEST };
   const askFor = (address: string) =>
     mayAsk(address) ? ask(address, 'page', within) : Promise.resolve(undefined);
-  const found = await listsOf(site, last, titles, askFor, now);
-  if ('why' in found) return found;
-  const { company, foundAt, lists, links, asked } = found;
+  const its = await listsOf(site, last, titles, askFor, now);
+  if ('why' in its) return its;
+  const { found, lists, links, asked } = its;
+  const { company } = found;
 
   const before = new Map(Object.entries(last?.jobs ?? {}));
   const isKnown = (name: string) => before.has(name);
@@ -259,12 +263,12 @@ export async function readLinked(
   const isNeeded = ([, { pages }]: (typeof unread)[number]) =>
     pages.some((name) => !listed.has(name));
   return {
+    ...found,
     ...underOneName(jobs, company),
     on: {
       ...Object.fromEntries(unread.filter(isNeeded)),
       ...fewestOf(Object.fromEntries(each), (name) => jobs.has(name) || untold.has(name)),
     },
-    foundAt,
     others: Object.fromEntries(others),
     ...(more && { more }),
   };
