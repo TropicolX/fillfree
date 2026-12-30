@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import { createSiteAccess, sitePattern, type PermissionsApi } from './access';
+import { allowedSites } from './allowed-sites';
 import { REQUIRED_HOSTS } from './hosts';
 
 beforeEach(() => {
@@ -150,6 +151,35 @@ describe('site access', () => {
 
     await api.remove({ origins: ['https://careers.example.com/*'] });
     origins.add(EVERY_SITE);
+
+    await expect.poll(() => access.has(jobs)).toBe(false);
+  });
+
+  it('forgets the sites allowed while it was let into every one, once that’s taken back', async () => {
+    const { api, origins } = fakePermissions([...REQUIRED, EVERY_SITE]);
+    const access = createSiteAccess(api);
+    access.forgetRemoved();
+    const jobs = 'https://careers.example.com/jobs/1';
+    await access.request(jobs);
+    await access.request('https://boards.greenhouse.io/northwind');
+
+    await api.remove({ origins: [EVERY_SITE] });
+
+    // What it's still let into stays.
+    await expect.poll(() => allowedSites().all()).toEqual(['https://boards.greenhouse.io/*']);
+    origins.add(EVERY_SITE);
+    expect(await access.has(jobs)).toBe(false);
+  });
+
+  it('forgets one taken back by itself while it’s let into every one', async () => {
+    const jobs = 'https://careers.example.com/jobs/1';
+    const { api } = fakePermissions([...REQUIRED, 'https://careers.example.com/*']);
+    const access = createSiteAccess(api);
+    access.forgetRemoved();
+    await access.request(jobs);
+    await api.request({ origins: [EVERY_SITE] });
+
+    await api.remove({ origins: ['https://careers.example.com/*'] });
 
     await expect.poll(() => access.has(jobs)).toBe(false);
   });

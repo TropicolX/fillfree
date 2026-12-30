@@ -72,12 +72,19 @@ export function createSiteAccess(
     requestDomain: (domain: string) => permissions.request({ origins: [domainPattern(domain)] }),
 
     /**
-     * Forgets a site they allowed as the browser takes it back, so it's asked for again even where
-     * they later let fillfree into every site.
+     * Forgets a site they allowed as the browser takes it back, by itself or with every other, so
+     * it's asked for again even where they later let fillfree into every site.
      */
     forgetRemoved(): void {
+      const forget = async (removed: readonly string[]) => {
+        const kept = await allowed.all();
+        const isIn = await Promise.all(
+          kept.map((site) => permissions.contains({ origins: [site] })),
+        );
+        await allowed.remove([...removed, ...kept.filter((_, at) => isIn[at] === false)]);
+      };
       permissions.onRemoved.addListener(({ origins = [] }) => {
-        allowed.remove(origins).catch((error: unknown) => {
+        forget(origins).catch((error: unknown) => {
           logger.warn('Site access: a site taken back is still kept as allowed', error);
         });
       });
