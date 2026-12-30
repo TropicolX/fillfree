@@ -48,10 +48,11 @@ export function withoutItsPage(name: string): string {
  * be passed on to other sites.
  */
 const ASIDE =
-  /internal|referral|managed[ _]posts|hidden (?:board|events|\()|private (?:job|role)|[([]private[)\]]$| private$/i;
+  /internal(?![ _-]?med)|referral|managed[ _]posts|hidden (?:board|events|\()|private (?:job|role)|[([]private[)\]]$| private$/i;
 /** What a board is called that's there to try things on: "Kelpline Sandbox", "Sandbox: Kelpline". */
 const TRIAL = /sandbox[\]:]|(?<!^the)[ (-]sandbox| (?:demo|test) account$| demo(?: \d+)?$/i;
-const TRIAL_AT = /(?<!^|^the)sandbox$/;
+/** And in its address, which can end in where it's hosted: "kelplinesandbox.na". */
+const TRIAL_AT = /(?<!^|^the[-_]?)sandbox(?:\.(?:au|na))?$/i;
 
 /** Whether an employer's board isn't meant for everyone, by its name there and the employer's. */
 export const isAside = ({ board, name, company = '' }: OnBoard & { company?: string }): boolean =>
