@@ -1,10 +1,10 @@
-# Finds employers' own careers sites in the newest crawl of the web, for the runs of `jobs.yml` on main
-# to read. A crawl comes out about once a month. Its index is gone through once
-# (`scripts/job-board/crawl-index.ts`), and then the lists of the sites it has nothing else of are
-# opened at the archive's pace (`crawl-careers.ts`), which takes days: each run goes on from the last.
-# By hand it does so with
-# any crawl there is (`gh workflow run crawled.yml -f crawl=CC-MAIN-2027-09`), and goes through its
-# index again where that's looked at in another way by now (`-f anew=true`).
+# Finds employers' own careers sites in the newest four crawls of the web, for the runs of `jobs.yml` on
+# main to read. A crawl comes out about once a month, and each has sites that the others don't. Its index
+# is gone through once (`scripts/job-board/crawl-index.ts`), the newest crawl's first. Then the lists of
+# the sites that the newest has nothing else of are opened at the archive's pace (`crawl-careers.ts`),
+# which takes days: each run goes on from the last. By hand it does so with any crawl there is
+# (`gh workflow run crawled.yml -f crawl=CC-MAIN-2027-09`), and goes through its index again where that's
+# looked at in another way by now (`-f anew=true`).
 #
 # What a run has found so far is an artifact by the crawl's name, `crawled-…`, and `waiting-…` beside it
 # has the sites that are left, where some are.
@@ -12,13 +12,13 @@ name: Crawled
 
 on:
   schedule:
-    # Not on the hour, when GitHub has the most to start. A run opens pages for five hours, so there's
+    # Not on the hour, when GitHub has the most to start. A run opens lists for five hours, so there's
     # nearly always one while a crawl has some left.
     - cron: '53 */5 * * *'
   workflow_dispatch:
     inputs:
       crawl:
-        description: The crawl, by its name, where it isn't the newest
+        description: The crawl, by its name, where it isn't the next one to do
         type: string
         default: ''
       anew:
@@ -49,8 +49,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      # None where main has everything from the newest one, and it wasn't asked for by hand.
+      # None where main has everything from the newest ones, and it wasn't asked for by hand.
       crawl: ${{ steps.due.outputs.crawl }}
+      # Whether its lists are to be opened too: only the newest one's.
+      lists: ${{ steps.due.outputs.lists }}
       # The run to go on from, where one has begun with it.
       from: ${{ steps.due.outputs.from }}
       # Whether its index is to be gone through.
@@ -62,12 +64,21 @@ jobs:
           CRAWL: ${{ inputs.crawl }}
           ANEW: ${{ inputs.anew }}
         run: |
-          if [ -z "$CRAWL" ]; then
-            CRAWL=$(curl -fsS --retry 5 --retry-all-errors https://index.commoncrawl.org/collinfo.json | jq -r '.[0].id')
-          fi
+          last() {
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=crawled-$1&per_page=100" --jq "$LEFT"
+          }
+          crawls=$(curl -fsS --retry 5 --retry-all-errors https://index.commoncrawl.org/collinfo.json |
+            jq -r '.[:4][].id')
+          newest=$(head -n 1 <<< "$crawls")
+          # An index takes minutes, and gives more sites than the lists do in days. So the lists wait.
+          for each in $crawls; do
+            its=$(last "$each")
+            if [ -z "$CRAWL$its" ]; then CRAWL=$each; fi
+          done
+          CRAWL=${CRAWL:-$newest}
           if ! grep -qE '^CC-MAIN-[0-9]{4}-[0-9]{2}$' <<< "$CRAWL"; then echo "::error::No crawl."; exit 1; fi
-          from=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=crawled-$CRAWL&per_page=100" \
-            --jq "$LEFT")
+          if [ "$CRAWL" = "$newest" ]; then echo "lists=true" >> "$GITHUB_OUTPUT"; fi
+          from=$(last "$CRAWL")
           if [ -n "$from" ]; then
             left=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$from/artifacts?name=waiting-$CRAWL" \
               --jq '.artifacts | length')
@@ -100,7 +111,9 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - uses: ./.github/actions/setup
-      - run: pnpm jobs:crawl-index crawled "$CRAWL" ${{ matrix.share }}
+      - run: >-
+          pnpm jobs:crawl-index crawled "$CRAWL" ${{ matrix.share }}
+          ${{ needs.due.outputs.lists != 'true' && '--no-lists' || '' }}
         env:
           CRAWL: ${{ needs.due.outputs.crawl }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -113,7 +126,7 @@ jobs:
 
   # On one machine, as the archive's pace is for all that asks it.
   open:
-    name: Open some of the pages
+    name: Take the sites, and open some lists
     needs: [due, look]
     if: ${{ !cancelled() && !failure() && needs.due.outputs.crawl != '' }}
     runs-on: ubuntu-latest
