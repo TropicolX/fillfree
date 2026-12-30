@@ -7,7 +7,7 @@ import type { ManyWords } from '../jobs/many-words';
 import { type LogLevel, setLogSink } from '../lib/logger';
 import { Profile } from '../profiles/profile';
 import { AppDb } from '../storage/db';
-import { boardHere, fitsHere, jobsThere, newSince } from './board-here';
+import { boardHere, fitsHere, jobsThere } from './board-here';
 import type { BoardEmployer, BoardJob, EmployerJobs } from './job';
 import { keptTable, readKept } from './kept-table';
 import { packFile, type Part, SHELF_INDEX, type Shelf, tableFile } from './shelf-index';
@@ -454,40 +454,5 @@ describe('the fits of the jobs kept in the browser', () => {
     await keepSome();
     const empty = { ...against, profile: { ...profile, headline: '', summary: '' } };
     expect(await fitsHere(db, await boardHere(db), empty)).toBeUndefined();
-  });
-});
-
-describe('how many jobs came to the board', () => {
-  it('is the ones there now that weren’t before, in the places chosen, and not kept', async () => {
-    const { SE, others } = await keepSome();
-    const before = await boardHere(db);
-    const count = async (kept = NONE, chosen = ['SE']) => {
-      const now = await boardHere(db, before);
-      return newSince(before, now, jobsThere(now, chosen, kept), kept);
-    };
-    expect(await count()).toBe(0);
-    // Written whole again, with two more, and one they'd have to look elsewhere for.
-    const again = await keepPart('SE-c', [
-      by(NORTHWIND, job('1'), job('7'), job('8')),
-      by(HARBOUR, job('3'), job('4', { title: 'Cook' })),
-    ]);
-    const more = await keepPart('others-b', [by(NORTHWIND, job('9', { countries: ['IS'] }))]);
-    const next = { ...others, parts: [...others.parts, more] };
-    await say(8, { SE: { jobs: 5, parts: [again] }, others: next });
-    expect(await count()).toBe(2);
-    expect(await count(new Set(['ashby|northwind/7']))).toBe(1);
-    expect(await count(NONE, ['SE', 'IS'])).toBe(3);
-    expect(await count(NONE, ['IS'])).toBe(1);
-    // One of Startup Jobs' too, where its employer's own board hasn't it.
-    await keepStartups(12, 'Kelpline', job('purser-51'), job('purser-59'));
-    await keepStartups(12, 'Northwind Freight', job('purser-60', { title: 'Purser 7' }));
-    expect(await count()).toBe(3);
-    // Without the board's own, theirs is there.
-    await say(9, { SE, others });
-    expect(await count()).toBe(2);
-    // The two that were gone from what was here, come back.
-    await say(10, { SE: { jobs: 5, parts: SE.parts }, others });
-    expect(await count()).toBe(4);
-    expect(await count(new Set(['ashby|northwind/2']))).toBe(3);
   });
 });

@@ -53,7 +53,7 @@ const OPENING: Opening = {
   all: ALL,
   page: {
     ...{ at: { page: 1, pages: 1, from: 0, to: 1 }, rows: [{ job, score: 82, isNew: true }] },
-    ...{ found: 3, fresh: 1, elsewhere: 6, best: 'pilot', why: WHY },
+    ...{ found: 3, elsewhere: 6, best: 'pilot', why: WHY },
   },
   order: 'fit',
 };
@@ -77,7 +77,7 @@ describe('the list as it was left', () => {
     expect(await jobs?.all()).toEqual(ALL);
     expect(await jobs?.page(ASKED)).toEqual({
       ...{ at: OPENING.page.at, rows: [{ job, score: 82, isNew: false }] },
-      ...{ found: 3, fresh: 0, elsewhere: 6, best: 'pilot', why: WHY },
+      ...{ found: 3, elsewhere: 6, best: 'pilot', why: WHY },
     });
     expect(jobs?.read).toMatchObject({ ...OPENING.known, isAsLeft: true, coming: [], lacks: [] });
     // "Posted" counts back from now, whenever it was left.
@@ -155,8 +155,7 @@ describe('the list as it was left', () => {
       };
     const now = {
       ...{ page: answers('page'), jobAt: answers('jobAt'), become: answers('become') },
-      ...{ freshFor: answers('freshFor'), atCompanyOf: answers('atCompanyOf') },
-      newBeside: answers('newBeside'),
+      atCompanyOf: answers('atCompanyOf'),
     } as unknown as AskedJobs;
     const jobs = await leftIn().read(FIT, Promise.resolve(now));
     const others = [
@@ -171,16 +170,11 @@ describe('the list as it was left', () => {
     expect(await jobs?.jobAt('pilot')).toEqual({ job, score: 82, isNew: false });
     expect(await jobs?.jobAt('diver')).toBe('jobAt');
     await jobs?.become('diver', job);
-    expect(await jobs?.freshFor([{ role: 'pilot' }])).toBe('freshFor');
     expect(await jobs?.atCompanyOf(job, 3)).toBe('atCompanyOf');
-    expect(await jobs?.newBeside()).toBe('newBeside');
     expect(asked).toEqual([
-      ...[
-        ['jobAt', 'diver'],
-        ['become', 'diver', job],
-        ['freshFor', [{ role: 'pilot' }]],
-      ],
-      ...[['atCompanyOf', job, 3], ['newBeside']],
+      ['jobAt', 'diver'],
+      ['become', 'diver', job],
+      ['atCompanyOf', job, 3],
     ]);
   });
 

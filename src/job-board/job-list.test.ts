@@ -176,10 +176,9 @@ describe('the list over the board’s table', () => {
         for (const [before, page] of pages.entries()) {
           expect(page, said).toMatchObject({
             ...{ at: pageOf(before + 1, found.length, 25), found: found.length },
-            ...{ fresh: found.filter(isNew).length, elsewhere: 0 },
+            elsewhere: 0,
           });
         }
-        expect(list.freshFor(search, NOW), said).toBe(found.filter(isNew).length);
       }
     }
     // Each but the first and the one for a zebra tells some of the jobs from others.
@@ -316,7 +315,6 @@ describe('the list over the board’s table', () => {
         const page = asked({ search, order, page: 2 });
         expect(beside.page(page), JSON.stringify({ search, order })).toEqual(list.page(page));
       }
-      expect(beside.freshFor(search, NOW)).toBe(list.freshFor(search, NOW));
     }
     const { languages, ...all } = beside.all();
     const { languages: asking, ...rest } = list.all();
@@ -345,9 +343,6 @@ describe('the list over the board’s table', () => {
     // One only they keep a job of.
     expect(rowsFor('at Kelpline')).toEqual(at('kelpline').map(rowOf));
     expect(at('kelpline')).not.toEqual([]);
-    expect(list.freshFor({ role: 'at Northwind Freight' }, NOW)).toBe(
-      northwind.filter(isNew).length,
-    );
     // Nobody's called Northwind, and there's no word that starts with "at".
     expect(rowsFor('at Northwind')).toEqual([]);
     const sea = [
@@ -586,7 +581,6 @@ describe('a list of some of a table’s jobs', () => {
         const best = BEST_FIRST.filter((job) => found(search).includes(job));
         const byFit = list.page(asked({ search, size: 500, order: 'fit' }));
         expect(byFit.rows, said).toEqual(best.map(rowThere));
-        expect(list.freshFor(search, NOW), said).toBe(found(search).filter(isNewThere).length);
       }
       // Some of the others came since they last looked, and none is new to them.
       expect(found({ where: 'Germany' }).some((job) => isNew(job) && !isTheirs(job))).toBe(true);
@@ -636,7 +630,7 @@ describe('a list before all of it is known', () => {
     expect(rows).toBeUndefined();
     expect(counts).toEqual({
       at: pageOf(1, ALL.length, 25),
-      ...{ found: ALL.length, fresh: ALL.filter(isNew).length, elsewhere: 0 },
+      ...{ found: ALL.length, elsewhere: 0 },
     });
     expect(list.all().tally).toBeUndefined();
     const [row] = list.page(asked()).rows ?? [];
@@ -657,17 +651,16 @@ describe('a list before all of it is known', () => {
     expect(list.page(asked({ size: 500 })).rows).toHaveLength(ALL.length);
   });
 
-  it('says no job is new where every one is, though a saved search counts them', () => {
+  it('says no job is new where every one is', () => {
     const list = lists({ ...OF, kept: [kept(1)], look: { feed: 0, files: 1, startupJobs: 1 } });
     const page = list.page(asked());
-    expect(page.fresh).toBe(0);
     expect(page.rows?.some((row) => row.isNew)).toBe(false);
-    expect(list.freshFor({}, NOW)).toBe(page.found);
   });
 
   it('takes nothing on the board for new before a first look at it', () => {
     const list = lists({ ...OF, look: { feed: LOOK.feed, files: 0, startupJobs: 0 } });
-    expect(list.page(asked()).fresh).toBe(5);
+    const { rows = [] } = list.page(asked({ size: 500 }));
+    expect(rows.filter(({ isNew }) => isNew)).toHaveLength(5);
   });
 });
 
@@ -695,7 +688,7 @@ describe('lists over one table', () => {
     expect(alone.page(asked()).rows).toEqual(newestFirst(BESIDE.kept).map(rowOf));
     const empty = none({ kept: [], same: new Set(), look: LOOK });
     expect(empty.page(asked())).toEqual({
-      ...{ at: pageOf(1, 0, 25), rows: [], found: 0, fresh: 0, elsewhere: 0 },
+      ...{ at: pageOf(1, 0, 25), rows: [], found: 0, elsewhere: 0 },
     });
     expect(empty.all()).toStrictEqual({
       ...{ count: 0, everywhere: 0, hasKept: false, boards: 0 },

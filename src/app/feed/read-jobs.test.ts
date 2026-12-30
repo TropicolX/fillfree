@@ -34,7 +34,6 @@ const boardOf =
         ...{ at: { ...NEVER, files: at }, seenAt: { ...NEVER, files: seen }, ...more },
       },
       over: { table: NONE, lists: listsOver(NONE), isWhole: true },
-      newBeside: (listed) => Promise.resolve(listed.length),
     });
 
 /** Scores each job by what its posting says, and counts how often it's asked to. */
@@ -73,7 +72,6 @@ describe('every job there is', () => {
     expect(Date.now() - here.read.readAt).toBeLessThan(1_000);
     const { rows = [] } = await here.page(newest);
     expect(rows.map((row) => row.isNew)).toEqual([true, false, false]);
-    expect(await here.newBeside()).toBe(3);
   });
 
   it('is the feed’s alone where there’s no board, or it can’t be read', async () => {

@@ -312,22 +312,6 @@
   white-space: nowrap;
 }
 
-/* "3 new", as the rows' "New": on the highlighter, or in ink on a pill that's on it already. */
-.newCount {
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-pill);
-  background: var(--highlighter);
-  color: var(--on-highlighter);
-  font: var(--type-label);
-  line-height: var(--count-height);
-  white-space: nowrap;
-}
-
-.savedPill[data-selected] .newCount {
-  background: var(--on-highlighter);
-  color: var(--highlighter);
-}
-
 .savedRemove {
   position: relative;
   z-index: 1;

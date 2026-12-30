@@ -97,6 +97,7 @@ test('“Jobs” pressed in the rail shows the latest jobs, from the top of the 
   await page.mouse.wheel(0, 900);
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
   const rail = page.getByRole('navigation', { name: 'fillfree' });
+  await expect(rail.getByRole('link', { name: /^Jobs/ })).toHaveText('Jobs');
   await rail.getByRole('link', { name: 'Jobs' }).click();
   await expect(line).toHaveText('104 jobs');
   await expect(page).toHaveURL(/#\/jobs$/);

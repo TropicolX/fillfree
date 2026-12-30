@@ -19,10 +19,10 @@ const KEPT = [
 ];
 
 describe('the new jobs in the panel', () => {
-  it('shows the three last kept where there’s no fit to go by, and how many more there are', () => {
+  it('shows the three last kept where there’s no fit to go by, and that there are more', () => {
     expect(newJobsOf({ since: KEPT }, [])).toEqual({
       jobs: KEPT.slice(0, MOST_NEW),
-      more: 2,
+      hasMore: true,
     });
   });
 
@@ -50,7 +50,7 @@ describe('the new jobs in the panel', () => {
     ]);
     expect(shown).toEqual({
       jobs: [KEPT[0], KEPT[2], KEPT[4]],
-      more: 0,
+      hasMore: false,
     });
   });
 

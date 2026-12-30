@@ -36,8 +36,6 @@ export interface WithBoard {
   every: EveryJob;
   /** The board's own. */
   over: TableHere;
-  /** How many jobs the board has now that aren't among the ones listed. */
-  newBeside: (listed: readonly Job[]) => Promise<number>;
 }
 
 /** Has the job board's jobs put beside the kept ones, with the fits against a profile. */

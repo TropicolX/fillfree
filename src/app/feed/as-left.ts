@@ -2,7 +2,7 @@ import type { PageAsked } from '../../job-board/job-list';
 import { LIST_AS_LEFT, type Opening } from '../../job-board/list-as-left';
 import type { ListedJob } from '../../job-board/listed';
 import type { Job } from '../../jobs/job';
-import { isSet, type JobSearch } from '../../jobs/search';
+import { isSet } from '../../jobs/search';
 import { logger } from '../../lib/logger';
 import { sha256 } from '../../lib/sha256';
 import type { AppDb } from '../../storage/db';
@@ -80,8 +80,6 @@ class JobsAsLeft implements AskedJobs {
   }
 
   become = async (id: string, job: ListedJob) => (await this.now).become(id, job);
-  freshFor = async (searches: readonly JobSearch[]) => (await this.now).freshFor(searches);
-  newBeside = async () => (await this.now).newBeside();
   atCompanyOf = async (job: Pick<Job, 'id' | 'company'>, few: number) =>
     (await this.now).atCompanyOf(job, few);
 }
@@ -126,7 +124,7 @@ export function listAsLeft({
         await db.board.put({
           ...{ name: LIST_AS_LEFT, of: await stampOf(fit, known, version), all, order },
           page: {
-            ...{ at: page.at, rows, found, fresh: 0, elsewhere },
+            ...{ at: page.at, rows, found, elsewhere },
             ...(best !== undefined && { best, ...(why && { why }) }),
           },
           known: { places, theirs, here, newest, at, look },

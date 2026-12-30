@@ -35,7 +35,6 @@ const board: ReadBoard = (kept) =>
   Promise.resolve({
     every: { ...feedAlone(kept), places: ['SE'], here: 2, theirs: ['SE'] },
     over: { table: TABLE, lists: listsOver(TABLE), isWhole: true },
-    newBeside: (listed) => Promise.resolve(listed.length),
   });
 
 const profile = Profile.parse({
@@ -94,10 +93,8 @@ describe('jobs in another thread', () => {
     const answers = async (jobs: AskedJobs) => ({
       all: await jobs.all(),
       page: await jobs.page(asked),
-      fresh: await jobs.freshFor([{}, { role: 'purser' }]),
       at: [await jobs.jobAt('j2'), await jobs.jobAt('none')],
       company: await jobs.atCompanyOf(job(1), 1),
-      beside: await jobs.newBeside(),
     });
     expect(await answers(other)).toEqual(await answers(one));
     expect((await other.page(asked)).rows).toHaveLength(5);

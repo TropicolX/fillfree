@@ -3,12 +3,12 @@ import type { SettingsRepository } from '../storage/settings';
 import { live } from './live';
 
 /*
- * The feed's new jobs (SPEC 4.3: "a new-jobs badge shows what's new"): how many were
- * first kept since the person last looked at the feed, kept up to date as the background's
- * refresh keeps more, and looked at as they open it.
+ * The feed's new jobs, for the Jobs page (DESIGN 7, "New jobs aren't counted"): how many were first
+ * kept since the person last looked, kept up to date as the background's refresh keeps more. The
+ * page shows no count of them: it brings the first jobs of all in by it, and has them looked at.
  */
 
-/** The feed's new jobs, as the dashboard's rail counts them. */
+/** The feed's new jobs, as the Jobs page hears of them. */
 export interface NewJobs {
   subscribe: (listener: () => void) => () => void;
   /** How many there are now; nothing until they're first counted. */

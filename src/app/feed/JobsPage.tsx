@@ -854,7 +854,6 @@ export function JobsPage({
               searches={searches}
               saved={saved}
               inUse={inUse?.id}
-              jobs={shown.jobs}
               focus={focusSaved}
               onFocus={setFocusSaved}
               onUse={(chosen) => {

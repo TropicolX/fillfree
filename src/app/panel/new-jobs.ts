@@ -28,10 +28,10 @@ export interface Kept {
   fits?: ReadonlyMap<string, number>;
 }
 
-/** What the panel shows of those kept since the last look, and how many more there are. */
+/** What the panel shows of those kept since the last look, and whether there are more. */
 export interface NewJobs {
   jobs: readonly NewJob[];
-  more: number;
+  hasMore: boolean;
 }
 
 /**
@@ -47,7 +47,7 @@ export function newJobsOf(
   const left = since.filter(({ id }) => !applied.has(id));
   if (left.length === 0) return undefined;
   const best = byFit(left, (id) => fits?.get(id));
-  return { jobs: best.slice(0, MOST_NEW), more: Math.max(0, left.length - MOST_NEW) };
+  return { jobs: best.slice(0, MOST_NEW), hasMore: left.length > MOST_NEW };
 }
 
 /**

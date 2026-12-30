@@ -1,18 +1,10 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useSyncExternalStore,
-  type ReactNode,
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { VisuallyHidden } from 'react-aria-components';
 import { AskCard } from '../asks/AskCard';
 import type { RailAsk } from '../asks/rail-ask';
 import { ShownAt } from '../errors/Failure';
 import { PanelLogo } from '../ui/components/Brand';
 import type { Live } from './live';
-import type { NewJobs } from './new-jobs';
 import { PageFrameContext, type PageFrame } from './PageHead';
 import { SHOWN_ON, TITLES } from './pages';
 import { hrefOf, RAIL, sayPressed, useRoute, type Route } from './router';
@@ -23,8 +15,6 @@ import { NOTHING, useWaiting, type Waiting } from './waiting';
  * The dashboard (DESIGN.md section 7): a left rail on the canvas, with the logo and the pages, and
  * the page on a panel beside it.
  */
-/** No new jobs, for a dashboard that counts none. */
-const NONE: NewJobs = { subscribe: () => () => undefined, count: () => 0, seen: () => undefined };
 
 /** Nothing waiting, for a dashboard that counts none on Applications and Interviews. */
 const NONE_WAITING: Live<Waiting> = { subscribe: () => () => undefined, value: () => NOTHING };
@@ -41,15 +31,12 @@ const shownCount = (count: number) => (count > 99 ? '99+' : String(count));
 export function Shell({
   pages,
   notice,
-  fresh = NONE,
   waiting = NONE_WAITING,
   clock = Date.now,
   ask,
 }: {
   pages: Readonly<Record<Route, ReactNode>>;
   notice?: (empty: boolean) => ReactNode;
-  /** The feed's new jobs, counted beside "Jobs" until the person looks at them (SPEC 4.3). */
-  fresh?: NewJobs;
   /** What's waiting on Applications and Interviews, counted beside them (DESIGN 7, "The rail"). */
   waiting?: Live<Waiting>;
   /** The time now, as what's waiting is counted against it. */
@@ -59,13 +46,10 @@ export function Shell({
 }) {
   const route = useRoute();
   const partOf = PART_OF[route];
-  const newJobs = useSyncExternalStore(fresh.subscribe, fresh.count);
   const { due, coming } = useWaiting(waiting, clock);
-  // Each page's count, and what it says to screen readers after its number. New jobs aren't
-  // counted on the feed itself, whose page shows what's new and marks it seen; what's waiting is
-  // counted on its own page too, as looking at it leaves it waiting.
+  // The count of what's waiting on a page, and what it says to screen readers after its number: on
+  // the page itself too, as looking at it leaves it waiting.
   const counted: Partial<Record<Route, readonly [number, string]>> = {
-    jobs: [route === 'jobs' ? 0 : newJobs, 'new'],
     applications: [due, due === 1 ? 'step due' : 'steps due'],
     interviews: [coming, 'coming up'],
   };
@@ -160,8 +144,8 @@ export function Shell({
                   >
                     {TITLES[page]}
                     {/* Named from what it shows, count and all, so a voice press of the
-                        words on screen finds it (WCAG 2.5.3): "Jobs 12 new", "Jobs 99+ new",
-                        "Applications 2 steps due", "Interviews 1 coming up". */}
+                        words on screen finds it (WCAG 2.5.3): "Applications 2 steps due",
+                        "Interviews 1 coming up". */}
                     {count > 0 && (
                       <>
                         <span className={styles['count']}>{shownCount(count)}</span>

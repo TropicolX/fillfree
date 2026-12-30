@@ -15,7 +15,7 @@ import { type BoardTable, openTable, tableOf } from '../../job-board/table';
 import { type Has, keptBeside, placesOf } from '../../job-board/table-kept';
 import type { FitPoint, JobFit } from '../../jobs/fit/fit';
 import type { Job } from '../../jobs/job';
-import { readAhead, type JobSearch } from '../../jobs/search';
+import { readAhead } from '../../jobs/search';
 import type { FitScores } from './fit-scores';
 import type { EveryJob } from './job-board';
 
@@ -53,8 +53,6 @@ export interface AskedJobs {
   version: () => number;
   all: () => Promise<AllOf>;
   page: (asked: Omit<PageAsked, 'now'>) => Promise<AskedPage>;
-  /** How many jobs each search finds that came since they last looked. */
-  freshFor: (searches: readonly JobSearch[]) => Promise<number[]>;
   /** The job at an address, listed or not. */
   jobAt: (address: string) => Promise<AskedJob | undefined>;
   /** The newest few of the other jobs at a job's company, and how many there are. */
@@ -68,8 +66,6 @@ export interface AskedJobs {
   become: (id: string, job: ListedJob) => Promise<void>;
   /** Whether the list has an order by fit, by the fits of every job or of those that are known. */
   hasOrder: () => boolean;
-  /** How many jobs there are now on the board that aren't among these. */
-  newBeside: () => Promise<number>;
 }
 
 /** The board's jobs in their table, listed beside the ones read into the page. */
@@ -96,7 +92,6 @@ interface ReadWith extends Pick<ReadOf, 'look' | 'readAt'> {
   /** Each one's fit, where there's a profile to measure against. */
   scores?: FitScores | undefined;
   over?: TableHere | undefined;
-  newBeside?: ((listed: readonly Job[]) => Promise<number>) | undefined;
 }
 
 /** Jobs read into the page, asked there. */
@@ -233,10 +228,6 @@ export class JobsHere implements AskedJobs {
     void scores.ask(without);
   }
 
-  freshFor(searches: readonly JobSearch[]) {
-    return Promise.resolve(searches.map((each) => this.list.freshFor(each, this.at.readAt)));
-  }
-
   jobAt(address: string): Promise<AskedJob | undefined> {
     const row = this.list.jobAt(address);
     const fit = this.fitOnBoard(row?.job);
@@ -270,8 +261,4 @@ export class JobsHere implements AskedJobs {
 
   // None among no jobs: the first that come have nothing to go on in the order of.
   hasOrder = () => this.inOrder !== undefined && this.list.all().count > 0;
-
-  newBeside() {
-    return this.at.newBeside?.(this.jobs) ?? Promise.resolve(0);
-  }
 }

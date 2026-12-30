@@ -75,7 +75,7 @@ const region = () => page.getByRole('region', { name: 'New jobs' });
 const rows = () => region().getByRole('listitem');
 
 describe('new jobs in the panel, away from a job', () => {
-  it('lists the three last kept, each opening its job in the dashboard, then how many more', async () => {
+  it('lists the three last kept, each opening its job in the dashboard, then the way to the rest', async () => {
     shown({ since: KEPT, any: true }, NONE);
     await expect.element(region()).toBeVisible();
     const links = region().getByRole('link');
@@ -84,7 +84,7 @@ describe('new jobs in the panel, away from a job', () => {
       `Dock Scheduler Island Lines${DOT}Ystad, Sweden`,
       'Fleet Planner Northwind Freight',
       `Route Analyst Island Lines${DOT}Ystad, Sweden`,
-      '2 more on the Jobs page',
+      'More on the Jobs page',
     ]);
     const first = links.first().element();
     expect(first.getAttribute('href')).toBe(`${DASHBOARD}#/jobs/j5`);
@@ -184,7 +184,7 @@ describe('new jobs in the panel, away from a job', () => {
         `Deck Officer Island Lines${DOT}Ystad, Sweden Fit 64 of 100`,
         `Dock Scheduler Island Lines${DOT}Ystad, Sweden Fit 35 of 100`,
       ]);
-      await expect.element(fitted().getByText('2 more on the Jobs page')).toBeVisible();
+      await expect.element(fitted().getByText('More on the Jobs page')).toBeVisible();
       for (const row of fitted().getByRole('listitem').elements()) {
         const [score, what] = [row.querySelector('div'), row.querySelector('span')];
         if (score === null || what === null) throw new Error('No score or title.');

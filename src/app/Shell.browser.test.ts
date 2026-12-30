@@ -8,7 +8,6 @@ import '../ui/base.css';
 import { ErrorCode, ShownAt } from '../errors/Failure';
 import { expectReportIt } from '../errors/report-it.fixture';
 import type { Live } from './live';
-import type { NewJobs } from './new-jobs';
 import { PageBody, PageHead, useThingTitle } from './PageHead';
 import { ROUTES, sayPressed, usePressed, type Route } from './router';
 import { Shell } from './Shell';
@@ -28,30 +27,6 @@ afterEach(() => {
   document.body.replaceChildren();
   location.hash = '';
 });
-
-/** New jobs as the rail hears of them: a count to set, and how often it was told they're seen. */
-function counting(start: number) {
-  let count = start;
-  const listeners = new Set<() => void>();
-  let seen = 0;
-  const fresh: NewJobs = {
-    subscribe: (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    count: () => count,
-    seen: () => {
-      seen += 1;
-      count = 0;
-      for (const each of listeners) each();
-    },
-  };
-  const set = (next: number) => {
-    count = next;
-    for (const each of listeners) each();
-  };
-  return { fresh, set, seen: () => seen };
-}
 
 /** An error's code on a page, reported from wherever the page says it is. */
 function Coded() {
@@ -77,7 +52,6 @@ function waitingFor(start: Waiting) {
 }
 
 function show(
-  fresh: NewJobs,
   at: Route = 'applications',
   coded = false,
   {
@@ -94,38 +68,9 @@ function show(
   const shown = createRoot(host);
   root = shown;
   flushSync(() => {
-    shown.render(createElement(Shell, { pages, fresh, ...more }));
+    shown.render(createElement(Shell, { pages, ...more }));
   });
 }
-
-const jobs = () => page.getByRole('navigation').getByRole('link', { name: /^Jobs/ });
-/** The count shown beside "Jobs": the pill, the link's first element. */
-const shownBeside = () => jobs().element().firstElementChild?.textContent;
-
-describe('the rail’s new jobs', () => {
-  it('counts them beside “Jobs”, and says so in its name', async () => {
-    const { fresh, set } = counting(12);
-    show(fresh);
-
-    await expect.element(jobs()).toHaveAccessibleName('Jobs 12 new');
-    await expect.poll(shownBeside).toBe('12');
-    // Named from what it shows, so its name holds the words on screen (WCAG 2.5.3).
-    expect(jobs().element().hasAttribute('aria-label')).toBe(false);
-    set(1_204);
-    await expect.element(jobs()).toHaveAccessibleName('Jobs 99+ new');
-    await expect.poll(shownBeside).toBe('99+');
-    set(0);
-    await expect.element(jobs()).toHaveAccessibleName('Jobs');
-    expect(jobs().element().textContent).toBe('Jobs');
-  });
-
-  it('counts none on the feed itself, whose page shows what’s new', async () => {
-    const { fresh } = counting(5);
-    show(fresh, 'jobs');
-
-    await expect.element(jobs()).toHaveAccessibleName('Jobs');
-  });
-});
 
 describe('a page’s own link in the rail', () => {
   /** What was said to be pressed, with one page's own told of it. */
@@ -146,7 +91,7 @@ describe('a page’s own link in the rail', () => {
       link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...more }));
     };
     const told: string[] = [];
-    show(counting(0).fresh, 'jobs', false, { feed: createElement(Told, { told }) });
+    show('jobs', false, { feed: createElement(Told, { told }) });
     press('Jobs');
     expect(told).toEqual(['jobs']);
     press('Stories');
@@ -159,8 +104,8 @@ describe('a page’s own link in the rail', () => {
 
   it('leaves the page be where its link is pressed for another tab', () => {
     const told: string[] = [];
-    show(counting(0).fresh, 'jobs', false, { feed: createElement(Told, { told }) });
-    const link = jobs().element();
+    show('jobs', false, { feed: createElement(Told, { told }) });
+    const link = page.getByRole('navigation').getByRole('link', { name: 'Jobs' }).element();
     // The browser's own answer to it: this one would open a tab beside the test.
     link.addEventListener('click', (event) => {
       event.preventDefault();
@@ -185,7 +130,7 @@ describe('what’s waiting, counted in the rail', () => {
       due: ['2026-12-01', '2026-12-15', '2026-12-16'],
       ends: [],
     });
-    show(counting(0).fresh, 'applications', false, { waiting: read, clock: () => NOON });
+    show('applications', false, { waiting: read, clock: () => NOON });
 
     await expect.element(link('Applications')).toHaveAccessibleName('Applications 2 steps due');
     await expect.poll(countOf('Applications')).toBe('2');
@@ -193,6 +138,11 @@ describe('what’s waiting, counted in the rail', () => {
     await expect.element(link('Interviews')).toHaveAccessibleName('Interviews');
     set({ due: ['2026-12-15', '2026-12-20'], ends: [] });
     await expect.element(link('Applications')).toHaveAccessibleName('Applications 1 step due');
+    // Named from what it shows, so its name holds the words on screen (WCAG 2.5.3).
+    expect(link('Applications').element().hasAttribute('aria-label')).toBe(false);
+    set({ due: Array.from({ length: 1_204 }, () => '2026-12-15'), ends: [] });
+    await expect.element(link('Applications')).toHaveAccessibleName('Applications 99+ steps due');
+    await expect.poll(countOf('Applications')).toBe('99+');
     set({ due: ['2026-12-20'], ends: [] });
     await expect.element(link('Applications')).toHaveAccessibleName('Applications');
     expect(link('Applications').element().textContent).toBe('Applications');
@@ -203,7 +153,7 @@ describe('what’s waiting, counted in the rail', () => {
       due: [],
       ends: [NOON - HOUR, NOON + HOUR, NOON + 72 * HOUR],
     });
-    show(counting(0).fresh, 'interviews', false, { waiting: read, clock: () => NOON });
+    show('interviews', false, { waiting: read, clock: () => NOON });
 
     await expect.element(link('Interviews')).toHaveAccessibleName('Interviews 2 coming up');
     await expect.poll(countOf('Interviews')).toBe('2');
@@ -214,7 +164,7 @@ describe('what’s waiting, counted in the rail', () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     let now = new Date(2026, 11, 15, 23, 59, 30).getTime();
     const { read } = waitingFor({ due: ['2026-12-16'], ends: [now + 40_000] });
-    show(counting(0).fresh, 'jobs', false, { waiting: read, clock: () => now });
+    show('jobs', false, { waiting: read, clock: () => now });
     await expect.element(link('Interviews')).toHaveAccessibleName('Interviews 1 coming up');
     await expect.element(link('Applications')).toHaveAccessibleName('Applications');
 
@@ -250,7 +200,7 @@ describe('the rail’s look', () => {
       document.body.append(host);
       root = createRoot(host);
       flushSync(() => {
-        root?.render(createElement(Shell, { pages, fresh: counting(0).fresh }));
+        root?.render(createElement(Shell, { pages }));
       });
       await expect.element(link('Jobs')).toBeVisible();
       const before = link('Jobs').element().getBoundingClientRect().top;
@@ -275,7 +225,7 @@ describe('the rail’s look', () => {
     for (const route of ROUTES) {
       location.hash = `#/${route}`;
       flushSync(() => {
-        root?.render(createElement(Shell, { pages, fresh: counting(0).fresh }));
+        root?.render(createElement(Shell, { pages }));
       });
       const main = page.getByRole('main');
       await expect.element(main).toBeInTheDocument();
@@ -300,7 +250,7 @@ describe('the rail’s look', () => {
       document.body.append(host);
       root = createRoot(host);
       flushSync(() => {
-        root?.render(createElement(Shell, { pages, fresh: counting(0).fresh }));
+        root?.render(createElement(Shell, { pages }));
       });
       const panel = page.getByRole('main').element().firstElementChild;
       if (panel === null) throw new Error('No body');
@@ -316,7 +266,7 @@ describe('the rail’s look', () => {
   });
 
   it('marks the page it’s on with a short bar in the accent at its chip’s start, and no other', async () => {
-    show(counting(0).fresh, 'applications');
+    show('applications');
     const current = link('Applications');
     await expect.element(current).toHaveAttribute('aria-current', 'page');
 
@@ -337,7 +287,7 @@ describe('the rail’s look', () => {
   });
 
   it('lights Settings while the report shows, as where they are, not as the page', async () => {
-    show(counting(0).fresh, 'report');
+    show('report');
     const settings = link('Settings');
     await expect.element(settings).toHaveAttribute('aria-current', 'true');
     expect(document.querySelectorAll('nav [aria-current="page"]')).toHaveLength(0);
@@ -348,11 +298,15 @@ describe('the rail’s look', () => {
     expect(getComputedStyle(link('Jobs').element(), '::before').content).toBe('none');
   });
 
-  it('counts what’s new in the muted small type, not on the highlighter', async () => {
-    show(counting(12).fresh);
-    await expect.poll(shownBeside).toBe('12');
+  it('counts what’s waiting in the muted small type, not on the highlighter', async () => {
+    const { read } = waitingFor({ due: ['2026-12-15'], ends: [] });
+    const noon = new Date(2026, 11, 15, 12).getTime();
+    show('applications', false, { waiting: read, clock: () => noon });
+    const applications = link('Applications');
+    await expect.element(applications).toHaveAccessibleName('Applications 1 step due');
 
-    const count = getComputedStyle(jobs().element().firstElementChild ?? jobs().element());
+    const element = applications.element();
+    const count = getComputedStyle(element.firstElementChild ?? element);
     expect([count.color, count.backgroundColor, count.fontSize]).toEqual([
       token('--panel-muted'),
       'rgba(0, 0, 0, 0)',
@@ -363,12 +317,12 @@ describe('the rail’s look', () => {
 
 describe('a page’s errors', () => {
   it('report the page they’re on as their step', async () => {
-    show(counting(0).fresh, 'stories', true);
+    show('stories', true);
     await expectReportIt('E507', 'stories');
     root?.unmount();
     document.body.replaceChildren();
 
-    show(counting(0).fresh, 'applications', true);
+    show('applications', true);
     await expectReportIt('E507', 'applications');
   });
 });
@@ -406,7 +360,7 @@ describe('a page’s heading', () => {
     document.body.append(host);
     root = createRoot(host);
     flushSync(() => {
-      root?.render(createElement(Shell, { pages, fresh: counting(0).fresh }));
+      root?.render(createElement(Shell, { pages }));
     });
 
     location.hash = '#/jobs';
@@ -458,9 +412,7 @@ describe('one thing’s page', () => {
     document.body.append(host);
     root = createRoot(host);
     flushSync(() => {
-      root?.render(
-        createElement(Shell, { pages, fresh: counting(0).fresh, ...(notice && { notice }) }),
-      );
+      root?.render(createElement(Shell, { pages, ...(notice && { notice }) }));
     });
   }
 

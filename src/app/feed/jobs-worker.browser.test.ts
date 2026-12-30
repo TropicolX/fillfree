@@ -17,8 +17,8 @@ const ANSWERS = `
     if (data.is === 'read') {
       const known = { times: 0, hasOrder: false };
       postMessage({ is: 'answer', id: data.id, answer: { read: { here: 32 }, known } });
-    } else if (data.ask.what === 'newBeside') {
-      postMessage({ is: 'answer', id: data.id, answer: 7 });
+    } else if (data.ask.what === 'jobAt') {
+      postMessage({ is: 'answer', id: data.id, answer: { job: 7 } });
     } else {
       setTimeout(() => { throw new Error('No memory left.'); });
     }
@@ -30,7 +30,7 @@ it('asks the worker of its jobs, and says so where it breaks', async () => {
   onTestFinished(setLogSink((level, message) => logged.push([level, message])));
   const jobs = await jobsInWorker(scriptOf(ANSWERS))({ since: 0 });
   expect(jobs.read.here).toBe(32);
-  expect(await jobs.newBeside()).toBe(7);
+  expect(await jobs.jobAt('7')).toEqual({ job: 7 });
   expect(logged).toEqual([]);
   await expect(jobs.all()).rejects.toThrow('No memory left.');
   expect(logged).toEqual([['error', 'Jobs: the list’s worker broke']]);

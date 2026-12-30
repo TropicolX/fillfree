@@ -13,7 +13,7 @@ import styles from './your-search.module.css';
 /*
  * New jobs under the search, with the panel away from a job (DESIGN 7, "New jobs in the panel,
  * away from a job"): the best fits of those kept since the person looked at the Jobs page, each
- * opening the job's page in the dashboard, then how many more there are there.
+ * opening the job's page in the dashboard, then the way to the rest.
  */
 
 export function NewJobs({
@@ -81,10 +81,10 @@ export function NewJobs({
           );
         })}
       </ul>
-      {shown.more > 0 && (
+      {shown.hasMore && (
         <p className={styles['more']}>
           <ButtonLink variant="link" inLine href={jobsPage} target="_blank" rel="noreferrer">
-            {`${String(shown.more)} more on the Jobs page`}
+            More on the Jobs page
           </ButtonLink>
         </p>
       )}

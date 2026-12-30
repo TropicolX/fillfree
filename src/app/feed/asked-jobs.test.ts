@@ -91,7 +91,6 @@ describe('the jobs read into the page', () => {
     expect(here.read).toStrictEqual({ ...rest, theirs: ['SE'], look, readAt: 5_000 });
     expect(await here.all()).toMatchObject({ count: 4, hasKept: true, boards: 1 });
     expect(await idsOf(here, { page: 2 })).toEqual(['j4']);
-    expect(await here.freshFor([{}, { role: 'cook' }])).toEqual([2, 0]);
     expect(await here.jobAt('j2')).toEqual({ job: job(2), isNew: true });
     expect(await here.jobAt('j9')).toBeUndefined();
     expect(await here.atCompanyOf(job(1), 2)).toEqual({ jobs: jobs(2, 3), count: 3 });
@@ -103,7 +102,6 @@ describe('the jobs read into the page', () => {
     const some = [job(1, { postedAt: readAt - DAY }), job(2, { postedAt: readAt - 40 * DAY })];
     const here = new JobsHere(every(some), { look: LOOK, readAt });
     expect(await idsOf(here, { search: { posted: 'week' } })).toEqual(['j1']);
-    expect(await here.freshFor([{ posted: 'week' }])).toEqual([1]);
   });
 
   it('have no order by fit until every one is worked out, and say when they do', async () => {
@@ -534,14 +532,5 @@ describe('the jobs read into the page', () => {
       expect((await here.jobAt(on(3)))?.job.title).toBe('Night Diver');
       expect((await here.all()).count).toBe(2);
     });
-  });
-
-  it('say how many are on the board now that aren’t among them', async () => {
-    const newBeside = vi.fn(() => Promise.resolve(6));
-    const listed = jobs(1, 2);
-    const here = new JobsHere(every(listed), { ...READ, newBeside });
-    expect(await here.newBeside()).toBe(6);
-    expect(newBeside).toHaveBeenCalledWith(listed);
-    expect(await new JobsHere(every(listed), READ).newBeside()).toBe(0);
   });
 });

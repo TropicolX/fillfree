@@ -689,15 +689,14 @@ async function start() {
       cameSince: async () => {
         const since = await visit;
         if (since === undefined) return undefined;
-        const [found, sent, interviews] = await Promise.all([
-          jobs.newSince(since),
+        const [sent, interviews] = await Promise.all([
           new RecordsRepository(getDb()).sentByAgentSince(since),
           new KeptInterviews(getDb()).all(),
         ]);
         const met = interviews.filter(
           (interview) => interview.foundAt > since && !isByHand(interview),
         ).length;
-        return { since, jobs: found, sent, interviews: met };
+        return { since, sent, interviews: met };
       },
       lookUp: async (job) => jobs.applyAt(job.id, await applicationFor(job)),
       lookFor: employerLookUp({ db: getDb(), settings }),
@@ -847,7 +846,6 @@ async function start() {
                   <Shell
                     pages={pages}
                     notice={(empty) => <FinishSetup settings={settings} line={!empty} />}
-                    fresh={fresh}
                     waiting={waiting}
                     ask={ask}
                   />
