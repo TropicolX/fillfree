@@ -7,6 +7,7 @@ import { cleaned, titleOf } from './company';
 import { siteOn } from './job-page';
 import { isCalled, isNamedFor } from './logo-whose';
 import { seenOf } from './page-heading';
+import { READ_AS_ANY } from './sites';
 
 /*
  * Whose an employer's own site is, and which country it's in, by its front page and its address. Its
@@ -24,11 +25,13 @@ const JOBS_AT =
   /^.*\b(?:careers?|empleos?|jobs?|karriere|opportunities|stellen(?:angebote)?|vacancies)\s+(?:@|at|bei|en|with)\s+(?:the\s+)?/i;
 /** And after it: "Kelpline Career Site". */
 const ITS_JOBS = /\s+(?:career site|jobs|karriere|recruitment|vacatures)$/i;
-/** Systems for careers sites that are each a company's own, by the first name in its address. */
+/**
+ * Systems for careers sites that are each a company's own, by the first name in its address: those
+ * read here, and others whose sites the crawls have.
+ */
 const SYSTEMS = new Set([
   'applicantpool.com',
   'applicantpro.com',
-  'catsone.com',
   'csod.com',
   'current-vacancies.com',
   'eightfold.ai',
@@ -43,7 +46,10 @@ const SYSTEMS = new Set([
   'softgarden.io',
   'trakstar.com',
   'welcomekit.co',
+  ...READ_AS_ANY,
 ]);
+/** What some put before that name, in one of a few languages: "jobs.kelpline.bizneo.cloud". */
+const FOR_JOBS = /^(?:careers?|empleos?|jobs?|karriere|stellen|trabaj[ao]s?|vacantes?|vagas|www)$/i;
 
 /** The longest a name is, in words, where the address has only its start: past that it's a sentence. */
 const MOST_WORDS = 5;
@@ -95,7 +101,10 @@ export function ownerOf(host: string, front: string): string {
   const on = domainOf(written) ?? { name: host, domain: host };
   const system = SYSTEMS.has(on.domain) ? on.name : undefined;
   // Some have a part of the system's own between the two: "kelpline.hire.trakstar.com".
-  const [first] = written.replace(/^www\./, '').split('.');
+  const first = written
+    .slice(0, -on.domain.length - 1)
+    .split('.')
+    .find((part) => part !== '' && !FOR_JOBS.test(part));
   const name = (system === undefined ? undefined : first) ?? on.name;
   const theirs = (words: string) =>
     namesIn(words).filter((one) => system === undefined || !isNamedFor(system, one));

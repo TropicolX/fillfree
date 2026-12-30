@@ -5,7 +5,8 @@
 // of its files that have been read are kept with the sites, so once they all are there's nothing more
 // to ask for. To them are added those that `pnpm jobs:crawl-careers` has found so far in newer crawls,
 // from the folder's `crawled/`, and the websites of the employers with jobs on a job system
-// (`on-systems.ts`), which may have more of them. No site is asked for anything here.
+// (`on-systems.ts`), which may have more of them. Then the sites that the newest web graph (`web-graph.ts`)
+// has on the job systems that are read as any other site is. No site is asked for anything here.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,9 +17,30 @@ import { writeWhole } from './kept-files';
 import { domainFor } from './logo-places';
 import { websitesOnSystems } from './on-systems';
 import { PARTS, sitesIn, type Seen } from './web-data';
+import { graphs, hostsIn } from './web-graph';
+
+/**
+ * Job systems with no reader of their own, as an employer's site there can be read as any other is:
+ * with its jobs in a sitemap, or by its links. Their terms, read in December 2026, don't keep programs
+ * out.
+ */
+export const READ_AS_ANY: readonly string[] = [
+  'bizneo.cloud',
+  'catsone.com',
+  'checkwritersrecruit.com',
+  'dvinci-hr.com',
+  'eploy.net',
+  'flair.hr',
+  'hiringthing.com',
+  'jobtoolz.com',
+  'onlyfy.jobs',
+  'talent-soft.com',
+  'talexio.com',
+  'varbi.com',
+];
 
 const Sites = z.object({
-  /** The files that have been read. */
+  /** The files that have been read, and which web graph was for which job system. */
   read: z.array(z.string()),
   /** The sites, by their hosts, each with how most of its jobs' pages were written (`shapeOf`). */
   sites: z.record(z.string(), z.array(z.string())),
@@ -143,15 +165,8 @@ const websitesIn = (folder: string): Sites['sites'] =>
       .map(([address]) => new URL(address).host),
   );
 
-/**
- * Adds the sites in newer crawls, those of employers on job systems, and those in the files a folder
- * hasn't read yet to its `sites.json`, and says how many each had.
- */
-export async function findSites(
-  folder: string,
-  say: (line: string) => void,
-  send: typeof fetch = fetch,
-): Promise<void> {
+/** What a folder has read, and what adds the sites found in something to its `sites.json`. */
+function opened(folder: string, say: (line: string) => void) {
   const { read, sites } = readSites(folder);
   const add = (name: string, found: Sites['sites']) => {
     // One that's known by its other name, with "www." or without, goes on as it's kept.
@@ -165,6 +180,19 @@ export async function findSites(
     const [many, all] = [found, sites].map((some) => String(Object.keys(some).length));
     say(`${name}: ${many} careers sites, ${all} in all`);
   };
+  return { read, add };
+}
+
+/**
+ * Adds the sites in newer crawls, those of employers on job systems, and those in the files a folder
+ * hasn't read yet to its `sites.json`, and says how many each had.
+ */
+export async function findSites(
+  folder: string,
+  say: (line: string) => void,
+  send: typeof fetch = fetch,
+): Promise<void> {
+  const { read, add } = opened(folder, say);
   add('Employers on job systems', websitesIn(folder));
   // Each time, as a crawl's pages are opened over days and there can be more of its sites now.
   for (const [crawl, found] of crawledIn(folder)) add(crawl, found);
@@ -176,13 +204,37 @@ export async function findSites(
   }
 }
 
+/**
+ * Adds the sites that the newest web graph has on those job systems. Each graph is read once for
+ * each: a crawl opens only some of a system's sites, but some page links to nearly all of them.
+ */
+export async function findLinked(
+  folder: string,
+  say: (line: string) => void,
+  send: typeof fetch = fetch,
+  systems = READ_AS_ANY,
+): Promise<void> {
+  const [graph = ''] = await graphs(send);
+  const { read, add } = opened(folder, say);
+  const nameOf = (domain: string) => `${graph}, ${domain}`;
+  const unread = systems.filter((domain) => !read.includes(nameOf(domain)));
+  if (unread.length === 0) return;
+  const starts = unread.map((domain) => `${domain.split('.').reverse().join('.')}.`);
+  const hosts = await hostsIn(graph, send, starts);
+  read.push(...unread.map(nameOf));
+  // An employer's has no "www.": the system's certificate doesn't cover one that does.
+  add(graph, byHost(hosts.map(bare)));
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [folder] = process.argv.slice(2);
   if (folder === undefined) {
     console.error('Which folder? It gets sites.json.');
     process.exit(2);
   }
-  await findSites(folder, (line) => {
+  const say = (line: string) => {
     console.log(line);
-  });
+  };
+  await findSites(folder, say);
+  await findLinked(folder, say);
 }

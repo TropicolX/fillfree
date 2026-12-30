@@ -12,6 +12,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { addressesOn } from '../../src/boards/on-page';
 import { BoardEmployer, type EmployerJobs } from '../../src/job-board/job';
+import { packOf } from '../../src/job-board/word-index';
 import { matchOf } from '../../src/jobs/match';
 import { isForOthers } from './agency';
 import { boardAsker, OUT_OF_TIME, type Answer, type Ask } from './ask';
@@ -33,7 +34,7 @@ import { isAskedInPart, readLinked, type Linked, type Telling } from './linked-s
 import { memorySaid } from './memory';
 import { readLinks, writeLinks } from './page-links';
 import { rulesIn, type Rules } from './robots';
-import { bare, isOneEmployers, readSites } from './sites';
+import { bare, isOneEmployers, READ_AS_ANY, readSites } from './sites';
 import { SYSTEMS } from './systems';
 import { ownerOf } from './whose-site';
 
@@ -188,6 +189,18 @@ function dueNow(
   return hosts
     .filter((host) => now - triedAt(host) >= leftFor(host))
     .sort((a, b) => Number(hasJobs(b)) - Number(hasJobs(a)) || triedAt(a) - triedAt(b));
+}
+
+/** How many sites on one of those job systems are read at once. */
+const AT_ONCE_THERE = 3;
+/**
+ * What a site is read in turn with: those on one domain are likely on one system, so they're read one
+ * after another. A job system that's known to be one, with hundreds of employers, has a few turns.
+ */
+function turnOf(host: string): string {
+  const domain = domainOf(host);
+  const turn = READ_AS_ANY.includes(domain) ? packOf(host, AT_ONCE_THERE) : 0;
+  return `${domain} ${String(turn)}`;
 }
 
 /** Whether a site's jobs are on Eightfold's system, whose guard goes by all of its sites at once. */
@@ -372,8 +385,7 @@ export async function readCareers(
       })
       .catch(orSay(host));
   };
-  // Those on one domain are likely on one system, so they're read one after another.
-  const waiting = [...Map.groupBy(due, domainOf).values()];
+  const waiting = [...Map.groupBy(due, turnOf).values()];
   const work = async () => {
     for (let theirs = waiting.shift(); theirs !== undefined; theirs = waiting.shift()) {
       for (const host of theirs) await look(host).catch(orSay(host));
