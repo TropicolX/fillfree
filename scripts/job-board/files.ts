@@ -29,7 +29,7 @@ import { matchOf, nameOfPlace, placesFit } from '../../src/jobs/match';
 import { asRead } from './as-read';
 import { onCareers, type OnCareers } from './careers';
 import { keyOf, type Held } from './collect';
-import { withoutItsPage } from './company';
+import { isAside, withoutItsPage } from './company';
 import { readTowns } from './gazetteer';
 import { onHimalayas } from './himalayas';
 import { readHeld, readKnown, type Known } from './known';
@@ -279,7 +279,7 @@ interface HeldIn {
 
 function heldIn(folder: string, now: number): HeldIn {
   const held = readHeld(folder);
-  const known = readKnown(folder);
+  const known = readKnown(folder)?.filter((employer) => !isAside(employer));
   // Going on without them would take every job off the board.
   if (known === undefined || held.size === 0) {
     throw new Error(

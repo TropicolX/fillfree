@@ -42,6 +42,23 @@ export function withoutItsPage(name: string): string {
   return its === '' || NO_NAME.test(its) ? name : its;
 }
 
+/**
+ * What an employer on Greenhouse calls the boards it has besides its public one: for its own people
+ * and those they know, for whoever is sent a link, or with each job once for every town around, to
+ * be passed on to other sites.
+ */
+const ASIDE =
+  /internal|referral|managed[ _]posts|hidden (?:board|events|\()|private (?:job|role)|[([]private[)\]]$| private$/i;
+/** What a board is called that's there to try things on: "Kelpline Sandbox", "Sandbox: Kelpline". */
+const TRIAL = /sandbox[\]:]|(?<!^the)[ (-]sandbox| (?:demo|test) account$| demo(?: \d+)?$/i;
+const TRIAL_AT = /(?<!^|^the)sandbox$/;
+
+/** Whether an employer's board isn't meant for everyone, by its name there and the employer's. */
+export const isAside = ({ board, name, company = '' }: OnBoard & { company?: string }): boolean =>
+  (board === 'greenhouse' && (ASIDE.test(name) || ASIDE.test(company))) ||
+  TRIAL.test(company) ||
+  TRIAL_AT.test(name);
+
 /** What an employer is called in its board's list, where the list says. */
 export function namedInList(data: unknown): string | undefined {
   if (typeof data === 'string') return cleaned(saidIn(allIn(readXml(data), 'channel')[0], 'title'));
