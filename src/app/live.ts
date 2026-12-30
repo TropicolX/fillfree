@@ -3,7 +3,7 @@ import { liveQuery } from 'dexie';
 
 /*
  * A value read from fillfree's database and kept up to date as what it's read from changes, for
- * a dashboard page to show as the background works: the rail's new-jobs count, and the queue.
+ * a dashboard page to show as the background works: the queue, and the first jobs of all.
  */
 
 /**

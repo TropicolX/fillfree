@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { Dexie, type Table } from 'dexie';
 import { afterEach, describe, expect, it } from 'vitest';
+import { STARTER_EMPLOYERS } from '../feed/starter';
 import { AppDb } from './db';
 import { applyMigrations, MIGRATIONS, type Migration } from './migrations';
 
@@ -636,6 +637,30 @@ describe('AppDb', () => {
 
     const db = track(new AppDb(name));
     expect((await db.bank.toArray()).map((entry) => entry.id)).toEqual(['a1']);
+  });
+
+  it('keeps only the employers they added, or all the feed read where the job board is off', async () => {
+    const kelpline = { board: 'ashby', name: 'kelpline', company: 'Kelpline' };
+    // One of those fillfree chose that they added again, on the board as its address was typed.
+    const [first, ...others] = STARTER_EMPLOYERS;
+    const all = [{ ...first, name: first?.name.toUpperCase() }, ...others, kelpline];
+    const after = async (rows: Record<string, unknown>) => {
+      const name = crypto.randomUUID();
+      const v32 = new AppDb(name, MIGRATIONS.slice(0, 32));
+      await v32.settings.bulkPut(Object.entries(rows).map(([key, value]) => ({ key, value })));
+      v32.close();
+      const db = track(new AppDb(name));
+      return (await db.settings.get('feedEmployers'))?.value;
+    };
+    expect(await after({ feedEmployers: all })).toEqual([kelpline]);
+    expect(await after({ feedEmployers: all, boardPlaces: ['SE'] })).toEqual([kelpline]);
+    expect(await after({ feedEmployers: others })).toEqual([]);
+    expect(await after({ theme: 'dark' })).toBeUndefined();
+    expect(await after({ feedEmployers: all, boardPlaces: [] })).toEqual(all);
+    expect(await after({ feedEmployers: [], boardPlaces: [] })).toEqual([]);
+    expect(await after({ boardPlaces: [] })).toEqual(STARTER_EMPLOYERS);
+    // One that can't be read doesn't stop the rest.
+    expect(await after({ feedEmployers: 'Kelpline' })).toBe('Kelpline');
   });
 
   it('upgrades a version 1 database without losing settings', async () => {

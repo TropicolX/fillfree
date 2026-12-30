@@ -1,7 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import type { Mode } from '../../agent/policy';
+import { capitalized } from '../../lib/text';
 import { figure } from '../../lib/written-in';
 import type { ThemePreference } from '../../ui/theme';
+import { EVERYWHERE, NOWHERE_SAID } from '../../job-board/places';
+import { placesWords, theirOwn } from '../feed/board-places';
 import { SETTINGS_PARTS, settingsAt, type SettingsPart } from '../router';
 import { useTheme } from '../theme';
 import type { Standing } from './standing';
@@ -33,8 +36,20 @@ const LOOKS: Readonly<Record<ThemePreference, string>> = {
   system: 'Same as your computer',
 };
 
-const employersIn = (count: number) =>
-  count === 0 ? 'No employers yet' : `${figure(count)} ${count === 1 ? 'employer' : 'employers'}`;
+/** The places whose jobs they see, on a tile's one line: more than one country is a count. */
+const placesIn = (places: readonly string[]) => {
+  const named = theirOwn(places).filter((id) => id !== NOWHERE_SAID).length;
+  const all = places.includes(EVERYWHERE) ? 'all but ' : '';
+  if (named > 1) return `${all}${figure(named)} countries`;
+  return named === 1 && all !== '' ? 'all but one country' : placesWords(places);
+};
+
+/** Where their jobs come from: the job board, or with it off, the employers in their feed. */
+const jobsFrom = ({ places, employers }: { places: readonly string[]; employers: number }) => {
+  if (places.length > 0) return capitalized(placesIn(places));
+  if (employers === 0) return 'No employers yet';
+  return `${figure(employers)} ${employers === 1 ? 'employer' : 'employers'}`;
+};
 
 /** What `value` is said as, once it's read. */
 const once = <T,>(value: T | undefined, words: (value: T) => string) =>
@@ -44,13 +59,13 @@ const once = <T,>(value: T | undefined, words: (value: T) => string) =>
 function useFacts(standing: Standing): Readonly<Record<SettingsPart, string | undefined>> {
   const ai = useSyncExternalStore(standing.ai.subscribe, standing.ai.value);
   const mode = useSyncExternalStore(standing.mode.subscribe, standing.mode.value);
-  const employers = useSyncExternalStore(standing.employers.subscribe, standing.employers.value);
+  const jobs = useSyncExternalStore(standing.jobs.subscribe, standing.jobs.value);
   const totals = useSyncExternalStore(standing.totals.subscribe, standing.totals.value);
   const { preference } = useTheme();
   return {
     ai: ai === null ? 'Not connected yet' : ai,
     applying: once(mode, (each) => GOES[each]),
-    jobs: once(employers, employersIn),
+    jobs: once(jobs, jobsFrom),
     privacy: once(totals, (on) => `Anonymous totals ${on ? 'on' : 'off'}`),
     look: LOOKS[preference],
   };

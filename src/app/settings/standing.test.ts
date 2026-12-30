@@ -63,29 +63,27 @@ describe('how each part of Settings stands', () => {
     const { stands, settings, connections } = standing();
     const ai = follow(stands, 'ai');
     const mode = follow(stands, 'mode');
-    const employers = follow(stands, 'employers');
+    const jobs = follow(stands, 'jobs');
     const totals = follow(stands, 'totals');
     // Not read yet, so nothing's said, and nothing's said wrongly.
-    expect([ai(), mode(), employers(), totals()]).toEqual([
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-    ]);
+    expect([ai(), mode(), jobs(), totals()]).toEqual([undefined, undefined, undefined, undefined]);
     await vi.waitFor(() => {
       expect([ai(), mode(), totals()]).toEqual([null, 'review-before-submit', true]);
-      expect(employers()).toBeGreaterThan(0);
+      expect(jobs()).toEqual({ places: ['everywhere'], employers: 0 });
     });
 
     await connections.save(KEY);
     await settings.set('agentMode', 'auto-submit');
-    await settings.set('feedEmployers', []);
+    await settings.set('boardPlaces', []);
+    await settings.set('feedEmployers', [
+      { board: 'ashby', name: 'kelpline', company: 'Kelpline' },
+    ]);
     await settings.set('totalsOn', false);
     await vi.waitFor(() => {
-      expect([ai(), mode(), employers(), totals()]).toEqual([
+      expect([ai(), mode(), jobs(), totals()]).toEqual([
         'Your OpenAI key',
         'auto-submit',
-        0,
+        { places: [], employers: 1 },
         false,
       ]);
     });

@@ -1,6 +1,8 @@
 import type { Dexie, Transaction, Version } from 'dexie';
 import { postingAt } from '../boards/posting';
 import { jobOfTitle, WORKABLE_FORM } from '../companies/job-named';
+import { type Employer, isSameEmployer } from '../feed/employer-board';
+import { STARTER_EMPLOYERS } from '../feed/starter';
 import { listedKey } from '../jobs/job';
 import { matchOf } from '../jobs/match';
 import { invariant } from '../lib/invariant';
@@ -278,6 +280,26 @@ export const MIGRATIONS: readonly Migration[] = [
   // The job board's jobs of every country, on their shelves (SPEC 4.3b): what's here, and each file by
   // its name.
   { version: 32, stores: { shelves: 'name' } },
+  {
+    // The feed no longer starts with employers of fillfree's choosing, as the job board has their
+    // jobs (SPEC 4.3b), so they go from a list kept with them in it. With the board off they're
+    // where the person's jobs come from, so there they become the person's own.
+    version: 33,
+    stores: {},
+    upgrade: async (tx) => {
+      const settings = tx.table<{ key: string; value: unknown }>('settings');
+      const [places, employers] = await settings.bulkGet(['boardPlaces', 'feedEmployers']);
+      if (Array.isArray(places?.value) && places.value.length === 0) {
+        const theirs = employers ?? { key: 'feedEmployers', value: [...STARTER_EMPLOYERS] };
+        await settings.put(theirs);
+      } else if (Array.isArray(employers?.value)) {
+        const value = (employers.value as readonly Employer[]).filter(
+          (each) => !STARTER_EMPLOYERS.some((starter) => isSameEmployer(starter, each)),
+        );
+        await settings.put({ key: 'feedEmployers', value });
+      }
+    },
+  },
 ];
 
 /** Declares every version on `db`, oldest first. Call it in the constructor, before the db opens. */

@@ -3,6 +3,7 @@ import type { Connections } from '../../ai/connections';
 import { logger } from '../../lib/logger';
 import type { SettingsRepository } from '../../storage/settings';
 import type { TotalsSwitch } from '../../totals/switch';
+import { placesSeen } from '../feed/board-for';
 import { live, type Live } from '../live';
 import { connectionName } from './connection-name';
 
@@ -17,8 +18,8 @@ export interface Standing {
   readonly ai: Live<string | null | undefined>;
   /** How far fillfree goes with an application. */
   readonly mode: Live<Mode | undefined>;
-  /** How many employers' boards the feed reads. */
-  readonly employers: Live<number | undefined>;
+  /** The places whose jobs they see on the job board, and how many employers' boards the feed reads. */
+  readonly jobs: Live<{ places: readonly string[]; employers: number } | undefined>;
   /** Whether the anonymous totals are sent. */
   readonly totals: Live<boolean | undefined>;
 }
@@ -61,7 +62,13 @@ export const standingOf = ({
     return used === undefined ? null : connectionName(used);
   }, undefined),
   mode: live(() => settings.get('agentMode'), undefined),
-  employers: live(async () => (await settings.get('feedEmployers')).length, undefined),
+  jobs: live(async () => {
+    const [places, employers] = await Promise.all([
+      placesSeen(settings),
+      settings.get('feedEmployers'),
+    ]);
+    return { places, employers: employers.length };
+  }, undefined),
   totals:
     totals.watch === undefined
       ? live(() => totals.read(), undefined)

@@ -54,7 +54,7 @@ function show(
   const standing = {
     ai: kept(said.ai),
     mode: kept(said.mode),
-    employers: kept(said.employers),
+    jobs: kept(said.jobs),
     totals: kept(said.totals),
   };
   const host = document.createElement('div');
@@ -74,6 +74,8 @@ function show(
   return standing;
 }
 
+/** Jobs from these places on the job board, with an employer of their own in the feed. */
+const from = (...places: string[]) => ({ places, employers: 1 });
 const tile = (name: string) => page.getByRole('link', { name: new RegExp(`^${name}( |$)`, 'u') });
 const NAMES = ['Your AI', 'Applying', 'Jobs and reminders', 'Privacy and data', 'Look and help'];
 const facts = () =>
@@ -82,11 +84,16 @@ const boxes = () => NAMES.map((name) => tile(name).element().getBoundingClientRe
 
 describe('Settings’ parts', () => {
   it('has a tile for each, with how it stands now, at an address of its own', async () => {
-    show({ ai: 'Your OpenAI key', mode: 'review-every-step', employers: 1, totals: false });
+    show({
+      ai: 'Your OpenAI key',
+      mode: 'review-every-step',
+      jobs: from('everywhere'),
+      totals: false,
+    });
     expect(facts()).toEqual([
       'Your OpenAI key',
       'Asks before each step',
-      '1 employer',
+      'All countries',
       'Anonymous totals off',
       'Light',
     ]);
@@ -105,24 +112,40 @@ describe('Settings’ parts', () => {
 
   it('says the others the way they’re chosen, and follows each as it changes', () => {
     const standing = show(
-      { ai: 'Ollama', mode: 'review-before-submit', employers: 1200, totals: true },
+      { ai: 'Ollama', mode: 'review-before-submit', jobs: from('SE', 'DE'), totals: true },
       { theme: 'system' },
     );
     expect(facts()).toEqual([
       'Ollama',
       'Stops before submitting',
-      '1,200 employers',
+      '2 countries',
       'Anonymous totals on',
       'Same as your computer',
     ]);
     standing.mode.say('auto-submit');
-    standing.employers.say(0);
+    standing.jobs.say(from('SE'));
     standing.totals.say(false);
-    expect(facts().slice(1, 4)).toEqual([
-      'Submits for you',
-      'No employers yet',
-      'Anonymous totals off',
-    ]);
+    expect(facts().slice(1, 4)).toEqual(['Submits for you', 'Sweden', 'Anonymous totals off']);
+  });
+
+  it.each([
+    [['everywhere', 'but:unsaid'], 'All countries'],
+    [['everywhere', 'but:DE'], 'All but one country'],
+    [['everywhere', 'but:DE', 'but:unsaid', 'but:US'], 'All but 2 countries'],
+    [['SE', 'unsaid'], 'Sweden'],
+    [['unsaid'], 'Places they don’t name'],
+  ])('says where the jobs from %j are', (places, words) => {
+    show({ jobs: from(...places) });
+    expect(facts()[2]).toBe(words);
+  });
+
+  it('says how many employers the feed reads where the job board is off', () => {
+    const standing = show({ jobs: { places: [], employers: 1200 } });
+    expect(facts()[2]).toBe('1,200 employers');
+    standing.jobs.say({ places: [], employers: 1 });
+    expect(facts()[2]).toBe('1 employer');
+    standing.jobs.say({ places: [], employers: 0 });
+    expect(facts()[2]).toBe('No employers yet');
   });
 
   it('marks the part shown, and only that', () => {
@@ -152,7 +175,7 @@ describe('Settings’ parts', () => {
     const before = boxes().map(({ top, height }) => [top, height]);
     standing.ai.say('Ollama');
     standing.mode.say('auto-submit');
-    standing.employers.say(16);
+    standing.jobs.say(from('everywhere'));
     standing.totals.say(true);
     expect(boxes().map(({ top, height }) => [top, height])).toEqual(before);
   });
@@ -167,7 +190,7 @@ describe('Settings’ parts', () => {
     const at = (width: number) => {
       root?.unmount();
       document.body.replaceChildren();
-      show({ ai: null, mode: 'auto-submit', employers: 16, totals: true }, { width });
+      show({ ai: null, mode: 'auto-submit', jobs: from('everywhere'), totals: true }, { width });
       const all = boxes();
       const right = Math.max(...all.map((box) => box.right));
       // No hole at the end of a row, and none of it past its edge.

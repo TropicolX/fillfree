@@ -365,7 +365,7 @@ const SHOWN: Readonly<Record<Route, (page: Page) => Locator>> = {
   profiles: (page) => page.getByText('Alex Rivera').first(),
   stories: (page) => page.getByText(STORY.label).first(),
   documents: (page) => page.getByRole('group', { name: /^Page 1 of \d+$/u }),
-  settings: (page) => page.getByRole('link', { name: 'Jobs and reminders' }).getByText(/\d/u),
+  settings: (page) => page.getByRole('link', { name: 'Jobs and reminders All countries' }),
   report: (page) => page.getByRole('heading', { level: 2, name: 'Report a problem' }),
 };
 

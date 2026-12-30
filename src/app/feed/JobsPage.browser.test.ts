@@ -294,7 +294,7 @@ describe('the feed’s page', () => {
     await expect
       .element(rows().first().getByRole('link', { name: 'Remote OK (job board)', exact: true }))
       .toHaveAttribute('href', 'https://remoteok.com/remote-jobs/9');
-    // Looking at it is seeing it, as it was when read: the rail's count goes.
+    // Looking at it is seeing it, as it was when read.
     expect(seen()).toBe(1);
   });
 

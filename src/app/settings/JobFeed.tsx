@@ -18,11 +18,10 @@ import { DOT } from '../../lib/text';
 import { SettingsSection } from './SettingsSection';
 
 /*
- * Settings' "Job feed" (SPEC 4.3: "company list is editable, with a sensible starter list"): the
- * employers whose own boards the feed reads, each removable, and one added from its
- * jobs page's address, which is where a board's name for an employer is. Newest first, so the ones
- * they added lead the ones it came with, and only the first five until "Show all" (DESIGN 7,
- * "Heads that step back once learned").
+ * Settings' "Job feed" (SPEC 4.3: "company list is editable"): the employers whose own boards the
+ * feed reads, each removable, and one added from its jobs page's address, which is where a board's
+ * name for an employer is. Newest first, and only the first five until "Show all" (DESIGN 7, "Heads
+ * that step back once learned").
  */
 
 /** How many employers show before "Show all". */
@@ -214,7 +213,7 @@ export function JobFeed({
       id="settings-feed"
       title="Job feed"
       heading={title}
-      lead="fillfree reads these employers’ job boards every 20 minutes, with Hacker News and Remote OK."
+      lead="fillfree checks the employers here for new jobs every 20 minutes, with Hacker News and Remote OK."
     >
       {employers === 'unread' && (
         <Failure error={ERRORS.feedRead} step="settings" className={styles['problem']} />
