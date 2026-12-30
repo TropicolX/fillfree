@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { headingAt } from './page-heading';
+import { headingsOn, saidIn, saysSo, seenOf } from './page-heading';
 
-const on = (path: string, page: string) => headingAt(`https://kelpline.example/${path}`, page);
+const on = (path: string, page: string) => {
+  const said = saidIn(`https://kelpline.example/${path}`);
+  return headingsOn(seenOf(page)).find(({ says }) => saysSo(says, said))?.says;
+};
 
 describe('the heading that says what a page’s address says', () => {
   it.each([
