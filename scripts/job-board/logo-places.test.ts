@@ -7,6 +7,9 @@ const on = (board: On['board'], name: string, company = 'Northwind Freight'): On
   name,
   company,
 });
+/** An employer on Paylocity, whose list there goes by this. */
+const ID = '4f0e8a52-0c1d-4b7e-9a36-1d2c3b4a5e6f';
+const PAYLOCITYS = on('careers', `recruiting.paylocity.com/${ID}`);
 /** What an employer's page has of it, where this is what comes, and from there: `job` is one it has. */
 function placesFrom(its: On, came: unknown, from?: string, job?: string): Places | undefined {
   const page = pageOf(its, job);
@@ -91,6 +94,7 @@ describe('an employer’s page on its board', () => {
       'lead',
     ],
     ['Gem', on('careers', 'jobs.gem.com/northwind'), 'https://jobs.gem.com/northwind', 'lead'],
+    ['Paylocity', PAYLOCITYS, `https://recruiting.paylocity.com/recruiting/jobs/All/${ID}`, 'lead'],
     [
       'Work at a Startup',
       on('work-at-a-startup', 'northwind-2'),
@@ -309,6 +313,18 @@ describe('what an employer’s page has of it', () => {
       `<script>${JSON.stringify({ careerPage: { urlLogo: logo, sections: [{ urlSite }] } })}</script>`;
     expect(placesFrom(its, page(site))).toEqual({ logo, site });
     for (const none of [null, '']) expect(placesFrom(its, page(none))).toEqual({ logo });
+  });
+
+  it('is the logo and the website that Paylocity has of it', () => {
+    const page = (data: object) =>
+      `<script>window.pageData = ${JSON.stringify({ Jobs: [], ...data })};</script>`;
+    const at = '/Recruiting/Jobs/GetLogoFileById?logoFileStoreId=41&moduleId=7';
+    const logo = `https://recruiting.paylocity.com${at}`;
+    const site = 'https://northwind.example/';
+    expect(placesFrom(PAYLOCITYS, page({ LogoUrl: at, LogoHref: site }))).toEqual({ logo, site });
+    expect(placesFrom(PAYLOCITYS, page({ LogoUrl: at, LogoHref: null }))).toEqual({ logo });
+    expect(placesFrom(PAYLOCITYS, page({ LogoUrl: '', LogoHref: site }))).toEqual({ site });
+    expect(placesFrom(PAYLOCITYS, '<div class="badjob"></div>')).toEqual({});
   });
 
   it('is what a job’s data says of whose it is, on the systems where that says it', () => {
