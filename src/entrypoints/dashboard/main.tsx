@@ -94,7 +94,7 @@ import { finding } from '../../calendars/find';
 import { InterviewsByHand, isByHand } from '../../calendars/interviews-by-hand';
 import { KeptInterviews } from '../../calendars/kept-interviews';
 import { createSiteAccess } from '../../permissions/access';
-import { isInEverySite } from '../../permissions/every-site';
+import { askForEverySite, isInEverySite } from '../../permissions/every-site';
 import { sitesInUse } from '../../permissions/sites-in-use';
 import { browserMicrophone } from '../../speech/microphone';
 import { QueueRepository } from '../../queue/queue-repository';
@@ -319,7 +319,7 @@ async function start() {
   const board = jobBoard(getDb(), settings, {
     ask: askForBoard,
     startupJobsKey: () => secrets.get(STARTUP_JOBS_KEY),
-    isInEverySite,
+    everySite: { isAllowed: () => isInEverySite(), allow: () => askForEverySite() },
   });
   const postings: PostingsOf = (ids) => getDb().postings.bulkGet([...ids]);
   // Each job's resume, tailored to it: one for both pages, so a request a job's detail starts is

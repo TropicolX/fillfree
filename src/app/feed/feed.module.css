@@ -817,6 +817,36 @@
   font: var(--type-body);
 }
 
+/* A posting on its employer's own site: where it is, the ways to it, and what the browser asks. */
+.showIt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  align-items: flex-start;
+}
+
+.showItLead {
+  margin: 0;
+  color: var(--panel-text);
+  font: var(--type-body);
+}
+
+.showItSaid {
+  margin: 0;
+  color: var(--panel-text);
+  font: var(--type-small);
+}
+
+.showItSaid:empty {
+  display: none;
+}
+
+.showItWhy {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
 /* The posting, under a rule that ends the job's heading and its ways on. */
 .detailPosting {
   display: flex;

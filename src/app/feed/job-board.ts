@@ -130,6 +130,11 @@ export interface JobBoard {
    */
   open: (job: Job) => Promise<{ job: Job; posting: KeptPosting | undefined }>;
   /**
+   * Asks the browser to let fillfree into every site, so that a job on its employer's own opens with
+   * its posting: straight from a press, before any `await`.
+   */
+  allowEverySite: () => Promise<boolean>;
+  /**
    * The company a role's words name whose job board is there and empty, as its name is written: none
    * where there's no such company, or it can't be told now.
    */
@@ -142,15 +147,15 @@ export function jobBoard(
   {
     ask,
     startupJobsKey,
-    isInEverySite,
+    everySite,
     send = fetch,
   }: {
     /** Asks the background for the files, or the counts alone. */
     ask: (only?: 'counts') => Promise<boolean>;
     /** Their key for Startup Jobs, where they've given one. */
     startupJobsKey: () => Promise<string | undefined>;
-    /** Whether the browser lets fillfree into every site, to read a posting on an employer's own. */
-    isInEverySite: () => Promise<boolean>;
+    /** Every site, to read a posting on an employer's own: whether it's allowed, and asking for it. */
+    everySite: { isAllowed: () => Promise<boolean>; allow: () => Promise<boolean> };
     send?: typeof fetch;
   },
 ): JobBoard {
@@ -176,7 +181,7 @@ export function jobBoard(
     const isThere = listings.some(({ source }) => source === STARTUP_JOBS);
     const key = isThere ? await startupJobsKeyTaken() : undefined;
     const isOnOwnSite = listings.some(({ source }) => source === CAREERS);
-    const mayRead = isOnOwnSite && (await isInEverySite());
+    const mayRead = isOnOwnSite && (await everySite.isAllowed());
     const others = listings.flatMap((listing): Asked[] => {
       if (listing.source === 'himalayas') {
         return [{ listing, fetch: () => himalayasMarkup(listing.listing, send) }];
@@ -233,6 +238,7 @@ export function jobBoard(
       const none = { jobId: kept.id, from: job.source, stamp: '', parts: [] };
       return { job: kept, posting: posting ?? (from.length === 0 ? none : undefined) };
     },
+    allowEverySite: everySite.allow,
     async emptyBoardOf(role) {
       // Nothing's asked for where they turned the board off.
       if ((await placesSeen(settings)).length === 0) return undefined;

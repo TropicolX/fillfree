@@ -774,6 +774,7 @@ export function JobsPage({
       resumeVisit={resumeVisit}
       postings={postings}
       askPosting={jobBoard && postingOf}
+      allowEverySite={jobBoard?.allowEverySite}
       theirs={shown.jobs.read.theirs}
       readAt={shown.jobs.read.readAt}
       back={jobsAddress(search, { order: chosen, page })}

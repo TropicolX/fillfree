@@ -9,9 +9,10 @@ import type { SitesInUse } from '../../permissions/sites-in-use';
 import { Button } from '../../ui/components/Button';
 import { useGlide } from '../../ui/components/Glide';
 import { Address } from '../../ui/components/Whole';
+import { capitalized } from '../../lib/text';
 import shell from '../shell.module.css';
 import { connectionNameInSentence } from './connection-name';
-import { siteName } from './site-words';
+import { isEverySite, siteName } from './site-words';
 import styles from './sites.module.css';
 import ways from '../../ui/components/row-ways.module.css';
 import { SettingsSection } from './SettingsSection';
@@ -34,8 +35,13 @@ type Said = { words: string; problem: false } | { words: string; problem: true; 
 
 const REQUIRED = new Set<string>(REQUIRED_HOSTS.map(({ pattern }) => pattern));
 
+/** What every site is for, in the list: never a form on one, which is asked for by itself. */
+const FOR_POSTINGS =
+  'To show a job’s posting from its employer’s own site. fillfree still asks before it fills in a form on a new one.';
+
 /** "For your Gemini key", where a connection asks its AI at that site. */
 function usedBy(pattern: string, connections: readonly Connection[]): string | undefined {
+  if (isEverySite(pattern)) return FOR_POSTINGS;
   const names = connections
     .filter((connection) => sitesOf(connection).includes(pattern))
     .map(connectionNameInSentence);
@@ -87,7 +93,9 @@ export function Sites({
     sites.remove(pattern).then(
       () => {
         setSaid({
-          words: `Removed ${name}. fillfree asks before it uses it again.`,
+          words: isEverySite(pattern)
+            ? `Removed ${name}. fillfree asks before it shows a posting from an employer’s own site again.`
+            : `Removed ${name}. fillfree asks before it uses it again.`,
           problem: false,
         });
         allowedTitle.current?.focus();
@@ -155,7 +163,11 @@ export function Sites({
                   >
                     <span className={styles['what']}>
                       <span className={styles['name']}>
-                        <Address>{siteName(pattern)}</Address>
+                        {isEverySite(pattern) ? (
+                          capitalized(siteName(pattern))
+                        ) : (
+                          <Address>{siteName(pattern)}</Address>
+                        )}
                       </span>
                       {use !== undefined && <span className={styles['use']}>{use}</span>}
                     </span>

@@ -37,6 +37,7 @@ import { movingWords, payWords, postedWords, workplaceWords } from './job-words'
 import { PostingView } from './PostingView';
 import { QueueAction, queueOffered, type Queueing } from './QueueAction';
 import { SentAction } from './SentAction';
+import { ReadItThere, ShowItHere } from './ShowItHere';
 import { DOT } from '../../lib/text';
 import { jobsAddress } from './search-address';
 import { usePosting } from './use-posting';
@@ -74,15 +75,6 @@ function NeedsKey({ words }: { words: string }) {
   );
 }
 
-/** The way to a posting on its employer's own site. */
-function ReadItThere({ at }: { at: string }) {
-  return (
-    <ButtonLink variant="link" href={at} target="_blank" rel="noreferrer">
-      Read it there
-    </ButtonLink>
-  );
-}
-
 export function JobDetail({
   job,
   fitOnBoard,
@@ -93,6 +85,7 @@ export function JobDetail({
   resumeVisit,
   postings,
   askPosting,
+  allowEverySite,
   theirs,
   readAt,
   back,
@@ -128,6 +121,11 @@ export function JobDetail({
    * job board.
    */
   askPosting?: ((job: Job) => Promise<KeptPosting | undefined>) | undefined;
+  /**
+   * Asks the browser for every site, for postings on employers' own: whether they allowed it. None
+   * where the page has no job board.
+   */
+  allowEverySite?: (() => Promise<boolean>) | undefined;
   /** The countries and regions they can work in, by their codes: none where that isn't known. */
   theirs: readonly string[];
   /** When the jobs were read, which "Posted" counts back from. */
@@ -316,11 +314,18 @@ export function JobDetail({
         {needsKey && jobFit !== undefined && (
           <NeedsKey words="Startup Jobs gives its posting only with a key, which is free." />
         )}
-        {readItAt !== undefined && (
-          <div className={styles['fitState']}>
-            <p className={styles['fitWords']}>The whole posting is on {restIsOn(job)}.</p>
-            <ReadItThere at={readItAt} />
-          </div>
+        {readItAt !== undefined && allowEverySite !== undefined && (
+          <ShowItHere
+            on={restIsOn(job)}
+            at={readItAt}
+            allow={allowEverySite}
+            onAllowed={() => {
+              // The offer goes as its posting comes, so the job's title takes the keyboard, as it
+              // did when the job was opened.
+              document.getElementById(named)?.focus({ preventScroll: true });
+              again();
+            }}
+          />
         )}
         {hasPosting && (
           <div className={styles['detailPosting']}>

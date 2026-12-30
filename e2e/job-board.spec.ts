@@ -381,7 +381,7 @@ test('a job on a system many employers’ sites are on opens with its posting', 
 test.describe('where the browser lets fillfree into every site', () => {
   test.use({ grantedSites: ['https://*/*'] });
 
-  test('a job on an employer’s own site opens with what its page there says', async ({
+  test('a job on an employer’s own site shows what its page there says, once that’s allowed', async ({
     context,
     page,
     extensionId,
@@ -398,10 +398,29 @@ test.describe('where the browser lets fillfree into every site', () => {
         body: `<!doctype html><nav>Boats</nav><h1>Engineer</h1>${says}<footer>Kelp</footer>`,
       }),
     );
+    // A test can't answer the browser's prompt, so the leave is there and isn't told of until it's
+    // asked for.
+    await page.addInitScript(() => {
+      const real = chrome.permissions.contains.bind(chrome.permissions);
+      let allowed = false;
+      chrome.permissions.contains = (asked: chrome.permissions.Permissions) =>
+        allowed || asked.origins?.[0] !== 'https://*/*' ? real(asked) : Promise.resolve(false);
+      const ask = chrome.permissions.request.bind(chrome.permissions);
+      chrome.permissions.request = (asked: chrome.permissions.Permissions) => {
+        allowed = true;
+        return ask(asked);
+      };
+    });
     await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
     await putSetting(page, 'boardPlaces', ['SE']);
     await page.reload();
     await page.getByRole('link', { name: 'Engineer', exact: true }).click();
+    const showIt = page.getByRole('button', { name: 'Show it here' });
+    await expect(showIt).toBeVisible();
+    await page.mouse.move(0, 0);
+    await settled(page);
+    expect(await violations(page)).toEqual([]);
+    await showIt.click();
     await expect(page.getByText('We sail every night, and mend the boats by day.')).toHaveCount(5);
     await expect(page.getByText('Kelp', { exact: true })).toHaveCount(0);
     await expect(page.getByText(/The whole posting is on its page/)).toHaveCount(0);

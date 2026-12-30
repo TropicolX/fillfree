@@ -142,6 +142,22 @@ describe('settings’ “Sites fillfree may use”', () => {
     await expect.element(page.getByRole('heading', { name: 'Sites you allowed' })).toHaveFocus();
   });
 
+  it('says what every site is for where they allowed that, and what goes with it', async () => {
+    show(browserSites([...CAME_WITH, 'https://*/*']).services);
+
+    await expect
+      .element(allowed().first())
+      .toHaveTextContent(
+        'Every websiteTo show a job’s posting from its employer’s own site. fillfree still asks before it fills in a form on a new one.Remove',
+      );
+    await pressInRow(page.getByRole('button', { name: 'Remove every website' }));
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent(
+        'Removed every website. fillfree asks before it shows a posting from an employer’s own site again.',
+      );
+  });
+
   it('says there are none yet where the person hasn’t allowed a site', async () => {
     show(browserSites(CAME_WITH).services);
 
