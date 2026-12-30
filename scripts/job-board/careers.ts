@@ -14,7 +14,14 @@ import { matchOf } from '../../src/jobs/match';
 import { isForOthers } from './agency';
 import { boardAsker, OUT_OF_TIME, type Ask } from './ask';
 import { careersAt, domainOf, isIn, shareNamed, type Share } from './careers-shares';
-import { NOBODY_NAMED, readSite, type Guide, type Site, type Unread } from './careers-site';
+import {
+  FILLED_IN_FROM,
+  NOBODY_NAMED,
+  readSite,
+  type Guide,
+  type Site,
+  type Unread,
+} from './careers-site';
 import { KEPT_FOR } from './collect';
 import { readEntries, writeEntries } from './kept-files';
 import { memorySaid } from './memory';
@@ -114,20 +121,31 @@ const isInPart = ({ more, lists }: Site) => more === true || lists !== undefined
 const EVERY_KIND_FROM = Date.parse('2026-12-28T19:29:00Z');
 /** Whether a site was last read before then: it may have jobs that weren't. */
 const isOldReading = ({ readAt }: Site) => readAt > 0 && readAt < EVERY_KIND_FROM;
+/** How SAP's sites write the address of a job's page: one read too soon is read again. */
+const IS_SAPS = /(?:^|\/)job\/\*\/\*$/;
+const isToReadAnew = ({ readAt }: Site, shapes: readonly string[]) =>
+  readAt > 0 && readAt < FILLED_IN_FROM && shapes.some((shape) => IS_SAPS.test(shape));
 
 /** When a front page began to be looked at for what `takesJobs` finds: each is once more. */
 const LOOKED_AT_FROM = Date.parse('2026-12-30T06:00:00Z');
 
 /** The sites to read now: those with jobs, then the rest, each from the longest untried. */
-function dueNow(hosts: readonly string[], known: ReadonlyMap<string, Known>, now: number) {
+function dueNow(
+  hosts: readonly string[],
+  found: Readonly<Record<string, readonly string[]>>,
+  known: ReadonlyMap<string, Known>,
+  now: number,
+) {
   const hasJobs = (host: string) => jobsOf(known.get(host)).length > 0;
   const triedAt = (host: string) => known.get(host)?.triedAt ?? 0;
   const leftFor = (host: string) => {
     const site = known.get(host) ?? NEW;
-    if (site.whose === 'others') return OTHERS_FOR;
+    const isAnew = isToReadAnew(site, found[host] ?? []);
+    if (site.whose === 'others') return isAnew ? LEFT_FOR : OTHERS_FOR;
     // One that couldn't be read since waits as long as any, though it has pages left to read.
     if (site.more === true && site.readAt === site.triedAt) return 0;
-    return hasJobs(host) || isInPart(site) || isOldReading(site) ? LEFT_FOR : QUIET_FOR;
+    const isSoon = hasJobs(host) || isInPart(site) || isOldReading(site) || isAnew;
+    return isSoon ? LEFT_FOR : QUIET_FOR;
   };
   return hosts
     .filter((host) => now - triedAt(host) >= leftFor(host))
@@ -196,7 +214,7 @@ export async function readCareers(
   );
   const listed = new Set(sites);
   const known = new Map([...readKnown(folder)].filter(([host]) => listed.has(host)));
-  const due = dueNow(sites, known, now);
+  const due = dueNow(sites, found, known, now);
   const reasons = new Map<string, string[]>();
   let written = Date.now();
 

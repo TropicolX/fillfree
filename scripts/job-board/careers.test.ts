@@ -165,6 +165,26 @@ describe('the careers sites of a folder', () => {
     expect(await at(first + 20 * HOUR)).toEqual([]);
   });
 
+  it('are left for ten hours on SAP’s system, where less was read of a job’s page', async () => {
+    const first = Date.parse('2026-12-30T04:00:00Z');
+    const [others, none, since, refused] = ['a', 'b', 'c', 'd'].map((one) => `${one}.example`);
+    const last = { triedAt: first, readAt: first - 1, jobs: {}, others: {}, refused: {} };
+    writeEntries(join(folder, 'careers'), [
+      [others, { ...last, whose: 'others' }],
+      [none, last],
+      [since, { ...last, readAt: first, whose: 'others' }],
+      [refused, { ...last, readAt: 0 }],
+    ] as [string, unknown][]);
+    const all = [others, none, since, refused] as string[];
+    const at = async (now: number, shape: string) => (await read({}, all, now, [shape])).hosts;
+    expect(await at(first + 9 * HOUR, 'job/*/*')).toEqual([]);
+    for (const shape of ['jobs/*/*', 'job/*', 'job/*/*/*', 'job/pilot/*']) {
+      expect(await at(first + 10 * HOUR, shape)).toEqual([]);
+    }
+    expect(await at(first + 10 * HOUR, 'job/*/*')).toEqual([others, none]);
+    expect(await at(first + 20 * HOUR, 'en/job/*/*')).toEqual([others, none]);
+  });
+
   it('are read from the one it’s longest since it was tried', async () => {
     const other = 'careers.kelpline.example';
     await read(WEB, [QUIET]);

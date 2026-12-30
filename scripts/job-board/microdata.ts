@@ -9,6 +9,10 @@ import { inCharacters, plainWords } from '../../src/feed/plain-words';
 /** A thing in the shape `ld+json` gives it in: its type, and what's said of it, by name. */
 export type Thing = Record<string, unknown>;
 
+const held = new WeakMap<Thing, string>();
+/** All that's in the tag that starts a thing, as the page has it. */
+export const heldBy = (thing: Thing): string => held.get(thing) ?? '';
+
 /**
  * A comment, a script or a style, whose words aren't the page's, or else a tag: whether it closes,
  * its name and its attributes. A value in quotes can hold markup of its own, and a tag with a quote
@@ -55,6 +59,8 @@ function say(of: Thing, name: string, value: string | Thing): void {
 
 /** A tag that's open, and starts a thing or says something of one. */
 interface Marked {
+  /** The one it starts. */
+  thing: Thing | undefined;
   /** The thing that what's in it is said of: the one it starts, or else the one it's in. */
   within: Thing | undefined;
   /** How many things in one another that one is the last of. */
@@ -76,6 +82,7 @@ export function thingsOn(page: string): Thing[] {
     const last = marked.pop();
     if (last === undefined) return;
     last.isOpen = false;
+    if (last.thing) held.set(last.thing, page.slice(last.from, at));
     if (last.within === undefined) return;
     for (const name of last.says) {
       const words = page.slice(last.from, at);
@@ -111,6 +118,7 @@ export function thingsOn(page: string): Thing[] {
     if (of && value !== undefined && depth < DEEPEST) for (const one of names) say(of, one, value);
     if (ALONE.test(name)) continue;
     const one: Marked = {
+      thing,
       within: thing ?? of,
       depth: isItsOwn ? 1 : depth + Number(isThing),
       says: value === undefined ? names : [],

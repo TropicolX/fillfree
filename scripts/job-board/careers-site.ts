@@ -31,6 +31,14 @@ const JOB_LASTS = 14 * DAY;
 const GIVEN_UP_AFTER = 30 * DAY;
 /** How long before a page with no job to keep is looked at again. */
 const OTHER_LASTS = 30 * DAY;
+/**
+ * When what SAP's sites leave out of a job's marks was first read, its title, place and whose it is,
+ * and how those write the address of its page. One that had no job to keep before then is read again.
+ */
+export const FILLED_IN_FROM = Date.parse('2026-12-30T04:00:00Z');
+const IS_SAPS = /(?:^|\/)job\/[^/]+\/\d{5,}(?:-[a-z]{2}_[A-Z]{2})?\/?$/;
+const isToReadAnew = (name: string, { was, seenAt }: Other): boolean =>
+  (was === 'no job' || was === 'not one to keep') && seenAt < FILLED_IN_FROM && IS_SAPS.test(name);
 /** How many pages of one kind are tried in a run, where none is a job's, before the rest wait. */
 const ENOUGH_OTHERS = 5;
 /** How many pages in a row can have no job, of whatever kinds, before the rest wait. */
@@ -223,10 +231,11 @@ class Known {
     );
     this.others = new Map(
       Object.entries(last.others).filter(
-        ([name, { seenAt, was, of }]) =>
-          was !== undefined &&
-          isRemembered(name, seenAt) &&
-          (of === undefined || this.jobs.has(of)),
+        ([name, other]) =>
+          other.was !== undefined &&
+          !isToReadAnew(name, other) &&
+          isRemembered(name, other.seenAt) &&
+          (other.of === undefined || this.jobs.has(other.of)),
       ),
     );
     this.refused = new Map(
@@ -385,7 +394,7 @@ export async function readSite(
       continue;
     }
 
-    const said = jobOnPage(String(answer.data));
+    const said = jobOnPage(String(answer.data), address);
     if (said === undefined) {
       // A closed job's can lead to the site's search page, and not say that it's gone.
       const isGone = answer.from !== undefined && shapeOf(answer.from) !== shapeOf(address);

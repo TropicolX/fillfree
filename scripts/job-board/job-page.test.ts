@@ -372,6 +372,7 @@ describe('the job marked on a page’s own tags', () => {
   it.each([
     ['has no title', 'JobPosting', ''],
     ['is only named like one', 'JobPostingList', 'Purser'],
+    ['is only named like one too', 'NoJobPosting', 'Purser'],
   ])('isn’t what comes before it and %s', (_, type, title) => {
     const other = `<div itemscope itemtype="http://schema.org/${type}">${meta('title', title)}</div>`;
     const page = `${other}${marked(inLine('Haarlem, NL'))}`;
@@ -383,6 +384,82 @@ describe('the job marked on a page’s own tags', () => {
     const purser = `<div itemscope itemtype="${types}">${meta('title', 'Purser')}</div>`;
     const page = `${purser}${marked(inLine('Haarlem, NL'))}`;
     expect(jobOnPage(page)?.listed.title).toBe('Purser');
+  });
+
+  describe('on one of SAP’s careers sites, where it leaves something out', () => {
+    const OPEN = '<div class="jobDisplayShell" itemscope itemtype="http://schema.org/JobPosting">';
+    const WORDS = '<h2>Your days</h2><p>Bring ships in.</p>';
+    /** Its page with these marks, as it's shared and as it's called itself. */
+    const saps = (marks: string, shared = 'Harbour Pilot (m/f)') => `<head>
+      <title>Harbour Pilot (m/f) Job Details | Pike &amp; Harrow | Kelpline</title>
+      <meta property="og:type" content="website"><meta property="og:title" content="${shared}">
+      </head><nav>Our jobs</nav>${OPEN}${marks}</div><footer>Cookies</footer>`;
+
+    it('is called what the page is shared as', () => {
+      const place = `<span itemprop="jobLocation" itemscope>${inLine('Haarlem, NL')}</span>`;
+      const whose = meta('hiringOrganization', 'Northwind');
+      const page = saps(`${place}${whose}<div itemprop="description">${WORDS}</div>`);
+      expect(jobOnPage(page)).toStrictEqual({
+        company: 'Northwind',
+        listed: {
+          title: 'Harbour Pilot (m/f)',
+          place: 'Haarlem, Netherlands',
+          places: ['Haarlem, Netherlands'],
+          countries: ['NL'],
+          posting: [{ markup: WORDS, escaped: true }],
+        },
+      });
+    });
+
+    it('says all that’s in its tag, and is whose the page’s title ends in', () => {
+      const { company, listed } = jobOnPage(saps(WORDS)) ?? {};
+      expect(company).toBe('Kelpline');
+      expect(listed).toStrictEqual({
+        title: 'Harbour Pilot (m/f)',
+        place: '',
+        posting: [{ markup: WORDS, escaped: true }],
+      });
+    });
+
+    it('is where the page’s address says, where its marks say nothing of that', () => {
+      const address = 'https://klp.example/job/Reno-Harbour-Pilot-(mf)-NV-89501/104233/';
+      expect(jobOnPage(saps(WORDS), address)?.listed).toMatchObject({
+        place: 'Reno, NV, United States',
+        places: ['Reno, NV, United States'],
+        countries: ['US'],
+      });
+      const place = `<span itemprop="jobLocation" itemscope>${inLine('Haarlem, NL')}</span>`;
+      expect(jobOnPage(saps(place + WORDS), address)?.listed.countries).toEqual(['NL']);
+      // Another maker's address can have anything there.
+      const other = saps(`<b itemprop="title">Harbour Pilot (m/f)</b>`).replace(
+        'jobDisplayShell',
+        'shell',
+      );
+      expect(jobOnPage(other, address)?.listed.place).toBe('');
+    });
+
+    it('is the same where its marks are there and say nothing', () => {
+      const blank = ['title', 'description'].map((name) => `<b itemprop="${name}"> </b>`).join('');
+      const { title, posting } = jobOnPage(saps(`${blank}${WORDS}`))?.listed ?? {};
+      expect(title).toBe('Harbour Pilot (m/f)');
+      expect(posting?.[0]?.markup).toContain(WORDS);
+    });
+
+    it('is called what its marks say, where they do', () => {
+      const page = saps(`<b itemprop="title">Night Pilot</b>${WORDS}`);
+      expect(jobOnPage(page)?.listed.title).toBe('Night Pilot');
+      const beside = `${saps(WORDS)}${marked(inLine('Haarlem, NL'))}`;
+      expect(jobOnPage(beside)?.listed.title).toBe('Harbour Pilot');
+    });
+
+    it('is none where nothing says what it’s called, or that it’s a job', () => {
+      expect(jobOnPage(saps(WORDS, ''))).toBeUndefined();
+      // As it is once it's taken, or where search engines are to leave it out.
+      const untyped = ' itemtype="http://schema.org/JobPosting"';
+      expect(jobOnPage(saps(WORDS).replace(untyped, ''))).toBeUndefined();
+      // Another maker's can be shared as a page about anything.
+      expect(jobOnPage(saps(WORDS).replace('jobDisplayShell', 'shell'))).toBeUndefined();
+    });
   });
 
   it('is none where a page marks only other things', () => {

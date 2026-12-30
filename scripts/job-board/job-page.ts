@@ -5,8 +5,10 @@ import { plainWords } from '../../src/feed/plain-words';
 import type { Region } from '../../src/job-board/job';
 import { namesState } from '../../src/bank/states';
 import { postingIn, remoteFrom } from '../../src/page/posting/posting-data';
-import { thingsOn, type Thing } from './microdata';
+import { titleOf } from './company';
+import { heldBy, thingsOn, type Thing } from './microdata';
 import { countryNamed, openTo } from './open-to';
+import { placeInAddress } from './place-in-address';
 
 /*
  * The job on a page of an employer's own site, from the page's own data: what search engines read a
@@ -40,12 +42,13 @@ export const dataOn = (page: string): string[] =>
  * ("KLPKLPUS"), or something with a date ("Posting Date: 04/01/2027").
  */
 const SAYS_NOTHING = /^(?:[^\p{L}\p{N}]+|([A-Z]{3,4})\1[A-Z]{2}|.*\d\/ ?\d{1,2}\/ ?\d{4}.*)$/u;
-/** What a page calls its site, for whoever shares it: `''` where it doesn't. */
-export function siteOn(page: string): string {
-  const tags = page.match(/<meta\b[^<>]*>/gi) ?? [];
-  const tag = tags.find((one) => /\bog:site_name\b/i.test(one)) ?? '';
+/** What a page says of itself for whoever shares it, by its name for that: `''` where it doesn't. */
+function sharedAs(page: string, name: RegExp): string {
+  const tag = (page.match(/<meta\b[^<>]*>/gi) ?? []).find((one) => name.test(one)) ?? '';
   return plainWords(/\bcontent\s*=\s*(["'])(.*?)\1/i.exec(tag)?.[2] ?? '');
 }
+/** What a page calls its site. */
+export const siteOn = (page: string): string => sharedAs(page, /\bog:site_name\b/i);
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -104,24 +107,45 @@ function placesApart(place: unknown): unknown[] {
   return addresses.map((address) => ({ ...place, address: addressFrom(address) }));
 }
 
-/** Whether a thing is a job's posting, and has a title. */
-const isTitled = ({ '@type': types, title }: Thing): boolean =>
-  listOf(types).some((type) => /(?:^|\/)JobPosting$/.test(String(type))) &&
-  typeof title === 'string' &&
-  title.trim() !== '';
+const isPosting = ({ '@type': types }: Thing): boolean =>
+  listOf(types).some((type) => /(?:^|\/)JobPosting$/.test(String(type)));
+/** What a thing's marks say by a name: `''` where they don't. */
+const saidOf = (thing: Thing, name: string): string => {
+  const said = thing[name];
+  return typeof said === 'string' ? said.trim() : '';
+};
+
+/** What SAP's careers sites have a job in. */
+const IS_SAPS = /\bjobDisplayShell\b/;
 
 /**
- * The first posting a page's marks name, by itself or as what the page is mainly about, as a script
- * would have it. The others aren't written out: on a page that doesn't close them, each can hold all
- * that comes after it.
+ * The first posting with a title that a page's marks name, by itself or as what the page is mainly
+ * about, as a script would have it. The others aren't written out: on a page that doesn't close them,
+ * each can hold all that comes after it.
+ *
+ * SAP's sites leave the title out of a job's marks where an employer lays its page out in its own
+ * way, and often what the job is about, whose it is and where. The title is still what the page is
+ * shared by, the page's own title ends in the employer, its address has the town, and the rest is in
+ * the posting's tag.
  */
-function markedOn(page: string): string[] {
-  const posting = thingsOn(page)
+function markedOn(page: string, at: string): string[] {
+  const postings = thingsOn(page)
     .flatMap((thing) => [thing, ...listOf(thing['mainEntity']).filter(isThing)])
-    .find(isTitled);
+    .filter(isPosting);
+  const isSaps = IS_SAPS.test(page);
+  const titled = postings.find((one) => saidOf(one, 'title') !== '');
+  const posting = titled ?? (isSaps ? postings[0] : undefined);
   if (posting === undefined) return [];
-  const jobLocation = listOf(posting['jobLocation']).flatMap(placesApart);
-  return [JSON.stringify({ ...posting, jobLocation })];
+  const title = saidOf(posting, 'title') || sharedAs(page, /\bog:title\b/i);
+  const jobLocation = listOf(posting['jobLocation'] ?? []).flatMap(placesApart);
+  const leftOut = isSaps && {
+    ...(saidOf(posting, 'description') === '' && { description: heldBy(posting) }),
+    ...(posting['hiringOrganization'] === undefined && {
+      hiringOrganization: { name: titleOf(page).split(' | ').at(-1) },
+    }),
+    ...(jobLocation.length === 0 && { jobLocation: { address: placeInAddress(at, title) } }),
+  };
+  return [JSON.stringify({ ...posting, title, jobLocation, ...leftOut })];
 }
 
 /** The most countries a place names. Some jobs name all of a part of the world, or of the whole. */
@@ -137,9 +161,9 @@ function fromMany(from: readonly { country: string }[]) {
   return { ...where, places: [`Remote (${places.join(', ')})`] };
 }
 
-/** The job a page's data says it has; none where it says none. */
-export function jobOnPage(page: string): JobPage | undefined {
-  const said = postingIn(dataOn(page)) ?? postingIn(markedOn(page));
+/** The job a page's data says it has; none where it says none. `at` is the page's address. */
+export function jobOnPage(page: string, at = ''): JobPage | undefined {
+  const said = postingIn(dataOn(page)) ?? postingIn(markedOn(page, at));
   if (said === undefined) return undefined;
   const { title, company, logo, place, places, from, facts, closesAt, description } = said;
   // A remote one is where people may apply from, whichever office it's under.
