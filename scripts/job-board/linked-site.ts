@@ -35,15 +35,23 @@ const ENOUGH_REFUSED = 3;
 
 /** How long before a page is read again, whether it had a job or not, and its lists looked for. */
 const LASTS = 14 * DAY;
-/** How long a job is kept where neither its page can be read, nor the list it was on. */
+/** How long a job is kept whose page can't be read, and a list that can't be, with what it had. */
 const GIVEN_UP_AFTER = 30 * DAY;
+
+/** A page of a site that lists jobs. */
+interface List {
+  /** The pages it links to as jobs', by where each is on the site. */
+  pages: string[];
+  /** When it was last read. */
+  readAt: number;
+}
 
 /** What's kept of such a site. */
 export interface Linked {
   /** Whose it is. */
   company: string;
-  /** Its pages that list its jobs, by where each is on the site, and the pages each links to. */
-  on: Record<string, string[]>;
+  /** Its lists, by where each is on the site: "about/careers". */
+  on: Record<string, List>;
   /** When those were last looked for, from its front page on: 0 where not all of the way was read. */
   foundAt: number;
   /** Its jobs, by the same. */
@@ -69,9 +77,9 @@ function pageOf(site: string, address: string, answer: Answer): PageOf | undefin
 
 /** The fewest of some lists, or nearly, that have a link to each of the jobs that any of them has. */
 function fewestOf(lists: Linked['on'], isJob: (name: string) => boolean): Linked['on'] {
-  const each = Object.entries(lists).map(([list, pages]) => ({
-    ...{ list, pages },
-    jobs: new Set(pages.filter(isJob)),
+  const each = Object.entries(lists).map(([name, list]) => ({
+    ...{ name, list },
+    jobs: new Set(list.pages.filter(isJob)),
   }));
   const mostOf = (left: ReadonlySet<string>) =>
     each.reduce((best, one) =>
@@ -80,8 +88,8 @@ function fewestOf(lists: Linked['on'], isJob: (name: string) => boolean): Linked
   const fewest: Linked['on'] = {};
   let left = new Set(each.flatMap(({ jobs }) => [...jobs]));
   while (left.size > 0) {
-    const { list, pages, jobs } = mostOf(left);
-    fewest[list] = pages;
+    const { name, list, jobs } = mostOf(left);
+    fewest[name] = list;
     left = left.difference(jobs);
   }
   return fewest;
@@ -188,9 +196,10 @@ export async function readLinked(
   const listed = new Set(pages.map(nameIn));
   /** The lists that couldn't be read, as they were: what they had may be there still. */
   const unread = Object.entries(last?.on ?? {}).filter(
-    ([name]) => asked.get(`${site}/${name}`)?.kind === 'failed',
+    ([name, { readAt }]) =>
+      asked.get(`${site}/${name}`)?.kind === 'failed' && now - readAt < GIVEN_UP_AFTER,
   );
-  const held = new Set(unread.flatMap(([, on]) => on));
+  const held = new Set(unread.flatMap(([, { pages }]) => pages));
   const mayStay = (name: string) => listed.has(name) || held.has(name);
   const jobs = new Map(
     [...before].filter(
@@ -199,10 +208,6 @@ export async function readLinked(
     ),
   );
   const others = new Map(Object.entries(last?.others ?? {}).filter(([name]) => mayStay(name)));
-  // One that's given up on is remembered, or it would look like one that was never read.
-  for (const name of held) {
-    if (before.has(name) && !jobs.has(name)) others.set(name, 0);
-  }
   const askedAt = (address: string) => {
     const name = nameIn(address);
     return Math.max(jobs.get(name)?.readAt ?? 0, others.get(name) ?? 0);
@@ -215,7 +220,7 @@ export async function readLinked(
   let refused = 0;
   let more = due.length > MOST_PAGES || [...asked.values()].some((answer) => !wasAsked(answer));
   /** Those that may still have a job, so the lists with them are kept too. */
-  const untold = new Set([...due.map(nameIn), ...held.difference(others)]);
+  const untold = new Set(due.map(nameIn));
   for (const address of due.slice(0, MOST_PAGES)) {
     if (refused >= ENOUGH_REFUSED) break;
     const answer = asked.get(address) ?? (await ask(address, 'page', within));
@@ -246,17 +251,18 @@ export async function readLinked(
     const inWords = inData === undefined && { inWords: true as const };
     jobs.set(name, { ...kept, ...inWords, job: { ...kept.job, foundAt }, readAt: now });
   }
-  const each = lists.map((list) => {
+  const each = lists.map((list): [string, List] => {
     const on = new Set([...pagesLinkedOn(list)].flatMap(([page]) => (links.has(page) ? page : [])));
-    return [nameIn(list.at), [...on].map(nameIn)] as const;
+    return [nameIn(list.at), { pages: [...on].map(nameIn), readAt: now }];
   });
-  const mayHave = (name: string) => jobs.has(name) || untold.has(name);
+  /** Whether one that couldn't be read had a page that no other list links to: it may have moved. */
+  const isNeeded = ([, { pages }]: (typeof unread)[number]) =>
+    pages.some((name) => !listed.has(name));
   return {
     ...underOneName(jobs, company),
     on: {
-      // One that couldn't be read is needed for nothing but what no other has.
-      ...fewestOf(Object.fromEntries(unread), (name) => mayHave(name) && !listed.has(name)),
-      ...fewestOf(Object.fromEntries(each), mayHave),
+      ...Object.fromEntries(unread.filter(isNeeded)),
+      ...fewestOf(Object.fromEntries(each), (name) => jobs.has(name) || untold.has(name)),
     },
     foundAt,
     others: Object.fromEntries(others),
