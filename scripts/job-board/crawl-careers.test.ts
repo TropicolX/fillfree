@@ -5,8 +5,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GIVEN_UP, OUT_OF_TIME, type Answer, type Ask } from './ask';
 import type { Seen } from './crawl';
 import { findCareers } from './crawl-careers';
-import type { WithJobs } from './crawl-pages';
+import { looksLikeList, type WithJobs } from './crawl-pages';
 import { readEntries } from './kept-files';
+import { writeTitles } from './known-titles';
 import { readHeadings } from './page-heading';
 import { readLinks } from './page-links';
 
@@ -33,19 +34,23 @@ const NO_JOB = '<h1>Night Pilot</h1>';
 type Web = Record<string, string>;
 
 /**
- * Has the folder say where a crawl has some pages, three of a site at most, and gives what the
- * archive answers. Each page is by itself there, 100 bytes on from the one before.
+ * Has the folder say where a crawl has some pages, three of a site at most and its list, and gives
+ * what the archive answers. Each page is by itself there, 100 bytes on from the one before.
  */
 function crawled(web: Web, share = '1-of-1', pages: Record<string, number> = {}) {
   const all = Object.entries(web);
   const sites = [...Map.groupBy(all.keys(), (i) => new URL(all[i]?.[0] ?? '').host)].map(
-    ([host, theirs]): WithJobs => ({
-      host,
-      pages: pages[host] ?? [...theirs].length,
-      some: [...theirs]
-        .slice(0, 3)
-        .map((i) => ({ address: all[i]?.[0] ?? '', file: FILE, from: i * 100, length: 90 })),
-    }),
+    ([host, theirs]): WithJobs => {
+      const at = theirs.map((i) => ({ address: all[i]?.[0] ?? '', file: FILE, from: i * 100 }));
+      const isList = ({ address }: { address: string }) =>
+        looksLikeList(host, new URL(address).pathname);
+      const some = at.filter((page) => !isList(page)).map((page) => ({ ...page, length: 90 }));
+      const list = at.find(isList);
+      return {
+        ...{ host, pages: pages[host] ?? some.length, some: some.slice(0, 3) },
+        ...(list && { list: { ...list, length: 90 } }),
+      };
+    },
   );
   mkdirSync(join(folder, 'pages'), { recursive: true });
   writeFileSync(join(folder, 'pages', `${share}.json`), JSON.stringify(sites));
@@ -180,6 +185,18 @@ describe('the careers sites in a crawl', () => {
     ]);
   });
 
+  it('are opened once, where the index was gone through again while they waited', async () => {
+    const web = { 'https://kelpline.example/jobs/night-pilot': jobAt('Kelpline') };
+    const late: Ask = () => Promise.resolve({ kind: 'failed', why: OUT_OF_TIME });
+    crawled(web);
+    await findCareers(folder, CRAWL, late);
+    expect(left()).toEqual(['kelpline.example']);
+    const { ask, asked } = crawled(web);
+    await findCareers(folder, CRAWL, ask);
+    expect(asked).toEqual(['kelpline.example/jobs/night-pilot']);
+    expect(found()).toEqual({ 'kelpline.example': ['jobs/*'] });
+  });
+
   it('wait for the next run where this one has no time for them, or can’t read them', async () => {
     const web = {
       'https://brightwater.example/jobs/night-pilot': jobAt('Brightwater'),
@@ -310,6 +327,109 @@ describe('the careers sites in a crawl', () => {
     expect(readHeadings(folder, CRAWL)).toEqual({
       ...its,
       'klp.example': ['https://klp.example/jobs/diver', 'Diver'],
+    });
+  });
+
+  describe('that it has nothing but a list of', () => {
+    const TITLES = { titles: new Set(['purser']), roles: new Set(['pilot']) };
+    const link = (to: string, says = 'Read more') => `<a href="${to}">${says}</a>`;
+    const PILOT = link('/careers/night-pilot');
+    beforeEach(() => {
+      writeTitles(folder, TITLES);
+    });
+
+    it('are those whose list links to a job, by the titles there are', async () => {
+      const web = {
+        'https://brightwater.example/careers': link('/careers/our-culture') + link('/pilot'),
+        'https://careers.klp.example/': link('/night-pilot'),
+        'https://kelpline.example/careers': PILOT + link('/careers/7', 'Purser'),
+        // One that finds people for others, and a page that another site's jobs are on.
+        'https://pike.example/jobs': `<title>Pike and Harrow | Staffing</title>${link('/jobs/night-pilot')}`,
+        'https://quiet.example/jobs': link('https://tidewater.example/jobs/night-pilot'),
+      };
+      const { ask, asked } = crawled(web);
+      expect((await findCareers(folder, CRAWL, ask)).split('\n')).toEqual([
+        `${CRAWL}: 2 careers sites; 5 of the 5 sites that waited were looked at`,
+        LINKS_NOBODY,
+        headed(0),
+      ]);
+      // With nothing of how its jobs' pages are written, as none of those was seen.
+      expect(found()).toEqual({ 'careers.klp.example': [], 'kelpline.example': [] });
+      expect(asked).toHaveLength(5);
+      expect(left()).toEqual([]);
+    });
+
+    it('have the employers with a board that it links to noted, though it has no job', async () => {
+      const board = link('https://jobs.lever.co/klp', 'Our jobs');
+      const said = await findCareers(
+        folder,
+        CRAWL,
+        crawled({ 'https://klp.example/careers': board }).ask,
+      );
+      expect(said).toContain('link to 1 employers with a board');
+      expect(readLinks(folder, CRAWL).employers).toEqual([{ board: 'lever', name: 'klp' }]);
+      expect(found()).toEqual({});
+    });
+
+    it('are gone by their jobs’ pages instead, where another file of the index has those', async () => {
+      const web = {
+        'https://kelpline.example/careers': PILOT,
+        'https://kelpline.example/careers/night-pilot': jobAt('Kelpline'),
+      };
+      const { ask, asked } = crawled(web);
+      const file = join(folder, 'pages', '1-of-1.json');
+      const [site] = JSON.parse(readFileSync(file, 'utf8')) as [WithJobs];
+      const { list, ...pages } = site;
+      for (const shares of [
+        [{ host: site.host, pages: 0, some: [], list }, pages],
+        [pages, { host: site.host, pages: 0, some: [], list }],
+      ]) {
+        mkdirSync(join(folder, 'pages'), { recursive: true });
+        writeFileSync(file, JSON.stringify(shares));
+        rmSync(join(folder, `${CRAWL}.json`), { force: true });
+        await findCareers(folder, CRAWL, ask);
+        expect(found()).toEqual({ 'kelpline.example': ['careers/*'] });
+      }
+      expect(asked).toEqual(Array(2).fill('kelpline.example/careers/night-pilot'));
+    });
+
+    it('keep their list from one run to the next, whichever file of the index has it', async () => {
+      const { ask } = crawled({ 'https://kelpline.example/careers': PILOT });
+      const late: Ask = () => Promise.resolve({ kind: 'failed', why: OUT_OF_TIME });
+      await findCareers(folder, CRAWL, late);
+      expect(left()).toEqual(['kelpline.example']);
+      // The next file of it has a site with none.
+      crawled({ 'https://klp.example/jobs/purser-2': NO_JOB });
+      await findCareers(folder, CRAWL, late);
+      expect(left()).toEqual(['klp.example', 'kelpline.example'].toSorted());
+      await findCareers(folder, CRAWL, ask);
+      expect(found()).toEqual({ 'kelpline.example': [] });
+    });
+
+    it('are opened after those with a job’s page', async () => {
+      const { ask, asked } = crawled({
+        'https://kelpline.example/careers': PILOT,
+        'https://klp.example/careers': PILOT,
+        'https://northwind.example/jobs/night-pilot': NO_JOB,
+      });
+      await findCareers(folder, CRAWL, ask);
+      expect(asked[0]).toBe('northwind.example/jobs/night-pilot');
+    });
+
+    it('go on waiting where there are no titles to tell a job by', async () => {
+      rmSync(join(folder, 'titles.json'));
+      const { ask, asked } = crawled({
+        'https://kelpline.example/careers': PILOT,
+        'https://northwind.example/jobs/night-pilot': jobAt('Northwind'),
+      });
+      expect(await findCareers(folder, CRAWL, ask)).toContain(
+        '1 careers sites; 1 of the 2 sites that waited',
+      );
+      expect(asked).toEqual(['northwind.example/jobs/night-pilot']);
+      expect(left()).toEqual(['kelpline.example']);
+      writeTitles(folder, TITLES);
+      await findCareers(folder, CRAWL, ask);
+      expect(found()).toEqual({ 'kelpline.example': [], 'northwind.example': ['jobs/*'] });
     });
   });
 

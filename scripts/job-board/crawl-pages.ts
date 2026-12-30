@@ -1,7 +1,7 @@
 /*
- * The pages of a crawl of the web that look like a job's on its employer's own site, by nothing but
- * their addresses. A crawl's index has a line for each of its billions of pages, in order, so those
- * of a site are together.
+ * The pages of a crawl of the web that look like a job's on its employer's own site, or like the list
+ * of them, by nothing but their addresses. A crawl's index has a line for each of its billions of
+ * pages, in order, so those of a site are together.
  */
 
 /** What a site calls the part of it that has its jobs, in the languages sites were seen to. */
@@ -24,6 +24,9 @@ const IN_JOBS = new RegExp(
   `^/${BEFORE}(?:${JOBS})/(?:[a-z0-9_-]{2,40}/){0,2}([^/?#]{4,}?)(?:\\.\\w+)?/?$`,
   'i',
 );
+
+/** The page that lists them all, by where it is: "/en/about-us/careers.html". */
+const IS_LIST = new RegExp(`^/${BEFORE}(?:${JOBS})(?:\\.\\w+)?/?$`, 'i');
 
 /** A folder that says no more than that there are jobs in it, or in which language. */
 const SAYS_NONE = new RegExp(`^(?:${JOBS}|[a-z]{2}(?:[-_][a-z]{2})?)$`, 'i');
@@ -68,6 +71,10 @@ export function looksLikeJob(host: string, path: string): boolean {
   return NAMES_ONE.test(readable(name)) && !IS_NONE.test(name);
 }
 
+/** Whether a page looks like the list of a site's jobs, by the same. */
+export const looksLikeList = (host: string, path: string): boolean =>
+  IS_LIST.test(path) || (path === '/' && IS_JOBS_HOST.test(host));
+
 /**
  * How an index's line starts where its page may be one of those, for `grep`, which goes through a
  * file many times as fast as Node. A host is there from its end: "com,example,jobs)/night-pilot".
@@ -92,6 +99,8 @@ export interface WithJobs {
   host: string;
   pages: number;
   some: PageAt[];
+  /** The page that looks like the list of them, the one with the shortest address. */
+  list?: PageAt;
 }
 /** How many of a site's are kept, */
 const KEPT = 3;
@@ -111,7 +120,7 @@ const lineOf = (line: string): Line => {
   }
 };
 
-/** The sites that have such pages, by some of an index's lines. */
+/** The sites that have such pages, or a list, by some of an index's lines. */
 export async function sitesWithJobs(lines: AsyncIterable<string>): Promise<WithJobs[]> {
   const sites = new Map<string, WithJobs>();
   for await (const line of lines) {
@@ -119,12 +128,17 @@ export async function sitesWithJobs(lines: AsyncIterable<string>): Promise<WithJ
     const isPage = status === '200' && rest['mime-detected']?.includes('html') === true;
     if (!isPage || !URL.canParse(url)) continue;
     const { host, pathname } = new URL(url);
-    if (!looksLikeJob(host, pathname)) continue;
+    const isJob = looksLikeJob(host, pathname);
+    if (!isJob && !looksLikeList(host, pathname)) continue;
     const site = sites.get(host) ?? { host, pages: 0, some: [] };
     sites.set(host, site);
+    const page = { address: url, file: filename, from: Number(offset), length: Number(length) };
+    if (!isJob) {
+      if (url.length < (site.list?.address.length ?? Infinity)) site.list = page;
+      continue;
+    }
     site.pages += 1;
     if (site.some.length === KEPT && !LATER.includes(site.pages)) continue;
-    const page = { address: url, file: filename, from: Number(offset), length: Number(length) };
     site.some = [...site.some, page].slice(-KEPT);
   }
   return [...sites.values()];

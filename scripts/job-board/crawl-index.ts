@@ -1,5 +1,5 @@
-// Finds the sites with pages that look like jobs' in a crawl of the web, a share of its index on each
-// of a few machines, for `pnpm jobs:crawl-careers` to open some of those pages.
+// Finds the sites with pages that look like jobs', or like a list of them, in a crawl of the web, a
+// share of its index on each of a few machines, for `pnpm jobs:crawl-careers` to open some of them.
 //
 // Run: pnpm jobs:crawl-index <folder> <crawl> <share>
 // The index is a few hundred gigabytes, and nearly all of its lines are thrown away unread
@@ -25,8 +25,8 @@ const filesOf = async (crawl: string, send: typeof fetch): Promise<string[]> =>
 const MAY_BE = ['grep', '-aE', MAY_BE_JOB];
 
 /** Whether a site's jobs come another way, or not at all: nothing of it need be opened. */
-const isRead = ({ host, some }: WithJobs) =>
-  isLeftOut(host) || some.some(({ address }) => isOnBoard(address));
+const isRead = ({ host, some, list }: WithJobs) =>
+  isLeftOut(host) || [...some, ...(list ? [list] : [])].some(({ address }) => isOnBoard(address));
 
 /** Looks through a share of a crawl's index, and says how it went. */
 export async function findPages(
@@ -44,9 +44,11 @@ export async function findPages(
   mkdirSync(join(folder, 'pages'), { recursive: true });
   const name = `${String(share.at)}-of-${String(share.of)}`;
   writeWhole(join(folder, 'pages', `${name}.json`), found);
-  const pages = found.reduce((sum, site) => sum + site.pages, 0);
+  const withPages = found.filter((site) => site.pages > 0);
+  const pages = withPages.reduce((sum, site) => sum + site.pages, 0);
   return (
-    `${crawl}, ${name}: ${String(found.length)} sites with ${String(pages)} pages like a job’s, ` +
+    `${crawl}, ${name}: ${String(withPages.length)} sites with ${String(pages)} pages like a job’s, ` +
+    `and ${String(found.length - withPages.length)} more with a list of jobs, ` +
     `in ${String(files.length)} files of its index`
   );
 }

@@ -2,7 +2,8 @@
 # to read. A crawl comes out about once a month. Its index is gone through once
 # (`scripts/job-board/crawl-index.ts`), and then a few pages of each site are opened at the archive's
 # pace (`crawl-careers.ts`), which takes a few runs: each goes on from the last. By hand it does so with
-# any crawl there is (`gh workflow run crawled.yml -f crawl=CC-MAIN-2027-09`).
+# any crawl there is (`gh workflow run crawled.yml -f crawl=CC-MAIN-2027-09`), and goes through its
+# index again where that's looked at in another way by now (`-f anew=true`).
 #
 # What a run has found so far is an artifact by the crawl's name, `crawled-…`, and `waiting-…` beside it
 # has the sites that are left, where some are.
@@ -18,6 +19,10 @@ on:
         description: The crawl, by its name, where it isn't the newest
         type: string
         default: ''
+      anew:
+        description: Go through its index again, and keep what was found
+        type: boolean
+        default: false
 
 permissions:
   actions: read
@@ -43,11 +48,14 @@ jobs:
       crawl: ${{ steps.due.outputs.crawl }}
       # The run to go on from, where one has begun with it.
       from: ${{ steps.due.outputs.from }}
+      # Whether its index is to be gone through.
+      look: ${{ steps.due.outputs.from == '' || inputs.anew }}
     steps:
       - id: due
         env:
           GH_TOKEN: ${{ github.token }}
           CRAWL: ${{ inputs.crawl }}
+          ANEW: ${{ inputs.anew }}
         run: |
           if [ -z "$CRAWL" ]; then
             CRAWL=$(curl -fsS --retry 5 --retry-all-errors https://index.commoncrawl.org/collinfo.json | jq -r '.[0].id')
@@ -58,7 +66,7 @@ jobs:
           if [ -n "$from" ]; then
             left=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$from/artifacts?name=waiting-$CRAWL" \
               --jq '.artifacts | length')
-            if [ "$left" != 0 ]; then echo "from=$from" >> "$GITHUB_OUTPUT"
+            if [ "$left" != 0 ] || [ "$ANEW" = true ]; then echo "from=$from" >> "$GITHUB_OUTPUT"
             elif [ "$GITHUB_EVENT_NAME" = schedule ]; then exit 0; fi
           fi
           echo "crawl=$CRAWL" >> "$GITHUB_OUTPUT"
@@ -67,7 +75,7 @@ jobs:
   look:
     name: Go through ${{ matrix.share }}
     needs: due
-    if: needs.due.outputs.crawl != '' && needs.due.outputs.from == ''
+    if: needs.due.outputs.crawl != '' && needs.due.outputs.look == 'true'
     strategy:
       max-parallel: 5
       matrix:
@@ -110,7 +118,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - uses: ./.github/actions/setup
-      - if: needs.due.outputs.from == ''
+      - if: needs.due.outputs.look == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: pages-*
@@ -119,10 +127,23 @@ jobs:
       - if: needs.due.outputs.from != ''
         run: |
           gh run download "$FROM" --name "crawled-$CRAWL" --dir crawled
-          gh run download "$FROM" --name "waiting-$CRAWL" --dir crawled/waiting
+          # There are none where it was all done, and its index was gone through again.
+          gh run download "$FROM" --name "waiting-$CRAWL" --dir crawled/waiting ||
+            [ "$LOOK" = true ]
         env:
           GH_TOKEN: ${{ github.token }}
           FROM: ${{ needs.due.outputs.from }}
+          LOOK: ${{ needs.due.outputs.look }}
+      # The titles of the jobs on the board, which tell a list of jobs from any other.
+      - run: |
+          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=jobs&per_page=100" --jq "$LEFT")
+          if [ -z "$last" ]; then exit 0; fi
+          gh run download "$last" --name jobs --dir last
+          if [ -f last/titles.json ]; then mv last/titles.json crawled/; fi
+          rm -rf last
+        env:
+          GH_TOKEN: ${{ github.token }}
+        continue-on-error: true
       - id: open
         run: pnpm jobs:crawl-careers crawled "$CRAWL"
         timeout-minutes: 315
