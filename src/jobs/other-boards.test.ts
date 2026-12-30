@@ -75,13 +75,12 @@ describe('the search on other boards', () => {
     });
   });
 
-  it('opens Work at a Startup’s jobs as they are, as its address takes no words', () => {
-    for (const search of [{ role: 'Harbour pilot', where: 'Ystad' }, { work: 'remote' as const }]) {
-      expect(otherBoards(search).jobs[3]).toEqual({
-        board: 'workatastartup',
-        href: 'https://www.workatastartup.com/jobs',
-      });
-    }
+  it('opens Work at a Startup’s jobs of every kind, with the words of the role', () => {
+    const at = 'https://www.workatastartup.com/jobs';
+    const pilots = otherBoards({ role: 'Harbour pilot', where: 'Ystad' });
+    expect(board(pilots, 'workatastartup')).toEqual({ at, role: 'all', q: 'Harbour pilot' });
+    const anywhere = otherBoards({ work: 'remote' });
+    expect(board(anywhere, 'workatastartup')).toEqual({ at, role: 'all' });
   });
 
   it('takes Indeed’s site from the profile’s country where Where names none', () => {

@@ -146,8 +146,11 @@ export function otherBoards(
       board: 'wellfound',
       href: remote ? 'https://wellfound.com/remote' : 'https://wellfound.com/jobs',
     },
-    // Y Combinator's board for its startups, whose address takes no words of a search.
-    { board: 'workatastartup', href: 'https://www.workatastartup.com/jobs' },
+    // Y Combinator's board for its startups. Without `role=all` it lists only engineering jobs.
+    {
+      board: 'workatastartup',
+      href: address('https://www.workatastartup.com/jobs', { role: 'all', q: role }),
+    },
   ];
   if (role === '') return { jobs };
 
