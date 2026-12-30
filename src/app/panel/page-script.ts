@@ -3,14 +3,15 @@ import { logger } from '../../lib/logger';
 import { holdsAForm } from '../../page/form-on-page';
 import { createSiteAccess } from '../../permissions/access';
 import { takesPageScript } from '../../permissions/hosts';
+import { pagesPressed } from '../../permissions/pages-pressed';
 
 /*
  * fillfree's page script put into a tab where the browser didn't put it in by itself: a page of a
  * site the person allowed (SPEC 2.7). The manifest puts it only into the boards' application pages
  * and LinkedIn, so on any other site the side panel's look and the agent's search for its form put
  * it in as they find nothing answering, and read the page again. Beside a page of a site the
- * person hasn't allowed, which the browser shows fillfree only for a press of its icon, the panel
- * asks to be allowed there where the page holds a form.
+ * person hasn't allowed, once they press fillfree's icon on it, the panel asks to be allowed there
+ * where the page holds a form.
  */
 
 /** The page script as the build names it (`src/entrypoints/job-page.content.ts`). */
@@ -33,6 +34,8 @@ export interface Putting {
 export interface Counting {
   tabs: Putting['tabs'];
   mayUse: Putting['mayUse'];
+  /** Whether the person pressed fillfree's icon on the page a tab shows (`pagesPressed`). */
+  pressedOn: (tabId: number, address: string) => Promise<boolean>;
   scripting: {
     executeScript: (injection: {
       target: { tabId: number };
@@ -45,12 +48,13 @@ const inBrowser = () => ({
   tabs: browser.tabs,
   scripting: browser.scripting,
   mayUse: createSiteAccess().has,
+  pressedOn: pagesPressed().has,
 });
 
 /**
  * A tab's page as fillfree may take it: its address, where the browser gives one, on a site
  * fillfree doesn't require (`takesPageScript`), and whether the person allowed the site. The
- * browser gives a tab's address only for a site fillfree may use, or for a press that let it in.
+ * browser gives a tab's address only for a site it lets fillfree into, or for a press on it.
  */
 async function pageIn(
   tabId: number,
@@ -106,18 +110,20 @@ export async function putPageScriptIn(
 }
 
 /**
- * The address of a page the panel asks to be allowed on: one the browser shows fillfree for a
- * press of its icon alone, on a site the person hasn't allowed, that holds a form
- * (`holdsAForm`, counted once in the page, which keeps nothing of it). Nothing where any of that
- * isn't so; where the browser won't let the count in, as on its own web store, that's logged.
+ * The address of a page the panel asks to be allowed on: one the person pressed fillfree's icon
+ * on, on a site they haven't allowed, that holds a form (`holdsAForm`, counted once in the page,
+ * which keeps nothing of it). Nothing where any of that isn't so: fillfree goes into no page to
+ * count unasked, even where the browser lets it. Where the browser won't let the count in, as on
+ * its own web store, that's logged.
  */
 export async function formToAllowIn(
   tabId: number,
-  { tabs, mayUse, scripting }: Counting = inBrowser(),
+  { tabs, mayUse, pressedOn, scripting }: Counting = inBrowser(),
 ): Promise<string | undefined> {
   const page = await pageIn(tabId, { tabs, mayUse });
   if (page === undefined || page.allowed) return undefined;
   try {
+    if (!(await pressedOn(tabId, page.url))) return undefined;
     const [counted] = await scripting.executeScript({ target: { tabId }, func: holdsAForm });
     return counted?.result === true ? page.url : undefined;
   } catch (error) {

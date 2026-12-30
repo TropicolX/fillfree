@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { CAREERPLUGS } from './ask';
+import { CAREERPLUGS } from '../../src/boards/job-systems';
 import { namedInList } from './company';
 import { dataOn, jobIn } from './job-page';
 import type { InList, ListingEach } from './systems';

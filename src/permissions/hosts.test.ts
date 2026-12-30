@@ -4,6 +4,7 @@ import {
   ASK_FIRST_PAGES,
   isApplicationPage,
   isAskFirstPage,
+  isOnlyRead,
   OPTIONAL_HOSTS,
   REQUIRED_HOSTS,
   takesPageScript,
@@ -29,6 +30,14 @@ const SPEC_HOSTS = [
   'https://startup.jobs/*',
   'https://api.startup.jobs/*',
   'https://www.workatastartup.com/*',
+  'https://*.applytojob.com/*',
+  'https://*.bamboohr.com/*',
+  'https://*.careerplug.com/*',
+  'https://*.gupy.io/*',
+  'https://*.hire.trakstar.com/*',
+  'https://*.homerun.co/*',
+  'https://*.pinpointhq.com/*',
+  'https://*.softgarden.io/*',
   'https://*.myworkdayjobs.com/*',
   'https://*.myworkdaysite.com/*',
   'https://boards.greenhouse.io/*',
@@ -60,6 +69,8 @@ describe('site access in the manifest', () => {
     for (const pattern of [...APPLICATION_PAGES, ...ASK_FIRST_PAGES]) {
       expect(required.has(pattern)).toBe(true);
     }
+    // Where it comes only to read postings, it puts nothing into a page by itself.
+    expect([...APPLICATION_PAGES, ...ASK_FIRST_PAGES].filter(isOnlyRead)).toEqual([]);
     expect(ASK_FIRST_PAGES).toEqual(['https://www.linkedin.com/*']);
     expect(isAskFirstPage('https://www.linkedin.com/jobs/view/4100')).toBe(true);
     expect(isAskFirstPage('https://job-boards.greenhouse.io/acme/jobs/4100')).toBe(false);
@@ -108,12 +119,15 @@ describe('site access in the manifest', () => {
     }
   });
 
-  it('puts its page script only into pages of sites it doesn’t require', () => {
+  it('puts its page script only into pages of sites it doesn’t come allowed on', () => {
     for (const allowed of [
       'https://careers.practice-studio.example/jobs/harbour-pilot/apply',
       'http://localhost:4100/apply',
       // A look-alike of a required site is a site of its own.
       'https://jobs.lever.co.example.com/acme',
+      // It comes only to read postings here, and is asked for as any other site.
+      'https://northwind.bamboohr.com/careers/41',
+      'https://northwind.hire.trakstar.com/jobs/41',
     ]) {
       expect([allowed, takesPageScript(allowed)]).toEqual([allowed, true]);
     }

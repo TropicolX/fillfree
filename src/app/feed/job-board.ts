@@ -1,5 +1,7 @@
+import { CAREERS } from '../../boards/careers';
 import { canBeAsked, partsHere, postingMarkup } from '../../boards/description';
 import { himalayasMarkup } from '../../boards/himalayas';
+import { postingOnSystem } from '../../boards/job-systems';
 import { postingAt } from '../../boards/posting';
 import { askStartupJob } from '../../boards/startup-jobs';
 import { workAtAStartupMarkup } from '../../boards/work-at-a-startup';
@@ -157,8 +159,8 @@ export function jobBoard(
     (await startupJobsRefused(db)) ? undefined : startupJobsKey();
   /**
    * Where a job's posting can be asked for, of what it's listed on: its employer's own board first,
-   * then the others as it's kept. Startup Jobs gives one only with a key of theirs, and the New Grad
-   * list has none.
+   * then the others as it's kept. Startup Jobs gives one only with a key of theirs, an employer's own
+   * site only on a system many are on, and the New Grad list has none.
    */
   const askedAt = async (job: Job): Promise<Asked[]> => {
     const listings = [job, ...job.alsoOn];
@@ -175,6 +177,10 @@ export function jobBoard(
       }
       if (listing.source === 'work-at-a-startup') {
         return [{ listing, fetch: () => workAtAStartupMarkup(listing.listing, send) }];
+      }
+      if (listing.source === CAREERS) {
+        const ask = postingOnSystem(listing.listing);
+        return ask === undefined ? [] : [{ listing, fetch: () => ask(send) }];
       }
       if (listing.source !== STARTUP_JOBS || key === undefined) return [];
       const fetch = async () => (await askStartupJob(listing.sourceId, key, send)).posting;

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import { ZOHO_RECRUITS } from '../../src/boards/job-systems';
 import { inCharacters } from '../../src/feed/plain-words';
-import { ZOHO_RECRUITS } from './ask';
 import { namedInList } from './company';
 import { jobIn } from './job-page';
 import type { InList, ListingEach } from './systems';

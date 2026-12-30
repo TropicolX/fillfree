@@ -318,11 +318,12 @@ export const ask = (address: string, send: typeof fetch, wait = ASK_WAIT): Promi
   answered(address, { accept: 'application/json', read: heldIn, send, wait });
 
 /** A page of a board's that has no answer as data, as it's written. */
-export const askPage = (address: string, send: typeof fetch): Promise<string | undefined> =>
-  answered(address, {
-    ...{ accept: 'text/html', read: (answer) => answer.text() },
-    ...{ send, wait: ASK_WAIT },
-  });
+export const askPage = (
+  address: string,
+  send: typeof fetch,
+  wait = ASK_WAIT,
+): Promise<string | undefined> =>
+  answered(address, { accept: 'text/html', read: (answer) => answer.text(), send, wait });
 
 /**
  * Where a board lists an employer's jobs, by the employer's name there. Nothing for a board

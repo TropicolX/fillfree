@@ -1,7 +1,7 @@
 import { browser } from 'wxt/browser';
 import { logger } from '../lib/logger';
 import { allowedSites, type AllowedSites } from './allowed-sites';
-import { covers, REQUIRED_HOSTS } from './hosts';
+import { covers, isOnlyRead, REQUIRED_HOSTS } from './hosts';
 
 /** The part of the browser's permissions API that site access uses. Tests pass a fake. */
 export interface PermissionsApi {
@@ -38,9 +38,9 @@ export const domainPattern = (domain: string): string => `https://*.${domain}/*`
  * `await`: browsers only show their prompt while handling the user's input, and Firefox stops
  * counting it as user input after the first await.
  *
- * A browser can let fillfree into every site at once. That's no yes to filling in a form on each, or
- * to its AI going there, so a site is had only where it's let in there by itself, or where the
- * person said yes to it here.
+ * A browser can let fillfree into every site at once, and it comes let into a few only to read
+ * postings (`isOnlyRead`). That's no yes to filling in a form on each, or to its AI going there, so a
+ * site is had only where it's let in there by itself, or where the person said yes to it here.
  */
 export function createSiteAccess(
   permissions: PermissionsApi = browser.permissions,
@@ -52,7 +52,8 @@ export function createSiteAccess(
       const site = sitePattern(url);
       if (!(await permissions.contains({ origins: [site] }))) return false;
       const { origins = [] } = await permissions.getAll();
-      if (origins.some((origin) => covers(origin, new URL(url)))) return true;
+      const isIts = (origin: string) => !isOnlyRead(origin) && covers(origin, new URL(url));
+      if (origins.some(isIts)) return true;
       return (await allowed.all()).includes(site);
     },
     /** Asks for a site: where the browser lets fillfree in there already, it says yes unseen. */

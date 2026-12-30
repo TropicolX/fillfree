@@ -345,6 +345,39 @@ test('a job on its employer’s own site shows its fit, and leads there', async 
   expect(await violations(page)).toEqual([]);
 });
 
+test('a job on a system many employers’ sites are on opens with its posting', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  const [first] = madeUp(1, 'Ystad, Sweden', { countries: ['SE'] });
+  const site = 'harbour-ferries.bamboohr.com';
+  const employer = { board: 'careers' as const, name: site, company: 'Harbour Ferries' };
+  const jobs = (first?.jobs ?? []).map((job) => ({ ...job, job: 'careers/7', title: 'Engineer' }));
+  await hostBoard(context, { SE: [{ employer, jobs }] });
+  // Answered with no leave for any other page to read it: only the site's own gets past that.
+  await context.route(`https://${site}/**`, async (route) => {
+    const description = '<p>We sail every night.</p>';
+    await (new URL(route.request().url()).pathname === '/careers/7/detail'
+      ? route.fulfill({
+          json: { result: { jobOpening: { jobOpeningStatus: 'Open', description } } },
+        })
+      : route.fulfill({ status: 404, body: '' }));
+  });
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
+  await putSetting(page, 'boardPlaces', ['SE']);
+  await page.reload();
+  await page.getByRole('link', { name: 'Engineer', exact: true }).click();
+  await expect(page.getByText('We sail every night.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Apply: Engineer' })).toHaveAttribute(
+    'href',
+    `https://${site}/careers/7`,
+  );
+  await page.mouse.move(0, 0);
+  await settled(page);
+  expect(await violations(page)).toEqual([]);
+});
+
 test('a job on Himalayas opens with its posting, and is applied to there', async ({
   context,
   page,

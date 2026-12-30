@@ -21,6 +21,8 @@ describe('what a typed address points to', () => {
     ['http://www.kelpline.example/jobs?a=1', `${SITE}/jobs?a=1`, 'kelpline.example'],
     ['careers.kelpline.co.uk', 'https://careers.kelpline.co.uk/', 'kelpline.co.uk'],
     ['https://kelpline.example.', 'https://kelpline.example/', 'kelpline.example'],
+    // On a system fillfree only reads a job's posting on.
+    ['kelpline.bamboohr.com', 'https://kelpline.bamboohr.com/', 'bamboohr.com'],
   ])('reads %s as a site of its own', (typed, address, domain) => {
     expect(pointedAt(typed)).toStrictEqual({ is: 'site', address, domain });
   });

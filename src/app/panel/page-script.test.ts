@@ -138,20 +138,22 @@ describe('a site to ask the person for', () => {
 });
 
 /**
- * The browser beside a page the press of fillfree's icon let it into: the tab at `url`, its site
+ * The browser beside a page fillfree's icon was pressed on, or wasn't: the tab at `url`, its site
  * allowed or not, and the page's count of its fields, `holds`, or a refusal; what was counted.
  */
 function countingWith(
   url: string | undefined,
   {
     allowed = false,
+    pressed = true,
     holds = true,
     refuses,
-  }: { allowed?: boolean; holds?: boolean; refuses?: Error },
+  }: { allowed?: boolean; pressed?: boolean; holds?: boolean; refuses?: Error },
 ) {
   const counted: unknown[] = [];
   const api: Counting = {
     mayUse: () => Promise.resolve(allowed),
+    pressedOn: (tabId, address) => Promise.resolve(pressed && tabId === TAB && address === url),
     tabs: { get: () => Promise.resolve(url === undefined ? {} : { url }) },
     scripting: {
       executeScript: (injection) => {
@@ -172,6 +174,15 @@ describe('a form on a site the person hasn’t allowed', () => {
     expect(await formToAllowIn(TAB, api)).toBe(EMPLOYER);
     // Counted in the page's own document, and nothing else put in.
     expect(counted).toEqual([{ target: { tabId: TAB }, func: holdsAForm }]);
+  });
+
+  it('isn’t, and nothing is counted, where the browser shows fillfree the page with no press', async () => {
+    const { api, counted } = countingWith('https://northwind.bamboohr.com/careers/41', {
+      pressed: false,
+    });
+
+    expect(await formToAllowIn(TAB, api)).toBeUndefined();
+    expect(counted).toEqual([]);
   });
 
   it('isn’t, where the page holds no form', async () => {

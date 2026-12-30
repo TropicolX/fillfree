@@ -136,6 +136,20 @@ describe('site access', () => {
     expect(await access.hasDomain('example.com')).toBe(true);
   });
 
+  it('isn’t let into a site it came only to read postings on, until the person allows it', async () => {
+    const { api } = fakePermissions(REQUIRED);
+    const access = createSiteAccess(api);
+    const [jobs, another] = ['northwind', 'harbour'].map(
+      (employer) => `https://${employer}.bamboohr.com/careers/41`,
+    );
+
+    expect(await access.has(jobs ?? '')).toBe(false);
+    expect(await access.request(jobs ?? '')).toBe(true);
+    expect(await access.has(jobs ?? '')).toBe(true);
+    // Each employer has a site of its own there.
+    expect(await access.has(another ?? '')).toBe(false);
+  });
+
   it('is in a site under a domain the person allowed', async () => {
     const access = createSiteAccess(fakePermissions([...REQUIRED, 'https://*.example.com/*']).api);
     const asked = ['https://example.com/', 'https://www.example.com/', 'https://example.org/'];

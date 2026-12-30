@@ -1,0 +1,157 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { partsHere } from './description';
+import { postingOnSystem } from './job-systems';
+import { isRequiredSite } from '../permissions/hosts';
+
+/* Made-up pages and answers, each laid out as its system lays out its own. */
+
+/** What's at each address, and what was asked for. */
+let there: Record<string, unknown>;
+let asked: string[];
+beforeEach(() => {
+  there = {};
+  asked = [];
+});
+
+const send: typeof fetch = (input, init) => {
+  const address = input instanceof Request ? input.url : input.toString();
+  asked.push(address);
+  expect(init?.credentials).toBe('omit');
+  const answer = there[address];
+  if (answer === undefined) return Promise.resolve(new Response(null, { status: 404 }));
+  return Promise.resolve(typeof answer === 'string' ? new Response(answer) : Response.json(answer));
+};
+
+afterEach(() => {
+  // Each is one it may read, or whose answers any page may.
+  const open = /^https:\/\/(api\.gem\.com|[a-z]+\.zohorecruit\.eu)\//;
+  const kept = asked.filter((address) => !open.test(address) && !isRequiredSite(new URL(address)));
+  expect(kept).toEqual([]);
+});
+
+/** The lines of the posting of the job at a page, as fillfree shows them. */
+async function linesAt(page: string) {
+  const markup = await postingOnSystem(page)?.(send);
+  return markup && partsHere(markup).flatMap(({ headings, lines }) => [...headings, ...lines]);
+}
+
+/** A page with a job in its data, and more on it. */
+const inData = (description: string, more = '') => {
+  const posting = { '@context': 'https://schema.org', '@type': 'JobPosting', title: 'Deckhand' };
+  const data = JSON.stringify({ ...posting, description }).replaceAll('</', '<\\/');
+  return (
+    `<html><head><script type="application/ld+json">${data}</script></head>` +
+    `<body><nav>Jobs</nav>${more}</body></html>`
+  );
+};
+const SAILS = '<h2>What you’ll do</h2><ul><li>Sail every night.</li></ul>';
+const AS_LINES = ['What you’ll do', 'Sail every night.'];
+
+describe('a posting on a system many employers’ sites are on', () => {
+  it.each([
+    ['Gupy', 'https://northwind.gupy.io/jobs/4100'],
+    ['Trakstar', 'https://northwind.hire.trakstar.com/jobs/fk0hwl4'],
+    ['Homerun', 'https://northwind.homerun.co/deckhand/en'],
+    ['Pinpoint', 'https://northwind.pinpointhq.com/en/postings/4100'],
+    ['softgarden', 'https://northwind.softgarden.io/job/4100/Deckhand/'],
+    ['JazzHR', 'https://northwind.applytojob.com/apply/jq0hwl4/Deckhand'],
+    ['CareerPlug', 'https://northwind.careerplug.com/jobs/4100'],
+  ])('is read from its page’s data on %s', async (_, page) => {
+    there[page] = inData(SAILS);
+    expect(await linesAt(page)).toEqual(AS_LINES);
+    expect(asked).toEqual([page]);
+  });
+
+  it.each([
+    ['JazzHR', 'https://northwind.applytojob.com/apply/jq0hwl4/Deckhand', 'id="job-description"'],
+    [
+      'CareerPlug',
+      'https://northwind.careerplug.com/jobs/4100',
+      'class="job-description-container"',
+    ],
+  ])('is what its page shows on %s, where the data has less or is gone', async (_, page, part) => {
+    there[page] = `<nav>Jobs</nav><div ${part}>${SAILS}</div><footer>Boats</footer>`;
+    expect(await linesAt(page)).toEqual(AS_LINES);
+    there[page] = inData('<p>Sail.</p>', `<div ${part}>${SAILS}</div>`);
+    expect(await linesAt(page)).toEqual(AS_LINES);
+    // The part may be there with nothing in it.
+    there[page] = inData(SAILS, `<div ${part}> </div>`);
+    expect(await linesAt(page)).toEqual(AS_LINES);
+  });
+
+  it('is asked for at CareerPlug’s own domain, whichever of its others the site is on', async () => {
+    const at = 'https://northwind.careerplug.com/jobs/4100';
+    there[at] = inData(SAILS);
+    expect(await linesAt('https://northwind.otrecruit.com/jobs/4100')).toEqual(AS_LINES);
+    expect(asked).toEqual([at]);
+  });
+
+  it('is in the answer BambooHR’s own page is drawn from, while the job’s open', async () => {
+    const page = 'https://northwind.bamboohr.com/careers/41';
+    const job = (jobOpeningStatus: string) => ({
+      result: { jobOpening: { jobOpeningStatus, description: SAILS } },
+    });
+    there[`${page}/detail`] = job('Open');
+    expect(await linesAt(page)).toEqual(AS_LINES);
+    expect(asked).toEqual([`${page}/detail`]);
+    there[`${page}/detail`] = job('Closed');
+    expect(await linesAt(page)).toBeUndefined();
+  });
+
+  it('is found among all of its employer’s on Gem', async () => {
+    const job = (id: string, content: string) => ({
+      absolute_url: `https://jobs.gem.com/northwind/${id}`,
+      content,
+    });
+    const at = 'https://api.gem.com/job_board/v0/northwind/job_posts/';
+    there[at] = [job('am9i-1', '<p>Dive.</p>'), job('am9i-2', SAILS)];
+    expect(await linesAt('https://jobs.gem.com/northwind/am9i-2')).toEqual(AS_LINES);
+    expect(asked).toEqual([at]);
+    expect(await linesAt('https://jobs.gem.com/northwind/am9i-3')).toBeUndefined();
+  });
+
+  it('is what Zoho Recruit gives an employer’s own site of the job', async () => {
+    const site = 'https://northwind.zohorecruit.eu';
+    const at = `${site}/recruit/v2/public/Job_Openings/4100?pagename=Careers&source=CareerSite`;
+    there[at] = { code: 'success', data: [{ Posting_Title: 'Deckhand', Job_Description: SAILS }] };
+    expect(await linesAt(`${site}/jobs/Careers/4100/Deckhand`)).toEqual(AS_LINES);
+    expect(asked).toEqual([at]);
+    there[at] = { code: 'success', data: [{ Posting_Title: 'Deckhand', Job_Description: null }] };
+    expect(await linesAt(`${site}/jobs/Careers/4100/Deckhand`)).toBeUndefined();
+  });
+
+  it.each([
+    'https://northwind.gupy.io/jobs/4100',
+    'https://northwind.bamboohr.com/careers/41',
+    'https://jobs.gem.com/northwind/am9i-2',
+    'https://northwind.zohorecruit.eu/jobs/Careers/4100',
+  ])('is waited for at %s longer than the panel waits for a board', async (page) => {
+    const waits = vi.spyOn(AbortSignal, 'timeout');
+    try {
+      await linesAt(page);
+      expect(waits).toHaveBeenCalledExactlyOnceWith(15_000);
+    } finally {
+      waits.mockRestore();
+    }
+  });
+
+  it('is nothing where the page can’t be had, or says nothing of the job', async () => {
+    const page = 'https://northwind.gupy.io/jobs/4100';
+    expect(await linesAt(page)).toBeUndefined();
+    there[page] = '<p>This job has closed.</p>';
+    expect(await linesAt(page)).toBeUndefined();
+    there[page] = inData(' ');
+    expect(await linesAt(page)).toBeUndefined();
+  });
+
+  it('is on none of them at any other site', () => {
+    for (const page of [
+      'https://careers.northwind.example/jobs/1',
+      'https://notgupy.io/jobs/1',
+      'https://gupy.io.northwind.example/jobs/1',
+      'https://northwind.trakstar.com/jobs/1',
+    ]) {
+      expect(postingOnSystem(page)).toBeUndefined();
+    }
+  });
+});

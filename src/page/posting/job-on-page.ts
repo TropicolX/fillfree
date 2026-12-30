@@ -2,8 +2,9 @@ import { partsOf } from '../../boards/description';
 import { thanksAt } from '../../boards/posting';
 import { saysWent } from '../fill/handovers';
 import { readingOf } from '../snapshot/shown';
+import { dataOf, jobIn, markupOf } from './data-on-page';
 import type { JobOnPage } from './job';
-import { postingIn, siteNameIn } from './posting-data';
+import { siteNameIn } from './posting-data';
 
 /*
  * The job on the page someone saves it from (SPEC 4.11), read when they press and only then. The
@@ -32,31 +33,6 @@ const AROUND = [
 
 /** Elements with no words of their own and no box to measure: never what hides words. */
 const EMPTY = new Set(['br', 'wbr', 'hr', 'img']);
-
-/** Where a page says its own data: its `ld+json` scripts' text, read as data, never run. */
-const dataOf = (page: Document) =>
-  [...page.querySelectorAll('script[type="application/ld+json"]')].map(
-    (script) => script.textContent,
-  );
-
-const escaped = (text: string) =>
-  text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-
-/**
- * A description as markup: markup as it is; markup written escaped, read; plain text in
- * paragraphs at its blank lines, with its other line breaks kept.
- */
-function markupOf(description: string): string {
-  if (description.includes('<')) return description;
-  // Its character references read once, so escaped markup is markup, and "R&amp;D" is "R&D".
-  const text = new DOMParser().parseFromString(description, 'text/html').documentElement
-    .textContent;
-  if (/<\/?[a-z]/i.test(text)) return text;
-  return text
-    .split(/\n\s*\n/)
-    .map((paragraph) => `<p>${escaped(paragraph.trim()).replaceAll('\n', '<br>')}</p>`)
-    .join('');
-}
 
 /** Words as a page shows them: runs of spaces made one, none at either end. */
 const wordsOf = (text: string | null | undefined) => (text ?? '').replace(/\s+/g, ' ').trim();
@@ -156,7 +132,7 @@ export function shownWords(element: Element): string {
 
 /** The job a page's own data names, its description in parts; none where its data names none. */
 export function jobInData(page: Document): JobOnPage | undefined {
-  const posting = postingIn(dataOf(page));
+  const posting = jobIn(page);
   if (posting === undefined) return undefined;
   const { title, company, place, facts, description } = posting;
   return { title, company, place, facts, parts: partsOf(markupOf(description)), from: 'data' };

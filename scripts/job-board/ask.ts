@@ -1,4 +1,5 @@
 import { gunzipSync } from 'node:zlib';
+import { CAREERPLUGS, ZOHO_RECRUITS } from '../../src/boards/job-systems';
 import { heldIn } from '../../src/boards/lookup';
 
 /*
@@ -61,26 +62,6 @@ export interface Pace {
   atOnce: number;
 }
 
-/** CareerPlug's domains (`careerplug.ts`): a site there is the same one on each, so on one server. */
-export const CAREERPLUGS = [
-  'apscareerportal.com',
-  'careerplug.com',
-  'careinhomesjobs.com',
-  'otrecruit.com',
-  'r365hire.com',
-  'sfagentjobs.com',
-  'vzwirelessjobs.com',
-];
-/** Zoho Recruit's domains (`zohorecruit.ts`), each of its own servers in another part of the world. */
-export const ZOHO_RECRUITS = [
-  'zohorecruit.ca',
-  'zohorecruit.com',
-  'zohorecruit.com.au',
-  'zohorecruit.eu',
-  'zohorecruit.in',
-  'zohorecruit.jp',
-  'zohorecruit.sa',
-];
 /** The domains on which each employer has a host of its own: their hosts are paced as one. */
 const EACH_ON_ITS_OWN = [
   ...CAREERPLUGS,
