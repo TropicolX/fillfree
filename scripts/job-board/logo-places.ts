@@ -198,7 +198,7 @@ function whoseJob(page: unknown): { logo?: string | undefined; site?: string | u
   return { logo: saidIn(whose, 'logo'), site };
 }
 /** The systems where that has an employer's logo, and more often than not its website. */
-const SAY_IT_BY_JOB: ReadonlySet<string> = new Set([
+export const SAY_IT_BY_JOB: ReadonlySet<string> = new Set([
   ...bySitemap.map(({ domain }) => domain),
   'pinpointhq.com',
 ]);

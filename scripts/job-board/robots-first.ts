@@ -11,6 +11,9 @@ import { rulesIn } from './robots';
  * every few hours. On the other boards every employer's was seen to be the same.
  */
 const EACH_DECIDES = ['hire.trakstar.com', 'pinpointhq.com', 'teamtailor.com'];
+/** Whether a host is an employer's on one of them. */
+export const decidesForItself = (hostname: string): boolean =>
+  EACH_DECIDES.some((domain) => hostname.endsWith(`.${domain}`));
 
 const LASTS = 30 * 24 * 60 * 60 * 1000;
 
@@ -50,9 +53,7 @@ export function robotsFirst(
   return {
     ask: async (address, ...how) => {
       const { origin, hostname } = new URL(address);
-      if (!EACH_DECIDES.some((domain) => hostname.endsWith(`.${domain}`))) {
-        return ask(address, ...how);
-      }
+      if (!decidesForItself(hostname)) return ask(address, ...how);
       if (!said.has(origin)) {
         const first = reading.get(origin) ?? read(origin);
         reading.set(origin, first);
