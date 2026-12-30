@@ -12,7 +12,7 @@ const ENOUGH = 200;
 
 /** What's on a page for getting round it, asking or waiting, and what nobody sees. */
 const NOT_SAID = [
-  'button, dialog, footer, form, iframe, nav, noscript, script, select, style, svg, template',
+  'button, dialog, footer, iframe, nav, noscript, script, select, style, svg, template',
   '[role="alertdialog"], [role="contentinfo"], [role="dialog"], [role="navigation"]',
   '[hidden], [aria-hidden="true"]',
 ].join(', ');
@@ -85,6 +85,10 @@ function saidAfter(heading: Element, within: Element): string {
   const held = page.createElement('div');
   held.append(rest.cloneContents());
   for (const each of held.querySelectorAll(NOT_SAID)) each.remove();
+  // One to apply with goes too, but not one the title is in, which some sites have round all of it.
+  const forms = [...held.querySelectorAll('form')];
+  if (heading.closest('form') !== null) forms.shift();
+  for (const form of forms) form.remove();
   // Not one that all the rest is in: a page's own name can have any of these in it.
   const most = wordsIn(held) / 2;
   for (const each of held.querySelectorAll(NAMED)) if (wordsIn(each) < most) each.remove();

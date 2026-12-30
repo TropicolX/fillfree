@@ -106,6 +106,11 @@ describe('the posting on an employer’s own page', () => {
     expect(linesOf(page)).toEqual(AS_LINES);
   });
 
+  it('keeps a posting that’s in a form with its title, as some sites have all of a page', () => {
+    const page = `<form><div>${TITLE}</div>${SAILS}</form><form><p>Your name</p></form>`;
+    expect(linesOf(page)).toEqual(AS_LINES);
+  });
+
   it('keeps a posting that’s in a part named for the foot, or among more words of other jobs', () => {
     const named = `<div class="has-footer">${TITLE}<div class="above-footer">${SAILS}</div></div>`;
     expect(linesOf(named)).toEqual(AS_LINES);
