@@ -253,7 +253,7 @@ describe('the board’s files', () => {
   it('have what a list says as it’s read, however it’s written', () => {
     writeFileSync(join(folder, 'gazetteer.json'), '{"readAt":0,"names":{"DE":{"fohrhafen":9000}}}');
     const page = {
-      company: 'Pike &amp; Harrow',
+      company: 'Werken bij Pike &amp; Harrow',
       readAt: NOW,
       job: job('jobs/7', { title: 'Pilot &#8211; Night', places: ['F&ouml;hrhafen'] }),
     };
@@ -329,7 +329,7 @@ describe('the board’s files', () => {
       const names = ['Kelpline', 'Northwind Freight', 'Pilot Soner', 'quaySide', 'tide.app'];
       expect(none()).toEqual(names);
 
-      know({ kelp: 'Kelp &amp; Line', pike: 'Pike &amp; Harrow' });
+      know({ kelp: 'Kelp &amp; Line Karriere', pike: 'Pike &amp; Harrow' });
       const pike = { company: 'Pike & Harrow', readAt: NOW, job: inSweden('jobs/7') };
       const site = { readAt: NOW, triedAt: NOW, others: {}, refused: {} };
       writeEntries(join(folder, 'careers'), [

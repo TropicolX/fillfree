@@ -22,6 +22,7 @@ import { matchOf, placesFit } from '../../src/jobs/match';
 import { asRead } from './as-read';
 import { onCareers, type OnCareers } from './careers';
 import { keyOf, type Held } from './collect';
+import { withoutItsPage } from './company';
 import { readTowns } from './gazetteer';
 import { onHimalayas } from './himalayas';
 import { readHeld, readKnown, type Known } from './known';
@@ -95,6 +96,9 @@ function without(
   }));
 }
 
+/** What an employer is called, as a person would write it. */
+const companyRead = (name: string): string => withoutItsPage(asRead(name));
+
 /** An employer's own list of its jobs. */
 interface OwnList {
   name: string;
@@ -127,7 +131,7 @@ const ownLists = (
     })),
     // A careers site that's all read may still not say all it has, so it says nothing of having none.
     ...careers.unread.map((name) => ({ name, isItsOwn: true, isRead: false })),
-  ].map((list) => ({ ...list, name: asRead(list.name) }));
+  ].map((list) => ({ ...list, name: companyRead(list.name) }));
 
 /**
  * The names of the employers that have nothing open: whose own lists are all read, and that have no
@@ -176,7 +180,7 @@ function heldIn(folder: string, now: number): HeldIn {
   };
   const allPlaced = (employers: readonly EmployerJobs[]): EmployerJobs[] =>
     employers.flatMap(({ employer, jobs }) => {
-      const company = asRead(employer.company);
+      const company = companyRead(employer.company);
       // One with no name left, such as "&nbsp;", would fail the check of the whole table it's in.
       if (company === '') return [];
       const titled = jobs.map(placed).filter(({ title }) => title !== '');
