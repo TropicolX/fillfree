@@ -44,6 +44,8 @@ interface Kept {
   readAt: number;
   /** None where the posting had none that can be shown. */
   job?: BoardJob;
+  /** Whose it is, where its posting says: a group's site can have the jobs of all its companies. */
+  company?: string;
 }
 
 /** What's kept of a site. */
@@ -242,7 +244,12 @@ async function readSite(
     const listed = { ...posted.listed, job: page, ...(postedAt !== undefined && { postedAt }) };
     // Copied out: words cut from a posting keep all of it.
     const job = structuredClone(workedOut(listed, company ?? calledBy(site)));
-    return { said, readAt: now, job: { ...job, foundAt: before?.job?.foundAt ?? now } };
+    return {
+      said,
+      readAt: now,
+      job: { ...job, foundAt: before?.job?.foundAt ?? now },
+      ...(posted.company !== undefined && { company: posted.company }),
+    };
   };
   for (const one of listed) {
     const kept = await keptOf(one);
@@ -334,21 +341,27 @@ export interface OnSystem extends EmployerJobs {
 }
 
 /**
- * What a folder's sites on job systems have at a time, each as an employer's own careers site, but
- * for those that are gone.
+ * What a folder's sites on job systems have at a time, each as an employer's own careers site, or as
+ * that of each company whose jobs it has. Those that are gone aren't among them.
  */
 export function onSystems(folder: string, now: number): OnSystem[] {
-  const kept = readSites(folder);
-  return [...new Set([...kept.keys(), ...readOnSystems(folder)])].flatMap((site) => {
-    const last = kept.get(site) ?? NEW;
-    const company = last.company ?? calledBy(site);
+  const sites = readSites(folder);
+  return [...new Set([...sites.keys(), ...readOnSystems(folder)])].flatMap((site) => {
+    const last = sites.get(site) ?? NEW;
+    if (last.gone === true) return [];
+    const isLate = now - last.readAt > KEPT_FOR;
+    const kept = isLate ? [] : Object.values(last.jobs);
+    const isWhole = !isLate && last.more !== true && kept.every(({ job }) => job);
+    const byCompany = Map.groupBy(kept, ({ company }) => company ?? last.company);
+    // One with no jobs is still an employer's.
+    if (byCompany.size === 0) byCompany.set(last.company, []);
     const [name] = site.split('/');
-    const employer = BoardEmployer.safeParse({ board: 'careers', name, company }).data;
-    if (employer === undefined || last.gone === true) return [];
-    const isNamed = last.company !== undefined;
-    if (now - last.readAt > KEPT_FOR) return [{ employer, isNamed, jobs: [], isWhole: false }];
-    const isWhole = last.more !== true && Object.values(last.jobs).every(({ job }) => job);
-    return [{ employer, isNamed, jobs: jobsOf(last), isWhole }];
+    return [...byCompany].flatMap(([said, theirs]) => {
+      const company = said ?? calledBy(site);
+      const employer = BoardEmployer.safeParse({ board: 'careers', name, company }).data;
+      const jobs = theirs.flatMap(({ job }) => job ?? []);
+      return employer ? [{ employer, isNamed: said !== undefined, jobs, isWhole }] : [];
+    });
   });
 }
 
