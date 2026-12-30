@@ -3,7 +3,7 @@ import { plainWords as wordsOf } from '../../src/engine/fit';
 import { plainWords } from '../../src/feed/plain-words';
 import type { PageOf } from './job-links';
 import { isLikeTitle, mainOf, type Titles } from './known-titles';
-import { headingsOn, saidIn, saysSo, seenOf, type Heading } from './page-heading';
+import { headingsOn, saidIn, saysSo, seenOf, spelledIn, type Heading } from './page-heading';
 import { placeAround, type Places } from './place-in-lines';
 import { countriesByTown, whereIn } from './where';
 
@@ -99,14 +99,19 @@ function titleOn(
 ): Heading | undefined {
   const known = headings.filter(({ says }) => isLikeTitle(titles, says));
   const links = said.map(wordsOf);
-  // Where the first heading with all of them is no title, the page is about that: a team, with its
-  // jobs further down. Not where they're all of a title: "Become an electrician" above "Electrician".
+  // Where the first heading with the most of them is no title, the page is about that: a team, with
+  // its jobs further down. Not where they're all that a title says: "Become an electrician" above
+  // "Electrician".
   const isAbout = (words: readonly string[]) => {
-    const first = headings.find(({ says }) => {
-      const its = wordsOf(says);
-      return words.every((word) => its.includes(word));
-    });
-    const isTitle = known.some(({ says }) => mainOf(says) === words.join(' '));
+    const countIn = ({ says }: Heading) => {
+      const its = spelledIn(says);
+      return words.filter((word) => its.has(word)).length;
+    };
+    const most = Math.max(...headings.map(countIn));
+    const first = headings.find((one) => countIn(one) === most);
+    const isTitle = known.some(
+      (one) => countIn(one) === most && mainOf(one.says).split(' ').length === most,
+    );
     return first !== undefined && !known.includes(first) && !isTitle;
   };
   // One that neither says can be anything on the page, such as what it asks about its cookies.

@@ -40,7 +40,7 @@ export function saidIn(address: string): string[] {
 /** The letters an address has two for, where it doesn't leave their marks out. */
 const AS_TWO: Readonly<Record<string, string>> = { ä: 'ae', ö: 'oe', ø: 'oe', ü: 'ue', å: 'aa' };
 /** A heading's words, each also as an address may spell it: "kuechenhilfe" beside "kuchenhilfe". */
-function spelledIn(heading: string): Set<string> {
+export function spelledIn(heading: string): Set<string> {
   const other = heading
     .normalize('NFC')
     .toLowerCase()

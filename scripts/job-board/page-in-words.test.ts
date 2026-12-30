@@ -108,6 +108,24 @@ describe('the job on a page that has it only in words', () => {
     },
   );
 
+  it('isn’t one below a team’s heading that says less, or is spelled another way there', () => {
+    const of = (team: string, job: string) =>
+      `<h1>Kelpline</h1><h2>${team}</h2><h2>${job}</h2>${MUCH}`;
+    const boats = of('Night Boats', 'Night Boats Pilot');
+    expect(read(boats, { at: 'night-boats-team' })).toBeUndefined();
+    expect(read(boats, { at: 'night-boats-pilot' })?.title).toBe('Night Boats Pilot');
+    const kitchen = of('Küche', 'Pilot Küche');
+    expect(read(kitchen, { at: 'kueche' })).toBeUndefined();
+    expect(read(kitchen, { at: 'pilot-kueche' })?.title).toBe('Pilot Küche');
+    // Each has some of the words, and the job the most.
+    expect(read(boats, { at: 'night-boats-pilot-ystad' })?.title).toBe('Night Boats Pilot');
+    const north = of('Haus Nord', 'Pilot Küche Köln');
+    expect(read(north, { at: 'pilot-kueche-koeln-nord' })?.title).toBe('Pilot Küche Köln');
+    // A job with as many words, and not all the same.
+    const harbour = of('Harbour Night Boats', 'Harbour Night Pilot');
+    expect(read(harbour, { at: 'harbour-night-boats' })).toBeUndefined();
+  });
+
   it('is one below a heading that has all of its title in it', () => {
     const page = `<h1>Start sailing with us</h1><h2>Sailing (m/f)</h2>${MUCH}`;
     expect(read(page, { at: 'sailing' })?.title).toBe('Sailing (m/f)');
