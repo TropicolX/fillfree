@@ -11,8 +11,9 @@ name: Crawled
 
 on:
   schedule:
-    # Not on the hour, when GitHub has the most to start.
-    - cron: '53 1,9,17 * * *'
+    # Not on the hour, when GitHub has the most to start. A run opens pages for five hours, and one
+    # that comes meanwhile waits for its end, so there's always one while a crawl has some left.
+    - cron: '53 */3 * * *'
   workflow_dispatch:
     inputs:
       crawl:
