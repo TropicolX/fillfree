@@ -1,10 +1,11 @@
 // Finds the sites with pages that look like jobs', or like a list of them, in a crawl of the web, a
 // share of its index on each of a few machines, for `pnpm jobs:crawl-careers` to open some of them.
 //
-// Run: pnpm jobs:crawl-index <folder> <crawl> <share>
+// Run: pnpm jobs:crawl-index <folder> <crawl> <share> [--no-lists]
 // The index is a few hundred gigabytes, and nearly all of its lines are thrown away unread
 // (`crawl-pages.ts`). What a share finds is written to a file of its own in the folder's `pages/`:
-// "2-of-20.json".
+// "2-of-20.json". With `--no-lists`, a site with nothing else is left out: those have to be opened, and
+// that takes days for each crawl.
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,7 +34,7 @@ export async function findPages(
   folder: string,
   crawl: string,
   share: Share,
-  send: typeof fetch = fetch,
+  { send = fetch, withLists = true }: { send?: typeof fetch; withLists?: boolean } = {},
 ): Promise<string> {
   const files = (await filesOf(crawl, send)).filter((_, i) => i % share.of === share.at - 1);
   const found: WithJobs[] = [];
@@ -43,18 +44,19 @@ export async function findPages(
   });
   mkdirSync(join(folder, 'pages'), { recursive: true });
   const name = `${String(share.at)}-of-${String(share.of)}`;
-  writeWhole(join(folder, 'pages', `${name}.json`), found);
   const withPages = found.filter((site) => site.pages > 0);
+  writeWhole(join(folder, 'pages', `${name}.json`), withLists ? found : withPages);
   const pages = withPages.reduce((sum, site) => sum + site.pages, 0);
   return (
     `${crawl}, ${name}: ${String(withPages.length)} sites with ${String(pages)} pages like a job’s, ` +
-    `and ${String(found.length - withPages.length)} more with a list of jobs, ` +
+    `and ${String(found.length - withPages.length)} more with a list of jobs` +
+    `${withLists ? '' : ', which are left out'}, ` +
     `in ${String(files.length)} files of its index`
   );
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [folder, crawl, words = ''] = process.argv.slice(2);
+  const [folder, crawl, words = '', option] = process.argv.slice(2);
   const share = shareNamed(words);
   if (folder === undefined || crawl === undefined || share === undefined) {
     console.error(
@@ -62,5 +64,5 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     );
     process.exit(2);
   }
-  console.log(await findPages(folder, crawl, share));
+  console.log(await findPages(folder, crawl, share, { withLists: option !== '--no-lists' }));
 }
