@@ -1081,6 +1081,58 @@ describe('the job board on the Jobs page', () => {
     await expect.element(showIt).not.toBeInTheDocument();
   });
 
+  it('offers to only where a yes would bring it, and gives the way there where it wouldn’t', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    employer = { board: 'careers', name: 'jobs.northwind.example', company: 'Northwind Freight' };
+    await kept(2000, {
+      SE: [
+        { ...job('1'), job: 'jobs/1' },
+        { ...job('2'), job: 'jobs/2' },
+      ],
+    });
+    // One whose page was read, and had nothing to say.
+    await db.postings.put({
+      jobId: 'board|careers|jobs.northwind.example/jobs/2',
+      from: 'careers|jobs.northwind.example/jobs/2',
+      stamp: '0'.repeat(64),
+      parts: [],
+    });
+    // One the feed kept, which was on its employer's site too and has gone from the board.
+    const planner = { title: 'Fleet Planner', company: 'Northwind Freight' };
+    for (const listing of [
+      { source: 'remote-ok', sourceId: '9', listing: 'https://remoteok.com/remote-jobs/9' },
+      {
+        source: 'careers',
+        sourceId: 'jobs.northwind.example/jobs/9',
+        listing: 'https://jobs.northwind.example/jobs/9',
+      },
+    ]) {
+      await new JobsRepository(db).keep({ ...planner, ...listing });
+    }
+    show();
+    const showIt = page.getByRole('button', { name: 'Show it here' });
+    const readIt = page.getByRole('link', { name: 'Read it there' });
+    for (const [title, at] of [
+      ['Software Engineer 2', 'jobs/2'],
+      ['Fleet Planner', 'jobs/9'],
+    ] as const) {
+      await open(title);
+      await expect.element(readIt).toHaveAttribute('href', `https://jobs.northwind.example/${at}`);
+      await expect
+        .element(
+          page.getByText('The whole posting is on its page at Northwind Freight.', { exact: true }),
+        )
+        .toBeVisible();
+      // What the board's asked for would have come by now.
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      await expect.element(showIt).not.toBeInTheDocument();
+      await page.getByRole('link', { name: 'Back to jobs' }).click();
+    }
+    await open('Software Engineer 1');
+    await expect.element(showIt).toBeVisible();
+    expect(asked).toEqual([]);
+  });
+
   it('reads one on its employer’s own site where the browser lets it into every one', async () => {
     isInEverySite = true;
     await settings.set('boardPlaces', ['SE']);

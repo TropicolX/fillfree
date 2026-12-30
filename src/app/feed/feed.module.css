@@ -837,8 +837,9 @@
   font: var(--type-small);
 }
 
+/* Still there for a screen reader to hear change, and out of the way. */
 .showItSaid:empty {
-  display: none;
+  position: absolute;
 }
 
 .showItWhy {

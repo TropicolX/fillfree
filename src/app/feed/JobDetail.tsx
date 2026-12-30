@@ -10,7 +10,6 @@ import { STARTUP_JOBS } from '../../job-board/startup-jobs';
 import { onItsOwnSite, opensItsForm, whereToApply } from '../../jobs/employer-page';
 import type { ListedJob } from '../../job-board/listed';
 import type { Job } from '../../jobs/job';
-import type { KeptPosting } from '../../jobs/postings';
 import type { QueueItem } from '../../queue/item';
 import type { Card } from '../applications/board';
 import { postingText } from '../../research/ai-hooks';
@@ -40,7 +39,7 @@ import { SentAction } from './SentAction';
 import { ReadItThere, ShowItHere } from './ShowItHere';
 import { DOT } from '../../lib/text';
 import { jobsAddress } from './search-address';
-import { usePosting } from './use-posting';
+import { usePosting, type AskedPosting } from './use-posting';
 
 /*
  * A job opened from the Jobs list, in the list's place or beside it: its title, who and where and
@@ -120,7 +119,7 @@ export function JobDetail({
    * Asks its employer's board for its posting, for a job on the job board: none where the page has no
    * job board.
    */
-  askPosting?: ((job: Job) => Promise<KeptPosting | undefined>) | undefined;
+  askPosting?: ((job: Job) => Promise<AskedPosting | undefined>) | undefined;
   /**
    * Asks the browser for every site, for postings on employers' own: whether they allowed it. None
    * where the page has no job board.
@@ -247,6 +246,12 @@ export function JobDetail({
   // it asks is in the board's file all the same.
   const ownPage = job === 'gone' ? undefined : onItsOwnSite(job);
   const readItAt = parts?.length === 0 ? ownPage : undefined;
+  // Only where a yes would have it asked for: not where it was read and says nothing, or never is.
+  const isOffered =
+    allowEverySite !== undefined &&
+    posting !== undefined &&
+    'parts' in posting &&
+    posting.needsEverySite === true;
   // Startup Jobs gives a posting only with a key of theirs, and its fit is worked out from that:
   // one from before it was removed can still be here.
   const needsKey = job !== 'gone' && job.source === STARTUP_JOBS && parts?.length === 0;
@@ -314,7 +319,13 @@ export function JobDetail({
         {needsKey && jobFit !== undefined && (
           <NeedsKey words="Startup Jobs gives its posting only with a key, which is free." />
         )}
-        {readItAt !== undefined && allowEverySite !== undefined && (
+        {readItAt !== undefined && !isOffered && (
+          <div className={styles['fitState']}>
+            <p className={styles['fitWords']}>The whole posting is on {restIsOn(job)}.</p>
+            <ReadItThere at={readItAt} />
+          </div>
+        )}
+        {readItAt !== undefined && isOffered && (
           <ShowItHere
             on={restIsOn(job)}
             at={readItAt}

@@ -158,6 +158,18 @@ describe('settings’ “Sites fillfree may use”', () => {
       );
   });
 
+  it('says no such thing of every site without https, which no posting is read by', async () => {
+    show(browserSites([...CAME_WITH, 'http://*/*']).services);
+
+    await expect.element(allowed().first()).toHaveTextContent('Every website without httpsRemove');
+    await pressInRow(page.getByRole('button', { name: 'Remove every website without https' }));
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent(
+        'Removed every website without https. fillfree asks before it uses it again.',
+      );
+  });
+
   it('says there are none yet where the person hasn’t allowed a site', async () => {
     show(browserSites(CAME_WITH).services);
 

@@ -4,6 +4,7 @@ import type { Connections } from '../../ai/connections';
 import { sitesOf } from '../../ai/sites';
 import { ERRORS, NAMED_ERRORS, named } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
+import { EVERY_SITE } from '../../permissions/every-site';
 import { REQUIRED_HOSTS } from '../../permissions/hosts';
 import type { SitesInUse } from '../../permissions/sites-in-use';
 import { Button } from '../../ui/components/Button';
@@ -35,13 +36,13 @@ type Said = { words: string; problem: false } | { words: string; problem: true; 
 
 const REQUIRED = new Set<string>(REQUIRED_HOSTS.map(({ pattern }) => pattern));
 
-/** What every site is for, in the list: never a form on one, which is asked for by itself. */
+/** What the leave for every site is for, in the list: never a form on one, which is asked for by itself. */
 const FOR_POSTINGS =
   'To show a job’s posting from its employer’s own site. fillfree still asks before it fills in a form on a new one.';
 
 /** "For your Gemini key", where a connection asks its AI at that site. */
 function usedBy(pattern: string, connections: readonly Connection[]): string | undefined {
-  if (isEverySite(pattern)) return FOR_POSTINGS;
+  if (pattern === EVERY_SITE) return FOR_POSTINGS;
   const names = connections
     .filter((connection) => sitesOf(connection).includes(pattern))
     .map(connectionNameInSentence);
@@ -93,9 +94,10 @@ export function Sites({
     sites.remove(pattern).then(
       () => {
         setSaid({
-          words: isEverySite(pattern)
-            ? `Removed ${name}. fillfree asks before it shows a posting from an employer’s own site again.`
-            : `Removed ${name}. fillfree asks before it uses it again.`,
+          words:
+            pattern === EVERY_SITE
+              ? `Removed ${name}. fillfree asks before it shows a posting from an employer’s own site again.`
+              : `Removed ${name}. fillfree asks before it uses it again.`,
           problem: false,
         });
         allowedTitle.current?.focus();
