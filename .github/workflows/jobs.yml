@@ -119,7 +119,7 @@ jobs:
   # Employers' boards, their own careers sites, and those on job systems, beside each other as they're
   # other hosts. Each has a machine to itself, as the three are more than one has memory for, and a
   # machine that's lost takes all that was read on it. Employers' own sites are tens of thousands of
-  # hosts, more than one machine reads in two hours, so four share them (`careers-shares.ts`). Where
+  # hosts, more than one machine reads in two hours, so six share them (`careers-shares.ts`). Where
   # one fails, the others go on, and the jobs it had are still in the files for a few days.
   read:
     name: Read ${{ matrix.what }}
@@ -134,21 +134,29 @@ jobs:
               employers.json held himalayas.json himalayas-jobs leads.json new-grad.json
               robots-boards.json
           - script: careers
-            share: 1-of-4
-            what: employers’ own sites, 1 of 4
-            writes: careers-1-of-4
+            share: 1-of-6
+            what: employers’ own sites, 1 of 6
+            writes: careers-1-of-6
           - script: careers
-            share: 2-of-4
-            what: employers’ own sites, 2 of 4
-            writes: careers-2-of-4
+            share: 2-of-6
+            what: employers’ own sites, 2 of 6
+            writes: careers-2-of-6
           - script: careers
-            share: 3-of-4
-            what: employers’ own sites, 3 of 4
-            writes: careers-3-of-4
+            share: 3-of-6
+            what: employers’ own sites, 3 of 6
+            writes: careers-3-of-6
           - script: careers
-            share: 4-of-4
-            what: employers’ own sites, 4 of 4
-            writes: careers-4-of-4
+            share: 4-of-6
+            what: employers’ own sites, 4 of 6
+            writes: careers-4-of-6
+          - script: careers
+            share: 5-of-6
+            what: employers’ own sites, 5 of 6
+            writes: careers-5-of-6
+          - script: careers
+            share: 6-of-6
+            what: employers’ own sites, 6 of 6
+            writes: careers-6-of-6
           - script: systems
             what: the sites on job systems
             writes: systems robots-systems.json
