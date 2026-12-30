@@ -243,6 +243,9 @@ describe('what an employer’s page has of it', () => {
     const [site, logo] = ['https://northwind.example/', 'https://logos.example/n/1.png'];
     expect(placesFrom(its, page({ url: site, logoUrl: logo }))).toEqual({ site, logo });
     expect(placesFrom(its, page({ url: 'northwind.example', logoUrl: null }))).toEqual({ site });
+    // Either can be there without the other.
+    expect(placesFrom(its, page({ url: site }))).toEqual({ site });
+    expect(placesFrom(its, page({ logoUrl: logo }))).toEqual({ logo });
     // Its front page, which has no one company.
     const front = page({}).replace('company&quot;:', 'hiringCompanies&quot;:');
     expect(placesFrom(its, front, 'https://www.workatastartup.com/')).toEqual({});

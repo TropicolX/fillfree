@@ -626,6 +626,13 @@ describe('reading sites on job systems', () => {
       const now = { ...all, northwind: { jobs: { 2: 'Purser' }, url: 'N/A' } };
       await readSystems(folder, startups(now).ask, NOW + 20 * HOUR);
       expect(websitesOnSystems(folder)).toEqual([kelpline]);
+
+      // One that doesn't say what it's called goes by its address.
+      const website = 'https://harbour.example/';
+      const jobs = { 1: { said: '', readAt: NOW, job: { job: '1', title: 'Diver' } } };
+      const its = { readAt: NOW, triedAt: NOW, website, jobs };
+      writeEntries(join(folder, 'systems'), [['www.workatastartup.com/harbour-ferries', its]]);
+      expect(websitesOnSystems(folder)).toEqual([[website, 'Harbour Ferries']]);
     });
 
     it('goes on with those it knows, once a day, and with any new one', async () => {
