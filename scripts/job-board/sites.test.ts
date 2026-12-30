@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { writeEntries } from './kept-files';
 import { writeTitles } from './known-titles';
 import { writeHeadings } from './page-heading';
 import { careersAmong, findSites, readSites } from './sites';
@@ -139,6 +140,7 @@ describe('finding them', () => {
     await expect(findSites(folder, say, first.send)).rejects.toThrow('HTTP 503');
     expect(first.asked).toEqual(['part_0', 'part_1', 'part_2']);
     expect(said).toEqual([
+      'Employers on job systems: 0 careers sites, 0 in all',
       'part_0: 1 careers sites, 1 in all',
       'part_1: 1 careers sites, 2 in all',
     ]);
@@ -179,11 +181,15 @@ describe('finding them', () => {
     await add();
     found('CC-MAIN-2027-09', { ...newer, 'brightwater.example': [] });
     await add();
+    const onSystems = (all: number) =>
+      `Employers on job systems: 0 careers sites, ${String(all)} in all`;
     expect(said).toEqual([
+      onSystems(2),
       'CC-MAIN-2027-05: 1 careers sites, 2 in all',
       'CC-MAIN-2027-05, by a heading: 0 careers sites, 2 in all',
       'CC-MAIN-2027-09: 2 careers sites, 3 in all',
       'CC-MAIN-2027-09, by a heading: 0 careers sites, 3 in all',
+      onSystems(3),
       'CC-MAIN-2027-05: 1 careers sites, 3 in all',
       'CC-MAIN-2027-05, by a heading: 0 careers sites, 3 in all',
       'CC-MAIN-2027-09: 3 careers sites, 4 in all',
@@ -196,6 +202,38 @@ describe('finding them', () => {
       'kelpline.example': ['jobs/*'],
       'tidewater.example': ['jobs/*'],
       'brightwater.example': [],
+    });
+  });
+
+  it('adds the websites of those with jobs on a job system', async () => {
+    writeFileSync(
+      join(folder, 'sites.json'),
+      JSON.stringify({ read: PARTS, sites: { 'kelpline.example': ['jobs/*'] } }),
+    );
+    const job = { job: '1', title: 'Night Pilot' };
+    const site = (
+      name: string,
+      website?: string,
+      jobs: object = { 1: { said: '', readAt: 1, job } },
+    ) => [
+      `www.workatastartup.com/${name}`,
+      { readAt: 1, triedAt: 1, company: name, jobs, ...(website !== undefined && { website }) },
+    ];
+    writeEntries(join(folder, 'systems'), [
+      site('northwind', 'https://northwind.example/about'),
+      site('kelpline', 'https://www.kelpline.example/'),
+      site('none open', 'https://tidewater.example/', {}),
+      site('says none'),
+      // A page about it on a site with one for every company isn't its own.
+      site('harbour', 'https://www.linkedin.com/company/harbour'),
+      site('on a board', 'https://jobs.lever.co/harbour'),
+    ] as [string, unknown][]);
+    const said: string[] = [];
+    await findSites(folder, (line) => said.push(line), webOf({}).send);
+    expect(said).toEqual(['Employers on job systems: 2 careers sites, 2 in all']);
+    expect(readSites(folder).sites).toEqual({
+      'kelpline.example': ['jobs/*'],
+      'northwind.example': [],
     });
   });
 

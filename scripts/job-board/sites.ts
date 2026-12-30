@@ -5,7 +5,8 @@
 // of its files that have been read are kept with the sites, so once they all are there's nothing more
 // to ask for. To them are added those that `pnpm jobs:crawl-careers` has found so far in newer crawls,
 // from the folder's `crawled/`: by their data, and by a heading that's like the title of a job on the
-// board. No site is asked for anything here.
+// board; and the websites of the employers with jobs on a job system (`on-systems.ts`), which may have
+// more of them. No site is asked for anything here.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,6 +15,8 @@ import { postingAt } from '../../src/boards/posting';
 import { isAgencyName } from './agency';
 import { writeWhole } from './kept-files';
 import { isLikeTitle, readTitles, type Titles } from './known-titles';
+import { domainFor } from './logo-places';
+import { websitesOnSystems } from './on-systems';
 import { readHeadings } from './page-heading';
 import { PARTS, sitesIn, type Seen } from './web-data';
 
@@ -146,9 +149,17 @@ function crawledIn(folder: string): [from: string, sites: Sites['sites']][] {
     });
 }
 
+/** The websites of a folder's employers that have jobs on a job system: any that can be their own. */
+const websitesIn = (folder: string): Sites['sites'] =>
+  Object.fromEntries(
+    websitesOnSystems(folder)
+      .filter(([address, company]) => domainFor(address, company) !== undefined)
+      .map(([address]) => [new URL(address).host, []]),
+  );
+
 /**
- * Adds the sites in newer crawls, and in the files a folder hasn't read yet, to its `sites.json`, and
- * says how many each had.
+ * Adds the sites in newer crawls, those of employers on job systems, and those in the files a folder
+ * hasn't read yet to its `sites.json`, and says how many each had.
  */
 export async function findSites(
   folder: string,
@@ -168,6 +179,7 @@ export async function findSites(
     const [many, all] = [found, sites].map((some) => String(Object.keys(some).length));
     say(`${name}: ${many} careers sites, ${all} in all`);
   };
+  add('Employers on job systems', websitesIn(folder));
   // Each time, as a crawl's pages are opened over days and there can be more of its sites now.
   for (const [crawl, found] of crawledIn(folder)) add(crawl, found);
   // One after another: asked for several at once, their server refuses.

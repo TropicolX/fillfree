@@ -6,7 +6,7 @@ import { drawnFrom } from '../../src/boards/work-at-a-startup.fixture';
 import { GIVEN_UP, OUT_OF_TIME, type Answer, type Ask } from './ask';
 import { writeEntries } from './kept-files';
 import { writeOnSystems } from './known';
-import { onSystems, readSystems } from './on-systems';
+import { onSystems, readSystems, websitesOnSystems } from './on-systems';
 
 /* Made-up employers on BambooHR (`bamboohr.ts`), and on JazzHR, which lists all of theirs. */
 
@@ -544,10 +544,11 @@ describe('reading sites on job systems', () => {
   });
 
   describe('on Work at a Startup, where each company’s page names others', () => {
-    /** Companies there by their names in its addresses: their jobs' titles, and whom they name. */
+    /** Companies there by their names in its addresses: their jobs' titles, whom they name, and more. */
     interface Startup {
       jobs?: Record<number, string>;
       names?: string[];
+      url?: string;
     }
     /** The site with these on it, and what was asked of it: its front page names the first. */
     function startups(all: Record<string, Startup>, front = Object.keys(all).slice(0, 1)) {
@@ -561,9 +562,10 @@ describe('reading sites on job systems', () => {
         }
         const [kind, at = ''] = path.split('/');
         if (kind === 'companies') {
-          const { jobs = {}, names = [] } = all[at] ?? {};
+          const { jobs = {}, names = [], url } = all[at] ?? {};
           const listed = Object.entries(jobs).map(([id, title]) => ({ id: Number(id), title }));
-          const props = { company: { ...company(at), jobs: listed }, otherCompanies: slugs(names) };
+          const its = { ...company(at), jobs: listed, url };
+          const props = { company: its, otherCompanies: slugs(names) };
           return all[at] && drawnFrom(props);
         }
         const [slug = '', its] = Object.entries(all).find(([, { jobs }]) => jobs?.[+at]) ?? [];
@@ -606,6 +608,24 @@ describe('reading sites on job systems', () => {
         ['northwind', '2 Purser', '3 Pilot'],
         ['pike'],
       ]);
+    });
+
+    it('keeps the website each says it has, as it is now', async () => {
+      const all = {
+        kelpline: { jobs: { 1: 'Diver' }, names: ['northwind', 'pike'], url: 'kelpline.example' },
+        northwind: { jobs: { 2: 'Purser' }, url: 'https://northwind.example/' },
+        pike: { url: 'https://pike.example/' },
+      };
+      await readSystems(folder, startups(all).ask, NOW);
+      const kelpline = ['https://kelpline.example/', 'kelpline Ltd'];
+      // One with no jobs isn't among them.
+      expect(websitesOnSystems(folder).toSorted()).toEqual([
+        kelpline,
+        ['https://northwind.example/', 'northwind Ltd'],
+      ]);
+      const now = { ...all, northwind: { jobs: { 2: 'Purser' }, url: 'N/A' } };
+      await readSystems(folder, startups(now).ask, NOW + 20 * HOUR);
+      expect(websitesOnSystems(folder)).toEqual([kelpline]);
     });
 
     it('goes on with those it knows, once a day, and with any new one', async () => {

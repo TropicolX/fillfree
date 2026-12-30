@@ -74,6 +74,8 @@ export interface ListingEach extends Any, Partial<Postings>, Partial<Naming> {
   aPage?: number;
   /** The jobs in an employer's list: nothing where it's in a shape that isn't known. */
   readList: (data: unknown) => InList[] | undefined;
+  /** The employer's own website, where its list's page has that. */
+  websiteOn?: (data: unknown) => string | undefined;
   /** What it says where it's no employer's: that the site is gone, or is a recruitment agency's. */
   whoseElse?: (data: unknown) => 'gone' | 'agency' | undefined;
   /** How long a site with jobs is left before it's read again, where that's not as others are. */
