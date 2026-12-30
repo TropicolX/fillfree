@@ -48,23 +48,27 @@ function pageOf(at: URL, to: URL): string | undefined {
   return page.href;
 }
 
+/** The pages of its site that a page links to where its jobs can be, with what's in each link. */
+export function* pagesLinkedOn({ at, markup }: PageOf): Generator<[page: string, inside: string]> {
+  const here = new URL(at);
+  for (const [to, inside] of linksOn(seenOf(markup), at)) {
+    const page = pageOf(here, to);
+    if (page !== undefined && (isJobsHost(here.hostname) || isInJobs(page))) yield [page, inside];
+  }
+}
+
 /**
  * The pages that a site's own lists link to as its jobs, by their addresses. Each has what the links
  * to it say, a piece for every part of them, such as a title and a town.
  */
 export function jobLinksOn(lists: readonly PageOf[], titles: Titles): Map<string, string[]> {
   const said = new Map<string, string[]>();
-  for (const { at, markup } of lists) {
-    const here = new URL(at);
-    for (const [to, inside] of linksOn(seenOf(markup), at)) {
-      const page = pageOf(here, to);
-      if (page === undefined || !(isJobsHost(here.hostname) || isInJobs(page))) continue;
-      const pieces = said.get(page) ?? [];
-      said.set(page, pieces);
-      for (const piece of inside.split(/<[^<>]*>/)) {
-        const words = plainWords(piece);
-        if (/\p{L}/u.test(words)) pieces.push(words);
-      }
+  for (const [page, inside] of lists.flatMap((list) => [...pagesLinkedOn(list)])) {
+    const pieces = said.get(page) ?? [];
+    said.set(page, pieces);
+    for (const piece of inside.split(/<[^<>]*>/)) {
+      const words = plainWords(piece);
+      if (/\p{L}/u.test(words)) pieces.push(words);
     }
   }
   const isTitled = (page: string) =>
