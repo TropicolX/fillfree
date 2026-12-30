@@ -129,7 +129,7 @@ describe('the main words of a title', () => {
     }
     // And by any mark a headline puts between them, but those that can be in a word.
     for (const mark of ['•', '; ', ' ➜ ', ': ', '\n', '. ', ' · ', '·', ' / ', ' + ']) {
-      expect(titlesIn(`Pilot${mark}Cook`), mark).toEqual([['pilot', 'cook'], ['pilot'], ['cook']]);
+      expect(titlesIn(`Pilot${mark}Cook`), mark).toEqual([['pilot', 'cook'], ['cook'], ['pilot']]);
     }
     for (const one of ['Pilot/Cook', 'Pilot-cook', 'Pilot\u00a0cook']) {
       expect(titlesIn(one), one).toEqual([['pilot', 'cook']]);
@@ -140,7 +140,9 @@ describe('the main words of a title', () => {
     // An accent typed as a mark of its own is in the word.
     expect(titlesIn('Harbour Pilo\u0301t')).toHaveLength(1);
     expect(titlesIn('Pilot to cook')).toEqual([['pilot', 'cook'], ['pilot'], ['cook']]);
-    expect(titlesIn('Assistant to the cook')).toEqual([['cook', 'assistant'], ['assistant']]);
+    for (const one of ['assistant', 'aide', 'secretary']) {
+      expect(titlesIn(`${one} to the cook`)).toEqual([['cook', one], [one]]);
+    }
     expect(titlesIn('Pilot-to-cook')).toEqual([['pilot', 'cook']]);
     // As far as where they do it, or how, too.
     expect(titlesIn('Harbour pilot with a boat')).toEqual([
@@ -268,6 +270,26 @@ describe('how alike titles are', () => {
     expect(alike(long, titles)).toEqual([0.67, 0.67, 1, 0.2]);
   });
 
+  it('is whole for a title in what they say of themselves, whatever is said around it', () => {
+    const before = [
+      ...['', 'Looking for a ', 'Interested in ', 'BSc | ', 'Diver, ', 'Diver • ', 'Diver and '],
+      ...['From diver to ', 'I’m a ', "I'm currently a ", 'Aspiring ', 'Open to ', 'Diver. '],
+      ...['Moved from diving, now ', 'Seeking a remote '],
+    ];
+    const after = [
+      ...['', ' role', ' roles at a harbour', ' with ten years at sea', ' | Knots', ' and writer'],
+      ...[' who loves boats', ' based in Ystad', ', ex-Kelpline', ' (open to work)', '. Diver.'],
+      ...[' @ Kelpline', ' – ten years at sea', ' role in a crew that sings on boats'],
+    ];
+    const titles = ['Rope Manager', 'Ropes and Sails Manager', 'Ropes & Sails Manager'];
+    for (const title of [...titles, 'Night Nurse', 'Registered Nurse', 'Head of Ropes']) {
+      for (const [first, then] of before.flatMap((one) => after.map((two) => [one, two]))) {
+        const said = `${first ?? ''}${title}${then ?? ''}`;
+        expect(alikeSaid(said, [title]), said).toEqual([1]);
+      }
+    }
+  });
+
   it('is of a title in what they say of themselves, with where or for whom beside it', () => {
     const titles = ['Rope Manager', 'Rope Assistant', 'Tide Manager', 'Manager', 'Rope'];
     for (const said of [
@@ -309,17 +331,17 @@ describe('how alike titles are', () => {
       expect(alikeSaid(said, nurse), said).toEqual([1, 0.67, 0]);
     }
     expect(alikeSaid('In-harbour rope pilot at Kelpline', ['In-harbour Rope Pilot'])).toEqual([1]);
-    // A title with an "and" in it is one title there as well.
-    for (const said of [
-      'Ropes and sails manager at a harbour',
-      'Ropes & Sails Manager with ten years at sea',
-    ]) {
-      expect(alikeSaid(said, ['Ropes and Sails Manager']), said).toEqual([1]);
-    }
+    // One with a comma in it is one, wherever it's said.
+    const engineers = ['Manager, Rope Engineers'];
+    expect(alikeSaid('Manager, Rope Engineers at a harbour', engineers)).toEqual([1]);
+    expect(alikeSaid('Diver • Manager, Rope Engineers', engineers)).toEqual([1]);
     // Nor what they're moving from.
     expect(alikeSaid('Tide engineer to rope manager', titles)[0]).toBe(1);
     expect(alikeSaid('From rope assistant to night nurse', nurse)[1]).toBe(1);
     expect(alikeSaid('Assistant to the night nurse', nurse)[1]).toBe(0.4);
+    // A "from" in another thing they list is nothing to do with it.
+    const now = 'Moved from diving, now assistant to the night nurse';
+    expect(alikeSaid(now, nurse)[1]).toBeLessThan(0.5);
     expect(alikeSaid('Rope manager. Writer. Diver.', titles)[0]).toBe(1);
     // What comes after can say it's other work.
     expect(alikeSaid('Rope manager assistant', titles)[0]).toBe(0.27);

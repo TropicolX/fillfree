@@ -341,27 +341,48 @@ export function titleWords(title: string): readonly string[] {
 }
 
 /**
- * What parts one title from the next in what someone says of themselves: an "and", an "or", a "to"
- * but after someone who's "to" another ("Engineer to manager" and "From assistant to manager", not
- * "Assistant to the manager"), and any mark but the ones words have in them ("co-pilot", "C++",
- * "Tide.js").
+ * What parts the things someone says of themselves in a list: any mark but those within a word. A
+ * dash parts a title's own words as well (`TITLE_PARTS`).
+ */
+const LISTED = /\n|\s[/+]\s|\.\s|[^\p{L}\p{M}\p{N}\s./+#&'’\-‐‑–—]/gu;
+/**
+ * What can part one title from the next in one of those: an "and", an "or", and a "to", but after
+ * someone who's "to" another ("Engineer to manager" and "From assistant to manager", not "Assistant
+ * to the manager").
  */
 const TITLES_PART =
-  /\b(?:and|or)\b|(?:(?<!\b(?:assistant|aide|secretary)\s*)|(?<=\bfrom\s.*))\sto\s|\n|\s[/+]\s|\.\s|[^\p{L}\p{M}\p{N}\s./+#'’\-‐‑–—]/iu;
+  /&|\b(?:and|or)\b|(?:(?<!\b(?:assistant|aide|secretary)\s*)|(?<=\bfrom\s.*))\sto\s/giu;
 /** What says where they work, or how, after what they are: "Night nurse with ten years at sea". */
-const AFTER_IT = /\s(?:at|based|for|in|on|that|to|where|who|with)\s.*/iu;
+const AFTER_IT = /\s(?=(?:at|based|for|in|on|that|to|where|who|with)\s)/giu;
+
+/** What's said, whole and as far as each word that can go on to where or how. */
+const asFarAs = (said: string): string[] => [
+  said,
+  ...[...said.matchAll(AFTER_IT)].map(({ index }) => said.slice(0, index)),
+];
 
 /**
- * The titles in what someone says of themselves, each by its main words: all of it, as "Health and
- * Safety Manager" is one, then each by itself ("Pilot, Diver • Cook"), and both as far as where they
- * work or how. Each once.
+ * The stretches of one thing they say that can be a title: from its start, or from an "and", as far
+ * as the next, as where they work or how, or as its end.
+ */
+function stretches(one: string): string[] {
+  const marks = [...one.matchAll(TITLES_PART)].map(({ index }) => index);
+  return [0, ...marks].flatMap((start) => [
+    ...asFarAs(one.slice(start)),
+    ...marks.map((end) => one.slice(start, end)),
+  ]);
+}
+
+/**
+ * The titles in what someone says of themselves, each by its main words: all of it, and from each
+ * thing they list on, as a title can have a comma in it ("Diver • Manager, Rope Safety"); then each
+ * title in each of those things ("Diver and Health and Safety Manager at a harbour"). Each once.
  */
 export function titlesIn(said: string): (readonly string[])[] {
-  const parts = said.split(TITLES_PART);
-  const each = [...parts, ...parts.map((part) => part.replace(AFTER_IT, ''))].flatMap(wordsInParts);
+  const from = [0, ...[...said.matchAll(LISTED)].map(({ index }) => index)];
+  const each = said.split(LISTED).flatMap(stretches).flatMap(wordsInParts);
   const titles = [
-    titleWords(said),
-    titleWords(said.replace(AFTER_IT, '')),
+    ...from.flatMap((at) => asFarAs(said.slice(at))).map(titleWords),
     ...each.map(withDoer),
   ].filter((words) => words.length > 0);
   return [...new Map(titles.map((words) => [words.join(' '), words])).values()];

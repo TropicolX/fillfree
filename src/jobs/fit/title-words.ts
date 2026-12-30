@@ -17,7 +17,8 @@ const LEVELS = wordSet(`senior sr snr junior jr lead principal staff head intern
   grad new trainee apprentice apprenticeship placement student associate entry mid level i ii iii iv
   vice deputy acting interim registered licensed certified role job position opportunity
   vacancy needed experienced remote hybrid onsite contract contractor freelance permanent temporary temp seasonal
-  summer parttime fulltime ausbildung werkstudent praktikum praktikant stage stagiaire stagiair
+  summer parttime fulltime looking interested seeking aspiring currently hiring wanted i\x27m i’m
+  ausbildung werkstudent praktikum praktikant stage stagiaire stagiair
   alternance vacature
   de du des la le les et en der die das und fur im zum zur als van het een voor el los y e di del da
   do dos para`);
