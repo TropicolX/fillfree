@@ -39,38 +39,44 @@ export const domainPattern = (domain: string): string => `https://*.${domain}/*`
  * counting it as user input after the first await.
  *
  * A browser can let fillfree into every site at once, and it comes let into a few only to read
- * postings (`isOnlyRead`). That's no yes to filling in a form on each, or to its AI going there, so a
- * site is had only where it's let in there by itself, or where the person said yes to it here.
+ * postings (`isOnlyRead`). That's no yes to filling in a form on each, to its AI going there or to
+ * reading a company's site for an answer, so a site is had only where it's let in there by itself, or
+ * where the person said yes to it here.
  */
 export function createSiteAccess(
   permissions: PermissionsApi = browser.permissions,
   allowed: AllowedSites = allowedSites(),
 ) {
   const required = new Set<string>(REQUIRED_HOSTS.map((host) => host.pattern));
+
+  /** Whether fillfree is let in at a pattern, by a leave that is for it (`isFor`). */
+  const isIn = async (pattern: string, isFor: (leave: string) => boolean): Promise<boolean> => {
+    if (!(await permissions.contains({ origins: [pattern] }))) return false;
+    const { origins = [] } = await permissions.getAll();
+    const leaves = [...origins.filter((origin) => !isOnlyRead(origin)), ...(await allowed.all())];
+    return leaves.some(isFor);
+  };
+  /** Asks for a pattern: where the browser lets fillfree in there already, it says yes unseen. */
+  const ask = async (pattern: string): Promise<boolean> => {
+    const isAllowed = await permissions.request({ origins: [pattern] });
+    if (isAllowed) {
+      await allowed.add(pattern).catch((error: unknown) => {
+        logger.warn('Site access: a site they allowed wasn’t kept', error);
+      });
+    }
+    return isAllowed;
+  };
+
   return {
-    has: async (url: string): Promise<boolean> => {
-      const site = sitePattern(url);
-      if (!(await permissions.contains({ origins: [site] }))) return false;
-      const { origins = [] } = await permissions.getAll();
-      const isIts = (origin: string) => !isOnlyRead(origin) && covers(origin, new URL(url));
-      if (origins.some(isIts)) return true;
-      return (await allowed.all()).includes(site);
-    },
-    /** Asks for a site: where the browser lets fillfree in there already, it says yes unseen. */
-    request: async (url: string): Promise<boolean> => {
-      const site = sitePattern(url);
-      const isAllowed = await permissions.request({ origins: [site] });
-      if (isAllowed) {
-        await allowed.add(site).catch((error: unknown) => {
-          logger.warn('Site access: a site they allowed wasn’t kept', error);
-        });
-      }
-      return isAllowed;
-    },
+    has: async (url: string): Promise<boolean> =>
+      // A yes to a system's own domain, as one that's hiring, is none to its customers' sites there.
+      isIn(sitePattern(url), (leave) => !isOnlyRead(leave) && covers(leave, new URL(url))),
+    request: async (url: string): Promise<boolean> => ask(sitePattern(url)),
     /** Whether fillfree may read a company's own site (`domainPattern`). */
-    hasDomain: (domain: string) => permissions.contains({ origins: [domainPattern(domain)] }),
+    hasDomain: (domain: string) =>
+      isIn(domainPattern(domain), (leave) => leave === domainPattern(domain)),
     /** Asks for a company's own site, straight from a press, as `request` does. */
-    requestDomain: (domain: string) => permissions.request({ origins: [domainPattern(domain)] }),
+    requestDomain: (domain: string) => ask(domainPattern(domain)),
 
     /**
      * Forgets a site they allowed as the browser takes it back, by itself or with every other, so

@@ -131,9 +131,29 @@ describe('site access', () => {
     // Everywhere fillfree asks, as each has a site access of its own.
     expect(await createSiteAccess(api).has(jobs)).toBe(true);
     expect(await access.has(elsewhere)).toBe(false);
-    // The ones it came with, and a company's own site it only reads, are as they were.
+    // The ones it came with are as they were.
     expect(await access.has('https://jobs.lever.co/parcel/123/apply')).toBe(true);
-    expect(await access.hasDomain('example.com')).toBe(true);
+  });
+
+  it('isn’t let into a company’s own site by one for every site, or for a page of it', async () => {
+    const { api } = fakePermissions([...REQUIRED, EVERY_SITE, 'https://careers.example.com/*']);
+    const access = createSiteAccess(api);
+
+    expect(await access.hasDomain('example.com')).toBe(false);
+    expect(await access.requestDomain('example.com')).toBe(true);
+    expect(await createSiteAccess(api).hasDomain('example.com')).toBe(true);
+    // A yes to a company's whole site is one to each page of it, as without that leave.
+    expect(await access.has('https://www.example.com/jobs/1')).toBe(true);
+    expect(await access.hasDomain('example.org')).toBe(false);
+  });
+
+  it('keeps a yes to the own site of a company whose system others’ jobs are on, for that alone', async () => {
+    const access = createSiteAccess(fakePermissions(REQUIRED).api);
+
+    expect(await access.hasDomain('bamboohr.com')).toBe(false);
+    expect(await access.requestDomain('bamboohr.com')).toBe(true);
+    expect(await access.hasDomain('bamboohr.com')).toBe(true);
+    expect(await access.has('https://northwind.bamboohr.com/careers/41')).toBe(false);
   });
 
   it('isn’t let into a site it came only to read postings on, until the person allows it', async () => {
