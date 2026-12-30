@@ -365,9 +365,9 @@ describe('the board’s files', () => {
       // Of two that are as near it's said on neither, as the pay and the visa can be the other's.
       expect(said(office, at('Kelpwick'))).toEqual([THERE, NEITHER]);
       expect(said(home, home)).toEqual([THERE, NEITHER]);
-      // Nor on the one that's left for a second there, as it may be the first's.
+      // Nor on any where the list has two that are as near, as each can say another.
       list({ job: '8' }, { job: '9' });
-      expect(said(office, home)).toEqual([THERE, BOTH]);
+      expect(said(office, home)).toEqual([THERE, THERE]);
       // And one that isn't remote is likelier under an office.
       list({ remote: false });
       expect(said(home, office)).toEqual([NEITHER, BOTH]);
@@ -388,6 +388,16 @@ describe('the board’s files', () => {
       expect(said(home, at('Kelpwick, Sweden'))).toEqual([NEITHER, BOTH]);
       expect(said(at('Kelpwick'), at('Kelpwick', true))).toEqual([NEITHER, BOTH]);
       expect(said(at('Kelpwick'), at('Kelpwick'))).toEqual([THERE, NEITHER]);
+      // Two of the list's are as unsure of one there, unless only one of them is in that town.
+      list({ job: '8', places: ['Kelpwick'] }, { job: '9', places: ['Kelpwick'] });
+      expect(said(at('Kelpwick'), office)).toEqual([THERE, THERE]);
+      list({ job: '8', places: [] }, { job: '9', places: ['Kelpwick'] });
+      expect(said(at('Kelpwick'), office)).toEqual([BOTH, THERE]);
+      // Nor is one sure of what's left where the job it's nearer to is another's.
+      const inOffices = { job: '8', places: ['Kelpwick'], remote: false };
+      list(inOffices, { job: '9', places: [], remote: false });
+      expect(said(at('Kelpwick'), at('Ystad', true))).toEqual([BOTH, THERE]);
+      list({ places: ['Kelpwick'] });
       // Being "Remote" too isn't a town they share, nor is a country that the town's place ends in.
       list({ places: ['Remote', 'Kelpwick'] });
       expect(said(home, at('Kelpwick', true))).toEqual([NEITHER, BOTH]);
