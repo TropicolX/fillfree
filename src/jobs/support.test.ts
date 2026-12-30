@@ -23,6 +23,9 @@ describe('a visa', () => {
     'No matter where you live, we sponsor visas.',
     'You don’t need to be in Sweden: we sponsor visas.',
     'If you’re not in Sweden yet, we can sponsor your visa.',
+    'US citizenship/visa not required, we will sponsor you',
+    'US citizenship or a work permit is not required: we’ll sponsor you',
+    'US citizenship or a visa isn’t needed, as we sponsor',
   ])('is sponsored: “%s”', (line) => {
     expect(said(line)).toMatchObject({ visa: 'yes' });
   });

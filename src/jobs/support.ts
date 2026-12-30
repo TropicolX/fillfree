@@ -51,12 +51,13 @@ const ALREADY =
 const CITIZENS =
   /\b(must (be|hold)|requires?|required|only|limited to)\b.{0,40}\bcitizen(s|ship)?\b|\bcitizen(s|ship)?\b.{0,30}\b(required|requirement|needed|only)\b|^\W*([\w ]{0,25}:\W*)?(currently an? )?(US|United States) (citizen(s|ship)?|persons?)\b/i;
 /**
- * Citizenship that isn't asked for, whole: "US citizenship/visa not required". Only what goes with
- * it can come between, as a "not" is as often of something else: "US citizens only: a drug test is
- * not required", "No sponsorship, US citizenship required".
+ * Citizenship that isn't asked for: "US citizenship/visa not required". Only what goes with it can
+ * come between, as a "not" is as often of something else: "US citizens only: a drug test is not
+ * required", "No sponsorship, US citizenship required". That's kept, as it can be what's sponsored:
+ * "US citizenship/visa not required, we'll sponsor you".
  */
 const ANY_CITIZEN =
-  /\bno (\w+ ){0,2}citizenship\b(?= (is )?(required|needed|necessary))|\bcitizen(s|ship)?\b([ /]+(or|an?|is|are|visa|green|card|permanent|residen(t|cy|ce)|status|work|permit)\b)*( ?[:–—-])? *\b(not|isn['’]?t|aren['’]?t) (an? )?(required|requirement|necessary|needed|mandatory)\b/gi;
+  /\bno (?:\w+ ){0,2}citizenship\b(?= (?:is )?(?:required|needed|necessary))|\bcitizen(?:s|ship)?\b((?:[ /]+(?:or|an?|is|are|visa|green|card|permanent|residen(?:t|cy|ce)|status|work|permit)\b)*)(?: ?[:–—-])? *\b(?:not|isn['’]?t|aren['’]?t) (?:an? )?(?:required|requirement|necessary|needed|mandatory)\b/gi;
 /** An equal-opportunity notice names citizenship, and asks nothing of it. */
 const NOTICE = /\b(regardless|without regard|discriminat|ancestry|marital|veteran)/i;
 
@@ -93,7 +94,7 @@ export function supportIn(title: string, parts: readonly PostingPart[]): Support
   const clauses = [title, ...parts.flatMap(({ lines }) => lines)]
     .flatMap(clausesOf)
     .filter((clause) => !NOTICE.test(clause))
-    .map((clause) => clause.replace(ANY_CITIZEN, '').replace(NOT_OF_IT, ''));
+    .map((clause) => clause.replace(ANY_CITIZEN, '$1').replace(NOT_OF_IT, ''));
   const visas = new Set(clauses.map(visaIn));
   // "We sponsor visas. We can't for every role": it does.
   const visa = visas.has('yes') ? 'yes' : visas.has('no') ? 'no' : undefined;
