@@ -42,10 +42,11 @@ import { logger } from '../lib/logger';
 import { openPanel, panels } from '../lib/panels';
 import { createClient } from '../messaging/protocol';
 import { listen, runtimeTransport } from '../messaging/transports';
-import { IconNews, iconPress } from '../background/icon-press';
+import { IconNews, iconPress, keepPressed } from '../background/icon-press';
 import { backgroundMarkupReader } from '../offscreen/postings';
 import { HandSends } from '../page/contract';
 import { createSiteAccess } from '../permissions/access';
+import { pagesPressed } from '../permissions/pages-pressed';
 import { pressUnderCap } from '../queue/cap';
 import { runQueued } from '../queue/queue-run';
 import { turnOffIfDone } from '../queue/switch';
@@ -65,29 +66,32 @@ import { Totals } from '../totals/totals';
 import { RecordsRepository } from '../tracker/records-repository';
 
 export default defineBackground(() => {
-  // The toolbar icon opens fillfree's side panel, or Firefox's sidebar.
+  // The toolbar icon opens fillfree's side panel, or Firefox's sidebar. The page it's pressed on is
+  // kept, as the panel looks for a form to ask about only on one of those.
+  const kept = keepPressed((tabId, address) => pagesPressed().keep(tabId, address));
   if (panels.sidePanel) {
     const sidePanel = panels.sidePanel;
     // Opened from fillfree's own code, so the press lets fillfree into its tab (`icon-press.ts`).
     // Said at every start: the browser keeps the behaviour it was last given.
     void sidePanel.setPanelBehavior({ openPanelOnActionClick: false });
     const tell = createClient(IconNews, runtimeTransport);
-    browser.action.onClicked.addListener(
-      iconPress({
-        open: (windowId) => {
-          sidePanel.open({ windowId }).catch((error: unknown) => {
-            logger.warn('Side panel: the icon’s press didn’t open the panel', error);
-          });
-        },
-        // With no panel open to hear it, nothing answers, and that's no fault.
-        tell: (pressed) => void tell('pressed', pressed).catch(() => undefined),
-      }),
-    );
+    const press = iconPress({
+      open: (windowId) => {
+        sidePanel.open({ windowId }).catch((error: unknown) => {
+          logger.warn('Side panel: the icon’s press didn’t open the panel', error);
+        });
+      },
+      kept,
+      // With no panel open to hear it, nothing answers, and that's no fault.
+      tell: (pressed) => void tell('pressed', pressed).catch(() => undefined),
+    });
+    browser.action.onClicked.addListener((tab) => void press(tab));
   } else if (panels.sidebarAction) {
     const sidebar = panels.sidebarAction;
-    browser.action.onClicked.addListener(() => {
+    browser.action.onClicked.addListener((tab) => {
       // Straight from the click: Firefox opens a sidebar only in answer to the user.
       void sidebar.toggle();
+      void kept(tab);
     });
   }
   browser.runtime.onInstalled.addListener(

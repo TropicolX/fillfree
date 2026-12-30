@@ -51,9 +51,8 @@ export type Beside =
    */
   | { is: 'ask'; tabId: number; page: string }
   /**
-   * A page with a form, on a site the person hasn't allowed fillfree on, which the browser shows
-   * fillfree for a press of its icon alone: the panel asks to be allowed there. `address` is the
-   * page's.
+   * A page with a form, on a site the person hasn't allowed fillfree on, where they pressed its
+   * icon: the panel asks to be allowed there. `address` is the page's.
    */
   | { is: 'allow'; tabId: number; address: string }
   /**
@@ -250,8 +249,8 @@ export const formOf = (frames: readonly FrameRead[]): FrameRead | undefined =>
  * there, or as loading while its tab says it is; twice for any other, which most often just has
  * no form on it. On a site the person allowed, nothing put the script in: it goes in as the
  * first ask finds nobody, and the page is read again at once. A page there with no form is
- * elsewhere. Beside a form on a site the person hasn't allowed, which the browser shows fillfree
- * for a press of its icon, the panel asks. In a tab opened to apply for a job it asks by itself, as
+ * elsewhere. Beside a form on a site the person hasn't allowed, once they press fillfree's icon
+ * there, the panel asks. In a tab opened to apply for a job it asks by itself, as
  * they're there for its form; that there's none is said only of a page fillfree has looked at.
  */
 export async function lookBeside({

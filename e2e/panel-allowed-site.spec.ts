@@ -1,6 +1,7 @@
 import { expect, test } from './fixtures';
 import { giveResume } from './onboarding-steps';
 import { EMPLOYER_FORM, panelBeside, siteSaw } from './sites';
+import { PRESSABLE_ICON, pressIcon } from './toolbar';
 
 /*
  * An employer's own application form, plain HTML on the employer's own site, beside the side
@@ -11,6 +12,8 @@ import { EMPLOYER_FORM, panelBeside, siteSaw } from './sites';
  */
 
 const SITE = new URL(EMPLOYER_FORM.origin).host;
+
+test.use({ browserArgs: PRESSABLE_ICON });
 
 test.describe('on a site the person allowed', () => {
   test.use({ grantedSites: [`${EMPLOYER_FORM.origin}/*`] });
@@ -63,7 +66,7 @@ test.describe('on a site the person allowed', () => {
 test.describe('where the browser lets fillfree into every site', () => {
   test.use({ grantedSites: ['https://*/*'] });
 
-  test('the side panel still asks to be allowed on this one before it reads its form', async ({
+  test('the side panel asks to be allowed on this one at the icon’s press, before it reads its form', async ({
     context,
     page,
     extensionId,
@@ -72,6 +75,9 @@ test.describe('where the browser lets fillfree into every site', () => {
     await giveResume(page, 'alex-rivera.pdf');
     const { panel, job } = await panelBeside(context, extensionId, EMPLOYER_FORM);
 
+    // Not looked at for a form until they press the icon on it.
+    await expect(panel.getByRole('heading', { name: 'open a job to start.' })).toBeVisible();
+    await pressIcon(context, extensionId, EMPLOYER_FORM.address);
     await expect(panel.getByRole('heading', { name: 'allow fillfree here.' })).toBeVisible();
     await expect(job.getByLabel('First name')).toHaveValue('');
     // The browser says yes by itself, as it has let fillfree in there already.
@@ -85,7 +91,7 @@ test.describe('where the browser lets fillfree into every site', () => {
   });
 });
 
-test('the side panel asks before it’s on a site fillfree comes only to read postings on', async ({
+test('the side panel asks at the icon’s press on a site fillfree comes only to read postings on', async ({
   context,
   page,
   extensionId,
@@ -99,6 +105,8 @@ test('the side panel asks before it’s on a site fillfree comes only to read po
     ...{ origin, address },
   });
 
+  await expect(panel.getByRole('heading', { name: 'open a job to start.' })).toBeVisible();
+  await pressIcon(context, extensionId, address);
   await expect(panel.getByRole('heading', { name: 'allow fillfree here.' })).toBeVisible();
   await expect(job.getByLabel('First name')).toHaveValue('');
   await panel.getByRole('button', { name: 'Allow this site' }).click();

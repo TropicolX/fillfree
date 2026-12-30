@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { logger } from '../lib/logger';
 import type { Contract } from '../messaging/protocol';
 
 /*
@@ -22,24 +23,50 @@ export const IconNews = {
 /** A press of the icon, as the panels hear of it. */
 export type IconPressed = z.infer<typeof IconNews.pressed.request>;
 
+/** A tab the icon is pressed on: the press lets fillfree see its address. */
+interface PressedTab {
+  id?: number | undefined;
+  url?: string | undefined;
+  windowId?: number;
+}
+
+/**
+ * Keeps the page the icon was pressed on (`src/permissions/pages-pressed.ts`). A page of the
+ * browser's own has no site to keep, and one that can't be kept is logged.
+ */
+export const keepPressed =
+  (keep: (tabId: number, address: string) => Promise<void>) =>
+  async ({ id, url }: PressedTab): Promise<void> => {
+    if (id === undefined || url === undefined || !/^https?:/.test(url)) return;
+    try {
+      await keep(id, url);
+    } catch (error) {
+      logger.warn('Icon: the page it was pressed on wasn’t kept', error);
+    }
+  };
+
 /**
  * The listener for a press of the icon: opens the panel in the tab's window straight from the
- * press, as the browser opens one only then (one open already stays as it is), and tells the
- * panels, with when it was pressed.
+ * press, as the browser opens one only then (one open already stays as it is), keeps the page it
+ * was pressed on, then tells the panels, with when it was pressed.
  */
 export function iconPress({
   open,
+  kept,
   tell,
   now = Date.now,
 }: {
   open: (windowId: number) => void;
+  kept: (tab: PressedTab) => Promise<void>;
   tell: (pressed: IconPressed) => void;
   now?: () => number;
 }) {
-  return (tab: { windowId?: number }): void => {
+  return async (tab: PressedTab): Promise<void> => {
     if (tab.windowId === undefined) return;
+    const { windowId } = tab;
     const at = now();
-    open(tab.windowId);
-    tell({ windowId: tab.windowId, at });
+    open(windowId);
+    await kept(tab);
+    tell({ windowId, at });
   };
 }
