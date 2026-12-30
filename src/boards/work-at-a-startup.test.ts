@@ -74,12 +74,20 @@ describe('a job on Work at a Startup', () => {
     ]);
   });
 
+  it('asks for no years where new graduates are fine, as it says in its own words too', async () => {
+    const posting = await postingOf({ skills: ['Sonar'], minExperience: 'Any (new grads ok)' });
+    expect(posting?.[1]?.markup).toBe('<ul><li>Sonar</li><li>0+ years of experience</li></ul>');
+    expect(posting?.[2]?.markup).toContain('<li>Experience: Any (new grads ok)</li>');
+    const not = await postingOf({ skills: ['Sonar'], minExperience: 'Any, no new grads' });
+    expect(not?.[1]?.markup).toBe('<ul><li>Sonar</li></ul>');
+  });
+
   it('says how much experience it takes in its own words, where that’s no number of years', async () => {
     const none = { skills: [], salaryRange: null, equityRange: null };
-    const posting = await postingOf({ ...none, minExperience: 'Any (new grads ok)' });
+    const posting = await postingOf({ ...none, minExperience: 'Any, at sea' });
     expect(posting?.[1]).toEqual({
       markup:
-        '<ul><li>Visa: Will sponsor</li><li>Full-time</li><li>Experience: Any (new grads ok)</li></ul>',
+        '<ul><li>Visa: Will sponsor</li><li>Full-time</li><li>Experience: Any, at sea</li></ul>',
       under: ['Pay, visa and hours'],
       flat: true,
     });

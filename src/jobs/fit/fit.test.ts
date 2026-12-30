@@ -221,6 +221,21 @@ describe('a job’s fit against a profile', () => {
     expect(fitOf(undated)?.gaps[1]).toEqual({ kind: 'years', asked: 5 });
   });
 
+  it('takes a job that asks for no years, such as “0 to 2 years”, as one that says nothing of them', () => {
+    const undated = profileOf({
+      ...PLANNER,
+      experience: [{ ...role('Fleet Planner', '2024-06'), start: null }],
+    });
+    for (const profile of [PLANNER, undated]) {
+      const fit = fitOf(profile, { ...ASKS, years: 0 });
+      expect(fit).toEqual(fitOf(profile, { ...ASKS, years: undefined }));
+      expect(fit?.score).toBeGreaterThan(0);
+    }
+    expect(fitOf(PLANNER, { ...ASKS, years: 1 })?.fits).toContainEqual({
+      ...{ kind: 'years', have: 8, asked: 1 },
+    });
+  });
+
   it('halves the number of a job in a language that isn’t theirs, once however many it asks', () => {
     const only = { ...ASKS, years: undefined, degree: undefined };
     const asksFor = (...languages: string[]) => fitOf(PLANNER, { ...only, languages });

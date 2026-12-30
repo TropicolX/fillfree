@@ -389,6 +389,25 @@ describe('what a posting asks for', () => {
     expect(asksOf(JOB, [part(undefined, '4+ years at sea')])?.years).toBe(4);
   });
 
+  it('reads all of a posting that doesn’t say where it asks beside what its board lists', () => {
+    const board = {
+      ...part('Skills and experience', '0+ years of experience'),
+      flat: true,
+    } as const;
+    const words = ['You have 5 years at sea and a Bachelor’s degree', 'Fluent German is required'];
+    const says = (...parts: PostingPart[]) => {
+      const { years, degree, languages } = asksOf(JOB, [...parts, board]) ?? {};
+      return [years, degree, languages];
+    };
+    expect(says(part(undefined, ...words))).toEqual([5, 'bachelor', ['German']]);
+    expect(says(part(undefined, 'We sail every night'))).toEqual([0, undefined, []]);
+    // What the board lists is asked for as well, where the posting has a heading for it.
+    expect(says(part(undefined, ...words), part('Requirements', 'Knots'))).toEqual([
+      ...[0, undefined, []],
+    ]);
+    expect(says(part('Nice to have', ...words))).toEqual([0, undefined, []]);
+  });
+
   it('reads the title’s main words, less its level and what follows a comma or dash', () => {
     const title = (words: string) => asksOf({ ...JOB, title: words }, [part(undefined, 'Sea')]);
     expect(title('Senior Fleet Planner, Night Shift')?.title).toEqual(['fleet', 'planner']);

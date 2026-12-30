@@ -62,6 +62,10 @@ const under = (heading: string, markup: string): Markup[] =>
 const listOf = (said: readonly (string | false | undefined)[]): string =>
   `<ul>${said.map((one) => (one ? `<li>${asMarkup(one)}</li>` : '')).join('')}</ul>`;
 
+/** Whether what a job says of experience asks for no years: "Any (new grads ok)". */
+export const takesGraduates = (experience: string): boolean =>
+  /^any\b.*\bnew grads? ok\b/i.test(experience);
+
 /** How much of what a company says of itself is looked for in a job's own words. */
 const TELLING = 80;
 
@@ -81,7 +85,11 @@ export function workAtAStartupPosting(data: unknown): Markup[] | undefined {
     // Headings as postings write them, so the fit knows what's asked from what isn't.
     ...under(
       'Skills and experience',
-      listOf([...job.skills, isYears && `${experience} of experience`]),
+      listOf([
+        ...job.skills,
+        isYears && `${experience} of experience`,
+        takesGraduates(experience) && '0+ years of experience',
+      ]),
     ),
     ...under(
       'Pay, visa and hours',

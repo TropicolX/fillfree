@@ -300,9 +300,11 @@ describe('a posting’s parts', () => {
     const markup = `<h2><a href="https://coastalcrossings.com/crew">Crew</a></h2>
       <p><b>Requirements:</b></p><ul><li>Knots</li></ul><h3 hidden><p>Hidden.</p></h3>`;
     const links = ['https://coastalcrossings.com/crew'];
-    expect(partsHere([{ markup, under: ['About us'], flat: true }])).toEqual([
-      { headings: ['About us'], lines: ['Crew', 'Requirements:', 'Knots'], items: [2], links },
-    ]);
+    const parts = partsHere([{ markup, under: ['About us'], flat: true }]);
+    const lines = ['Crew', 'Requirements:', 'Knots'];
+    expect(parts).toEqual([{ headings: ['About us'], lines, items: [2], links, flat: true }]);
+    // It says so where it's kept or handed over too.
+    expect(PostingPartSchema.array().parse(parts)).toEqual(parts);
     expect(partsHere([{ markup, under: ['About us'] }])).toEqual([
       { headings: ['About us', 'Crew', 'Requirements'], lines: ['Knots'], items: [0], links },
     ]);

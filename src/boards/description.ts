@@ -26,6 +26,8 @@ export interface PostingPart {
    * shows, to a whole `http` or `https` address (the company's site is found among them).
    */
   links?: readonly string[];
+  /** Whether it's from a piece read `flat`: its heading is the reader's, not the posting's own. */
+  flat?: true;
 }
 
 /** A part as it's checked where it comes from another page, or from storage. */
@@ -35,6 +37,7 @@ export const PostingPartSchema = z
     lines: z.array(z.string()).readonly(),
     items: z.array(z.number().int().nonnegative()).readonly().exactOptional(),
     links: z.array(z.string()).readonly().exactOptional(),
+    flat: z.literal(true).exactOptional(),
   })
   .refine(({ lines, items = [] }) => items.every((at) => at < lines.length), {
     error: 'A list item is past the part’s lines.',
@@ -194,20 +197,17 @@ function linesOf(markup: string): Line[] {
 
 /**
  * Which reading of markup into parts this is, kept with each posting: a posting kept by an older
- * one is read again. Moved on whenever what `partsOf` gives changes (2: list items).
+ * one is read again. Moved on whenever what `partsOf` gives changes (2: list items; 3: whether it's
+ * flat).
  */
-export const POSTING_READER = 2;
+export const POSTING_READER = 3;
 
 /**
  * Some markup's lines, in parts under their headings. A heading's links go to the first part
  * under it that has lines, or to the last part where none comes after it. Read `flat`, a heading
  * is a line like the rest.
  */
-export function partsOf(
-  markup: string,
-  under: readonly string[] = [],
-  flat = false,
-): PostingPart[] {
+export function partsOf(markup: string, under: readonly string[] = [], flat?: true): PostingPart[] {
   const parts: PostingPart[] = [];
   const path: { text: string; level: number }[] = [];
   let lines: string[] = [];
@@ -221,6 +221,7 @@ export function partsOf(
         lines,
         ...(items.length > 0 && { items }),
         ...(links.length > 0 ? { links } : {}),
+        ...(flat && { flat }),
       });
       links = [];
     }

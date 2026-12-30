@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { drawnFrom } from '../../src/boards/work-at-a-startup.fixture';
+import { workedOut } from './collect';
 import { siteOf, systemOf } from './systems';
 import { workAtAStartup } from './work-at-a-startup';
 
@@ -31,10 +32,13 @@ describe('a company on Work at a Startup', () => {
 
   it('has each of its jobs by its number', () => {
     const jobs = [{ id: 4021, title: 'Route Planner' }, { id: 4022 }, { title: 'Diver' }, null];
-    const list = readList(drawnFrom({ company: { ...COMPANY, jobs } }));
+    const open = { id: 4023, minExperience: 'Any (new grads ok)' };
+    const list = readList(drawnFrom({ company: { ...COMPANY, jobs: [...jobs, open] } }));
     expect(list).toEqual([
       { page: '4021', said: '{"id":4021,"title":"Route Planner"}', company: 'Northwind Freight' },
       { page: '4022', said: '{"id":4022}', company: 'Northwind Freight' },
+      // What's read of what it says is in it, so one read before that was is read again.
+      { page: '4023', said: `${JSON.stringify(open)} for no years`, company: 'Northwind Freight' },
     ]);
     expect(postingAt?.(SITE, '4021')).toBe(`https://${HOST}/jobs/4021`);
     expect(readList(drawnFrom({ company: { ...COMPANY, jobs: [] } }))).toEqual([]);
@@ -79,6 +83,21 @@ describe('a job on Work at a Startup, as it’s collected', () => {
         ]) as unknown,
       },
     });
+  });
+
+  it('asks for what its words do too, where they have no heading for that', () => {
+    const words = '<p>You have 5 years at sea.</p><p>Fluent German is required.</p>';
+    const asks = (job: object) => {
+      const { listed, company = '' } = posted(job) ?? {};
+      return listed && workedOut({ ...listed, job: '4021' }, company).asks;
+    };
+    for (const skills of [[], ['Sonar']]) {
+      const any = { skills, minExperience: 'Any (new grads ok)' };
+      expect(asks({ ...any, descriptionHtml: words })).toMatchObject({
+        ...{ years: 5, languages: ['German'] },
+      });
+      expect(asks(any)).toMatchObject({ years: 0 });
+    }
   });
 
   it('is none where its page has moved, or has no words of it', () => {

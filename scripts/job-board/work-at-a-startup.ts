@@ -4,6 +4,7 @@ import { namesState, statesNamed } from '../../src/bank/states';
 import { everyCode, line, placesOf, postingOf } from '../../src/boards/listed';
 import {
   dataOnPage,
+  takesGraduates,
   workAtAStartupPage,
   workAtAStartupPosting,
 } from '../../src/boards/work-at-a-startup';
@@ -36,7 +37,10 @@ const Names = z.object({
 });
 
 /** A job as its company's page has it: what else it says there is on the job's own. */
-const Listed = z.object({ id: z.number().transform(String) });
+const Listed = z.object({
+  id: z.number().transform(String),
+  minExperience: z.string().catch(''),
+});
 const CompanyPage = z.object({
   props: z.object({
     company: z.object({ name: z.string().trim().min(1), jobs: z.array(z.unknown()) }),
@@ -212,8 +216,11 @@ export const workAtAStartup: ListingEach = {
   readList(data) {
     const its = CompanyPage.safeParse(dataOnPage(String(data))).data?.props.company;
     return its?.jobs.flatMap((job): InList[] => {
-      const { id } = Listed.safeParse(job).data ?? {};
-      return id === undefined ? [] : [{ page: id, said: JSON.stringify(job), company: its.name }];
+      const { id, minExperience = '' } = Listed.safeParse(job).data ?? {};
+      if (id === undefined) return [];
+      // With what's made of it, so one whose posting was read before anything was is read again.
+      const said = `${JSON.stringify(job)}${takesGraduates(minExperience) ? ' for no years' : ''}`;
+      return [{ page: id, said, company: its.name }];
     });
   },
   postingAt: (_, page) => workAtAStartupPage(page),
