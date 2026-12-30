@@ -42,8 +42,11 @@ const DAY = 24 * HOUR;
 
 /** How long a run goes on asking. */
 const LONGEST = 2 * HOUR;
-/** How many sites are read at once. Each is asked for one page at a time. */
-const AT_ONCE = 96;
+/**
+ * How many sites are read at once. Each is asked for one page at a time and seconds apart, so one
+ * takes a minute or so, nearly all of it waiting: what they need of the machine is little.
+ */
+const AT_ONCE = 240;
 /** How often what's been found is written, in case the run is cut short: it can take seconds. */
 const WRITTEN_EVERY = 10 * 60 * 1000;
 
