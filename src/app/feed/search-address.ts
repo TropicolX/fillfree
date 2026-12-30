@@ -63,8 +63,6 @@ export interface JobsList {
   /** Each change to the search or the order goes to the first page, as the list is another one. */
   setSearch: (search: JobSearch) => void;
   setOrder: (order: JobsOrder) => void;
-  /** Goes to the first page, for jobs that come in at the list's top. */
-  toFirstPage: () => void;
 }
 
 /**
@@ -111,9 +109,5 @@ export function useJobsAddress(): JobsList {
     },
     [search],
   );
-  const toFirstPage = useCallback(() => {
-    setPage(1);
-    write(search, order);
-  }, [search, order]);
-  return { search, order, page, setSearch: changeSearch, setOrder: changeOrder, toFirstPage };
+  return { search, order, page, setSearch: changeSearch, setOrder: changeOrder };
 }

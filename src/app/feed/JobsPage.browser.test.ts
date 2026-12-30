@@ -11,6 +11,7 @@ import '../../ui/base.css';
 import { withMotion } from '../../ui/browser-test-motion';
 import { ShownAt } from '../../errors/Failure';
 import { PageFrameContext, type PageFrame } from '../PageHead';
+import { sayPressed } from '../router';
 import { setLogSink } from '../../lib/logger';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import {
@@ -555,19 +556,22 @@ describe('the feed’s page', () => {
     await expect.element(article.getByText(/^Apply opens its form/)).not.toBeInTheDocument();
   });
 
-  it('brings in jobs kept while it’s open only at the person’s word, marked new', async () => {
+  it('says nothing of jobs kept while it’s open, and has them as “Jobs” is pressed', async () => {
     let kept = [job(1, 100)];
     const { arrive, seen, seenAt } = show(() => Promise.resolve(kept), 150);
     await expect.element(page.getByText('1 job', { exact: true })).toBeVisible();
 
     kept = [job(3, 300), job(2, 200), ...kept];
     arrive(2);
+    // Long enough for them to have been read, had anything asked for them.
+    await new Promise((settle) => setTimeout(settle, 200));
+    expect(document.body.textContent).not.toMatch(/\bnew\b/i);
     await expect.element(rows()).toHaveLength(1);
-    await userEvent.click(page.getByRole('button', { name: 'Show 2 new jobs' }));
 
-    await expect.element(page.getByText('3 jobs')).toBeVisible();
+    sayPressed('jobs');
+    await expect.element(page.getByText('3 jobs', { exact: true })).toBeVisible();
     await expect.element(rows().first()).toMatchTextContent(/^NFNewFleet Planner 3/);
-    await expect.element(page.getByRole('button', { name: /^Show/ })).not.toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/\d new\b/);
     expect(seen()).toBe(2);
     // Seen as each read found it, so one kept after either read is still new.
     expect(seenAt).toEqual([100, 300]);
@@ -585,11 +589,12 @@ describe('the feed’s page', () => {
     // Every one is, so none says it's new.
     await expect.element(rows().first()).toMatchTextContent(/^NFFleet Planner 2/);
 
-    // What comes after those waits for their word, as there's a list under them now.
+    // What comes after those isn't, as there's a list under them now.
     kept = [job(3, 300), ...kept];
     arrive(1);
-    await expect.element(page.getByRole('button', { name: 'Show 1 new job' })).toBeVisible();
+    await new Promise((settle) => setTimeout(settle, 200));
     await expect.element(rows()).toHaveLength(2);
+    expect(seenAt).toEqual([0, 200]);
   });
 
   it('never says that nothing is found as the first jobs of all come in', async () => {
@@ -1410,17 +1415,46 @@ describe('the list’s pages', () => {
     expect(location.hash).toBe('#/jobs');
   });
 
-  it('shows new jobs from the first page, where they are', async () => {
+  it('shows the latest from the first page as “Jobs” is pressed', async () => {
     let kept = await sixty();
     history.replaceState(null, '', '#/jobs?page=2');
     const { arrive } = show(() => Promise.resolve(kept));
     await expect.poll(drawn).toEqual(onSecond);
     kept = [job(100, 6_000), ...kept];
     arrive(1);
-    await userEvent.click(page.getByRole('button', { name: 'Show 1 new job' }));
+    // As the rail's link does, which is the first page's.
+    sayPressed('jobs');
+    location.hash = '#/jobs';
     await expect.element(page.getByRole('link', { name: 'Fleet Planner 100' })).toBeVisible();
     expect(drawn()).toEqual(['1', 25, '61']);
     expect(location.hash).toBe('#/jobs');
+  });
+
+  it('shows the list from its top as “Jobs” is pressed, and closes the job that’s open', async () => {
+    const { seenAt } = show(sixty);
+    await expect.poll(drawn).toEqual(onFirst);
+    const further = async () => {
+      scrollTo(0, 900);
+      await expect.poll(() => scrollY).toBe(900);
+    };
+    await further();
+    sayPressed('jobs');
+    await expect.poll(() => scrollY).toBe(0);
+    await expect.poll(() => seenAt.length).toBe(2);
+
+    await further();
+    await userEvent.click(page.getByRole('link', { name: 'Fleet Planner 9', exact: true }));
+    await expect.element(page.getByRole('article', { name: 'Fleet Planner 9' })).toBeVisible();
+    // Its title had the focus, and the link pressed has it now.
+    const link = document.createElement('button');
+    document.body.append(link);
+    link.focus();
+    sayPressed('jobs');
+    location.hash = '#/jobs';
+    await expect.poll(drawn).toEqual(onFirst);
+    await expect.poll(() => seenAt.length).toBe(3);
+    expect(scrollY).toBe(0);
+    expect(document.activeElement).toBe(link);
   });
 
   it('turns the pages beside an open job, which stays open', async () => {
@@ -3044,28 +3078,6 @@ describe('the feed’s rows', () => {
         .elements()
         .map((row) => row.textContent),
     ).not.toContainEqual(expect.stringMatching(/New/));
-    expect(page.getByText(/^\d+ new$/).elements()).toHaveLength(0);
-  });
-
-  it('counts the new jobs beside the count, the ones their rows say are, in the same look', async () => {
-    show(() => Promise.resolve([job(3, 300), job(2, 200), job(1, 100)]), 150);
-    const count = page.getByText('2 new', { exact: true });
-    await expect.element(count).toBeVisible();
-    await expect.element(page.getByText('3 jobs', { exact: true })).toBeVisible();
-    expect(
-      rows()
-        .elements()
-        .filter((row) => row.textContent.includes('New')),
-    ).toHaveLength(2);
-    const mark = rows().first().getByText('New', { exact: true }).element();
-    for (const property of ['backgroundColor', 'color', 'font'] as const) {
-      expect(getComputedStyle(count.element())[property]).toBe(getComputedStyle(mark)[property]);
-    }
-    // Close after the count, on its line.
-    const words = page.getByText('3 jobs', { exact: true }).element().getBoundingClientRect();
-    const box = count.element().getBoundingClientRect();
-    expect(box.left - words.right).toBe(8);
-    expect(Math.abs(box.top + box.height / 2 - (words.top + words.height / 2))).toBeLessThan(1);
   });
 
   it('ends a board’s name with an arrow out, underlined only under the pointer', async () => {
@@ -3372,7 +3384,7 @@ describe('the feed’s order', () => {
     // It fits best of all, and the head now says so; the list stays newest first.
     kept = [job(6, 600), ...kept];
     arrive(1);
-    await userEvent.click(page.getByRole('button', { name: 'Show 1 new job' }));
+    sayPressed('jobs');
     await expect.poll(titles).toEqual(numbers(6, 1, 3, 4));
     await expect.element(page.getByRole('banner')).toMatchTextContent(/^Jobs1 fits you well\./u);
     expect(titles()).toEqual(numbers(6, 1, 3, 4));
@@ -3446,7 +3458,7 @@ describe('the feed’s order', () => {
     // One fits best of all; the other as well as the first, and is newer. One's gone since.
     kept = [job(7, 700), job(6, 600), ...kept.filter(({ id }) => id !== 'j4')];
     arrive(2);
-    await userEvent.click(page.getByRole('button', { name: 'Show 2 new jobs' }));
+    sayPressed('jobs');
     await expect.poll(titles).toEqual(numbers(2, 5, 1, 3));
 
     open();
@@ -3476,7 +3488,7 @@ describe('the feed’s order', () => {
       return [job(6, 600), ...five()];
     };
     arrive(1);
-    await userEvent.click(page.getByRole('button', { name: 'Show 1 new job' }));
+    sayPressed('jobs');
     waits.get('first')?.();
     await expect.poll(titles).toEqual(numbers(2, 5, 4, 1, 3));
 

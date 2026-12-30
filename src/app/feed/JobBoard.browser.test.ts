@@ -27,6 +27,7 @@ import { AppDb } from '../../storage/db';
 import { SettingsRepository } from '../../storage/settings';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { sayPressed } from '../router';
 import { jobBoard, type JobBoard } from './job-board';
 import { JobsPage } from './JobsPage';
 import { employerLookUp } from './look-for';
@@ -1460,7 +1461,7 @@ describe('the job board on the Jobs page', () => {
     await expect.element(page.getByRole('button', { name: 'Change countries' })).toBeVisible();
   });
 
-  it('keeps what a refresh brings until they ask for it, then says which are new', async () => {
+  it('has what a refresh brings as “Jobs” is pressed, and says which are new', async () => {
     await settings.set('boardPlaces', ['SE']);
     await kept(2000, { SE: [job('2')] });
     history.replaceState(null, '', '#/jobs?order=newest');
@@ -1474,25 +1475,39 @@ describe('the job board on the Jobs page', () => {
     await expect.element(page.getByText('1 job', { exact: true })).toBeVisible();
     const fresh = job('1', { foundAt: 2500 });
     await kept(3000, { SE: [fresh, job('2')] });
-    const ways = page.getByRole('button', { name: 'Show 1 new job' });
-    await expect.element(ways).toBeVisible();
-    await expect.poll(titles).toEqual(['Software Engineer 2']);
+    await new Promise((settle) => setTimeout(settle, 200));
+    expect(titles()).toEqual(['Software Engineer 2']);
 
-    await ways.click();
+    sayPressed('jobs');
     await expect.element(page.getByText('2 jobs')).toBeVisible();
     await expect.element(row(0).getByText('New', { exact: true })).toBeVisible();
     expect(row(1).getByText('New', { exact: true }).elements()).toEqual([]);
-    await expect.element(ways).not.toBeInTheDocument();
     expect(await settings.get('boardSeenAt')).toBe(3000);
 
     // The next that comes joins it: both came since their last visit.
     await kept(4000, { SE: [job('0', { foundAt: 3500 }), fresh, job('2')] });
-    await ways.click();
+    sayPressed('jobs');
     await expect.element(page.getByText('3 jobs')).toBeVisible();
     await expect.element(list().getByText('New', { exact: true })).toHaveLength(2);
   });
 
-  it('has what’s new on Startup Jobs wait for their word too, by a time of its own', async () => {
+  it('has a refresh’s jobs come in by themselves where there were none, reading once for each', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    await kept(2000, { SE: [] });
+    show();
+    await expect.poll(() => reads).toBeGreaterThan(0);
+    // It’s up to date with none, so there’s nothing to read it again for.
+    await new Promise((settle) => setTimeout(settle, 300));
+    const before = reads;
+    expect(before).toBeLessThanOrEqual(2);
+
+    await kept(3000, { SE: [job('1')] });
+    await expect.poll(titles).toEqual(['Software Engineer 1']);
+    await new Promise((settle) => setTimeout(settle, 300));
+    expect(reads - before).toBeLessThanOrEqual(2);
+  });
+
+  it('has what’s new on Startup Jobs then too, by a time of its own', async () => {
     const there = (id: string, over: Partial<BoardJob> = {}) => {
       const { foundAt: _, ...one } = job(id);
       return { ...one, ...over, job: `sj-${id}` };
@@ -1508,8 +1523,7 @@ describe('the job board on the Jobs page', () => {
     await expect.poll(() => settings.get('startupJobsSeenAt')).toBe(1000);
     // Found after they last looked at Startup Jobs, though before the files they've seen.
     await keptThere(2000, [there('1', { foundAt: 1500 })]);
-    const ways = page.getByRole('button', { name: 'Show 1 new job' });
-    await ways.click();
+    sayPressed('jobs');
     await expect.element(page.getByText('3 jobs')).toBeVisible();
     await expect.element(row(0).getByText('New', { exact: true })).toBeVisible();
     expect(list().getByText('New', { exact: true }).elements()).toHaveLength(1);
@@ -1558,10 +1572,10 @@ describe('the job board on the Jobs page', () => {
     await expect.element(page.getByText('1 job', { exact: true })).toBeVisible();
     await expect.poll(titles).toEqual(['Fleet Planner']);
 
-    // What a refresh brings still waits for their word.
+    // What a refresh brings isn't, until the jobs are read again.
     await kept(3000, { SE: [job('1')], EU: [job('2')] });
     await db.shelves.put({ name: tableFile('SE-3000'), bytes: new Uint8Array([1, 2, 3]) });
-    await expect.element(page.getByRole('button', { name: 'Show 1 new job' })).toBeVisible();
+    await new Promise((settle) => setTimeout(settle, 200));
     expect(titles()).toEqual(['Fleet Planner']);
   });
 
@@ -1833,17 +1847,6 @@ describe('the job board on the Jobs page', () => {
     await new Promise((settle) => setTimeout(settle, 200));
     expect(list().getByText(fitFrom('Software Engineer 2')).elements()).toEqual([]);
     expect(asks).toBe(1);
-  });
-
-  it('has nothing to press where a refresh brings nothing for them, and counts it as looked at', async () => {
-    await settings.set('boardPlaces', ['SE']);
-    await kept(2000, { SE: [job('1')] });
-    show();
-    await expect.poll(titles).toEqual(['Software Engineer 1']);
-    await kept(3000, { SE: [job('1')], DE: [job('4')] });
-    await expect.poll(() => settings.get('boardSeenAt')).toBe(3000);
-    await expect.element(page.getByRole('button', { name: /new job/ })).not.toBeInTheDocument();
-    expect(titles()).toEqual(['Software Engineer 1']);
   });
 });
 

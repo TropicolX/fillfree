@@ -1,4 +1,4 @@
-import { createElement, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createElement, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -10,7 +10,7 @@ import { expectReportIt } from '../errors/report-it.fixture';
 import type { Live } from './live';
 import type { NewJobs } from './new-jobs';
 import { PageBody, PageHead, useThingTitle } from './PageHead';
-import { ROUTES, type Route } from './router';
+import { ROUTES, sayPressed, usePressed, type Route } from './router';
 import { Shell } from './Shell';
 import type { Waiting } from './waiting';
 
@@ -80,11 +80,14 @@ function show(
   fresh: NewJobs,
   at: Route = 'applications',
   coded = false,
-  more: { waiting?: Live<Waiting>; clock?: () => number } = {},
+  {
+    feed = null,
+    ...more
+  }: { feed?: ReactNode; waiting?: Live<Waiting>; clock?: () => number } = {},
 ) {
   location.hash = `#/${at}`;
   const pages = Object.fromEntries(
-    ROUTES.map((each) => [each, coded ? createElement(Coded) : null]),
+    ROUTES.map((each) => [each, coded ? createElement(Coded) : each === 'jobs' ? feed : null]),
   ) as Record<Route, ReactNode>;
   const host = document.createElement('div');
   document.body.append(host);
@@ -121,6 +124,51 @@ describe('the rail’s new jobs', () => {
     show(fresh, 'jobs');
 
     await expect.element(jobs()).toHaveAccessibleName('Jobs');
+  });
+});
+
+describe('a page’s own link in the rail', () => {
+  /** What was said to be pressed, with one page's own told of it. */
+  function Told({ told }: { told: string[] }) {
+    usePressed(
+      'jobs',
+      useCallback(() => {
+        told.push('jobs');
+      }, [told]),
+    );
+    return null;
+  }
+
+  it('tells the page it’s pressed, though its address is the same, and no other', () => {
+    // Pressed without the mouse, after which the browser would show no ring in the tests after.
+    const press = (name: string, more: MouseEventInit = {}) => {
+      const link = page.getByRole('navigation').getByRole('link', { name }).element();
+      link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...more }));
+    };
+    const told: string[] = [];
+    show(counting(0).fresh, 'jobs', false, { feed: createElement(Told, { told }) });
+    press('Jobs');
+    expect(told).toEqual(['jobs']);
+    press('Stories');
+    expect(told).toEqual(['jobs']);
+    // Gone from the screen, it hears no more of it.
+    root?.unmount();
+    sayPressed('jobs');
+    expect(told).toEqual(['jobs']);
+  });
+
+  it('leaves the page be where its link is pressed for another tab', () => {
+    const told: string[] = [];
+    show(counting(0).fresh, 'jobs', false, { feed: createElement(Told, { told }) });
+    const link = jobs().element();
+    // The browser's own answer to it: this one would open a tab beside the test.
+    link.addEventListener('click', (event) => {
+      event.preventDefault();
+    });
+    for (const key of ['metaKey', 'ctrlKey', 'shiftKey', 'altKey']) {
+      link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, [key]: true }));
+    }
+    expect(told).toEqual([]);
   });
 });
 

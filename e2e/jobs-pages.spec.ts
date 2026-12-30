@@ -4,6 +4,7 @@ import { hostBoard, madeUp } from './board-files';
 import { CALENDARS, fillDashboard } from './dashboard-content';
 import { expect, test } from './fixtures';
 import { putSetting, settled } from './onboarding-steps';
+import { putRecord, readStore } from './storage';
 
 /* The Jobs list in pages (SPEC 4.3b; DESIGN 7, "The jobs in pages"), in the built dashboard: each
    page has an address of its own, that back, a reload and another tab keep. */
@@ -71,6 +72,37 @@ test('the Jobs list turns page by page, and a job, back and a reload keep the pa
   await page.getByRole('button', { name: 'Clear search' }).click();
   await pages.getByRole('link', { name: '5', exact: true }).click();
   await startsAt(101);
+});
+
+test('“Jobs” pressed in the rail shows the latest jobs, from the top of the list', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  await openJobs(page, context, extensionId, '?page=2');
+  const line = page.getByRole('main').getByText(/^[\d,]+ jobs$/);
+  await expect(line).toHaveText('103 jobs');
+  const [first] = (await readStore(page, 'fillfree', 'jobs')) as string[];
+  const one = (await readStore(page, 'fillfree', 'jobs', first)) as object;
+  await putRecord(page, 'fillfree', 'jobs', {
+    ...one,
+    ...{ id: 'late', title: 'Lamp Trimmer', source: 'lever', sourceId: 'northwind/late' },
+    ...{ listed: ['lever|northwind/late'], createdAt: Date.now(), postedAt: Date.now() },
+  });
+  // The list stays as it is under them, with nothing beside it to press.
+  await page.waitForTimeout(500);
+  await expect(line).toHaveText('103 jobs');
+  await expect(page.getByRole('button', { name: /new job/ })).toHaveCount(0);
+
+  await page.mouse.wheel(0, 900);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+  const rail = page.getByRole('navigation', { name: 'fillfree' });
+  await rail.getByRole('link', { name: 'Jobs' }).click();
+  await expect(line).toHaveText('104 jobs');
+  await expect(page).toHaveURL(/#\/jobs$/);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+  await page.getByRole('textbox', { name: 'Role or company' }).fill('lamp trimmer');
+  await expect(page.getByRole('link', { name: 'Lamp Trimmer', exact: true })).toBeVisible();
 });
 
 test('a page of the Jobs list has nothing a screen reader or the eye would miss', async ({

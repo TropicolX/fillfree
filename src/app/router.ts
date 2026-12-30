@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 
 /** The pages in the dashboard's rail, in its order (DESIGN.md section 7). */
 export const RAIL = [
@@ -99,6 +99,25 @@ function subscribe(onChange: () => void): () => void {
 /** The page on screen, following the address, so the back button and bookmarks work. */
 export function useRoute(): Route {
   return useSyncExternalStore(subscribe, () => routeOf(location.hash));
+}
+
+/** What each page does as its own link in the rail is pressed. */
+const pressed = new Map<Route, Set<() => void>>();
+
+/** Tells a page, where it's on screen, that its link was pressed: its address may be the same. */
+export function sayPressed(route: Route): void {
+  for (const run of pressed.get(route) ?? []) run();
+}
+
+/** Runs something as a page's own link in the rail is pressed while it's on screen. */
+export function usePressed(route: Route, run: () => void): void {
+  useEffect(() => {
+    const runs = pressed.get(route) ?? new Set();
+    pressed.set(route, runs.add(run));
+    return () => {
+      runs.delete(run);
+    };
+  }, [route, run]);
 }
 
 /** What's open on the page on screen (`openOf`), following the address. */
