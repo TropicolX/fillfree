@@ -416,6 +416,7 @@ describe('how alike titles are', () => {
     expect(alikeSaid('Now working as a PA', ['PA to the Director'])).toEqual([0.2]);
     for (const said of [
       ...['PA', 'PA at Kelpline', 'I’m a PA', 'Looking for an EA role, or diving'],
+      ...['• PA', '“PA”', '✨ “PA” and office manager', '• Purser\n• EA in Ystad'],
       ...['PA and rope manager', 'PA / Rope Manager', 'EA for ten years, or rope manager'],
     ]) {
       expect(alikeSaid(said, ['PA', 'EA (Night Cover)', 'Assistant']), said).toEqual([1, 1, 1]);

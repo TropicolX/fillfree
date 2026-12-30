@@ -406,8 +406,9 @@ function titlesInOne(sentence: string): (readonly string[])[] {
   const from = [0, ...[...sentence.matchAll(LISTED)].map(({ index }) => index)];
   const things = sentence.split(LISTED);
   const each = things.flatMap(stretches).flatMap(wordsInParts);
-  // What it starts with is a title. After something else, "PA" is as often where they live.
-  const [first = ''] = (things[0] ?? '').split(TITLES_PART);
+  // What it starts with is a title, after any bullet. "PA" later on is as often where they live.
+  const start = things.find((thing) => wordsOf(thing).length > 0) ?? '';
+  const [first = ''] = start.split(TITLES_PART);
   return [
     ...from.flatMap((at) => asFarAs(sentence.slice(at)).map(wordsInTitle)),
     ...each.map(withDoer),
