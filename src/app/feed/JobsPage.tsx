@@ -626,7 +626,7 @@ export function JobsPage({
     },
     [readEvery, fit, hadSome],
   );
-  useBoardNews(jobBoard, asks, all.count === 0, showNew);
+  useBoardNews(jobBoard, asks, among === 0, showNew);
   // Pressed with the page open, "Jobs" is the page as it opens: the latest, from the top.
   const showLatest = useCallback(() => {
     // A job that's open closes with it, and the list isn't put back where it was.

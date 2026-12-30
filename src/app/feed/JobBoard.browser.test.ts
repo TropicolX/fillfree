@@ -1507,6 +1507,21 @@ describe('the job board on the Jobs page', () => {
     expect(reads - before).toBeLessThanOrEqual(2);
   });
 
+  it('leaves a search’s jobs from another country as they are through a refresh, with none in theirs', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    await kept(2000, { SE: [], NO: [job('2')] });
+    history.replaceState(null, '', '#/jobs?where=Norway');
+    show();
+    await expect.poll(titles).toEqual(['Software Engineer 2']);
+    await new Promise((settle) => setTimeout(settle, 300));
+    const before = reads;
+
+    await kept(3000, { SE: [], NO: [job('1'), job('2')] });
+    await new Promise((settle) => setTimeout(settle, 300));
+    expect(titles()).toEqual(['Software Engineer 2']);
+    expect(reads).toBe(before);
+  });
+
   it('has what’s new on Startup Jobs then too, by a time of its own', async () => {
     const there = (id: string, over: Partial<BoardJob> = {}) => {
       const { foundAt: _, ...one } = job(id);

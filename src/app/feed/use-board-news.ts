@@ -27,7 +27,7 @@ const lacksSome = (read: ReadOf | undefined) =>
 export function useBoardNews(
   board: JobBoard | undefined,
   shown: AskedJobs | undefined,
-  /** Whether there's none listed. */
+  /** Whether there's none to list, among the ones it's a list of. */
   isEmpty: boolean,
   show: (as?: Pick<ReadAs, 'lastly'>) => Promise<void>,
 ): void {
