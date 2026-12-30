@@ -339,6 +339,34 @@ describe('the board’s files', () => {
     expect(said()).toEqual([[pay(50_000), 'no', undefined]]);
   });
 
+  it('say what a list does of a remote job on the one job that can be it, however they’re listed', () => {
+    const its = { ...inSweden('8', 'Diver'), remote: true, visa: 'no' as const };
+    const list = (...ids: string[]) => {
+      const jobs = ids.map((id) => ({ company: 'Northwind Freight', job: { ...its, job: id } }));
+      writeFileSync(join(folder, 'new-grad.json'), JSON.stringify({ readAt: NOW, jobs }));
+    };
+    /** What's said of each, by its name there, and which of them the list has. */
+    const said = (...own: Partial<BoardJob>[]) => {
+      filesOf(own.map((over, at) => ({ ...inSweden(String(at + 1), 'Diver'), ...over })));
+      return inPlace('SE').map(({ visa, also }) => [visa, also !== undefined]);
+    };
+    const BOTH = ['no', true];
+    const NEITHER = [undefined, false];
+    const THERE = [undefined, true];
+    list('8');
+    const [office, home] = [{ places: ['Ystad'] }, { places: ['Remote'], remote: true }];
+    // One alone is it, though it's under an office.
+    expect(said(office)).toEqual([BOTH]);
+    expect(said(office, home)).toEqual([NEITHER, BOTH]);
+    expect(said(home, office)).toEqual([BOTH, NEITHER]);
+    // Of two that are as near it's said on neither, as the pay and the visa can be the other's.
+    expect(said(office, { places: ['Kelpwick'] })).toEqual([THERE, NEITHER]);
+    expect(said(home, home)).toEqual([THERE, NEITHER]);
+    // Nor on the one that's left for a second there, as it may be the first's.
+    list('8', '9');
+    expect(said(office, home)).toEqual([THERE, BOTH]);
+  });
+
   describe('have a list’s job, and its employer’s site’s of the same title,', () => {
     const company = 'Northwind Freight';
     /** Which are there: '7' is the site's and '8' the list's, both in Fjordvik unless it's said. */
