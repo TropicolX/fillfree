@@ -394,17 +394,20 @@ describe('reading sites on job systems', () => {
 
   it('leaves out an agency’s site, by its name or by whom its postings are for', async () => {
     const [ours, theirs] = ['<p>Our client in Ystad needs a diver.</p>', '<p>Join our crew.</p>'];
-    const on = async (name: string, ...words: string[]) => {
-      writeOnSystems(folder, [NORTHWIND]);
+    const on = async (name: string, words: (string | undefined)[], host = NORTHWIND) => {
+      writeOnSystems(folder, [host]);
       const jobs = words.map((description, at) => ({ id: String(at), description }));
       const ask: Ask = (address) => {
         const { pathname } = new URL(address);
         const [, , id] = pathname.split('/');
         const title = { jobOpeningName: 'Diver', ...where };
-        const { description } = jobs.find((one) => one.id === id) ?? {};
+        const posting = jobs.find((one) => one.id === id);
+        if (posting !== undefined && posting.description === undefined) {
+          return Promise.resolve({ kind: 'gone' });
+        }
         const result =
-          description !== undefined
-            ? { jobOpening: { ...title, jobOpeningStatus: 'Open', description } }
+          posting !== undefined
+            ? { jobOpening: { ...title, jobOpeningStatus: 'Open', ...posting } }
             : id === 'list'
               ? jobs.map((one) => ({ id: one.id, ...title }))
               : { name };
@@ -417,16 +420,22 @@ describe('reading sites on job systems', () => {
     };
     const leftOut = (agencies: number, jobs: number) =>
       `${String(agencies)} are recruitment agencies’, whose ${String(jobs)}`;
-    expect(await on('Northwind Freight', theirs, theirs, ours)).toEqual([
+    expect(await on('Northwind Freight', [theirs, theirs, ours])).toEqual([
       [3],
       '3 jobs on 1',
       leftOut(0, 0),
     ]);
     const left = [[], '0 jobs on 0'];
-    expect(await on('Northwind Freight', theirs, ours)).toEqual([...left, leftOut(1, 2)]);
-    expect(await on('Northwind Staffing', theirs)).toEqual([...left, leftOut(1, 1)]);
+    expect(await on('Northwind Freight', [theirs, ours])).toEqual([...left, leftOut(1, 2)]);
+    expect(await on('Northwind Staffing', [theirs])).toEqual([...left, leftOut(1, 1)]);
+    // Two that are still listed, and gone, are nobody's.
+    const withGone = [theirs, ours, undefined, undefined];
+    expect(await on('Northwind Freight', withGone)).toEqual([...left, leftOut(1, 2)]);
+    // One that doesn't say its name goes by its address.
+    const unnamed = await on('', [theirs], 'northwind-staffing.bamboohr.com');
+    expect(unnamed).toEqual([...left, leftOut(1, 1)]);
     // It has none that are anybody's.
-    expect(await on('Northwind Staffing')).toEqual([[0], '0 jobs on 0', leftOut(0, 0)]);
+    expect(await on('Northwind Staffing', [])).toEqual([[0], '0 jobs on 0', leftOut(0, 0)]);
   });
 
   it('keeps whose a job is, where its posting says it', async () => {
