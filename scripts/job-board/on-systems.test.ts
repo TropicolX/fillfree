@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GIVEN_UP, OUT_OF_TIME, type Answer, type Ask } from './ask';
+import { writeEntries } from './kept-files';
 import { writeOnSystems } from './known';
 import { onSystems, readSystems } from './on-systems';
 
@@ -357,6 +358,58 @@ describe('reading sites on job systems', () => {
     asked.length = 0;
     await readSystems(folder, ask, NOW + DAY);
     expect(asked).toEqual(['northwind/list']);
+  });
+
+  it('has each job of a group’s site under the company its posting says', () => {
+    writeFileSync(join(folder, 'on-systems.json'), JSON.stringify([NORTHWIND]));
+    const kept = (title: string, company?: string) => ({
+      said: '',
+      readAt: NOW,
+      job: { job: title, title, places: [], countries: [], regions: [], remote: false },
+      ...(company !== undefined && { company }),
+    });
+    const jobs = {
+      1: kept('Diver', 'Northwind Air'),
+      2: kept('Purser'),
+      3: kept('Cook', 'Northwind Air'),
+    };
+    const site = { readAt: NOW, triedAt: NOW, company: 'Northwind Group', jobs };
+    writeEntries(join(folder, 'systems'), [[NORTHWIND, site]]);
+    const by = (now: number) =>
+      onSystems(folder, now).map(({ employer: { name, company }, jobs, isNamed, isWhole }) => [
+        ...[name, company, isNamed, isWhole],
+        ...jobs.map(({ title }) => title),
+      ]);
+    expect(by(NOW)).toEqual([
+      [NORTHWIND, 'Northwind Air', true, true, 'Diver', 'Cook'],
+      [NORTHWIND, 'Northwind Group', true, true, 'Purser'],
+    ]);
+    // Once it's been unread for days, neither's jobs are known, so neither has nothing open.
+    expect(by(NOW + 30 * DAY)).toEqual([
+      [NORTHWIND, 'Northwind Air', true, false],
+      [NORTHWIND, 'Northwind Group', true, false],
+    ]);
+  });
+
+  it('keeps whose a job is, where its posting says it', async () => {
+    writeOnSystems(folder, ['northwind.careerplug.com']);
+    const item = (id: number, name: string) => ({
+      item: {
+        '@type': 'JobPosting',
+        title: 'Deckhand',
+        description: '',
+        identifier: { value: String(id) },
+        hiringOrganization: { name },
+      },
+    });
+    const itemListElement = [item(1, 'Northwind Freight'), item(2, 'Northwind Air')];
+    const data = `<body class="microsite"><script type="application/ld+json">${JSON.stringify({ itemListElement })}</script>`;
+    await readSystems(folder, () => Promise.resolve({ kind: 'answered', data }), NOW);
+    const each = onSystems(folder, NOW);
+    expect(each.map(({ employer: { company }, jobs }) => [company, jobs.length])).toEqual([
+      ['Northwind Freight', 1],
+      ['Northwind Air', 1],
+    ]);
   });
 
   it('forgets a site that isn’t in its list any more', async () => {

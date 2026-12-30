@@ -16,7 +16,7 @@ import { readEntries, writeEntries } from './kept-files';
 import { readOnSystems } from './known';
 import { memorySaid } from './memory';
 import { robotsFirst } from './robots-first';
-import { listsAll, systemOf, SYSTEMS, type InList, type System } from './systems';
+import { listsAll, nameOn, systemOf, SYSTEMS, type InList, type System } from './systems';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -44,6 +44,8 @@ interface Kept {
   readAt: number;
   /** None where the posting had none that can be shown. */
   job?: BoardJob;
+  /** Whose it is, where its posting says: a group's site can have the jobs of all its companies. */
+  company?: string;
 }
 
 /** What's kept of a site. */
@@ -148,10 +150,7 @@ const toldBy = (reasons: Reasons): string[] =>
     );
 
 /** What an employer is called until it's known: "Northwind Freight" for "northwind-freight". */
-function calledBy(site: string): string {
-  const [host = '', folder] = site.split('/');
-  return shownName((folder ?? host.split('.')[0] ?? '').replace(/-com$/, ''));
-}
+const calledBy = (site: string): string => shownName(nameOn(site));
 
 /** An employer's list as it is now, where it has one of its own: or what came of asking for it. */
 async function listOf(
@@ -242,7 +241,12 @@ async function readSite(
     const listed = { ...posted.listed, job: page, ...(postedAt !== undefined && { postedAt }) };
     // Copied out: words cut from a posting keep all of it.
     const job = structuredClone(workedOut(listed, company ?? calledBy(site)));
-    return { said, readAt: now, job: { ...job, foundAt: before?.job?.foundAt ?? now } };
+    return {
+      said,
+      readAt: now,
+      job: { ...job, foundAt: before?.job?.foundAt ?? now },
+      ...(posted.company !== undefined && { company: posted.company }),
+    };
   };
   for (const one of listed) {
     const kept = await keptOf(one);
@@ -334,21 +338,28 @@ export interface OnSystem extends EmployerJobs {
 }
 
 /**
- * What a folder's sites on job systems have at a time, each as an employer's own careers site, but
- * for those that are gone.
+ * What a folder's sites on job systems have at a time, each as an employer's own careers site, or as
+ * that of each company whose jobs it has. Those that are gone aren't among them.
  */
 export function onSystems(folder: string, now: number): OnSystem[] {
-  const kept = readSites(folder);
-  return [...new Set([...kept.keys(), ...readOnSystems(folder)])].flatMap((site) => {
-    const last = kept.get(site) ?? NEW;
-    const company = last.company ?? calledBy(site);
+  const sites = readSites(folder);
+  return [...new Set([...sites.keys(), ...readOnSystems(folder)])].flatMap((site) => {
+    const last = sites.get(site) ?? NEW;
+    if (last.gone === true) return [];
+    const isLate = now - last.readAt > KEPT_FOR;
+    const kept = Object.values(last.jobs);
+    const isWhole = !isLate && last.more !== true && kept.every(({ job }) => job);
+    const byCompany = Map.groupBy(kept, ({ company }) => company ?? last.company);
+    // One with no jobs is still an employer's.
+    if (byCompany.size === 0) byCompany.set(last.company, []);
     const [name] = site.split('/');
-    const employer = BoardEmployer.safeParse({ board: 'careers', name, company }).data;
-    if (employer === undefined || last.gone === true) return [];
-    const isNamed = last.company !== undefined;
-    if (now - last.readAt > KEPT_FOR) return [{ employer, isNamed, jobs: [], isWhole: false }];
-    const isWhole = last.more !== true && Object.values(last.jobs).every(({ job }) => job);
-    return [{ employer, isNamed, jobs: jobsOf(last), isWhole }];
+    return [...byCompany].flatMap(([said, theirs]) => {
+      const company = said ?? calledBy(site);
+      const employer = BoardEmployer.safeParse({ board: 'careers', name, company }).data;
+      // What one had when it was last read still says whose it is.
+      const jobs = isLate ? [] : theirs.flatMap(({ job }) => job ?? []);
+      return employer ? [{ employer, isNamed: said !== undefined, jobs, isWhole }] : [];
+    });
   });
 }
 

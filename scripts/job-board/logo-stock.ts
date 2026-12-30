@@ -7,6 +7,7 @@ import { hiringKey, type Hiring } from './hiring';
 import { writeWhole } from './kept-files';
 import { isNamedFor } from './logo-whose';
 import type { Logo } from './logos';
+import { nameOn, systemOf } from './systems';
 
 /*
  * Whose the logos are that were found. A site builder or a job system gives a picture of its own to
@@ -45,7 +46,9 @@ function isStock(its: readonly WithLogo[]): boolean {
  * The rest are on a site that lists other companies' jobs.
  */
 function onTheirOwn(its: readonly Hiring[]): readonly Hiring[] {
-  const { name = '' } = domainOf(its[0]?.employer.name ?? '') ?? {};
+  const site = its[0]?.goesBy ?? '';
+  // On a job system's domain, what's before it says whose it is.
+  const name = systemOf(site) === undefined ? (domainOf(site)?.name ?? '') : nameOn(site);
   const namedFor = its.filter(({ employer }) => isNamedFor(name, employer.company));
   const isTheirs = its.length === 1 || (its.length <= FEW && namedFor.length > 0);
   return isTheirs ? its : namedFor;

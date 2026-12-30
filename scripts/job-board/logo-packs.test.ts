@@ -20,6 +20,7 @@ import { writeEntries } from './kept-files';
 import { writeHeld } from './known';
 import { logoPacks, writeLogoPacks } from './logo-packs';
 import { StockPictures } from './logo-stock';
+import { systemOf } from './systems';
 
 const NOW = Date.parse('2027-03-01T09:00:00Z');
 
@@ -73,17 +74,20 @@ function found(...all: On[]) {
     all.filter(([board]) => board === 'careers'),
     ([, host]) => host,
   );
+  const kept = [...sites].map(([host, its]) => {
+    const pages = its.flatMap(([, , company, count]) =>
+      jobs(count, host, `${company.replaceAll(' ', '-')}-`).map(
+        (job) => [job.job, { said: '', company, readAt: NOW, job }] as const,
+      ),
+    );
+    const read = { readAt: NOW, triedAt: NOW, others: {}, refused: {} };
+    return [host, { ...read, jobs: Object.fromEntries(pages) }] as const;
+  });
+  const isOnSystem = ([host]: (typeof kept)[number]) => systemOf(host) !== undefined;
+  writeEntries(join(folder, 'systems'), kept.filter(isOnSystem));
   writeEntries(
     join(folder, 'careers'),
-    [...sites].map(([host, its]) => {
-      const pages = its.flatMap(([, , company, count]) =>
-        jobs(count, host, `${company.replaceAll(' ', '-')}-`).map(
-          (job) => [job.job, { company, readAt: NOW, job }] as const,
-        ),
-      );
-      const read = { readAt: NOW, triedAt: NOW, others: {}, refused: {} };
-      return [host, { ...read, jobs: Object.fromEntries(pages) }];
-    }),
+    kept.filter((one) => !isOnSystem(one)),
   );
   writeFileSync(join(folder, 'himalayas.json'), JSON.stringify({ readAt: NOW, front: [] }));
   writeEntries(
@@ -218,6 +222,20 @@ describe('the packs of a folder’s logos', () => {
     expect(its(alone, 'Kelp & Line')).toEqual(['D']);
     // One company, written in two ways.
     expect(its(same, 'Saltmarsh Pilots', 'Saltmarsh Pilots AB')).toEqual(['E', 'E']);
+  });
+
+  it('take a job system’s site for the company its own part of the address is named for', () => {
+    const group = 'northwind.applytojob.com';
+    const list = 'pilots.applytojob.com';
+    found(
+      ['careers', group, 'Northwind Freight', 1, 'A'],
+      ['careers', group, 'Kelpline', 1, 'A'],
+      ['careers', list, 'Studio Nord', 1, 'B'],
+      ['careers', list, 'Quiet Harbour', 1, 'B'],
+    );
+    expect(shown('Northwind Freight', `careers:${group}`)).toBe('A');
+    expect(shown('Kelpline', `careers:${group}`)).toBe('A');
+    expect(shown('Studio Nord', `careers:${list}`)).toBeUndefined();
   });
 
   describe('leave out a picture', () => {
