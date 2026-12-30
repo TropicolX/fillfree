@@ -76,9 +76,13 @@ const EACH_ON_ITS_OWN = [
   ...CAREERPLUGS,
   'applytojob.com',
   'bamboohr.com',
+  'gupy.io',
+  'hire.trakstar.com',
+  'homerun.co',
   'jobs.personio.de',
   'pinpointhq.com',
   'recruitee.com',
+  'softgarden.io',
   'teamtailor.com',
 ];
 /** What a host is paced by: its own name, or the domain all its board's employers are on. */
@@ -115,9 +119,13 @@ const PACES: Readonly<Record<string, Pace>> = {
   // For parts of its files it asks for fewer than ten a second, but after five minutes of seven it
   // refused.
   'data.commoncrawl.org': { gap: 250, atOnce: 4 },
+  'gupy.io': { gap: 400, atOnce: 3 },
+  'hire.trakstar.com': { gap: 400, atOnce: 3 },
+  'homerun.co': { gap: 400, atOnce: 3 },
   'jobs.personio.de': { gap: 400, atOnce: 3 },
   'pinpointhq.com': { gap: 500, atOnce: 2 },
   'recruitee.com': { gap: 400, atOnce: 3 },
+  'softgarden.io': { gap: 400, atOnce: 3 },
   'teamtailor.com': { gap: 400, atOnce: 3 },
 };
 /** Any other host's, until its own is known. */

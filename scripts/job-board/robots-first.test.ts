@@ -51,6 +51,16 @@ describe('asking by a site’s robots.txt first', () => {
     ]);
   });
 
+  it('does so on each board where an employer can close its own site', async () => {
+    const domains = ['hire.trakstar.com', 'pinpointhq.com', 'teamtailor.com'];
+    for (const domain of domains) {
+      const site = `https://pilots.${domain}`;
+      const { ask, asked } = sites({ [`${site}/robots.txt`]: answered(CLOSED) });
+      expect(await first(ask).ask(`${site}/jobs`)).toEqual({ kind: 'failed', why: KEPT_OUT });
+      expect(asked).toEqual([`${site}/robots.txt as a file`]);
+    }
+  });
+
   it('asks as it was asked to, and at once on a board where every site’s is the same', async () => {
     const how: unknown[] = [];
     const ask: Ask = (...what) => {

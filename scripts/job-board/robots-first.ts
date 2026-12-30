@@ -6,11 +6,11 @@ import { rulesIn } from './robots';
 
 /*
  * The boards where an employer decides for itself whether programs may read its site. Each has a host
- * of its own there, with its own robots.txt, and about one in fourteen closes it to all of them.
+ * of its own there, with its own robots.txt, and up to one in fourteen closes it to all of them.
  * So that's asked for before anything else on it, and kept for a month, as its jobs are asked for
  * every few hours. On the other boards every employer's was seen to be the same.
  */
-const EACH_DECIDES = ['pinpointhq.com', 'teamtailor.com'];
+const EACH_DECIDES = ['hire.trakstar.com', 'pinpointhq.com', 'teamtailor.com'];
 
 const LASTS = 30 * 24 * 60 * 60 * 1000;
 
