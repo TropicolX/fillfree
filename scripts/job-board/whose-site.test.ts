@@ -50,6 +50,7 @@ describe('whose a site is', () => {
       'Kelp & Line',
     );
     expect(ownerOf('kelpline.hire.trakstar.com', page('', 'Hire'))).toBe('Kelpline');
+    expect(ownerOf('xn--fjrdvik-r1a.softgarden.io', page('', 'Jobs | Fjørdvik'))).toBe('Fjørdvik');
     expect(ownerOf('www.catsone.com', page(system, system))).toBe('Catsone');
     // The first part of another's address is a part of the company.
     expect(ownerOf('pellworth.kelpline.example', page('', 'Kelpline Ports'))).toBe(

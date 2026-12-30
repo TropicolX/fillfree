@@ -58,10 +58,11 @@ const namesIn = (words: string): string[] =>
  */
 export function ownerOf(host: string, front: string): string {
   // The whole host, as a name that's a number would be read as an address: "3600" as 0.0.14.16.
-  const on = domainOf(domainToUnicode(host)) ?? { name: host, domain: host };
+  const written = domainToUnicode(host);
+  const on = domainOf(written) ?? { name: host, domain: host };
   const system = SYSTEMS.has(on.domain) ? on.name : undefined;
   // Some have a part of the system's own between the two: "kelpline.hire.trakstar.com".
-  const [first] = host.replace(/^www\./, '').split('.');
+  const [first] = written.replace(/^www\./, '').split('.');
   const name = (system === undefined ? undefined : first) ?? on.name;
   const theirs = (words: string) =>
     namesIn(words).filter((one) => system === undefined || !isNamedFor(system, one));
