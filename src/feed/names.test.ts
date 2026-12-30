@@ -31,6 +31,7 @@ describe('where a listing was found', () => {
     ['lever', 'Lever'],
     ['new-grad', 'the New Grad list'],
     ['startup-jobs', 'Startup Jobs'],
+    ['work-at-a-startup', 'Work at a Startup'],
     // Its employer's own site, by its name.
     ['careers', 'jobs.example'],
   ])('says beside a job what %s is, where its name could be said of the job', (source, name) => {

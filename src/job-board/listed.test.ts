@@ -155,6 +155,17 @@ describe('the board’s jobs on the Jobs page', () => {
     ]);
   });
 
+  it('have their page on Work at a Startup where they’re from there', () => {
+    const employer = { board: 'work-at-a-startup' as const, name: 'harbour', company: 'Harbour' };
+    expect(listedOf([job('4021')], employer)).toMatchObject([
+      {
+        id: 'board|work-at-a-startup|harbour/4021',
+        source: 'work-at-a-startup',
+        listing: 'https://www.workatastartup.com/jobs/4021',
+      },
+    ]);
+  });
+
   it('link to Startup Jobs by the address it gave, and go by the number in it', () => {
     const employer = { board: 'startup-jobs' as const, name: 'harbour', company: 'Harbour' };
     const at = 'route-engineer-harbour-71?utm_source=mine';

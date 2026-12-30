@@ -70,13 +70,27 @@ it('“Open the listing” opens no panel, as there’s no form there to fill', 
   expect(openPanel).not.toHaveBeenCalled();
 });
 
-it.each<Job['application']>([{ state: 'unknown' }, { state: 'missing', at: 1 }])(
-  'one on Himalayas is applied to there by its own link, never looked for elsewhere, where it’s $state',
-  async (application) => {
-    const listing = 'https://himalayas.app/companies/practice/jobs/harbour-pilot?utm_source=api';
-    show({ source: 'himalayas', listing, application });
-    const apply = page.getByRole('link', { name: 'Apply on Himalayas: Harbour Pilot' });
-    await expect.element(apply).toHaveTextContent('Apply on Himalayas');
+const ON_HIMALAYAS = 'https://himalayas.app/companies/practice/jobs/harbour-pilot?utm_source=api';
+it.each<[string, Pick<Job, 'source' | 'listing' | 'application'>]>([
+  ['Himalayas', { source: 'himalayas', listing: ON_HIMALAYAS, application: { state: 'unknown' } }],
+  [
+    'Himalayas',
+    { source: 'himalayas', listing: ON_HIMALAYAS, application: { state: 'missing', at: 1 } },
+  ],
+  [
+    'Work at a Startup',
+    {
+      ...{ source: 'work-at-a-startup', listing: 'https://www.workatastartup.com/jobs/1' },
+      application: { state: 'unknown' },
+    },
+  ],
+])(
+  'one on %s is applied to there by its own link, never looked for elsewhere: %o',
+  async (board, job) => {
+    const { listing } = job;
+    show(job);
+    const apply = page.getByRole('link', { name: `Apply on ${board}: Harbour Pilot` });
+    await expect.element(apply).toHaveTextContent(`Apply on ${board}`);
     await expect.element(apply).toHaveAttribute('href', listing);
     await expect.element(page.getByRole('button')).not.toBeInTheDocument();
     await apply.click();

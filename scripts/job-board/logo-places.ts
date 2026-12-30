@@ -198,6 +198,7 @@ export function pageOf(on: On): Page | undefined {
     case 'himalayas':
     case 'new-grad':
     case 'startup-jobs':
+    case 'work-at-a-startup':
       return undefined;
   }
 }

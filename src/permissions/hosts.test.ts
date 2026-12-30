@@ -28,6 +28,7 @@ const SPEC_HOSTS = [
   'https://himalayas.app/*',
   'https://startup.jobs/*',
   'https://api.startup.jobs/*',
+  'https://www.workatastartup.com/*',
   'https://*.myworkdayjobs.com/*',
   'https://*.myworkdaysite.com/*',
   'https://boards.greenhouse.io/*',

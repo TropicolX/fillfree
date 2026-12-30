@@ -2316,6 +2316,8 @@ describe('a job’s detail', () => {
             job(3, 300, lever(3)),
             job(4, 200, paid),
             job(5, 100, { ...paid, application: { state: 'missing', at: 1 } }),
+            // The longest name of a board that takes applications itself.
+            job(6, 50, { ...paid, source: 'work-at-a-startup' }),
           ]),
         0,
         undefined,
@@ -2329,6 +2331,7 @@ describe('a job’s detail', () => {
         /In your applications at Interviewing Open it$/,
         /Find where to apply$/,
         /Open the listing$/,
+        /Apply on Work at a Startup$/,
       ];
       const ends: number[] = [];
       for (const [at, ways] of offered.entries()) {

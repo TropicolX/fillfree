@@ -2,6 +2,7 @@ import { careersPage } from '../boards/careers';
 import { himalayasPage } from '../boards/himalayas';
 import { newGradPage } from '../boards/new-grad';
 import { startupJobsId, startupJobsPage } from '../boards/startup-jobs';
+import { workAtAStartupPage } from '../boards/work-at-a-startup';
 import { pageOf } from '../feed/employer-board';
 import { boardId, canBeOne, type Job, listedKey, LONGEST_WORDS } from '../jobs/job';
 import { companyKey, matchOf } from '../jobs/match';
@@ -43,6 +44,7 @@ function listingOf({ board, ...employer }: BoardEmployer, job: string): string {
   if (board === 'himalayas') return himalayasPage(employer.name, job);
   if (board === 'new-grad') return newGradPage(job);
   if (board === 'startup-jobs') return startupJobsPage(job);
+  if (board === 'work-at-a-startup') return workAtAStartupPage(job);
   if (board === 'careers') return careersPage(employer.name, job);
   return pageOf({ board, ...employer }, job);
 }

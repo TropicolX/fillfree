@@ -18,7 +18,7 @@ type Presses = Pick<ButtonLinkProps, 'onPress' | 'onPressStart'>;
  * it. Where it isn't, it's looked for at the person's press, on the employers' boards, and kept
  * with the job. Where it's not there, or could be any of several, the listing is where the person
  * goes on from: a page to read, with no form for the panel to fill, so the panel stays as it is.
- * One found on a board whose terms ask for its own link is applied to there, by its name: "Apply on
+ * One found on a board where it's applied to by its own link is, by the board's name: "Apply on
  * Himalayas", a page with no form either. In a row it's the row's one quiet button, at its end; on
  * the job's detail, where it's the page's way on, and on the best job's card, it's the primary
  * button.

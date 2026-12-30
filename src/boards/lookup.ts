@@ -282,23 +282,47 @@ const ASK_WAIT = 5000;
 export const heldIn = async (answer: Response): Promise<unknown> =>
   /\bxml\b/.test(answer.headers.get('content-type') ?? '') ? answer.text() : answer.json();
 
-/**
- * A board's answer as data (`heldIn`), or nothing: no such employer, no answer in time, or one in
- * neither shape.
- */
-export async function ask(address: string, send: typeof fetch, wait = ASK_WAIT): Promise<unknown> {
+/** What a board answers with, read with `read`, or nothing: no answer in time, or a refusal. */
+async function answered<T>(
+  address: string,
+  {
+    accept,
+    read,
+    send,
+    wait,
+  }: {
+    accept: string;
+    read: (answer: Response) => Promise<T>;
+    send: typeof fetch;
+    wait: number;
+  },
+): Promise<T | undefined> {
   try {
     // No cookies: a job board never learns who is looking.
     const answer = await send(address, {
       credentials: 'omit',
-      headers: { accept: 'application/json' },
+      headers: { accept },
       signal: AbortSignal.timeout(wait),
     });
-    return answer.ok ? await heldIn(answer) : undefined;
+    return answer.ok ? await read(answer) : undefined;
   } catch {
     return undefined;
   }
 }
+
+/**
+ * A board's answer as data (`heldIn`), or nothing: no such employer, no answer in time, or one in
+ * neither shape.
+ */
+export const ask = (address: string, send: typeof fetch, wait = ASK_WAIT): Promise<unknown> =>
+  answered(address, { accept: 'application/json', read: heldIn, send, wait });
+
+/** A page of a board's that has no answer as data, as it's written. */
+export const askPage = (address: string, send: typeof fetch): Promise<string | undefined> =>
+  answered(address, {
+    ...{ accept: 'text/html', read: (answer) => answer.text() },
+    ...{ send, wait: ASK_WAIT },
+  });
 
 /**
  * Where a board lists an employer's jobs, by the employer's name there. Nothing for a board

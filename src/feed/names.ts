@@ -19,6 +19,7 @@ const NAMES: Readonly<Record<string, string>> = {
   himalayas: 'Himalayas',
   'new-grad': 'New Grad list',
   'startup-jobs': 'Startup Jobs',
+  'work-at-a-startup': 'Work at a Startup',
   [CAREERS]: 'Employers’ own sites',
 };
 

@@ -98,7 +98,10 @@ const NONE_SENT = new Set<string>();
 let db: AppDb;
 let settings: SettingsRepository;
 let root: Root | undefined;
-/** Each posting an employer's board answers with, by its address: none is a board that can't. */
+/**
+ * Each posting an employer's board answers with, by its address, as data or as a page: none is a
+ * board that can't.
+ */
 let postings: Map<string, unknown>;
 /** What the boards were asked for. */
 let asked: string[];
@@ -254,7 +257,8 @@ const send: typeof fetch = async (input, init) => {
   keys.push(new Headers(init?.headers).get('authorization'));
   await held;
   const answer = postings.get(address);
-  return answer === undefined ? new Response(null, { status: 404 }) : Response.json(answer);
+  if (answer === undefined) return new Response(null, { status: 404 });
+  return typeof answer === 'string' ? new Response(answer) : Response.json(answer);
 };
 
 /** Puts the board's jobs beside the kept ones, as the page has it done. */
@@ -860,6 +864,37 @@ describe('the job board on the Jobs page', () => {
     expect(await db.jobs.get('board|himalayas|northwind/1')).toMatchObject({ listing });
     for (const name of ['Apply on Himalayas: Software Engineer 1', 'Himalayas (job board)']) {
       await expect.element(page.getByRole('link', { name })).toHaveAttribute('href', listing);
+    }
+    await expect.element(page.getByRole('button', { name: /queue/ })).not.toBeInTheDocument();
+  });
+
+  it('opens one on Work at a Startup with all its page there says, applied to by its link', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    employer = { board: 'work-at-a-startup', name: 'northwind', company: 'Northwind Freight' };
+    await kept(2000, { SE: [job('1')] });
+    const its = 'https://www.workatastartup.com/jobs/1';
+    const drawnFrom = {
+      job: { descriptionHtml: '<p>We sail every night.</p>', skills: ['Sonar'] },
+      company: { hiringDescriptionHtml: '<p>We’re nine people and two boats.</p>' },
+    };
+    const data = JSON.stringify({ props: drawnFrom }).replaceAll('"', '&quot;');
+    postings.set(its, `<div id="app" data-page="${data}"></div>`);
+    show();
+    await open('Software Engineer 1');
+
+    for (const said of [
+      'We sail every night.',
+      'Skills and experience',
+      'We’re nine people and two boats.',
+    ]) {
+      await expect.element(page.getByText(said, { exact: true })).toBeVisible();
+    }
+    expect(asked).toEqual([its]);
+    expect(await db.jobs.get('board|work-at-a-startup|northwind/1')).toMatchObject({
+      listing: its,
+    });
+    for (const name of ['Apply on Work at a Startup: Software Engineer 1', /^Work at a Startup$/]) {
+      await expect.element(page.getByRole('link', { name })).toHaveAttribute('href', its);
     }
     await expect.element(page.getByRole('button', { name: /queue/ })).not.toBeInTheDocument();
   });
