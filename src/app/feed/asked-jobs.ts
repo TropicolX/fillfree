@@ -14,7 +14,7 @@ import { isOnBoard, type ListedJob } from '../../job-board/listed';
 import { type BoardTable, openTable, tableOf } from '../../job-board/table';
 import { type Has, keptBeside, placesOf } from '../../job-board/table-kept';
 import type { FitPoint, JobFit } from '../../jobs/fit/fit';
-import type { Job } from '../../jobs/job';
+import { type Job, listedKey } from '../../jobs/job';
 import { readAhead } from '../../jobs/search';
 import type { FitScores } from './fit-scores';
 import type { EveryJob } from './job-board';
@@ -215,7 +215,8 @@ export class JobsHere implements AskedJobs {
   private fitOnBoard(job: ListedJob | undefined): JobFit | undefined {
     const { table, fitAt } = this.at.over ?? NO_TABLE;
     if (job === undefined || fitAt === undefined) return undefined;
-    const at = this.places.get(job.id) ?? placesOf(table, job.listed).values().next().value;
+    const own = listedKey(job);
+    const at = isOnBoard(job) ? placesOf(table, [own]).get(own) : this.places.get(job.id);
     return at === undefined ? undefined : fitAt(at);
   }
 

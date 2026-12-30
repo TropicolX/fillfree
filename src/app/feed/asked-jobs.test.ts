@@ -426,6 +426,21 @@ describe('the jobs read into the page', () => {
       }
     });
 
+    it('have no fit for one whose own opening has gone, though a second board has it as another', async () => {
+      const table = openTable({ ...board, also: [[1, 'work-at-a-startup', 'northwind', '4021']] });
+      const second = {
+        ...({ source: 'work-at-a-startup', sourceId: 'northwind/4021' } as const),
+        listing: 'https://www.workatastartup.com/jobs/4021',
+      };
+      const fitAt = (at: number) => ({ score: at, fits: [], gaps: [], words: [] });
+      const here = new JobsHere(every([job(8, { ...named(9), alsoOn: [second] })]), {
+        ...{ ...READ, over: { ...over, table, lists: listsOver(table), fitAt } },
+      });
+      expect((await rowsOf(here))?.map(([id]) => id)).toEqual(['j8', on(1), on(2), on(3), on(4)]);
+      expect((await here.jobAt(on(2)))?.fit?.score).toBe(1);
+      expect((await here.jobAt('j8'))?.fit).toBeUndefined();
+    });
+
     it('go best fit first by the fits there are, while others of the board’s are to come', async () => {
       const { scores, come } = fitting(['j5']);
       const with1 = (hasFits: boolean, table = over.fits?.table ?? Uint8Array.of()) =>
