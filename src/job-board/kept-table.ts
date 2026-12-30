@@ -4,6 +4,7 @@ import type { ManyWords } from '../jobs/many-words';
 import { once } from '../lib/once';
 import { FiledEmployers, NumberColumn, TableFile } from './table';
 import type { TitledTable } from './table-fit';
+import { saidByTitles } from './table-levels';
 import { wordsIn, wordsOfEach } from './table-words';
 
 /*
@@ -13,10 +14,10 @@ import { wordsIn, wordsOfEach } from './table-words';
  */
 
 /**
- * The form below, and the words that `titleWords` and `plainWords` find. When any of them changes
- * this gets the next number, and the tables that are here are kept again.
+ * The form below, the words that `titleWords` and `plainWords` find, and what `saidByTitles` does.
+ * When any of them changes this gets the next number, and the tables that are here are kept again.
  */
-export const FORM = 3;
+export const FORM = 4;
 
 const Packed = z.union([
   z.instanceof(Uint8Array),
@@ -37,8 +38,10 @@ export const KeptTable = z.object({
   numbers: z.record(NumberColumn, Packed),
   /** The titles' main words. */
   titles: Words,
-  /** The words its jobs are found by, which one in the form before this hasn't. */
+  /** The words its jobs are found by, which one in the forms before 3 hasn't. */
   words: z.object({ titles: Words, companies: Words }).optional(),
+  /** What the titles say of the jobs' levels, which one in the forms before 4 hasn't. */
+  levels: z.instanceof(Uint8Array).optional(),
 });
 export type KeptTable = z.infer<typeof KeptTable>;
 
@@ -71,15 +74,16 @@ const Companies = z.array(
   z.object({ company: z.string().catch('') }).transform(({ company }) => company),
 );
 
-/** The words of a table's titles, and of its employers as its file has them. */
-function wordsKept(
+/** What's read of a table's titles, and of its employers as its file has them. */
+function readOf(
   titles: readonly string[],
   employers: unknown,
-): Pick<KeptTable, 'titles' | 'words'> {
+): Pick<KeptTable, 'titles' | 'words' | 'levels'> {
   const words = wordsOfEach(titles, Companies.parse(employers));
   return {
     titles: keptWords(manyTitles(titles)),
     words: { titles: keptWords(words.titles), companies: keptWords(words.companies) },
+    levels: saidByTitles(titles),
   };
 }
 
@@ -96,7 +100,7 @@ export function keptTable(file: unknown): KeptTable {
     numbers: Object.fromEntries(
       NumberColumn.options.map((name) => [name, packed(jobs[name])]),
     ) as KeptTable['numbers'],
-    ...wordsKept(jobs.title, employers),
+    ...readOf(jobs.title, employers),
   };
 }
 
@@ -105,11 +109,14 @@ const listsIn = ({ lists }: KeptTable) => JSON.parse(read(lists)) as Lists;
 
 /** Reads a kept table. One that isn't whole is an error. */
 export function readKept(kept: KeptTable): TitledTable {
-  const { job, title, numbers, titles, words } = kept;
+  const { job, title, numbers, titles, words, levels } = kept;
   const [names, theirs] = [textsIn(job), textsIn(title)];
   const { length } = names;
   const its = listsIn(kept);
-  const each = [theirs, titles.counts, words?.titles.counts ?? theirs, ...Object.values(numbers)];
+  const each = [
+    ...[theirs, titles.counts, words?.titles.counts ?? theirs, levels ?? theirs],
+    ...Object.values(numbers),
+  ];
   const companies = words?.companies.counts ?? its.employers;
   const isWhole = each.every((one) => one.length === length);
   if (!isWhole || companies.length !== its.employers.length) {
@@ -127,11 +134,12 @@ export function readKept(kept: KeptTable): TitledTable {
       words === undefined
         ? wordsIn(table)
         : once(() => ({ titles: readWords(words.titles), companies: readWords(words.companies) })),
+    levels: once(() => levels ?? saidByTitles(theirs)),
   };
 }
 
-/** A kept table with its words as they're found now. One that isn't whole is an error. */
+/** A kept table with its texts as they're read now. One that isn't whole is an error. */
 export const keptAgain = (kept: KeptTable): KeptTable => ({
   ...kept,
-  ...wordsKept(readKept(kept).table.jobs.title, listsIn(kept).employers),
+  ...readOf(readKept(kept).table.jobs.title, listsIn(kept).employers),
 });

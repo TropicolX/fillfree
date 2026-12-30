@@ -208,8 +208,12 @@ const fitOrder = (places: Uint32Array, fits: Uint8Array): Uint32Array =>
  * Makes lists over a table, as often as what's kept or seen changes: it's read for them once. Its
  * words are too, where whoever has them doesn't give what they say of its jobs (`saying`).
  */
-export function listsOver(table: BoardTable, saying?: Saying): (of: ListOf) => JobList {
-  const search = searchTable(table, saying);
+export function listsOver(
+  table: BoardTable,
+  saying?: Saying,
+  levels?: () => ArrayLike<number>,
+): (of: ListOf) => JobList {
+  const search = searchTable(table, saying, levels);
   return (of) => jobList(table, search, of);
 }
 
