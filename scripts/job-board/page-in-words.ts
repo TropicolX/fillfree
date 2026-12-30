@@ -99,25 +99,27 @@ function titleOn(
 ): Heading | undefined {
   const known = headings.filter(({ says }) => isLikeTitle(titles, says));
   const links = said.map(wordsOf);
-  // Where the first heading with the most of them is no title, the page is about that: a team, with
-  // its jobs further down. Not where they're all that a title says: "Become an electrician" above
-  // "Electrician".
-  const isAbout = (words: readonly string[]) => {
+  // Where the first heading with the most of them, down to a title's own, is no title, the page is
+  // about that: a team, with its jobs below. Not where they're all that a title says: "Become an
+  // electrician" above "Electrician".
+  const isAbout = (words: readonly string[], title: Heading) => {
     const countIn = ({ says }: Heading) => {
       const its = spelledIn(says);
       return words.filter((word) => its.has(word)).length;
     };
-    const most = Math.max(...headings.map(countIn));
-    const first = headings.find((one) => countIn(one) === most);
+    const above = headings.slice(0, headings.indexOf(title) + 1);
+    const most = Math.max(...above.map(countIn));
+    const first = above.find((one) => countIn(one) === most);
     const isTitle = known.some(
       (one) => countIn(one) === most && mainOf(one.says).split(' ').length === most,
     );
     return first !== undefined && !known.includes(first) && !isTitle;
   };
   // One that neither says can be anything on the page, such as what it asks about its cookies.
-  const found = [saidIn(at), ...links.filter(({ length }) => length > 1)].map((words) =>
-    isAbout(words) ? undefined : known.find(({ says }) => saysSo(says, words)),
-  );
+  const found = [saidIn(at), ...links.filter(({ length }) => length > 1)].map((words) => {
+    const one = known.find(({ says }) => saysSo(says, words));
+    return one === undefined || isAbout(words, one) ? undefined : one;
+  });
   // One word of a link is more often a team's, or a town's, so it has to be all of a title.
   const whole = links.flatMap(([word = '', ...more]) =>
     more.length > 0 ? [] : known.find(({ says }) => mainOf(says) === word),

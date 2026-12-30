@@ -126,6 +126,11 @@ describe('the job on a page that has it only in words', () => {
     expect(read(harbour, { at: 'harbour-night-boats' })).toBeUndefined();
   });
 
+  it('is one above a heading that says more of what the address does', () => {
+    const page = `<h1>Fleet Planner</h1>${MUCH}<h2>Apply for fleet planner in Ystad</h2>`;
+    expect(read(page, { at: 'fleet-planner-ystad' })?.title).toBe('Fleet Planner');
+  });
+
   it('is one below a heading that has all of its title in it', () => {
     const page = `<h1>Start sailing with us</h1><h2>Sailing (m/f)</h2>${MUCH}`;
     expect(read(page, { at: 'sailing' })?.title).toBe('Sailing (m/f)');
