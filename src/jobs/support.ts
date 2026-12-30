@@ -51,11 +51,12 @@ const ALREADY =
 const CITIZENS =
   /\b(must (be|hold)|requires?|required|only|limited to)\b.{0,40}\bcitizen(s|ship)?\b|\bcitizen(s|ship)?\b.{0,30}\b(required|requirement|needed|only)\b|^\W*([\w ]{0,25}:\W*)?(currently an? )?(US|United States) (citizen(s|ship)?|persons?)\b/i;
 /**
- * Citizenship that isn't asked for, whole: "US citizenship/visa not required". A "no" or a "not" of
- * something else in the line leaves it: "No sponsorship, US citizenship required".
+ * Citizenship that isn't asked for, whole: "US citizenship/visa not required". Only what goes with
+ * it can come between, as a "not" is as often of something else: "US citizens only: a drug test is
+ * not required", "No sponsorship, US citizenship required".
  */
 const ANY_CITIZEN =
-  /\bno (\w+ ){0,2}citizenship\b(?= (is )?(required|needed|necessary))|\bcitizen(s|ship)?\b(?:(?![,(–—&]| - (?!not\b)|\band\b|\bclearance\b|requir).){0,40}?\b(not|isn['’]?t) (a |an )?(required|requirement|necessary|needed|mandatory)\b/gi;
+  /\bno (\w+ ){0,2}citizenship\b(?= (is )?(required|needed|necessary))|\bcitizen(s|ship)?\b([ /]+(or|an?|is|are|visa|green|card|permanent|residen(t|cy|ce)|status|work|permit)\b)*( ?[:–—-])? *\b(not|isn['’]?t|aren['’]?t) (an? )?(required|requirement|necessary|needed|mandatory)\b/gi;
 /** An equal-opportunity notice names citizenship, and asks nothing of it. */
 const NOTICE = /\b(regardless|without regard|discriminat|ancestry|marital|veteran)/i;
 
