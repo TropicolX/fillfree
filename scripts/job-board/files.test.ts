@@ -387,14 +387,18 @@ describe('the board’s files', () => {
       list({ places: ['Kelpwick'] });
       expect(said(home, at('Kelpwick, Sweden'))).toEqual([NEITHER, BOTH]);
       expect(said(at('Kelpwick'), at('Kelpwick', true))).toEqual([NEITHER, BOTH]);
-      // Two of one title in one town are taken to say the same.
-      expect(said(at('Kelpwick'), at('Kelpwick'))).toEqual([BOTH, NEITHER]);
+      expect(said(at('Kelpwick'), at('Kelpwick'))).toEqual([THERE, NEITHER]);
       // Being "Remote" too isn't a town they share, nor is a country that the town's place ends in.
       list({ places: ['Remote', 'Kelpwick'] });
       expect(said(home, at('Kelpwick', true))).toEqual([NEITHER, BOTH]);
       list({ places: ['Kelpwick, Sweden'] });
       const harbour = at('Kelpwick Harbour, Sweden', true);
       expect(said(at('Sweden', true), harbour)).toEqual([NEITHER, BOTH]);
+      // A part of the country has more than one town.
+      list({ places: ['Skåne, Sweden'] });
+      const [ystad, kelpwick] = [at('Ystad, Skåne, Sweden'), at('Kelpwick, Skåne, Sweden')];
+      expect(said(ystad, kelpwick)).toEqual([THERE, NEITHER]);
+      expect(said(ystad, at('Nordholm, Sweden'))).toEqual([BOTH, NEITHER]);
     });
 
     it('where a country is the same by its name and by its code, and “Remote” is none', () => {

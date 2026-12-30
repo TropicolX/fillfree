@@ -177,9 +177,9 @@ interface OnLists {
  * each writes a town its own way ("New York, NY" and "NYC Office"). Where the jobs are all in other
  * countries it goes with none, as its link there would be to another job.
  *
- * What a copy says is only taken in the same town, as pay can differ by that, or where one job alone
- * is as near: a copy that names only its country can be any of its title there. Of two lists' the
- * nearer's is.
+ * What a copy says is only taken where one job alone is as near, as pay can differ by town: a copy that
+ * names only its country, or a part of it, can be any of its title there. Of two lists' the nearer's
+ * is.
  */
 function onListsToo(copies: readonly Copy[]): ReadonlyMap<BoardJob, OnLists> {
   const pairs = copies
@@ -188,7 +188,7 @@ function onListsToo(copies: readonly Copy[]): ReadonlyMap<BoardJob, OnLists> {
       const isOnly = (least: number) => each.filter(({ near }) => near >= least).length === 1;
       return each.map((one) => ({
         ...one,
-        isSure: one.near >= A_TOWN || (one.near >= CAN_BE_ONE && isOnly(one.near)),
+        isSure: one.near >= CAN_BE_ONE && isOnly(one.near),
       }));
     })
     .filter(({ near }) => near > 0)
