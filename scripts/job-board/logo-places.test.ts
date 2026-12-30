@@ -85,6 +85,12 @@ describe('an employer’s page on its board', () => {
       'lead',
     ],
     ['Gem', on('careers', 'jobs.gem.com/northwind'), 'https://jobs.gem.com/northwind', 'lead'],
+    [
+      'Work at a Startup',
+      on('work-at-a-startup', 'northwind-2'),
+      'https://www.workatastartup.com/companies/northwind-2',
+      'lead',
+    ],
   ])('is where %s has it', (_, its, address, what) => {
     expect(pageOf(its)).toMatchObject({ address, what });
   });
@@ -223,6 +229,23 @@ describe('what an employer’s page has of it', () => {
     expect(placesFrom(its, page(logo.replace('&', '&amp;')))).toEqual({ logo });
     expect(placesFrom(its, page('https://gem.com/img/gem-logo.png'))).toEqual({});
     expect(placesFrom(its, page(logo), 'https://www.gem.com/')).toEqual({});
+    expect(placesFrom(its, '<title>Page not found</title>')).toEqual({});
+  });
+
+  it('is its website and its logo on Work at a Startup', () => {
+    const its = on('work-at-a-startup', 'northwind-2');
+    const page = (company: object) => {
+      const data = JSON.stringify({
+        props: { company: { name: 'Northwind', jobs: [], ...company } },
+      });
+      return `<div id="app" data-page="${data.replaceAll('"', '&quot;')}"></div>`;
+    };
+    const [site, logo] = ['https://northwind.example/', 'https://logos.example/n/1.png'];
+    expect(placesFrom(its, page({ url: site, logoUrl: logo }))).toEqual({ site, logo });
+    expect(placesFrom(its, page({ url: 'northwind.example', logoUrl: null }))).toEqual({ site });
+    // Its front page, which has no one company.
+    const front = page({}).replace('company&quot;:', 'hiringCompanies&quot;:');
+    expect(placesFrom(its, front, 'https://www.workatastartup.com/')).toEqual({});
     expect(placesFrom(its, '<title>Page not found</title>')).toEqual({});
   });
 

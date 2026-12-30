@@ -191,8 +191,9 @@ function payFrom(said: string): Pay | undefined {
   });
 }
 
-/** The name an employer has in its page's address. */
-const nameIn = (site: string) => encodeURIComponent(site.slice(HOST.length + 1));
+/** A company's page, by its name in the page's address. */
+export const companyPageAt = (name: string): string =>
+  `https://${HOST}/companies/${encodeURIComponent(name)}`;
 
 export const workAtAStartup: ListingEach = {
   domain: HOST,
@@ -211,7 +212,7 @@ export const workAtAStartup: ListingEach = {
   },
   // It's one site, and once a day for each of its companies is some 1,500 pages.
   leftFor: 20 * 60 * 60 * 1000,
-  listAt: (site) => `https://${HOST}/companies/${nameIn(site)}`,
+  listAt: (site) => companyPageAt(site.slice(HOST.length + 1)),
   listIs: 'page',
   readList(data) {
     const its = CompanyPage.safeParse(dataOnPage(String(data))).data?.props.company;
