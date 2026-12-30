@@ -59,6 +59,15 @@ describe('what a job’s title is like', () => {
     expect(like(of(10), 'Purser')).toEqual(['Purser']);
   });
 
+  it('isn’t what a page about jobs is headed with, though some jobs are called that', () => {
+    const none = ['Apply now', 'Join our team!', 'Wir suchen', 'Job 2', 'Now hiring: Purser'];
+    // Words of those are in titles too.
+    const some = ['Team Lead', 'Hiring Manager', 'Contact Center Agent', 'Job Coach 2'];
+    const all = [...none, ...some];
+    const titles = titlesOf([hiring('Northwind', ...all), hiring('Tidewater', ...all)]);
+    expect(like(titles, ...all)).toEqual(some);
+  });
+
   it('isn’t nothing, whatever says nothing before a bracket', () => {
     const told = titlesOf(
       Array.from({ length: 10 }, (_, at) => hiring(`Quay ${String(at)}`, '(Night) Pilot')),

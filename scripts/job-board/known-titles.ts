@@ -17,6 +17,29 @@ const ENDS = /,|\s[-–—|:•·/]\s|[([|]|:\s/u;
 /** That part's words, as they're compared. */
 export const mainOf = (title: string): string => plain(title.split(ENDS)[0] ?? '');
 
+/**
+ * The words that pages about jobs are headed with, in the languages boards were seen to have them in:
+ * "Join our team", "Now hiring", "Wir stellen ein". Some postings are called that too. A title has at
+ * least one other word.
+ */
+const SAY_NONE = new Set(
+  [
+    'a about and application apply are asap at career careers contact current description employment',
+    'for future general here hiring immediate immediately in job jobs join new now of offer offers',
+    'online open opening openings opportunities opportunity our position positions posting recruiting',
+    'recruitment role roles search team the title to today urgent urgently us vacancies vacancy we',
+    'with work working you your',
+    'bewerben bewerbung ein initiativ initiative initiativbewerbung jetzt karriere offene stelle',
+    'stellen stellenangebot stellenangebote suchen unser unserem unsere wir',
+    'vacature vacatures werken bij ons candidature candidatures d de emploi emplois offre offres',
+    'recrutement spontanee con empleo empleos nosotros trabaja trabajo lavora noi conosco trabalhe',
+    'vaga vagas',
+  ].flatMap((words) => words.split(' ')),
+);
+/** Whether a title's main words say no more than that there's a job, or which one of some: "job 2". */
+const saysNone = (main: string): boolean =>
+  main.split(' ').every((word) => SAY_NONE.has(word) || /^\d+$/.test(word));
+
 /** How many employers have to have a title. One of a single word can be a team's or a page's name. */
 const ENOUGH = 2;
 const ENOUGH_ALONE = 10;
@@ -44,7 +67,7 @@ function shared(employers: readonly EmployerJobs[]): string[] {
   }
   whose.delete('');
   return [...whose].flatMap(([main, { size }]) =>
-    size >= (main.includes(' ') ? ENOUGH : ENOUGH_ALONE) ? [main] : [],
+    size >= (main.includes(' ') ? ENOUGH : ENOUGH_ALONE) && !saysNone(main) ? [main] : [],
   );
 }
 
@@ -74,7 +97,7 @@ export function titlesOf(employers: readonly EmployerJobs[]): Titles {
   // "Job" and "opportunity" end many, and are on pages that name none.
   return {
     titles,
-    roles: new Set(roles.filter((word) => !saysNoJob(word) && word !== 'opportunity')),
+    roles: new Set(roles.filter((word) => !saysNoJob(word) && !saysNone(word))),
   };
 }
 
