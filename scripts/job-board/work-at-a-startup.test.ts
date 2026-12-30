@@ -45,8 +45,13 @@ describe('a company on Work at a Startup', () => {
 
   it('is found on the pages that name it: the front page’s, and any other company’s', () => {
     const front = {
-      hiringCompanies: [{ slug: 'kelpline' }, { slug: 'harbour-ferries' }],
-      jobs: [{ id: 1, companySlug: 'pike-and-harrow' }],
+      hiringCompanies: [
+        { name: 'Kelpline', path: '/companies/kelpline', logoUrl: null },
+        // One in another shape takes none of the others with it.
+        ...[{ name: 'Quiet Harbour' }, { path: '/companies/' }, { path: '/jobs/4021' }, null],
+        { name: 'Harbour Ferries', path: '/companies/harbour-ferries', logoUrl: null },
+      ],
+      jobs: [{ id: 1, companySlug: 'pike-and-harrow' }, { id: 2 }],
     };
     expect(names?.from).toBe(`https://${HOST}/`);
     expect(names?.sitesIn(drawnFrom(front))).toEqual([
@@ -91,6 +96,10 @@ describe('a job on Work at a Startup, as it’s collected', () => {
     ['Erie, PA', ['Erie, PA'], undefined],
     ['Ystad, SE', ['Ystad, Sweden'], ['SE']],
     ['MH, IN', ['India'], ['IN']],
+    // A province of Canada's, and towns in California by their short names, one a state's code too.
+    ['ON, CA', ['ON, CA'], ['CA']],
+    ['SF, CA', ['SF, CA'], undefined],
+    ['LA, CA', ['LA, CA'], undefined],
     ['CA, US', ['CA, US'], ['US']],
     ['SE', ['Sweden'], ['SE']],
     ['Norway', ['Norway'], ['NO']],

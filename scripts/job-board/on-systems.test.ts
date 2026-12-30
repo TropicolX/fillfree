@@ -524,7 +524,10 @@ describe('reading sites on job systems', () => {
       const slugs = (of: readonly string[]) => of.map((slug) => ({ slug }));
       const company = (slug: string) => ({ name: `${slug} Ltd`, slug });
       const pageAt = (path: string): string | undefined => {
-        if (path === '') return drawnFrom({ hiringCompanies: slugs(front), jobs: [] });
+        if (path === '') {
+          const hiringCompanies = front.map((slug) => ({ path: `/companies/${slug}` }));
+          return drawnFrom({ hiringCompanies, jobs: [] });
+        }
         const [kind, at = ''] = path.split('/');
         if (kind === 'companies') {
           const { jobs = {}, names = [] } = all[at] ?? {};

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { COUNTRY_CODES, countryCodeOf } from '../../src/bank/standing';
-import { namesState } from '../../src/bank/states';
+import { namesState, statesNamed } from '../../src/bank/states';
 import { everyCode, line, placesOf, postingOf } from '../../src/boards/listed';
 import {
   dataOnPage,
@@ -18,14 +18,20 @@ import type { InList, ListingEach } from './systems';
 
 const HOST = 'www.workatastartup.com';
 
-const Slug = z.object({ slug: z.string().min(1) });
-const Company = z.object({ companySlug: z.string().min(1) });
-/** The companies a page names beside its own: its front page has a hundred, and those of new jobs. */
-const Named = z.object({
+/** A company that a page names beside its own: by its name there, or by its page's address. */
+const Named = z.union([
+  z.object({ slug: z.string().min(1) }).transform(({ slug }) => slug),
+  z.object({ companySlug: z.string().min(1) }).transform(({ companySlug }) => companySlug),
+  z
+    .object({ path: z.templateLiteral(['/companies/', z.string().min(1)]) })
+    .transform(({ path }) => path.slice('/companies/'.length)),
+]);
+/** Where they are: its front page has a hundred of them, and those of the newest jobs. */
+const Names = z.object({
   props: z.object({
-    hiringCompanies: z.array(Slug).catch([]),
-    otherCompanies: z.array(Slug).catch([]),
-    jobs: z.array(Company).catch([]),
+    hiringCompanies: z.array(z.unknown()).catch([]),
+    otherCompanies: z.array(z.unknown()).catch([]),
+    jobs: z.array(z.unknown()).catch([]),
   }),
 });
 
@@ -62,6 +68,10 @@ const NAMES = new Intl.DisplayNames('en', { type: 'region' });
 /** The countries that a town is said with its state in: "Reno, NV, US". */
 const WITH_STATES = ['US', 'CA'];
 const CODE = /^[A-Z]{2}$/;
+/** Whether a code before a country's is a region's there, as "MH, IN". Not all are: "SF, CA". */
+const isRegionOf = (country: string, code: string): boolean =>
+  CODE.test(code) &&
+  (country !== 'CA' || statesNamed(code).some((state) => state.country === country));
 
 /**
  * A place by its parts: a town, its region and its country's code ("Pune, MH, IN"), or the last of
@@ -71,7 +81,7 @@ function placeFrom(said: string): Place {
   const parts = said.split(', ');
   const [town = '', region] = parts;
   const code = parts.at(-1) ?? '';
-  const isSure = parts.length !== 2 || CODE.test(town) || !namesState(code);
+  const isSure = parts.length !== 2 || isRegionOf(code, town) || !namesState(code);
   if (!COUNTRY_CODES.includes(code) || !isSure) {
     const named = namesState(said) ? undefined : countryCodeOf(said);
     return { words: said, town, ...(named !== undefined && { code: named, isCountry: true }) };
@@ -179,14 +189,12 @@ export const workAtAStartup: ListingEach = {
   names: {
     from: `https://${HOST}/`,
     sitesIn(data) {
-      const page = Named.safeParse(dataOnPage(String(data))).data?.props;
+      const page = Names.safeParse(dataOnPage(String(data))).data?.props;
       if (page === undefined) return [];
-      const { hiringCompanies, otherCompanies, jobs } = page;
-      const names = [
-        ...[...hiringCompanies, ...otherCompanies].map(({ slug }) => slug),
-        ...jobs.map(({ companySlug }) => companySlug),
-      ];
-      return names.map((name) => `${HOST}/${name}`);
+      return [...page.hiringCompanies, ...page.otherCompanies, ...page.jobs].flatMap((one) => {
+        const name = Named.safeParse(one).data;
+        return name === undefined ? [] : [`${HOST}/${name}`];
+      });
     },
   },
   // It's one site, and once a day for each of its companies is some 1,500 pages.
