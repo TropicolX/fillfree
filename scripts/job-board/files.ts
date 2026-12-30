@@ -98,14 +98,12 @@ const A_TOWN = 1000;
 
 /** How near a list's job is, at the least, to one of its employer's own that can be the same one. */
 const CAN_BE_ONE = 2;
-/** And to one that's in the same place. */
-const IN_ONE_PLACE = 4;
 
 /**
  * How near a list's job is to one of its employer's own: by how many of its towns are there, by name
- * before any that's written another way, then of its countries and parts of the world. Then by whether
- * it's in a place that can be the same, whether it can be the same job, first where both are remote or
- * neither is, and whether it's in one country. 0 is a job in another.
+ * before any that's written another way, then of its countries and parts of the world, with one more
+ * where both are remote or neither is. With none there it may still be able to be the same job, or at
+ * the least be in the same country. 0 is a job in another.
  */
 function nearness(listed: BoardJob, own: BoardJob): number {
   if (!canMeet(listed, own)) return 0;
@@ -118,9 +116,8 @@ function nearness(listed: BoardJob, own: BoardJob): number {
     return towns.some((town) => placesFit(town, place)) ? A_TOWN : 0;
   });
   const all = shared.reduce((sum, one) => sum + one, 0);
-  if (all > 0 || inOnePlace(listed, own)) return IN_ONE_PLACE + all;
-  if (!canBeOne(listed, own)) return 1;
-  return CAN_BE_ONE + Number(listed.remote === own.remote);
+  if (all === 0 && !canBeOne(listed, own)) return 1;
+  return CAN_BE_ONE + all + Number(listed.remote === own.remote);
 }
 
 /** Two of one title at one company. */
@@ -180,9 +177,9 @@ interface OnLists {
  * each writes a town its own way ("New York, NY" and "NYC Office"). Where the jobs are all in other
  * countries it goes with none, as its link there would be to another job.
  *
- * What a copy says is only taken in the same place, as pay can differ by town, or where one job alone
- * can be the same: a remote copy with no town can be any of its title in the country. Of two lists'
- * the nearer's is.
+ * What a copy says is only taken in the same town, as pay can differ by that, or where one job alone
+ * is as near: a copy that names only its country can be any of its title there. Of two lists' the
+ * nearer's is.
  */
 function onListsToo(copies: readonly Copy[]): ReadonlyMap<BoardJob, OnLists> {
   const pairs = copies
@@ -191,7 +188,7 @@ function onListsToo(copies: readonly Copy[]): ReadonlyMap<BoardJob, OnLists> {
       const isOnly = (least: number) => each.filter(({ near }) => near >= least).length === 1;
       return each.map((one) => ({
         ...one,
-        isSure: one.near >= IN_ONE_PLACE || (one.near >= CAN_BE_ONE && isOnly(one.near)),
+        isSure: one.near >= A_TOWN || (one.near >= CAN_BE_ONE && isOnly(one.near)),
       }));
     })
     .filter(({ near }) => near > 0)

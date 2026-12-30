@@ -339,10 +339,10 @@ describe('the board’s files', () => {
     expect(said()).toEqual([[pay(50_000), 'no', undefined]]);
   });
 
-  it('say what a list does of a remote job on the one job that can be it, however they’re listed', () => {
-    const its = { ...inSweden('8', 'Diver'), remote: true, visa: 'no' as const };
-    const list = (...ids: string[]) => {
-      const jobs = ids.map((id) => ({ company: 'Northwind Freight', job: { ...its, job: id } }));
+  describe('say what a list does of a job on the one that’s surely it,', () => {
+    const list = (...all: Partial<BoardJob>[]) => {
+      const its = { ...inSweden('8', 'Diver'), remote: true, visa: 'no' as const };
+      const jobs = all.map((over) => ({ company: 'Northwind Freight', job: { ...its, ...over } }));
       writeFileSync(join(folder, 'new-grad.json'), JSON.stringify({ readAt: NOW, jobs }));
     };
     /** What's said of each, by its name there, and which of them the list has. */
@@ -353,18 +353,56 @@ describe('the board’s files', () => {
     const BOTH = ['no', true];
     const NEITHER = [undefined, false];
     const THERE = [undefined, true];
-    list('8');
-    const [office, home] = [{ places: ['Ystad'] }, { places: ['Remote'], remote: true }];
-    // One alone is it, though it's under an office.
-    expect(said(office)).toEqual([BOTH]);
-    expect(said(office, home)).toEqual([NEITHER, BOTH]);
-    expect(said(home, office)).toEqual([BOTH, NEITHER]);
-    // Of two that are as near it's said on neither, as the pay and the visa can be the other's.
-    expect(said(office, { places: ['Kelpwick'] })).toEqual([THERE, NEITHER]);
-    expect(said(home, home)).toEqual([THERE, NEITHER]);
-    // Nor on the one that's left for a second there, as it may be the first's.
-    list('8', '9');
-    expect(said(office, home)).toEqual([THERE, BOTH]);
+    const at = (place: string, remote = false) => ({ places: [place], remote });
+    const [office, home] = [at('Ystad'), at('Remote', true)];
+
+    it('which for a remote one with no place is the one that’s remote too', () => {
+      list({});
+      // One alone is it, though it's under an office.
+      expect(said(office)).toEqual([BOTH]);
+      expect(said(office, home)).toEqual([NEITHER, BOTH]);
+      expect(said(home, office)).toEqual([BOTH, NEITHER]);
+      // Of two that are as near it's said on neither, as the pay and the visa can be the other's.
+      expect(said(office, at('Kelpwick'))).toEqual([THERE, NEITHER]);
+      expect(said(home, home)).toEqual([THERE, NEITHER]);
+      // Nor on the one that's left for a second there, as it may be the first's.
+      list({ job: '8' }, { job: '9' });
+      expect(said(office, home)).toEqual([THERE, BOTH]);
+      // And one that isn't remote is likelier under an office.
+      list({ remote: false });
+      expect(said(home, office)).toEqual([NEITHER, BOTH]);
+    });
+
+    it.each(['Sweden', 'Remote (Sweden)'])('and so it is for one in %s', (place) => {
+      list({ places: [place] });
+      expect(said(at('Sweden', true), at('Sweden', true))).toEqual([THERE, NEITHER]);
+      expect(said(at('Ystad, Sweden'), at('Kelpwick, Sweden'))).toEqual([THERE, NEITHER]);
+      expect(said(at('Ystad, Sweden'), home)).toEqual([NEITHER, BOTH]);
+      expect(said(at('Sweden'), at('Sweden', true))).toEqual([NEITHER, BOTH]);
+      // The country by its name is nearer than a town in it.
+      expect(said(at('Ystad, Sweden', true), at('Sweden', true))).toEqual([NEITHER, BOTH]);
+    });
+
+    it('and for one in a town the one that’s there', () => {
+      list({ places: ['Kelpwick'] });
+      expect(said(home, at('Kelpwick, Sweden'))).toEqual([NEITHER, BOTH]);
+      expect(said(at('Kelpwick'), at('Kelpwick', true))).toEqual([NEITHER, BOTH]);
+      // Two of one title in one town are taken to say the same.
+      expect(said(at('Kelpwick'), at('Kelpwick'))).toEqual([BOTH, NEITHER]);
+      // Being "Remote" too isn't a town they share, nor is a country that the town's place ends in.
+      list({ places: ['Remote', 'Kelpwick'] });
+      expect(said(home, at('Kelpwick', true))).toEqual([NEITHER, BOTH]);
+      list({ places: ['Kelpwick, Sweden'] });
+      const harbour = at('Kelpwick Harbour, Sweden', true);
+      expect(said(at('Sweden', true), harbour)).toEqual([NEITHER, BOTH]);
+    });
+
+    it('where a country is the same by its name and by its code, and “Remote” is none', () => {
+      list({ places: ['SE'], remote: false });
+      expect(said(at('Kelpwick'), at('Sweden'))).toEqual([NEITHER, BOTH]);
+      list({ places: ['Remote', 'SE'] });
+      expect(said(home, at('Sweden', true))).toEqual([NEITHER, BOTH]);
+    });
   });
 
   describe('have a list’s job, and its employer’s site’s of the same title,', () => {
