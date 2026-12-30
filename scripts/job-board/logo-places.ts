@@ -5,7 +5,6 @@ import { dataOnPage } from '../../src/boards/work-at-a-startup';
 import type { BoardEmployer } from '../../src/job-board/job';
 import { domainOf } from '../../src/research/site';
 import { CAREERPLUGS, ZOHO_RECRUITS } from './ask';
-import { bySitemap } from './by-sitemap';
 import { dataOn } from './job-page';
 import { webAddress } from './leads';
 import { isCalled, isNamedFor } from './logo-whose';
@@ -187,6 +186,11 @@ const onCareerPlug = (came: unknown) => {
 
 const onZohoRecruit = (page: unknown) => ({ site: websiteOn(String(page)) });
 
+const onGupy = (came: unknown) => {
+  const page = String(came);
+  return { logo: saidIn(page, 'urlLogo'), site: saidIn(page, 'urlSite') };
+};
+
 /** What a job's page says of whose it is, in its data for search engines. */
 function whoseJob(page: unknown): { logo?: string | undefined; site?: string | undefined } {
   const data = dataOn(String(page)).join('\n');
@@ -198,10 +202,9 @@ function whoseJob(page: unknown): { logo?: string | undefined; site?: string | u
   return { logo: saidIn(whose, 'logo'), site };
 }
 /** The systems where that has an employer's logo, and more often than not its website. */
-export const SAY_IT_BY_JOB: ReadonlySet<string> = new Set([
-  ...bySitemap.map(({ domain }) => domain),
-  'pinpointhq.com',
-]);
+const BY_JOB = ['hire.trakstar.com', 'homerun.co', 'pinpointhq.com', 'softgarden.io'];
+/** The job systems whose employers' own pages there say it, or their jobs'. */
+export const SAID_ON = [...CAREERPLUGS, ...ZOHO_RECRUITS, 'gupy.io', ...BY_JOB];
 
 /**
  * The page that has an employer's logo or its website, on the boards that have one. `job` is one that
@@ -248,7 +251,8 @@ export function pageOf(on: On, job?: string): Page | undefined {
       if (system === 'applytojob.com') return page(`https://${name}/apply`, onJazzHR);
       if (CAREERPLUGS.includes(system)) return page(`https://${name}/account`, onCareerPlug);
       if (ZOHO_RECRUITS.includes(system)) return page(`https://${name}/careers`, onZohoRecruit);
-      const isByJob = SAY_IT_BY_JOB.has(system) && job !== undefined;
+      if (system === 'gupy.io') return page(`https://${name}/`, onGupy);
+      const isByJob = BY_JOB.includes(system) && job !== undefined;
       return isByJob ? page(`https://${name}/${job}`, whoseJob) : undefined;
     }
     case 'work-at-a-startup':

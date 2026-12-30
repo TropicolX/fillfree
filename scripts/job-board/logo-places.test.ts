@@ -106,7 +106,7 @@ describe('an employer’s page on its board', () => {
     ['CareerPlug’s, on a domain of one company', 'northwind.sfagentjobs.com', '/account', 'jobs/7'],
     ['Zoho Recruit', 'northwind.zohorecruit.eu', '/careers'],
     ['Pinpoint', 'northwind.pinpointhq.com', '/en/postings/4f', 'en/postings/4f'],
-    ['Gupy', 'northwind.gupy.io', '/jobs/7', 'jobs/7'],
+    ['Gupy', 'northwind.gupy.io', '/', 'jobs/7'],
     ['Trakstar', 'northwind.hire.trakstar.com', '/jobs/fk0', 'jobs/fk0'],
     ['softgarden', 'northwind.softgarden.io', '/job/7', 'job/7'],
     ['Homerun', 'northwind.homerun.co', '/night-pilot/en', 'night-pilot/en'],
@@ -300,6 +300,15 @@ describe('what an employer’s page has of it', () => {
       expect(placesFrom(its, page(website))).toEqual({});
     }
     expect(placesFrom(its, '<title>Careers</title>')).toEqual({});
+  });
+
+  it('is the logo and the website that Gupy has of it', () => {
+    const its = on('careers', 'northwind.gupy.io');
+    const [logo, site] = ['https://logos.example/n.png', 'https://northwind.example/'];
+    const page = (urlSite: string | null) =>
+      `<script>${JSON.stringify({ careerPage: { urlLogo: logo, sections: [{ urlSite }] } })}</script>`;
+    expect(placesFrom(its, page(site))).toEqual({ logo, site });
+    for (const none of [null, '']) expect(placesFrom(its, page(none))).toEqual({ logo });
   });
 
   it('is what a job’s data says of whose it is, on the systems where that says it', () => {

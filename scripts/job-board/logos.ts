@@ -10,22 +10,14 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import type { BoardEmployer } from '../../src/job-board/job';
 import { domainOf } from '../../src/research/site';
-import {
-  boardAsker,
-  CAREERPLUGS,
-  wasAsked,
-  ZOHO_RECRUITS,
-  type Answer,
-  type Ask,
-  type Asked,
-} from './ask';
+import { boardAsker, wasAsked, type Answer, type Ask, type Asked } from './ask';
 import { keepsOut } from './careers';
 import { hiringIn, hiringKey, onItsOwn, type Hiring } from './hiring';
 import { jobOnPage } from './job-page';
 import { readEntries, writeEntries } from './kept-files';
 import { readLeads, webAddress, type Lead } from './leads';
 import { BEST, drawLogo, LAST, SQUARE } from './logo-image';
-import { domainFor, iconsOn, logoOn, pageOf, placesOn, SAY_IT_BY_JOB } from './logo-places';
+import { domainFor, iconsOn, logoOn, pageOf, placesOn, SAID_ON } from './logo-places';
 import { StockPictures } from './logo-stock';
 import { isNamedFor } from './logo-whose';
 import { memorySaid } from './memory';
@@ -65,9 +57,7 @@ const MORE_ON: ReadonlyMap<string, number> = new Map([
   // The page of one whose name on the board has a dot in it.
   ['teamtailor', Date.parse('2026-12-29T20:00:00Z')],
   // What the pages on these say of whose they are.
-  ...[...CAREERPLUGS, ...ZOHO_RECRUITS, ...SAY_IT_BY_JOB].map(
-    (lane) => [lane, Date.parse('2026-12-30T18:00:00Z')] as const,
-  ),
+  ...SAID_ON.map((lane) => [lane, Date.parse('2026-12-30T18:00:00Z')] as const),
 ]);
 
 /** A logo that was found. */
