@@ -16,7 +16,7 @@ import { readEntries, writeEntries } from './kept-files';
 import { readOnSystems } from './known';
 import { memorySaid } from './memory';
 import { robotsFirst } from './robots-first';
-import { listsAll, systemOf, SYSTEMS, type InList, type System } from './systems';
+import { listsAll, nameOn, systemOf, SYSTEMS, type InList, type System } from './systems';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -150,10 +150,7 @@ const toldBy = (reasons: Reasons): string[] =>
     );
 
 /** What an employer is called until it's known: "Northwind Freight" for "northwind-freight". */
-function calledBy(site: string): string {
-  const [host = '', folder] = site.split('/');
-  return shownName((folder ?? host.split('.')[0] ?? '').replace(/-com$/, ''));
-}
+const calledBy = (site: string): string => shownName(nameOn(site));
 
 /** An employer's list as it is now, where it has one of its own: or what came of asking for it. */
 async function listOf(

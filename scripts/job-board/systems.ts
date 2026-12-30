@@ -87,6 +87,12 @@ export function siteOf(host: string, page: string): string {
   return isShared ? `${host}/${page.split('/')[0] ?? ''}` : host;
 }
 
+/** What an employer goes by in its site's address: "northwind" in both of those. */
+export function nameOn(site: string): string {
+  const [host = '', folder] = site.split('/');
+  return (folder ?? host.split('.')[0] ?? '').replace(/-com$/, '');
+}
+
 /** The system a site is on. */
 export const systemOf = (site: string): System | undefined =>
   SYSTEMS.find(({ domain, isOneHost }) =>
