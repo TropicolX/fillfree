@@ -152,6 +152,9 @@ describe('a posting in a page’s data', () => {
     ['Kelpwick,', '10117', '', 'Kelpwick'],
     ['N/A', '', '', 'Head Office'],
     ['N/A', 'null', 'N/A', 'Head Office'],
+    ['Peachquay, Kelpwick', 'None', 'None', 'Peachquay, Kelpwick'],
+    ['None', 'None', 'Norway', 'Norway'],
+    ['Nonesuch', '', '', 'Nonesuch'],
     ['Kelpwick', '', 'UN SPECIFIED', 'Kelpwick'],
     ['Kelpwick', '', ['-', 'NL'], 'Kelpwick, Netherlands'],
     // Written in capitals.
@@ -199,6 +202,7 @@ describe('a posting in a page’s data', () => {
     ['-', 'null', ''],
     ['HARBOUR HOUSE, NSW ,UK', '', 'Harbour House, NSW, UK'],
     ['KELPWICK, UN SPECIFIED,, EGYPT', '', 'Kelpwick, Egypt'],
+    ['Kelpwick, None, Norway', '', 'Kelpwick, Norway'],
     ['Föhrhafen, 12, Fohrhafen, USA, United States', '', 'Föhrhafen, 12, Fohrhafen, USA'],
     ['', 'HEAD OFFICE,PELLWORTH', 'Head Office, Pellworth'],
   ])('names a place with %j for an address and %j for a name “%s”', (address, name, said) => {
