@@ -181,7 +181,9 @@ export async function readLinked(
   const pages = jobsAmong([...links.keys()].filter(mayAsk), { isKnown });
   const listed = new Set(pages.map(nameIn));
   /** The lists that couldn't be read: a job that nothing links to may be on one. */
-  const unread = [...asked].flatMap(([at, { kind }]) => (kind === 'failed' ? [nameIn(at)] : []));
+  const unread = [...asked]
+    .filter(([address, { kind }]) => kind === 'failed' && !links.has(address))
+    .map(([address]) => nameIn(address));
   const mayStay = (name: string) => listed.has(name) || unread.length > 0;
   const jobs = new Map(
     [...before].filter(
