@@ -46,6 +46,15 @@ describe('a visa', () => {
     '• US Citizen or permanent resident',
     'Clearance: US Citizen, able to be cleared',
     'Currently a US citizen',
+    'Visa: US citizen/visa only',
+    'US citizens, clearance not required',
+    'US citizenship is required while a clearance is not necessary',
+    'US citizenship, and clearance is not required',
+    'US citizen (a clearance is not required)',
+    'US citizen – clearance not required',
+    'US citizenship and a clearance that’s not mandatory',
+    'US citizens and those with a green card; a clearance isn’t needed',
+    'US citizenship not required, but we can’t sponsor visas',
   ])('isn’t: “%s”', (line) => {
     expect(said(line)).toEqual({ visa: 'no' });
   });
@@ -62,6 +71,11 @@ describe('a visa', () => {
     'We don’t support Mastercard or Visa yet.',
     'We never discriminate on citizenship, and none is required.',
     'We make the web a first-class citizen.',
+    'Visa: US citizenship/visa not required',
+    'US citizenship or a green card is not needed.',
+    'US Citizenship: not a requirement',
+    'United States citizenship isn’t necessary.',
+    'No US citizenship is needed.',
   ])('isn’t said of: “%s”', (line) => {
     expect(said(line)).toEqual({});
   });

@@ -50,6 +50,9 @@ const ALREADY =
 /** Only citizens, as work for a government asks: said so, or a line that opens with it. */
 const CITIZENS =
   /\b(must (be|hold)|requires?|required|only|limited to)\b.{0,40}\bcitizen(s|ship)?\b|\bcitizen(s|ship)?\b.{0,30}\b(required|requirement|needed|only)\b|^\W*([\w ]{0,25}:\W*)?(currently an? )?(US|United States) (citizen(s|ship)?|persons?)\b/i;
+/** Citizenship that isn't asked for, whole: "US citizenship/visa not required". */
+const ANY_CITIZEN =
+  /\bno\b.{0,20}\bcitizenship\b(?= (is )?(required|needed|necessary))|\bcitizen(s|ship)?\b(?:(?![,(–—]|\band\b|requir).){0,40}?\b(not|isn['’]?t) (a |an )?(required|requirement|necessary|needed|mandatory)\b/gi;
 /** An equal-opportunity notice names citizenship, and asks nothing of it. */
 const NOTICE = /\b(regardless|without regard|discriminat|ancestry|marital|veteran)/i;
 
@@ -86,7 +89,7 @@ export function supportIn(title: string, parts: readonly PostingPart[]): Support
   const clauses = [title, ...parts.flatMap(({ lines }) => lines)]
     .flatMap(clausesOf)
     .filter((clause) => !NOTICE.test(clause))
-    .map((clause) => clause.replace(NOT_OF_IT, ''));
+    .map((clause) => clause.replace(ANY_CITIZEN, '').replace(NOT_OF_IT, ''));
   const visas = new Set(clauses.map(visaIn));
   // "We sponsor visas. We can't for every role": it does.
   const visa = visas.has('yes') ? 'yes' : visas.has('no') ? 'no' : undefined;
