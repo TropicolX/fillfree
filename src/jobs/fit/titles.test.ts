@@ -18,7 +18,6 @@ describe('the main words of a title', () => {
   it('are what the work is and what in, less how senior it is and how it’s worked', () => {
     expect(words('Senior Fleet Planner II')).toBe('fleet planner');
     expect(words('New Grad Route Planner 2027')).toBe('route planner');
-    expect(words('Head of Ropes and Sails')).toBe('head rope sail');
     expect(words('Lead Rope Engineer')).toBe('rope engineer');
     expect(words('Remote Tide Analyst (Contract)')).toBe('tide analyst');
     expect(words('Part-time Purser')).toBe('purser');
@@ -45,6 +44,20 @@ describe('the main words of a title', () => {
     // Those for how senior it is alone say nothing of it.
     expect(words('Senior Staff')).toBe('');
     expect(words('Sales Associate')).toBe('sale associate');
+  });
+
+  it('end with the kind of work said before an “of” or a “for”', () => {
+    expect(words('Manager of Rope Engineers')).toBe('rope engineer manager');
+    expect(words('Rope Assistant to the Manager')).toBe('manager rope assistant');
+    expect(words('Rope Engineer in Training')).toBe('training rope engineer');
+    // A head or a lead of something, whoever they're of.
+    expect(words('Head of Ropes and Sails')).toBe('rope sail head');
+    expect(words('Head of Developer Relations')).toBe('developer relation head');
+    // Where nothing before it says a kind, the last one is what it is.
+    expect(words('Head Cook of the Boat')).toBe('cook boat');
+    expect(words('Chief of Staff')).toBe('chief');
+    expect(words('Sailing for Ferries Manager')).toBe('sailing ferry manager');
+    expect(words('On Board Rope Manager')).toBe('board rope manager');
   });
 
   it('are those before a comma, a dash or a bracket, where they say what it’s in', () => {
@@ -96,6 +109,11 @@ describe('the main words of a title', () => {
     for (const said of ['Pilot and cook', 'Pilot OR cook', 'Pilot & cook']) {
       expect(titlesIn(said)).toEqual([['pilot', 'cook'], ['pilot'], ['cook']]);
     }
+    // And by the marks a headline puts between them, with or without a space where that says it.
+    for (const mark of [' • ', '•', '; ', ' · ', ' / ']) {
+      expect(titlesIn(`Pilot${mark}Cook`), mark).toEqual([['pilot', 'cook'], ['pilot'], ['cook']]);
+    }
+    expect(titlesIn('Pilot/Cook')).toEqual([['pilot', 'cook']]);
     expect(titlesIn('Harbour Pilot')).toEqual([['harbour', 'pilot']]);
     expect(titlesIn('Senior, 2027')).toEqual([]);
   });
@@ -225,6 +243,9 @@ describe('how alike titles are', () => {
       expect(alikeSaid(said, titles)[0], said).toBe(1);
     }
     expect(alikeSaid('Rope manager at a startup', titles)).toEqual([1, 0.27, 0.2, 0.2, 0.27]);
+    // Who it's for says nothing of the kind of work, nor does the next title in a headline.
+    expect(alikeSaid('Rope manager for tide assistants', titles)[0]).toBe(1);
+    expect(alikeSaid('Rope Manager • Tide Assistant', titles)[0]).toBe(1);
     // What comes after can say it's other work.
     expect(alikeSaid('Rope manager assistant', titles)[0]).toBe(0.27);
     // A role's title has only what's in it.

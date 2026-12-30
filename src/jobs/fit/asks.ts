@@ -342,11 +342,12 @@ export function titleWords(title: string): readonly string[] {
 
 /**
  * The titles in what someone says of themselves, each by its main words: all of it, as "Health and
- * Safety Manager" is one, then each side of an "and", an "or", a comma or a bar.
+ * Safety Manager" is one, then each side of an "and", an "or" or of the marks that part one title
+ * from the next ("Pilot, Diver • Cook").
  */
 export function titlesIn(said: string): (readonly string[])[] {
   const parts = said
-    .split(/\b(?:and|or)\b|&/i)
+    .split(/\b(?:and|or)\b|[&•;]|\s[·/]\s/i)
     .flatMap(wordsInParts)
     .map(withDoer);
   return parts.length > 1 ? [titleWords(said), ...parts] : parts;

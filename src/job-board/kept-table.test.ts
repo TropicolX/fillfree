@@ -135,7 +135,7 @@ describe('a table as it’s kept in the browser', () => {
     };
     const found = {
       'Senior Harbour Pilots': ['harbour', 'pilot'],
-      'Head of Tides and Moorings': ['head', 'tide', 'mooring'],
+      'Head of Tides and Moorings': ['tide', 'mooring', 'head'],
       'Head Cook': ['cook'],
       'IT Manager': ['it', 'manager'],
       'Manager, Rope Engineering': ['manager', 'rope', 'engineering'],

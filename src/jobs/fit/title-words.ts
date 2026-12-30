@@ -86,11 +86,9 @@ const SOFTWARE = wordSet('software fullstack frontend backend web application ap
 /** Whether a word is one of those for making software of any sort, which say much the same. */
 export const isSoftware = (word: string): boolean => SOFTWARE.has(word);
 
-/** The main words of a title, or of a part of it, from all of them as terms are compared. */
-export function mainWords(words: readonly string[]): string[] {
+/** The words of a title that say something of the job, in the order they're said. */
+function sayingWords(words: readonly string[]): string[] {
   const main: string[] = [];
-  /** Where in it each one is that's said to be of something. */
-  const heads = new Set<number>();
   for (let at = 0; at < words.length; at += 1) {
     const word = words[at] ?? '';
     const joined = JOINED.get(word)?.get(words[at + 1] ?? '');
@@ -98,7 +96,6 @@ export function mainWords(words: readonly string[]): string[] {
       main.push(joined);
       at += 1;
     } else if ((word === NOT_SMALL || !SMALL_WORDS.has(word)) && !/^\d*$/.test(word)) {
-      if (words[at + 1] === 'of') heads.add(main.length);
       main.push(word);
     }
   }
@@ -107,12 +104,24 @@ export function mainWords(words: readonly string[]): string[] {
     !LEVELS.has(word) || (ALSO_IN.has(word) && isWork(main[at + 1]));
   const said = main.filter(isSaid);
   if (said.some(isWork)) return said;
-  // Where it says no other kind of work, a head of something is one, and a lead said last. One said
-  // first, as in "Head Cook", is how senior it is.
+  // Where it says no other kind of work, a head or a lead said last is one. One said first, as in
+  // "Head Cook", is how senior it is.
   const last = main.findLastIndex((word) => !LEVELS.has(word) || isWork(word));
-  return main.filter(
-    (word, at) => isSaid(word, at) || (isWork(word) && (at === last || heads.has(at))),
-  );
+  return main.filter((word, at) => isSaid(word, at) || (isWork(word) && at === last));
+}
+
+/** Small words that what the work is in, or who it's for, comes after: "Manager of Engineers". */
+const THEN_IN = wordSet('of for on to at in with');
+
+/**
+ * The main words of a title, or of a part of it, from all of them as terms are compared. A kind of
+ * work said before an "of" or a "for" is put last, where `kindOf` looks for it: "Head of Developer
+ * Relations" is a head in "developer relations".
+ */
+export function mainWords(words: readonly string[]): string[] {
+  const then = words.findIndex((word) => THEN_IN.has(word));
+  const first = sayingWords(words.slice(0, Math.max(then, 0)));
+  return kindOf(first) > 0 ? [...sayingWords(words.slice(then)), ...first] : sayingWords(words);
 }
 
 /** A title's main words with who does the work, where they name only the work. */
