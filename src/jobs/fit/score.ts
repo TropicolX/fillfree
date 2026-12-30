@@ -76,18 +76,19 @@ export function scoreOf(counted: Counted) {
 
 /**
  * The points each part costs a fit for what they don't have of it, and those it costs that the job
- * says `little`: too few words to tell by, or a title with none.
+ * says `little`: too few words to tell by, or a title with none. Where it does, what its words cost
+ * is only what having them all would add.
  */
 export function costsOf(counted: Counted) {
   const { total, earned, title, asked, met } = counted;
-  const had = total === 0 ? 1 : termsEarned(earned / total);
+  const saysLittle = total < EXPECTED_FOR;
+  const most = saysLittle ? termsHad({ ...counted, earned: total }) : 1;
+  const had = saysLittle ? termsHad(counted) : termsEarned(earned / total);
   return {
-    terms: SHARE.terms * (1 - had),
+    terms: SHARE.terms * (most - had),
     title: SHARE.title * (1 - (title ?? 1)),
     asks: asked === 0 ? 0 : SHARE.asks * (1 - met / asked),
-    little:
-      (total < EXPECTED_FOR ? SHARE.terms * (had - termsHad(counted)) : 0) +
-      (title === undefined ? SHARE.title : 0),
+    little: SHARE.terms * (1 - most) + (title === undefined ? SHARE.title : 0),
   };
 }
 

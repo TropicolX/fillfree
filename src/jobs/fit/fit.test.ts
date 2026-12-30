@@ -303,15 +303,19 @@ describe('a job’s fit against a profile', () => {
   it('says what holds it back most: the part that cost it the most points', () => {
     // With everything it asks for theirs, nothing does.
     expect(fitOf(EXPERT, PLENTY)).not.toHaveProperty('held');
-    // Neither of its title's words in their roles: all 25 of the title's points, more than the 18
-    // that route planning, a term their profile doesn't use, costs.
-    const deckhand = profileOf({ ...PLANNER, experience: [role('Deckhand', '2018-01', 'ECDIS')] });
-    expect(fitOf(deckhand)?.held).toEqual({ kind: 'title', part: false });
+    // Neither of its title's words in their roles: all 25 of the title's points, more than two of
+    // its eight terms cost.
+    const deckhand = { ...EXPERT, experience: [role('Deckhand', '2018-01')] };
+    const without = (count: number) =>
+      fitOf(profileOf({ ...deckhand, skills: EXPERT.skills.slice(count) }), PLENTY);
+    expect(without(2)?.held).toEqual({ kind: 'title', part: false });
+    expect(without(6)?.held).toEqual({ kind: 'terms' });
     // One of its two words: a third of the title's 25, the only part it lost.
     const planner = profileOf({ ...EXPERT, experience: [role('Planner', '2018-01')] });
     expect(fitOf(planner, PLENTY)?.held).toEqual({ kind: 'title', part: true });
     // Half the terms' weight: 18 of their 60.
-    expect(fitOf(profileOf({ ...PLANNER, skills: [] }))?.held).toEqual({ kind: 'terms' });
+    const half = profileOf({ ...EXPERT, skills: EXPERT.skills.slice(4) });
+    expect(fitOf(half, PLENTY)?.held).toEqual({ kind: 'terms' });
     // Only what it asks: its first gap.
     const newer = profileOf({ ...EXPERT, experience: [role('Fleet Planner', '2024-06')] });
     expect(fitOf(newer, PLENTY)?.held).toEqual({
@@ -334,8 +338,17 @@ describe('a job’s fit against a profile', () => {
     // One word of three that isn't theirs costs less than there being so few.
     const one = { ...ASKS, terms: [term('Night route planning', 3)] };
     expect(fitOf(PLANNER, one)?.held).toEqual(little);
-    // Where none is theirs, that's what does.
-    expect(fitOf(PLANNER, { ...ASKS, terms: [term('Sonar', 3)] })?.held).toEqual({ kind: 'terms' });
+    // Nor is it the one word there is, though it isn't theirs, nor a title of another kind.
+    const sonar = { ...ASKS, terms: [term('Sonar', 3)] };
+    expect(fitOf(PLANNER, sonar)?.held).toEqual(little);
+    const manager = { ...sonar, title: ['fleet', 'manager'] };
+    expect(fitOf(PLANNER, manager)?.held).toEqual(little);
+    // A language that isn't theirs costs more than either.
+    const german = { kind: 'asks', gap: { kind: 'language', language: 'German' } };
+    expect(fitOf(PLANNER, { ...manager, languages: ['German'] })?.held).toEqual(german);
+    // Half of what says plenty, none of it theirs: that's what does.
+    const half = { ...PLENTY, terms: PLENTY.terms.slice(0, 4) };
+    expect(fitOf(profileOf({ ...EXPERT, skills: [] }), half)?.held).toEqual({ kind: 'terms' });
   });
 
   it('has no fit for a profile with nothing to measure', () => {
