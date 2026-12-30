@@ -36,7 +36,8 @@ import { countriesByTown } from './where';
 /**
  * How they're hosted (`worker/jobs/`), as Cloudflare reads it. Any page can ask for them, so the
  * extension needs no permission to. A shelf's are named by what's in them, so whoever has one needn't
- * ask for it again, while the index is asked about each time.
+ * ask for it again, while the index is asked about each time. A pack of words is bytes, but goes as
+ * text: that's a type Cloudflare compresses on the way.
  */
 const HEADERS = `/*
   Access-Control-Allow-Origin: *
@@ -44,6 +45,7 @@ const HEADERS = `/*
   Cache-Control: public, max-age=31536000, immutable
 /${SHELF_FILES}/words/*
   Cache-Control: public, max-age=31536000, immutable
+  Content-Type: text/plain
 `;
 
 /** What's hosted is for the extension: some of the jobs may be shown there, and nowhere else. */

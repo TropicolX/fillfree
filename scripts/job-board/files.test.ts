@@ -438,6 +438,7 @@ describe('the board’s files', () => {
         '  Cache-Control: public, max-age=31536000, immutable',
         '/2/words/*',
         '  Cache-Control: public, max-age=31536000, immutable',
+        '  Content-Type: text/plain',
         '',
       ].join('\n'),
     );
