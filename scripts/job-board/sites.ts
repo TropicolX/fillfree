@@ -222,7 +222,8 @@ export async function findLinked(
   const starts = unread.map((domain) => `${domain.split('.').reverse().join('.')}.`);
   const hosts = await hostsIn(graph, send, starts);
   read.push(...unread.map(nameOf));
-  add(graph, byHost(hosts));
+  // An employer's has no "www.": the system's certificate doesn't cover one that does.
+  add(graph, byHost(hosts.map(bare)));
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

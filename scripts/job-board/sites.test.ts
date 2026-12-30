@@ -239,8 +239,9 @@ describe('finding them', () => {
     const sites = { 'kelpline.varbi.com': ['what:job/*'] };
     writeFileSync(join(folder, 'sites.json'), JSON.stringify({ read: PARTS, sites }));
     const { send, asked } = webGraph(graph, [
-      'www.tidewater.catsone.com',
       'tidewater.catsone.com',
+      'www.tidewater.catsone.com',
+      'www.harbour.catsone.com',
       'varbi.com',
       'kelpline.varbi.com',
       'northwind.varbi.com',
@@ -257,11 +258,16 @@ describe('finding them', () => {
     await add('catsone.com', 'varbi.com');
     expect(said).toEqual([
       `${graph}: 2 careers sites, 2 in all`,
-      `${graph}: 1 careers sites, 3 in all`,
+      `${graph}: 2 careers sites, 4 in all`,
     ]);
     expect(readSites(folder)).toEqual({
       read: [...PARTS, `${graph}, varbi.com`, `${graph}, catsone.com`],
-      sites: { ...sites, 'northwind.varbi.com': [], 'tidewater.catsone.com': [] },
+      sites: {
+        ...sites,
+        'northwind.varbi.com': [],
+        'tidewater.catsone.com': [],
+        'harbour.catsone.com': [],
+      },
     });
   });
 
