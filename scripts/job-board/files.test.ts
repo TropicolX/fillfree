@@ -599,6 +599,13 @@ describe('the board’s files', () => {
       expect(none()).toEqual(['Kelp & Line']);
     });
 
+    it('but for boards that aren’t for everyone, whose jobs are left out too', () => {
+      know({ kelp: 'Kelpline Sandbox', tide: 'Tidewater Sandbox', pike: 'Pike' });
+      holds({ harbour: [inSweden('1')], kelp: [inSweden('2')], tide: [], pike: [] });
+      expect(jobsOf('SE')).toEqual([['harbour', '1']]);
+      expect(none()).toEqual(['Pike']);
+    });
+
     it('but for those with another board or site that couldn’t be read, or not all of it', () => {
       const names = [
         ...['kelp', 'tide', 'pike', 'pellworm', 'brightwater', 'inkwell', 'purser'],

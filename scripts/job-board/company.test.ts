@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { position, positions } from '../../src/boards/personio.fixture';
 import { feed, item } from '../../src/boards/teamtailor.fixture';
-import { namedInList, namedInTitle, namedOnPage, pageNaming, withoutItsPage } from './company';
+import {
+  isAside,
+  namedInList,
+  namedInTitle,
+  namedOnPage,
+  pageNaming,
+  withoutItsPage,
+} from './company';
 
 describe('namedInList', () => {
   const greenhouse = (company: unknown) => ({ jobs: [{ id: 1, company_name: company }] });
@@ -39,6 +46,71 @@ describe('namedInList', () => {
       expect(namedInList(data)).toBeUndefined();
     },
   );
+});
+
+describe('isAside', () => {
+  it.each([
+    ['kelplineinternal', 'Kelpline'],
+    ['kelpline2', 'Kelpline Internal Mobility Board'],
+    ['kelplinereferrals', undefined],
+    ['kelpline2', 'Kelpline (Referral Application)'],
+    ['kelpline_managed_posts', undefined],
+    ['kelpline2', 'Kelpline Managed Posts'],
+    ['kelpline2', 'Hidden Events'],
+    ['kelpline2', 'Kelpline hidden board'],
+    ['kelpline2', 'Kelpline Hidden (Job Links Only)'],
+    ['kelpline2', 'Kelpline Private Job Board'],
+    ['kelpline2', 'Kelpline (private roles)'],
+    ['kelpline2', 'Kelpline [Private]'],
+    ['kelpline2', 'Kelpline Private'],
+  ])('is so of a board on Greenhouse that isn’t for everyone: %s, %s', (name, company) => {
+    const its = { name, ...(company !== undefined && { company }) };
+    expect(isAside({ board: 'greenhouse', ...its })).toBe(true);
+    // Elsewhere an employer has one board, so that's its name.
+    expect(isAside({ board: 'workable', ...its })).toBe(false);
+  });
+
+  it.each([
+    ['kelpline-axlzf0', 'Sandbox: Kelpline'],
+    ['kelpline-axlzf0', '[Sandbox] Kelpline'],
+    ['kelpline2', 'Kelpline Sandbox'],
+    ['kelpline2', 'Kelpline (Sandbox)'],
+    ['kelpline2', 'Kelpline-sandbox'],
+    ['kelplinesandbox', 'Kelpline'],
+    ['KelplineSandbox', 'Kelpline'],
+    ['kelplinesandbox.na', 'Kelpline'],
+    ['kelplinesandbox.au', 'Kelpline'],
+    ['kelpline2', 'Kelpline test account'],
+    ['kelpline2', 'Kelpline Demo Account'],
+    ['kelpline2', 'Kelpline Demo'],
+    ['kelpline2', 'Kelpline Demo 2'],
+  ])('is so of one to try things on, on any system: %s, %s', (name, company) => {
+    expect(isAside({ board: 'teamtailor', name, company })).toBe(true);
+  });
+
+  it.each([
+    ['kelpline', undefined],
+    ['kelplineinternational', 'Kelpline International'],
+    ['kelpline', 'Kelpline Private Equity'],
+    ['kelpline', 'Kelpline Private Limited'],
+    ['kelpline', 'Kelpline (Private) Limited'],
+    ['hiddenkelp', 'Hidden Kelp'],
+    ['managedkelp', 'Managed Kelp'],
+    ['sandboxkelp', 'Sandbox Kelp'],
+    ['sandbox', 'Sandbox'],
+    ['thesandbox', 'The Sandbox'],
+    ['the-sandbox', undefined],
+    ['the_sandbox', undefined],
+    ['kelplineinternalmedicine', 'Kelpline Internal Medicine'],
+    ['kelpline-internal-medicine', undefined],
+    ['kelpline_internal_med', undefined],
+    ['kelpsandboxers', undefined],
+    ['kelpline', 'Kelpline Test Products'],
+    ['kelpline', 'Kelpline Demolition'],
+  ])('isn’t of an employer’s own: %s, %s', (name, company) => {
+    const its = { name, ...(company !== undefined && { company }) };
+    expect(isAside({ board: 'greenhouse', ...its })).toBe(false);
+  });
 });
 
 describe('withoutItsPage', () => {
