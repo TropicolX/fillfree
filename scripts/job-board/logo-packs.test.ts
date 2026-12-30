@@ -288,6 +288,26 @@ describe('the packs of a folder’s logos', () => {
       expect([has(1), has(2)]).toEqual([undefined, undefined]);
     });
 
+    it('but not where nearly all go by one word, as a company’s agents do', () => {
+      const [ADA, YSTAD, BO] = ['Ada Pike - Kelpline Agent', 'Kelpline Ystad', 'Bo Lind, Kelpline'];
+      const areShown = (...names: string[]) => {
+        found(
+          ...names.map((name, at): On => ['lever', `agent-${String(at)}`, name, 1, 'A', maker]),
+        );
+        return names.map((name, at) => shown(name, `lever:agent-${String(at)}`) === 'A');
+      };
+      expect(areShown(ADA, YSTAD, BO)).toEqual([true, true, true]);
+      // One in five can go by another name, and no more, though one has the word twice.
+      expect(areShown(ADA, YSTAD, BO, 'Föhr Kelpline', 'Inkwell Maps')).not.toContain(false);
+      expect(areShown('Pike, Kelpline by Kelpline', YSTAD, BO, 'Inkwell Maps')).not.toContain(true);
+    });
+
+    it('as much where all they have in common is a word that says nothing', () => {
+      const names = ['Harbour and Co Ferries', 'Kelpline and Tide', 'Pike and Harrow'];
+      found(...three(maker, names));
+      expect(shown(names[0] ?? '', 'teamtailor:made-up-0')).toBeUndefined();
+    });
+
     it('but not where it’s from the website of one of them, whose the others are', () => {
       const [icon, other] = ['icon', 'other'].map(
         (name) => `https://www.tidewater.example/${name}`,
