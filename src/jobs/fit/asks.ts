@@ -342,23 +342,28 @@ export function titleWords(title: string): readonly string[] {
 
 /**
  * What parts one title from the next in what someone says of themselves: an "and", an "or", a "to"
- * but after someone who's "to" another ("Engineer to manager", "Assistant to the manager"), and any
- * mark but the ones words have in them ("co-pilot", "C++", "Tide.js").
+ * but after someone who's "to" another ("Engineer to manager" and "From assistant to manager", not
+ * "Assistant to the manager"), and any mark but the ones words have in them ("co-pilot", "C++",
+ * "Tide.js").
  */
 const TITLES_PART =
-  /\b(?:and|or)\b|(?<!\b(?:assistant|aide|secretary)\s*)\sto\s|\n|\s[/+]\s|\.\s|[^\p{L}\p{M}\p{N}\s./+#'’\-‐‑–—]/iu;
+  /\b(?:and|or)\b|(?:(?<!\b(?:assistant|aide|secretary)\s*)|(?<=\bfrom\s.*))\sto\s|\n|\s[/+]\s|\.\s|[^\p{L}\p{M}\p{N}\s./+#'’\-‐‑–—]/iu;
 /** What says where they work, or how, after what they are: "Night nurse with ten years at sea". */
 const AFTER_IT = /\s(?:at|based|for|in|on|that|to|where|who|with)\s.*/iu;
 
 /**
  * The titles in what someone says of themselves, each by its main words: all of it, as "Health and
- * Safety Manager" is one, then each by itself ("Pilot, Diver • Cook"), and as far as where they
+ * Safety Manager" is one, then each by itself ("Pilot, Diver • Cook"), and both as far as where they
  * work or how. Each once.
  */
 export function titlesIn(said: string): (readonly string[])[] {
   const parts = said.split(TITLES_PART);
   const each = [...parts, ...parts.map((part) => part.replace(AFTER_IT, ''))].flatMap(wordsInParts);
-  const titles = [titleWords(said), ...each.map(withDoer)].filter((words) => words.length > 0);
+  const titles = [
+    titleWords(said),
+    titleWords(said.replace(AFTER_IT, '')),
+    ...each.map(withDoer),
+  ].filter((words) => words.length > 0);
   return [...new Map(titles.map((words) => [words.join(' '), words])).values()];
 }
 

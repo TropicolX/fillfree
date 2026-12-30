@@ -88,8 +88,8 @@ export const isSoftware = (word: string): boolean => SOFTWARE.has(word);
 
 /**
  * The words of a title that say something of the job, in the order they're said.
- * @param isOf Whether they're what a kind of work is of. The first of them is then what it's in,
- *   whatever it says elsewhere: "Chief of Staff", "Director of Student Travel".
+ * @param isOf Whether they're what a kind of work is of. One said there by itself is then what it's
+ *   in, whatever it says elsewhere ("Chief of Staff"), and the last of them comes right before it.
  */
 function sayingWords(words: readonly string[], isOf = false): string[] {
   const main: string[] = [];
@@ -104,10 +104,12 @@ function sayingWords(words: readonly string[], isOf = false): string[] {
     }
   }
   const isWork = (word: string) => workOf(word) > 0;
+  const next = words[words.indexOf(main[0] ?? '') + 1] ?? '';
+  const isByItself = isOf && (next === '' || SMALL_WORDS.has(next) || LEVELS.has(next));
   const isSaid = (word: string, at: number) =>
     !LEVELS.has(word) ||
-    (isOf && at === 0) ||
-    (ALSO_IN.has(word) && (isOf || isWork(main[at + 1] ?? '')));
+    (isByItself && at === 0) ||
+    (ALSO_IN.has(word) && (at === main.length - 1 ? isOf : isWork(main[at + 1] ?? '')));
   const said = main.filter(isSaid);
   if (said.some(isWork)) return said;
   // Where it says no other kind of work, a head or a lead said last is one. One said first, as in

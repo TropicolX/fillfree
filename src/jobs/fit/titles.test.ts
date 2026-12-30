@@ -64,11 +64,16 @@ describe('the main words of a title', () => {
     expect(words('Rope Engineer to Tide Manager')).toBe('rope engineer tide manager');
     // Nor when they're on their way from being one.
     expect(words('From rope assistant to manager')).toBe('rope assistant manager');
-    // What it's of is what it's in, though it can say elsewhere how someone would work.
+    // Said by itself, what it's of is what it's in, though it can say elsewhere how they'd work.
     expect(words('Regional Director of Contracts')).toBe('regional contract director');
     expect(words('Director of Harbour Contracts')).toBe('harbour contract director');
     expect(words('Chief of Staff')).toBe('staff chief');
-    expect(words('Head of New Harbours')).toBe('new harbour head');
+    expect(words('Chief of Staff for Harbours')).toBe('staff harbour chief');
+    expect(words('Chief of Staff Remote')).toBe('staff chief');
+    // Beside a word that says more, it's left out, as it is where the title's the other way round.
+    expect(words('Head of New Harbours')).toBe('harbour head');
+    expect(words('New Harbours Head')).toBe('harbour head');
+    expect(words('Head of Student Harbours')).toBe('harbour head');
     expect(words('Head of Harbours, Remote')).toBe('harbour head');
     expect(words('Head of Harbours Remote')).toBe('harbour head');
     expect(words('Rope Engineer on Contract')).toBe('rope engineer');
@@ -270,6 +275,7 @@ describe('how alike titles are', () => {
       'Looking for a rope manager role',
       'Diver, looking for a rope manager role',
       'Senior rope manager',
+      'Diver at sea, rope manager at a night harbour',
     ]) {
       expect(alikeSaid(said, titles)[0], said).toBe(1);
     }
@@ -303,8 +309,17 @@ describe('how alike titles are', () => {
       expect(alikeSaid(said, nurse), said).toEqual([1, 0.67, 0]);
     }
     expect(alikeSaid('In-harbour rope pilot at Kelpline', ['In-harbour Rope Pilot'])).toEqual([1]);
+    // A title with an "and" in it is one title there as well.
+    for (const said of [
+      'Ropes and sails manager at a harbour',
+      'Ropes & Sails Manager with ten years at sea',
+    ]) {
+      expect(alikeSaid(said, ['Ropes and Sails Manager']), said).toEqual([1]);
+    }
     // Nor what they're moving from.
     expect(alikeSaid('Tide engineer to rope manager', titles)[0]).toBe(1);
+    expect(alikeSaid('From rope assistant to night nurse', nurse)[1]).toBe(1);
+    expect(alikeSaid('Assistant to the night nurse', nurse)[1]).toBe(0.4);
     expect(alikeSaid('Rope manager. Writer. Diver.', titles)[0]).toBe(1);
     // What comes after can say it's other work.
     expect(alikeSaid('Rope manager assistant', titles)[0]).toBe(0.27);
