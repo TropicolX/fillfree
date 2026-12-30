@@ -199,6 +199,10 @@ export async function readLinked(
     ),
   );
   const others = new Map(Object.entries(last?.others ?? {}).filter(([name]) => mayStay(name)));
+  // One that's given up on is remembered, or it would look like one that was never read.
+  for (const name of held) {
+    if (before.has(name) && !jobs.has(name)) others.set(name, 0);
+  }
   const askedAt = (address: string) => {
     const name = nameIn(address);
     return Math.max(jobs.get(name)?.readAt ?? 0, others.get(name) ?? 0);
@@ -211,8 +215,7 @@ export async function readLinked(
   let refused = 0;
   let more = due.length > MOST_PAGES || [...asked.values()].some((answer) => !wasAsked(answer));
   /** Those that may still have a job, so the lists with them are kept too. */
-  const isNew = (name: string) => !before.has(name) && !others.has(name);
-  const untold = new Set([...due.map(nameIn), ...[...held].filter(isNew)]);
+  const untold = new Set([...due.map(nameIn), ...held.difference(others)]);
   for (const address of due.slice(0, MOST_PAGES)) {
     if (refused >= ENOUGH_REFUSED) break;
     const answer = asked.get(address) ?? (await ask(address, 'page', within));
@@ -247,12 +250,14 @@ export async function readLinked(
     const on = new Set([...pagesLinkedOn(list)].flatMap(([page]) => (links.has(page) ? page : [])));
     return [nameIn(list.at), [...on].map(nameIn)] as const;
   });
+  const mayHave = (name: string) => jobs.has(name) || untold.has(name);
   return {
     ...underOneName(jobs, company),
-    on: fewestOf(
-      { ...Object.fromEntries(unread), ...Object.fromEntries(each) },
-      (name) => jobs.has(name) || untold.has(name),
-    ),
+    on: {
+      // One that couldn't be read is needed for nothing but what no other has.
+      ...fewestOf(Object.fromEntries(unread), (name) => mayHave(name) && !listed.has(name)),
+      ...fewestOf(Object.fromEntries(each), mayHave),
+    },
     foundAt,
     others: Object.fromEntries(others),
     ...(more && { more }),
