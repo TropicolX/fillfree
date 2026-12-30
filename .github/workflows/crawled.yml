@@ -69,6 +69,7 @@ jobs:
           }
           crawls=$(curl -fsS --retry 5 --retry-all-errors https://index.commoncrawl.org/collinfo.json |
             jq -r '.[:4][].id')
+          if [ -z "$crawls" ]; then echo "::error::The crawls couldn't be listed."; exit 1; fi
           newest=$(head -n 1 <<< "$crawls")
           # An index takes minutes, and gives more sites than the lists do in days. So the lists wait.
           for each in $crawls; do
@@ -77,7 +78,8 @@ jobs:
           done
           CRAWL=${CRAWL:-$newest}
           if ! grep -qE '^CC-MAIN-[0-9]{4}-[0-9]{2}$' <<< "$CRAWL"; then echo "::error::No crawl."; exit 1; fi
-          if [ "$CRAWL" = "$newest" ]; then echo "lists=true" >> "$GITHUB_OUTPUT"; fi
+          # Their names go by their dates, and one named by hand can be newer than any that's listed.
+          if [[ ! "$CRAWL" < "$newest" ]]; then echo "lists=true" >> "$GITHUB_OUTPUT"; fi
           from=$(last "$CRAWL")
           if [ -n "$from" ]; then
             left=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$from/artifacts?name=waiting-$CRAWL" \
