@@ -13,7 +13,12 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { shownName } from '../../src/feed/add-employer';
-import { REGISTERS, type BoardJob, type EmployerJobs } from '../../src/job-board/job';
+import {
+  REGISTERS,
+  type AlsoThere,
+  type BoardJob,
+  type EmployerJobs,
+} from '../../src/job-board/job';
 import { isOpening } from '../../src/job-board/opening';
 import { NOWHERE_SAID, placesFor, placesOf } from '../../src/job-board/places';
 import { goesBy } from '../../src/job-board/none-open';
@@ -74,14 +79,19 @@ const canBeOne = (listed: BoardJob, own: BoardJob): boolean =>
     [listed, own].some(({ places }) => places.length === 0) ||
     listed.places.some((one) => own.places.some((other) => placesFit(one, other))));
 
+/** Two of one title at one company. */
+const alike = () => true;
+
 /**
  * Some employers' jobs, less the ones that others have too: those of one title at one company, or of
- * them only the ones that are the same by more than that.
+ * them only the ones that are the same by more than that. `onLeaving` has each that's left out, and
+ * the others' that it's one of.
  */
 function without(
   employers: readonly EmployerJobs[],
   others: readonly EmployerJobs[],
-  isSame: (one: BoardJob, other: BoardJob) => boolean = () => true,
+  isSame: (one: BoardJob, other: BoardJob) => boolean,
+  onLeaving?: (one: AlsoThere, job: BoardJob, same: readonly BoardJob[]) => void,
 ): EmployerJobs[] {
   const theirs = Map.groupBy(
     others.flatMap(({ employer: { company }, jobs }) => jobs.map((job) => ({ company, job }))),
@@ -90,10 +100,38 @@ function without(
   return employers.map(({ employer, jobs }) => ({
     employer,
     jobs: jobs.filter((one) => {
-      const alike = theirs.get(matchOf({ company: employer.company, title: one.title })) ?? [];
-      return !alike.some(({ job }) => isSame(one, job));
+      const named = theirs.get(matchOf({ company: employer.company, title: one.title })) ?? [];
+      const same = named.map(({ job }) => job).filter((job) => isSame(one, job));
+      if (same.length === 0) return true;
+      const { board, name } = employer;
+      onLeaving?.({ board, name, job: one.job }, one, same);
+      return false;
     }),
   }));
+}
+
+/** Which lists have a job that's on its employer's own board or site, or on another list, too. */
+function onListsToo() {
+  const there = new Map<BoardJob, AlsoThere[]>();
+  return {
+    /**
+     * A list's job goes with one of those it's the same as that has none of that list's yet: the one
+     * where it is, as an employer can have a title open in many towns, or else one that can be in the
+     * same country, as each writes a town its own way ("New York, NY" and "NYC Office"). Where they're
+     * all in other countries it goes with none, as its link there would be to another job.
+     */
+    add: (one: AlsoThere, listed: BoardJob, same: readonly BoardJob[]) => {
+      const free = same.filter((job) => !there.get(job)?.some(({ board }) => board === one.board));
+      const job =
+        free.find((own) => canBeOne(listed, own)) ?? free.find((own) => canMeet(listed, own));
+      if (job !== undefined) there.set(job, [...(there.get(job) ?? []), one]);
+    },
+    /** A job with the lists that have it too. */
+    with: (job: BoardJob): BoardJob => {
+      const also = there.get(job);
+      return also === undefined ? job : { ...job, also };
+    },
+  };
 }
 
 /** What an employer is called, as a person would write it. */
@@ -201,14 +239,17 @@ function heldIn(folder: string, now: number): HeldIn {
   ]);
   // A job in two of these is the first's. An employer's own board is asked for all of its jobs each
   // time. Its careers site is read a page at a time, so one of a title there may not be all of them.
-  const lessOwn = (employers: readonly EmployerJobs[]) => without(allPlaced(employers), own);
-  const careers = lessOwn(sites.employers);
-  const onStartups = without(lessOwn(startups), careers, canBeOne);
+  const careers = without(allPlaced(sites.employers), own, alike);
+  // One that's on a list as well says so, to be found as that list's too.
+  const onList = onListsToo();
+  const lessOwn = (employers: readonly EmployerJobs[]) =>
+    without(allPlaced(employers), own, alike, onList.add);
+  const onStartups = without(lessOwn(startups), careers, canBeOne, onList.add);
   const shared = lessOwn([...onHimalayas(folder, now), ...onNewGrad(folder, now)]);
-  const onLists = [...onStartups, ...without(shared, [...careers, ...onStartups], canBeOne)];
-  const all = [...own, ...careers, ...onLists];
+  const others = without(shared, [...careers, ...onStartups], canBeOne, onList.add);
+  const all = [...own, ...careers, ...onStartups, ...others];
   const employers = all.map(({ employer, jobs: listed }) => {
-    const jobs = listed.filter(({ title }) => isOpening(title));
+    const jobs = listed.filter(({ title }) => isOpening(title)).map(onList.with);
     // Only where it has jobs, as most have none in either country.
     const entries = finders
       .filter(([country]) => jobs.some(({ countries }) => countries.includes(country)))

@@ -65,6 +65,14 @@ const inPlace = (place: string) =>
     .flatMap((shelf) => jobsOn(folder, shelf))
     .filter((one) => place === EVERYWHERE || placesOf(one).includes(place));
 const jobsOf = (place: string) => inPlace(place).map((one) => [one.employer.company, one.job]);
+/** The other boards each of those jobs is on, by its name: each as its board and its name there. */
+const alsoOf = (place: string) =>
+  Object.fromEntries(
+    inPlace(place).map(({ job: name, also = [] }) => [
+      name,
+      also.map((there) => `${there.board} ${there.name}/${there.job}`),
+    ]),
+  );
 
 describe('the board’s files', () => {
   it('have every employer’s jobs, and say how many each place has', () => {
@@ -167,7 +175,11 @@ describe('the board’s files', () => {
     const of = (...titles: [id: string, title: string][]) =>
       Object.fromEntries(titles.map(([id, title]) => [id, { said: '', ...kept(id, title) }]));
     const on = 'www.workatastartup.com';
-    const theirs = of(['7', 'Senior Engineer'], ['8', 'Purser'], ['9', 'Diver']);
+    const theirs = {
+      ...of(['7', 'Senior Engineer'], ['8', 'Purser'], ['9', 'Diver']),
+      // Of a title their own site has, in another country.
+      10: { said: '', readAt: NOW, job: job('10', { title: 'Purser', countries: ['NO'] }) },
+    };
     writeEntries(join(folder, 'systems'), [
       [`${on}/northwind-freight`, { ...read, company, jobs: theirs }],
       // One with nothing there may have jobs elsewhere.
@@ -184,7 +196,60 @@ describe('the board’s files', () => {
     writeFileSync(join(folder, 'new-grad.json'), JSON.stringify({ readAt: NOW, jobs }));
     filesOf([inSweden('1', 'Senior Engineer')]);
     expect(jobsOf('SE').map(([, id]) => id)).toEqual(['1', 'jobs/2', '9', '12']);
+    expect(jobsOf('NO')).toEqual([[company, '10']]);
     expect(none()).toEqual(['Harbour', 'Tidewater']);
+    // The ones left out are named on those they're the same as.
+    expect(alsoOf('SE')).toEqual({
+      1: ['work-at-a-startup northwind-freight/7'],
+      'jobs/2': ['work-at-a-startup northwind-freight/8'],
+      9: ['new-grad northwind-freight/11'],
+      12: [],
+    });
+  });
+
+  it('have the lists a job is on too, the one of its title that’s where theirs is', () => {
+    const company = 'Northwind Freight';
+    const inTown = (id: string, town: string, over: Partial<BoardJob> = {}) =>
+      job(id, { places: [town], countries: ['NO'], ...over });
+    const listed = (...jobs: BoardJob[]) => {
+      const list = { readAt: NOW, jobs: jobs.map((one) => ({ company, job: one })) };
+      writeFileSync(join(folder, 'new-grad.json'), JSON.stringify(list));
+    };
+    const own = [inTown('1', 'Nordhamn'), inTown('2', 'Fjordvik'), inTown('3', 'Fjordvik')];
+
+    listed(inTown('7', 'Fjordvik'), inTown('8', 'Fjordvik'), inTown('9', 'Fjordvik Office'));
+    filesOf(own);
+    // Each is on one row, and the one in a town that's written another way is on the row that's left.
+    const on = (id: string) => [`new-grad northwind-freight/${id}`];
+    expect(alsoOf('NO')).toEqual({ 1: on('9'), 2: on('7'), 3: on('8') });
+
+    // With none left, or only ones in another country, it's on no row, and none of its own either.
+    listed(...['7', '8', '9', '10'].map((id) => inTown(id, 'Fjordvik')));
+    filesOf(own.slice(0, 2), [], NOW, { fewer: true });
+    expect(alsoOf('everywhere')).toEqual({ 1: on('8'), 2: on('7') });
+    listed(inTown('7', 'Kelpwick', { countries: ['SE'] }));
+    filesOf(own);
+    expect(alsoOf('everywhere')).toEqual({ 1: [], 2: [], 3: [] });
+  });
+
+  it('have a job with each of the lists it’s on, and write it again as that changes', () => {
+    const company = 'Northwind Freight';
+    const own = [inSweden('1', 'Diver'), ...many(20)];
+    filesOf(own);
+    expect(alsoOf('SE')).toMatchObject({ 1: [] });
+
+    const kept = { said: '', readAt: NOW, job: inSweden('7', 'Diver') };
+    const site = { readAt: NOW, triedAt: NOW, company, jobs: { 7: kept } };
+    writeEntries(join(folder, 'systems'), [['www.workatastartup.com/northwind', site]]);
+    const list = { readAt: NOW, jobs: [{ company, job: inSweden('8', 'Diver') }] };
+    writeFileSync(join(folder, 'new-grad.json'), JSON.stringify(list));
+    const both = ['work-at-a-startup northwind/7', 'new-grad northwind-freight/8'];
+    expect(filesOf(own)).toContain('21 jobs on 1 shelves, 0 written whole');
+    expect(alsoOf('SE')).toMatchObject({ 1: both });
+
+    rmSync(join(folder, 'new-grad.json'));
+    filesOf(own);
+    expect(alsoOf('SE')).toMatchObject({ 1: both.slice(0, 1) });
   });
 
   describe('have a list’s job, and its employer’s site’s of the same title,', () => {
