@@ -160,8 +160,9 @@ const rowsOf = (jobs: readonly ListedJob[]): RowOf[] => {
   if (different.length === 1) return jobs.map(rowOf);
   return different.map((job) => {
     const its = jobs.filter((one) => isOneJob(one, job));
-    const there = new Set(its.flatMap(placesIn)).difference(new Set(placesIn(job)));
-    const others = { count: its.length - 1, places: there.size };
+    const inAll = new Set(its.flatMap(placesIn));
+    const there = inAll.difference(new Set(placesIn(job)));
+    const others = { count: its.length - 1, places: there.size, inAll: inAll.size };
     return { ...rowOf(job), ...(its.length > 1 && { others }) };
   });
 };
@@ -231,8 +232,8 @@ describe('the list over the board’s table', () => {
     const rows = (over: Partial<PageAsked> = {}) =>
       its.page(asked(over)).rows?.map(({ job, others }) => [job.sourceId.split('/').pop(), others]);
     expect(rows()).toEqual([
-      ['1', { count: 5, places: 3 }],
-      ['5', { count: 1, places: 0 }],
+      ['1', { count: 5, places: 3, inAll: 5 }],
+      ['5', { count: 1, places: 0, inAll: 1 }],
       ['8', undefined],
     ]);
     // Its pages are of rows, and the count of jobs.
@@ -246,10 +247,25 @@ describe('the list over the board’s table', () => {
       ['9', undefined],
     ]);
     expect(rows({ search: { where: 'Ystad' } })).toEqual([
-      ['1', { count: 2, places: 2 }],
-      ['5', { count: 1, places: 0 }],
+      ['1', { count: 2, places: 2, inAll: 4 }],
+      ['5', { count: 1, places: 0, inAll: 1 }],
       ['8', undefined],
     ]);
+  });
+
+  it('counts every place of a job that’s in more than there’s room to name', () => {
+    const at = { countries: ['SE'], regions: [], remote: false };
+    const forty = Array.from({ length: 40 }, (_, pier) => `Pier ${String(pier + 1)}, Harbourside`);
+    const jobs = [
+      { job: '1', title: 'Night Cook', places: forty, postedAt: NOW, ...at },
+      { job: '2', title: 'Night Cook', places: ['Ystad'], postedAt: hoursAgo(1), ...at },
+      { job: '3', title: 'Purser', places: ['Ystad'], postedAt: hoursAgo(2), ...at },
+    ];
+    const table = openTable(tableOf([{ employer: KELPLINE, jobs }]));
+    const [row] =
+      listsOver(table)({ kept: [], same: new Set(), look: LOOK }).page(asked()).rows ?? [];
+    expect(row?.job.place.split('; ').length).toBeLessThan(20);
+    expect(row?.others).toEqual({ count: 1, places: 1, inAll: 41 });
   });
 
   it('has a row for each place of the one job there is, which has no other to make room for', () => {

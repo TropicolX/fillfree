@@ -87,6 +87,8 @@ export interface Others {
   count: number;
   /** In how many places they are that the row's own isn't in. */
   places: number;
+  /** In how many places all of them are, the row's own among them. */
+  inAll: number;
 }
 
 /** A job as a row has it: its languages where only its own posting says them. */
@@ -451,9 +453,9 @@ function jobList(
     return new Map(
       rows.map((at) => {
         const its = theirs.get(of[at] ?? 0) ?? [];
-        const elsewhere = new Set(its.flatMap(placesAt));
-        for (const place of placesAt(at)) elsewhere.delete(place);
-        return [at, { count: its.length - 1, places: elsewhere.size }];
+        const inAll = new Set(its.flatMap(placesAt)).size;
+        const places = inAll - new Set(placesAt(at)).size;
+        return [at, { count: its.length - 1, places, inAll }];
       }),
     );
   };

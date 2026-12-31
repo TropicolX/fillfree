@@ -122,9 +122,7 @@ function OtherPlaces({
         }}
       >
         <span className={afterItsOwn ? styles['withPlace'] : undefined}>{othersWords(others)}</span>
-        {afterItsOwn && (
-          <span className={styles['forPlace']}>{placesWords(others, job.place)}</span>
-        )}
+        {afterItsOwn && <span className={styles['forPlace']}>{placesWords(others)}</span>}
         <VisuallyHidden elementType="span">{` for ${job.title} at ${job.company}`}</VisuallyHidden>
       </a>
     </span>
