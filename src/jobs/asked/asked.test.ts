@@ -1,0 +1,473 @@
+import { describe, expect, it } from 'vitest';
+import { askedIn, type Among } from './asked';
+import { jobsIn } from './made-up';
+import { townsAmong } from './towns';
+
+/* What a sentence asks for, each part by the ways people say it. */
+
+const AMONG: Among = {
+  // "Harbour" is a word of more titles than it has jobs.
+  towns: townsAmong([
+    ...jobsIn('Kiel, Germany', 'Bergen, Norway', 'Leeds, UK', 'Harbour, UK'),
+    ...jobsIn('Kiel', 'Kiel').map((job) => ({ ...job, title: 'Harbour Pilot' })),
+  ]),
+  currenciesIn: (where) => (where === 'Norway' ? ['NOK', 'USD'] : ['EUR', 'CAD']),
+  sources: ['Greenhouse', 'Startup Jobs', 'Ashby', 'Work at a Startup'],
+};
+
+const asked = (sentence: string) => askedIn(sentence, AMONG);
+
+/** Every way a phrase can be said: "{last,past} week" is two, and "{my ,}visa" two. */
+function waysToSay(phrase: string): string[] {
+  const [, before = '', some, after = ''] = /^([^{]*)\{([^}]*)\}(.*)$/s.exec(phrase) ?? [];
+  if (some === undefined) return [phrase];
+  return some.split(',').flatMap((one) => waysToSay(`${before}${one}${after}`));
+}
+
+/** Every way of saying any of these asks for the same search. */
+const eachAsks = (search: object, ...phrases: readonly string[]) => {
+  for (const sentence of phrases.flatMap(waysToSay)) {
+    expect(asked(sentence), sentence).toStrictEqual({ search, isNewest: false, isNamed: true });
+  }
+};
+
+describe('what a sentence asks for', () => {
+  it('is each part it names, and the words left', () => {
+    eachAsks(
+      {
+        role: 'deckhand',
+        where: 'UK or Germany',
+        levels: ['graduate'],
+        moving: 'helps',
+        pay: { atLeast: 40_000, currency: 'EUR' },
+        posted: 'week',
+      },
+      'Can you find me new grad deckhand jobs in the UK or Germany that help with moving, over €40k, posted this week?',
+    );
+  });
+
+  it('is nothing for a title or a company', () => {
+    for (const none of [
+      '',
+      ' ',
+      'purser',
+      'Northwind Freight ',
+      'software engineer',
+      'cook or vet',
+    ]) {
+      expect(asked(none), none).toBeUndefined();
+    }
+  });
+
+  it('is only a title’s words where it names nothing else, a level among them', () => {
+    for (const [sentence, search] of [
+      ['purser jobs', { role: 'purser' }],
+      ['pursers wanted', { role: 'purser' }],
+      ['backend developers', { role: 'backend developer' }],
+      ['show me jobs', {}],
+      ['software jobs', { role: 'software' }],
+      ['junior deckhand jobs', { role: 'deckhand', levels: ['junior'] }],
+      ['senior purser', { role: 'purser', levels: ['senior'] }],
+      ['lead cook', { role: 'cook', levels: ['lead'] }],
+      ['jr. cook', { role: 'cook', levels: ['junior'] }],
+      ['staff engineer', { role: 'engineer', levels: ['lead'] }],
+      ['head of ferries', { role: 'ferries', levels: ['director'] }],
+      ['intern', { levels: ['intern'] }],
+      ['jobs on Lever', { role: 'Lever' }],
+    ] as const) {
+      const is = { search, isNewest: false, isNamed: false };
+      expect(asked(sentence), sentence).toStrictEqual(is);
+    }
+  });
+
+  it('is nothing for a text too long to be a sentence', () => {
+    const ofLength = (length: number) => `cook in Kiel${' '.repeat(length - 12)}`;
+    expect(asked(ofLength(200))).toBeDefined();
+    expect(asked(ofLength(201))).toBeUndefined();
+  });
+
+  it('is a title’s level too, beside anything else', () => {
+    for (const [level, said] of [
+      ['junior', '{junior,juniors,junior-level,junior level,jr,jr.}'],
+      ['mid', '{mid-level,mid level,middle-level}'],
+      ['senior', '{senior,seniors,senior-level,senior level,sr,sr.,snr,snr.}'],
+      ['lead', '{lead,leads,lead-level,team lead,tech lead,technical lead}'],
+      ['lead', '{staff,principal}{-, }level'],
+      ['director', '{director,directors,director-level,head of,vp,vps}'],
+      ['intern', 'intern'],
+    ] as const) {
+      eachAsks({ role: 'cook', where: 'Kiel', levels: [level] }, `${said} cook in Kiel`);
+    }
+  });
+
+  it('is a level only of the titles that have it', () => {
+    for (const role of [
+      ...['engineer', 'developer', 'programmer', 'scientist', 'architect', 'designer', 'analyst'],
+      ...['consultant', 'researcher', 'ferry engineer', 'ferry port engineer'],
+    ]) {
+      eachAsks({ role, where: 'Kiel', levels: ['lead'] }, `{staff,principal} ${role} in Kiel`);
+      eachAsks({ role, where: 'Kiel', levels: ['mid'] }, `mid ${role} in Kiel`);
+    }
+    for (const role of [
+      ...['staff cook', 'principal', 'assistant principal', 'principal cook', 'lead generation'],
+      ...['mid-ship cook', 'mid cook', 'mid market', 'mid market analyst', 'mid Atlantic cook'],
+      ...[
+        'senior living',
+        'senior citizen centre',
+        'senior center',
+        'senior centre',
+        'senior housing',
+      ],
+      ...['junior high cook', 'junior school', 'junior college cook'],
+      ...['campus', 'campus cook', 'placement coordinator', 'placement cook'],
+    ]) {
+      eachAsks({ role, where: 'Kiel' }, `${role} in Kiel`);
+    }
+    // "Senior care assistant" is a care assistant.
+    eachAsks(
+      { role: 'care assistant', where: 'Kiel', levels: ['senior'] },
+      'senior care assistant in Kiel',
+    );
+  });
+
+  it('is a level no title says so, by itself', () => {
+    eachAsks(
+      { levels: ['graduate'] },
+      ...['{,new ,recent ,fresh ,university ,college }grad{,s,uate,uates}', 'New-grad'],
+      ...['grad{,uate} {scheme,schemes,program,programs,programme,programmes}'],
+      ...['early{ ,-}career{,s}', 'campus {hire,hires,hiring}', 'fresher{,s}', 'fresher jobs'],
+    );
+    eachAsks({ levels: ['graduate', 'junior'] }, 'entry{ ,-}level{,s}');
+    eachAsks(
+      { levels: ['intern'] },
+      ...['{,summer ,winter ,spring }internship{,s}', '{,summer }interns'],
+      ...['{,summer ,industrial ,student }placement{,s}', 'a placement, please'],
+      ...['placement {year,years,student,students,scheme,schemes,program,programme,programmes}'],
+      ...['working student{,s}', '{coop,co-op,co-ops}'],
+    );
+    eachAsks({ levels: ['junior'] }, '{apprentice,trainee}ship{,s}');
+    eachAsks({ levels: ['mid'] }, 'mid{,-level, level}', 'middle{ ,-}level');
+    eachAsks({ levels: ['mid', 'senior'] }, 'mid{ to ,-, }senior', 'middle{ to , }senior');
+    // Several are in the filter's own order.
+    eachAsks({ levels: ['graduate', 'senior'] }, 'senior or new grad');
+  });
+
+  it('is a way of working', () => {
+    eachAsks(
+      { work: 'remote' },
+      ...['remote', 'remote jobs', '{fully,full,100%,completely}{ ,-}remote', 'WFH', 'remotely'],
+      ...['remote{ ,-}{first,only,friendly}{, work, working}', '{work ,working ,}from home'],
+      ...['home{ ,-,}{based,office}'],
+    );
+    eachAsks({ work: 'hybrid' }, 'hybrid{, work, working}');
+    eachAsks(
+      { work: 'onsite' },
+      ...[
+        '{,fully ,100% }on{-, ,}site',
+        'in{ , the ,-}office',
+        'office{ ,-}based',
+        'in{ ,-}person',
+      ],
+    );
+    eachAsks({ work: 'remote', from: 'NO' }, 'remote from Norway');
+    eachAsks(
+      { where: 'Anywhere', work: 'remote' },
+      'remote from {,anywhere }{in,around,across,all over} the world',
+    );
+    // The filter holds one, so two are only words.
+    eachAsks({ role: 'remote or hybrid', where: 'Kiel' }, 'remote or hybrid in Kiel');
+    eachAsks({ role: 'hybrid or onsite', where: 'Kiel' }, 'hybrid or onsite in Kiel');
+    eachAsks({ where: 'Kiel or remote' }, 'Kiel or remote');
+  });
+
+  it('is a visa', () => {
+    eachAsks(
+      { moving: 'sponsors' },
+      ...['{visa,permit}{,s}', 'visa{,s} {,and ,or }sponsor{,s,ship,ships,ed,ing}', 'visa support'],
+      ...['sponsor{,s,ship,ships,ed,ing}', 'sponsor{,s,ing} {a,an,my,your,the} {visa,permit}{,s}'],
+      ...['sponsorship {for a visa,of visas,for me}', 'sponsors {work permits,blue card visas}'],
+      ...['{skilled worker,skilled-worker,work,working,tier 2,tier-2,h1b,h-1b,blue card} visa{,s}'],
+      ...['{h1b,H-1B}{, sponsor, sponsors, sponsorship, sponsoring}', '{,EU }blue card{,s}'],
+      ...['tier 2 sponsorship', 'skilled worker sponsors', 'will sponsor my visa'],
+      ...['companies that offer visa sponsorship'],
+    );
+    // Beside a title, so what's not read of it would be a word of that.
+    eachAsks(
+      { role: 'cook', moving: 'sponsors' },
+      ...['cook {visa,permit}{,s} {sponsor,sponsors,sponsorship,support}'],
+      ...['cook sponsorship {available,offered,provided,included,needed,required,necessary}'],
+      ...['cook sponsorship {is,are} provided', 'cook {visa support,blue card,H1B} provided'],
+      ...['cook sponsorship {is,are,please,at,for,near,from,or,and,with,that,where}'],
+      ...['sponsor {me,my} cook', 'cook sponsor {visas,permits,work permits,blue cards}'],
+      ...['sponsored {job,jobs,role,roles,position,positions} cook'],
+      ...['sponsoring {company,companies,employer,employers} cook'],
+    );
+    eachAsks(
+      { moving: 'could' },
+      ...['licen{s,c}ed {,visa }sponsor{,s}', 'licensed to sponsor{, visa, visas}'],
+      ...['{could,might,may} sponsor{, a visa, an visa, my visa}'],
+    );
+    // Those that aren't for a visa.
+    for (const role of [
+      ...['permit clerk', 'sponsorship sales', 'sponsorship manager', 'sponsor dedicated'],
+    ]) {
+      eachAsks({ role, where: 'Kiel' }, `${role} in Kiel`);
+    }
+    // It's a company's name too, and so is "Co-op".
+    eachAsks({ role: 'Visa', where: 'Kiel' }, 'jobs at Visa in Kiel', 'working for Visa in Kiel');
+    eachAsks({ role: 'Co-op', where: 'Kiel' }, 'jobs at {,the }Co-op in Kiel');
+  });
+
+  it('is help with moving, or with either', () => {
+    eachAsks(
+      { moving: 'helps' },
+      ...['relocat{ion,e,es,ing}', 'moving {help,support,cost,costs,allowance}'],
+      ...['relocation {support,package,packages,assistance,help,aid,allowance,cost,costs}'],
+      ...['relocation{, package} {,is }provided'],
+      ...['help{,s,ing} {,me ,us ,you }{,with ,to }{,my ,the }{move,moves,moving,relocation}'],
+    );
+    eachAsks(
+      { moving: 'either' },
+      ...['visa sponsorship and relocation', 'relocation, licensed to sponsor'],
+    );
+    eachAsks({ where: 'Norway', moving: 'helps' }, 'help moving to Norway');
+    for (const role of ['specialist', 'consultant', 'coordinator', 'manager', 'advisor']) {
+      eachAsks({ role: `relocation ${role}`, where: 'Kiel' }, `relocation ${role}{,s} in Kiel`);
+    }
+    // Where they're moving is only where the jobs are.
+    eachAsks(
+      { where: 'Norway' },
+      ...['{move,moving} from Kiel to Norway', 'move to Norway from Kiel', 'I’m in Norway'],
+      ...['I’m moving to Norway', 'I want to move to Norway'],
+      ...['{willing,able,happy,ready,open} to {move,relocate} to Norway'],
+    );
+  });
+
+  it('asks for nothing with a visa they don’t need, and keeps what else they don’t want', () => {
+    eachAsks(
+      { where: 'Kiel' },
+      ...['{no,without,not,non,never} {,a ,an ,any ,the }visa in Kiel'],
+      ...['{no,without} visa {sponsor,sponsorship,support} in Kiel', 'no permit in Kiel'],
+      ...['not {need,needing,require,requiring,to need,to be,for} a visa in Kiel'],
+      ...['{don,doesn}’t {need,want,require,offer} a visa in Kiel', 'dont need a visa in Kiel'],
+      // However the apostrophe is typed.
+      ...['don{\x27,‘}t need a visa in Kiel'],
+      ...['{can,won,isn,aren}’t sponsor in Kiel', 'no H1B in Kiel'],
+      ...['no visa {,is }{needed,required,necessary} in Kiel', 'no permits are needed in Kiel'],
+    );
+    eachAsks({ role: 'not remote', where: 'Kiel' }, 'not remote in Kiel');
+    eachAsks({ role: 'no internships', where: 'Kiel' }, 'no internships in Kiel');
+    eachAsks({ role: 'non-remote', where: 'Kiel' }, 'non-remote in Kiel');
+    eachAsks({ role: 'Not US', where: 'Kiel' }, 'Kiel. Not the US');
+    eachAsks({ role: 'except US', where: 'Anywhere' }, 'anywhere {but,except} the US');
+  });
+
+  it('is only English', () => {
+    eachAsks(
+      { languages: ['English'] },
+      ...['English{ ,-}only', 'only {,in ,need ,needs }English', '{,in }English{ ,-}speaking'],
+      ...['English speaker{,s}', 'in English', 'only English {,is }{needed,required,necessary}'],
+      ...['{no,without,not,no any} German', 'no German {,is }{needed,required,skill,skills}'],
+      ...['no German speaking', '{don,doesn}’t {need,require,speak,ask for} {,any }German'],
+      ...['no {Dutch,French,Swedish,Norwegian,Danish,Spanish,Italian,Polish,Finnish}'],
+      ...['no {Portuguese,Japanese}'],
+    );
+  });
+
+  it('is how long ago they were posted, the longer of two', () => {
+    eachAsks(
+      { posted: 'day' },
+      ...['{,posted ,added ,listed ,published ,new ,just posted }today', '{last,past} day'],
+      ...['{in,within,from,since,during,over} the {last,past} 24{h, h, hour, hours, hr, hrs}'],
+    );
+    eachAsks(
+      { posted: '3-days' },
+      'yesterday',
+      '{last,past} {2,3,two,three,few,couple,couple of} days',
+    );
+    eachAsks(
+      { posted: 'week' },
+      '{this,last,past} week',
+      '{last,past} {4,5,6,7,four,five,six,seven} days',
+    );
+    eachAsks(
+      { posted: 'month' },
+      ...['{this,last,past} month', 'last {2,3,4,two,three,four,few} weeks'],
+      ...['last {10,14,30} days', 'this week or this month'],
+    );
+  });
+
+  it('is the newest first', () => {
+    for (const newest of [
+      ...['{,the }{latest,newest,most recent} jobs', '{recently,just,newly} {posted,added,listed}'],
+      ...['{new,recent} {job,role,opening,position,listing}{,s}'],
+    ].flatMap(waysToSay)) {
+      const is = { search: {}, isNewest: true, isNamed: true };
+      expect(asked(newest), newest).toStrictEqual(is);
+    }
+    expect(asked('newest cook jobs in Kiel')).toStrictEqual({
+      search: { role: 'cook', where: 'Kiel' },
+      isNewest: true,
+      isNamed: true,
+    });
+    // "New" is a word of a name too.
+    eachAsks({ role: 'business', where: 'Kiel' }, 'new business in Kiel');
+  });
+
+  it('is where they were found, of the boards there are', () => {
+    eachAsks({ foundOn: 'Ashby' }, 'jobs on Ashby', 'via ashby', 'from Ashby');
+    eachAsks(
+      { foundOn: 'Work at a Startup' },
+      ...['{,at ,in ,for ,from ,with }{,a }startup{,s}', 'start{-, }ups'],
+      ...['{,at ,at a ,a ,for }start up', 'on Work at a Startup'],
+      ...['{early-stage,early stage,seed,YC,series A} startups', 'an early-stage startup'],
+    );
+    const among = (...sources: string[]) =>
+      askedIn('cook at startups', { ...AMONG, sources })?.search;
+    expect(among('Startup Jobs', 'Ashby')).toEqual({ role: 'cook', foundOn: 'Startup Jobs' });
+    expect(among('Ashby')).toEqual({ role: 'cook startups' });
+    // A trial's, or a factory's.
+    for (const role of ['dock start up clerk', '{site,study,trial} {startup,start-up} clerk']) {
+      for (const its of waysToSay(role)) eachAsks({ role: its, where: 'Kiel' }, `${its} in Kiel`);
+    }
+  });
+
+  it('is pay, in the currency the jobs there are paid in where it says none', () => {
+    eachAsks({ pay: { atLeast: 60_000, currency: 'GBP' } }, 'over £60k');
+    eachAsks({ pay: { atLeast: 60_000, currency: 'EUR' } }, '60k+');
+    eachAsks({ pay: { atLeast: 60_000, currency: 'CAD' } }, '$60k');
+    eachAsks(
+      { where: 'Norway', pay: { atLeast: 600_000, currency: 'NOK' } },
+      'paying 600k in Norway',
+    );
+    // Another number is no pay, but one after it can be.
+    eachAsks(
+      { role: '2027', where: 'Kiel', pay: { atLeast: 60_000, currency: 'GBP' } },
+      'starting 2027, £60k in Kiel',
+    );
+  });
+});
+
+describe('the words left of a sentence', () => {
+  const left = (sentence: string) => asked(`${sentence} in Kiel`)?.search.role;
+
+  it('are those a title or a company could have', () => {
+    for (const sentence of [
+      '{can,could,would} you {show,give,find,get,tell,help,bring} {me,us} cook jobs',
+      'please show me all the cook jobs that are available',
+      'I{’m, am} a cook',
+      'I{’d, would} {like,love} a cook job',
+      'I {want,need} to cook',
+      '{looking,look,searching,search,hunting} for a job as a cook',
+      'a cook {which,who,whose,that,with,having,within,via,near,around,from,of,by,as,at} jobs',
+      'cook {opening,vacancy,opportunity,listing,gig,career,role,position,job}',
+      'cook {openings,vacancies,opportunities,listings,gigs,careers,roles,positions}',
+      'cook {offer,offers,offering,working,based,available,posted,only,also,now,there,level,levels}',
+      '{company,companies,employer,employers} {providing,provides,provide,giving,gives} cook jobs',
+      '{company,companies,employer,employers} {hiring,hire,hires} a cook',
+      '{company,companies,employer,employers} offering a cook job',
+      'jobs offered to a cook',
+      '{the,any,all,some,my,your,our,this,best,top,good,great,starting} cook',
+      '{show,find,get,give} a cook job',
+      '{I,we,you,they} {have,has,want,need,will,do,are,is,am} a cook job',
+      '{are there any,is there a} cook opening',
+      '{what,where,which,who,how} cook',
+      '{what,who,where,how}{’s,’re} cook',
+      'open to cook',
+      'I’m interested in cook',
+      'but cook',
+      'who would hire a cook',
+      'cook jobs {right now,at the moment,currently,for me,for us}',
+      '{full-time,full time,permanent} cook',
+      'cook {timezone,timezones}',
+      'cook jobs {accept,accepts,accepting} candidates',
+      '{eligible,authorized,authorised} to work as a cook',
+      '“cook” jobs!',
+      '{must,should} be a cook',
+      '{prefer,preferred,preferably,ideally,maybe,perhaps,possibly,either,both,even,just} cook',
+      'cook {too,still,ok,okay,fine,if possible,so,then,this year,asap,thanks,thank you}',
+      '{hi,hello,hey}, cook',
+      'jobs that {let,lets} me cook',
+      'I {hold,have} an {Irish,Italian,Chinese,French} passport, cook',
+      '{Irish,Italian} passport holder, cook',
+      '{Irish,Italian} citizen{,ship}, cook',
+      '{the ,a ,}right to work, cook',
+      '{graduated,graduating,studied,studying}, cook',
+      'employed as a cook',
+      'a cook {somewhere,anything}',
+      'cook jobs in {any,a} {,big ,major }{city,town}',
+      'cook jobs in {big,major} cities, or',
+      'cook, not {just,only}',
+      'I’m a {,first year ,second-year ,third year ,final year ,last year }student in Leeds, cook',
+      'a student {at,from,in} Leeds, cook',
+      'I {graduated,studied} {at,from,in} Leeds, cook',
+      '{graduating,studying,employed} {at,from,in} Leeds, cook',
+      'a student {looking for,searching for,seeking,and,with} cook jobs',
+    ]) {
+      eachAsks({ role: 'cook', where: 'Kiel' }, `${sentence} in Kiel`);
+    }
+    // What's read is a gap: "in" says nothing of what's after it.
+    eachAsks(
+      { role: 'harbour pilot', posted: 'week' },
+      'posted {in,since,during,over} the last week harbour pilot',
+    );
+    // One that's still being typed.
+    for (const so of waysToSay('cook jobs {in,near,around,within,from,at}')) {
+      expect(asked(so)?.search, so).toStrictEqual({ role: 'cook' });
+    }
+    expect(left('companies hiring cooks')).toBe('cook');
+    expect(left('city planner')).toBe('city planner');
+    expect(left('a city planner')).toBe('city planner');
+    expect(left('jobs')).toBeUndefined();
+    expect(left('student officer')).toBe('student officer');
+  });
+
+  it('have those of a sentence that are a title’s beside another', () => {
+    for (const role of [
+      ...['social work', 'youth work', 'shift work', 'field work', 'senior living cook'],
+      ...['assisted living', 'independent living', 'company driver', 'company nurse'],
+      ...['company secretary', 'career coach', 'career adviser', 'career advisor'],
+      ...['career consultant', 'career counsellor', 'career counselor'],
+    ]) {
+      expect(left(role), role).toBe(role);
+    }
+    expect(left('company drivers')).toBe('company driver');
+    expect(left('career in the company')).toBeUndefined();
+  });
+
+  it('have IT, and not “it”', () => {
+    for (const said of ['IT support', 'it support', 'IT', 'it jobs']) {
+      expect(left(said), said).toBe(said.replace(' jobs', ''));
+    }
+    expect(left('jobs in it')).toBe('IT');
+    for (const does of [
+      ...['is remotely ok', 'was', 'has', 'does', 'doesn’t', 'can', 'could', 'must', 'should'],
+      ...['will', 'would', 'gives', 'helps', 'needs', 'offers', 'pays'],
+    ]) {
+      expect(left(`cook, it ${does}`), does).not.toMatch(/\bit\b/);
+    }
+    expect(left('cook, if it sponsors a visa')).toBe('cook');
+  });
+
+  it('are as a title has them: one engineer, not several', () => {
+    for (const one of [
+      ...['backend developer', 'driver', 'doctor', 'florist', 'dietitian', 'night analyst'],
+      ...['accountant', 'agent', 'care aide', 'architect', 'associate', 'chef', 'clerk', 'cook'],
+      ...['guard', 'maid', 'mechanic', 'nurse', 'pilot', 'student', 'vet'],
+    ]) {
+      expect(left(`${one}s`), one).toBe(one);
+    }
+    expect(left('sales')).toBe('sales');
+    for (const swe of ['SWE', 'swes', 'SDE', 'sdes']) {
+      expect(left(`junior ${swe}`), swe).toBe('software engineer');
+    }
+    expect(left('platform engineering')).toBe('platform engineer');
+    expect(left('engineering manager')).toBe('engineering manager');
+  });
+
+  it('start and end with no “or” or “and”', () => {
+    expect(left('or cook and')).toBe('cook');
+    expect(left('cook or purser')).toBe('cook or purser');
+    expect(left('cook and purser')).toBe('cook purser');
+  });
+});

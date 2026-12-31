@@ -1,0 +1,383 @@
+import type { Workplace } from '../facts';
+import { LEVELS, type JobSearch, type Level, type Moving, type Posted } from '../search';
+import { currencyFor, PAY, payAsked, type PayAsked } from './pay';
+import { JOINS } from './named';
+import { placesIn } from './places';
+import type { Towns } from './towns';
+
+/*
+ * A sentence typed in "Role or company", read as the search it asks for (SPEC 4.3b): "new grad jobs
+ * in the UK or Germany that help with moving". Read by rules, on the device: each part a filter holds
+ * is taken out of the sentence by the phrases people say it in, and what's left, but for the words a
+ * sentence has for itself, stays as words of a title or a company.
+ */
+
+/** What the listed jobs have that a sentence can name. */
+export interface Among {
+  towns: Towns;
+  /** The currencies the jobs in a place are paid in, or in all of them, the commonest first. */
+  currenciesIn: (where?: string) => readonly string[];
+  /** The boards they were found on, by name. */
+  sources: readonly string[];
+}
+
+/** What a sentence asks for: only the parts it names, and the words left as `role`. */
+export interface Asked {
+  search: JobSearch;
+  /** Whether it asks for the newest first. */
+  isNewest: boolean;
+  /**
+   * Whether it names something only a filter holds. "Cook jobs" and "senior cook" don't: a title's own
+   * words, a level among them, are found as they're typed.
+   */
+  isNamed: boolean;
+}
+
+/** A phrase wherever it's whole words of the sentence. */
+const phrase = (words: string) =>
+  new RegExp(String.raw`(?<![\p{L}\p{N}])(?:${words})(?![\p{L}\p{N}])`, 'giu');
+
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+
+/** Where a phrase ends what's said of the job, so what's after it is no part of a title. */
+const ENDS = String.raw`(?=\s*(?:$|[\n,;.!?)])| (?:in|at|for|near|from|or|and|with|that)(?!\p{L}))`;
+
+/** What a phrase after it isn't asked for: "no internships", "without travel". */
+const NOT_ASKED = String.raw`(?:no|not|non|without|never|(?:do|does|ca|wo|is|are)n’?t)(?:[ -]+(?:an?|any|the|need|needing|want|offer|require|requiring|for|to|be))*[ -]*`;
+const NOT = new RegExp(String.raw`(?<!\p{L})${NOT_ASKED}$`, 'iu');
+
+/** A sentence whose phrases are taken out one by one, a line break left where each was. */
+class Sentence {
+  left: string;
+  constructor(typed: string) {
+    this.left = typed
+      .replace(/['‘]/g, '’')
+      .replace(/["“”\s]+/g, ' ')
+      .trim();
+  }
+
+  /** Takes the first of a phrase out, unless it's one they say they don't ask for. */
+  take(words: RegExp, is: (found: RegExpExecArray) => boolean = () => true): boolean {
+    for (const found of this.left.matchAll(words)) {
+      const before = this.left.slice(0, found.index);
+      if (NOT.test(before) || !is(found)) continue;
+      this.left = `${before}\n${this.left.slice(found.index + found[0].length)}`;
+      return true;
+    }
+    return false;
+  }
+
+  /** Takes every one of a phrase out, and says whether there was any. */
+  takeAll(words: RegExp): boolean {
+    let some = false;
+    while (this.take(words)) some = true;
+    return some;
+  }
+}
+
+const PAID = phrase(PAY);
+
+/** What starts a sentence, or stands in it, and asks for nothing. */
+const ASKING = phrase(
+  [
+    'i(?:’d| would) (?:like|love)',
+    '(?:show|give|find|get|tell|bring) (?:me|us)|(?:look|search|hunting) for',
+    'help (?:me|us)(?! (?:with |to )?(?:my |the )?mov(?:e|ing))',
+    'right now|at the moment|currently|(?:wh(?:at|ere|o)|how)(?:’s|’re)?',
+    '(?:willing|able|happy|ready|open) to (?:move|relocate)|open to|full[- ]time|permanent',
+    `(?:any|a) (?:big |major )?(?:city|town)${ENDS}|(?:big|major) cities|anything|not (?:just|only)`,
+    'right to work|if it',
+    // "With an Irish passport".
+    String.raw`\p{L}+(?:ish|an|ese|ch) (?:passport(?: holder)?|citizen(?:ship)?)`,
+  ].join('|'),
+);
+
+/**
+ * Who they are, and where: "a final year student in Leeds", "I studied at Leeds". Put as "I'm a", as
+ * the places after that aren't where they look.
+ */
+const WHO = phrase(
+  [
+    '(?<!working )(?:(?:first|second|third|final|last)[- ]year )?student(?: (at)|(?= (?:in|from|looking|searching|seeking|and|with)(?!\\p{L})))',
+    '(?:graduated|graduating|studied|studying|employed)(?: (at)|(?= (?:in|from)(?!\\p{L})))',
+  ].join('|'),
+);
+
+/** "Anywhere but the US". */
+const BUT = phrase('(?<=anywhere )but');
+/** "Jobs in it", in small letters. */
+const IN_IT = phrase('(?<=in )it');
+
+/** Each way of working, and "remote" by its other names put as that. */
+const HOME =
+  '(?:fully|full|100%|completely)[- ]remote|remote(?:ly|[- ]first|[- ]only|[- ]friendly)(?: work(?:ing)?)?|from home|home[- ]?based|home[- ]?office|wfh';
+const REMOTE = phrase(HOME);
+const WORLD = phrase('(?:anywhere )?(?:in|around|across|all over) the world');
+const HYBRID = phrase('hybrid(?: work(?:ing)?)?');
+const ONSITE = phrase(
+  '(?:fully |100% )?on[- ]?site|in[- ](?:the )?office|office[- ]based|in[- ]person',
+);
+
+const RUNG = '(?:[- ]level)?';
+/** What a ladder's jobs are called, for its rungs that are something else before other words. */
+const ON_A_LADDER = String.raw`(?=(?: \S+){0,3} (?:engineer|developer|programmer|scientist|architect|designer|analyst|consultant|researcher)s?(?!\p{L}))`;
+/**
+ * Each level by its names. Those of a title ("Senior Designer") are found as they're typed, so
+ * alone they ask for nothing more: `isTitle`.
+ */
+const LEVEL_PHRASES: readonly { levels: readonly Level[]; words: RegExp; isTitle?: true }[] = [
+  {
+    levels: ['graduate'],
+    // "New" and "scheme" beside it are words of a sentence, left out with the others.
+    words: phrase(
+      '(?:(?:recent|fresh|university|college)[- ])?grad(?:uate)?s?(?: program(?:me)?s?)?|early[- ]careers?|campus (?:hires?|hiring)|freshers?',
+    ),
+  },
+  { levels: ['graduate', 'junior'], words: phrase('entry[- ]levels?') },
+  {
+    levels: ['intern'],
+    // "Placement coordinator" is someone's job, and the Co-op a grocer.
+    words: phrase(
+      [
+        '(?:(?:summer|winter|spring) )?(?:internships?|interns)',
+        `(?:summer|industrial|student) placements?|placements|placement(?: (?:years?|students?|schemes?|program(?:me)?s?)|${ENDS})`,
+        'working students?|(?<!at (?:the )?)co-?ops?',
+      ].join('|'),
+    ),
+  },
+  { levels: ['junior'], words: phrase('apprenticeships?|traineeships?') },
+  { levels: ['intern'], words: phrase('intern'), isTitle: true },
+  // "Mid" is a rung before few titles, and part of "mid market", "mid Atlantic" and "mid shift".
+  {
+    levels: ['mid'],
+    words: phrase(
+      `mid(?:dle)?(?:[- ]level|(?=[- ](?:to[- ])?senior))|mid(?! market)(?:${ON_A_LADDER}|${ENDS})`,
+    ),
+  },
+  {
+    levels: ['junior'],
+    words: phrase(String.raw`juniors?${RUNG}(?! (?:high|school|college)(?!\p{L}))|jr\.?`),
+    isTitle: true,
+  },
+  {
+    levels: ['senior'],
+    words: phrase(
+      String.raw`seniors?${RUNG}(?! (?:living|citizens?|cent(?:er|re)s?|housing)(?!\p{L}))|snr\.?|sr\.?`,
+    ),
+    isTitle: true,
+  },
+  {
+    levels: ['lead'],
+    // A school's principal and a staff nurse aren't on one of these ladders.
+    words: phrase(
+      String.raw`(?:(?:team|tech(?:nical)?) )?leads?${RUNG}(?! gen)|(?:principal|staff)(?:[- ]level|${ON_A_LADDER})`,
+    ),
+    isTitle: true,
+  },
+  { levels: ['director'], words: phrase(`directors?${RUNG}|head of|vps?`), isTitle: true },
+];
+
+/** What's said of help with a move: "sponsorship available", "relocation is provided". */
+const IS_THERE =
+  '(?: (?:is |are )?(?:available|offered|provided|included|needed|required|necessary))';
+/** Visa's a company too: "jobs at Visa". */
+const VISA = '(?<!(?:at|for) )visas?';
+/** Not "sponsorship sales", nor the sponsor of a medical trial. */
+const ITS_SPONSOR = String.raw`sponsor(?:s|ed|ing|ships?)?(?:${ENDS}|(?=(?:${IS_THERE}| (?:of|an?|my|your|the|is|are|me|please|work permits?|jobs?|roles?|positions?|companies|company|employers?))(?!\p{L})))`;
+const SPONSORED = String.raw`(?:(?:skilled[- ]worker|tier[- ]?2) )?(?:(?:${VISA}|permits?(?:${ENDS}|(?= support)))(?: (?:sponsor\w*|support))?|${ITS_SPONSOR})|h-?1-?b|(?:eu )?blue cards?`;
+const SPONSORS = phrase(`(?:${SPONSORED})${IS_THERE}?`);
+/** Who needs none can take any job: "I don't need a visa", "no sponsorship needed". */
+const NO_VISA = phrase(`${NOT_ASKED}(?:${SPONSORED}|permits?)${IS_THERE}?`);
+const LICENSED = phrase(
+  'licen[cs]ed (?:(?:visa )?sponsors?|to sponsor)|(?:could|might|may) sponsor',
+);
+const HELPS = phrase(
+  [
+    `(?:help(?:s|ing)? (?:me |us |you )?(?:with |to )?(?:my |the )?)?relocat(?:ion|es?|ing)(?! (?:specialist|consultant|coordinator|manager|advis[eo]r)s?(?!\\p{L}))(?: (?:support|packages?|assistance|help|aid|allowance|costs?))?${IS_THERE}?`,
+    'help(?:s|ing)? (?:me |us |you )?(?:with |to )?(?:my |the )?mov(?:es?|ing)',
+    'moving (?:help|support|costs?|allowance)',
+  ].join('|'),
+);
+
+/** "I'm moving to Norway" says where, and asks for no help with it. */
+const MOVING_TO = phrase('(?:move|moving) to|(?:move|moving)(?= from )');
+
+const LANGUAGE =
+  '(?:german|dutch|french|swedish|norwegian|danish|spanish|italian|polish|finnish|portuguese|japanese)';
+const NEEDED = '(?: (?:is )?(?:needed|required|necessary|skills?|speaking))?';
+const ENGLISH = phrase(
+  [
+    `english[- ]only|only (?:need |needs )?english${NEEDED}|(?:in )?english[- ]speak(?:ing|ers?)|in english`,
+    `(?:no|without|(?:don|doesn)’?t (?:need|require|speak|ask for)|not) (?:any )?${LANGUAGE}${NEEDED}`,
+  ].join('|'),
+);
+
+const SINCE = '(?:(?:posted|added|listed|published) )?(?:(?:since|during|over) )?(?:the )?';
+/** How far back each phrase looks. Of several in one sentence it's the longest. */
+const POSTED_PHRASES: readonly (readonly [Posted, RegExp])[] = [
+  ['day', phrase(`${SINCE}(?:today|(?:last|past) (?:day|24 ?(?:h|hours?|hrs?)))`)],
+  [
+    '3-days',
+    phrase(`${SINCE}(?:yesterday|(?:last|past) (?:2|3|two|three|few|couple(?: of)?) days)`),
+  ],
+  ['week', phrase(`${SINCE}(?:this|last|past) (?:week|(?:[4-7]|four|five|six|seven) days)`)],
+  [
+    'month',
+    phrase(
+      `${SINCE}(?:this|last|past) (?:month|(?:2|3|4|two|three|four|few) weeks|(?:10|14|30) days)`,
+    ),
+  ],
+];
+const NEWEST = phrase(
+  '(?:the )?(?:latest|newest|most recent)|(?:recently|just|newly) (?:posted|added|listed)|(?:new|recent)(?= (?:jobs?|roles?|openings?|positions?|listings?)(?!\\p{L}))',
+);
+
+/** Not "study start up", which is a part of a trial. */
+const STARTUPS = phrase(
+  '(?:early[- ]stage |seed |yc |series [a-d] )?(?<!(?:site|study|trial) )(?:start-?ups?|start ups)|(?<=(?:^|(?:\\ba|\\bat|\\bfor) ))start up',
+);
+/** The boards of startups' jobs, whichever there is first. */
+const OF_STARTUPS = ['Work at a Startup', 'Startup Jobs'];
+
+/** Words of a sentence and not of a title or a company, but those before a place (`placesIn`). */
+const OF_A_SENTENCE = new Set(
+  (
+    'i’m im live living but interested looking searching seeking can could would should must please prefer preferred preferably ideally maybe perhaps ' +
+    'possibly either both too even just still ok okay fine if possible so then this year let lets ' +
+    'hold graduated graduating studied studying employed hi hello hey thanks thank asap ' +
+    'a an the any all some my me i we us our they you your that which whose is are am be to with ' +
+    'has have having at on from of for by via as also only there now ' +
+    'job jobs wanted role roles position positions opening openings vacancy vacancies opportunity ' +
+    'opportunities listing listings gig gigs career careers work working offer offers offered ' +
+    'offering provide provides providing give gives giving company companies employer employers hiring hire hires ' +
+    'based available posted new show find get want need will do level levels scheme schemes ' +
+    'starting best top good great timezone timezones eligible authorized ' +
+    'authorised accept accepts accepting candidates'
+  ).split(' '),
+);
+/** And yet these are, beside another. */
+const OF_A_TITLE =
+  /^(?:(?:social|youth|shift|field) work|(?:senior|assisted|independent) living|company (?:driver|nurse|secretary)|career (?:advis[eo]r|coach|consultant|counsell?or))s?$/i;
+/** What comes after "it" where it's no department: "if it pays well". */
+const IT_DOES =
+  /^(?:is|was|has|does|doesn’t|can|could|must|should|will|would|gives|helps|needs|offers|pays)$/i;
+/** Several of someone, by their title's word: "bus drivers", "nurses", "accountants". */
+const MANY =
+  /^(\p{L}*(?:[eo]r|ist|ian|yst|ant)|agent|aide|architect|associate|chef|clerk|cook|guard|maid|mechanic|nurse|pilot|student|vet)s$/iu;
+/** What a title has in full. */
+const SOFTWARE_ENGINEER = /^(?:swe|sde)s?$/i;
+
+/** The most characters a sentence has. */
+const LONGEST = 200;
+
+/** Whether a word is one a title or a company could have, by those beside it. */
+function isOfATitle(word: string, before: string, after: string): boolean {
+  if (!/[\p{L}\p{N}&]/u.test(word)) return false;
+  if (word === 'US' || word === 'IT') return true;
+  if (/^it$/i.test(word)) return after !== '' && !IT_DOES.test(after);
+  return (
+    !OF_A_SENTENCE.has(word.toLowerCase()) ||
+    OF_A_TITLE.test(`${before} ${word}`) ||
+    OF_A_TITLE.test(`${word} ${after}`)
+  );
+}
+
+/** What's left of a sentence that a title or a company could have. */
+function roleIn(words: readonly string[]): string {
+  const said = words.filter((word, at) =>
+    isOfATitle(word, words[at - 1] ?? '', words[at + 1] ?? ''),
+  );
+  while (JOINS.test(said[0] ?? '')) said.shift();
+  while (JOINS.test(said.at(-1) ?? '')) said.pop();
+  const its = said
+    .filter((word) => !/^(?:and|&)$/i.test(word))
+    .map((word) => word.replace(MANY, '$1').replace(SOFTWARE_ENGINEER, 'software engineer'));
+  // "Platform engineering" is a platform engineer's.
+  const last = its.pop()?.replace(/^engineering$/i, 'engineer');
+  return last === undefined ? '' : [...its, last].join(' ');
+}
+
+/**
+ * The search a sentence asks for, or nothing where that's only the words typed. Nor is a text that's
+ * too long to be a sentence, as when one's pasted.
+ */
+export function askedIn(typed: string, { towns, currenciesIn, sources }: Among): Asked | undefined {
+  if (typed.length > LONGEST) return undefined;
+  const sentence = new Sentence(typed);
+  sentence.left = sentence.left.replace(WHO, (_, ...at: unknown[]) =>
+    at.slice(0, 2).includes('at') ? 'i’m a in' : 'i’m a',
+  );
+  sentence.left = sentence.left.replace(BUT, 'except').replace(IN_IT, 'IT');
+  sentence.takeAll(ASKING);
+  sentence.left = sentence.left.replace(REMOTE, 'remote').replace(WORLD, 'anywhere');
+
+  let pay: PayAsked | undefined;
+  sentence.take(PAID, (found) => (pay = payAsked(found)) !== undefined);
+
+  const posted = POSTED_PHRASES.filter(([, words]) => sentence.takeAll(words)).at(-1)?.[0];
+  const isNewest = sentence.takeAll(NEWEST);
+  const isEnglish = sentence.take(ENGLISH);
+
+  sentence.takeAll(NO_VISA);
+  const isLicensed = sentence.takeAll(LICENSED);
+  const isSponsored = sentence.takeAll(SPONSORS);
+  const isHelped = sentence.takeAll(HELPS);
+  sentence.takeAll(MOVING_TO);
+  const moving: Moving | undefined = isHelped
+    ? isSponsored || isLicensed
+      ? 'either'
+      : 'helps'
+    : isLicensed
+      ? 'could'
+      : isSponsored
+        ? 'sponsors'
+        : undefined;
+
+  const ofStartups = OF_STARTUPS.find((name) => sources.includes(name));
+  const foundOn =
+    sources.find((name) => sentence.take(phrase(`(?:on|via|from) ${escaped(name)}`))) ??
+    (ofStartups !== undefined && sentence.take(STARTUPS) ? ofStartups : undefined);
+
+  const levels = LEVEL_PHRASES.filter(({ words }) => sentence.takeAll(words));
+  const isTold = levels.some(({ isTitle }) => isTitle !== true);
+  const its = new Set(levels.flatMap((each) => each.levels));
+
+  // The filter holds one way of working, so two of them stay as they're typed.
+  const ways = (
+    [
+      ['hybrid', HYBRID],
+      ['onsite', ONSITE],
+    ] as const
+  ).filter(([, words]) => sentence.left.match(words));
+  const isRemoteToo = /(?<!\p{L})remote(?!\p{L})/iu.test(sentence.left);
+  const [way] = ways;
+  let work: Workplace | undefined;
+  if (way !== undefined && ways.length === 1 && !isRemoteToo && sentence.take(way[1])) [work] = way;
+
+  const isRemoteWord = isRemoteToo && ways.length > 0;
+  const { where, isRemote, from, words } = placesIn(sentence.left, towns, isRemoteWord);
+  if (isRemote || from !== undefined) work = 'remote';
+  const role = roleIn(words);
+
+  const search: JobSearch = {
+    ...(role !== '' && { role }),
+    ...(where !== undefined && { where }),
+    ...(work !== undefined && { work }),
+    ...(from !== undefined && { from }),
+    ...(its.size > 0 && { levels: LEVELS.filter((level) => its.has(level)) }),
+    ...(moving !== undefined && { moving }),
+    ...(isEnglish && { languages: ['English'] }),
+    ...(pay !== undefined && {
+      pay: {
+        atLeast: pay.atLeast,
+        currency: currencyFor(pay.mark, currenciesIn(where)),
+      },
+    }),
+    ...(foundOn !== undefined && { foundOn }),
+    ...(posted !== undefined && { posted }),
+  };
+  const isOnlyTitle = Object.keys(search).every((key) => key === 'role' || key === 'levels');
+  const isNamed = isNewest || isTold || !isOnlyTitle;
+  const isAsTyped = its.size === 0 && role === typed.trim();
+  return isNamed || !isAsTyped ? { search, isNewest, isNamed } : undefined;
+}
