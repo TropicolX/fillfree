@@ -1,6 +1,7 @@
 import type { Markup } from '../../src/boards/description';
 import { inCharacters, plainWords } from '../../src/feed/plain-words';
 import { takesJobs } from './takes-jobs';
+import { isUndisclosed } from './undisclosed';
 
 /*
  * Whether the jobs on a site are other companies': a recruitment agency's, or a job board's. A row
@@ -188,13 +189,12 @@ const NAMED = anyOf([
   String.raw`client of(?!\p{L})`,
 ]);
 /** The whole of a name, that an employer can have among other words. */
-const NAMED_ONLY =
-  /^(?:futuria|good company|hays(?: (?:ag|plc|professional solutions))?|(?:company |empresa )?confiden[ct]i[ae]l(?: client)?)$/i;
+const NAMED_ONLY = /^(?:futuria|good company|hays(?: (?:ag|plc|professional solutions))?)$/i;
 
 /** Whether the name a job is under is an agency's or a job board's, or says it won't say. */
 export const isAgencyName = (company: string): boolean => {
   const name = company.trim();
-  return NAMED.test(name) || PLACER.test(name) || NAMED_ONLY.test(name);
+  return NAMED.test(name) || PLACER.test(name) || NAMED_ONLY.test(name) || isUndisclosed(name);
 };
 
 /** Up to two words between: "our multinational client", "our new shipping client". */

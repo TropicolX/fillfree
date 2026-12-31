@@ -52,6 +52,10 @@ describe('a careers site', () => {
       { companies: new Map([...companies(6), ['tidewater recruitment', 4]]) },
     ],
     [
+      'one with a few jobs that don’t say whose they are',
+      { jobs: 21, companies: new Map([...companies(12), ['confidential', 9]]) },
+    ],
+    [
       'one whose company is given by an address with an agency’s word in it',
       { companies: new Map([['<https://recruiting.northwind.example/#org>', 10]]) },
     ],
@@ -80,6 +84,13 @@ describe('a careers site', () => {
     [
       'one with half of the jobs that are under a name under agencies’',
       { companies: new Map([...companies(3), ['tidewater staffing', 2], ['confidential', 1]]) },
+    ],
+    [
+      'one with ten jobs that don’t say whose they are, though most are under one name',
+      {
+        jobs: 500,
+        companies: new Map([...companies(490), ['confidential', 6], ['社名非公開', 4]]),
+      },
     ],
     ['an employer’s page on a board', { page: 'https://jobs.lever.co/northwind/1-2-3' }],
     ['one seen without a secure address', { page: 'http://northwind.recruitee.com/o/cook' }],

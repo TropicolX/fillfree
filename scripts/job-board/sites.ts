@@ -16,6 +16,7 @@ import { isAgencyName } from './agency';
 import { writeWhole } from './kept-files';
 import { domainFor } from './logo-places';
 import { websitesOnSystems } from './on-systems';
+import { isUndisclosed } from './undisclosed';
 import { PARTS, sitesIn, type Seen } from './web-data';
 import { graphs, hostsIn } from './web-graph';
 
@@ -79,6 +80,12 @@ const FEW = 3;
 /** The share of a site's jobs that are under one name where it has more: the site is still its own. */
 const MOST = 0.8;
 
+/**
+ * How many jobs without a company's name make a site an agency's or a job board's, whatever the rest
+ * are under: it's often its own name. An employer's site can have a few such by mistake.
+ */
+const ENOUGH_UNDISCLOSED = 10;
+
 /** Where a page says who's hiring by an address alone: "recruiting.kelpline.example" is no name. */
 const ADDRESS = /^<?https?:/;
 
@@ -97,6 +104,8 @@ export function isOneEmployers({ jobs, companies }: Pick<Seen, 'jobs' | 'compani
     [...companies].filter(([name]) => !ADDRESS.test(name) && isAgencyName(name)),
   );
   if (agencies > 0 && agencies >= inAll(companies) / 2) return false;
+  const undisclosed = inAll([...companies].filter(([name]) => isUndisclosed(name)));
+  if (undisclosed >= ENOUGH_UNDISCLOSED) return false;
   const names = [...Map.groupBy(companies, ([company]) => goesBy(company)).values()].map(inAll);
   return names.length <= FEW || Math.max(...names) > jobs * MOST;
 }
