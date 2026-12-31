@@ -204,6 +204,10 @@ describe('what a sentence asks for', () => {
     eachAsks(
       { moving: 'could' },
       ...['licen{s,c}ed {,visa }sponsor{,s}', 'licensed to sponsor{, visa, visas}'],
+      ...[
+        'with a {,visa }sponsor{,ship} licen{s,c}e',
+        'sponsor licence{s, holder,s holder, holders}',
+      ],
       ...['{could,might,may} sponsor{, a visa, an visa, my visa}'],
     );
     // Those that aren't for a visa.

@@ -236,7 +236,7 @@ const LACKS_VISA = phrase(
   `(?:have no|(?:do not|don’?t)(?: currently| yet)? have|have(?: not|n’?t)(?: got)?) ${WITH_ONE}`,
 );
 const LICENSED = phrase(
-  'licen[cs]ed (?:(?:visa )?sponsors?|to sponsor)|(?:could|might|may) sponsor',
+  'licen[cs]ed (?:(?:visa )?sponsors?|to sponsor)|(?:visa )?sponsor(?:ship)? licen[cs]es?(?: holders?)?|(?:could|might|may) sponsor',
 );
 const HELPS = phrase(
   [
