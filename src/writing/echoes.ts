@@ -1,7 +1,7 @@
 import { commonRuns } from '../questions/shared-phrases';
 import { runsOf, saidBack, wordsOf, writtenRuns } from '../questions/phrase-words';
 import type { Example } from './examples';
-import { stemOf, stemsOf } from './kept';
+import { stemOf, stemsOf, withoutCommas } from './kept';
 
 /*
  * What an answer says that somebody else's does (SPEC 4.14: "too close to an example or to another
@@ -35,10 +35,7 @@ export interface Beside {
  * A text's words by their stems, as one line to look in, with a space at each end. A number's one
  * word, however it's written: "1,400" is "1400".
  */
-const stemmed = (text: string) =>
-  ` ${wordsOf(text.replace(/(?<=\d),(?=\d{3})/gu, ''))
-    .map(stemOf)
-    .join(' ')} `;
+const stemmed = (text: string) => ` ${wordsOf(withoutCommas(text)).map(stemOf).join(' ')} `;
 
 /** A run without the stretches of it in `theirs`: what's left on each side of them. */
 function besides(run: readonly string[], theirs: ReadonlySet<string>): string[][] {

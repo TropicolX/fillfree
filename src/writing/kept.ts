@@ -47,9 +47,12 @@ export function stemOf(word: string): string {
     .replace(/y$/u, 'i');
 }
 
+/** A text's numbers with no comma in them, so "1,400" is one word and "1400" the same one. */
+export const withoutCommas = (text: string) => text.replace(/(?<=\d),(?=\d{3})/gu, '');
+
 /** The words of some text that carry what it says, each by its stem. */
 export function stemsOf(text: string): Set<string> {
-  const words = text.match(/[\p{L}\p{N}][\p{L}\p{N}'‘’]*/gu) ?? [];
+  const words = withoutCommas(text).match(/[\p{L}\p{N}][\p{L}\p{N}'‘’]*/gu) ?? [];
   return new Set(
     words
       .map(bare)

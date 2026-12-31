@@ -68,6 +68,13 @@ describe('the examples an AI is shown', () => {
     expect(said('It took twenty minutes.', GIVEN)).toEqual(['20 minute']);
   });
 
+  it('are no echo in a word the person gave in full, or in short', () => {
+    const said = (answer: string, given: string) => echoesIn(answer, { examples, given });
+    expect(said('I opened a PR with the fix.', 'I opened a pull request with it.')).toEqual([]);
+    expect(said('I opened a pull request.', 'I opened a PR.')).toEqual([]);
+    expect(said('I opened two pull requests.', GIVEN)).toEqual(['PR']);
+  });
+
   it('are no echo in the words round what the person gave', () => {
     const given = 'I wanted to rewrite our checkout page.';
     const said = (answer: string) => echoesIn(answer, { examples, given });

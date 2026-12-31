@@ -61,6 +61,11 @@ describe('how much of a fact a draft has', () => {
     expect(shareOf('the crews’ ‘wet’ ramp', 'It was wet, and the crews used the ramp.')).toBe(1);
   });
 
+  it('has a number with a comma or without one, and never half of it', () => {
+    expect(shareOf('It cost 1,400 pounds.', 'It cost 1400 pounds.')).toBe(1);
+    expect(shareOf('1,400', '400')).toBe(0);
+  });
+
   it('is all of one that says nothing to keep', () => {
     expect(shareOf('It was what it was', 'The ferry was late.')).toBe(1);
   });
