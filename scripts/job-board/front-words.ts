@@ -90,7 +90,7 @@ const SPANISH_AND_PORTUGUESE = [
 /** With Ukrainian and Kazakh. */
 const RUSSIAN = [
   'свежие вакансии(?! (?:в )?компании)',
-  'поиска? работы',
+  'поиска? работы(?! (?:в )?компании)',
   'агрегатор (?:доступных )?вакансий',
   'кадровое агентство',
   'подбор персонала',
@@ -150,13 +150,14 @@ const SPACED = [
 
 /** "No" and "without", by language. In Portuguese "no" is "in the". */
 const NO = [
-  'no(?! (?:portal|recrutamento|trabalho) )|not|without',
-  'keine?n?|nicht|ohne|statt|geen|ej|ikke|inget|inte|utan',
-  'pas|sans|sin|não|sem|non|senza',
-  'не|nie|nem|bukan|לא',
+  'no(?! (?:portal|recrutamento|trabalho) )|never|not|without',
+  'keine?n?|nicht|ohne|statt|geen|niet|zonder',
+  'ej|ikke|inget|inte|uden|utan|uten',
+  'jamais|pas|sans|nunca|sin|não|sem|non|senza',
+  'без|не|bez|nie|nem|bukan|tanpa|לא|ללא',
 ].join('|');
-/** What can stand after one: "pas une agence d’intérim", "não somos uma empresa de …". */
-const AN = String.raw`(?:siamo |somos )?(?:d['’]|de |un['’]|(?:an?|en|ett?|uma?|un[ae]?) )?(?:(?:ag[eê]ncia|empresa) de )?`;
+/** What can stand after one: "nicht über eine Zeitarbeit", "não somos uma empresa de …". */
+const AN = String.raw`(?:(?:siamo|somos|durch|über|par|por|przez|through|tramite|via|через) )?(?:d['’]|de |un['’]|(?:an?|e?en|eine?|ett?|uma?|un[ae]?) )?(?:(?:ag[eê]ncia|empresa) de )?`;
 /**
  * What says a site isn't one of these: "keine Leiharbeit", "sans intérim", "no temp or crewing",
  * "ikke et vikarbureau".

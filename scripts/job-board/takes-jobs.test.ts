@@ -126,6 +126,10 @@ describe('a site that takes other companies’ jobs', () => {
     ['Für Unternehmen', 'Für BewerberInnen'],
     ['Für Firmen', 'Für Fachkräfte'],
     ['Für Einrichtungen', 'Für Pflegefachkräfte'],
+    ['Für Einrichtungen', 'Für Bewerber:innen'],
+    ['Für Einrichtungen', 'Für Jobsuchende'],
+    ['Für Einrichtungen', 'Für Kandidatinnen'],
+    ['Für Einrichtungen', 'Für Kandidaten'],
     ['Für Unternehmen', 'Zum Kandidatenpool'],
     ['Für Firmen', 'Kandidatenpool'],
     ['Für Kunden', 'Kandidatenpool'],
@@ -183,6 +187,8 @@ describe('a site that takes other companies’ jobs', () => {
     ['Entreprise', 'Espace candidat'],
     ['Für Kunden', 'Bewerber'],
     ['Für Unternehmen', 'Jobsuchende'],
+    // A welfare organisation's, for who works at a home or a school already
+    ['Für Einrichtungen', 'Für Fachkräfte'],
     // An employer's list of people to write to
     ['Stellenangebote', 'Zum Kandidatenpool'],
     ['Unternehmen', 'Kandidatenpool'],
@@ -212,6 +218,13 @@ describe('a site that takes other companies’ jobs', () => {
     '上場企業',
     '法人のお客様へ',
     '求人情報',
+    ...'システム 商品 材料 製品 部品の'
+      .split(' ')
+      .flatMap((what) => [
+        `${what}採用をご検討の方`,
+        `${what}採用をお考えの方`,
+        `${what}採用のご相談`,
+      ]),
     ...'M&A Ｍ＆Ａ 不動産の 投資'.split(' ').map((what) => `${what}案件を掲載する`),
   ])('asks for none with an employer’s own words in Japanese: %s', (says) => {
     expect(takesJobs(page(says))).toBe(false);

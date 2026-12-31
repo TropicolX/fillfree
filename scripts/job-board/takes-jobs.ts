@@ -22,7 +22,8 @@ const POSTS = only(
   '(?:jetzt )?stellen?(?:angebote?|anzeigen?)? (?:aufgeben|inserieren|schalten)',
   'personalanfrage|(?:zum )?kandidatenbörse',
   'plaats (?:een |je )?vacature|(?:gratis )?vacature plaatsen',
-  // An insurer has a way in for employers too, but of the Dutch sites seen with jobs, none did.
+  // An insurer has a way in for employers too, and a builder for its clients, but of the Dutch sites
+  // seen with jobs, none did.
   '(?:voor )?werkgevers|voor opdrachtgevers|personeel aanvragen',
   // An ad alone can be for a car, and is what a newspaper sells.
   "(?:déposer|publier) une (?:annonce d['’]emploi|offre(?: d['’]emploi)?)",
@@ -38,7 +39,8 @@ const POSTS = only(
 const POSTS_IN_JAPANESE = new RegExp(
   [
     '採用(?:の?ご)?担当者?(?:様|の?方)',
-    '採用(?:のご相談|をお考え|をご検討)',
+    // Not of a product: "製品の採用をご検討の方"
+    '(?<!(?:システム|商品|材料|製品|部品)の?)採用(?:のご相談|をお考え|をご検討)',
     // Not a broker's, whose are companies or property: "M&A案件を掲載する"
     '(?:求人|(?<!(?:M A|Ｍ Ａ|不動産|投資)の?)案件)(?:広告)?(?:の|を)?掲載(?:$|する|について|の|はこちら|希望)',
     '(?:エンジニア|人材|医師|看護師) ?を ?(?:お探し|お求め|依頼)',
@@ -63,8 +65,13 @@ const WAYS_IN = [
     '(?:für )?arbeitgeber(?: ?innen)?',
     '(?:für )?(?:bewerber(?: ?innen)?|jobsuchende|kandidat(?:en| ?innen))|für (?:pflege)?fachkräfte',
   ],
+  // There a "Fachkraft" can be who works at one already.
   [
-    'für (?:einrichtungen|firmen|kunden|unternehmen)',
+    'für einrichtungen',
+    'für (?:bewerber(?: ?innen)?|jobsuchende|kandidat(?:en| ?innen)|pflegefachkräfte)',
+  ],
+  [
+    'für (?:firmen|kunden|unternehmen)',
     'für (?:bewerber(?: ?innen)?|jobsuchende|kandidat(?:en| ?innen)|(?:pflege)?fachkräfte)',
   ],
   [
