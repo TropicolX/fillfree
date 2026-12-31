@@ -173,8 +173,17 @@ const NOT_IN_JAPANESE = '(?!(?:会社)?(?:では|じゃ)(?:ありません|な[�
 
 /** Whose what's said is, in any of the languages: "our hospitals", "nos agences". */
 const OUR = String.raw`(?:our|unser(?:e[mnrs]?)?|ons|onze|nos|notre|noss[ao]s?|nuestr[ao]s?|наш\p{L}*)`;
-/** What an agency or a job board calls its own as well: "jobs from our clients", "on our site". */
-const ITS_CLIENTS = String.raw`(?:(?:[\p{L}-]{1,30} )?(?:auftraggeber|client|customer|klant|kund|opdrachtgever|parceir|partenaire|partner|заказчик|клиент|партн)|(?:database|network|(?:web)?site)(?!\p{L}))`;
+/** Not the clients themselves but who looks after them: "our customer service", "Kundendienst". */
+const LOOKS_AFTER = String.raw`(?!\p{L}*[ -]?(?:care|contact|dienst|service|support))`;
+/**
+ * What an agency or a job board calls its own as well: "jobs from our clients", "on our site". A
+ * network is an employer's where it's of its places: "our network of hospitals".
+ */
+const ITS_CLIENTS = [
+  String.raw`(?:(?!services? )[\p{L}-]{1,30} )?(?:auftraggeber|client|customer|klant|kund|opdrachtgever|parceir|partenaire|partner|заказчик|клиент|партн)${LOOKS_AFTER}`,
+  String.raw`network(?!\p{L}| of (?!(?:[\p{L}-]{1,30} )?(?:client|compan|customer|employer|partner)))`,
+  String.raw`(?:database|(?:web)?site)(?!\p{L})`,
+].join('|');
 /**
  * And what it says of its own: "Travel nurse jobs at Northwind Hospital", "5,000 jobs across our
  * stores". Not "at your service".
