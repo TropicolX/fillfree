@@ -33,6 +33,8 @@ const POSSESSIVE = /\b(?:my|our|their|his|her|its|your)\s+(?:[\w'’-]+\s+)?$/i;
  */
 const ELSE =
   /\b(?:(?:it|he|she|they|you|who|which|that)|(?:the|an?|my|our|their|his|her|its|this|that)(?:\s+(?!(?:I|we|and|but|or|so|then)\s)[\p{L}-]+){1,2})\s+(?:\p{L}+ly\s+)?$/iu;
+/** ... or a name, past a sentence's first word: "how Kelpline runs its ramps". */
+const NAMED = /\p{L},?\s+\p{Lu}\p{Ll}[\p{L}’'-]*\s+(?:\p{Ll}+ly\s+)?$/u;
 const DOES =
   /^(?:runs|leads|manages|owns|heads|directs|builds|creates|launches|designs|drives|oversees|supervises)$/i;
 
@@ -54,7 +56,8 @@ function claimsNothing(words: string, said: string, at: number): boolean {
   const before = words.slice(0, at);
   if (AIM.test(before) && !DONE.test(said)) return true;
   if (BELONGS.test(said) && POSSESSIVE.test(before)) return true;
-  if ((DONE.test(said) || DOES.test(said)) && ELSE.test(before)) return true;
+  if ((DONE.test(said) || DOES.test(said)) && (ELSE.test(before) || NAMED.test(before)))
+    return true;
   const after = words.slice(at + said.length);
   return NOT_CLAIMS.some(([word, next]) => word.test(said) && next.test(after));
 }
