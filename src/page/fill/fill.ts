@@ -1,6 +1,7 @@
 import { accepts, type Fit } from '../../engine/fit';
 import type { Field } from '../snapshot/fields';
 import type { ElementIds } from '../snapshot/ids';
+import { keptOnlyANumber, knowNumberBox } from '../snapshot/number-boxes';
 import { seenText } from '../snapshot/text';
 import {
   announce,
@@ -56,13 +57,19 @@ function typeInto(element: Element, text: string): FillResult {
   if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) {
     return { done: false, why: 'not-yet' };
   }
+  const held = element.value;
   putWords(element, text);
   // Words the field threw away, as a time field does with a date or a number field with words,
   // left it empty: not filled. A page that only reformats them (a phone's mask)
   // filled it, and says how.
-  return text !== '' && element.value === ''
-    ? { done: false, why: 'refused' }
-    : { done: true, value: element.value };
+  if (text !== '' && element.value === '') return { done: false, why: 'refused' };
+  // One that kept the figures and dropped the rest holds what nobody said: it's put back.
+  if (keptOnlyANumber(text, element.value)) {
+    knowNumberBox(element);
+    putWords(element, held);
+    return { done: false, why: 'refused' };
+  }
+  return { done: true, value: element.value };
 }
 
 /** The option chosen: a list's by its value, a radio button by pressing it, as a person would. */

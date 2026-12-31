@@ -198,6 +198,51 @@ describe('filling a field on the page', () => {
     });
   });
 
+  /** A plain box whose script keeps the figures of what's typed, in threes, as Workable's does. */
+  const onlyFigures = (box: HTMLInputElement | HTMLTextAreaElement | null) => {
+    box?.addEventListener('input', () => {
+      const figures = box.value.replace(/\D/g, '');
+      box.value = figures.replace(/\B(?=(\d{3})+$)/g, ',');
+    });
+  };
+
+  it.each([
+    ['<input name="pay">', ''],
+    ['<textarea name="pay"></textarea>', ''],
+    ['<input name="pay" value="40,000">', '40,000'],
+  ])(
+    'takes back a number made of two amounts, and reads the box as a number’s after: %s',
+    async (box, held) => {
+      const root = page(`<label>Salary expectations ${box}</label>`);
+      const input = root.querySelector<HTMLInputElement | HTMLTextAreaElement>('[name="pay"]');
+      onlyFigures(input);
+      const before = read(root);
+      const asked = before.field('Salary expectations');
+      expect(asked.kind).not.toBe('number');
+      expect(await fill(asked, text('£45,000 to £55,000 a year'), before.ids)).toEqual({
+        done: false,
+        why: 'refused',
+      });
+      expect(input?.value).toBe(held);
+
+      const { ids, field } = read(root);
+      const again = field('Salary expectations');
+      expect(again.kind).toBe('number');
+      expect(await fill(again, text('48000'), ids)).toEqual({ done: true, value: '48,000' });
+    },
+  );
+
+  it('leaves a box as it was read where all it did was write an amount its own way', async () => {
+    const root = page('<label>Salary expectations <input name="pay"></label>');
+    onlyFigures(root.querySelector('input'));
+    const { ids, field } = read(root);
+    expect(await fill(field('Salary expectations'), text('£45,000'), ids)).toEqual({
+      done: true,
+      value: '45,000',
+    });
+    expect(read(root).field('Salary expectations').kind).toBe('text');
+  });
+
   it('leaves a list box’s options for later, rather than calling them gone', async () => {
     const root = page(`
       <div role="listbox" aria-label="Preferred office">

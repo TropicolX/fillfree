@@ -90,6 +90,17 @@ describe('fitting a value to its field', () => {
     });
     expect(fit(field({ kind: 'number' }), '2.5')?.kind).toBe('text');
     expect(fit(field({ kind: 'number' }), 'about five')).toBeUndefined();
+    // An amount as a person writes one, and no two of them, nor one said in part.
+    const amount = (said: string) => {
+      const fitted = fit(field({ kind: 'number' }), said);
+      return fitted?.kind === 'text' ? fitted.text : undefined;
+    };
+    expect(['45,000', '£45,000', '$ 1,045,000.50', '25.50 '].map(amount)).toEqual([
+      ...['45000', '45000', '1045000.50', '25.50'],
+    ]);
+    expect(['£45,000 to £55,000', '45,00', '45k', '£45,000 a year', '45,0000'].map(amount)).toEqual(
+      [undefined, undefined, undefined, undefined, undefined],
+    );
     // Within the page's own limits, as numbers.
     const upTo10 = field({ kind: 'number', limits: { min: '0', max: '10' } });
     expect(fit(upTo10, '9')?.kind).toBe('text');
