@@ -32,7 +32,13 @@ describe('how long an answer runs', () => {
       { kind: 'fewest-words', count: 100 },
       { kind: 'most-words', count: 120 },
     ];
-    expect(asked(45, ...both)).toEqual([86, 108]);
+    expect(asked(45, ...both)).toEqual([100, 110]);
+    // A box too small for the fewest asked for gets what fits it.
+    const small: Rule[] = [
+      { kind: 'fewest-words', count: 100 },
+      { kind: 'most-characters', count: 300 },
+    ];
+    expect(asked(45, ...small)).toEqual([36, 45]);
   });
 
   it('is always at least a word, and never more at the least than at the most', () => {

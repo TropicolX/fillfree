@@ -31,15 +31,21 @@ export function lengthFor(facts: readonly string[], rules: readonly Rule[]): Len
   const longest = given > 90 ? LONGEST_TOLD : LONGEST;
   let most = Math.min(longest, Math.max(SHORTEST * 1.4, toFive(given * MOST)));
   let least = Math.min(most * 0.8, Math.max(SHORTEST, toFive(given * LEAST)));
-  for (const rule of rules) {
-    if (rule.kind === 'fewest-words') {
-      least = Math.max(least, rule.count * 1.05);
-      most = Math.max(most, rule.count * 1.3);
-    }
+  let fewest = 0;
+  for (const rule of rules) if (rule.kind === 'fewest-words') fewest = Math.max(fewest, rule.count);
+  if (fewest > 0) {
+    least = Math.max(least, fewest * 1.05);
+    most = Math.max(most, fewest * 1.3);
   }
   for (const rule of rules) {
-    if (rule.kind === 'most-words') most = Math.min(most, rule.count * 0.9);
+    // Never under the middle of a range, so "100 to 120 words" leaves some to land in.
+    if (rule.kind === 'most-words')
+      most = Math.min(most, Math.max(rule.count * 0.9, (fewest + rule.count) / 2));
     if (rule.kind === 'most-characters') most = Math.min(most, (rule.count * 0.9) / LETTERS);
   }
-  return [Math.max(1, Math.floor(Math.min(least, most * 0.8))), Math.max(2, Math.floor(most))];
+  const asked = Math.min(least, most * 0.8);
+  return [
+    Math.max(1, Math.floor(fewest < most ? Math.max(asked, fewest) : asked)),
+    Math.max(2, Math.floor(most)),
+  ];
 }
