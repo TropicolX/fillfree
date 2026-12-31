@@ -179,7 +179,7 @@ interface Filled {
 function inWhole(jobs: number, { newest, inATable }: Filled): number[] {
   const isApart = jobs >= newest * TIMES;
   const others = isApart ? jobs - newest : jobs;
-  const tables = Math.max(1, Math.ceil(others / inATable));
+  const tables = Math.ceil(others / inATable);
   const upTo = (table: number) => Math.floor((others * table) / tables);
   const each = Array.from({ length: tables }, (_, table) => upTo(table + 1) - upTo(table));
   return isApart ? [...each, newest] : each;
@@ -191,15 +191,12 @@ function inWhole(jobs: number, { newest, inATable }: Filled): number[] {
  */
 function wholeOf(held: readonly EmployerJobs[], filled: Filled): EmployerJobs[][] {
   const posted = held.flatMap(({ jobs }) => jobs.map(({ postedAt }) => postedAt ?? 0));
-  const each = inWhole(posted.length, filled);
-  if (each.length === 1) return [[...held]];
   const places = posted.map((_, at) => at);
   places.sort((one, other) => (posted[other] ?? 0) - (posted[one] ?? 0));
-  const newest = posted.length >= filled.newest * TIMES ? filled.newest : 0;
-  const inOrder = places.slice(newest).sort((one, other) => one - other);
-  inOrder.push(...places.slice(0, newest));
+  const inOrder = places.slice(filled.newest).sort((one, other) => one - other);
+  inOrder.push(...places.slice(0, filled.newest));
   let from = 0;
-  return each.map((count) => {
+  return inWhole(posted.length, filled).map((count) => {
     const its = new Set(inOrder.slice(from, (from += count)));
     return only(held, (at) => its.has(at));
   });

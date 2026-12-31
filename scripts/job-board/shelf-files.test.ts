@@ -477,7 +477,6 @@ describe('the shelves’ files', () => {
     });
 
     it('and are counted so, for as many files as can be put up', () => {
-      // Two whole tables and three days’, where there’d be two whole ones and a pack each.
       const held = (count: number) => [{ employer: NORTHWIND, jobs: jobs(0, count) }];
       for (let day = 0; day < 4; day += 1) writeFrom(NOW + day * DAY, held(30 + day));
       expect(shelf().parts).toHaveLength(5);
@@ -487,20 +486,27 @@ describe('the shelves’ files', () => {
       expect(shelf().parts).toHaveLength(6);
       most(11);
       expect(partsOf().map(([, count]) => count)).toEqual([17, 17]);
+
+      // One more than two tables can have: written whole it would be in three as well.
+      rmSync(at(), { recursive: true });
+      writeFrom(NOW + 5 * DAY, held(40));
+      writeShelves(folder, held(41), NOW + 6 * DAY, { inATable: 20, most: 5 });
+      expect(partsOf().map(([, count]) => count)).toEqual([20, 20, 1]);
     });
   });
 
   it('keep none of the last ones where one of those was too big to be put up', () => {
     write(NOW, ...jobs(0, 40));
-    write(NOW + DAY, ...jobs(0, 41));
+    const held = [{ employer: NORTHWIND, jobs: jobs(0, 41) }];
+    writeShelves(folder, held, NOW + DAY, { none: ['Kelpline'] });
     const [first = '', day = ''] = shelf().parts.map(({ name }) => name);
     writeFileSync(at(tableFile(first)), Buffer.alloc(MOST_BYTES + 1));
-    writeShelves(folder, [{ employer: NORTHWIND, jobs: jobs(0, 41) }], NOW + DAY, { inATable: 39 });
+    writeShelves(folder, held, NOW + DAY, { inATable: 39, none: ['Tidewater'] });
     const names = shelf().parts.map(({ name }) => name);
     expect(names).toHaveLength(2);
     expect(names).not.toContain(day);
     expect(new Set(readdirSync(at()))).toEqual(
-      new Set(['index.json', 'words', ...names.map(tableFile)]),
+      new Set(['index.json', 'words', index().none, ...names.map(tableFile)]),
     );
     expect(new Set(readdirSync(at('words')))).toEqual(new Set(names));
   });
