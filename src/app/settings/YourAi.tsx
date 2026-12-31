@@ -275,9 +275,12 @@ export function YourAi({
    * plan's usage is used up: then the row is one that works, and says why under it, in place of
    * what a test said before.
    */
-  const unanswered = async ({ id }: Connection, outcome: Outcome | undefined) => {
+  const unanswered = async (connection: Connection, outcome: Outcome | undefined) => {
+    const { id } = connection;
     const found = await load().catch(() => undefined);
     if (found === undefined || found.signedOut.has(id)) return;
+    // Stopped as it went through: "Nothing was connected" was heard, and isn't so.
+    if (outcome === undefined) setSaid(`${connectionName(connection)} is connected again.`);
     setTested(({ [id]: _, ...others }) =>
       outcome === undefined ? others : { ...others, [id]: { status: 'failed', failed: outcome } },
     );

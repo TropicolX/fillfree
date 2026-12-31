@@ -260,6 +260,9 @@ describe('a signed-out AI in settings’ “Your AI”', () => {
     await expect
       .element(rows().first())
       .toMatchTextContent(/^Your ChatGPT planThe model gpt-sol ChangeTest itSign outIn use$/);
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('Your ChatGPT plan is connected again.');
   });
 
   it('leaves the keyboard where they’ve gone as a try fails', async () => {
