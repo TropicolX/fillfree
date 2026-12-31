@@ -19,6 +19,7 @@ describe('a number a page kept of what was put in its box', () => {
     ['2 months', '2'],
     ['around 45k', '45'],
     ['£25.50', '2550'],
+    ['25.50', '2550'],
     ['$25.5', '255'],
     ['45.000', '45'],
     ['1.5', '15'],
@@ -50,6 +51,7 @@ describe('a number a page kept of what was put in its box', () => {
     ['(022) 000.0000', '0220000000'],
     ['+47 22.00.00.00', '4722000000'],
     ['022.000.0000', '0220000000'],
+    ['022.00.00', '0220000'],
     ['02.20.00.00.00', '0220000000'],
     ['2031-03-10', '20310310'],
     // Not a number: a date read from words, words cut or changed, and nothing at all.

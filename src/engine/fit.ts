@@ -247,7 +247,7 @@ const withinLimits = (field: Field, text: string) =>
   (field.limits.min === undefined || text >= field.limits.min) &&
   (field.limits.max === undefined || text <= field.limits.max);
 
-/** An amount as a person writes one: "48,000", "£48,000", "$25.50". */
+/** An amount as a person writes one: "52,000", "£52,000", "$25.50". */
 const AMOUNT = /^\p{Sc}?\s?(\d{1,3}(,\d{3})+|\d+)(\.\d{1,2})?$/u;
 
 /**
@@ -270,7 +270,7 @@ export function fit(field: Field, value: string): Fit | undefined {
       : { kind: 'text', ...words };
   }
   if (field.kind === 'number') {
-    // An amount as it's said, "£48,000", goes in as the number it is.
+    // An amount as it's said, "£52,000", goes in as the number it is.
     const said = AMOUNT.test(text) ? text.replace(/[^\d.]/g, '') : text;
     // Within the page's own limits too, compared as numbers: "9" is under "10".
     const number = Number(said);

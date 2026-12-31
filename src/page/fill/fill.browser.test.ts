@@ -228,7 +228,7 @@ describe('filling a field on the page', () => {
       const { ids, field } = read(root);
       const again = field('Salary expectations');
       expect(again.kind).toBe('number');
-      expect(await fill(again, text('48000'), ids)).toEqual({ done: true, value: '48,000' });
+      expect(await fill(again, text('52000'), ids)).toEqual({ done: true, value: '52,000' });
     },
   );
 

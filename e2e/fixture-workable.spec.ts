@@ -123,9 +123,9 @@ test('asks for one number where a box can’t take the range they saved, and lea
     'You saved £45,000 to £55,000 a year. This one’s yours to choose.',
   );
   await expect(pay).toHaveValue('');
-  await card.getByRole('textbox').fill('£48,000');
+  await card.getByRole('textbox').fill('£52,000');
   await card.getByRole('textbox').press('Enter');
-  await expect(pay).toHaveValue('48,000');
+  await expect(pay).toHaveValue('52,000');
   await expect(card.getByRole('heading')).toHaveText('Are you willing to relocate?');
 });
 

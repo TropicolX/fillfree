@@ -5,7 +5,7 @@
  * and come back as a number, and is read as a number field from then on.
  */
 
-/** A number by itself, as a page may write one: "48,000", "€48.000,50", "-5", "25.5". */
+/** A number by itself, as a page may write one: "52,000", "€52.000,50", "-5", "25.5". */
 const NUMBER = /^(\p{Sc}\s?)?-?(\d{1,3}([.,'’\s]\d{3})+|\d+)([.,]\d+)?(\s?\p{Sc})?$/u;
 
 /** Its value, the last mark being the decimal's where one or two figures follow it. */
