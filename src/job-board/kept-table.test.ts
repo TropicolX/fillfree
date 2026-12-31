@@ -181,12 +181,13 @@ describe('a table as it’s kept in the browser', () => {
     };
     const now = Object.fromEntries(Object.keys(found).map((title) => [title, titleWords(title)]));
     // They're kept as they were found, so where `found` has to change `FORM` does too.
-    expect({ FORM, found: now }).toEqual({ FORM: 5, found });
+    expect({ FORM, found: now }).toEqual({ FORM: 6, found });
     expect([...titleNumbers(['Night Cook', 'Løper 🚢'])]).toEqual([3_608_643_383, 3_476_327_063]);
     // The numbers that what they say of a level is kept as.
     const levels = {
       ...{ 'Night Cook': 0, 'Purser Intern': 1, 'New Grad Pilot': 2, 'Junior Cook': 3 },
       ...{ 'Sr. Pilot': 4, 'Lead Diver': 5, 'Head of Tides': 6, 'Tide Engineer II': 7 },
+      ...{ 'Fresher Tide Modeller': 2, 'Rigging Apprenticeship': 3 },
     };
     expect([...saidByTitles(Object.keys(levels))]).toEqual(Object.values(levels));
     for (const [title, words] of Object.entries(everyWord)) {
