@@ -13,7 +13,7 @@ import { feedAlone, type EveryJob } from './job-board';
 const job = (id: number, over: Partial<JobInput> & { id?: string; createdAt?: number } = {}): Job =>
   Job.parse({
     ...{ id: `j${String(id)}`, createdAt: 1_000 - id, updatedAt: 0 },
-    ...{ source: 'remote-ok', sourceId: String(id), title: 'Harbour Pilot' },
+    ...{ source: 'remote-ok', sourceId: String(id), title: `Harbour Pilot ${String(id)}` },
     ...{ company: 'Harbour Ferries', place: 'Ystad', listing: 'https://example.com/pilot' },
     ...over,
   });
@@ -93,8 +93,7 @@ describe('the jobs read into the page', () => {
     expect(await idsOf(here, { page: 2 })).toEqual(['j4']);
     expect(await here.jobAt('j2')).toEqual({ job: job(2), isNew: true });
     expect(await here.jobAt('j9')).toBeUndefined();
-    // The others are one job, in as many places.
-    expect(await here.atCompanyOf(job(1), 2)).toEqual({ jobs: jobs(2), count: 3 });
+    expect(await here.atCompanyOf(job(1), 2)).toEqual({ jobs: jobs(2, 3), count: 3 });
   });
 
   it('count “Posted” back from when they were read', async () => {
@@ -220,23 +219,23 @@ describe('the jobs read into the page', () => {
         id,
         title,
       ]);
-    const [fifth, pilot] = [['j5', 'Purser'], 'Harbour Pilot'];
+    const fifth = ['j5', 'Purser'];
     expect(await idsOf(here, { order: 'fit' })).toEqual(['j7', 'j5', 'j2']);
     const told = tellings(here);
     await here.become('j5', job(5, { title: 'Purser' }));
     expect(told).toHaveBeenCalledOnce();
-    expect(await shown('fit')).toEqual([['j7', pilot], fifth, ['j2', 'Diver']]);
+    expect(await shown('fit')).toEqual([['j7', 'Harbour Pilot 7'], fifth, ['j2', 'Diver']]);
     // One that's by another id once it's kept has its place still, by its own fit.
     await here.become('j7', job(1));
-    expect(await shown('fit')).toEqual([fifth, ['j2', 'Diver'], ['j1', pilot]]);
+    expect(await shown('fit')).toEqual([fifth, ['j2', 'Diver'], ['j1', 'Harbour Pilot 1']]);
     // One joined to one they keep is that one, once.
     await here.become('j1', job(2, { title: 'Diver' }));
     expect(await shown('fit')).toEqual([fifth, ['j2', 'Diver']]);
-    expect(await shown('newest')).toEqual([['j9', pilot], ['j2', 'Diver'], fifth]);
+    expect(await shown('newest')).toEqual([['j9', 'Harbour Pilot 9'], ['j2', 'Diver'], fifth]);
 
     come();
     await working;
-    expect(await shown('fit')).toEqual([['j9', pilot], fifth, ['j2', 'Diver']]);
+    expect(await shown('fit')).toEqual([['j9', 'Harbour Pilot 9'], fifth, ['j2', 'Diver']]);
   });
 
   it('go on with the languages that are known, until each of these has its fit', async () => {

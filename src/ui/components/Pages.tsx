@@ -1,6 +1,7 @@
-import type { MouseEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { pageNumbers } from '../../lib/pages';
 import { figure } from '../../lib/written-in';
+import { opensHere } from '../opens-here';
 import styles from './pages.module.css';
 
 /*
@@ -8,10 +9,6 @@ import styles from './pages.module.css';
  * before and one can be opened in a tab of its own, with a way to the one before and the one after.
  * At an end the way past it keeps its room, so the others stay under the pointer.
  */
-
-/** Whether a press on a link opens it here, not in another tab or window, or as a download. */
-const opensHere = ({ button, metaKey, ctrlKey, shiftKey, altKey }: MouseEvent) =>
-  button === 0 && !metaKey && !ctrlKey && !shiftKey && !altKey;
 
 /** A chevron, pointing back or on. */
 const Chevron = ({ back = false }: { back?: boolean }) => (

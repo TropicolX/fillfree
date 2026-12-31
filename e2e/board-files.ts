@@ -102,6 +102,13 @@ export function madeUp(
   return by.filter(({ jobs }) => jobs.length > 0);
 }
 
+/** Those jobs each by a title of its own, as the list has one row for a company's with the same. */
+export const titledApart = (held: readonly EmployerJobs[]): EmployerJobs[] =>
+  held.map(({ employer, jobs }) => ({
+    employer,
+    jobs: jobs.map((job) => ({ ...job, title: `${job.title} for ${job.job}` })),
+  }));
+
 /** An employer with its jobs, as they're put on a shelf one at a time. */
 interface Held {
   employer: BoardEmployer;

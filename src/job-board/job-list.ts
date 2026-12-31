@@ -82,10 +82,21 @@ export interface ListOf {
   fits?: ListFits | undefined;
 }
 
+/** What a row's job is beside it: the company's others found with the same title. */
+export interface Others {
+  count: number;
+  /** In how many places they are that the row's own isn't in. */
+  places: number;
+  /** In how many places all of them are, the row's own among them. */
+  inAll: number;
+}
+
 /** A job as a row has it: its languages where only its own posting says them. */
 export interface RowOf extends KeptRead {
   job: ListedJob;
   isNew: boolean;
+  /** Those it's the row of too, where there are any. */
+  others?: Others;
 }
 
 /** The orders the list takes: newest first, or best fit first. */
@@ -118,12 +129,14 @@ export interface CompanyNamed {
 }
 
 export interface PageOf {
-  /** Where the page is among those found. */
+  /** Where the page is among the rows of those found. */
   at: Paged;
   /** None best fit first without the fits. */
   rows?: RowOf[];
   /** How many the search finds in all. */
   found: number;
+  /** How many rows they make, as a job in many places has one. */
+  rowCount: number;
   /** How many more it would find in other places than they look in: 0 for one that says where. */
   elsewhere: number;
   /** The company the search names, where it has jobs. */
@@ -397,16 +410,54 @@ function jobList(
   const theSame = once(() => oneJobWith(mine, oneJob()));
   /** The first few of some places whose jobs aren't one job in many. */
   const eachOnce = (places: Uint32Array, few: number): number[] => {
-    const { of } = theSame();
-    const seen = new Set<number>();
+    const { of, count } = theSame();
+    const seen = new Uint8Array(count);
     const first: number[] = [];
     for (const at of places) {
       if (first.length === few) break;
       const one = of[at] ?? 0;
-      if (!seen.has(one)) first.push(at);
-      seen.add(one);
+      if (seen[one] === 0) first.push(at);
+      seen[one] = 1;
     }
     return first;
+  };
+  /** How many the jobs found are with each that's in many places once. */
+  const countOnce = (found: Uint8Array): number => {
+    const { of, count } = theSame();
+    const seen = new Uint8Array(count);
+    let different = 0;
+    for (let at = 0; at < size; at += 1) {
+      const one = of[at] ?? 0;
+      if (found[at] !== 1 || seen[one] === 1) continue;
+      seen[one] = 1;
+      different += 1;
+    }
+    return different;
+  };
+  /** Each place a job is in, by its words. */
+  const placesAt = (at: number) =>
+    mine[at]?.place.split('; ').filter(Boolean) ?? table.placeAt(at - first).places;
+  /** What each of these is beside itself, among the jobs found: its row's `others`, by its place. */
+  const othersOf = (rows: readonly number[], found: Uint8Array): Map<number, Others> => {
+    const { of, count } = theSame();
+    const isOfRow = new Uint8Array(count);
+    const theirs = new Map<number, number[]>();
+    for (const at of rows) {
+      isOfRow[of[at] ?? 0] = 1;
+      theirs.set(of[at] ?? 0, []);
+    }
+    for (let at = 0; at < size; at += 1) {
+      const one = of[at] ?? 0;
+      if (found[at] === 1 && isOfRow[one] === 1) theirs.get(one)?.push(at);
+    }
+    return new Map(
+      rows.map((at) => {
+        const its = theirs.get(of[at] ?? 0) ?? [];
+        const inAll = new Set(its.flatMap(placesAt)).size;
+        const places = inAll - new Set(placesAt(at)).size;
+        return [at, { count: its.length - 1, places, inAll }];
+      }),
+    );
   };
 
   const jobIn = (at: number): ListedJob | undefined => {
@@ -500,13 +551,16 @@ function jobList(
       const { newest, bestFirst } = saysWhere(search) ? everyOne : theirs;
       const isAmong = (at: number) => isFound[at] === 1;
       const its = countIn(isFound);
-      const on = pageOf(page, its, each);
+      // Where they're all one job there's no other to make room for, so each place has its row.
+      const different = countOnce(isFound);
+      const rowCount = different === 1 ? its : different;
+      const on = pageOf(page, rowCount, each);
       const company = companyIn(search, isFound);
       // Most find more than a few by themselves, and need no second look.
       const mayBeFew = company === undefined && its + elsewhere <= FEW;
       const alone = mayBeFew ? foundAlone(search, now) : undefined;
       const found = {
-        ...{ at: on, found: its, elsewhere },
+        ...{ at: on, found: its, rowCount, elsewhere },
         ...(company && { company }),
         ...(alone !== undefined && { alone }),
       };
@@ -515,9 +569,17 @@ function jobList(
           ? bestFirst()?.filter((at) => isAmong(at) && !isToCome(mine[at]))
           : newest().filter(isAmong);
       if (inOrder === undefined) return found;
-      const rows = [...inOrder.subarray(on.from, on.to)].flatMap(rowOf);
+      const firstOf = (few: number) =>
+        different === 1 ? [...inOrder.subarray(0, few)] : eachOnce(inOrder, few);
+      const onPage = firstOf(on.to).slice(on.from);
+      const others = different === 1 ? undefined : othersOf(onPage, isFound);
+      const rows = onPage.flatMap((at) => {
+        const its = others?.get(at);
+        return rowOf(at).map((row) => (its?.count ? { ...row, others: its } : row));
+      });
       if (order === 'newest') return { rows, ...found };
-      for (const at of inOrder) {
+      // There's one they haven't sent within one more row than they've sent.
+      for (const at of firstOf(sent.size + 1)) {
         if ((fitted?.[at] ?? 0) <= STRONG_FIT) break;
         const best = jobIn(at)?.id;
         if (best !== undefined && !sent.has(best)) return { rows, ...found, best };

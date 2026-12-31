@@ -144,7 +144,7 @@ describe('the job board’s files', () => {
         ...{ count: 1, everywhere: 1, hasKept: false, boards: 1 },
         ...{ sources: [], currencies: [], languages: [] },
       },
-      page: { at: pageOf(1, 1, 25), rows: [], found: 1, elsewhere: 0 },
+      page: { at: pageOf(1, 1, 25), rows: [], found: 1, rowCount: 1, elsewhere: 0 },
     });
     const kept = async () => (await db.board.get(LIST_AS_LEFT)) !== undefined;
     await db.board.put(left([]));

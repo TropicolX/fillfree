@@ -16,7 +16,7 @@ import type { FitInUse } from './fit-scores';
  */
 
 /** Goes up as what's kept is written another way, or its jobs' fits are worked out another way. */
-const FORM = 2;
+const FORM = 3;
 
 /** The list as it was left, and a way to keep it. */
 export interface ListAsLeft {
@@ -117,14 +117,14 @@ export function listAsLeft({
     },
     async keep(fit, { known, all, page, order }) {
       const { places, theirs, here, newest, at, look } = known;
-      const { found, elsewhere, best, why } = page;
+      const { found, rowCount, elsewhere, best, why } = page;
       // What was new has been seen by the next time.
       const rows = page.rows?.map((row) => ({ ...row, isNew: false })) ?? [];
       try {
         await db.board.put({
           ...{ name: LIST_AS_LEFT, of: await stampOf(fit, known, version), all, order },
           page: {
-            ...{ at: page.at, rows, found, elsewhere },
+            ...{ at: page.at, rows, found, rowCount, elsewhere },
             ...(best !== undefined && { best, ...(why && { why }) }),
           },
           known: { places, theirs, here, newest, at, look },
