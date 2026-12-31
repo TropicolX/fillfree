@@ -113,6 +113,58 @@ describe('what a sentence asks for', () => {
       }
   });
 
+  it('is each of two that are joined, whichever comes first, and neither is in the title', () => {
+    const rungs = [
+      ...(['entry', 'junior', 'jr', 'mid', 'senior', 'sr'] as const),
+      ...(['staff', 'principal', 'lead', 'director'] as const),
+    ];
+    const levelsOf = {
+      entry: ['graduate', 'junior'],
+      junior: ['junior'],
+      jr: ['junior'],
+      mid: ['mid'],
+      senior: ['senior'],
+      sr: ['senior'],
+      staff: ['lead'],
+      principal: ['lead'],
+      lead: ['lead'],
+      director: ['director'],
+    } as const;
+    for (const [at, one] of rungs.entries())
+      for (const other of rungs.slice(at + 1))
+        for (const join of ['/', ' / ', ' or ', ' and ', ', '])
+          for (const [first, second] of [
+            [one, other],
+            [other, one],
+          ] as const) {
+            // "Entry" is a level only before one it leads to, or with its own word.
+            if (second === 'entry' || (first === 'entry' && !/^(?:junior|mid)$/.test(second)))
+              continue;
+            const said = `${first}${join}${second} engineer in Kiel`;
+            const { role, levels = [] } = asked(said)?.search ?? {};
+            expect([role, new Set(levels)], said).toEqual([
+              'engineer',
+              new Set([...levelsOf[first], ...levelsOf[second]]),
+            ]);
+          }
+  });
+
+  it('is no rank joined to what isn’t a level', () => {
+    for (const [said, role] of [
+      ['principal, posted this week, Kiel', 'principal'],
+      ['school principal, £80k in Kiel', 'school principal'],
+      ['principal and visa sponsorship in Kiel', 'principal'],
+      ['senior or mid shift nurse in Kiel', 'mid shift nurse'],
+      ['staff or senior nurse in Kiel', 'staff or nurse'],
+    ] as const)
+      expect(asked(said)?.search.role, said).toBe(role);
+    expect(asked('posted this week, senior or principal product manager')?.search).toMatchObject({
+      role: 'product manager',
+      levels: ['senior', 'lead'],
+    });
+    expect(asked('no mid/senior engineers, cook in Kiel')?.search.levels).toBeUndefined();
+  });
+
   it('is a level only of the titles that have it', () => {
     for (const role of [
       ...['engineer', 'developer', 'programmer', 'scientist', 'architect', 'designer', 'analyst'],

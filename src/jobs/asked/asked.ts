@@ -123,8 +123,29 @@ const HIRES = String.raw`(?! (?:(?:scheme|program(?:me)?)s? )?(?:(?:recruiter|so
 const ON_A_LADDER = String.raw`(?=(?: \S+){0,3} (?:engineer|developer|programmer|scientist|architect|designer|analyst|consultant|researcher)s?(?!\p{L}))`;
 /** Those "staff" is a rank before, as the level filter has it: a staff analyst is no lead. */
 const HAS_STAFF = String.raw`(?=(?: \S+){0,2} (?:engineer|developer|scientist|designer|architect|researcher)s?(?!\p{L}))`;
-/** "Senior or principal product manager": beside another level it's one too, whatever the job. */
-const BESIDE_A_LEVEL = String.raw`(?:(?<=\n ?(?:,|,? ?(?:or|and|&|/)) ?)(?:principal|distinguished)|(?<!(?:vice|assistant|deputy) )(?:principal|distinguished)(?= ?(?:,|,? ?(?:or|and|&|/)) ?(?:\n|(?:lead|director|vp|vice president)s?(?!\p{L}))))`;
+/** A rank as a title has it, and what joins two: "mid/senior", "entry to mid level". */
+const RANK = String.raw`(?:entry|juniors?|jr\.?|mid|seniors?|snr\.?|sr\.?|staff|(?<!(?:vice|assistant|deputy) )principal|distinguished|leads?|directors?|vps?)${RUNG}(?!\p{L})`;
+const JOINED = String.raw`(?: ?(?:,|,? ?(?:n?or|and|&|/)) ?| to )`;
+const RANKS = phrase(String.raw`${RANK}(?:${JOINED}${RANK})+`);
+/** Those that are something else before most words: "mid shift", "school principal", "staff nurse". */
+const BARE_RANK = /(?<!\p{L})(?:entry|mid|staff|principal|distinguished)(?![- ]level|\p{L})/giu;
+const AFTER_MID = /^ (?:market|shift|atlantic)(?!\p{L})/iu;
+const AFTER_STAFF = new RegExp(`^${HAS_STAFF}`, 'iu');
+/**
+ * A sentence whose ranks beside another are said as the levels they are there: "mid/senior" as
+ * "mid-level/senior", and "senior or principal product manager" as "senior or principal-level".
+ */
+const rankedBeside = (sentence: string): string =>
+  sentence.replace(RANKS, (ranks: string, at: number) => {
+    const after = sentence.slice(at + ranks.length);
+    return ranks.replace(BARE_RANK, (rank, from: number) => {
+      const isLast = from + rank.length === ranks.length;
+      const isElse =
+        (/^mid$/i.test(rank) && isLast && AFTER_MID.test(after)) ||
+        (/^staff$/i.test(rank) && !AFTER_STAFF.test(after));
+      return isElse ? rank : `${rank}-level`;
+    });
+  });
 /**
  * Each level by its names. Those of a title ("Senior Designer") are found as they're typed, so
  * alone they ask for nothing more: `isTitle`.
@@ -174,7 +195,7 @@ const LEVEL_PHRASES: readonly { levels: readonly Level[]; words: RegExp; isTitle
     levels: ['lead'],
     // A school's principal and a staff nurse aren't on one of these ladders.
     words: phrase(
-      String.raw`(?:(?:team|tech(?:nical)?) )?(?:lead${RUNG}(?! gen)|leads(?! (?:gen|coordinator|manager|specialist|executive)))|(?:principal|staff)[- ]level|${BESIDE_A_LEVEL}|principal${ON_A_LADDER}|staff${HAS_STAFF}`,
+      String.raw`(?:(?:team|tech(?:nical)?) )?(?:lead${RUNG}(?! gen)|leads(?! (?:gen|coordinator|manager|specialist|executive)))|(?:principal|staff|distinguished)[- ]level|principal${ON_A_LADDER}|staff${HAS_STAFF}`,
     ),
     isTitle: true,
   },
@@ -215,6 +236,7 @@ class Sentence {
       .replace(/['‘]/g, '’')
       .replace(/["“”\s]+/g, ' ')
       .trim();
+    this.left = rankedBeside(this.left);
   }
 
   /** Takes the first of a phrase out, unless it's one they say they don't ask for. */
