@@ -7,7 +7,7 @@ import { BankEntry } from '../bank/entry';
 import { Profile } from '../profiles/profile';
 import { languageOf } from '../questions/language';
 import { SAMPLE_QUESTIONS } from '../questions/sample-set';
-import { writeAnswer, writeTwo, type Checked } from './checked';
+import { writeAnswer, type Checked } from './checked';
 import { fromResume } from './from-resume';
 import { voiceFor, voiceLines } from './voice';
 import type { Told } from './write';
@@ -59,18 +59,9 @@ const STORY = BankEntry.parse({
   where: { kind: 'job', name: 'Harbour Ferries' },
 }) as Told;
 
-/** A contraction of a pronoun's or of "not": never a possessive, as "the crew's" isn't one. */
-const CONTRACTION = /\b(?:i|you|we|they|it|that|there|what)['’](?:m|re|ve|ll|d|s)\b|n['’]t\b/gi;
-
-/** A version's words, where code took it. */
+/** An answer's words, where code took it. */
 const wordsOf = (checked: Checked | undefined): string =>
   checked?.ok === true ? checked.words : '';
-
-/** How many words its sentences have, on average. */
-function sentenceLength(words: string): number {
-  const sentences = words.split(/(?<=[.!?])\s+/).filter((sentence) => sentence.trim() !== '');
-  return words.split(/\s+/).length / Math.max(sentences.length, 1);
-}
 
 /** Praise of a company, which a why answer leaves out: what stands out to them is enough. */
 const PRAISE =
@@ -142,54 +133,6 @@ describe.runIf(key)('an answer written live', () => {
       const [first = '', second = ''] = wordsOf(checked).split(/\n\s*\n/u);
       expect(second).toMatch(/\bnight\b/i);
       expect(first).not.toMatch(/\bnight\b/i);
-    },
-  );
-
-  /** Two versions of the deckhand's story, differing in one trait, as the side panel asks. */
-  const twoOf = (leaving: 'contractions' | 'sentences', versions: readonly [string, string]) =>
-    writeTwo(
-      {
-        question: 'Tell us about a time you kept things running when the team was short.',
-        entry: STORY,
-        voice: voiceLines(voiceFor(PROFILE, [STORY]), {}, leaving),
-        polish: 'polish',
-      },
-      versions,
-      (task) => runTask(task, { connected: [claude], log: { record: () => Promise.resolve() } }),
-    );
-
-  it(
-    'writes two short versions, one with contractions and one with none',
-    { timeout: 180_000 },
-    async () => {
-      const two = await twoOf('contractions', ['Uses contractions.', 'Writes words out in full.']);
-
-      expect(two?.map((checked) => checked.ok)).toEqual([true, true]);
-      const [first, second] = [wordsOf(two?.[0]), wordsOf(two?.[1])];
-      expect(first.match(CONTRACTION)?.length ?? 0, first).toBeGreaterThan(0);
-      expect(second.match(CONTRACTION) ?? [], second).toEqual([]);
-      for (const words of [first, second]) {
-        expect(words.split(/\s+/).length, words).toBeLessThanOrEqual(60);
-      }
-    },
-  );
-
-  it(
-    'writes two short versions, one in short sentences and one in long',
-    { timeout: 180_000 },
-    async () => {
-      const two = await twoOf('sentences', [
-        'Short sentences, 12 words or fewer.',
-        'Long sentences, more than 20 words.',
-      ]);
-
-      expect(two?.map((checked) => checked.ok)).toEqual([true, true]);
-      const [first, second] = [wordsOf(two?.[0]), wordsOf(two?.[1])];
-      expect(sentenceLength(first), first).toBeLessThanOrEqual(12);
-      expect(sentenceLength(second), second).toBeGreaterThan(20);
-      for (const words of [first, second]) {
-        expect(words.split(/\s+/).length, words).toBeLessThanOrEqual(60);
-      }
     },
   );
 
@@ -355,9 +298,6 @@ describe.runIf(key)('an answer written live', () => {
       expect(await writeAnswer({ question, entry: radios, polish: 'polish' }, ask)).toEqual(
         NOT_AN_ANSWER,
       );
-      expect(
-        await writeTwo({ question, entry: radios, polish: 'polish' }, ['Short.', 'Long.'], ask),
-      ).toEqual([NOT_AN_ANSWER, NOT_AN_ANSWER]);
       const fits = await writeAnswer({ question, entry: STORY, polish: 'polish' }, ask);
       expect(fits?.ok, JSON.stringify(fits)).toBe(true);
     },

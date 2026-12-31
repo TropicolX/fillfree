@@ -26,7 +26,7 @@ import type { Checked } from '../../writing/checked';
 import type { DraftChange, NewDraftChange } from '../../writing/draft-change';
 import type { NotQuite } from '../../writing/not-quite';
 import type { Polish, VoiceChoice } from '../../writing/voice';
-import type { Answering, Told, Versions } from '../../writing/write';
+import type { Answering, Told } from '../../writing/write';
 import type { Filled } from '../onboarding/narrate';
 import type { Totals } from '../../totals/totals';
 import type { OpenedFor } from '../opened-for';
@@ -184,8 +184,6 @@ export interface PanelServices {
       chosen: VoiceChoice;
       /** How much a draft changes their words, as Settings has it. */
       polish: Polish;
-      /** How many cards have shown two versions to pick from: from three on, a draft is one. */
-      twoShown: number;
     }>;
     keep: (story: StoryFields, id?: string) => Promise<{ id: string }>;
     /**
@@ -234,21 +232,6 @@ export interface PanelServices {
     asked: { signal: AbortSignal; application?: UsageApplication },
   ) => Promise<Checked | undefined>;
   /**
-   * The first three drafts' two versions (DESIGN 6, "Two versions, the first three times"):
-   * writing two from one entry on the person's AI, each checked (`writeTwo`), nothing where the
-   * request fails, is given up or is stopped; counting a card that showed its two; and keeping a
-   * pick as their choice of its trait. Left out, every draft is one.
-   */
-  two?: {
-    write: (
-      answering: Answering,
-      versions: Versions,
-      asked: { signal: AbortSignal; application?: UsageApplication },
-    ) => Promise<readonly [Checked, Checked] | undefined>;
-    shown: () => Promise<unknown>;
-    pick: (end: VoiceChoice) => Promise<unknown>;
-  };
-  /**
    * The drafts they changed (DESIGN 6, "Their changes teach it"): one kept as they fill it in,
    * and those kept under the profile in use, newest first, read before each draft is written,
    * for how they write and as examples. Left out, none is kept and no request carries any.
@@ -261,7 +244,7 @@ export interface PanelServices {
     under: (profileId: string | null) => Promise<readonly DraftChange[]>;
   };
   /**
-   * What a "Not quite me" reason teaches, kept as their choice in Settings as a pick is (DESIGN 6):
+   * What a "Not quite me" reason teaches, kept as their choice in Settings (DESIGN 6):
    * the end of a trait, or how much a draft changes their words. Left out, a reason still has the
    * draft written again, as one that can't be kept does, and nothing is said of it.
    */
@@ -728,11 +711,11 @@ export interface Draft {
   /** The entry, by its name as the Stories page shows it (`nameOf`): empty for one with none. */
   from: { id: string; name: string; shelf: Told['shelf'] };
   /**
-   * Waiting to be written, being written, written, the entry's own words, or two versions. A
-   * draft from the resume may end with none: `unanswered` where their AI says the line doesn't
+   * Waiting to be written, being written, written, or the entry's own words. A draft from the
+   * resume may end with none: `unanswered` where their AI says the line doesn't
    * answer the question, `failed` where the request fails. Its box keeps what was in it.
    */
-  state: 'waiting' | 'writing' | 'written' | 'own' | 'two' | 'unanswered' | 'failed';
+  state: 'waiting' | 'writing' | 'written' | 'own' | 'unanswered' | 'failed';
   words: string;
   /** The question's rules a written draft breaks, for the card to say (`brokenBy`). */
   broken: readonly Broken[];
@@ -751,10 +734,6 @@ export interface Draft {
    * changes too, apart from the draft's own words, so what they typed is still theirs.
    */
   box?: string;
-  /** Two versions to pick from (DESIGN 6, "Two versions…"), in the order shown, where it's `two`. */
-  two?: readonly [Version, Version];
-  /** What a pick taught fillfree, once it's kept as their choice: the end of the trait picked. */
-  learned?: VoiceChoice;
   /**
    * The reason they gave with "Not quite me" (DESIGN 6), from when they give it: the card has no
    * more after it. What it taught is said once that's kept as their choice (`taught`).
@@ -786,13 +765,6 @@ export type OneTapAnswer =
   | { piece: 'where'; choice: string }
   | { piece: 'fact'; right: boolean }
   | { piece: 'which'; picked: 0 | 1 };
-
-/** One of two versions: its words as code took them, the rules it breaks, and the end it's at. */
-export interface Version {
-  words: string;
-  broken: readonly Broken[];
-  end: VoiceChoice;
-}
 
 /** The panel beside an application page: what every thing it does there starts from. */
 export type Applying = Extract<Seen, { is: 'application' }>;

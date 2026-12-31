@@ -3,7 +3,7 @@ import { API_SITES } from '../src/ai/sites';
 import { TIMING_WORDS } from '../src/writing/write';
 import { connectAnthropic, message } from './anthropic-stand-in';
 import { expect, test } from './fixtures';
-import { giveResume, putSetting } from './onboarding-steps';
+import { giveResume } from './onboarding-steps';
 import { cardIn, GREENHOUSE, panelBeside, runStatus, siteSaw, skipTo, type StandIn } from './sites';
 import { putRecord } from './storage';
 
@@ -81,8 +81,6 @@ test('drafts an open question’s answer from their story, as their resume and t
   await giveResume(page, 'alex-rivera.pdf');
   await connectAnthropic(page, extensionId);
   await putRecord(page, 'fillfree', 'bank', STORY);
-  // Past the first three cards that show two versions to pick from (DESIGN 6): each draft is one.
-  await putSetting(page, 'twoVersionsShown', 3);
 
   const { panel, job } = await panelBeside(context, extensionId, GREENHOUSE_LIMITED);
   const writings = await serveAnthropic(panel, DRAFTED);

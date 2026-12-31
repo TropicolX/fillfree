@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { API_SITES } from '../src/ai/sites';
 import { BOARD_APIS, expect, test } from './fixtures';
 import { connectLive, liveKey } from './live-ai';
-import { giveResume, putSetting, saveAnswers } from './onboarding-steps';
+import { giveResume, saveAnswers } from './onboarding-steps';
 import { cardIn, runStatus, toItsOwnCard } from './sites';
 
 /*
@@ -176,8 +176,6 @@ for (const [index, address] of SITES.entries()) {
     );
     if (AI) {
       await connectLive(page, extensionId);
-      // Past the first three drafts, which show two versions to pick from: each is one draft.
-      await putSetting(page, 'twoVersionsShown', 3);
     }
     const panel = await context.newPage();
     await panel.setViewportSize({ width: 380, height: 900 });

@@ -17,7 +17,7 @@ import {
 import type { Speech } from '../../ui/components/SayIt';
 import { AskCard } from './AskCard';
 import type { Card } from './cards';
-import type { Draft, Version } from './seen';
+import type { Draft } from './seen';
 
 /* The draft on a question's own card (DESIGN 6, "A draft on the question's card"), as a person sees it. */
 
@@ -367,18 +367,6 @@ describe('the draft on a question’s card', () => {
     render(draft({ state: 'own', words: TOLD }));
     await expect.element(box()).toHaveValue(TOLD);
     expect(overOf(box().element())).toBeNull();
-    // One of two versions, picked.
-    const version = { broken: [], end: 'short sentences' } as unknown as Version;
-    const two: [Version, Version] = [
-      { ...version, words: WRITTEN },
-      { ...version, words: TOLD },
-    ];
-    render(draft({ state: 'two', words: '', two }));
-    await expect.element(page.getByRole('group', { name: 'First version' })).toBeVisible();
-    render(draft());
-    await expect.element(box()).toHaveValue(WRITTEN);
-    expect(overOf(box().element())).toBeNull();
-    await expect.element(fillIn()).toBeEnabled();
     // A story swapped back to, as they left it.
     render(draft({ state: 'writing', words: '', swap: 'another' }));
     await expect.element(box()).toHaveAttribute('readonly');

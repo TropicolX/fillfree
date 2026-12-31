@@ -27,7 +27,6 @@ function services() {
     canHear: true,
     chosen: {},
     polish: 'light',
-    twoShown: 0,
   } as unknown as Awaited<ReturnType<NonNullable<AiServices['stories']>['asking']>>;
   const ai = {
     asking: vi.fn(() => Promise.resolve(asking)),
@@ -43,9 +42,6 @@ function services() {
     search: vi.fn(() => Promise.resolve({ name: 'Harbour Ferries', account: 'Anthropic' })),
     run: vi.fn(() => Promise.resolve({ read: true as const, hooks: [], planted: [] })),
     write: vi.fn(() => Promise.resolve(CHECKED)),
-    two: vi.fn(() => Promise.resolve([CHECKED, CHECKED] as const)),
-    shown: vi.fn(() => Promise.resolve()),
-    pick: vi.fn(() => Promise.resolve()),
   };
   const hold = { now: true };
   const held = holding(() => hold.now, {
@@ -58,7 +54,6 @@ function services() {
     site: { find: ai.find, read: ai.read },
     webSearch: { find: ai.search, run: ai.run },
     write: ai.write,
-    two: { write: ai.two, shown: ai.shown, pick: ai.pick },
   });
   return { ai, hold, held };
 }
@@ -77,7 +72,6 @@ async function everyOne(held: AiServices) {
     search: await held.webSearch?.find(ADDRESS),
     searchRun: await held.webSearch?.run(ADDRESS, APPLICATION),
     written: await held.write?.(ANSWERING, ASKED),
-    two: await held.two?.write(ANSWERING, ['Plainly.', 'Warmly.'], ASKED),
   };
 }
 
@@ -97,7 +91,6 @@ describe('holding their AI (SPEC 2.4)', () => {
       search: undefined,
       searchRun: { read: false },
       written: undefined,
-      two: undefined,
     });
     for (const service of [
       ai.hear,
@@ -110,7 +103,6 @@ describe('holding their AI (SPEC 2.4)', () => {
       ai.search,
       ai.run,
       ai.write,
-      ai.two,
     ])
       expect(service).not.toHaveBeenCalled();
   });
@@ -144,7 +136,6 @@ describe('holding their AI (SPEC 2.4)', () => {
       search: { name: 'Harbour Ferries', account: 'Anthropic' },
       searchRun: { read: true, hooks: [], planted: [] },
       written: CHECKED,
-      two: [CHECKED, CHECKED],
     });
     for (const service of [
       ai.hear,
@@ -157,7 +148,6 @@ describe('holding their AI (SPEC 2.4)', () => {
       ai.search,
       ai.run,
       ai.write,
-      ai.two,
     ])
       expect(service).toHaveBeenCalledOnce();
 
@@ -166,12 +156,10 @@ describe('holding their AI (SPEC 2.4)', () => {
     expect(ai.write).toHaveBeenCalledOnce();
   });
 
-  it('keeps stories, counts the two versions shown and keeps a pick as ever: none asks their AI', () => {
+  it('keeps stories as ever: that asks their AI nothing', () => {
     const { ai, held } = services();
 
     expect(held.stories?.keep).toBe(ai.keep);
-    expect(held.two?.shown).toBe(ai.shown);
-    expect(held.two?.pick).toBe(ai.pick);
   });
 
   it('leaves out what was left out', () => {

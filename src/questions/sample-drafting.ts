@@ -12,8 +12,7 @@ import { SAMPLE_QUESTIONS, type SampleQuestion } from './sample-set';
 /*
  * The set's questions drafted for each made-up person through fillfree's own
  * drafting, as the side panel drafts them (`drafting.ts`), for the checks on every answer to run
- * on. Each question is its own application: the set doesn't say which came from one form. Each is
- * drafted as one draft, as it is once they've picked between two versions three times (DESIGN 6).
+ * on. Each question is its own application: the set doesn't say which came from one form.
  */
 
 /** The set's questions whose drafts come from what they told fillfree (SPEC 4.14). */

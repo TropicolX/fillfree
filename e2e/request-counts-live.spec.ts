@@ -2,7 +2,7 @@ import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { API_SITES } from '../src/ai/sites';
 import { expect, test } from './fixtures';
 import { connectLive, liveKey } from './live-ai';
-import { giveResume, putSetting } from './onboarding-steps';
+import { giveResume } from './onboarding-steps';
 import { beside, card, TAKE, URGENT } from './panel-page';
 import {
   answerBoards,
@@ -49,8 +49,6 @@ async function connect(page: Page, extensionId: string) {
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
   await giveResume(page, 'alex-rivera.pdf');
   await connectLive(page, extensionId);
-  // Past the first three cards that show two versions to pick from: each draft is one request.
-  await putSetting(page, 'twoVersionsShown', 3);
 }
 
 /** Each request the panel sends to Anthropic, by the shape of answer it asks for, let through. */

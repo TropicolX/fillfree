@@ -254,7 +254,6 @@ export function SidePanel({
     onUntap: application.untap,
     onWriteDraft: (id) => void application.writeDraft(id),
     onSwapDraft: application.swapDraft,
-    onPickVersion: application.pickVersion,
     onNotQuite: (id, reason) => void application.notQuite(id, reason),
     onTone: application.tone,
     onFillDraft: application.fillDraft,
