@@ -14,6 +14,9 @@ import { LONGEST_TOWN, sameWords, townAlone, townNamed, type TownNames } from '.
  * typed, in its place's words. A town with other names is looked for by each of them.
  */
 
+/** Where a job is, which is all that's read of one here: in its place's words, and as the board has it. */
+export type Placed = Pick<ListedJob, 'place' | 'workplace' | 'said'>;
+
 /** A country "Where" names. */
 interface CountryAsked {
   code: string;
@@ -333,8 +336,8 @@ const ruledOutBy = (place: string) => readIn(RULED_OUT.exec(place)?.[1] ?? '');
 export const ruledIn = (place: string) => place.replace(RULED_OUT, '');
 
 /** The places a job's own words name, kept: they're slow to read for thousands. */
-const named = new WeakMap<ListedJob, Places>();
-function namedBy(job: ListedJob): Places {
+const named = new WeakMap<Placed, Places>();
+function namedBy(job: Placed): Places {
   const known = named.get(job);
   if (known !== undefined) return known;
   const { countries, regions } = readIn(ruledIn(job.place));
@@ -345,14 +348,14 @@ function namedBy(job: ListedJob): Places {
 }
 
 /** Where a job is, as the job board says, or else as its place's words do. */
-const whereOf = (job: ListedJob) => job.said ?? namedBy(job);
+const whereOf = (job: Placed) => job.said ?? namedBy(job);
 
 /**
  * Whether a job is in a country asked for: as the job board says, or as its place's words do, so
  * "Atlanta, Georgia", in the US, is still found by "Georgia". A part of a country is only ever in
  * the words: the board says a job in Leeds is in the UK, not that it isn't in Scotland.
  */
-export function isIn(job: ListedJob, placeWords: readonly string[], asked: CountryAsked): boolean {
+export function isIn(job: Placed, placeWords: readonly string[], asked: CountryAsked): boolean {
   const { code, words, part } = asked;
   const says = job.said?.countries;
   const saysName = () => words.every((word) => placeWords.includes(word));
@@ -364,7 +367,7 @@ export function isIn(job: ListedJob, placeWords: readonly string[], asked: Count
 }
 
 /** Whether a job is open to anywhere, as "Remote, worldwide" is. "Anywhere in the US" isn't. */
-function isAnywhere(job: ListedJob): boolean {
+function isAnywhere(job: Placed): boolean {
   const { countries, regions } = whereOf(job);
   if (countries.length + regions.length === 0) return /\banywhere\b/i.test(job.place);
   return regions.includes('anywhere');
@@ -393,7 +396,7 @@ export const isSaid = (place: readonly string[], word: string, next: string | un
  * of it, as "Remote, EU" and "Remote, EMEA" both are to Europe. Not every part is one the job board
  * reads in a place, so one whose place has its name is there too.
  */
-export function isInPart(job: ListedJob, placeWords: readonly string[], asked: PartAsked): boolean {
+export function isInPart(job: Placed, placeWords: readonly string[], asked: PartAsked): boolean {
   const part = asked.countries;
   if (part.size === 0) return isAnywhere(job);
   const { countries, regions } = whereOf(job);
@@ -408,6 +411,6 @@ export function isInPart(job: ListedJob, placeWords: readonly string[], asked: P
  * Whether a job is open to someone in a country: one of its own, or in a part of the world it's open
  * to, as "Remote, Europe" is to Sweden. One that says nothing of where isn't known to be.
  */
-export function isOpenTo(job: ListedJob, code: string): boolean {
+export function isOpenTo(job: Placed, code: string): boolean {
   return (cover(whereOf(job), code) || isAnywhere(job)) && !cover(ruledOutBy(job.place), code);
 }
