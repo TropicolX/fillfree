@@ -133,8 +133,20 @@ describe('the search on other boards', () => {
     expect(its('cook at Look at Kelpwick')[2]).toBe('hiring "cook" "Look at Kelpwick"');
     expect(its('cook at AT & Tide')[2]).toBe('hiring "cook" "AT & Tide"');
     expect(its('at Andrew')[0]).toBe('Andrew');
-    const each = otherBoards({ role: 'at Kelpline', title: 'Night “Cook”' });
-    expect(board(each, 'linkedin')['keywords']).toBe('Night Cook Kelpline');
+    // A job's own title is a phrase of its own, with whatever "at" is in it.
+    const titled = (title: string, role?: string) => {
+      const each = otherBoards({ title, ...(role !== undefined && { role }) });
+      return [board(each, 'linkedin')['keywords'], query(each.posts?.[1]?.href)['q']];
+    };
+    expect(titled('Night “Cook”', 'at Kelpline')).toEqual([
+      'Night Cook Kelpline',
+      'hiring "Night Cook" "Kelpline"',
+    ]);
+    expect(titled('Night Cook, Work at Sea', 'boats at Kelpline')).toEqual([
+      'Night Cook, Work at Sea boats Kelpline',
+      'hiring "Night Cook, Work at Sea" "boats" "Kelpline"',
+    ]);
+    expect(titled('Work at Sea')).toEqual(['Work at Sea', 'hiring "Work at Sea"']);
     const whole = ['Boat hand', 'at', 'Cook at', 'At-sea cook'];
     for (const role of [...whole, 'AT & Tide', 'AT and Tide', 'AT + Tide']) {
       expect(its(role)).toEqual([role, role, `hiring "${role}"`]);
