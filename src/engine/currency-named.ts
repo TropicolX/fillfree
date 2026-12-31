@@ -5,22 +5,32 @@
 
 /** Signs the browser's list lacks: a country's own way to write what others share. */
 const ALSO: Readonly<Record<string, readonly string[]>> = {
-  USD: ['US$'],
+  USD: ['US$', 'US $'],
   CAD: ['C$'],
   AUD: ['AU$'],
   SGD: ['S$'],
   INR: ['Rs'],
   TRY: ['TL'],
   CNY: ['RMB'],
+  KES: ['KSh'],
 };
+/** And names it says another way. */
+const SAID_TOO: Readonly<Record<string, readonly string[]>> = {
+  USD: ['american dollars'],
+  NZD: ['nz dollars'],
+  BRL: ['reais'],
+  KRW: ['korean won'],
+};
+/** Codes that a line in capitals has as words. Their names still find them. */
+const IN_CAPITALS = new Set(['ALL', 'TOP']);
 /** The codes told in small letters too, where any would catch "all", "top" and "try". */
 const IN_SMALL = new Set(
   'usd eur gbp cad aud nzd sgd hkd chf sek nok dkk pln czk inr ngn kes ghs zar aed brl mxn jpy cny'.split(
     ' ',
   ),
 );
-/** Nouns of money that are everyday words by themselves: "a real challenge", "won". */
-const EVERYDAY = new Set('gold mark marks real reals won'.split(' '));
+/** Last words of money's names that are everyday ones: "a real challenge", "drawing rights". */
+const EVERYDAY = new Set('gold mark marks real reals rights won'.split(' '));
 
 interface Names {
   /** What can be written, and the currencies each can mean: "$" is any dollar. */
@@ -57,12 +67,14 @@ function readNames(): Names {
       })
         .formatToParts(amount)
         .find(({ type }) => type === 'currency')?.value ?? code;
-    add(written, code, code);
+    if (!IN_CAPITALS.has(code)) add(written, code, code);
     if (IN_SMALL.has(code.toLowerCase())) add(written, code.toLowerCase(), code);
     for (const sign of [as('symbol'), as('narrowSymbol'), ...(ALSO[code] ?? [])]) {
       // A letter alone, as rand's "R" is, says nothing by itself.
-      if (sign.length > 1 || /\p{Sc}/u.test(sign)) add(written, sign, code);
+      const isSign = sign !== code && (sign.length > 1 || /\p{Sc}/u.test(sign));
+      if (isSign) add(written, sign, code);
     }
+    for (const name of SAID_TOO[code] ?? []) add(said, name, code);
     for (const name of [as('name'), as('name', 2)].map((each) => each.toLowerCase())) {
       add(said, name, code);
       const noun = name.split(' ').at(-1) ?? name;
@@ -75,15 +87,18 @@ function readNames(): Names {
 let read: Names | undefined;
 
 /**
- * Whether words name a currency, and it isn't this one. What means one currency alone goes before
- * what several share: "$93,000 CAD" is Canada's.
+ * Whether words name a currency, and it isn't this one. What means one alone says which one a sign
+ * beside it is, where it can be that: "$93,000 CAD" is Canada's, and "€ or £" is either.
  */
-export function namesAnotherCurrency(words: string, currency: string): boolean {
+export function namesAnotherCurrency(asked: string, currency: string): boolean {
   const { means, written, said } = (read ??= readNames());
+  const words = asked.replaceAll('U.S.', 'US');
   const named = [...(words.match(written) ?? []), ...(words.toLowerCase().match(said) ?? [])].map(
     (each) => means.get(each) ?? new Set<string>(),
   );
-  const alone = named.filter(({ size }) => size === 1);
-  const telling = alone.length > 0 ? alone : named;
+  const alone = new Set(named.filter(({ size }) => size === 1).flatMap((each) => [...each]));
+  const telling = named.filter(
+    (each) => each.size === 1 || ![...each].some((code) => alone.has(code)),
+  );
   return telling.length > 0 && !telling.some((each) => each.has(currency));
 }

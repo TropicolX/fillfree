@@ -33,6 +33,16 @@ describe('whether a saved range answers a question on the pay they’d like', ()
     'Salary expectations, in GBP or EUR',
     'Do you have a desired salary? If so, please share it.',
     ...['Do you have any salary expectations?', 'Do you have a target pay range?'],
+    ...['Do you have salary expectations?', 'Do you have an expected annual salary?'],
+    ...['Could you please confirm your salary expectations?', 'Can you advise your pay range?'],
+    'Please confirm your salary expectations',
+    ...['Desired salary, do not include a bonus', 'Desired salary. Will not affect the outcome.'],
+    'Expected salary, can be a range',
+    ...['Salary expectations (40 hours per week)', 'Salary expectations (40 hours/week)'],
+    ...['Salary expectations, for 2 days a week', 'Salary expectations for 40 hrs a week'],
+    ...['Desired salary (€ or £)', 'Expected salary in euros or pounds'],
+    ...['DESIRED SALARY (ALL IN)', 'TOP TIP: GIVE A RANGE. DESIRED SALARY'],
+    'You have rights over what you tell us. Desired salary?',
     ...['Could you share your salary expectations?', 'Can you please provide your salary range?'],
     ...['Would you be able to tell us your desired salary?', 'Are you able to state your range?'],
     'What is your minimum acceptable salary?',
@@ -125,6 +135,7 @@ describe('whether a saved range answers a question on the pay they’d like', ()
     }
     expect(takes('Desired salary: $90,000 CAD', range('CAD'))).toBe(true);
     expect(takes('Desired salary: $90,000 CAD', range('USD'))).toBe(false);
+    expect(takes('Expected salary (€ or $)', range('USD'))).toBe(true);
     // Three capital letters that aren't money, and a part of a word.
     expect(takes('Desired salary (OTE)')).toBe(true);
     for (const label of ['Desired salary at EUROPA', 'Desired salary (FARM)']) {
@@ -134,7 +145,14 @@ describe('whether a saved range answers a question on the pay they’d like', ()
 
   it.each([
     ['US dollars', 'USD', 'CAD'],
+    ['U.S. dollars', 'USD', 'CAD'],
+    ['American dollars', 'USD', 'CAD'],
     ['US$', 'USD', 'CAD'],
+    ['US $', 'USD', 'CAD'],
+    ['NZ dollars', 'NZD', 'USD'],
+    ['Korean won', 'KRW', 'USD'],
+    ['reais', 'BRL', 'USD'],
+    ['KSh', 'KES', 'GBP'],
     ['Canadian dollars', 'CAD', 'USD'],
     ['C$', 'CAD', 'USD'],
     ['CA$', 'CAD', 'USD'],
@@ -164,6 +182,12 @@ describe('whether a saved range answers a question on the pay they’d like', ()
     'Would a salary of £50,000 be acceptable?',
     'Can you accept a salary of £50,000?',
     'Will our salary range work for you?',
+    'The salary for this role is £50,000 - does that work for you?',
+    'The salary for this role is £50,000 — is that all right?',
+    ...['Please confirm the salary range works for you', 'Please confirm you accept the salary'],
+    ...['Please confirm our salary suits you', 'Our salary is £50,000. Please confirm it suits.'],
+    ...['Do you have any worry about the pay?', 'Do you have any issue with the salary?'],
+    ...['Do you have questions on pay?', 'Do you have concerns regarding salary?'],
     'We pay £50,000 a year and would you take that?',
     'Our range is £50,000 to £60,000. Do you have any concerns about the salary?',
     ...['Currency of your salary expectations', 'Preferred currency', 'Salary currency'],

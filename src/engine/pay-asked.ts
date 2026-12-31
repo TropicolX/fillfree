@@ -10,9 +10,12 @@ import { namesAnotherCurrency } from './currency-named';
 
 type Per = SalaryRange['per'] | 'fortnight' | 'week' | 'day';
 
-/** A time to be paid for, however it's put: "per hour", "an hour", "by the hour", "/hour". */
+/**
+ * A time to be paid for, however it's put: "per hour", "an hour", "by the hour", "/hour". Not one
+ * to work in: "40 hours per week", "2 days a week".
+ */
 const by = (time: string) =>
-  String.raw`\b(?:per|an?|each|every|by the)[ -](?:calendar |working )?(?:${time})\b|\/ ?(?:${time})\b`;
+  String.raw`(?<!\b(?:days|hours|hrs) ?)(?:\b(?:per|an?|each|every|by the)[ -](?:calendar |working )?(?:${time})\b|\/ ?(?:${time})\b)`;
 const PERIODS: readonly (readonly [Per, RegExp])[] = [
   ['hour', new RegExp(String.raw`\bhourly\b|${by('hour|hr')}|\bp\/h\b`)],
   ['day', new RegExp(String.raw`\bdaily\b|\bday rate\b|${by('day')}`)],
@@ -33,20 +36,21 @@ function isByAnother(words: string, per: Per): boolean {
 }
 
 /** Asking to be told, politely: "Could you share …", "Would you be able to tell us …". */
-const TELL = String.raw`you(?: \w+){0,4} (?:give|includ|indicat|let|list|provid|shar|specify|state|tell)`;
-/** Asking what they have in mind: "Do you have a desired salary?" */
-const HAVE = String.raw`you have (?:an?|any) (?:\w+ )?(?:compensation|pay|salary)`;
+const TELL = String.raw`you(?: \w+){0,4} (?:advis|confirm|give|includ|indicat|let|list|provid|shar|specify|state|tell)`;
+/** Asking what they have in mind: "Do you have a desired salary?", not "any worry about the pay". */
+const HAVE = String.raw`you have (?:(?!about |on |regarding |with )\w+ ){0,4}(?:compensation|pay|salary)`;
 const OPENS = '(?:are|can|could|did|do|does|is|will|would)';
 /** Whom it's asked of, right after that: "and will it suit you", but not "and will consider". */
 const ASKED_OF = '(?:an?|it|our|that|the|these|this|those|we|you|your)';
 /**
  * A question for a yes or a no, by how it or a part of it opens: "Does our range suit you?", "…,
- * and does it fall within the posted one?" Or one on the currency alone.
+ * and does it fall within the posted one?", "Please confirm the range works". Not a note: "Will
+ * not affect your application." Or one on the currency alone.
  */
 const NOT_FOR_A_RANGE = new RegExp(
   [
-    String.raw`(?:(?:^|[.?!:;,)] *)${OPENS}|\b(?:and|but|or) ${OPENS}(?= ${ASKED_OF}\b))\b(?! (?:${TELL}|${HAVE}))`,
-    String.raw`\bconfirm (?:if|that|whether)\b`,
+    String.raw`(?:(?:^|[.?!:;,)] *| [-–—] )${OPENS}|\b(?:and|but|or) ${OPENS}(?= ${ASKED_OF}\b))\b(?! (?:be\b|not\b|${TELL}|${HAVE}))`,
+    String.raw`\bconfirm (?:if|it|our|that|the|this|whether|you)\b`,
     String.raw`^\W*(?:(?:desired|preferred|salary) |(?:in )?(?:what|which) )?currency\b`,
   ].join('|'),
 );
