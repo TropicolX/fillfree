@@ -36,6 +36,7 @@ describe('somebody they never called he or she', () => {
         'I gave them two days. I liked their two lists.',
       ],
       ['I saw her open the gate by her open door.', 'I saw them open the gate by their open door.'],
+      ['I helped her team with it.', 'I helped their team with it.'],
       ['I told her everything, quietly.', 'I told them everything, quietly.'],
       ['I was annoyed and so was she.', 'I was annoyed and so were they.'],
       [
