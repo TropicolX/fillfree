@@ -16,8 +16,8 @@ const IN = String.raw`(?:e[mn]|in)(?!\p{L})`;
 
 const ENGLISH = [
   'locum tenens',
-  '(?:accounting|education|health ?care|hospitality|legal|maritime) recruit(?:ers|ment)(?! (?:at|team|process|event|day|campaign|department|cent(?:er|re)|page|portal|site|website))',
-  '(?:physicians?|medical) recruiters',
+  `${NOT_OURS}(?:accounting|education|health ?care|hospitality|legal|maritime) recruit(?:ers|ment)(?! (?:at|team|process|event|day|campaign|department|cent(?:er|re)|page|portal|site|website))`,
+  `${NOT_OURS}(?:physicians?|medical) recruiters`,
   'travel (?:nurs(?:e|es|ing)|therapy|healthcare) (?:jobs|agency|assignments|positions)',
   '(?:chef|nanny|nannies|nursing|temp|temping|job|teaching|driving|hospitality|maid|labou?r|crewing|tutor|tutoring) agenc(?:y|ies)',
   '(?<!student )(?:nanny|staff|talent|nurse|physician|teacher|overseas|crew|permanent) placements?(?! (?:year|student))',
@@ -58,7 +58,8 @@ const GERMAN = [
 const DUTCH = [
   'uitzend(?!ing)',
   `${NOT_OURS}vacature(?:platform|site) voor `,
-  '(?:leukste|mooiste) vacatures (?:in|voor) ',
+  // With whose they are after the trade: "in de zorg bij Northwind", but not "bij jou in de buurt"
+  String.raw`(?:leukste|mooiste) vacatures (?:in|voor) (?![^|\n]{0,60}(?<!\p{L})bij (?!(?:jou|leuke|onze|toonaangevende) ))`,
   'duizenden vacatures',
   // Not in the guard for them all: an "uitzendbureau bij jou in de buurt" is an agency.
   '(?:banen en vacatures|tijdelijke opdrachten)(?! bij (?!toonaangevende ))',
@@ -155,14 +156,14 @@ const SPACED = [
 
 /** "No" and "without", by language. In Portuguese "no" is "in the". */
 const NO = [
-  'no(?! (?:portal|recrutamento|trabalho) )|never|not|without',
+  String.raw`no(?! (?:portal|recrutamento|trabalho) )|never|not|without|(?:do|does)n['’]t`,
   'keine?n?|nicht|ohne|statt|geen|niet|zonder',
   'ej|ikke|inget|inte|uden|utan|uten',
   'jamais|pas|sans|nunca|sin|não|sem|non|senza',
   'без|не|bez|nie|nem|bukan|tanpa|לא|ללא',
 ].join('|');
 /** What can stand after one: "nicht über eine Zeitarbeit", "não somos uma empresa de …". */
-const AN = String.raw`(?:(?:siamo|somos|durch|über|par|por|przez|through|tramite|via|через) )?(?:d['’]|de |un['’]|(?:an?|e?en|eine?|ett?|uma?|un[ae]?) )?(?:(?:ag[eê]ncia|empresa) de )?`;
+const AN = String.raw`(?:(?:use|(?:work(?:ing)? )?with|met|mit|avec|siamo|somos|durch|über|par|por|przez|through|tramite|via|через) )?(?:d['’]|de |un['’]|(?:an?|e?en|eine?|ett?|uma?|un[ae]?) )?(?:(?:ag[eê]ncia|empresa) de )?`;
 /**
  * What says a site isn't one of these: "keine Leiharbeit", "sans intérim", "no temp or crewing",
  * "ikke et vikarbureau".
@@ -181,14 +182,14 @@ const LOOKS_AFTER = String.raw`(?!\p{L}*[ -]?(?:care|contact|dienst|service|supp
  */
 const ITS_CLIENTS = [
   String.raw`(?:(?!services? )[\p{L}-]{1,30} )?(?:auftraggeber|client|customer|klant|kund|opdrachtgever|parceir|partenaire|partner|заказчик|клиент|партн)${LOOKS_AFTER}`,
-  String.raw`network(?!\p{L}| of (?!(?:[\p{L}-]{1,30} )?(?:client|compan|customer|employer|partner)))`,
+  String.raw`network(?!\p{L}| of (?!(?:(?!and )[\p{L}\d,.+-]{1,30} ){0,3}(?:businesses|client|compan|customer|employer|partner|recruiter)))`,
   String.raw`(?:database|(?:web)?site)(?!\p{L})`,
 ].join('|');
 /**
  * And what it says of its own: "Travel nurse jobs at Northwind Hospital", "5,000 jobs across our
  * stores". Not "at your service".
  */
-const AT_ITS_OWN = String.raw`(?!\p{L}*(?: (?:jobs?|positions?|roles?))?(?: |(?<= ))(?:(?:at|within) (?!your service(?!\p{L}))|(?:(?!(?:are|is|ist|sind|zijn|est|sont|es|son|é) )\p{L}{1,12} )?${OUR} (?!${ITS_CLIENTS})))`;
+const AT_ITS_OWN = String.raw`(?!\p{L}*(?: (?:assignments?|jobs?|opportunit(?:y|ies)|positions?|roles?|vacanc(?:y|ies)|work))?(?: |(?<= ))(?:(?:at|within) (?!your service(?!\p{L}))|(?:(?!(?:are|is|ist|sind|zijn|est|sont|es|son|é) )\p{L}{1,12} )?${OUR} (?!${ITS_CLIENTS})))`;
 
 /** What tells, in what a front page says of its site, that its jobs are other companies'. */
 export const SAYS_OTHERS = new RegExp(
