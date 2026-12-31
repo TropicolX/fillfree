@@ -13,6 +13,10 @@ describe('the years of experience a line of a posting asks for', () => {
     ['5+ to 7 years at sea', 5],
     ['5 + to 7 + years at sea', 5],
     ['At least 15 years', 15],
+    ['Previous 3 years experience required', 3],
+    ['Recent 2 years of experience on a harbour crane', 2],
+    ['Past 2 years experience', 2],
+    ['You have worked for more than 5 years in fleet planning', 5],
     ['At least 1 year on the bridge', 1],
     ['Three to five years on the bridge', 3],
     ['You have more than 5 years at sea', 5],
@@ -41,7 +45,11 @@ describe('the years of experience a line of a posting asks for', () => {
     ['18 years of age', '21 years-of-age', '19 years-old', '16 years old', 'A 2 year old boat'],
     ['Must be 18 years or older', 'Visitors of 5 years and older'],
     ['Age: 3 – 9 years', 'Aged 3 to 9 years', 'Ages 3-5 years', 'Age limit is under 9 years'],
-    ['Children in the 5-12 year age group'],
+    ['Children in the 5-12 year age group', 'Children aged six weeks to three years'],
+    ['Ages 6 weeks to 5 years', 'Aged 1 month to 5 years', 'Ages 2 months to 5 years'],
+    ['Ages 1 week to 5 years', 'Age range: 3 years', 'Age group – 5 years', 'Age is 9 years'],
+    ['Age limit 9 years', 'Age: at least 9 years', 'Age between 5 and 9 years', 'Age from 9 years'],
+    ['Age: minimum 9 years', 'Age must be over 9 years', 'Age must be 9 years', 'Age of 9 years'],
   ])('aren’t how old someone is: “%s”', (...lines) => {
     expect(lines.flatMap(asked)).toEqual([]);
   });
@@ -53,6 +61,9 @@ describe('the years of experience a line of a posting asks for', () => {
     expect(asked('Aged care: 2 years')).toEqual([2]);
     expect(asked('Age is no matter. 2 years at sea')).toEqual([2]);
     expect(asked('Any age; 2 years at sea')).toEqual([2]);
+    expect(asked('Must be of legal age and have 2 years at sea')).toEqual([2]);
+    expect(asked('Experience with children of all ages, 3 years')).toEqual([3]);
+    expect(asked('Experience with school-age children, minimum 2 years')).toEqual([2]);
   });
 
   it.each([
@@ -70,6 +81,10 @@ describe('the years of experience a line of a posting asks for', () => {
     'A trial period of 1 year',
     'As in the previous 2 years',
     'In your most recent 3 years',
+    'Most recent 3 years only',
+    'In past 3 years',
+    'Over previous 3 years',
+    'In your previous 3 years',
     'Up to 2 years’ leave',
     'A licence within 1 year',
     'A licence with-in one year',
@@ -117,6 +132,18 @@ describe('the years of experience a line of a posting asks for', () => {
     expect(asked('5 years contract negotiation at sea')).toEqual([5]);
   });
 
+  it('aren’t where the experience is only beside it', () => {
+    expect(asked('4 year degree or equivalent experience')).toEqual([]);
+    expect(asked('4 year degree plus experience')).toEqual([]);
+    expect(asked('4 year degree, experience at sea')).toEqual([]);
+    expect(asked('(4 year degree) experience at sea')).toEqual([]);
+    expect(asked('1 year diploma or equivalent experience')).toEqual([]);
+    expect(asked('1 year diploma with experience')).toEqual([]);
+    expect(asked('4 year college degree and 2 years of experience')).toEqual([2]);
+    expect(asked('2 years of college or 1 year of experience')).toEqual([1]);
+    expect(asked('2 years of college 1 year of experience')).toEqual([1]);
+  });
+
   it.each([
     'With over 40 years of experience, Northwind sails on',
     'A crew with more than 40 years of experience',
@@ -128,6 +155,8 @@ describe('the years of experience a line of a posting asks for', () => {
     'Minimum 20 years, maximum 27 years',
     'Must be at least 21 years',
     'We value experience. Be 21 years',
+    'Must be at least 18 years, no experience needed',
+    'Must be at least 18 years and years of experience help',
     'Must be at least 18 years and above',
     '€ 14.01 an hour for 20 years',
     'Sailing since 75 years. Experience isn’t needed',
@@ -136,9 +165,21 @@ describe('the years of experience a line of a posting asks for', () => {
     expect(asked(line)).toEqual([]);
   });
 
+  it('are how old someone is beside the experience asked for', () => {
+    expect(asked('Must be at least 18 years with 2 years of experience')).toEqual([2]);
+    expect(asked('Must be at least 18 years and have 1 year of experience')).toEqual([1]);
+  });
+
   it('are told in no more time on a long line', () => {
     const began = performance.now();
-    for (const piece of ['5 years ', 'age 20 years ', '2 years (', 'with 20 years, ', '7+to7 ']) {
+    for (const piece of [
+      '5 years ',
+      'age 20 years ',
+      '2 years (',
+      'with 20 years, ',
+      '7+to7 ',
+      'age is ',
+    ]) {
       const long = piece.repeat(100_000 / piece.length);
       yearsSaid(long);
       yearsSaid(`${long}years`);

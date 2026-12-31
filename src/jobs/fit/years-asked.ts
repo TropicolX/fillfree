@@ -26,13 +26,13 @@ const YEARS = new RegExp(
 
 /** What comes before a number of years that aren't of experience, up to it. */
 const OF_ELSE_BEFORE = [
-  // How old: "Age: 18 to 30 years", "ages 3-5 years". Not what's asked beside that: "21 years of age
-  // with 2 years at sea", "2 years in aged care".
-  /(?<!\bof[\s-])\bage[ds]?\b(?!\s+care\b)[^.;\d]{0,40}$/i,
+  // How old: "Age: 18 to 30 years", "aged six weeks to three years". Not what's asked beside that:
+  // "of legal age and have 2 years at sea", "2 years in aged care".
+  /(?<!\bof[\s-])\bage[ds]?\b(?:[\s:–-]+(?:at least|between(?: \d{1,2} and)?|from|group|is|limit|minimum|must be|of|over|range|under|[a-z\d]+ (?:weeks?|months?) to)\b)*[\s:–-]*$/i,
   // Within what time, how often or for how long: "in the last 3 years", "every 5 years"
-  /\b(?:after|each|every|first|lasts?|limited to|next|older than|past|period of|previous|recent|up to|with-?in)\s+(?:\(\d*\)?\s*)?$/i,
+  /\b(?:after|each|every|first|lasts?|limited to|next|older than|(?:in|most|over|the|with-?in|your) (?:past|previous|recent)|period of|up to|with-?in)\s+(?:\(\d*\)?\s*)?$/i,
   // How long the company has been there
-  /\bfor\s+(?:almost|more than|nearly|over)\s+$/i,
+  /\bfor\s+(?:almost|more than|nearly|over)\s+$(?<!\byou\b[^.;]{0,60})/i,
 ];
 
 /** What comes after one, from "years" on. */
@@ -41,10 +41,10 @@ const OF_ELSE_AFTER = [
   /^years?[\s-]+(?:of[\s-]+age|age|old|(?:and|or)\s+older)\b/i,
   // A course: "4 year college degree", "two years of study", but not "2 years of university teaching
   // experience".
-  /^years?(?:\s*\([^)]{0,40}\))?\s+(?:of\s+)?(?:apprenticeship|college|degree|high school|higher education|post[- ]?secondary|student teaching|study|university)\b(?![^.;]{0,40}\bexperience)/i,
+  /^years?(?:\s*\([^)]{0,40}\))?\s+(?:of\s+)?(?:apprenticeship|college|degree|high school|higher education|post[- ]?secondary|student teaching|study|university)\b(?!(?:(?!\b(?:and|or|plus|with)\b)[^.;,)\d]){0,40}\bexperience)/i,
   // How long a job is, or a paper lasts: "one year position", "3 year substitute licence", but not
   // "1 year program management experience"
-  /^year\s+(?:contract|diploma|only|position|program(?:me)?|sub|substitute|temp|temporary)\b(?![^.;]{0,40}\bexperience)/i,
+  /^year\s+(?:contract|diploma|only|position|program(?:me)?|sub|substitute|temp|temporary)\b(?!(?:(?!\b(?:and|or|plus|with)\b)[^.;,)\d]){0,40}\bexperience)/i,
 ];
 
 /**
@@ -55,7 +55,7 @@ const SO_MANY = 16;
 /** "With over 40 years of experience, Northwind is": the company's own, unless "you have" them. */
 const THE_COMPANYS =
   /(?:\b(?:almost|combined|more than|nearly|over)|^\W*with)\s+$(?<!\byou\b[^.;]{0,30})/i;
-const OF_EXPERIENCE = /^[^.;]{0,70}\bexperience/i;
+const OF_EXPERIENCE = /^years?(?:(?!\b(?:no|years?)\b)[^.;\d]){0,70}\bexperience/i;
 const EXPERIENCE_OF = /\bexperience\b[^.;]{0,20}$/i;
 /** "Minimum 20 years in electrical engineering", or a line that starts with them. */
 const ASKED = /(?:^\W*|\b(?:at least|min\.?|minimum)(?:\s+of)?\s+)$/i;
