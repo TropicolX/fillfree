@@ -28,7 +28,8 @@ const ENGLISH = [
   `${NOT_OURS}(?:jobs? portal|jobs? website) (?:connecting|designed|${IN})`,
   '(?:maritime|free) job portal|(?:#|no\\. ?)1 (?:[a-z]{1,20} ){0,3}jobs? portal',
   'job advertis(?:ement|ing) (?:platform|site|website)',
-  'latest job vacancies(?! with )',
+  // By itself it's an employer's list of its own.
+  `latest job vacancies (?:across|${IN})`,
   String.raw`latest (?:[a-z]{1,20} )?jobs in india(?!\p{L})`,
   'jobs with (?:leading|top|us) companies',
   'job ?seekers (?:and|with) (?:companies|employers|recruiters)|connects? job ?seekers',
@@ -170,11 +171,15 @@ export const NOT = String.raw`(?<!(?<!\p{L})(?:${NO}) ${AN}(?:[\p{L}-]{1,30}(?:/
 /** In Japanese that comes after it: "人材派遣会社ではありません". */
 const NOT_IN_JAPANESE = '(?!(?:会社)?(?:では|じゃ)(?:ありません|な[いく]))';
 
+/** Whose what's said is, in any of the languages: "our hospitals", "nos agences". */
+const OUR = String.raw`(?:our|unser(?:e[mnrs]?)?|ons|onze|nos|notre|noss[ao]s?|nuestr[ao]s?|наш\p{L}*)`;
+/** Whom an agency calls its own as well: "jobs from our clients". */
+const ITS_CLIENTS = String.raw`(?:client|customer|network|partner|klant|kund|opdrachtgever|partenaire|parceir|клиент|партн)`;
 /**
- * And what it says of its own: "Travel nurse jobs at Northwind Hospital", "within our homes". Not
- * "at your service".
+ * And what it says of its own: "Travel nurse jobs at Northwind Hospital", "5,000 jobs across our
+ * stores". Not "at your service".
  */
-const AT_ITS_OWN = String.raw`(?!\p{L}*(?: (?:jobs?|positions?|roles?))? (?:at|within) (?!your service(?!\p{L})))`;
+const AT_ITS_OWN = String.raw`(?!\p{L}*(?: (?:jobs?|positions?|roles?))?(?: |(?<= ))(?:(?:at|within) (?!your service(?!\p{L}))|(?:\p{L}{1,12} )?${OUR} (?!${ITS_CLIENTS})))`;
 
 /** What tells, in what a front page says of its site, that its jobs are other companies'. */
 export const SAYS_OTHERS = new RegExp(
