@@ -121,7 +121,8 @@ describe('the request that tells a story', () => {
     expect(user).toContain('at least 2 sentences');
     expect(user).toContain('starts with "- "');
     expect(user).not.toContain('77');
-    expect((await sent()).user).not.toContain('The form asks for');
+    const words = await sent({ rules: [{ kind: 'most-words', count: 77 }] });
+    expect(words.user).not.toContain('The form asks for');
   });
 
   it('shows who’s telling it and who reads it, and nothing of what isn’t known', async () => {
