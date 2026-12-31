@@ -42,6 +42,26 @@ describe('the new jobs in the panel', () => {
     ]);
   });
 
+  it('shows one in many places once, by its best fit or its newest, and that there are more', () => {
+    const inFour: NewJob[] = [
+      { ...job('j9', 'Night Cook'), place: 'Kiel, Germany' },
+      { ...job('j8', 'NIGHT COOK '), company: 'Island Lines AB' },
+      job('j7', 'Night Cook'),
+      { ...job('j6', 'Night Cook'), company: 'Northwind Air' },
+    ];
+    const ids = (fits: [string, number][]) =>
+      newJobsOf({ since: [...inFour, job('j5', 'Purser')], fits: new Map(fits) }, []);
+    expect(ids([])?.jobs.map(({ id }) => id)).toEqual(['j9', 'j6', 'j5']);
+    expect(ids([['j7', 90]])?.jobs.map(({ id }) => id)).toEqual(['j7', 'j6', 'j5']);
+    expect(ids([])?.hasMore).toBe(true);
+    // The rest of one are more too, and two with no company named are two.
+    const [first] = inFour;
+    if (first === undefined) throw new Error('There are four');
+    expect(newJobsOf({ since: inFour.slice(0, 3) }, [])).toEqual({ jobs: [first], hasMore: true });
+    const unnamed = inFour.slice(0, 2).map((each) => ({ ...each, company: '' }));
+    expect(newJobsOf({ since: unnamed }, [])).toEqual({ jobs: unnamed, hasMore: false });
+  });
+
   it('leaves out a job already in the applications, at any stage, saved too', () => {
     const shown = newJobsOf({ since: KEPT, fits: new Map([['j4', 99]]) }, [
       { jobId: 'j4' },

@@ -1,5 +1,7 @@
+import { companyAsked } from '../../jobs/company-asked';
 import type { Job } from '../../jobs/job';
 import type { JobsRepository } from '../../jobs/jobs-repository';
+import { sameTitle } from '../../jobs/same-title';
 import { logger } from '../../lib/logger';
 import type { SettingsRepository } from '../../storage/settings';
 import type { Card } from '../applications/board';
@@ -35,9 +37,24 @@ export interface NewJobs {
 }
 
 /**
+ * The jobs without those that are one before them in another place: at the same company, with the
+ * same title (DESIGN 7, "One row for a job in many places").
+ */
+function eachOnce(jobs: readonly NewJob[]): NewJob[] {
+  const seen = new Set<string>();
+  return jobs.filter(({ title, company }) => {
+    const at = companyAsked(company);
+    const one = JSON.stringify([at, sameTitle(title)]);
+    if (at !== '' && seen.has(one)) return false;
+    seen.add(one);
+    return true;
+  });
+}
+
+/**
  * The new jobs the panel shows, leaving out any already in the person's applications, at whatever
- * stage: the best fits, or the newest where there's no fit to go by. Nothing where none is left,
- * as they've seen the rest on the Jobs page.
+ * stage: the best fits, or the newest where there's no fit to go by, one in many places once.
+ * Nothing where none is left, as they've seen the rest on the Jobs page.
  */
 export function newJobsOf(
   { since, fits }: Pick<Kept, 'since' | 'fits'>,
@@ -47,7 +64,8 @@ export function newJobsOf(
   const left = since.filter(({ id }) => !applied.has(id));
   if (left.length === 0) return undefined;
   const best = byFit(left, (id) => fits?.get(id));
-  return { jobs: best.slice(0, MOST_NEW), hasMore: left.length > MOST_NEW };
+  const jobs = eachOnce(best).slice(0, MOST_NEW);
+  return { jobs, hasMore: left.length > jobs.length };
 }
 
 /**
