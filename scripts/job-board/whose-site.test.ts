@@ -139,9 +139,21 @@ describe('whose a site is', () => {
     ['Kelp &amp; Line OG - Stellenportal', 'Kelp & Line OG'],
     // Or with a word for its jobs.
     ['Lediga jobb hos Kelp &amp; Line', 'Kelp & Line'],
+    ['Karriere bei Kelp &amp; Line', 'Kelp & Line'],
+    ['Careers at Kelp &amp; Line', 'Kelp & Line'],
+    ['Jobs @ Kelp &amp; Line', 'Kelp & Line'],
     ['Kelp &amp; Line Career Opportunities | Night boats', 'Kelp & Line'],
+    ['Kelp &amp; Line Career Site', 'Kelp & Line'],
+    ['Kelp &amp; Line Karriereportal', 'Kelp & Line'],
     // Not where that's nobody, the system itself, or could be either of two.
     ['Lediga jobb hos oss', 'KLP'],
+    ['Open Jobs', 'KLP'],
+    ['Current Career Opportunities', 'KLP'],
+    ['Night Jobs | Kelp &amp; Line', 'KLP'],
+    ['Start a career with purpose', 'KLP'],
+    ['Welcome to our Career Site', 'KLP'],
+    ['Offene Stellen - Stellenportal', 'KLP'],
+    ['Jobs at a line that sails by night', 'KLP'],
     ['Onze vacatures | Night boats', 'KLP'],
     ['Careers site', 'KLP'],
     ['Careers site | Talexio', 'KLP'],
@@ -161,8 +173,10 @@ describe('whose a site is', () => {
     ['kelpline-recrute.talent-soft.com', 'Kelpline Ports', 'Kelpline Ports'],
     ['careers-kelpline.careers.flair.hr', 'Night boats', 'Kelp Line'],
     ['bewerbung-tidewater.dvinci-hr.com', 'Night boats', 'Tidewater'],
-    // All of it goes first where the page has it, as that can be the name.
+    // All of it goes first where the page has it, as that can be the name, or its start.
     ['jobs-for-all.catsone.com', 'All | Jobs for All', 'Jobs for All'],
+    ['job-harbour.dvinci-hr.com', 'Job Harbour Ports GmbH | Night boats', 'Job Harbour Ports GmbH'],
+    ['career-harbour.dvinci-hr.com', 'Harbour Login | Career Harbour', 'Career Harbour'],
     ['all-hands-jobs.catsone.com', 'Night boats', 'All Hands Jobs'],
     // On its own domain it's a part of the name.
     ['tidewater-jobs.example', 'Night boats', 'Tidewater Jobs'],
