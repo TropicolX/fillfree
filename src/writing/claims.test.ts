@@ -89,10 +89,20 @@ describe('the claims some words make beyond theirs', () => {
     expect(claimsIn('I was the one who led the crossing.', THEIRS)).toEqual(['led']);
     expect(claimsIn('I was the person who quietly ran the crossing.', THEIRS)).toEqual(['ran']);
     expect(claimsIn('I’m someone who built the rota.', THEIRS)).toEqual(['built']);
+    expect(claimsIn('We were the ones who built the rota.', THEIRS)).toEqual(['built']);
+    expect(claimsIn('I’ve been the one who ran the rota.', THEIRS)).toEqual(['ran']);
+    expect(claimsIn('I became the person who ran the rota.', THEIRS)).toEqual(['ran']);
+    expect(claimsIn('I was also the one who led the crossing.', THEIRS)).toEqual(['led']);
+    expect(claimsIn('I was one of the people who led the crossing.', THEIRS)).toEqual(['led']);
     expect(claimsIn('I led it.', 'I was the one who led the crossing.')).toEqual([]);
     expect(claimsIn('I was the night lead.', THEIRS)).toEqual(['lead']);
     expect(claimsIn('I was ill. Then ran the crossing.', THEIRS)).toEqual(['ran']);
     expect(claimsIn('I helped the mate and ran the crossing.', THEIRS)).toEqual(['ran']);
+    // Beside somebody, where a clause starts, they did it too: in theirs as in a draft.
+    for (const both of ['Me and my mate built the ramp.', 'It was wet, so me and Sam built it.'])
+      expect(claimsIn('I built the ramp.', both), both).toEqual([]);
+    expect(claimsIn('I and my mate built the ramp.', THEIRS)).toEqual(['built']);
+    expect(claimsIn('I built it.', 'She helped me and the skipper built it.')).toEqual(['built']);
     // And what someone else did is no claim of theirs either.
     expect(claimsIn('I led the crossing.', 'My manager led it and I helped.')).toEqual(['led']);
   });

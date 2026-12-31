@@ -35,9 +35,15 @@ const ELSE =
   /\b(?:(?:it|he|she|they|you|who|which|that)|(?:the|an?|my|our|their|his|her|its|this|that)(?:\s+(?!(?:I|we|and|but|or|so|then)\s)[\p{L}-]+){1,2})\s+(?:\p{L}+ly\s+)?$/iu;
 /** ... or a name, past a sentence's first word: "how Kelpline runs its ramps". */
 const NAMED = /\p{L},?\s+\p{Lu}\p{Ll}[\p{L}’'-]*\s+(?:\p{Ll}+ly\s+)?$/u;
-/** "Who" or "that" which is them: "I was the one who led it", "I’m someone who built it". */
+/**
+ * "Who" or "that" which is them: "I was the one who led it", "I’m someone who built it", "we were
+ * the ones who ran it", "I was one of the people who led it".
+ */
 const THEMSELVES =
-  /\bI(?:['’]m|\s+(?:was|am))\s+(?:(?:the|an?)\s+)?(?:[\p{L}-]+\s+){1,2}(?:who|that)\s+(?:\p{L}+ly\s+)?$/iu;
+  /\b(?:I|we)(?:['’](?:m|re)|(?:['’]ve|\s+have)?\s+(?:(?:also|often|always|\p{L}+ly)\s+)?(?:was|were|am|are|been|became))\s+(?:(?:also|often|always|\p{L}+ly)\s+)?(?:one\s+of\s+)?(?:(?:the|an?)\s+)?(?:[\p{L}-]+\s+){1,2}(?:who|that)\s+(?:\p{L}+ly\s+)?$/iu;
+/** Them beside somebody else, where a clause starts: "me and my mate built it". */
+const BESIDE =
+  /(?:^|[^\p{L}\s]\s*|\b(?:so|then|when|where|while|but)\s+)(?:I|me)\s+and\s+(?:[\p{L}’'-]+\s+){1,3}$/iu;
 const DOES =
   /^(?:runs|leads|manages|owns|heads|directs|builds|creates|launches|designs|drives|oversees|supervises)$/i;
 
@@ -63,6 +69,7 @@ function claimsNothing(words: string, said: string, at: number): boolean {
   if (
     (DONE.test(said) || DOES.test(said)) &&
     !THEMSELVES.test(before) &&
+    !BESIDE.test(before) &&
     (ELSE.test(before) || NAMED.test(before))
   )
     return true;
