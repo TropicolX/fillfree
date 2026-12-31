@@ -2,7 +2,7 @@ import type { BrowserContext, Locator, Page, Route } from '@playwright/test';
 import { API_SITES } from '../src/ai/sites';
 import { connectAnthropic, message } from './anthropic-stand-in';
 import { expect, test } from './fixtures';
-import { giveResume, putSetting, storedSetting } from './onboarding-steps';
+import { giveResume, storedSetting } from './onboarding-steps';
 import { cardIn, GREENHOUSE_STORY, panelBeside, runStatus, skipTo } from './sites';
 import { hears, speechStandIn } from './speech-stand-in';
 
@@ -61,9 +61,6 @@ async function atTheStoryCard(
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
   await giveResume(page, 'alex-rivera.pdf');
   await connectAnthropic(page, extensionId);
-  // Past the first three cards that show two versions to pick from (DESIGN 6), as these are
-  // about the story card: its question's draft is one.
-  await putSetting(page, 'twoVersionsShown', 3);
   await before();
   const { panel, job } = await panelBeside(context, extensionId, GREENHOUSE_STORY);
   const asked = await serveAnthropic(panel);

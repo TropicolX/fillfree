@@ -187,16 +187,6 @@ describe('a story that doesn’t answer the question', () => {
     expect(writtenFrom(made)).toEqual(['story-11', 'story-7']);
   });
 
-  it('is the same where it comes as two versions to pick from', async () => {
-    const made = await looked();
-    made.world.twoShown = 0;
-    made.world.twoWritten = () => [NOT_AN_ANSWER, NOT_AN_ANSWER];
-    await made.app.writeDraft('e5');
-
-    expect(draftOf(made)).toMatchObject({ from: { id: 'story-7' }, state: 'waiting' });
-    expect(made.world.twoWritings.map(({ answering }) => answering.entry.id)).toEqual(['story-11']);
-  });
-
   it('is never asked again of a story written there, as for “Not quite me”', async () => {
     const made = await looked();
     await made.app.writeDraft('e5');

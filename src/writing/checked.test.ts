@@ -3,7 +3,8 @@ import { ProviderError } from '../ai/errors';
 import { runTask, type Task } from '../ai/run-task';
 import { scriptedProvider, type ScriptStep } from '../ai/scripted-provider';
 import { BankEntry } from '../bank/entry';
-import { checkedAnswer, opensStock, writeAnswer, writeTwo } from './checked';
+import { opensStock } from './as-a-letter';
+import { checkedAnswer, writeAnswer } from './checked';
 import { UNCONFIRMED } from './figures';
 import { typedOnCard, type Answering, type Told } from './write';
 
@@ -618,31 +619,6 @@ describe('writing an answer', () => {
     expect(JSON.stringify(claimed.provider.requests)).not.toContain('night rota');
   });
 
-  it('asks their AI once for two versions and checks each as a draft, in order', async () => {
-    const wrote = theirAi([
-      {
-        value: {
-          first: { parts: ['I’m the one who ran the handover.'] },
-          second: { parts: ['Dear team, I ran the handover and saved 40 hours.'] },
-        },
-      },
-    ]);
-    expect(
-      await writeTwo(
-        answering(ONE_PART),
-        ['Uses contractions.', 'Writes words out in full.'],
-        wrote.ask,
-      ),
-    ).toEqual([
-      { ok: true, words: 'I’m the one who ran the handover.', broken: [] },
-      { ok: false, why: 'a figure they never gave' },
-    ]);
-    expect(wrote.provider.requests).toHaveLength(1);
-
-    const failed = theirAi([{ error: new ProviderError('unavailable', 'The model was removed.') }]);
-    expect(await writeTwo(answering(ONE_PART), ['Short.', 'Long.'], failed.ask)).toBeUndefined();
-  });
-
   it('takes nothing where their AI says the story doesn’t answer the question, and asks no more', async () => {
     const ADAPTED = 'Tell us about a time you had to adapt quickly.';
     const one = theirAi([{ value: { fits: false, parts: [] } }]);
@@ -650,12 +626,7 @@ describe('writing an answer', () => {
       ok: false,
       why: 'not an answer to it',
     });
-    const two = theirAi([{ value: { fits: false, first: { parts: [] }, second: { parts: [] } } }]);
-    expect(await writeTwo(answering(ADAPTED), ['Short.', 'Long.'], two.ask)).toEqual([
-      { ok: false, why: 'not an answer to it' },
-      { ok: false, why: 'not an answer to it' },
-    ]);
-    expect([one.provider.requests.length, two.provider.requests.length]).toEqual([1, 1]);
+    expect(one.provider.requests).toHaveLength(1);
     // Where it answers it, it's written as any draft is.
     const fits = theirAi([{ value: { fits: true, parts: ['I rebuilt the rota overnight.'] } }]);
     expect(await writeAnswer(answering(ADAPTED), fits.ask)).toMatchObject({ ok: true });

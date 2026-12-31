@@ -86,38 +86,6 @@ describe('the draft on a question’s card in the side panel', () => {
     expect(world.writings).toHaveLength(1);
   });
 
-  it('offers a first draft as two versions, and the one they pick is the draft, kept as their choice', async () => {
-    // The short end first.
-    vi.spyOn(Math, 'random').mockReturnValue(0.1);
-    const { world } = await besideAForm((each) => {
-      each.heard = [];
-      each.twoShown = 0;
-    });
-
-    await expect.element(page.getByText('Which sounds more like you?')).toBeVisible();
-    const short = 'Short sentences, 12 words or fewer.';
-    const long = 'Long sentences, more than 20 words.';
-    expect(world.twoWritings.map(({ versions }) => versions)).toEqual([[short, long]]);
-    await expect
-      .element(page.getByRole('group', { name: 'First version' }))
-      .toMatchTextContent(`I ran the handover. (${short})`);
-    await userEvent.click(
-      page
-        .getByRole('group', { name: 'Second version' })
-        .getByRole('button', { name: 'Use this one' }),
-    );
-
-    const box = page.getByRole('textbox', { name: DISAGREED });
-    await expect.element(box).toHaveValue(`I ran the handover. (${long})`);
-    await expect.element(box).toHaveFocus();
-    await expect
-      .poll(() => [...document.querySelectorAll('[role="status"]')].map((each) => each.textContent))
-      .toContain('I’ll write in longer sentences from now on.');
-    expect(world.versionPicks).toEqual([{ sentences: 'long' }]);
-    expect(world.twoShown).toBe(1);
-    expect(world.writings).toEqual([]);
-  });
-
   it('offers their story as they told it without an AI, asking nothing', async () => {
     const { world } = await besideAForm((each) => {
       each.heard = undefined;

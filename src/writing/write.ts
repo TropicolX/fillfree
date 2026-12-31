@@ -194,15 +194,10 @@ export const askedOf = ({
 export const ModelAnswer = z.object({ parts: z.array(z.string()) });
 export type ModelAnswer = z.infer<typeof ModelAnswer>;
 
-/** Two versions of the answer, in the order asked for (DESIGN 6, "Two versions…"). */
-export const TwoAnswers = z.object({ first: ModelAnswer, second: ModelAnswer });
-export type TwoAnswers = z.infer<typeof TwoAnswers>;
-
 /** Whether the story answers the question, said first, where it's asked (`asksFit`). */
 const Fits = z.object({ fits: z.boolean() });
 /** What comes back where it's asked: whether it answers it, and only then a passage a part. */
 const FitAnswer = Fits.extend(ModelAnswer.shape);
-const FitTwo = Fits.extend(TwoAnswers.shape);
 /** Whether the story answers the question: false only where it was asked and doesn't. */
 export interface Fit {
   fits?: boolean;
@@ -215,26 +210,6 @@ export const FIT_WORDS =
 /** What it says where it asks the same of a note about them or how they work. */
 export const NOTE_FIT_WORDS =
   'Say first whether what they told fillfree answers the question: "fits" is true where it says what the question asks, with nothing left for them to fill in. Where it doesn’t, "fits" is false and every passage is left empty.';
-
-/** How each of two versions sounds: a line on how they write apiece, which `voice` leaves out. */
-export type Versions = readonly [string, string];
-
-/** The most words each of two versions has, so both read quickly. */
-export const TWO_MOST_WORDS = 60;
-
-/** The most sentences each of two versions holds: about four, in its 60 words. */
-const TWO_MOST_SENTENCES = 4;
-
-/**
- * Whether two short versions can answer the question: not where it asks for more words or more
- * sentences than one holds.
- */
-export const twoFit = (answering: Answering): boolean =>
-  !askedOf(answering).rules.some(
-    (rule) =>
-      (rule.kind === 'fewest-words' && rule.count > TWO_MOST_WORDS) ||
-      (rule.kind === 'fewest-sentences' && rule.count > TWO_MOST_SENTENCES),
-  );
 
 export const WRITE_SYSTEM = [
   'You write one answer to a question on a job application, in the applicant’s own voice, from one thing they told fillfree: a story of something that happened, or a note on how they work, why they want the job, or about themselves.',
@@ -519,10 +494,7 @@ interface Marked {
   held: boolean;
 }
 
-/**
- * What to write, in fillfree's words: where and when, the parts, the rules and the language; and,
- * where two versions are asked for, how each sounds, with nothing else between them.
- */
+/** What to write, in fillfree's words: where and when, the parts, the rules and the language. */
 function taskOf(
   {
     entry,
@@ -537,13 +509,11 @@ function taskOf(
     leftToThem = [],
   }: Answering,
   { parts, rules, language }: Asked,
-  versions?: Versions,
   marked: Marked = { sums: false, held: false },
   fit = false,
 ): string {
   const when = whenWords(entry.when);
   const timing = timingOf(entry, jobs);
-  const twice = versions !== undefined;
   const fewestWords = rules.flatMap((rule) =>
     rule.kind === 'fewest-words' ? [rule.count] : [],
   )[0];
@@ -553,8 +523,8 @@ function taskOf(
     timing === undefined ? undefined : TIMING_WORDS[timing],
     fit ? (entry.shelf === 'stories' ? FIT_WORDS : NOTE_FIT_WORDS) : undefined,
     parts.length > 1
-      ? `The question has ${String(parts.length)} parts: write one passage for each, in order${twice ? ', in each version' : ''}.`
-      : `The question asks one thing: write one passage${twice ? ' in each version' : ''}.`,
+      ? `The question has ${String(parts.length)} parts: write one passage for each, in order.`
+      : 'The question asks one thing: write one passage.',
     ...theirParts.map(
       ({ part }) =>
         `Write the passage for part ${numberOf(parts, part)} from what they said for it alone.`,
@@ -568,18 +538,16 @@ function taskOf(
       : undefined,
     isFromTaps(entry) ? fromTapsWords(entry) : undefined,
     ticked.length === 0 ? undefined : TICKED_WORDS,
-    versions !== undefined
-      ? `Write it twice, each version ${String(TWO_MOST_WORDS)} words at most in all. They differ only in how they sound. The first: ${versions[0]} The second: ${versions[1]} Everything else is the same in both: the story, its facts and their order, and the rest of how they write.`
-      : rules.some(({ kind }) => SETS_LENGTH.includes(kind))
-        ? undefined
-        : 'Keep it short: a few sentences for each part, and no more than it takes.',
+    rules.some(({ kind }) => SETS_LENGTH.includes(kind))
+      ? undefined
+      : 'Keep it short: a few sentences for each part, and no more than it takes.',
     `${tone === undefined ? POLISH_WORDS[polish] : TONE_WORDS} ${spellingWords(voice)}`,
     changes.length === 0 ? undefined : CHANGES_WORDS,
     found === undefined ? undefined : FOUND_WORDS[found],
     marked.sums ? SUMS_WORDS : undefined,
     marked.held ? UNCONFIRMED_WORDS : undefined,
     writeIn(language),
-    versions === undefined ? 'Write the answer.' : 'Write both versions.',
+    'Write the answer.',
   ]
     .filter((line) => line !== undefined)
     .join('\n');
@@ -590,32 +558,6 @@ function taskOf(
  * question and the one entry it tells, which a strong model writes a passage a part for.
  */
 export function writeTask(answering: Answering): Task<ModelAnswer & Fit> {
-  return writing(answering, {
-    name: 'write an answer',
-    output: 'answer',
-    schema: asksFit(answering) ? FitAnswer : ModelAnswer,
-  });
-}
-
-/**
- * The one request that writes two short versions of an answer (DESIGN 6, "Two versions, the first
- * three times"), still "writing is one": the same story, facts and rules, differing only in how
- * each sounds.
- */
-export function writeTwoTask(answering: Answering, versions: Versions): Task<TwoAnswers & Fit> {
-  return writing(answering, {
-    name: 'write two versions',
-    output: 'answers',
-    schema: asksFit(answering) ? FitTwo : TwoAnswers,
-    versions,
-  });
-}
-
-/** A request that writes from the question and the one entry, as one answer or as two versions. */
-function writing<T>(
-  answering: Answering,
-  how: { name: string; output: string; schema: z.ZodType<T>; versions?: Versions },
-): Task<T> {
   // A "keep private" entry is never sent to any model (SPEC 4.14), whatever picked it: the request
   // isn't made.
   if (answering.entry.private) throw new Error('A private entry is never sent to a model.');
@@ -628,16 +570,16 @@ function writing<T>(
     sums: pages.some(({ text }) => hasGeneralSums(text)),
     held: pages.some(({ text }) => hasUnconfirmed(text)),
   };
-  const task = taskOf(sent, asked, how.versions, marked, asksFit(sent));
+  const task = taskOf(sent, asked, marked, asksFit(sent));
   const system = toned ? TONE_SYSTEM : WRITE_SYSTEM;
   return {
-    name: how.name,
+    name: 'write an answer',
     needs: { strong: true, structured: true, inputTokens: 700 + Math.ceil(size / 3) },
     async run(provider, signal) {
       const answer = await provider.structured({
         messages: buildMessages({ system, task, pages }),
-        name: how.output,
-        schema: how.schema,
+        name: 'answer',
+        schema: asksFit(answering) ? FitAnswer : ModelAnswer,
         ...(signal === undefined ? {} : { signal }),
       });
       return {

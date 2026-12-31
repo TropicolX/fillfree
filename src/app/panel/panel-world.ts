@@ -20,7 +20,7 @@ import type { Sent } from '../../tracker/told';
 import type { Checked } from '../../writing/checked';
 import type { DraftChange } from '../../writing/draft-change';
 import type { Polish, VoiceChoice } from '../../writing/voice';
-import type { Answering, Versions } from '../../writing/write';
+import type { Answering } from '../../writing/write';
 import type { Beside, Turned } from './beside';
 import type { FitHere } from './fit-here';
 import type { Said } from '../../bank/entry';
@@ -271,17 +271,7 @@ export interface World {
    * rather than given up; otherwise nothing comes, as `writeAnswer` gives none.
    */
   writtenLate: boolean;
-  /**
-   * How many cards have shown two versions to pick from: three unless a test says otherwise, so
-   * a draft is one, as it is once the person has seen three.
-   */
-  twoShown: number;
-  /** The two versions their AI writes, checked, for the lines asked for, or that it fails. */
-  twoWritten: ((versions: Versions) => readonly [Checked, Checked]) | 'fails';
-  /** Each request for two versions: what from, how each sounds, and for which application. */
-  twoWritings: { answering: Answering; versions: Versions; application?: UsageApplication }[];
-  /** Each version's pick kept as their choice, and whether keeping one fails. */
-  versionPicks: VoiceChoice[];
+  /** Whether keeping a reason fails. */
   cannotPick: boolean;
   /** Where a test holds keeping a reason back: how to let each go, in the order given. */
   reasonsHeld: (() => void)[] | null;

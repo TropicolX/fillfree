@@ -2,7 +2,7 @@ import type { BrowserContext, Locator, Page, Route } from '@playwright/test';
 import { API_SITES } from '../src/ai/sites';
 import { connectAnthropic, message } from './anthropic-stand-in';
 import { expect, test } from './fixtures';
-import { giveResume, putSetting } from './onboarding-steps';
+import { giveResume } from './onboarding-steps';
 import {
   applicationsWorkedOn,
   cardIn,
@@ -90,8 +90,6 @@ test('takes two requests for a new story and one to reuse it, each logged agains
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
   await giveResume(page, 'alex-rivera.pdf');
   await connectAnthropic(page, extensionId);
-  // Past the first three cards that show two versions to pick from (DESIGN 6): each draft is one.
-  await putSetting(page, 'twoVersionsShown', 3);
 
   // One application: a new story, heard for its facts and gaps, then its question's answer
   // written from it.

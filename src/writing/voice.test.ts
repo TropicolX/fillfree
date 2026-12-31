@@ -5,10 +5,7 @@ import { RULES } from '../letters/request';
 import { TONE_SYSTEM, WRITE_SYSTEM } from './write';
 import {
   bulletsOf,
-  CALIBRATED,
-  ENDS,
   foundIn,
-  toCalibrate,
   voiceFor,
   voiceLines,
   voiceOf,
@@ -195,58 +192,6 @@ describe('their choices over what their writing shows', () => {
       self: 'i',
     });
     expect(foundIn(voiceOf([]))).toEqual({});
-  });
-});
-
-describe('two versions’ trait', () => {
-  it('asks first about what fillfree neither found nor was told, sentences first', () => {
-    expect(toCalibrate({}, {})).toBe('sentences');
-    expect(toCalibrate({ sentences: { words: 9 } }, {})).toBe('contractions');
-    expect(toCalibrate({}, { sentences: 'long', contractions: 'use' })).toBe('tone');
-    expect(
-      toCalibrate(
-        { sentences: { words: 9 }, contractions: { uses: true, like: [] } },
-        { tone: 'formal' },
-      ),
-    ).toBe('self');
-  });
-
-  it('then confirms what it found at one of a trait’s ends, never a middle, and has none left after', () => {
-    // The deckhand's writing shows all four at an end: short, contractions, everyday, "we".
-    expect(toCalibrate(voiceOf(DECKHAND), {})).toBe('sentences');
-    expect(toCalibrate(voiceOf(DECKHAND), { sentences: 'short' })).toBe('contractions');
-    // Medium sentences and "I" mostly stay as found: neither end would confirm them.
-    const middling = {
-      ...voiceOf(DECKHAND),
-      sentences: { words: 16 },
-      self: 'mostly-i' as const,
-    };
-    expect(toCalibrate(middling, {})).toBe('contractions');
-    expect(toCalibrate(middling, { contractions: 'use', tone: 'everyday' })).toBeUndefined();
-    expect(
-      toCalibrate({}, { sentences: 'medium', contractions: 'use', tone: 'formal', self: 'i' }),
-    ).toBeUndefined();
-  });
-
-  it('says each end as one line on how they write, as each version is asked for', () => {
-    expect(CALIBRATED.map((trait) => ENDS[trait].map((end) => voiceLines({}, end)))).toEqual([
-      [['Short sentences, 12 words or fewer.'], ['Long sentences, more than 20 words.']],
-      [['Uses contractions.'], ['Writes words out in full.']],
-      [['Everyday words.'], ['Formal words.']],
-      [['Says “I”, rarely “we”.'], ['Says “we” as often as “I”, or more.']],
-    ]);
-  });
-
-  it('leaves the trait two versions differ in out of how they write, and the rest as they were', () => {
-    const voice = voiceOf(DECKHAND);
-    const all = voiceLines(voice, { tone: 'formal' });
-    expect(voiceLines(voice, { tone: 'formal' }, 'contractions')).toEqual(
-      all.filter((line) => !line.startsWith('Uses contractions')),
-    );
-    expect(voiceLines(voice, { tone: 'formal' }, 'tone')).toEqual(
-      all.filter((line) => line !== 'Formal words.'),
-    );
-    expect(voiceLines(voice, { tone: 'formal' }, 'tone')).toHaveLength(all.length - 1);
   });
 });
 

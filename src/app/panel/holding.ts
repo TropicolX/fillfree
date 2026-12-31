@@ -3,7 +3,7 @@ import type { PanelServices } from './seen';
 /** The panel's services that ask the person's AI something. */
 export type AiServices = Pick<
   PanelServices,
-  'stories' | 'views' | 'ways' | 'sort' | 'match' | 'hooks' | 'site' | 'webSearch' | 'write' | 'two'
+  'stories' | 'views' | 'ways' | 'sort' | 'match' | 'hooks' | 'site' | 'webSearch' | 'write'
 >;
 
 /**
@@ -17,7 +17,7 @@ export type AiServices = Pick<
  */
 export function holding(
   held: () => boolean,
-  { stories, views, ways, sort, match, hooks, site, webSearch, write, two }: AiServices,
+  { stories, views, ways, sort, match, hooks, site, webSearch, write }: AiServices,
 ): AiServices {
   const hear = stories?.hear;
   return {
@@ -88,15 +88,6 @@ export function holding(
       : {
           write: (answering, asked) =>
             held() ? Promise.resolve(undefined) : write(answering, asked),
-        }),
-    ...(two === undefined
-      ? {}
-      : {
-          two: {
-            ...two,
-            write: (answering, versions, asked) =>
-              held() ? Promise.resolve(undefined) : two.write(answering, versions, asked),
-          },
         }),
   };
 }

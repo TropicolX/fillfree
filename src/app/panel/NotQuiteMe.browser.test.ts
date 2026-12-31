@@ -66,7 +66,6 @@ function show(first: Draft, onAnswer: () => Promise<void> = () => Promise.resolv
         draft: now,
         onWriteDraft: vi.fn(),
         onSwapDraft: vi.fn(),
-        onPickVersion: vi.fn(),
         onNotQuite,
       }),
     );
@@ -170,26 +169,13 @@ describe('“Not quite me” on a question’s card', () => {
     await expect.poll(statuses).toContain('I’ll keep closer to your own words from now on.');
   });
 
-  it('isn’t offered on two versions, their own words, or while it’s being written', async () => {
+  it('isn’t offered on their own words, or while it’s being written', async () => {
     const { render } = show(draft({ state: 'writing', words: '' }));
     await expect.element(page.getByText('Writing it from your story…')).toBeVisible();
     await expect.element(link()).not.toBeInTheDocument();
 
     render(draft({ state: 'own', words: ROTA }));
     await expect.element(box()).toHaveValue(ROTA);
-    await expect.element(link()).not.toBeInTheDocument();
-
-    render(
-      draft({
-        state: 'two',
-        words: '',
-        two: [
-          { words: WRITTEN, broken: [], end: { sentences: 'short' } },
-          { words: AGAIN, broken: [], end: { sentences: 'long' } },
-        ],
-      }),
-    );
-    await expect.element(page.getByText('Which sounds more like you?')).toBeVisible();
     await expect.element(link()).not.toBeInTheDocument();
   });
 });

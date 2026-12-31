@@ -11,22 +11,13 @@ import { fitting, STORY_THEMES, themeOf } from '../../questions/themes';
 import { pageOf } from '../../tracker/records-repository';
 import { isChanged, kindOfQuestion, type NewDraftChange } from '../../writing/draft-change';
 import { fromResume } from '../../writing/from-resume';
-import {
-  ENDS,
-  toCalibrate,
-  voiceLines,
-  type Calibrated,
-  type Voice,
-  type VoiceChoice,
-} from '../../writing/voice';
-import { twoFit, type Answering, type Told, type Versions } from '../../writing/write';
+import type { Told } from '../../writing/write';
 import { nameOf } from '../stories/story-rows';
 import { forThisJob } from './capture';
 import { cardsFor } from './cards';
 import { sentence } from './how-you-work';
 import type { Draft } from './seen';
 import { ENDINGS } from './story';
-import type { StoryAsking } from './telling';
 
 /*
  * What a question's draft on its own card starts from (`drafting.ts` holds and writes them): the
@@ -130,64 +121,6 @@ export const fresh = (id: string, entry: Told, writes: boolean): Draft => ({
   words: writes ? '' : ownWords(entry),
   broken: [],
 });
-
-/** Two versions' trait, and its two ends in the order they're shown. */
-export interface Between {
-  trait: Calibrated;
-  ends: readonly [VoiceChoice, VoiceChoice];
-}
-
-/** How each of two versions sounds, as the request asks: the line on how they write for its end. */
-export const versionsOf = ({ ends }: Between): Versions => [
-  voiceLines({}, ends[0]).join(' '),
-  voiceLines({}, ends[1]).join(' '),
-];
-
-/** How many cards show two versions to pick from: after that, every draft is one. */
-export const TWO_CARDS = 3;
-
-/** Where a card stands on two versions: the trait they differ in, and the end picked. */
-interface TwoOnCard {
-  between?: Between | undefined;
-  picked?: VoiceChoice | undefined;
-}
-
-/** A draft of two, once they've picked on its card: the version at the end they picked. */
-export const pickedOf = (one: TwoOnCard, draft: Draft): Draft => {
-  const trait = one.between?.trait;
-  const end = one.picked;
-  const version =
-    trait === undefined || end === undefined
-      ? undefined
-      : draft.two?.find((each) => each.end[trait] === end[trait]);
-  if (version === undefined) return draft;
-  // Two to pick from had no box of theirs: the version picked is the box's words.
-  const { two: _two, box: _box, ...rest } = draft;
-  return { ...rest, state: 'written', words: version.words, broken: version.broken };
-};
-
-/**
- * The two a draft is written as, where its card asks which sounds more like them: the card's
- * own, once it has shown two, else a new pair where fewer than three cards have, and a trait is
- * left to ask about. None where two can't be written (`writesTwo`), once they've picked on the
- * card, or where two short versions can't answer the question. Which end comes first is random,
- * so neither gains by going first.
- */
-export const betweenOf = (
-  writesTwo: boolean,
-  one: TwoOnCard,
-  voice: Voice,
-  now: Pick<StoryAsking, 'chosen' | 'twoShown'> | undefined,
-  answering: Answering,
-): Between | undefined => {
-  if (!writesTwo || now === undefined || one.picked !== undefined) return undefined;
-  if (!twoFit(answering)) return undefined;
-  if (one.between !== undefined) return one.between;
-  const trait = now.twoShown < TWO_CARDS ? toCalibrate(voice, now.chosen) : undefined;
-  if (trait === undefined) return undefined;
-  const [low, high] = ENDS[trait];
-  return { trait, ends: Math.random() < 0.5 ? [low, high] : [high, low] };
-};
 
 /** Where a question was asked: the tab, the application's title there, and the question. */
 export const placeOf = (tabId: number, title: string, question: string): string =>
