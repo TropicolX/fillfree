@@ -45,7 +45,7 @@ const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 const ENDS = String.raw`(?=\s*(?:$|[\n,;.!?)])| (?:in|at|for|near|from|n?or|and|with|that)(?!\p{L}))`;
 
 /** What a phrase after it isn't asked for: "no internships", "not looking for internships". */
-const NOT_ASKED = String.raw`(?:no|not|non|without|never|cannot|nothing|avoid(?:ing)?|except(?:ing)?|excluding|other than|apart from|(?:do|does|ca|wo|is|are)n’?t)(?:[ -]+(?:an?|any|the|need|needing|want|offer|require|requiring|looking|interested|open|show|me|work|working|based|willing|able|happy|ready|for|to|be|in|at))*[ -]*`;
+const NOT_ASKED = String.raw`(?:no|not|non|without|never|cannot|nothing|avoid(?:ing)?|except(?:ing)?|excluding|other than|apart from|(?:do|does|ca|wo|is|are)n’?t)(?:[ -]+(?:an?|any|the|need|needing|want|offer|require|requiring|looking|interested|open|show|me|work|working|based|willing|able|happy|ready|too|very|overly|for|to|be|in|at))*[ -]*`;
 const PAID = phrase(PAY);
 
 /** What starts a sentence, or stands in it, and asks for nothing. */
@@ -84,6 +84,8 @@ const STARTS = phrase(
 
 /** "Anywhere but the US", "anything but internships". */
 const BUT = phrase('(?<=any(?:where|thing) )but');
+/** "Nothing remote", which rules a place out as “not” does, but not a company called Nothing. */
+const NOTHING = phrase('(?<!at )nothing(?= (?:in|remote)(?!\\p{L}))');
 /** "Jobs in it", in small letters. */
 const IN_IT = phrase('(?<=in )it');
 /**
@@ -109,7 +111,7 @@ const ONSITE = phrase(
 
 const RUNG = '(?:[- ]level)?';
 /** Whoever runs a scheme isn't on it: "internship coordinator". */
-const RUNS_IT = String.raw`(?! (?:coordinator|manager|advis[eo]r|officer|assessor|recruiter|tutor|trainer)s?(?!\p{L}))`;
+const RUNS_IT = String.raw`(?! (?:(?:scheme|program(?:me)?)s? )?(?:coordinator|manager|advis[eo]r|officer|assessor|recruiter|tutor|trainer)s?(?!\p{L}))`;
 /** What a ladder's jobs are called, for its rungs that are something else before other words. */
 const ON_A_LADDER = String.raw`(?=(?: \S+){0,3} (?:engineer|developer|programmer|scientist|architect|designer|analyst|consultant|researcher)s?(?!\p{L}))`;
 /**
@@ -121,7 +123,7 @@ const LEVEL_PHRASES: readonly { levels: readonly Level[]; words: RegExp; isTitle
     levels: ['graduate'],
     // "Scheme" after it is a word of a sentence, left out with the others.
     words: phrase(
-      '(?:(?:new|recent|fresh|university|college)[- ])?grad(?:uate)?s?(?: program(?:me)?s?)?|early[- ]careers?|campus (?:hires?|hiring)|freshers?',
+      '(?:(?:new|recent|fresh|university|college)[- ])?grad(?:uate)?s?(?! (?:scheme|program(?:me)?)s? (?:coordinator|manager|officer)s?(?!\\p{L}))(?: program(?:me)?s?)?|early[- ]careers?|campus (?:hires?|hiring)|freshers?',
     ),
   },
   { levels: ['graduate', 'junior'], words: phrase('entry[- ]levels?') },
@@ -131,7 +133,7 @@ const LEVEL_PHRASES: readonly { levels: readonly Level[]; words: RegExp; isTitle
     words: phrase(
       [
         `(?:(?:summer|winter|spring) )?(?:internships?|interns)${RUNS_IT}`,
-        `(?:summer|industrial|student) placements?|placements|placement(?: (?:years?|students?|schemes?|program(?:me)?s?)|${ENDS})`,
+        `(?:(?:summer|industrial|student) placements?|placements)${RUNS_IT}|placement(?: (?:years?|students?|schemes?|program(?:me)?s?)${RUNS_IT}|${ENDS})`,
         'working students?|(?<!at (?:the )?)co-?ops?',
       ].join('|'),
     ),
@@ -174,7 +176,10 @@ const RULED_OUT = [...LEVEL_PHRASES.map(({ words }) => words), HYBRID, ONSITE]
   .join('|');
 /** What else it rules out in the same breath: "no junior or senior roles". */
 const THIS = String.raw`(?:${RULED_OUT}|principal|staff|trainees?|apprentices?)${RUNG}(?: (?:jobs?|roles?|positions?|schemes?|program(?:me)?s?))?`;
-const NOT = new RegExp(String.raw`(?<!\p{L})${NOT_ASKED}(?:${THIS} n?or (?:an? |any )?)*$`, 'iu');
+const NOT = new RegExp(
+  String.raw`(?<!\p{L})${NOT_ASKED}(?:${THIS}(?: n?or (?:an? |any )?|/))*$`,
+  'iu',
+);
 /**
  * "No senior, lead or director roles": a comma before an "or" is one too, but not in "no
  * internships, junior or mid level cook".
@@ -413,7 +418,10 @@ export function askedIn(typed: string, { towns, currenciesIn, sources }: Among):
     .replace(NONE_OF_THESE, (these) => these.replace(/,(?: n?or)? /gi, ' or '));
   sentence.takeAll(ASKING);
   sentence.left = sentence.left.replace(HELP_WITH, '');
-  sentence.left = sentence.left.replace(REMOTE, 'remote').replace(WORLD, 'anywhere');
+  sentence.left = sentence.left
+    .replace(REMOTE, 'remote')
+    .replace(WORLD, 'anywhere')
+    .replace(NOTHING, 'not');
 
   let pay: PayAsked | undefined;
   sentence.take(PAID, (found) => (pay = payAsked(found)) !== undefined);

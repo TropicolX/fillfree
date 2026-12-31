@@ -131,6 +131,15 @@ describe('what a sentence asks for', () => {
         expect(said, its).toEqual({ role: its.replace(/s$/, ''), where: 'Kiel' });
       }
     }
+    for (const role of [
+      ...waysToSay('{internship,student placement} {scheme,program,programme}{,s} coordinator'),
+      ...waysToSay('{student placement,placements} officer'),
+      ...waysToSay('grad{,uate} {scheme,program,programme}{,s} {coordinator,manager,officer}'),
+    ]) {
+      // "Scheme" is a word of a sentence.
+      const kept = role.replace(/ schemes?/, '');
+      expect(asked(`${role} in Kiel`)?.search, role).toEqual({ role: kept, where: 'Kiel' });
+    }
     // "Senior care assistant" is a care assistant.
     eachAsks(
       { role: 'care assistant', where: 'Kiel', levels: ['senior'] },
@@ -383,6 +392,22 @@ describe('what a sentence asks for', () => {
       'cook other than internships in Kiel',
     );
     expect(asked('cook in Kiel, apart from internships')?.search.levels).toBeUndefined();
+    for (const not of waysToSay('{not,nothing} {too,very,overly} senior, cook in Kiel')) {
+      expect(asked(not)?.search.levels, not).toBeUndefined();
+    }
+    for (const not of ['no senior/lead roles', 'no internship/apprenticeship']) {
+      expect(asked(`${not}, cook in Kiel`)?.search.levels, not).toBeUndefined();
+    }
+    eachAsks(
+      { role: 'cook', where: 'Kiel', levels: ['senior', 'lead'] },
+      'senior/lead cook in Kiel',
+    );
+    // Said of a place, as "not" is, but a company can be called Nothing.
+    expect(asked('nothing remote, cook in Kiel')?.search).toEqual(
+      asked('not remote, cook in Kiel')?.search,
+    );
+    expect(asked('cook in Kiel, nothing in Leeds')?.search.where).toBe('Kiel');
+    expect(asked('jobs at Nothing in Kiel')?.search).toEqual({ role: 'Nothing', where: 'Kiel' });
     eachAsks({ role: 'non-remote', where: 'Kiel' }, 'non-remote in Kiel');
     for (const [role, ...ways] of [
       ['not internships', 'not {looking for,interested in} internships'],
