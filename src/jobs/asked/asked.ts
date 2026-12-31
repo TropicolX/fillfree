@@ -86,8 +86,8 @@ const ASKING = phrase(
     'i(?:’d| would) (?:like|love)',
     '(?:show|give|find|get|tell|bring) (?:me|us)|(?:look|search|hunting) for',
     'help (?:me|us)(?! (?:with |to )?(?:my |the )?mov(?:e|ing))',
-    'right now|at the moment|currently|(?:wh(?:at|ere|o)|how)(?:’s|’re)?',
-    '(?:willing|able|happy|ready|open|want|wanting|hoping|planning|looking) to (?:move|relocate)',
+    'right now|at the moment|currently|(?:wh(?:at|ere|o)|how)(?:’re)?',
+    '(?:willing|able|happy|ready|want|wanting|hoping|planning|looking) to (?:move|relocate)',
     'i(?:’m| am) (?:moving|relocating)|open to|full[- ]time|permanent',
     `(?:any|a) (?:big |major )?(?:city|town)${ENDS}|(?:big|major) cities|anything|not (?:just|only)`,
     'right to work|if it',
@@ -199,7 +199,7 @@ const UNNEEDED = `(?:${SPONSORED}|${RELOCATION})`;
 const NO_VISA = phrase(
   `(?<!have )${NOT_ASKED}${UNNEEDED}(?: n?or (?:an? |any )?${UNNEEDED})*${IS_THERE}?`,
 );
-const WITH_ONE = String.raw`(?:an? |my )?(?:valid |current )?(?:work |working |student )?${VISA}(?! (?:sponsor|support))`;
+const WITH_ONE = String.raw`(?:an? |my )?(?:valid |current )?(?:work |working |student )?${VISA}(?! support)`;
 /** Nor does who has one: "I have a work permit", "I'm a cook with a visa". */
 const HAS_VISA = phrase(
   `(?<!(?:that|which) )(?:have|hold) ${WITH_ONE}|(?<=(?:^|[,;.\\n] ?|i(?:’m| am) [^,;.\\n]*))with (?=an? |my )${WITH_ONE}`,
@@ -211,7 +211,7 @@ const LICENSED = phrase(
 const HELPS = phrase(
   [
     'help(?:s|ing)? (?:me |us |you )?(?:with |to )?(?:my |the )?(?:mov(?:es?|ing)|relocat(?:ion|es?|ing))',
-    'moving (?:help|support|costs?|allowance)|relocates? (?:me|us|you)',
+    'moving (?:help|support|costs?|allowance)|relocates? (?:us|you)',
   ].join('|'),
 );
 /** "I'm moving to Norway" says where, and asks for no help with it. */
@@ -258,7 +258,7 @@ const OF_STARTUPS = ['Work at a Startup', 'Startup Jobs'];
 /** Words of a sentence and not of a title or a company, but those before a place (`placesIn`). */
 const OF_A_SENTENCE = new Set(
   (
-    'i’m im live living but interested looking searching seeking can could would should must please prefer preferred preferably ideally maybe perhaps ' +
+    'i’m im living but interested looking searching seeking can could would should must please prefer preferred preferably ideally maybe perhaps ' +
     'possibly either both too even just still ok okay fine if possible so then this year let lets ' +
     'hold graduated graduating studied studying employed hi hello hey thanks thank asap ' +
     'a an the any all some my me i we us our they you your that which whose is are am be to with ' +
@@ -277,6 +277,8 @@ const OF_A_TITLE =
 /** What comes after "it" where it's no department: "if it pays well". */
 const IT_DOES =
   /^(?:is|was|has|does|doesn’t|can|could|must|should|will|would|gives|helps|needs|offers|pays)$/i;
+/** The words "live" is one of a sentence after: "I live in Leeds", but not "live sound engineer". */
+const SAID_TO = /^(?:i|to|and|now|currently)$/i;
 /** Several of someone, by their title's word: "bus drivers", "nurses", "accountants". */
 const MANY =
   /^(\p{L}*(?:[eo]r|ist|ian|yst|ant)|agent|aide|architect|associate|chef|clerk|cook|guard|maid|mechanic|nurse|pilot|student|vet)s$/iu;
@@ -291,6 +293,7 @@ function isOfATitle(word: string, before: string, after: string): boolean {
   if (!/[\p{L}\p{N}&]/u.test(word)) return false;
   if (word === 'US' || word === 'IT') return true;
   if (/^it$/i.test(word)) return after !== '' && !IT_DOES.test(after);
+  if (/^live$/i.test(word)) return !SAID_TO.test(before);
   return (
     !OF_A_SENTENCE.has(word.toLowerCase()) ||
     OF_A_TITLE.test(`${before} ${word}`) ||

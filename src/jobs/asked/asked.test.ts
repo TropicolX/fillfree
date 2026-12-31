@@ -497,6 +497,21 @@ describe('the words left of a sentence', () => {
     expect(left('career in the company')).toBeUndefined();
   });
 
+  it('have “live” in a title, but not where they say where they live', () => {
+    expect(left('live sound cook')).toBe('live sound cook');
+    expect(left('live-in cook')).toBe('live-in cook');
+    for (const said of [
+      ...['jobs near where I live', 'and I currently live here', 'I now live here'],
+      ...['I want to live here', 'I work and live here'],
+    ]) {
+      expect(left(`cook ${said}`)?.split(' ')).not.toContain('live');
+    }
+    for (const said of ['im a cook', 'living here, cook', 'I’m living here, cook']) {
+      expect(left(said)?.split(' ')).not.toContain(said.split(' ')[0]);
+      expect(left(said)?.split(' ')).not.toContain('living');
+    }
+  });
+
   it('have IT, and not “it”', () => {
     for (const said of ['IT support', 'it support', 'IT', 'it jobs']) {
       expect(left(said), said).toBe(said.replace(' jobs', ''));
