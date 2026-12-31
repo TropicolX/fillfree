@@ -83,8 +83,11 @@ export interface About {
 interface Telling {
   aboutAt: (site: string) => string;
   aboutIs: Gives;
-  /** That, or that the employer has left, whatever its list still has. */
-  readAbout: (data: unknown) => About | 'gone';
+  /**
+   * That, or that the employer has left, whatever its list still has. Undefined for a page that says
+   * neither, as while the site is offline.
+   */
+  readAbout: (data: unknown) => About | 'gone' | undefined;
   /** Whether its jobs aren't to be shown without that. Then it's read again as postings are. */
   needsAbout?: true;
 }

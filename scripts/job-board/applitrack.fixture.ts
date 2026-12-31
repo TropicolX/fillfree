@@ -59,6 +59,9 @@ export const frontOf = (
   `<span id="LbLHeaderClientName" class="name">${name}</span><a href="${website}" id="HrefClientHomePage">Home</a>` +
   `<ul id="contactInfo" class="menu"><li><a href='${website}'>${name}</a></li><li><a href='https://maps.example/'>1 Quay Street</a><li>${town}</li></ul>`;
 
+/** What's there while nothing else is. */
+export const OFFLINE = '<title>Site Offline</title>';
+
 /** What's there once a district has left. */
 export const LEFT =
   'We’re sorry but this Frontline Recruiting and Hiring system is no longer active.';

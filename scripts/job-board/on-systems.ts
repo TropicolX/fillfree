@@ -270,8 +270,9 @@ async function aboutIt(site: string, system: System, ask: Ask): Promise<About | 
   const address = listsAll(system) ? undefined : system.aboutAt?.(site);
   if (listsAll(system) || address === undefined) return {};
   const answer = await ask(address, system.aboutIs);
-  if (answer.kind === 'answered') return system.readAbout?.(answer.data) ?? {};
-  const why = answer.kind === 'gone' ? 'what says whose it is, is gone' : answer.why;
+  const said = answer.kind === 'answered' ? system.readAbout?.(answer.data) : undefined;
+  if (said !== undefined) return said;
+  const why = answer.kind === 'failed' ? answer.why : 'nothing says whose it is';
   return { why, wasTried: wasAsked(answer) };
 }
 
@@ -308,7 +309,8 @@ async function toldOf(
   const name = said.company ?? company;
   return {
     ...(name !== undefined && { company: name }),
-    ...(isNeeded && { about: { ...said, readAt: now } }),
+    // What the page doesn't say this time is as it was.
+    ...(isNeeded && { about: { ...about, ...said, readAt: now } }),
   };
 }
 

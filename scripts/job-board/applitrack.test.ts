@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applitrack } from './applitrack';
-import { frontOf, LEFT, listOf, type MadeUp } from './applitrack.fixture';
+import { frontOf, LEFT, listOf, OFFLINE, type MadeUp } from './applitrack.fixture';
 
 const SITE = 'www.applitrack.com/kelpwick';
 const NOW = Date.parse('2027-03-01T09:00:00Z');
@@ -104,10 +104,14 @@ describe('a district’s front page on AppliTrack', () => {
   });
 
   it('says no more than it has', () => {
-    expect(about('<title>Site Offline</title>')).toEqual({ company: undefined });
     expect(about(frontOf('Kelpwick', 'Kelpwick, XX 1', 'http://'))).toEqual({
       company: 'Kelpwick',
     });
+  });
+
+  it('says nothing where it names nobody', () => {
+    expect(about(OFFLINE)).toBeUndefined();
+    expect(about(frontOf(' '))).toBeUndefined();
   });
 
   it('has a website that’s written after another start', () => {

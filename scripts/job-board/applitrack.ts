@@ -151,10 +151,12 @@ export const applitrack: ListingEach = {
   readAbout(data) {
     const page = String(data);
     if (HAS_LEFT.test(page)) return 'gone';
+    const company = called(CLIENT_NAME.exec(page)?.[1]);
+    if (company === undefined) return undefined;
     // Some are written "http://https://…".
     const website = webAddress(CLIENT_PAGE.exec(page)?.[1]?.replace(/^http:\/\/(?=https?:)/, ''));
     return {
-      company: called(CLIENT_NAME.exec(page)?.[1]),
+      company,
       ...(website !== undefined && { website }),
       ...placed(page),
     };

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { drawnFrom } from '../../src/boards/work-at-a-startup.fixture';
-import { frontOf, LEFT, listOf, type MadeUp } from './applitrack.fixture';
+import { frontOf, LEFT, listOf, OFFLINE, type MadeUp } from './applitrack.fixture';
 import { GIVEN_UP, OUT_OF_TIME, type Answer, type Ask } from './ask';
 import { writeEntries } from './kept-files';
 import { writeOnSystems } from './known';
@@ -1060,13 +1060,21 @@ describe('reading a system whose jobs need what it says of their employer', () =
     expect(said(NOW + DAY)[0]).toContain('Purser, Kelpwick, UT');
   });
 
-  it('waits with its jobs until that can be read', async () => {
-    const jobs = { 1: { title: 'Night Cook' } };
+  it('waits with its jobs until that can be read, and says something', async () => {
+    const jobs = { 1: { title: 'Night Cook' }, 2: { title: 'Diver', district: 'Kelpton Schools' } };
     const first = await readSystems(folder, there({ [KELPWICK]: { jobs } }).ask, NOW);
     expect(first).toContain('HTTP 500: 1, such as www.applitrack.com/kelpwick');
     expect(said(NOW)).toEqual([['Kelpwick']]);
-    await readSystems(folder, there({ [KELPWICK]: { jobs, front } }).ask, NOW + 3 * DAY);
-    expect(said(NOW + 3 * DAY)).toEqual([['Kelpwick School District', 'Night Cook, Kelpwick, UT']]);
+    const offline = there({ [KELPWICK]: { jobs, front: OFFLINE } });
+    expect(await readSystems(folder, offline.ask, NOW + 3 * DAY)).toContain(
+      'nothing says whose it is: 1, such as www.applitrack.com/kelpwick',
+    );
+    expect(said(NOW + 3 * DAY)).toEqual([['Kelpwick']]);
+    await readSystems(folder, there({ [KELPWICK]: { jobs, front } }).ask, NOW + 6 * DAY);
+    expect(said(NOW + 6 * DAY)).toEqual([
+      ['Kelpwick School District', 'Night Cook, Kelpwick, UT'],
+      ['Kelpton Schools', 'Diver, Utah'],
+    ]);
   });
 
   it('reads that again within the month, and does without where it can’t', async () => {
@@ -1081,15 +1089,21 @@ describe('reading a system whose jobs need what it says of their employer', () =
     expect(said(NOW + 30 * DAY)).toEqual([
       ['Kelpwick School District', 'Night Cook, Kelpwick, UT', 'Purser, Kelpwick, UT'],
     ]);
-    // One that no longer says its name still has it.
-    const unnamed = there({ [KELPWICK]: { jobs, front: frontOf('') } });
-    await readSystems(folder, unnamed.ask, NOW + 31 * DAY);
-    expect(unnamed.asked).toEqual(['kelpwick', 'kelpwick front']);
-    expect(said(NOW + 31 * DAY)[0]?.[0]).toBe('Kelpwick School District');
+    // Nor does one that says nothing change what's known, or count as read.
+    for (const day of [31, 32]) {
+      const offline = there({ [KELPWICK]: { jobs, front: OFFLINE } });
+      await readSystems(folder, offline.ask, NOW + day * DAY);
+      expect(offline.asked).toEqual(['kelpwick', 'kelpwick front']);
+      expect(said(NOW + day * DAY)[0]).toContain('Night Cook, Kelpwick, UT');
+    }
+    // One that no longer says where it is leaves that as it was.
+    const renamed = { jobs: { 3: { title: 'Purser' } }, front: frontOf('Kelpwick Schools', '') };
+    await readSystems(folder, there({ [KELPWICK]: renamed }).ask, NOW + 33 * DAY);
+    expect(said(NOW + 33 * DAY)).toEqual([['Kelpwick Schools', 'Purser, Kelpwick, UT']]);
     // Its list is as it was, but it has left.
-    const left = await readSystems(folder, soon.ask, NOW + 61 * DAY);
+    const left = await readSystems(folder, soon.ask, NOW + 63 * DAY);
     expect(left).toContain('0 jobs on 0 sites');
-    expect(said(NOW + 61 * DAY)).toEqual([]);
+    expect(said(NOW + 63 * DAY)).toEqual([]);
   });
 
   it('has the jobs of others on its list under their names, with only the state', async () => {
