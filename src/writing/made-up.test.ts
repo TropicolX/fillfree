@@ -332,8 +332,16 @@ describe('what a draft made up', () => {
         expect(said(shared, told), `${told} ${shared}`).toEqual([]);
     expect(said('I fixed the ramp with my mate.', 'My mate fixed the ramp with me.')).toEqual([]);
     expect(said('I fixed the ramp.', 'My mate fixed the ramp with me.')).toEqual(['I fixed']);
+    expect(
+      said('I cleared the ramp with my mate.', 'My mate cleared and fixed it with me.'),
+    ).toEqual([]);
+    expect(
+      said(
+        'My manager and I rewrote the rota.',
+        'My manager shared it with me and rewrote the rota.',
+      ),
+    ).toEqual(['I rewrote']);
     for (const told of [
-      'My mate cleared and fixed the ramp with me.',
       'I worked with my mate that night. We fixed the ramp.',
       'With my mate we fixed the ramp.',
     ])
@@ -343,7 +351,9 @@ describe('what a draft made up', () => {
       ['I resolved it with the client.', 'We resolved it with the client.'],
       ['I resolved it and then spoke with my manager.', 'We resolved it. I spoke with my manager.'],
       ['I resolved it with my mate.', 'My mate resolved it and agreed with me.'],
+      ['I resolved it with my mate.', 'My mate was happy with me and resolved it.'],
       ['I resolved it with my mate.', 'My mate resolved it and went through it with me.'],
+      ['I resolved it with my mate.', 'My mate went through it with me and resolved it.'],
       [
         'I resolved it while Femi sat with my manager.',
         'We resolved it. Femi and my manager waited.',

@@ -141,8 +141,12 @@ const ASKED = new RegExp(
 const SMALL_I = /(?<![\p{L}\p{N}.’-])i(?![\p{L}\p{N}-]|\.\p{L})/gu;
 
 /** Done with them: "my mate fixed it with me", not "they agreed with me". */
-const WITH_ME = new RegExp(
-  String.raw`^(?: \p{L}+ and ${NEXT_DONE}(?!\p{L}))?(?:(?! (?:and|but|so|then) (?:then )?(?:was|were|${NEXT_DONE})(?!\p{L}))[^,;:()–—])* (?<!(?:agree|agreed|met|spoke|talked|came|went|sat|was|were|happy|angry|annoyed|pleased) )(?:with|alongside) (?:me|us)(?!\p{L})`,
+const WITH_ME =
+  /(?<!(?:agree|agreed|met|spoke|talked|came|went|sat|was|were|happy|angry|annoyed|pleased) )(?:with|alongside) (?:me|us)(?!\p{L})/u;
+
+/** Where the same one's next doing starts, but not in "cleared and fixed it". */
+const NEXT_CLAUSE = new RegExp(
+  String.raw`(?<!^ \p{L}+),? (?:and|but|so|then) (?:then )?(?=${NEXT_DONE}(?!\p{L}))`,
   'u',
 );
 
@@ -158,12 +162,15 @@ function saidOf(told: string): Record<'mine' | 'ours' | 'theirs', Set<string>> {
       // Only the first part can start with nobody, as every other starts where somebody does.
       if ((who === undefined && at === 0) || who?.toLowerCase() === 'it') return;
       const rest = part.slice(who?.length ?? 0);
-      // "My mate fixed it with me" is shared too.
-      const isOurs = who?.toLowerCase() === 'we' || (who !== 'I' && WITH_ME.test(rest));
+      const isOurs = who?.toLowerCase() === 'we';
       // "We asked them to stay" is still something they did together: the asking.
       const asking = (asked: string) => (isOurs ? (/^\p{L}+/u.exec(asked)?.[0] ?? ' ') : ' ');
-      const said = (who === 'I' ? rest : rest.replace(ASKED, asking)).match(/\p{L}+/gu) ?? [];
-      for (const word of said) (who === 'I' ? mine : isOurs ? ours : theirs).add(stemOf(word));
+      const doings = (who === 'I' ? rest : rest.replace(ASKED, asking)).split(NEXT_CLAUSE);
+      for (const doing of doings) {
+        // "My mate fixed it with me" is shared too, but not what they did next.
+        const said = who === 'I' ? mine : isOurs || WITH_ME.test(doing) ? ours : theirs;
+        for (const word of doing.match(/\p{L}+/gu) ?? []) said.add(stemOf(word));
+      }
     });
   return { mine, ours, theirs };
 }
