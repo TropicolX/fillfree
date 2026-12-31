@@ -295,6 +295,8 @@ describe('a name that’s nobody’s', () => {
     for (const own of ['catsone.nl', 'www.catsone.nl', 'jobs.catsone.nl']) {
       expect(nobodysOn(own)('Catsone')).toBe(false);
     }
+    // An employer's careers site isn't on a system.
+    expect(nobodysOn('careers.kelpline.example')('Kelpline')).toBe(false);
     // With fewer letters it can be anyone's.
     for (const name of ['CAT', 'Cats at Sea', 'Kelpline', 'One']) {
       expect(nobodysOn('kelpline.catsone.nl')(name)).toBe(false);
