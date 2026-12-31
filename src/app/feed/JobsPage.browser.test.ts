@@ -1424,6 +1424,32 @@ describe('a job in many places', () => {
     expect([...said].filter((words) => words?.includes('more places for Purser'))).toEqual([]);
   });
 
+  it('lists them from their top, whichever list its page was opened from', async () => {
+    const twenty = Array.from({ length: 20 }, (_, at) => cook(at + 1, `Pier ${String(at + 1)}`));
+    const more = Array.from({ length: 20 }, (_, at) =>
+      job(at + 40, 9_000 - at, { title: `Purser ${String(at)}` }),
+    );
+    show(() => Promise.resolve([...more, ...twenty]));
+    const cooks = page.getByRole('link', { name: 'Night Cook', exact: true });
+    await expect.element(cooks).toBeInTheDocument();
+    cooks.element().scrollIntoView();
+    await expect.poll(() => scrollY).toBeGreaterThan(900);
+    await userEvent.click(cooks);
+    await userEvent.click(onItsPage());
+    await expect.poll(titles).toHaveLength(20);
+    await expect.element(cooks.first()).toHaveFocus();
+    expect(scrollY).toBe(0);
+
+    // From one of theirs it's back to that one, as they're the ones listed.
+    cooks.last().element().scrollIntoView();
+    await expect.poll(() => scrollY).toBeGreaterThan(500);
+    const down = scrollY;
+    await userEvent.click(cooks.last());
+    await userEvent.click(onItsPage());
+    await expect.element(cooks.last()).toHaveFocus();
+    expect(scrollY).toBe(down);
+  });
+
   it('lists them from its page beside the list, which it stays beside', async () => {
     await page.viewport(1500, 900);
     try {

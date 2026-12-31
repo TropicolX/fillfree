@@ -490,6 +490,8 @@ export function JobsPage({
     };
   }, [listShown]);
 
+  // The page a press turns to, of this list or of another, until its jobs are here.
+  const turningTo = useRef<number>(undefined);
   // A job opened shows from its top, with focus on its title; back on the list, the list is
   // where it was, and the job's title takes focus. Beside the list, the list hasn't moved.
   useLayoutEffect(() => {
@@ -515,6 +517,9 @@ export function JobsPage({
       setArrived(wide ? { job: open, how: wasThere ? 'other' : 'opened' } : undefined);
       if (!wide) scrollTo(0, 0);
       named.current?.focus({ preventScroll: true });
+    } else if (was !== undefined && turningTo.current !== undefined) {
+      // To another list than the one it was opened from.
+      scrollTo(0, 0);
     } else if (was !== undefined) {
       if (!wide) scrollTo(0, listScroll.current);
       setReturning(was);
@@ -524,7 +529,6 @@ export function JobsPage({
   // A page turned to by a press shows from the list's top, with focus on its first job's title. One
   // that back turns to is where the browser had it.
   const over = useRef<HTMLDivElement>(null);
-  const turningTo = useRef<number>(undefined);
   const toFirst = (first: string) => {
     // Never down to it, from the end of a page short enough to show it already.
     if ((over.current?.getBoundingClientRect().top ?? 0) < 0) over.current?.scrollIntoView();
@@ -782,10 +786,10 @@ export function JobsPage({
     jobsAddress(placesOf(job), { open: beside ? open : undefined, order: chosen });
   const onPlacesFromPage = () => {
     const [first] = onPage ?? [];
-    const isListed = openJob !== undefined && placesFromPage(openJob) === location.hash;
-    // Where they're the ones listed already, no page turns.
-    if (!isListed) onPlaces();
-    else if (first !== undefined) toFirst(first.job.id);
+    const listed = jobsAddress(search, { open: beside ? open : undefined, order: chosen, page });
+    // Where they're the ones listed already no page turns: from the job's own page it's back there.
+    if (openJob === undefined || placesFromPage(openJob) !== listed) onPlaces();
+    else if (beside && first !== undefined) toFirst(first.job.id);
   };
   const detail = (id: string) => (
     <JobDetail
@@ -813,7 +817,7 @@ export function JobsPage({
       queueing={queueing}
       others={othersOfIt}
       placesAddress={placesFromPage}
-      onPlaces={beside ? onPlacesFromPage : undefined}
+      onPlaces={onPlacesFromPage}
       addressOf={addressOf}
     />
   );
