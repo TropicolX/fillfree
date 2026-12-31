@@ -60,17 +60,17 @@ const found = (jobs: readonly ListedJob[], search: JobSearch) =>
   jobs.filter((each) => matches(each, search, NOW)).map(({ title }) => title);
 
 describe('reading the jobs ahead of a search', () => {
-  /** Jobs that count each time a title is read. */
+  /** Jobs that count each time a title or a place is read. */
   function counted(count: number) {
-    const titles = vi.fn(() => 'Harbour Pilot');
+    const [titles, places] = [vi.fn(() => 'Harbour Pilot'), vi.fn(() => 'Remote, Ystad')];
     const jobs = Array.from({ length: count }, () =>
-      Object.defineProperty(job(), 'title', { get: titles }),
+      Object.defineProperties(job(), { title: { get: titles }, place: { get: places } }),
     );
-    return { titles, jobs };
+    return { titles, places, jobs };
   }
 
   it('leaves a search nothing to read, and lets the page draw as it goes', async () => {
-    const { titles, jobs } = counted(40);
+    const { titles, places, jobs } = counted(40);
     // Every look at the clock finds 3 ms gone: the page is let draw after each three jobs.
     let clock = 0;
     vi.spyOn(performance, 'now').mockImplementation(() => (clock += 3));
@@ -78,10 +78,11 @@ describe('reading the jobs ahead of a search', () => {
     await readAhead(jobs);
     expect(pauses).toHaveBeenCalledTimes(13);
 
-    const reads = titles.mock.calls.length;
-    expect(reads).toBeGreaterThanOrEqual(40);
-    expect(jobs.filter((one) => matches(one, { role: 'pilot' }, NOW))).toHaveLength(40);
-    expect(titles).toHaveBeenCalledTimes(reads);
+    const reads = [titles.mock.calls.length, places.mock.calls.length];
+    expect(Math.min(...reads)).toBeGreaterThanOrEqual(40);
+    const search: JobSearch = { role: 'pilot', levels: ['mid'], where: 'Ystad', work: 'remote' };
+    expect(jobs.filter((one) => matches(one, search, NOW))).toHaveLength(40);
+    expect([titles.mock.calls.length, places.mock.calls.length]).toEqual(reads);
   });
 
   it('stops once its signal is', async () => {

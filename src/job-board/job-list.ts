@@ -22,7 +22,7 @@ import { STARTUP_JOBS } from './startup-jobs';
 import { type BoardTable, HOUR } from './table';
 import { AWAY, placesOf, THERE } from './table-kept';
 import { type OneJob, oneJobIn, oneJobWith, titleNumbers, type TitlesOf } from './table-same';
-import { type OfItsKind, searchTable, type TableSearch } from './table-search';
+import { searchTable, type TableSearch } from './table-search';
 import type { Saying } from './table-words';
 
 /*
@@ -446,23 +446,23 @@ function jobList(
     return there === undefined ? undefined : first + there;
   };
 
-  /** A job for each kind there is by one thing a filter reads, and how many it stands for. */
-  const ofEachKind = (thing: Parameters<typeof kindsAmong>[0]) => {
-    const kinds: OfItsKind[] = [
-      ...kept.map((job) => ({ job, count: 1 })),
-      ...kindsAmong(thing, listed.subarray(first)),
-    ];
+  /** The kept jobs with one for each kind there is of the table's, and how many each stands for. */
+  const ofEachKind = <Of>(there: readonly { job: Of; count: number }[], mine: readonly Of[]) => {
+    const kinds = [...mine.map((job) => ({ job, count: 1 })), ...there];
     const standsFor = (at: number) => kinds[at]?.count ?? 0;
     return { jobs: kinds.map(({ job }) => job), standsFor };
   };
   const all = once((): AllOf => {
-    const [found, paid, moves] = [ofEachKind('foundOn'), ofEachKind('pay'), ofEachKind('moving')];
+    const theirs = listed.subarray(first);
+    const found = ofEachKind(kindsAmong('foundOn', theirs), kept);
+    const paid = ofEachKind(kindsAmong('pay', theirs), kept);
+    const moves = ofEachKind(kindsAmong('moving', theirs), kept);
     const moving = movingAmong(moves.jobs, moves.standsFor);
     // By what the board says for those in the table: one they keep can stand for its kind there, and
     // what its own posting asks for is no other job's.
     const asking = [
       ...kept.map((job) => ({ asked: languagesOf(job), count: 1 })),
-      ...kindsAmong('languages', listed.subarray(first)).map(({ job, count: its }) => ({
+      ...kindsAmong('languages', theirs).map(({ job, count: its }) => ({
         asked: job.said?.languages,
         count: its,
       })),

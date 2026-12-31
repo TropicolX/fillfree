@@ -94,6 +94,11 @@ describe('the board’s jobs on the Jobs page', () => {
     expect(jobs[1]?.said).toStrictEqual({ countries: [], regions: [], remote: false });
   });
 
+  it('say no more of many places than the feed keeps', () => {
+    const [many] = listedOf([job('1', { places: ['Ystad, '.repeat(30), 'Haarlem, '.repeat(30)] })]);
+    expect(many?.place).toHaveLength(300);
+  });
+
   it('say whose employer is licensed to sponsor, where it is', () => {
     const licensed = { GB: 'Northwind Freight UK Ltd' };
     const jobs = listedOf([job('1', { countries: ['GB'] }), job('2')], { ...NORTHWIND, licensed });

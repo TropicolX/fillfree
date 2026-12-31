@@ -203,15 +203,34 @@ describe('searching a table of the board’s jobs', () => {
 
   it('asks a filter of one job of each kind, not of them all', () => {
     const own = openTable(madeUp(300));
-    const jobAt = vi.fn(own.jobAt);
-    const { find: findHere } = searchTable({ ...own, jobAt });
+    const [jobAt, payAt] = [vi.fn(own.jobAt), vi.fn(own.payAt)];
+    const { find: findHere, kindsAmong: kindsHere } = searchTable({ ...own, jobAt, payAt });
     findHere({ pay: { atLeast: 1, currency: 'EUR' } }, NOW);
-    expect(jobAt).toHaveBeenCalledTimes(PAY.length);
+    expect(payAt).toHaveBeenCalledTimes(PAY.length);
     findHere({ showsPay: true }, NOW);
     findHere({ role: 'pilot' }, NOW);
-    expect(jobAt).toHaveBeenCalledTimes(PAY.length);
-    findHere({ company: 'northwind freight' }, NOW);
-    expect(jobAt).toHaveBeenCalledTimes(PAY.length + EMPLOYERS.length);
+    expect(payAt).toHaveBeenCalledTimes(PAY.length);
+    findHere({ foundOn: 'Lever' }, NOW);
+    // Each job’s own board, alone or with either of the lists of other boards.
+    const kinds = kindsHere('foundOn', findHere({}, NOW));
+    expect(kinds).toHaveLength(9);
+    expect(jobAt).toHaveBeenCalledTimes(kinds.length);
+  });
+
+  it('reads no whole job for what jobs can say in hundreds of thousands of ways', () => {
+    const own = openTable(madeUp(300));
+    const [jobAt, placeAt] = [vi.fn(own.jobAt), vi.fn(own.placeAt)];
+    const { find: findHere, kindsAmong: kindsHere } = searchTable({ ...own, jobAt, placeAt });
+    findHere({ work: 'remote' }, NOW);
+    const read = placeAt.mock.calls.length;
+    expect(read).toBeLessThan(300);
+    findHere({ where: 'Sweden' }, NOW);
+    expect(placeAt).toHaveBeenCalledTimes(read);
+    findHere({ company: 'northwind freight', showsPay: true, posted: 'week' }, NOW);
+    expect(jobAt).not.toHaveBeenCalled();
+    const all = findHere({}, NOW);
+    for (const thing of ['place', 'pay', 'company', 'posted'] as const)
+      for (const { job } of kindsHere(thing, all)) expect(job).not.toHaveProperty('title');
   });
 
   it('never finds a job of an employer on a board this copy doesn’t know', () => {
@@ -236,19 +255,17 @@ describe('searching a table of the board’s jobs', () => {
     for (const search of [{}, { role: 'pilot' }, { work: 'hybrid', showsPay: true }] as const) {
       const among = find(search, NOW);
       const found = jobs.filter((_, at) => among[at] === 1);
-      const counted = <T>(
-        thing: 'foundOn' | 'pay' | 'moving' | 'languages',
-        count: (some: ListedJob[], standsFor: (at: number) => number) => T,
-      ) => {
-        const kinds = kindsAmong(thing, among);
-        return count(
+      const counted = <Of, T>(
+        kinds: readonly { job: Of; count: number }[],
+        count: (some: Of[], standsFor: (at: number) => number) => T,
+      ) =>
+        count(
           kinds.map(({ job }) => job),
           (at) => kinds[at]?.count ?? 0,
         );
-      };
-      expect(counted('foundOn', sourcesAmong)).toEqual(sourcesAmong(found));
-      expect(counted('pay', currenciesAmong)).toEqual(currenciesAmong(found));
-      expect(counted('moving', movingAmong)).toEqual(movingAmong(found));
+      expect(counted(kindsAmong('foundOn', among), sourcesAmong)).toEqual(sourcesAmong(found));
+      expect(counted(kindsAmong('pay', among), currenciesAmong)).toEqual(currenciesAmong(found));
+      expect(counted(kindsAmong('moving', among), movingAmong)).toEqual(movingAmong(found));
       const asked = ({ said }: ListedJob) => said?.languages?.join(' and ');
       expect(
         new Map(kindsAmong('languages', among).map(({ job, count }) => [asked(job), count])),

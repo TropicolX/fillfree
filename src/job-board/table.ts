@@ -275,11 +275,20 @@ export interface TableOf<Numbers> extends Omit<TableFile, 'version' | 'jobs'> {
 /** A table whose numbers are packed, to go through many jobs quickly. */
 export type OpenedTable = TableOf<Uint32Array>;
 
+/** Where a job is, as the board has it. */
+export type PlaceOfJob = Pick<
+  FiledJob,
+  'places' | 'countries' | 'regions' | 'remote' | 'workplace'
+>;
+
 /** A table to read jobs from by their places in it. */
 export interface BoardTable extends OpenedTable {
   length: number;
   /** A job, or nothing for one of an employer on a board this copy doesn't know. */
   jobAt: (at: number) => FiledJob | undefined;
+  /** Where one is alone, and its pay, for a search over many: a whole job takes far more room. */
+  placeAt: (at: number) => PlaceOfJob;
+  payAt: (at: number) => Pay | undefined;
   /** What it asks, for its fit, or nothing where its posting couldn't be read. */
   asksAt: (at: number) => Asked | undefined;
   /** Whether its employer is on the register of one of its countries. */
@@ -310,30 +319,45 @@ export function readTable(opened: OpenedTable): BoardTable {
     return there;
   });
 
+  // One for all of the jobs that are open to the same: most are in one of a few thousand.
+  const wheresRead: Pick<PlaceOfJob, 'countries' | 'regions' | 'remote'>[] = [];
+  const whereAt = (where: number) => {
+    const [codes, regions, remote] = wheres[where] ?? ['', '', 0];
+    return (wheresRead[where] ??= {
+      ...{ countries: spaced(codes), regions: spaced(regions) as Region[], remote: remote === 1 },
+    });
+  };
+  const placeAt = (at: number): PlaceOfJob => {
+    const place = places[read(jobs.place, at)] ?? '';
+    const workplace = WORKPLACES[read(jobs.workplace, at) - 1];
+    return {
+      places: typeof place === 'string' ? (place === '' ? [] : [place]) : place,
+      ...whereAt(read(jobs.where, at)),
+      ...(workplace !== undefined && { workplace }),
+    };
+  };
+  const payAt = (at: number): Pay | undefined => {
+    const paid = pays[read(jobs.pay, at) - 1];
+    return paid && payOf(paid);
+  };
+
   const jobAt = (at: number): FiledJob | undefined => {
     const employer = employers[read(jobs.employer, at)];
     const name = job[at];
     if (employer === undefined || name === undefined) return undefined;
-    const [codes, regions, remote] = wheres[read(jobs.where, at)] ?? ['', '', 0];
-    const place = places[read(jobs.place, at)] ?? '';
-    const countries = spaced(codes);
+    const place = placeAt(at);
     const posted = read(jobs.posted, at);
     const found = times[read(jobs.found, at) - 1];
-    const workplace = WORKPLACES[read(jobs.workplace, at) - 1];
-    const paid = pays[read(jobs.pay, at) - 1];
-    const pay = paid && payOf(paid);
+    const pay = payAt(at);
     const visa = VISAS[read(jobs.visa, at) - 1];
     const years = read(jobs.years, at);
     const asked = languages[read(jobs.language, at) - 1];
-    const licensed = licencesIn(employer.licensed, countries);
+    const licensed = licencesIn(employer.licensed, place.countries);
     const also = onOthers().get(at);
     return {
-      ...{ employer, at, job: name, title: title[at] ?? '', countries, remote: remote === 1 },
-      places: typeof place === 'string' ? (place === '' ? [] : [place]) : place,
-      regions: spaced(regions) as Region[],
+      ...{ employer, at, job: name, title: title[at] ?? '', ...place },
       ...(posted > 0 && { postedAt: posted * HOUR }),
       ...(found !== undefined && { foundAt: found }),
-      ...(workplace !== undefined && { workplace }),
       ...(pay !== undefined && { pay }),
       ...(visa !== undefined && { visa }),
       ...(read(jobs.moves, at) === 1 && { relocation: true as const }),
@@ -368,5 +392,5 @@ export function readTable(opened: OpenedTable): BoardTable {
     return (theirs & (inTheirs[read(jobs.where, at)] ?? 0)) !== 0;
   };
 
-  return { ...opened, length: job.length, jobAt, asksAt, isLicensedAt, onOthers };
+  return { ...opened, length: job.length, jobAt, placeAt, payAt, asksAt, isLicensedAt, onOthers };
 }

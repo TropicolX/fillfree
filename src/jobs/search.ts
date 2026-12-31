@@ -15,6 +15,7 @@ import {
   isOpenTo,
   isSaid,
   isSomewhere,
+  type Placed,
   placesAsked,
   type PlaceAsked,
 } from './place-asked';
@@ -185,9 +186,11 @@ export const levelOf = (title: string, years?: number, isOnTheList = false): Lev
   levelFrom(saidOfLevel(title), years, isOnTheList);
 
 /** How a job is worked: as its source says, or where it doesn't, as its place does. */
-export function workingOf({ workplace, place }: Pick<Job, 'workplace' | 'place'>) {
+export function workingOf(
+  { workplace, place }: Pick<Job, 'workplace' | 'place'>,
+  words: readonly string[] = plainWords(place),
+): Workplace | undefined {
   if (workplace !== undefined) return workplace;
-  const words = plainWords(place);
   if (words.includes('remote')) return 'remote';
   return words.includes('hybrid') ? 'hybrid' : undefined;
 }
@@ -213,40 +216,47 @@ const ONLY_THE_BOARD: LanguagesOf = ({ said }) => said?.languages;
 const asksOnlyFor = (asked: readonly string[] | undefined, languages: readonly string[]): boolean =>
   asked?.every((each) => languages.includes(languageNamed(each))) !== false;
 
-/** What the search reads of a job, worked out once a job: the list follows every key pressed. */
-interface Read {
-  role: string[];
-  place: string[];
+/** Reads something of a job once, however often it's asked for: the list follows every key pressed. */
+function readOnce<Of extends object, Is>(read: (job: Of) => Is): (job: Of) => Is {
+  const known = new WeakMap<Of, Is>();
+  return (job) => {
+    const before = known.get(job);
+    if (before !== undefined) return before;
+    const made = read(job);
+    known.set(job, made);
+    return made;
+  };
+}
+
+/** The words of a job's title and its company's name. */
+export const roleWordsOf = readOnce(
+  ({ title, company }: Pick<Job, 'title' | 'company'>): readonly string[] =>
+    plainWords(`${title} ${company}`),
+);
+
+/** What the search reads of where a job is. */
+interface PlaceRead {
+  words: readonly string[];
   working: Workplace | undefined;
   /**
    * Whether it can be done from home, which the board says too of one that names an office beside
    * "Remote", or is "Home based": a hybrid job may be both.
    */
   remote: boolean;
-  level: Level;
 }
-const read = new WeakMap<Job, Read>();
-function readOf(job: ListedJob): Read {
-  const known = read.get(job);
-  if (known !== undefined) return known;
-  const working = workingOf(job);
-  const made = {
-    role: plainWords(`${job.title} ${job.company}`),
-    place: plainWords(job.place),
-    working,
-    remote: working === 'remote' || job.said?.remote === true,
-    level: levelOf(
-      job.title,
-      job.said?.years,
-      [job, ...job.alsoOn].some(({ source }) => source === 'new-grad'),
-    ),
-  };
-  read.set(job, made);
-  return made;
-}
+const placeOf = readOnce((job: Placed): PlaceRead => {
+  const words = plainWords(job.place);
+  const working = workingOf(job, words);
+  return { words, working, remote: working === 'remote' || job.said?.remote === true };
+});
 
-/** The words of a job's title and its company's name. */
-export const roleWordsOf = (job: ListedJob): readonly string[] => readOf(job).role;
+const levelIn = readOnce((job: ListedJob): Level =>
+  levelOf(
+    job.title,
+    job.said?.years,
+    [job, ...job.alsoOn].some(({ source }) => source === 'new-grad'),
+  ),
+);
 
 /** How long `readAhead` reads before it lets the page draw, in milliseconds. */
 const A_WHILE = 8;
@@ -259,7 +269,9 @@ export async function readAhead(jobs: readonly ListedJob[], signal?: AbortSignal
   let drawn = performance.now();
   for (const job of jobs) {
     if (signal?.aborted === true) return;
-    readOf(job);
+    roleWordsOf(job);
+    placeOf(job);
+    levelIn(job);
     if (performance.now() - drawn < A_WHILE) continue;
     await new Promise((resolve) => setTimeout(resolve));
     drawn = performance.now();
@@ -267,36 +279,42 @@ export async function readAhead(jobs: readonly ListedJob[], signal?: AbortSignal
 }
 
 /** Whether a job is in one of the places "Where" names, by its words as they were typed. */
-function isThere(job: ListedJob, known: Read, { countries, parts, towns = [], words }: PlaceAsked) {
-  if (!words.every((word, at) => isSaid(known.place, word, words[at + 1]))) return false;
-  if (!towns.every((names) => names.some((name) => hasName(known.place, name)))) return false;
+function isThere(
+  job: Placed,
+  place: readonly string[],
+  { countries, parts, towns = [], words }: PlaceAsked,
+) {
+  if (!words.every((word, at) => isSaid(place, word, words[at + 1]))) return false;
+  if (!towns.every((names) => names.some((name) => hasName(place, name)))) return false;
   return (
     countries.length + parts.length === 0 ||
-    countries.some((country) => isIn(job, known.place, country)) ||
-    parts.some((part) => isInPart(job, known.place, part))
+    countries.some((country) => isIn(job, place, country)) ||
+    parts.some((part) => isInPart(job, place, part))
   );
 }
 
 /** The words a search looks for in a title and its company. */
 export const roleWords = ({ role = '' }: JobSearch): string[] => plainWords(role);
 
-type Check = (job: ListedJob) => boolean;
-/** What a search asks of a job, each by what it reads of one: only those it asks for. */
-export type Checks = Partial<
-  Record<
-    | 'role'
-    | 'title'
-    | 'company'
-    | 'place'
-    | 'level'
-    | 'moving'
-    | 'languages'
-    | 'pay'
-    | 'foundOn'
-    | 'posted',
-    Check
-  >
->;
+type Check<Of = ListedJob> = (job: Of) => boolean;
+/**
+ * What a search reads of a job, by what it asks. The ones that many jobs say in ways of their own,
+ * as each has its place, are asked with that alone: a whole job for each would fill the memory.
+ */
+export interface Asked {
+  role: ListedJob;
+  title: ListedJob;
+  company: Pick<Job, 'company'>;
+  place: Placed;
+  level: ListedJob;
+  moving: ListedJob;
+  languages: ListedJob;
+  pay: Pick<Job, 'pay'>;
+  foundOn: ListedJob;
+  posted: Pick<Job, 'postedAt'>;
+}
+/** What a search asks of a job: only those it asks for. */
+export type Checks = { [Name in keyof Asked]?: Check<Asked[Name]> };
 
 /** What a search asks, its words read once, as of a moment for "Posted". */
 export function checksOf(
@@ -307,7 +325,7 @@ export function checksOf(
   const checks: Checks = {};
   const { title, company, work, from, levels, moving, languages, pay, foundOn, posted } = search;
   const role = roleWords(search);
-  if (role.length > 0) checks.role = (job) => starts(role, readOf(job).role);
+  if (role.length > 0) checks.role = (job) => starts(role, roleWordsOf(job));
   if (title !== undefined) {
     const asked = sameTitle(title);
     checks.title = (job) => sameTitle(job.title) === asked;
@@ -319,22 +337,22 @@ export function checksOf(
     // What the words miss: "Reno, NV" is a job's in "Reno" too.
     isInState: asked.inState && inState(asked.inState),
   }));
-  const isInOne = (job: ListedJob, known: Read) =>
+  const isInOne = (job: Placed, { words, remote }: PlaceRead) =>
     places.some(
       ({ asked, isInState }) =>
-        (!asked.remote || known.remote) &&
-        (isThere(job, known, asked) || isInState?.(job, known.place) === true),
+        (!asked.remote || remote) &&
+        (isThere(job, words, asked) || isInState?.(job, words) === true),
     );
   if (places.length > 0 || work !== undefined || from !== undefined) {
     checks.place = (job) => {
-      const known = readOf(job);
+      const known = placeOf(job);
       if (places.length > 0 && !isInOne(job, known)) return false;
       if (work === 'remote' && !known.remote) return false;
       if (work !== undefined && work !== 'remote' && known.working !== work) return false;
       return from === undefined || isOpenTo(job, from);
     };
   }
-  if (levels !== undefined) checks.level = (job) => levels.includes(readOf(job).level);
+  if (levels !== undefined) checks.level = (job) => levels.includes(levelIn(job));
   if (moving !== undefined) checks.moving = ({ said }) => MOVES[moving](said);
   if (languages !== undefined) {
     checks.languages = (job) => asksOnlyFor(languagesOf(job), languages);
@@ -507,9 +525,9 @@ type StandsFor = (at: number) => number;
 const ITSELF: StandsFor = () => 1;
 
 /** How often each value comes among the jobs, the commonest first, then by name. */
-function commonest(
-  jobs: readonly Job[],
-  valuesOf: (job: Job) => Iterable<string>,
+function commonest<Of>(
+  jobs: readonly Of[],
+  valuesOf: (job: Of) => Iterable<string>,
   standsFor: StandsFor,
 ): { value: string; count: number }[] {
   const counts = new Map<string, number>();
@@ -526,7 +544,7 @@ export const sourcesAmong = (jobs: readonly Job[], standsFor = ITSELF) =>
   commonest(jobs, (job) => new Set([job, ...job.alsoOn].map(listedName)), standsFor);
 
 /** The currencies the jobs that show pay are paid in, the commonest first. */
-export const currenciesAmong = (jobs: readonly Job[], standsFor = ITSELF): string[] =>
+export const currenciesAmong = (jobs: readonly Pick<Job, 'pay'>[], standsFor = ITSELF): string[] =>
   commonest(jobs, ({ pay }) => (pay === undefined ? [] : [pay.currency]), standsFor).map(
     ({ value }) => value,
   );

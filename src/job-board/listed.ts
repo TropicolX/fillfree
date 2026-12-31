@@ -62,6 +62,10 @@ export const factsOf = (filed: FiledJob): Said => {
   };
 };
 
+/** A job's place in one line, as the page has it. */
+export const placeIn = (places: readonly string[]): string =>
+  places.join('; ').slice(0, LONGEST_WORDS);
+
 /** A job of the board's as the page lists it. */
 export function listedFrom(filed: FiledJob): OnBoard {
   const { employer, job, title, places, postedAt = 0, workplace, pay, foundAt, also = [] } = filed;
@@ -79,7 +83,7 @@ export function listedFrom(filed: FiledJob): OnBoard {
     updatedAt: postedAt,
     title,
     company: employer.company,
-    place: places.join('; ').slice(0, LONGEST_WORDS),
+    place: placeIn(places),
     listing: listingOf(employer, job),
     ...(postedAt > 0 && { postedAt }),
     ...(workplace !== undefined && { workplace }),

@@ -1,8 +1,7 @@
 import { countryCodeOf } from '../bank/standing';
 import { type State, stateName, statesNamed } from '../bank/states';
 import { plain, plainWords } from '../engine/fit';
-import type { ListedJob } from '../job-board/listed';
-import { hasName, ruledIn, type StateAsked } from './place-asked';
+import { hasName, type Placed, ruledIn, type StateAsked } from './place-asked';
 import { homeOf, isAlsoIn, townsOf } from './state-towns';
 import { sameWords } from './town-names';
 
@@ -289,8 +288,8 @@ class Reading {
 }
 
 /** The places a job's are, kept: they're slow to read for thousands. */
-const known = new WeakMap<ListedJob, readonly Written[]>();
-function placesOf(job: ListedJob): readonly Written[] {
+const known = new WeakMap<Placed, readonly Written[]>();
+function placesOf(job: Placed): readonly Written[] {
   const kept = known.get(job);
   if (kept !== undefined) return kept;
   const place = ruledIn(job.place).replace(/\s&\s/g, ' and ');
@@ -326,7 +325,7 @@ export function inState({
   states,
   towns,
   words,
-}: StateAsked): (job: ListedJob, placeWords: readonly string[]) => boolean {
+}: StateAsked): (job: Placed, placeWords: readonly string[]) => boolean {
   const isTownAsked = towns.length + words.length > 0;
   const hasTown = (said: readonly string[]) =>
     towns.every((names) => names.some((name) => hasName(said, name))) &&

@@ -1,8 +1,15 @@
-import { checksOf, roleWords, type AskedSearch, type Checks, type Level } from '../jobs/search';
+import {
+  type Asked,
+  type AskedSearch,
+  type Checks,
+  checksOf,
+  type Level,
+  roleWords,
+} from '../jobs/search';
 import { sameTitle } from '../jobs/same-title';
 import { once } from '../lib/once';
-import { listedFrom, type ListedJob } from './listed';
-import type { BoardTable } from './table';
+import { listedFrom, type ListedJob, placeIn } from './listed';
+import { type BoardTable, HOUR } from './table';
 import { levelKept, saidByTitles } from './table-levels';
 import { type Saying, sayingIn, wordsIn } from './table-words';
 
@@ -14,15 +21,23 @@ import { type Saying, sayingIn, wordsIn } from './table-words';
  */
 
 /** A table's jobs by one thing a filter reads of them. */
-interface Kinds {
+interface Kinds<Is extends Thing> {
   /** Which kind each job is. */
   of: Uint32Array;
-  /** One job of each. */
-  one: readonly ListedJob[];
+  /** What the filter reads of each. */
+  one: readonly Asked[Is][];
+}
+
+/** What a filter asks of a table's jobs. */
+interface FilterBy<Is extends Thing> {
+  /** Worked out once, for the first search that asks. */
+  kinds: () => Kinds<Is>;
+  /** Takes out those found that the filter doesn't find. */
+  narrow: (found: Uint8Array, checks: Checks) => void;
 }
 
 /** What a filter reads that many jobs say the same: not their titles. */
-type Thing = Exclude<keyof Checks, 'role' | 'title'>;
+type Thing = Exclude<keyof Asked, 'role' | 'title'>;
 /** What a filter reads of a job: any two with the same are found by it alike. */
 type Reads = Record<Thing, (at: number) => number | string>;
 
@@ -65,17 +80,44 @@ const readsOf = (
   };
 };
 
-/** One of a kind of job, by one thing a filter reads, and how many jobs of that kind there are. */
-export interface OfItsKind {
-  job: ListedJob;
+/** What a filter reads of a kind of job, and how many jobs of that kind there are. */
+export interface OfItsKind<Is extends Thing = Thing> {
+  job: Asked[Is];
   count: number;
 }
+
+/** What a filter reads of the job at a place, or nothing for one of a board this copy doesn't know. */
+type Asks = { [Is in Thing]: (at: number) => Asked[Is] | undefined };
+
+const asksOf = ({ jobs, employers, jobAt, placeAt, payAt }: BoardTable): Asks => {
+  const whole = (at: number): ListedJob | undefined => {
+    const job = jobAt(at);
+    return job && listedFrom(job);
+  };
+  return {
+    ...{ level: whole, moving: whole, languages: whole, foundOn: whole },
+    // These can be of hundreds of thousands of kinds.
+    place: (at) => {
+      const { places, workplace, ...said } = placeAt(at);
+      return { place: placeIn(places), said, ...(workplace !== undefined && { workplace }) };
+    },
+    pay: (at) => {
+      const pay = payAt(at);
+      return pay === undefined ? {} : { pay };
+    },
+    company: (at) => employers[jobs.employer[at] ?? 0],
+    posted: (at) => {
+      const posted = jobs.posted[at] ?? 0;
+      return posted === 0 ? {} : { postedAt: posted * HOUR };
+    },
+  };
+};
 
 export interface TableSearch {
   /** 1 for each of the table's jobs that a search finds, by its place there, and 0 for the rest. */
   find: (search: AskedSearch, now: number) => Uint8Array;
   /** The kinds there are, by one thing a filter reads, among the jobs with 1 at their place. */
-  kindsAmong: (thing: Thing, among: Uint8Array) => OfItsKind[];
+  kindsAmong: <Is extends Thing>(thing: Is, among: Uint8Array) => OfItsKind<Is>[];
 }
 
 /**
@@ -89,31 +131,44 @@ export function searchTable(
 ): TableSearch {
   const { length, jobs, employers } = table;
   const reads = readsOf(table, once(levels));
+  const asks = asksOf(table);
   /** The jobs this copy knows the board of: no search finds the others. */
   const known = Uint8Array.from({ length }, (_, at) =>
     Number(employers[jobs.employer[at] ?? 0] !== undefined),
   );
 
-  // Each worked out once, for the first search that asks.
-  const kinds: Partial<Record<Thing, Kinds>> = {};
-  const kindsBy = (thing: Thing): Kinds => (kinds[thing] ??= sorted(thing));
-  const sorted = (thing: Thing): Kinds => {
-    const readIt = reads[thing];
-    const places = new Map<number | string, number>();
-    const of = new Uint32Array(length);
-    const one: ListedJob[] = [];
-    for (let at = 0; at < length; at += 1) {
-      const said = readIt(at);
-      let kind = places.get(said);
-      if (kind === undefined) {
-        const job = table.jobAt(at);
-        if (job === undefined) continue;
-        kind = one.push(listedFrom(job)) - 1;
-        places.set(said, kind);
+  const filterBy = <Is extends Thing>(thing: Is): FilterBy<Is> => {
+    const [readIt, askedAt] = [reads[thing], asks[thing]];
+    const kinds = once((): Kinds<Is> => {
+      const places = new Map<number | string, number>();
+      const of = new Uint32Array(length);
+      const one: Asked[Is][] = [];
+      for (let at = 0; at < length; at += 1) {
+        const said = readIt(at);
+        let kind = places.get(said);
+        if (kind === undefined) {
+          const asked = askedAt(at);
+          if (asked === undefined) continue;
+          kind = one.push(asked) - 1;
+          places.set(said, kind);
+        }
+        of[at] = kind;
       }
-      of[at] = kind;
-    }
-    return { of, one };
+      return { of, one };
+    });
+    const narrow = (found: Uint8Array, { [thing]: isRight }: Checks) => {
+      if (isRight === undefined) return;
+      const { of, one } = kinds();
+      const right = Uint8Array.from(one, (asked) => Number(isRight(asked)));
+      for (let at = 0; at < length; at += 1)
+        found[at] = (found[at] ?? 0) & (right[of[at] ?? 0] ?? 0);
+    };
+    return { kinds, narrow };
+  };
+  const filters: { [Is in Thing]: FilterBy<Is> } = {
+    ...{ place: filterBy('place'), level: filterBy('level'), moving: filterBy('moving') },
+    ...{ languages: filterBy('languages'), pay: filterBy('pay'), company: filterBy('company') },
+    ...{ foundOn: filterBy('foundOn'), posted: filterBy('posted') },
   };
 
   const find: TableSearch['find'] = (search, now) => {
@@ -122,16 +177,10 @@ export function searchTable(
       const has = saying(word);
       for (let at = 0; at < length; at += 1) found[at] = (found[at] ?? 0) & (has[at] ?? 0);
     }
-    const { role: _, title, ...checks } = checksOf(search, now);
-    for (const [name, isRight] of Object.entries(checks)) {
-      const thing = name as Thing;
-      const { of, one } = kindsBy(thing);
-      const right = Uint8Array.from(one, (job) => Number(isRight(job)));
-      for (let at = 0; at < length; at += 1)
-        found[at] = (found[at] ?? 0) & (right[of[at] ?? 0] ?? 0);
-    }
+    const checks = checksOf(search, now);
+    for (const { narrow } of Object.values(filters)) narrow(found, checks);
     // Last, as it's asked of each job there still is.
-    if (title !== undefined && search.title !== undefined) {
+    if (checks.title !== undefined && search.title !== undefined) {
       const asked = sameTitle(search.title);
       for (let at = 0; at < length; at += 1)
         if (found[at] === 1 && sameTitle(jobs.title[at] ?? '') !== asked) found[at] = 0;
@@ -139,7 +188,7 @@ export function searchTable(
     return found;
   };
   const kindsAmong: TableSearch['kindsAmong'] = (thing, among) => {
-    const { of, one } = kindsBy(thing);
+    const { of, one }: Kinds<typeof thing> = filters[thing].kinds();
     const counts = one.map(() => 0);
     for (let at = 0; at < length; at += 1) {
       const kind = of[at] ?? 0;
