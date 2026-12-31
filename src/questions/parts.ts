@@ -208,18 +208,41 @@ function tidy(part: string): string {
 const POLITELY =
   /^(?:can|could|would|will) you (?:please |briefly )?(?=(?:tell|describe|share|give|talk|walk)\b)/i;
 
+/** Telling them to answer something of its own: "Walk us through what …", "Describe your role …". */
+const ASKS_ITS_OWN = new RegExp(
+  String.raw`${ASKS.source}(?:\s+(?:us|me|with|through|about))*[\s,:]+(?:(?:what|why|how|which|who|whose)|(?:your|the) (?:role|part|goal|approach|result|outcome|impact))\b`,
+  'i',
+);
+
+/** Words that join a clause to what's told as often as they ask: "une situation où …", "en gång när …". */
+const WHERE_OR_WHEN = new Set(
+  'wo wann où quand dónde cuándo waar wanneer onde quando dove när hvor når hvornår'.split(' '),
+);
+
+/** Whom it says to tell, between the telling and what's asked: "Erzählen Sie uns, wo …". */
+const WHOM = 'sie|uns|mir|nous|moi|nos|me|ons|mij|oss|os|mig|meg';
+
+/** Whether words in another language than English tell them to answer, and only to tell a story. */
+function asksForStoryIn(part: string, asking: AskingIn): boolean {
+  const { tells } = readingOf(asking);
+  if (tells?.test(part) !== true) return false;
+  const said = (words: readonly string[]) => `(?:${words.join('|')})(?!${LETTER})`;
+  const anywhere = asking.asks.filter((word) => !WHERE_OR_WHEN.has(word));
+  return !new RegExp(
+    // Straight after the telling, "where" asks too: "Beschreiben Sie, wo Sie …".
+    `(?<!${LETTER})${said(anywhere)}|${tells.source}(?:[ -](?:${WHOM})(?!${LETTER}))*[\\s,:]+${said(asking.asks)}`,
+    'iu',
+  ).test(part);
+}
+
 /** A part that asks for a story and nothing of it yet: "Tell us about a time …", "Describe a project …". */
 function asksForStory(asked: string, language: Language): boolean {
-  const { tells } = readingOf(ASKING_IN[language]);
   const part = asked.replace(POLITELY, '');
   // "Have you led a crew?" has an answer of its own.
   if (part === asked && asked.includes('?')) return false;
-  if (ASKS.test(part)) return !ASKS_FROM_START.test(part);
-  const asks = ASKING_IN[language]?.asks ?? [];
-  return (
-    tells?.test(part) === true &&
-    !new RegExp(`(?<!${LETTER})(?:${asks.join('|')})(?!${LETTER})`, 'iu').test(part)
-  );
+  if (ASKS.test(part)) return !ASKS_ITS_OWN.test(part);
+  const asking = ASKING_IN[language];
+  return asking !== undefined && asksForStoryIn(part, asking);
 }
 
 /**

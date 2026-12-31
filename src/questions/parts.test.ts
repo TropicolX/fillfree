@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Language } from './language';
 import { partsLeftOut, partsOf, partsOfStory } from './parts';
 
 /**
@@ -208,7 +209,7 @@ describe('checking a draft covers every part', () => {
 });
 
 describe('the parts a story answers', () => {
-  const answered = (question: string, language?: 'de' | 'es') =>
+  const answered = (question: string, language?: Language) =>
     partsOfStory(partsOf(question, language), language);
 
   it('are what’s asked of it, and not that one is told', () => {
@@ -224,9 +225,15 @@ describe('the parts a story answers', () => {
         'What did you do',
         'How did it end?',
       ]);
-    expect(answered('Beschreiben Sie eine Panne. Was haben Sie getan?', 'de')).toEqual([
-      'Was haben Sie getan?',
-    ]);
+    // The word for where or when may only join on what the story is of.
+    for (const [language, asks, first] of [
+      ['de', 'Beschreiben Sie eine Panne.', 'Was haben Sie getan?'],
+      ['fr', 'Décrivez une situation où un plan a échoué.', 'Quel était votre rôle ?'],
+      ['da', 'Beskriv en situation, hvor en plan gik galt.', 'Hvad gjorde du?'],
+      ['sv', 'Berätta om en gång när en plan gick fel.', 'Vad gjorde du?'],
+      ['it', 'Raccontaci di quando un piano è fallito.', 'Cosa hai fatto?'],
+    ] as const)
+      expect(answered(`${asks} ${first}`, language), asks).toEqual([first]);
   });
 
   it('are all of them where the first asks something of its own', () => {
@@ -236,12 +243,24 @@ describe('the parts a story answers', () => {
       'Have you led a crew? What went well?',
       'Tell us, have you led a crew? What went well?',
       'Can you tell us what you built? Why did it matter?',
+      'In your own words, describe what you built and how it ended.',
+      'Walk us through what you did and why.',
+      'Outline how you planned it, and what went wrong.',
+      'Tell us about what you built and why it mattered.',
+      'Tell us which project you are proudest of, and why it mattered.',
+      'Describe your role in the project. What was the result?',
     ])
       expect(answered(question), question).toEqual(partsOf(question));
     expect(answered('Beschreiben Sie, was Sie gebaut haben. Warum war es wichtig?', 'de')).toEqual([
       'Beschreiben Sie, was Sie gebaut haben.',
       'Warum war es wichtig?',
     ]);
+    for (const [language, asks, next] of [
+      ['de', 'Beschreiben Sie, wo Sie gearbeitet haben.', 'Was haben Sie gelernt?'],
+      ['de', 'Erzählen Sie uns, wo Sie gearbeitet haben.', 'Was haben Sie gelernt?'],
+      ['fr', 'Racontez-nous où vous avez travaillé.', 'Pourquoi ?'],
+    ] as const)
+      expect(answered(`${asks} ${next}`, language), asks).toEqual([asks, next]);
   });
 
   it('are the one there is where that’s all it asks', () => {
