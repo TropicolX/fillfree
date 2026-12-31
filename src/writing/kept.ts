@@ -28,7 +28,7 @@ const bare = (word: string) =>
 /** An ending taken off a word, where a word of three letters or more is left. */
 const without = (word: string, ending: RegExp, instead = '') => {
   const left = word.replace(ending, instead);
-  return left.length >= 3 && /[aeiouy]/u.test(left) ? left : word;
+  return left.length >= 3 ? left : word;
 };
 
 /**
@@ -37,10 +37,7 @@ const without = (word: string, ending: RegExp, instead = '') => {
  * "not".
  */
 export function stemOf(word: string): string {
-  const one = without(
-    without(without(bare(word), /ies$/u, 'y'), /(?<=s|x|z|ch|sh)es$/u),
-    /(?<![su])s$/u,
-  );
+  const one = without(without(bare(word), /ies$/u, 'y'), /(?<![su])s$/u);
   const done = without(without(without(one, /ied$/u, 'y'), /(?:ed|ing)$/u), /(?<=\p{L}{4})ly$/u);
   return without(done, /e$/u)
     .replace(/(\p{L})\1$/u, '$1')

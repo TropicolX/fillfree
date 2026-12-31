@@ -32,6 +32,7 @@ describe('the words that carry a fact', () => {
       ['miss', 'misses', 'missed', 'missing'],
       ['focus', 'focused', 'focusing'],
       ['box', 'boxes', 'boxed'],
+      ['wash', 'washes', 'washed'],
       ['apology', 'apologies'],
       ['discount', 'discounts', 'discounted', 'discount’s'],
       ['quick', 'quickly'],

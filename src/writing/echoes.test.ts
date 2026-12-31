@@ -44,6 +44,8 @@ describe('the examples an AI is shown', () => {
       expect(echoesIn(said, { examples, given: GIVEN }), said).toEqual([one]);
       // And in any form they gave it, it's theirs.
       expect(echoesIn(said, { examples, given: `There were ${one}s.` }), said).toEqual([]);
+      const asked = `Tell us about ${one}s.`;
+      expect(echoesIn(said, { examples, given: GIVEN, asked }), said).toEqual([]);
     }
   });
 
