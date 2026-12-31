@@ -235,7 +235,7 @@ describe('a question about pay', () => {
         expect(asksWhatTheyEarn(field(label, { group })), `${group}: ${label}`).toBe(false);
       }
     }
-    const past = field('Salary', { group: 'Employment history (minimum 3 years)' });
+    const past = field('Salary', { group: 'Work experience (minimum 3 years)' });
     expect(asksWhatTheyEarn(past)).toBe(true);
     expect(asksWhatTheyEarn(field('Salary', { hint: 'What you earn now' }))).toBe(true);
     expect(asksWhatTheyEarn(field('Expected salary', { hint: 'And your current one' }))).toBe(true);
