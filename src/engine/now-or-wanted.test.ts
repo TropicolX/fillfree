@@ -57,6 +57,9 @@ describe('a question about pay', () => {
     'What were your earnings?',
     // Words of wanting that aren't of the pay.
     'Current salary (required)',
+    'Your salary (required)',
+    'Required: your current salary',
+    'Required current salary',
     'Current salary required',
     'What is your current salary (if you wish to share it)?',
     'Would you like to tell us your current salary?',
@@ -133,6 +136,8 @@ describe('a question about pay', () => {
     'What are you currently looking to achieve in pay?',
     'What compensation are you hoping to achieve in your next role?',
     'What is your sought compensation?',
+    ...['Required salary', 'Your required base salary', 'Your required annual compensation'],
+    'What is your required pay?',
     'What is your requested base salary?',
     'What is your minimum annual salary request?',
     'What are your salary requests?',
@@ -262,6 +267,8 @@ describe('a question about pay', () => {
       expect(asksWhatTheyEarn(field('Salary', { group: asked })), asked).toBe(true);
       expect(asksWhatTheyEarn(field('Salary', { hint: asked })), asked).toBe(true);
     }
+    const required = field('Required salary', { hint: 'Please indicate your required salary' });
+    expect(asksWhatTheyEarn(required)).toBe(false);
     for (const said of ['What is your salary range?', 'Paid monthly', 'As a number, if you can']) {
       expect(asksWhatTheyEarn(field('Salary', { hint: said })), said).toBe(false);
     }

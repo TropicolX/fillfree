@@ -18,8 +18,9 @@ const TOGETHER = String.raw`(?:(?!\b(?:and|as well as|or|plus|so|than|versus|vs|
 /** What they'd like, said as of now: "your current salary expectations", "currently looking for". */
 const WANTED_NOW = new RegExp(`${NOW}${TOGETHER}${WANTED}|${WANTED}${TOGETHER}${NOW}`, 'g');
 const SAYS_NOW = new RegExp(NOW);
+/** "Required salary" is what they'd need, where "Salary (required)" is about the box. */
 const LIKED = new RegExp(
-  String.raw`${WANTED}|\b(?:anticipated|aspirations?|goals?|minimum|needs?|preferences?)\b`,
+  String.raw`${WANTED}|\b(?:anticipated|aspirations?|goals?|minimum|needs?|preferences?|required (?:[a-z]+ )?(?:compensation|pay|salary))\b`,
 );
 /** Pay, or having it: "What do you earn?", "How much are you paid?", "What are you on?" */
 const PAY =
