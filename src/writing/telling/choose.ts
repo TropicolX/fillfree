@@ -240,8 +240,7 @@ function costOf({ sentences }: Version, words: string, telling: Telling): number
     (isToldByThem && last?.added.trim() !== '' ? 1.5 : 0) +
     (wordsIn(last?.text ?? '').length <= 6 ? 1.5 : 0) +
     0.1 * over -
-    // In another language none of their words are kept, however well it's told.
-    (isTranslated(telling) ? 0 : 6 * shareOf(told, words))
+    6 * shareOf(told, words)
   );
 }
 

@@ -211,6 +211,7 @@ describe('a version', () => {
     expect(why({ sentences: [say('- The ferry had nobody down.'), DID, END] })).toContain('a list');
     const later = { ...END, text: `- ${END.text}` };
     expect(why({ sentences: [START, DID, later] })).toEqual(['a list']);
+    expect(why({ sentences: [START, DID, later] }, { rules: [{ kind: 'bullets' }] })).toEqual([]);
     expect(why({ sentences: [say('Dear hiring manager,'), START, DID, END] })).toContain(
       'a letter',
     );

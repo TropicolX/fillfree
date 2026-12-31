@@ -47,6 +47,8 @@ describe('somebody they never called he or she', () => {
         'The mistake was his, not mine. It was his.',
         'The mistake was theirs, not mine. It was theirs.',
       ],
+      ['The mistake was his and I said so.', 'The mistake was theirs and I said so.'],
+      ['She was new and still wasn’t sure.', 'They were new and still weren’t sure.'],
       ['She was new and wasn’t sure where to go.', 'They were new and weren’t sure where to go.'],
       ['She was upset and was about to leave.', 'They were upset and were about to leave.'],
       // Somebody or something else's verb is left as it is.
