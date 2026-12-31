@@ -36,6 +36,11 @@ describe('a question about pay', () => {
     'Salary history',
     'What is your salary?',
     'What’s your annual gross salary?',
+    'What is your annual salary in GBP?',
+    'What is your base salary per year?',
+    'What is your annual salary before tax?',
+    'What is your annual income?',
+    'What are your earnings?',
     // Words of wanting that aren't of the pay.
     'Current salary (required)',
     'Current salary required',
@@ -86,6 +91,12 @@ describe('a question about pay', () => {
     'What salary would you accept now?',
     'What is your salary expectation?',
     'What is your salary range?',
+    'What are your salary goals?',
+    'What are your salary needs?',
+    'What is your minimum salary?',
+    'What is your salary band?',
+    'What is your salary requirement?',
+    'What is your ideal salary?',
     'We currently pay from £45,000. What are your salary expectations?',
     'What are your current salary expectations? What would you accept now?',
     ...['desired', 'wanted', 'targeted', 'ideal', 'preferred', 'acceptable'].map(
@@ -117,13 +128,17 @@ describe('a question about a start date', () => {
     'Start date (current job)',
     'Start date: your current employer',
     'Start date - current role',
+    'Start date of current or most recent job',
+    'Previous and current role start date',
     ...['present', 'prior', 'former', 'recent', 'latest'].map((then) => `${then} job start date`),
   ])('is on a job they have, or had: %s', (label) => {
     expect(asksWhenAJobBegan(field(label))).toBe(true);
   });
 
   it('is read with its group', () => {
-    expect(asksWhenAJobBegan(field('Start date', { group: 'Current job' }))).toBe(true);
+    for (const group of ['Current job', 'Current or most recent job', 'Current/last employer']) {
+      expect(asksWhenAJobBegan(field('Start date', { group })), group).toBe(true);
+    }
     expect(asksWhenAJobBegan(field('Start date', { group: 'The job you’d have' }))).toBe(false);
   });
 

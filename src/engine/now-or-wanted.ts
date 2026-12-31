@@ -18,19 +18,16 @@ const TOGETHER = String.raw`(?:(?!\b(?:and|or|vs|versus|plus|than)\b|[/&,+.;:?(|
 /** What they'd like, said as of now: "your current salary expectations", "currently looking for". */
 const WANTED_NOW = new RegExp(`${NOW}${TOGETHER}${WANTED}|${WANTED}${TOGETHER}${NOW}`, 'g');
 const SAYS_NOW = new RegExp(NOW);
-/** What they earn, with no word for when: "How much do you earn?", "What is your salary?". */
-const EARNS = new RegExp(
-  [
-    String.raw`\b(?:do|did) you (?:earn|make)\b`,
-    String.raw`\b(?:are|were) you (?:earning|making|paid|being paid)\b`,
-    String.raw`\b(?:salary|pay|compensation) history\b`,
-    String.raw`\bwhat(?:'s| is) your (?:(?:annual|base|basic|gross|monthly|net|yearly) )*(?:compensation|ctc|pay|remuneration|salary|wage)\b(?! \p{L})`,
-  ].join('|'),
-  'u',
-);
+/** What they earn, with no word for when: "How much do you earn?", "What are you paid?". */
+const EARNS =
+  /\b(?:do|did) you (?:earn|make)\b|\b(?:are|were) you (?:earning|making|paid|being paid)\b|\b(?:salary|pay|compensation) history\b/;
+/** Theirs, and what they earn unless something says it's what they'd like: "What is your salary?". */
+const WHAT_IS = /\bwhat(?:'s| is| are) your\b/;
+const LIKED = new RegExp(String.raw`${WANTED}|\b(?:bands?|goals?|minimum|needs?|range)\b`);
 
-/** The day a job they have, or had, began: "Current job start date". */
-const JOB = String.raw`(?:current|present|previous|prior|former|last|(?:most )?recent|latest) (?:job|role|position|post|employment|employer|company)`;
+/** The day a job they have, or had, began: "Current job start date", "Current or last role". */
+const THEN = '(?:current|present|previous|prior|former|last|(?:most )?recent|latest)';
+const JOB = String.raw`${THEN}(?:(?: or | and |\s?/\s?)${THEN})* (?:job|role|position|post|employment|employer|company)`;
 const JOB_BEGAN = new RegExp(
   String.raw`\b${JOB}\b\W{0,3}(?:'s )?start(?:ing)? date\b|\bstart(?:ing)? date(?:\W{1,3}| (?:of|in|at|for|with|on) )(?:your |the |my )?${JOB}\b`,
 );
@@ -40,8 +37,9 @@ const asked = ({ label, group, hint }: Field) =>
 
 /** Whether a question about pay asks, or asks too, what they earn or have earned. */
 export function asksWhatTheyEarn(field: Field): boolean {
-  const words = asked(field);
-  return EARNS.test(words) || SAYS_NOW.test(words.replace(WE_ASK, ' ').replace(WANTED_NOW, ' '));
+  const words = asked(field).replace(WE_ASK, ' ');
+  if (EARNS.test(words) || (WHAT_IS.test(words) && !LIKED.test(words))) return true;
+  return SAYS_NOW.test(words.replace(WANTED_NOW, ' '));
 }
 
 /** Whether a question about a start date is on a job they have or had. */
