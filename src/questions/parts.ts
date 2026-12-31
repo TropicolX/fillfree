@@ -204,10 +204,16 @@ function tidy(part: string): string {
   return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
 }
 
+/** What only makes telling them to a question: "Can you tell us about a time …?" */
+const POLITELY =
+  /^(?:can|could|would|will) you (?:please |briefly )?(?=(?:tell|describe|share|give|talk|walk)\b)/i;
+
 /** A part that asks for a story and nothing of it yet: "Tell us about a time …", "Describe a project …". */
-function asksForStory(part: string, language: Language): boolean {
+function asksForStory(asked: string, language: Language): boolean {
   const { tells } = readingOf(ASKING_IN[language]);
-  if (part.includes('?')) return false;
+  const part = asked.replace(POLITELY, '');
+  // "Have you led a crew?" has an answer of its own.
+  if (part === asked && asked.includes('?')) return false;
   if (ASKS.test(part)) return !ASKS_FROM_START.test(part);
   const asks = ASKING_IN[language]?.asks ?? [];
   return (

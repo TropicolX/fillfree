@@ -217,6 +217,8 @@ describe('the parts a story answers', () => {
       'Describe a crossing you led.',
       'Please give an example of a mistake.',
       'Share something you built.',
+      'Can you describe a crossing you led?',
+      'Could you please tell us about a time a plan fell through?',
     ])
       expect(answered(`${asks} What did you do, and how did it end?`), asks).toEqual([
         'What did you do',
@@ -232,6 +234,8 @@ describe('the parts a story answers', () => {
       'What did you learn and how did you apply it?',
       'Tell us what you built, how it worked, and why it mattered.',
       'Have you led a crew? What went well?',
+      'When did you last describe a crossing? What went well?',
+      'Can you tell us what you built? Why did it matter?',
     ])
       expect(answered(question), question).toEqual(partsOf(question));
     expect(answered('Beschreiben Sie, was Sie gebaut haben. Warum war es wichtig?', 'de')).toEqual([
