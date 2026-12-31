@@ -15,6 +15,7 @@ import {
 import { readTable, TableFile } from '../../src/job-board/table';
 import { joined } from '../../src/job-board/table-join';
 import { addEarned, packOf } from '../../src/job-board/word-index';
+import { MOST_BYTES } from './check';
 import { packsFor, writeShelves } from './shelf-files';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -387,6 +388,127 @@ describe('the shelves’ files', () => {
     const before = index();
     writeShelves(folder, [{ employer: NORTHWIND, jobs: jobs(0, 40) }], NOW + 2, { newest: 10 });
     expect(index()).toEqual({ ...before, at: NOW + 2 });
+  });
+
+  describe('have no more jobs in a table than so many,', () => {
+    const [ONE, OTHER, THIRD] = ['harbour', 'northwind', 'saltmarsh'].map((name) => ({
+      ...{ ...NORTHWIND, name },
+    }));
+    const writeFrom = (now: number, held: EmployerJobs[], how: { newest?: number } = {}) =>
+      writeShelves(folder, held, now, { inATable: 20, ...how });
+    /** Each table's jobs, by their employers. */
+    const inEach = () =>
+      shelf().parts.map(({ name }) => {
+        const { employers, jobs } = TableFile.parse(open(tableFile(name)));
+        return Map.groupBy(jobs.employer, (at) => employers[at]?.name);
+      });
+
+    it('and as many in each, so a shelf with more is in more', () => {
+      for (const [count, each] of [
+        [20, [20]],
+        [21, [10, 11]],
+        [40, [20, 20]],
+        [41, [13, 14, 14]],
+      ] as const) {
+        rmSync(at(), { recursive: true, force: true });
+        writeFrom(NOW, [{ employer: NORTHWIND, jobs: jobs(0, count) }]);
+        expect(shelf().parts.map((part) => part.jobs)).toEqual(each);
+        expect(shelf().whole ?? 1).toBe(each.length);
+        expect(read('SE')).toHaveLength(count);
+      }
+    });
+
+    it('with an employer’s together, and the newest of them all apart after those', () => {
+      const posted = (from: number, to: number) =>
+        jobs(from, to).map((one, each) => ({ ...one, postedAt: NOW - each * DAY }));
+      const held = [ONE, OTHER, THIRD].map((employer = NORTHWIND, which) => ({
+        employer,
+        jobs: posted(which * 12, which * 12 + 12),
+      }));
+      writeFrom(NOW, held, { newest: 6 });
+      const counts = inEach().map((by) => [...by].map(([name, its]) => [name, its.length]));
+      expect(counts).toEqual([
+        [
+          ['harbour', 10],
+          ['northwind', 5],
+        ],
+        [
+          ['northwind', 5],
+          ['saltmarsh', 10],
+        ],
+        [
+          ['harbour', 2],
+          ['northwind', 2],
+          ['saltmarsh', 2],
+        ],
+      ]);
+      expect(shelf().whole).toBe(3);
+    });
+
+    it('then stays in those, with what comes after beside them', () => {
+      const held = (count: number) => [{ employer: NORTHWIND, jobs: jobs(0, count) }];
+      writeFrom(NOW, held(50));
+      writeFrom(NOW, held(53));
+      writeFrom(NOW + DAY, held(55));
+      expect(partsOf().map(([, count]) => count)).toEqual([16, 17, 17, 3, 2]);
+      expect(shelf().whole).toBe(3);
+      expect(read('SE')).toHaveLength(55);
+    });
+
+    it('nor in a day’s, as the shelf is written whole where one would have more', () => {
+      const held = (count: number) => [{ employer: NORTHWIND, jobs: jobs(0, count) }];
+      writeFrom(NOW, held(80));
+      writeFrom(NOW + DAY, held(100));
+      expect(partsOf().map(([, count]) => count)).toEqual([20, 20, 20, 20, 20]);
+      expect(shelf().whole).toBe(4);
+      writeFrom(NOW + DAY, held(101));
+      expect(partsOf().map(([, count]) => count)).toEqual([16, 17, 17, 17, 17, 17]);
+      expect(shelf().whole).toBe(6);
+    });
+
+    it('so one with a table of more is written whole again', () => {
+      write(NOW, ...jobs(0, 21));
+      expect(partsOf()).toEqual([['2027-03-01', 21, 0]]);
+      writeFrom(NOW + DAY, [{ employer: NORTHWIND, jobs: jobs(0, 21) }]);
+      expect(partsOf()).toEqual([
+        ['2027-03-02', 10, 0],
+        ['2027-03-02', 11, 0],
+      ]);
+    });
+
+    it('and are counted so, for as many files as can be put up', () => {
+      const held = (count: number) => [{ employer: NORTHWIND, jobs: jobs(0, count) }];
+      for (let day = 0; day < 4; day += 1) writeFrom(NOW + day * DAY, held(30 + day));
+      expect(shelf().parts).toHaveLength(5);
+      const most = (files: number) =>
+        writeShelves(folder, held(34), NOW + 4 * DAY, { inATable: 20, most: files });
+      most(12);
+      expect(shelf().parts).toHaveLength(6);
+      most(11);
+      expect(partsOf().map(([, count]) => count)).toEqual([17, 17]);
+
+      // One more than two tables can have: written whole it would be in three as well.
+      rmSync(at(), { recursive: true });
+      writeFrom(NOW + 5 * DAY, held(40));
+      writeShelves(folder, held(41), NOW + 6 * DAY, { inATable: 20, most: 5 });
+      expect(partsOf().map(([, count]) => count)).toEqual([20, 20, 1]);
+    });
+  });
+
+  it('keep none of the last ones where one of those was too big to be put up', () => {
+    write(NOW, ...jobs(0, 40));
+    const held = [{ employer: NORTHWIND, jobs: jobs(0, 41) }];
+    writeShelves(folder, held, NOW + DAY, { none: ['Kelpline'] });
+    const [first = '', day = ''] = shelf().parts.map(({ name }) => name);
+    writeFileSync(at(tableFile(first)), Buffer.alloc(MOST_BYTES + 1));
+    writeShelves(folder, held, NOW + DAY, { inATable: 39, none: ['Tidewater'] });
+    const names = shelf().parts.map(({ name }) => name);
+    expect(names).toHaveLength(2);
+    expect(names).not.toContain(day);
+    expect(new Set(readdirSync(at()))).toEqual(
+      new Set(['index.json', 'words', index().none, ...names.map(tableFile)]),
+    );
+    expect(new Set(readdirSync(at('words')))).toEqual(new Set(names));
   });
 
   it('are no more than the last two indexes name', () => {

@@ -1,13 +1,22 @@
 // Writes the board's jobs on their shelves (`src/job-board/shelves.ts`), for `files.ts`: each shelf a
 // big table and a small one for each day since, with the words their postings ask for in packs. The
-// newest jobs of a shelf with many are in a small table of their own from the start.
+// newest jobs of a shelf with many are in a small table of their own from the start, and the others
+// in as many big ones as it takes for each to be a file that can be put up.
 //
 // A table that's hosted is never changed, as whoever has it won't ask for it again. So each run says
 // which of its jobs are gone, and writes the ones that are new or that changed in that day's table.
 // Once a third of a shelf has turned over that way it's written whole again, or before that where
 // there would be more files than can be put up.
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import type { EmployerJobs } from '../../src/job-board/job';
@@ -25,7 +34,7 @@ import {
 import { shelfOf } from '../../src/job-board/shelves';
 import { openTable, TableFile, tableOf } from '../../src/job-board/table';
 import { wordPacksOf } from '../../src/job-board/word-index';
-import { MOST_FILES } from './check';
+import { MOST_BYTES, MOST_FILES } from './check';
 import { writeWhole } from './kept-files';
 
 /** The share of the last files' jobs there have to be for a fall to be the market's, and no fault. */
@@ -43,6 +52,12 @@ const MOST_PARTS = 15;
  */
 const NEWEST = 25_000;
 const TIMES = 4;
+
+/**
+ * The most jobs a table can have, for its file to be one that can be put up (`MOST_BYTES`). A big
+ * table takes 25 to 33 bytes a job, so there's room for each to say a third more.
+ */
+const IN_A_TABLE = 600_000;
 
 /**
  * How many packs a table's words are in. More would mean less to fetch, but more files than can be
@@ -115,13 +130,14 @@ interface Next {
 
 /**
  * What to write so that a shelf's tables, written on their days, have the jobs held now. The first
- * `whole` of them were written at once.
+ * `whole` of them were written at once, and none can have more jobs than `inATable`.
  */
 export function nextOf(
   last: readonly { day: string; table: TableFile }[],
   held: readonly EmployerJobs[],
   day: string,
   whole = 1,
+  inATable = IN_A_TABLE,
 ): Next {
   // Read as one that's hosted is, so what's the same is said the same: an employer's facts are in the
   // order the layout has them, with nothing it hasn't.
@@ -143,27 +159,47 @@ export function nextOf(
     .slice(0, whole)
     .reduce((count, { table }, at) => count + table.jobs.job.length - (gone[at]?.length ?? 0), 0);
   const isTurnedOver = goneCount + (now.length - inWhole) > now.length * TURNED_OVER;
-  if (isTurnedOver || staying.length + Math.min(1, isFresh.size) > MOST_PARTS) {
+  const isTooMuch =
+    isFresh.size > inATable || staying.length + Math.min(1, isFresh.size) > MOST_PARTS;
+  if (isTurnedOver || isTooMuch) {
     return { stay: 0, gone: [], fresh: [...held] };
   }
   return { stay: staying.length, gone, fresh: only(held, (at) => isFresh.has(at)) };
 }
 
-/** How many jobs are in each of the tables that so many are written whole in. */
-const inWhole = (jobs: number, newest: number): number[] =>
-  jobs < newest * TIMES ? [jobs] : [jobs - newest, newest];
+/** How the tables of a shelf that's written whole are filled. */
+interface Filled {
+  /** How many of the newest jobs are apart, where there are many more. */
+  newest: number;
+  /** The most jobs in a table. */
+  inATable: number;
+}
+
+/** How many jobs are in each of the tables that so many are written whole in, the newest's last. */
+function inWhole(jobs: number, { newest, inATable }: Filled): number[] {
+  const isApart = jobs >= newest * TIMES;
+  const others = isApart ? jobs - newest : jobs;
+  const tables = Math.ceil(others / inATable);
+  const upTo = (table: number) => Math.floor((others * table) / tables);
+  const each = Array.from({ length: tables }, (_, table) => upTo(table + 1) - upTo(table));
+  return isApart ? [...each, newest] : each;
+}
 
 /**
- * Jobs by the tables they're written whole in: one, or where there are many more than so many, the
- * others and then that many of the `newest`.
+ * Jobs by the tables they're written whole in. Where the newest are apart the others are in their
+ * employers' order, so few employers are in two of the tables.
  */
-function wholeOf(held: readonly EmployerJobs[], newest: number): EmployerJobs[][] {
+function wholeOf(held: readonly EmployerJobs[], filled: Filled): EmployerJobs[][] {
   const posted = held.flatMap(({ jobs }) => jobs.map(({ postedAt }) => postedAt ?? 0));
-  if (inWhole(posted.length, newest).length === 1) return [[...held]];
   const places = posted.map((_, at) => at);
   places.sort((one, other) => (posted[other] ?? 0) - (posted[one] ?? 0));
-  const isNew = new Set(places.slice(0, newest));
-  return [only(held, (at) => !isNew.has(at)), only(held, (at) => isNew.has(at))];
+  const inOrder = places.slice(filled.newest).sort((one, other) => one - other);
+  inOrder.push(...places.slice(0, filled.newest));
+  let from = 0;
+  return inWhole(posted.length, filled).map((count) => {
+    const its = new Set(inOrder.slice(from, (from += count)));
+    return only(held, (at) => its.has(at));
+  });
 }
 
 /** What a shelf has now, what it was in, and how it goes on from that. */
@@ -177,11 +213,11 @@ interface Plan extends Next {
  * Some shelves' plans, with as many of them written whole as it takes to be `most` files or fewer:
  * the ones that save the most, as they're in the most tables.
  */
-function fitting(plans: readonly Plan[], most: number, newest: number): Plan[] {
+function fitting(plans: readonly Plan[], most: number, filled: Filled): Plan[] {
   const filesIn = (packs: readonly number[]) => packs.reduce((count, its) => count + 1 + its, 0);
   const each = plans.map((plan) => {
     const { held, was, stay, fresh } = plan;
-    const whole = filesIn(inWhole(countOf(held), newest).map(packsFor));
+    const whole = filesIn(inWhole(countOf(held), filled).map(packsFor));
     const left = filesIn((was?.parts ?? []).slice(0, stay).map(({ packs }) => packs));
     const more = fresh.length === 0 ? 0 : filesIn([packsFor(countOf(fresh))]);
     return { plan, files: stay === 0 ? whole : left + more, whole };
@@ -225,7 +261,8 @@ function countByPlace(held: readonly EmployerJobs[]): Record<string, number> {
  * Writes the shelves' files in a folder's `files`, and says how it went. Where too many of the last
  * ones' jobs are gone it's an error, unless having `fewer` is said to be right. Beside them go the
  * names of the companies that have `none` open. A shelf with many has so many of the `newest` apart,
- * and there are at `most` so many files, as far as writing shelves whole can do that.
+ * no table has more than so many jobs `inATable`, and there are at `most` so many files, as far as
+ * writing shelves whole can do that.
  */
 export function writeShelves(
   folder: string,
@@ -235,9 +272,11 @@ export function writeShelves(
     fewer = false,
     none = [],
     newest = NEWEST,
+    inATable = IN_A_TABLE,
     most = MOST_IN_ALL,
-  }: { fewer?: boolean; none?: readonly string[]; newest?: number; most?: number } = {},
+  }: { fewer?: boolean; none?: readonly string[]; most?: number } & Partial<Filled> = {},
 ): string {
+  const filled = { newest, inATable };
   const to = join(folder, 'files', SHELF_FILES);
   const index = join(to, SHELF_INDEX);
   const last = existsSync(index)
@@ -254,11 +293,12 @@ export function writeShelves(
 
   /**
    * What a shelf is in now: nothing where a table of it is lost, has its words in packs counted
-   * another way, or has many jobs with the newest among them, so it's written whole.
+   * another way or more jobs than one can have now, or has many with the newest among them, so it's
+   * written whole.
    */
   const tablesOf = ({ parts, whole = 1 }: Shelf) => {
-    const isRight = ({ name, packs }: Part) =>
-      isPowerOfTwo(packs) && existsSync(join(to, tableFile(name)));
+    const isRight = ({ name, packs, jobs }: Part) =>
+      isPowerOfTwo(packs) && jobs <= inATable && existsSync(join(to, tableFile(name)));
     const isInOne = whole === 1 && (parts[0]?.jobs ?? 0) >= newest * TIMES;
     if (isInOne || !parts.every(isRight)) return [];
     return parts.map((part) => {
@@ -295,11 +335,16 @@ export function writeShelves(
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([shelf, held]): Plan => {
       const was = last?.shelves[shelf];
-      return { shelf, held, was, ...nextOf(was ? tablesOf(was) : [], held, day, was?.whole) };
+      return {
+        shelf,
+        held,
+        was,
+        ...nextOf(was ? tablesOf(was) : [], held, day, was?.whole, inATable),
+      };
     });
-  for (const { shelf, held, was, stay, gone, fresh } of fitting(plans, most, newest)) {
+  for (const { shelf, held, was, stay, gone, fresh } of fitting(plans, most, filled)) {
     const parts = was?.parts.slice(0, stay) ?? [];
-    const each = stay === 0 ? wholeOf(fresh, newest) : fresh.length > 0 ? [fresh] : [];
+    const each = stay === 0 ? wholeOf(fresh, filled) : fresh.length > 0 ? [fresh] : [];
     for (const one of each) parts.push(writePart(shelf, one));
     if (stay === 0) whole += 1;
     const its: Shelf = { jobs: countOf(held), parts };
@@ -314,8 +359,16 @@ export function writeShelves(
   writeWhole(index, wrote);
 
   // The last index's stay: someone may have fetched it a moment ago, and be about to ask for them.
-  const named = new Set([SHELF_INDEX, 'words', wrote.none, last?.none]);
-  for (const { parts, gone } of [shelves, last?.shelves ?? {}].flatMap(Object.values<Shelf>)) {
+  // But where one of them is too big to be put up, none of them was, and these couldn't be with it.
+  const isTooBig = ({ name }: Part) => {
+    const table = join(to, tableFile(name));
+    return existsSync(table) && statSync(table).size > MOST_BYTES;
+  };
+  const wasUp = Object.values(last?.shelves ?? {}).some(({ parts }) => parts.some(isTooBig))
+    ? undefined
+    : last;
+  const named = new Set([SHELF_INDEX, 'words', wrote.none, wasUp?.none]);
+  for (const { parts, gone } of [shelves, wasUp?.shelves ?? {}].flatMap(Object.values<Shelf>)) {
     for (const { name } of parts) named.add(tableFile(name)).add(packsFolder(name));
     named.add(gone);
   }
