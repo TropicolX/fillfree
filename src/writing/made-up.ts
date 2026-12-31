@@ -9,6 +9,7 @@ import {
   DONE,
   DOING,
   HE_OR_SHE,
+  NEXT_DONE,
   NOT_ALL_WELL,
   PEOPLE,
   RESULTS,
@@ -87,9 +88,7 @@ export function madeUpIn(answer: string, given: Given): MadeUp[] {
   if (!isEnglish) return found;
   const happened = text.replace(THOUGHTS, ' ');
   // An opinion claims nothing, unless it's of what they did: "I believe I led it well".
-  const claimed = text.replace(THOUGHTS, (thought) =>
-    DOES_THEMSELVES.test(thought) ? thought : ' ',
-  );
+  const claimed = text.replace(THOUGHTS, (thought) => DOES_THEMSELVES.exec(thought)?.[0] ?? ' ');
   const hold = (what: MadeUpKind, words: string, groups: readonly Group[]) => {
     for (const [said, from = said] of groups) {
       const one = said.exec(words)?.[0];
@@ -113,8 +112,8 @@ export function madeUpIn(answer: string, given: Given): MadeUp[] {
   return found;
 }
 
-/** Them again, inside what they thought. */
-const DOES_THEMSELVES = /(?<=\p{L}.* )(?:I|we)(?!\p{L})/iu;
+/** Them again, inside what they thought, and what they did: "I believe I led it well". */
+const DOES_THEMSELVES = /(?<=\p{L}.* )(?:I|we)(?!\p{L}).*/isu;
 
 /** What a unit of time can come from: "every month" from "a monthly review". */
 const saysUnit = (unit: string): string[] => [
@@ -128,10 +127,11 @@ const NEXT_ONE = new RegExp(
   'u',
 );
 
-/** A word that says it was done, whatever its verb; another only says so as it's written: "built". */
-const PAST = /(?:ed|ing)$/iu;
-const HAD_TO = /(?<!\p{L})had to (\p{L}+)/giu;
-const asWritten = (word: string) => `=${word.toLowerCase()}`;
+/** What somebody asked for, needed or let them do, up to what was then done: it's no doing of theirs. */
+const ASKED = new RegExp(
+  String.raw`(?<!\p{L})(?:(?:ask|tell|told|want|need)\p{L}*|(?:let|help\p{L}*|got|had|made) (?:me|us)(?!\p{L}))(?:(?! (?:and|but|then|so) (?:then )?${NEXT_DONE}(?!\p{L}))[^,;.])*`,
+  'giu',
+);
 
 /** The words said of "I" and of anyone else, each by its stem: up to the next one doing something. */
 function saidOf(told: string): { mine: Set<string>; others: Set<string> } {
@@ -143,12 +143,12 @@ function saidOf(told: string): { mine: Set<string>; others: Set<string> } {
       const [who] = /^(?:I|[Ii]t)(?!\p{L})/u.exec(part) ?? someone.exec(part) ?? [];
       // Only the first part can start with nobody, as every other starts where somebody does.
       if ((who === undefined && at === 0) || who?.toLowerCase() === 'it') return;
-      const said = part.slice(who?.length ?? 0).match(/\p{L}+/gu) ?? [];
-      if (who === 'I') for (const word of said) mine.add(stemOf(word));
-      // "They asked me to fix it" isn't them having fixed it, and "we had to test it" is.
-      else for (const word of said) others.add(PAST.test(word) ? stemOf(word) : asWritten(word));
-      for (const [, verb = ''] of who === 'I' ? [] : part.matchAll(HAD_TO))
-        others.add(stemOf(verb));
+      const rest = part.slice(who?.length ?? 0);
+      // "We asked them to stay" is still something they did together: the asking.
+      const asking = (asked: string) =>
+        who?.toLowerCase() === 'we' ? (/^\p{L}+/u.exec(asked)?.[0] ?? ' ') : ' ';
+      const said = (who === 'I' ? rest : rest.replace(ASKED, asking)).match(/\p{L}+/gu) ?? [];
+      for (const word of said) (who === 'I' ? mine : others).add(stemOf(word));
     });
   return { mine, others };
 }
@@ -158,7 +158,7 @@ function toldAsMine(text: string, told: string): string[] {
   const { mine, others } = saidOf(told);
   const done = [...text.matchAll(DOING)].filter(([, verb = '']) => {
     const stem = stemOf(verb);
-    return (others.has(stem) || others.has(asWritten(verb))) && !mine.has(stem);
+    return others.has(stem) && !mine.has(stem);
   });
   return [...new Set(done.map(([words]) => words))];
 }
