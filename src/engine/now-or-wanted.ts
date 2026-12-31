@@ -13,7 +13,7 @@ const WE_ASK = /\bwe(?:'\p{L}+)?(?: (?:also|are|currently|do|now|only|will|would
 const NOT_TO_KNOW = String.raw`(?! to (?!(?:be|earn|get|have|make|receive)\b))`;
 const WANTED = String.raw`\b(?:expect\w*|desir\w*|require(?:ments?)?|(?:(?:woul|')d (?:you )?like|want\w*|wish\w*|hop(?:e|ing))${NOT_TO_KNOW}|aim\w*|seek\w*|looking for|(?<!\bon[- ])target\w*|asking|accept(?:able|ing)?|ideal|preferred)\b(?! currency)`;
 /** Anything up to a word or a mark that sets two things side by side: "current and expected". */
-const TOGETHER = String.raw`(?:(?!\b(?:and|or|vs|versus|plus|than)\b|[/&,+.;:?()|\n]|\s[-–—]\s).)*?`;
+const TOGETHER = String.raw`(?:(?!\b(?:and|or|vs|versus|plus|than)\b|[/&,+.;:?(|\n]|\s[-–—]\s).)*?`;
 
 /** What they'd like, said as of now: "your current salary expectations", "currently looking for". */
 const WANTED_NOW = new RegExp(`${NOW}${TOGETHER}${WANTED}|${WANTED}${TOGETHER}${NOW}`, 'g');
