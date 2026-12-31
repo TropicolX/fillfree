@@ -117,7 +117,12 @@ const ADVERT = any(
 );
 
 /** What nobody types into a form's box: a colon but not a time's, and a dash but not a range's. */
-const MARKS: readonly RegExp[] = [/—/u, /;/u, /:(?=\s|$)/u, /(?<!\d) [-–] | [-–] (?!\d)/u];
+const MARKS: readonly RegExp[] = [
+  /—/u,
+  /;/u,
+  /:(?=\s|$)/u,
+  /(?<!\d(?: ?[ap]m)?) [-–] | [-–] (?!\d)/iu,
+];
 
 const wordCount = (text: string) => text.trim().split(/\s+/u).length;
 

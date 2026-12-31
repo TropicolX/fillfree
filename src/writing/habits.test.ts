@@ -104,6 +104,7 @@ describe('the habits that give an answer away', () => {
     // A time isn't a colon, a range isn't a dash, and three things done aren't always a list.
     expect(habits(`We left at 6:15 that day. ${plain}`)).toEqual([]);
     expect(habits(`It’s all on https://ramps.example now. ${plain}`)).toEqual([]);
+    expect(habits(`My shift was 9am - 5pm, or 9 PM – 5 AM. ${plain}`)).toEqual([]);
     for (const range of ['4-5', '4 - 5', '4 – 5'])
       expect(habits(`It was a crew of ${range} people. ${plain}`), range).toEqual([]);
     for (const dash of ['It was wet - 5 cars were on it.', 'We had 5 - all of them wet.'])
@@ -179,6 +180,7 @@ describe('the habits that give an answer away', () => {
     const dash = 'The ramp was wet - all of it.';
     const colon = 'There was one thing to do: salt it.';
     expect(habits(dash, 'I was there part-time')).toEqual(['written punctuation']);
+    expect(habits(dash, 'I worked 9am - 5pm')).toEqual(['written punctuation']);
     expect(habits(colon, 'We left at 6:15')).toEqual(['written punctuation']);
     expect(habits(dash, 'It was wet - really wet')).toEqual([]);
     expect(habits(colon, 'One thing: salt')).toEqual([]);
