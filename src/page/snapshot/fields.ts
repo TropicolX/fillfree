@@ -2,6 +2,7 @@ import { buttonChoice, shownChoice } from './choice';
 import { answerButtons, controlsOf, isListButton, isPickOnly } from './controls';
 import { filesIn } from './files';
 import type { ElementIds } from './ids';
+import { isNumberBox } from './number-boxes';
 import { entryAround, type EntryLine } from '../sites/entries';
 import { siteListOf } from '../sites/lists';
 import { askedBefore, askedIn, questionOf, textBefore } from './question';
@@ -180,9 +181,9 @@ function kindOf(element: Element): FieldKind {
   if (element instanceof HTMLInputElement) {
     if (element.type === 'checkbox') return 'checkbox';
     if (inDatePicker(element)) return 'date';
-    return INPUT_KINDS[element.type] ?? 'text';
+    return INPUT_KINDS[element.type] ?? (isNumberBox(element) ? 'number' : 'text');
   }
-  if (element instanceof HTMLTextAreaElement) return 'longText';
+  if (element instanceof HTMLTextAreaElement) return isNumberBox(element) ? 'number' : 'longText';
   if (element instanceof HTMLSelectElement) return 'select';
   return 'editable';
 }

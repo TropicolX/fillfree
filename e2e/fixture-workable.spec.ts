@@ -93,6 +93,42 @@ test('fills a yes or no and a dropdown from what it knows, and asks the others o
   });
 });
 
+test('asks for one number where a box can’t take the range they saved, and leaves none made of both', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+  await giveResume(page);
+  const range = { currency: 'GBP', min: 45000, max: 55000, per: 'year' as const };
+  await saveAnswers(page, [], [{ topic: 'salary', choice: 'range', range }]);
+  const { panel, job } = await panelBeside(context, extensionId, WORKABLE);
+  // Its box for a number is a plain one whose script keeps only the figures of what's typed.
+  await job.evaluate(() => {
+    const label = document.createElement('label');
+    label.textContent = 'What are your salary expectations?';
+    const box = label.appendChild(document.createElement('input'));
+    box.addEventListener('input', () => {
+      box.value = box.value.replace(/\D/g, '').replace(/\B(?=(\d{3})+$)/g, ',');
+    });
+    document.querySelector('form')?.prepend(label);
+  });
+  const pay = job.getByLabel('What are your salary expectations?');
+  await panel.reload();
+  await panel.getByRole('button', { name: 'Fill it' }).click();
+
+  const card = cardIn(panel);
+  await expect(card.getByRole('heading')).toHaveText('What are your salary expectations?');
+  await expect(card).toContainText(
+    'You saved £45,000 to £55,000 a year. This one’s yours to choose.',
+  );
+  await expect(pay).toHaveValue('');
+  await card.getByRole('textbox').fill('£52,000');
+  await card.getByRole('textbox').press('Enter');
+  await expect(pay).toHaveValue('52,000');
+  await expect(card.getByRole('heading')).toHaveText('Are you willing to relocate?');
+});
+
 test('adds the job that isn’t in yet, and an undo takes out that one alone', async ({
   context,
   page,

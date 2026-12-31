@@ -210,6 +210,13 @@ describe('what a form leaves for the person', () => {
         by: 'person',
         why: 'never-guessed',
       },
+      {
+        field: field('Expected salary', { kind: 'number' }),
+        topic: 'salary',
+        by: 'person',
+        why: 'never-guessed',
+        saved: '£45,000 to £55,000 a year',
+      },
       { field: field('Email'), topic: 'email', by: 'code', from: 'profile', fit },
       {
         field: field('Employee ID', { locked: true }),
@@ -226,6 +233,7 @@ describe('what a form leaves for the person', () => {
       ['Mobile', 'This field takes a number with its country code.'],
       ['Resume/CV', 'A file to attach.'],
       ['Will you now or in the future require visa sponsorship?', 'fillfree never guesses this.'],
+      ['Expected salary', 'You saved £45,000 to £55,000 a year. This one’s yours to choose.'],
       ['Email', 'fillfree couldn’t fill this one.'],
     ]);
     // Only the one the page didn't take is an error, with its code.

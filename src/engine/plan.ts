@@ -22,7 +22,7 @@ import {
 import { dialFit, fit, holdsValue, lacksItsCode, type Fit } from './fit';
 import { profileValue } from './profile-values';
 import { keptWords } from './kept-words';
-import { savedFit } from './saved-fit';
+import { savedFit, savedRange } from './saved-fit';
 import { fitSchool } from './schools';
 import { workedHere } from './worked-here';
 import { monthsWith, yearsAsked, yearsWords } from './years';
@@ -101,7 +101,12 @@ type Outcome =
    * value the profile doesn't hold, or one the field can't take, as a phone's box that starts on
    * a calling code can't take a number with none (`no-code`).
    */
-  | { by: 'person'; why: 'never-guessed' | 'missing' | 'no-fit' | 'no-code' }
+  | {
+      by: 'person';
+      why: 'never-guessed' | 'missing' | 'no-fit' | 'no-code';
+      /** What they saved that its field can't take, where which part to give is theirs to choose. */
+      saved?: string;
+    }
   /**
    * The person does it: an assessment, a take-home task, a timed test or an answer to record (SPEC
    * 2.4: "fillfree doesn't do them, and hands them to the person"). Nothing of fillfree's goes in:
@@ -224,9 +229,12 @@ function ownStep(field: Field, answers: Answers, form: readonly Field[], entries
       answers.today,
       answers.jobIn,
     );
-    return fitted === undefined
-      ? { field, topic, by: 'person', why: 'never-guessed' }
-      : { field, topic, by: 'code', from: 'saved', fit: fitted };
+    if (fitted !== undefined) return { field, topic, by: 'code', from: 'saved', fit: fitted };
+    const range = topic === 'salary' ? savedRange(answers.saved) : undefined;
+    return {
+      ...{ field, topic, by: 'person', why: 'never-guessed' },
+      ...(range === undefined ? {} : { saved: range }),
+    };
   }
   if (topic === 'resume' || topic === 'cover-letter') return { field, topic, by: 'upload' };
   if (topic === 'how-heard') return heardStep(field, answers);

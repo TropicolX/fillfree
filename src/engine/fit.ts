@@ -247,6 +247,10 @@ const withinLimits = (field: Field, text: string) =>
   (field.limits.min === undefined || text >= field.limits.min) &&
   (field.limits.max === undefined || text <= field.limits.max);
 
+/** An amount as a person writes one: "52,000", "£52,000", "SEK 52,000", "₹12,00,000", "$25.50". */
+const AMOUNT =
+  /^(?:[A-Z]{0,3}\p{Sc}\s?|[A-Z]{3}\s)?(?:\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3}|\d+)(?:\.\d{1,2})?$/u;
+
 /**
  * What to put in a field for a value, or nothing when it doesn't fit: a locked field, a password,
  * a file, a box to tick, a value longer than the field takes (never cut short), a number field
@@ -267,13 +271,17 @@ export function fit(field: Field, value: string): Fit | undefined {
       : { kind: 'text', ...words };
   }
   if (field.kind === 'number') {
+    // An amount as it's said, "£52,000", goes in as the number it is.
+    const said = AMOUNT.test(text) ? text.replace(/[^\d.]/g, '') : text;
     // Within the page's own limits too, compared as numbers: "9" is under "10".
-    const number = Number(text);
+    const number = Number(said);
     const { min, max } = field.limits;
     const within =
       (min === undefined || min === '' || number >= Number(min)) &&
       (max === undefined || max === '' || number <= Number(max));
-    return /^-?\d+(\.\d+)?$/.test(text) && within ? { kind: 'text', text, sure: true } : undefined;
+    return /^-?\d+(\.\d+)?$/.test(said) && within
+      ? { kind: 'text', text: said, sure: true }
+      : undefined;
   }
   // A time, a week or a date with a time is read as a date, but takes none of a date's forms.
   if (

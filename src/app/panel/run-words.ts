@@ -222,8 +222,10 @@ const NO_FIT = 'What your profile has doesn’t fit this field.';
 export function whyLeft(step: Step): string {
   switch (step.by) {
     case 'person':
-      if (step.why === 'never-guessed') return 'fillfree never guesses this.';
       if (step.why === 'assessment') return `${whatItIs(step.assessment)} ${NEVER_DONE}`;
+      // A salary asked as one number, or in bands: which of their range to give.
+      if (step.saved !== undefined) return `You saved ${step.saved}. This one’s yours to choose.`;
+      if (step.why === 'never-guessed') return 'fillfree never guesses this.';
       // Where they heard of the job: theirs where fillfree didn't find it.
       if (step.topic === 'how-heard') {
         return step.why === 'missing'
