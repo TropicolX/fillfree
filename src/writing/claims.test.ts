@@ -76,6 +76,7 @@ describe('the claims some words make beyond theirs', () => {
     for (const others of [
       'I was glad it ran on time.',
       'I liked how the harbour ferry actually ran.',
+      'I was glad the late ferry ran all night, and the tannoy ran fine.',
       'I helped my manager, who led the crossing.',
       'I fixed the tannoy that ran all night.',
       'I looked at what broke, which ran off a battery.',
@@ -86,6 +87,7 @@ describe('the claims some words make beyond theirs', () => {
       expect(claimsIn(others, THEIRS), others).toEqual([]);
     // But what they did to it, what they are, and what they did beside someone, is theirs.
     expect(claimsIn('It was the crossing I led.', THEIRS)).toEqual(['led']);
+    expect(claimsIn('It was the crossing I ran.', THEIRS)).toEqual(['ran']);
     expect(claimsIn('I was the one who led the crossing.', THEIRS)).toEqual(['led']);
     expect(claimsIn('I was the person who quietly ran the crossing.', THEIRS)).toEqual(['ran']);
     expect(claimsIn('I’m someone who built the rota.', THEIRS)).toEqual(['built']);
@@ -94,6 +96,7 @@ describe('the claims some words make beyond theirs', () => {
     expect(claimsIn('I became the person who ran the rota.', THEIRS)).toEqual(['ran']);
     expect(claimsIn('I was also the one who led the crossing.', THEIRS)).toEqual(['led']);
     expect(claimsIn('I was one of the people who led the crossing.', THEIRS)).toEqual(['led']);
+    expect(claimsIn('I’m proud to be the one who led it.', THEIRS)).toEqual(['led']);
     expect(claimsIn('I led it.', 'I was the one who led the crossing.')).toEqual([]);
     expect(claimsIn('I was the night lead.', THEIRS)).toEqual(['lead']);
     expect(claimsIn('I was ill. Then ran the crossing.', THEIRS)).toEqual(['ran']);
@@ -104,7 +107,28 @@ describe('the claims some words make beyond theirs', () => {
     expect(claimsIn('I and my mate built the ramp.', THEIRS)).toEqual(['built']);
     expect(claimsIn('I built it.', 'She helped me and the skipper built it.')).toEqual(['built']);
     // And what someone else did is no claim of theirs either.
-    expect(claimsIn('I led the crossing.', 'My manager led it and I helped.')).toEqual(['led']);
+    for (const others of ['My manager led it and I helped.', 'Our night crew led it.'])
+      expect(claimsIn('I led the crossing.', others), others).toEqual(['led']);
+  });
+
+  it('takes only somebody for who did it, not when it was or what it was done to', () => {
+    for (const [claim, said] of [
+      ['ran', 'I started as a deckhand and within a year ran the night crossing.'],
+      ['led', 'I started on the ropes and by the end led the crossing.'],
+      ['ran', 'I started in January and by March ran the crossing.'],
+      ['ran', 'I joined on a Monday and by Friday ran the crossing.'],
+      ['built', 'I got the ramp built in a week.'],
+      ['designed', 'I had the new rota designed by May.'],
+      ['built', 'I’m proud the ramp was built by me.'],
+      ['designs', 'I drew up the ramp designs.'],
+      ['runs', 'I handled the night runs.'],
+      ['built', 'We as a team built the ramp.'],
+      ['built', 'We as a small crew built the ramp.'],
+    ] as const) {
+      expect(claimsOf(said, THEIRS), said).toEqual([claim]);
+      // And said by them, it's theirs to say again.
+      expect(claimsIn(`I ${claim} it.`, said), said).toEqual([]);
+    }
   });
 
   it('reads “on my own” of theirs as “by myself”', () => {

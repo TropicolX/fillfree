@@ -1,4 +1,5 @@
 import { CLAIMS } from '../questions/facts';
+import { ROLE_WORDS } from './people';
 import { sentencesOf, type Sentence } from './tell-tales';
 
 /*
@@ -28,22 +29,32 @@ const BELONGS = /^(?:own|head|leader|manager|owner|director|founder|supervisor)$
 const POSSESSIVE = /\b(?:my|our|their|his|her|its|your)\s+(?:[\w'’-]+\s+)?$/i;
 
 /**
- * Somebody or something else right before the word, which then does it: "my manager ran it", "the
- * tannoy that ran all night". Only of a word that's something done, as "the night lead" may be them.
+ * Somebody else right before the word, who then did it: "my manager ran it", "the tannoy that ran
+ * all night". Only somebody, by who they are to them: any other words there may be when it was or
+ * what it was done to ("within a year ran it", "I got the ramp built"), which leaves it theirs. Only
+ * of a word that's something done, too, as "the night lead" may be them.
  */
-const ELSE =
-  /\b(?:(?:it|he|she|they|you|who|which|that)|(?:the|an?|my|our|their|his|her|its|this|that)(?:\s+(?!(?:I|we|and|but|or|so|then)\s)[\p{L}-]+){1,2})\s+(?:\p{L}+ly\s+)?$/iu;
-/** ... or a name, past a sentence's first word: "how Kelpline runs its ramps". */
-const NAMED = /\p{L},?\s+\p{Lu}\p{Ll}[\p{L}’'-]*\s+(?:\p{Ll}+ly\s+)?$/u;
+const ELSE = new RegExp(
+  String.raw`(?<!\p{L})(?:it|he|she|they|you|who|which|that|(?<!(?<!\p{L})as\s+)(?:the|an?|my|our|their|his|her|another)\s+(?:[\p{L}-]+\s+){0,2}(?:${ROLE_WORDS}|team|crew|company)s?)\s+(?:\p{L}+ly\s+)?$`,
+  'iu',
+);
+/** ... or a name, past a sentence's first word: "how Kelpline runs its ramps". A month is when. */
+const NAMED =
+  /\p{L},?\s+(?!(?:January|February|March|April|May|June|July|August|September|October|November|December|Christmas|Easter|\p{L}+day)\s)\p{Lu}\p{Ll}[\p{L}’'-]*\s+(?:\p{Ll}+ly\s+)?$/u;
 /**
  * "Who" or "that" which is them: "I was the one who led it", "I’m someone who built it", "we were
- * the ones who ran it", "I was one of the people who led it".
+ * the ones who ran it", "I was one of the people who led it", "proud to be the one who led it".
  */
 const THEMSELVES =
-  /\b(?:I|we)(?:['’](?:m|re)|(?:['’]ve|\s+have)?\s+(?:(?:also|often|always|\p{L}+ly)\s+)?(?:was|were|am|are|been|became))\s+(?:(?:also|often|always|\p{L}+ly)\s+)?(?:one\s+of\s+)?(?:(?:the|an?)\s+)?(?:[\p{L}-]+\s+){1,2}(?:who|that)\s+(?:\p{L}+ly\s+)?$/iu;
+  /\b(?:to\s+be|(?:I|we)(?:['’](?:m|re)|(?:['’]ve|\s+have)?\s+(?:(?:also|often|always|\p{L}+ly)\s+)?(?:was|were|am|are|been|became)))\s+(?:(?:also|often|always|\p{L}+ly)\s+)?(?:one\s+of\s+)?(?:(?:the|an?)\s+)?(?:[\p{L}-]+\s+){1,2}(?:who|that)\s+(?:\p{L}+ly\s+)?$/iu;
 /** Them beside somebody else, where a clause starts: "me and my mate built it". */
 const BESIDE =
   /(?:^|[^\p{L}\s]\s*|\b(?:so|then|when|where|while|but)\s+)(?:I|me)\s+and\s+(?:[\p{L}’'-]+\s+){1,3}$/iu;
+/** A thing going, where nothing is run and it isn't they who ran: "the ferry actually ran." */
+const RAN = /^ran$/i;
+const THEY_RAN = /\b(?:I|we)\s+(?:\p{L}+ly\s+)?$/iu;
+const GOING =
+  /^\s*(?:$|[^\s\p{L}]|(?:on|in|at|for|from|until|through|without|fine|well|smoothly|again|all|as|and|but|so)(?!\p{L}))/iu;
 const DOES =
   /^(?:runs|leads|manages|owns|heads|directs|builds|creates|launches|designs|drives|oversees|supervises)$/i;
 
@@ -74,6 +85,7 @@ function claimsNothing(words: string, said: string, at: number): boolean {
   )
     return true;
   const after = words.slice(at + said.length);
+  if (RAN.test(said) && !THEY_RAN.test(before) && GOING.test(after)) return true;
   return NOT_CLAIMS.some(([word, next]) => word.test(said) && next.test(after));
 }
 
