@@ -168,7 +168,7 @@ export const DONE: readonly Group[] = [
 /** Something that went well, but not "it wasn’t perfect" nor "nobody was impressed". */
 export const unlessDenied = (...words: readonly string[]) =>
   new RegExp(
-    String.raw`(?<!(?:n’t|not|never|nobody|no one|none|hardly)(?: (?!(?:and|but|so) )\p{L}+){0,3} )${any(...words).source}`,
+    String.raw`(?<!(?:n’t|not|never|nobody|nothing|no|no one|none|hardly|without)(?: (?!(?:and|but|so) )\p{L}+){0,3} )${any(...words).source}`,
     'iu',
   );
 
