@@ -1,10 +1,10 @@
 import { linksOn } from '../../src/boards/on-page';
 import { plainWords } from '../../src/feed/plain-words';
 import { isJobsHost } from './crawl-pages';
+import { bare } from './hosts';
 import { isLikeTitle, type Titles } from './known-titles';
 import { seenOf } from './page-heading';
 import { isInJobs, readable, shapeOf } from './site-pages';
-import { bare } from './sites';
 
 /*
  * The links to an employer's jobs on the pages of its own site that list them. A site writes the

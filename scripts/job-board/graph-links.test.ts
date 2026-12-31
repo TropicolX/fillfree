@@ -44,12 +44,21 @@ describe('the sites that link to a board in a web graph', () => {
       ],
       [
         ['harbour.example', 'job-boards.eu.greenhouse.io'],
+        ['kelpwick.example', 'www.applitrack.com'],
+        ['pellworth.example', 'applitrack.com'],
+        ['saltmarsh.example', 'help.applitrack.com'],
         // Each employer on Teamtailor has a host of its own, which names it already.
         ['brightwater.example', 'brightwater.teamtailor.com'],
         ['jobs.lever.co', 'klp.example'],
       ],
     );
-    expect(sites).toEqual(['careers.northwind.example', 'harbour.example', 'www.kelpline.example']);
+    expect(sites).toEqual([
+      'careers.northwind.example',
+      'harbour.example',
+      'kelpwick.example',
+      'pellworth.example',
+      'www.kelpline.example',
+    ]);
   });
 
   it('are none of the boards’ own, or of those left out, and one with “www.” and without', async () => {

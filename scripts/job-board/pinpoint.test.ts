@@ -56,13 +56,12 @@ describe('a list on Pinpoint', () => {
   it('is on its employer’s host, whose front page says what it’s called', () => {
     expect(pinpoint.listAt(HOST, 1)).toBe(`https://${HOST}/postings.json`);
     expect(pinpoint.aboutAt?.(HOST)).toBe(`https://${HOST}/`);
-    const titled = (title: string) =>
-      pinpoint.readAbout?.(`<head><title>${title}</title></head>`).company;
+    const titled = (title: string) => pinpoint.readAbout?.(`<head><title>${title}</title></head>`);
     expect(
       titled('Jobs at The Kelp &amp; Line - Ports | The Kelp &amp; Line - Ports Careers'),
-    ).toBe('The Kelp & Line - Ports');
-    expect(titled('Jobs at  | Careers')).toBeUndefined();
-    expect(titled('Sign in')).toBeUndefined();
+    ).toEqual({ company: 'The Kelp & Line - Ports' });
+    expect(titled('Jobs at  | Careers')).toEqual({ company: undefined });
+    expect(titled('Sign in')).toEqual({ company: undefined });
   });
 });
 

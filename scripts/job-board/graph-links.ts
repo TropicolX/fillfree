@@ -19,8 +19,8 @@ import { eachOf, pathsIn, readBy } from './whole-files';
 const named = (host: string) => host.replace(/\)\/$|,$/, '').replaceAll(',', '.');
 /** Those boards' hosts. */
 const BOARDS = HOSTS.filter((host) => host.endsWith(')/')).map(named);
-/** What finds the lines of those hosts, each with its number before it. */
-const IS_BOARDS = ['grep', '-aE', `\t(${BOARDS.join('|').replaceAll('.', '\\.')})$`];
+/** What finds the lines of those hosts, with "www." and without, each with its number before it. */
+const IS_BOARDS = ['grep', '-aE', `\t(${BOARDS.join('|').replaceAll('.', '\\.')})(\\.www)?$`];
 
 /** A host as it's written, by its name in a graph. */
 const written = (name: string) => name.split('.').reverse().join('.');

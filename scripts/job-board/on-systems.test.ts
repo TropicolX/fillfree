@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { drawnFrom } from '../../src/boards/work-at-a-startup.fixture';
+import { frontOf, LEFT, listOf, OFFLINE, type MadeUp } from './applitrack.fixture';
 import { GIVEN_UP, OUT_OF_TIME, type Answer, type Ask } from './ask';
 import { writeEntries } from './kept-files';
 import { writeOnSystems } from './known';
@@ -383,6 +384,15 @@ describe('reading sites on job systems', () => {
     expect(onSystems(folder, NOW + DAY)[0]?.employer.company).toBe('Harbour Ferries AB');
     await readSystems(folder, named.ask, NOW + 2 * DAY);
     expect(named.asked.filter((one) => one.endsWith('company-info'))).toHaveLength(1);
+  });
+
+  it('has the jobs of one whose name can’t be read all the same', async () => {
+    const { ask } = system({ [HARBOUR]: { jobs: { 7: 'Cook' } } }, ['company-info']);
+    await readSystems(folder, ask, NOW);
+    expect(onSystems(folder, NOW)[0]).toMatchObject({
+      employer: { company: 'Harbour Ferries' },
+      jobs: [{ title: 'Cook' }],
+    });
   });
 
   it('goes on past a job it can’t show, and doesn’t ask for it again', async () => {
@@ -996,5 +1006,134 @@ describe('reading a system that lists everyone’s jobs together', () => {
       address.includes('bamboohr') ? bamboo.ask(address) : ask(address, what);
     await readSystems(folder, both, NOW);
     expect(held()).toEqual([[NORTHWIND, 'careers/65 Diver']]);
+  });
+});
+
+describe('reading a system whose jobs need what it says of their employer', () => {
+  const ON = 'www.applitrack.com/';
+  const [KELPWICK, PELLWORTH, COUNTY] = ['kelpwick', 'pellworth', 'saltmarsh'].map(
+    (name) => ON + name,
+  ) as [string, string, string];
+  const LIST = '/onlineapp/jobpostings/Output.asp?all=1&embed=1';
+  const FRONT = '/onlineapp/default.aspx';
+  /** What's at each site there: its list, and its front page unless that can't be read. */
+  function there(all: Record<string, { jobs: Record<string, MadeUp>; front?: string }>) {
+    writeFileSync(join(folder, 'on-systems.json'), JSON.stringify([KELPWICK, COUNTY]));
+    const asked: string[] = [];
+    const ask: Ask = (address) => {
+      const site = Object.keys(all).find((one) => address.startsWith(`https://${one}/`));
+      if (site === undefined) return Promise.resolve({ kind: 'gone' });
+      asked.push(address.replace(`https://${ON}`, '').replace(LIST, '').replace(FRONT, ' front'));
+      const { jobs = {}, front } = all[site] ?? {};
+      if (address.endsWith(LIST)) return Promise.resolve({ kind: 'answered', data: listOf(jobs) });
+      return Promise.resolve(
+        front === undefined
+          ? { kind: 'failed', why: 'HTTP 500' }
+          : { kind: 'answered', data: front },
+      );
+    };
+    return { ask, asked };
+  }
+  /** Each employer's jobs, with where they are. */
+  const said = (now: number) =>
+    onSystems(folder, now).map(({ employer, jobs }) => [
+      employer.company,
+      ...jobs.map(({ title, places }) => `${title}, ${places.join(' or ')}`),
+    ]);
+  const front = frontOf('Kelpwick School District');
+
+  it('has its jobs where their employer is, and asks for that once', async () => {
+    const jobs = { 1: { title: 'Night Cook' }, 2: { title: 'Diver' }, 4: { closes: '2/1/2027' } };
+    const { ask, asked } = there({ [KELPWICK]: { jobs, front } });
+    await readSystems(folder, ask, NOW);
+    expect(asked).toEqual(['kelpwick', 'kelpwick front']);
+    expect(said(NOW)).toEqual([
+      ['Kelpwick School District', 'Night Cook, Kelpwick, UT', 'Diver, Kelpwick, UT'],
+    ]);
+    expect(websitesOnSystems(folder)).toEqual([
+      ['http://www.kelpwick.example/', 'Kelpwick School District'],
+    ]);
+    asked.length = 0;
+    const more = there({ [KELPWICK]: { jobs: { ...jobs, 3: { title: 'Purser' } } } });
+    await readSystems(folder, more.ask, NOW + DAY);
+    expect(more.asked).toEqual(['kelpwick']);
+    expect(said(NOW + DAY)[0]).toContain('Purser, Kelpwick, UT');
+  });
+
+  it('waits with its jobs until that can be read, and says something', async () => {
+    const jobs = { 1: { title: 'Night Cook' }, 2: { title: 'Diver', district: 'Kelpton Schools' } };
+    const first = await readSystems(folder, there({ [KELPWICK]: { jobs } }).ask, NOW);
+    expect(first).toContain('HTTP 500: 1, such as www.applitrack.com/kelpwick');
+    expect(said(NOW)).toEqual([['Kelpwick']]);
+    const offline = there({ [KELPWICK]: { jobs, front: OFFLINE } });
+    expect(await readSystems(folder, offline.ask, NOW + 3 * DAY)).toContain(
+      'nothing says whose it is: 1, such as www.applitrack.com/kelpwick',
+    );
+    expect(said(NOW + 3 * DAY)).toEqual([['Kelpwick']]);
+    await readSystems(folder, there({ [KELPWICK]: { jobs, front } }).ask, NOW + 6 * DAY);
+    expect(said(NOW + 6 * DAY)).toEqual([
+      ['Kelpwick School District', 'Night Cook, Kelpwick, UT'],
+      ['Kelpton Schools', 'Diver, Utah'],
+    ]);
+  });
+
+  it('reads that again within the month, and does without where it can’t', async () => {
+    const jobs = { 1: { title: 'Night Cook' } };
+    await readSystems(folder, there({ [KELPWICK]: { jobs, front } }).ask, NOW);
+    const soon = there({ [KELPWICK]: { jobs, front: LEFT } });
+    await readSystems(folder, soon.ask, NOW + 29 * DAY);
+    expect(soon.asked).toEqual(['kelpwick']);
+    const down = there({ [KELPWICK]: { jobs: { ...jobs, 2: { title: 'Purser' } } } });
+    await readSystems(folder, down.ask, NOW + 30 * DAY);
+    expect(down.asked).toEqual(['kelpwick', 'kelpwick front']);
+    expect(said(NOW + 30 * DAY)).toEqual([
+      ['Kelpwick School District', 'Night Cook, Kelpwick, UT', 'Purser, Kelpwick, UT'],
+    ]);
+    // Nor does one that says nothing change what's known, or count as read.
+    for (const day of [31, 32]) {
+      const offline = there({ [KELPWICK]: { jobs, front: OFFLINE } });
+      await readSystems(folder, offline.ask, NOW + day * DAY);
+      expect(offline.asked).toEqual(['kelpwick', 'kelpwick front']);
+      expect(said(NOW + day * DAY)[0]).toContain('Night Cook, Kelpwick, UT');
+    }
+    // One that no longer says where it is leaves that as it was.
+    const renamed = { jobs: { 3: { title: 'Purser' } }, front: frontOf('Kelpwick Schools', '') };
+    await readSystems(folder, there({ [KELPWICK]: renamed }).ask, NOW + 33 * DAY);
+    expect(said(NOW + 33 * DAY)).toEqual([['Kelpwick Schools', 'Purser, Kelpwick, UT']]);
+    // Its list is as it was, but it has left.
+    const left = await readSystems(folder, soon.ask, NOW + 63 * DAY);
+    expect(left).toContain('0 jobs on 0 sites');
+    expect(said(NOW + 63 * DAY)).toEqual([]);
+  });
+
+  it('has the jobs of others on its list under their names, with only the state', async () => {
+    const own = 'Saltmarsh County Schools';
+    const jobs = {
+      1: { title: 'Night Cook', district: 'Kelpton Schools' },
+      2: { title: 'Diver', district: own },
+      3: { title: 'Purser', district: 'Kelpton Schools' },
+    };
+    const { ask } = there({ [COUNTY]: { jobs, front: frontOf(own) } });
+    await readSystems(folder, ask, NOW);
+    expect(said(NOW)).toEqual([
+      ['Kelpton Schools', 'Night Cook, Utah', 'Purser, Utah'],
+      [own, 'Diver, Kelpwick, UT'],
+    ]);
+    // It's still the county's site, whoever the last of its jobs is with.
+    expect(websitesOnSystems(folder)).toEqual([['http://www.kelpwick.example/', own]]);
+  });
+
+  it('reads the sites that a list names, then and after', async () => {
+    const pellworth = {
+      [PELLWORTH]: { jobs: { 1: { title: 'Diver' } }, front: frontOf('Pellworth Schools') },
+    };
+    const county = { [COUNTY]: { jobs: { 1: { on: 'Pellworth' } }, front } };
+    const { ask, asked } = there({ ...county, ...pellworth });
+    await readSystems(folder, ask, NOW);
+    expect(asked).toEqual(['saltmarsh', 'pellworth', 'pellworth front']);
+    expect(said(NOW)).toContainEqual(['Pellworth Schools', 'Diver, Kelpwick, UT']);
+    const later = there(pellworth);
+    await readSystems(folder, later.ask, NOW + DAY);
+    expect(later.asked).toEqual(['pellworth']);
   });
 });

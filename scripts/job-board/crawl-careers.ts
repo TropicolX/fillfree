@@ -20,11 +20,12 @@ import { isForOthers } from './agency';
 import { boardAsker, OUT_OF_TIME, type Ask } from './ask';
 import { ARCHIVE, whoseAre } from './crawl';
 import type { PageAt, WithJobs } from './crawl-pages';
+import { bare } from './hosts';
 import { jobLinksOn } from './job-links';
 import { readEntries, writeEntries, writeWhole } from './kept-files';
 import { readTitles, type Titles } from './known-titles';
 import { readLinks, writeLinks } from './page-links';
-import { bare, type Sites } from './sites';
+import type { Sites } from './sites';
 
 const HOUR = 60 * 60 * 1000;
 /** How long a run goes on opening lists. */

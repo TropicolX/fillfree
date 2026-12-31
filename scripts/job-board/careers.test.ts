@@ -1046,8 +1046,12 @@ describe('the jobs on careers sites', () => {
   it('are none on a site that’s left out since it was read', async () => {
     await read(hiring(BUSY), [BUSY]);
     expect(after(0)).toHaveLength(1);
-    writeEntries(careersAt(folder), [['northwind.breezy.hr', readKept().get(BUSY)]]);
-    expect(after(0)).toEqual([]);
+    const kept = readKept().get(BUSY);
+    // A system's, too, at any of its hosts
+    for (const host of ['northwind.breezy.hr', 'applitrack.com', 'a1.applitrack.com']) {
+      writeEntries(careersAt(folder), [[host, kept]]);
+      expect(after(0)).toEqual([]);
+    }
   });
 
   it('are left out where the extension couldn’t keep one by its site’s name', async () => {

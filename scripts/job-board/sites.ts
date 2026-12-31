@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { postingAt } from '../../src/boards/posting';
 import { isAgencyName } from './agency';
+import { bare } from './hosts';
 import { writeWhole } from './kept-files';
 import { domainFor } from './logo-places';
 import { websitesOnSystems } from './on-systems';
@@ -109,9 +110,6 @@ export function isOneEmployers({ jobs, companies }: Pick<Seen, 'jobs' | 'compani
   const names = [...Map.groupBy(companies, ([company]) => goesBy(company)).values()].map(inAll);
   return names.length <= FEW || Math.max(...names) > jobs * MOST;
 }
-
-/** A host without the "www." that many answer with and without. */
-export const bare = (host: string): string => host.replace(/^www\./, '');
 
 /** Whether a page is on a hiring board there's a reader for. */
 export const isOnBoard = (address: string): boolean =>
