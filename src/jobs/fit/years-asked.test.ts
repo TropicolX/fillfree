@@ -158,12 +158,22 @@ describe('the years of experience a line of a posting asks for', () => {
     ['2 years of college recruiting', 2],
     ['2 years as a college recruiter', 2],
     ['2 years college recruitment', 2],
+    ['3 years of college coaching', 3],
+    ['3 years as a college coach', 3],
+    ['3 years of university research', 3],
+    ['3 years university researcher', 3],
+    ['2 years college admissions', 2],
+    ['2 years of university lecturing', 2],
+    ['2 years university lecturer', 2],
   ])('are where the work is in a school or on contracts: “%s”', (line, years) => {
     expect(asked(line)).toEqual([years]);
   });
 
   it('aren’t where the experience is only beside it', () => {
     expect(asked('4 year degree or equivalent experience')).toEqual([]);
+    for (const what of ['degree', 'diploma', 'certificate', 'course', 'courses', 'coursework']) {
+      expect(asked(`4 year university teaching ${what}`), what).toEqual([]);
+    }
     expect(asked('4 year degree plus experience')).toEqual([]);
     expect(asked('4 year degree and experience')).toEqual([]);
     expect(asked('4 year degree with experience')).toEqual([]);
@@ -192,6 +202,18 @@ describe('the years of experience a line of a posting asks for', () => {
     'Must be at least 18 years, experience preferred',
     'Must be 18 years, previous experience preferred',
     'You must be 18 years to apply, experience preferred',
+    'Must be 18 years or more, experience preferred',
+    'Must be 18 years (experience preferred)',
+    'Must be at least 18 years for this role, experience preferred',
+    'Must be a minimum of 18 years for this role, experience preferred',
+    'Must be a min. of 18 years for this role, experience preferred',
+    'Must be a min of 18 years for this role, experience preferred',
+    'Must be over 18 years for this role, experience preferred',
+    'Experience preferred, must be 18 years',
+    'You will join a team with over 40 years of experience',
+    'You will join a crew with over 40 years of experience',
+    'You will join a company with over 40 years of experience',
+    'You will join a firm with over 40 years of experience',
     'Must be at least 18 years, 6 months of experience helps',
     'No experience required, must be 18 years',
     'No prior sailing experience, must be 18 years',
@@ -217,6 +239,9 @@ describe('the years of experience a line of a posting asks for', () => {
     'Applicants with more than 20 years of experience',
     'The applicant has nearly 20 years of experience',
     'You bring over 20 years of experience',
+    'Someone with over 20 years of experience',
+    'We need someone with more than 20 years of experience',
+    'Experience must be at least 20 years',
   ])('are as many as a company has been there where the applicant has them: “%s”', (line) => {
     expect(asked(line)).toEqual([20]);
   });

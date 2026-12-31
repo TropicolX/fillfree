@@ -39,7 +39,7 @@ const OF_ELSE_BEFORE = [
  * Unless it's work in it, or experience of it: "2 years of university teaching". In "4 year degree
  * or equivalent experience" that's only beside it.
  */
-const NOT_ITS_EXPERIENCE = String.raw`(?!\s+(?:administrat\w*|leadership|manage\w*|recruit\w*|teach\w*)\b)(?!(?:(?!\b(?:and|or|plus|with)\b)[^.;,)\d]){0,40}\bexperience)`;
+const NOT_ITS_EXPERIENCE = String.raw`(?!\s+(?:administrat\w*|admissions|coach\w*|leadership|lectur\w*|manage\w*|recruit\w*|research\w*|teach\w*)\b(?!\s+(?:certificate|courses?|coursework|degree|diploma)\b))(?!(?:(?!\b(?:and|or|plus|with)\b)[^.;,)\d]){0,40}\bexperience)`;
 
 /** What comes after one, from "years" on. */
 const OF_ELSE_AFTER = [
@@ -64,7 +64,10 @@ const OF_ELSE_AFTER = [
 const SO_MANY = 16;
 /** "With over 40 years of experience, Northwind is": the company's own, unless "you" have them. */
 const THE_COMPANYS =
-  /(?:\b(?:almost|combined|more than|nearly|over)|^\W*with)\s+$(?<!\b(?:applicants?|candidates?|must|you)\b[^.;]{0,30})/i;
+  /(?:\b(?:almost|combined|more than|nearly|over)|^\W*with)\s+$(?<!\b(?:applicants?|candidates?|must|someone|you)\b(?:(?!\b(?:company|crew|firm|team)\b)[^.;]){0,30})/i;
+/** "Must be at least 18 years" is how old, whatever the line goes on to say. */
+const MUST_BE =
+  /(?<!\bexperience\s+)\bmust be\s+(?:(?:a|at least|min\.?|minimum|of|over)\s+){0,3}$/i;
 const OF_EXPERIENCE =
   /^years?\b(?!,|\s+to\b)(?:(?!\b(?:have|having|no|with|years?)\b)[^.;\d]){0,70}\bexperience/i;
 const EXPERIENCE_OF = /(?<!\b(?:no|without)\s(?:[a-z]+\s){0,2})\bexperience\b[^.;]{0,20}$/i;
@@ -78,6 +81,7 @@ function areAsked(years: number, before: string, after: string): boolean {
   if (OF_ELSE_AFTER.some((says) => says.test(after))) return false;
   if (years < SO_MANY) return true;
   return (
+    !MUST_BE.test(before) &&
     !THE_COMPANYS.test(before) &&
     (OF_EXPERIENCE.test(after) ||
       EXPERIENCE_OF.test(before) ||
