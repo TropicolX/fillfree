@@ -40,6 +40,15 @@ describe('what a draft made up', () => {
       'I’m keen to learn from a mentor.',
       'I thought it was my fault and a customer would be angry.',
       'I was patient with them.',
+      'I love working with customers.',
+      'I was worried the passengers were cold.',
+      // ... nor what they'd do in the job.
+      'I’ll bring the same care to your customers.',
+      'I can help your customers.',
+      'I’m excited to work with passengers.',
+      'I’ll be there for years.',
+      'I look forward to meeting your team lead.',
+      'That’s how I’d treat your regular customers.',
     ])
       expect(madeUp(added), added).toEqual([]);
   });
@@ -61,6 +70,7 @@ describe('what a draft made up', () => {
         ['There was a driver who got out.', 'driver'],
         ['A patient waved.', 'A patient'],
         ['I wanted to be sure so a manager looked at it.', 'manager'],
+        ['It was wet, so a manager came and could help.', 'manager'],
       ],
       [
         'he or she',
@@ -109,6 +119,9 @@ describe('what a draft made up', () => {
         ['They got away on time.', 'on time'],
         ['Bookings went up.', 'Bookings went up'],
         ['It wasn’t raining and it went perfectly.', 'perfectly'],
+        ['In no time bookings doubled.', 'doubled'],
+        ['With no training I was praised.', 'praised'],
+        ['There was no doubt they were impressed.', 'impressed'],
       ],
       ['a bigger part', ['I ran the ramp.', 'ran'], ['I led it.', 'led']],
     ];
@@ -152,10 +165,18 @@ describe('what a draft made up', () => {
       'I felt proud when my manager praised me.',
       'I felt relieved after my manager praised me.',
       'I was proud and my manager praised me.',
+      'I was proud that my manager praised me.',
+      'I was glad my manager praised me.',
+      'I like how my manager really praised me.',
     ])
       expect(madeUp(added), added).toEqual(['a person: manager', 'a result: praised']);
     // What they thought of what they did is still a claim that they did it.
     expect(madeUp('I think I led it well.')).toEqual(['a bigger part: led']);
+    expect(madeUp('I believe I phoned the office.')).toEqual(['something done: phoned']);
+    expect(madeUp('I feel I tested it well.')).toEqual(['something done: tested']);
+    expect(madeUp('I’m glad I stayed late.')).toEqual(['something done: stayed late']);
+    expect(madeUp('I’m proud of how I trained the crew.')).toEqual(['something done: trained']);
+    expect(madeUp('I love that they were impressed.')).toEqual(['a result: impressed']);
   });
 
   it('is no result where it says there wasn’t one', () => {
@@ -204,8 +225,19 @@ describe('what a draft made up', () => {
       'I asked my mate what they’d seen, and fixed the ramp.',
     ])
       expect(said('I fixed the ramp.', told), told).toEqual([]);
+    // Asked for, or needed, is no doing of anyone else's.
+    for (const told of [
+      'My manager asked me to fix the ramp and I did.',
+      'My boss told me to fix the ramp. I did it that night.',
+      'We needed someone to fix the ramp, so I did.',
+      'They needed a fix for the ramp.',
+    ])
+      expect(said('I fixed the ramp.', told), told).toEqual([]);
+    for (const told of ['We had to fix the ramp.', 'We were fixing the ramp.'])
+      expect(said('I fixed the ramp.', told), told).toEqual(['I fixed']);
+    expect(said('I built the ramp.', 'We built the ramp.')).toEqual(['I built']);
     // Who they are isn't what they did, and "it was fixed" doesn't say who by.
-    expect(said('I mentored the new ones.', 'My mentor was off.')).toEqual([]);
+    expect(said('I coach the new ones.', 'My coach was off.')).toEqual([]);
     expect(said('I fixed the ramp.', 'I waited and it was fixed.')).toEqual([]);
   });
 

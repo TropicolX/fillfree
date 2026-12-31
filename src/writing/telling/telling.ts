@@ -4,7 +4,7 @@ import type { Task } from '../../ai/run-task';
 import { writeIn, type Language } from '../../questions/language';
 import type { Rule } from '../../questions/rules';
 import type { Example } from '../examples';
-import { any, curled, unlessDenied } from '../made-up-words';
+import { any, curled, unlessNone } from '../made-up-words';
 import type { Length } from './length';
 import type { Shape, Tells } from './shapes';
 
@@ -187,22 +187,32 @@ const numbersFor = (facts: readonly Fact[], tells: readonly Tells[]): number[] =
 /** What only an ending that went wrong says, or one that didn't go right. */
 const WENT_BADLY = [
   // Not "it was never late" nor "nobody was annoyed".
-  unlessDenied(
+  unlessNone(
     String.raw`late|later than|wrong|worse|annoy\p{L}*|upset|angry|unhappy|complain\p{L}*|disappoint\p{L}*|frustrat\p{L}*`,
     String.raw`fail\p{L}*|lost|lose|missed|broke\p{L}*|cancel\p{L}*|fell (?:through|apart)|gave up|let (?:\p{L}+ ){1,2}down`,
     'too (?:long|late|slow)|longer than|slower|differently|ran out of|told off|cost (?:us|me|them)|had to (?:cancel|redo|start (?:again|over)|do it again|apologi[sz]e|pay)',
   ),
   any(
-    String.raw`(?:\p{L}+n’t|not|never|nobody|no one)(?: (?!(?:and|but|so) )\p{L}+){0,3} (?:work(?:ed|ing)?|happy|pleased|impressed|fixed|sorted|done|finish(?:ed)?|get (?:it|the|there|to)|ready|enough|right|perfect|great|good|ideal|agree[ds]?|convinced|change[ds]?|in time|on time|make it)`,
+    String.raw`(?:\p{L}+n’t|not|never|nobody|no one)(?! (?:have to|need|take long|only|sure)(?!\p{L}))(?: (?!(?:and|but|so) )\p{L}+){0,3} (?:work(?:ed|ing)?|happy|pleased|impressed|fixed|sorted|done|finish(?:ed)?|get (?:it|the|there|to)|ready|enough|right|perfect|great|good|ideal|agree[ds]?|convinced|change[ds]?|in time|on time|make it)`,
     String.raw`only (?:\p{L}+ ){0,3}(?:half|part|some|one|a few|partly)|(?:half|partly) (?:done|finished|worked|fixed)`,
     String.raw`could(?: have|’ve) (?:gone|been|done) (?:\p{L}+ )?better|went along with it|still (?:\p{L}+n’t|not|got stuck|had to)|but (?:\p{L}+ )?had to|mis\p{L}+ed (?:it|the|one|a)`,
   ),
 ];
 
+/** What says something bad became less, or was put right: "late orders went down". */
+const GOT_BETTER = any(
+  'fewer|(?:dropped|fell) (?:by|to|off)|halved|recovered|(?:went|gone|came|cut) down',
+  '(?:stopped|stop) (?:getting|having|happening|losing|missing|complaining|coming|being)',
+  String.raw`(?:got|came) (?:\p{L}+ ){0,3}back`,
+);
+
 /** Whether how it ended isn't all good: "they weren't happy", "we only got half of it done". */
 export const endsBadly = (facts: readonly Fact[]): boolean =>
   facts.some(
-    ({ tells, text }) => tells === 'ended' && WENT_BADLY.some((bad) => bad.test(curled(text))),
+    ({ tells, text }) =>
+      tells === 'ended' &&
+      !GOT_BETTER.test(curled(text)) &&
+      WENT_BADLY.some((bad) => bad.test(curled(text))),
   );
 
 /** What's asked for then: whoever says plainly what they'd change is the one a reader calls. */

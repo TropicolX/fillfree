@@ -165,12 +165,21 @@ export const DONE: readonly Group[] = [
   ],
 ];
 
-/** Something that went well, but not "it wasn’t perfect" nor "nobody was impressed". */
-export const unlessDenied = (...words: readonly string[]) =>
+const DENIES = 'n’t|not|never|nobody|no one|none|hardly';
+const unless = (denies: string, words: readonly string[]) =>
   new RegExp(
-    String.raw`(?<!(?:n’t|not|never|nobody|nothing|no|no one|none|hardly|without)(?: (?!(?:and|but|so) )\p{L}+){0,3} )${any(...words).source}`,
+    String.raw`(?<!(?:${denies})(?: (?!(?:and|but|so) )\p{L}+){0,3} )${any(...words).source}`,
     'iu',
   );
+
+/** Something that went well, but not "it wasn’t perfect" nor "nobody was impressed". */
+const unlessDenied = (...words: readonly string[]) => unless(DENIES, words);
+/**
+ * Something that went badly, but not "there were no complaints" either. Of what went well, "no"
+ * denies nothing: "in no time sales doubled".
+ */
+export const unlessNone = (...words: readonly string[]) =>
+  unless(`${DENIES}|nothing|no|without`, words);
 
 /** What a draft ends well with: praise, a win, a gain. */
 export const RESULTS: readonly Group[] = [
@@ -241,6 +250,8 @@ const LIKELY = '(?:would|could|might|should|wouldn’t|couldn’t|’d)';
 /** A thought goes on until the next thing that happened, or a mark. */
 const thought = (starts: string, ends: string) =>
   String.raw`(?:${starts})(?!\p{L})(?:(?! ${ends}(?:so|and|but|then|because) (?:then )?(?:(?:${NEXT})(?!\p{L})(?!(?:(?: \p{L}+){0,2} |)${LIKELY})|${NEXT_DONE}(?!\p{L})))[^.,;!?])*`;
+/** Glad or proud that it did happen: "I was proud that my manager praised me", "I’m glad I stayed". */
+const THAT_IT_DID = String.raw`(?<=(?:glad|proud|like|love|enjoy) )(?:of )?(?:that |how )?(?:I|we|he|she|they|(?:my|our|the|an?) \p{L}+) (?:(?:was|were|had|\p{L}+ly) )*(?:was|were|${NEXT_DONE})(?!\p{L})`;
 const HOW = '(?: (?:just|only|really|also|still|always))?';
 
 /**
@@ -250,12 +261,12 @@ const HOW = '(?: (?:just|only|really|also|still|always))?';
 export const THOUGHTS = new RegExp(
   String.raw`(?<!\p{L})(?:${[
     thought(
-      String.raw`(?:I|we)(?:${HOW} (?:thought|think|figured?|guess(?:ed)?|supposed?|assumed?|reckon(?:ed)?|believed?|hoped?|want(?:ed)?|(?:didn’t|don’t) (?:want|think))|(?:’d|${HOW} would)${HOW} (?:like|love|rather|prefer|want|hate)|(?:’m| am) (?:keen|looking|hoping))`,
+      String.raw`(?:I|we)(?:${HOW} (?:thought|think|figured?|guess(?:ed)?|supposed?|assumed?|reckon(?:ed)?|believed?|hoped?|want(?:ed)?|(?:didn’t|don’t) (?:want|think))|(?:’d|${HOW} would)${HOW} (?:like|love|rather|prefer|want|hate)|(?:’m| am) (?:keen|looking|hoping|excited|interested)|(?:’ll| will| can| look forward))`,
       '',
     ),
     thought(
       String.raw`(?:I|we)(?:${HOW} (?:felt|feel|like|love|enjoy|w(?:as|ere) (?:worried|afraid|scared|nervous|proud|glad))|(?:’m|’re| am| are) (?:worried|afraid|proud|glad))`,
-      String.raw`(?:when|after|once|while|as soon as|until)(?!\p{L})| `,
+      String.raw`(?:when|after|once|while|as soon as|until)(?!\p{L})|${THAT_IT_DID}| `,
     ),
     thought(
       String.raw`so (?:that )?(?:(?!(?:and|but|then) )\p{L}+ ){1,4}(?:would|could|wouldn’t|couldn’t)`,

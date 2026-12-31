@@ -239,6 +239,7 @@ describe('the request that tells a story', () => {
       'it still didn’t open',
       'it was wrong for a week and we fixed it',
       'I’d have done it differently',
+      'The ferry stopped and they were annoyed.',
     ])
       expect(endsBadly(ended(bad)), bad).toBe(true);
     for (const good of [
@@ -251,6 +252,13 @@ describe('the request that tells a story', () => {
       'nobody was annoyed',
       'There were no complaints.',
       'It was never late again.',
+      'complaints dropped by half',
+      'We had fewer complaints.',
+      'late sailings went down',
+      'we stopped getting it wrong',
+      'we got the lost bags back',
+      'it didn’t take long to get it sorted',
+      'we didn’t have to change anything',
     ])
       expect(endsBadly(ended(good)), good).toBe(false);
     // How it started is no ending.
