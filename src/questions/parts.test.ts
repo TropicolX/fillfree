@@ -277,6 +277,7 @@ describe('the parts a story answers', () => {
       'Tell us in a few words what you built and how it went.',
       'Tell us whether you have a licence. What kind?',
       'Describe experience leading a team. What went well?',
+      'Describe skills that others say make you a leader. What did you learn?',
       'Tell us a little about your role on the crew. What went well?',
       'Give a brief overview of your last crossing. What went well?',
     ])
