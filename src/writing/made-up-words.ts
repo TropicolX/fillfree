@@ -236,7 +236,7 @@ export const NOT_ALL_WELL = any(
 /** Who else could start the next thing that happened: "so a colleague tested it". */
 const NEXT = 'I|we|he|she|they|it|my|our|the|an?|another|some(?:one|body)|every(?:one|body)';
 /** What was done, as the next word after "and": "I was worried and rang them", not "and tired". */
-export const NEXT_DONE = String.raw`(?:\p{L}+ly |also |just )?(?!(?:annoy|stress|tir|embarrass|frustrat|reliev|worri|scar|pleas|asham|confus|surpris|rush|pressur|bother|interest|excit|need)ed(?!\p{L}))(?:\p{L}+ed|rang|sent|wrote|met|sat|made|took|went|came|told|gave|had|got|stayed|spoke|read|ran|built|drew|led|put|taught)`;
+export const NEXT_DONE = String.raw`(?:\p{L}+ly |also |just )?(?!(?:annoy|stress|tir|embarrass|frustrat|reliev|worri|scar|pleas|asham|confus|surpris|rush|pressur|bother|interest|excit|need)ed(?!\p{L}))(?:\p{L}+ed|rang|sent|wrote|met|sat|made|took|went|came|told|gave|had|got|stayed|spoke|read|ran|built|drew|led|put|taught|found|chose|sold|bought|brought|paid|kept|won|began|caught|held|cut|set|left)`;
 const LIKELY = '(?:would|could|might|should|wouldn’t|couldn’t|’d)';
 /** A comma in a list of single words: "customers, drivers and suppliers", not "worried, rang and emailed". */
 const LISTED = String.raw`,(?= (?!(?:${NEXT}|${NEXT_DONE})(?!\p{L}))(?:\p{L}+(?:, \p{L}+)*,? )?(?:and|or) \p{L}+[.,;!?])`;
@@ -284,8 +284,8 @@ const NO_DOING = [
   'see|saw|hear|heard|mean|meant|expect|expected|prefer|preferred|trust|trusted|agree|agreed',
   'enjoy|enjoyed|learn|learned|learnt|believe|believed|understand|understood|appreciate|appreciated',
   'realised|realized|noticed|remember|remembered|guess|guessed|figured|worried|minded|cared',
-  // ... nor what they said, nor working with somebody, which makes their part no bigger.
-  'say|said|work(?:ed)?(?= (?:with|alongside) )|struggled|wait|waited|stay|stayed|stood|sat|come|came|arrived|leave|left',
+  // ... nor what they said, which makes their part no bigger.
+  'say|said|struggled|wait|waited|stay|stayed|stood|sat|come|came|arrived|leave|left',
   'not|never|and|or|to|of|in|on|at',
 ].join('|');
 

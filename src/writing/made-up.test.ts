@@ -325,6 +325,7 @@ describe('what a draft made up', () => {
     expect(said('I worked late.', 'My manager worked late.')).toEqual(['I worked']);
     expect(said('I said why.', 'They said no. I told them why.')).toEqual([]);
     expect(said('I built it.', 'They asked for wood and built it.')).toEqual(['I built']);
+    expect(said('I found the leak.', 'We asked around and found the leak.')).toEqual(['I found']);
     expect(said('I asked them to stay.', 'We asked them to stay.')).toEqual(['I asked']);
     expect(said('I asked them to stay.', 'They asked me to stay.')).toEqual([]);
     // Who they are isn't what they did, and "it was fixed" doesn't say who by.
