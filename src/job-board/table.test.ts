@@ -205,6 +205,15 @@ describe('a table of the board’s jobs', () => {
     expect(tableOf([{ employer: NORTHWIND, jobs: [PLAIN] }])).not.toHaveProperty('also');
   });
 
+  it('has where jobs are open to once for all that are open to the same', () => {
+    const at = ({ countries }: { countries: string[] }) => ({ ...PLAIN, places: [], countries });
+    const jobs = [['SE'], ['SE'], ['NL']].map((countries) => at({ countries }));
+    const { placeAt } = openTable(tableOf([{ employer: NORTHWIND, jobs }]));
+    expect(placeAt(0).countries).toEqual(['SE']);
+    expect(placeAt(1).countries).toBe(placeAt(0).countries);
+    expect(placeAt(2).countries).toEqual(['NL']);
+  });
+
   it('has no pay for a job paid by a span this copy doesn’t know', () => {
     const file = tableOf([{ employer: NORTHWIND, jobs: [FULL] }]);
     const table = openTable({ ...file, pays: [['SEK', 45_000, 0, 9]] });

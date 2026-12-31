@@ -144,7 +144,6 @@ export function searchTable(
       const of = new Uint32Array(length);
       const one: Asked[Is][] = [];
       for (let at = 0; at < length; at += 1) {
-        if (known[at] === 0) continue;
         const said = readIt(at);
         let kind = places.get(said);
         if (kind === undefined) {
