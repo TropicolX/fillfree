@@ -140,9 +140,14 @@ const ASKED = new RegExp(
 /** "I" as many type it, but not "i.e.". */
 const SMALL_I = /(?<![\p{L}\p{N}.’-])i(?![\p{L}\p{N}-]|\.\p{L})/gu;
 
-/** Done with them: "my mate fixed it with me", not "they agreed with me". */
-const WITH_ME =
-  /(?<!(?:agree|agreed|met|spoke|talked|came|went|sat|was|were|happy|angry|annoyed|pleased) )(?:with|alongside) (?:me|us)(?!\p{L})/u;
+/** Done with them: "my mate fixed it with me". */
+const WITH_ME = /(?<!\p{L})(?:with|alongside) (?:me|us)(?!\p{L})/u;
+
+/** Where the same one's next doing starts, but not in "cleared and fixed it". */
+const NEXT_CLAUSE = new RegExp(
+  String.raw`(?<!^ \p{L}+),? (?:and|but|so|then) (?:then )?(?=${NEXT_DONE}(?!\p{L}))`,
+  'u',
+);
 
 /** The words said of "I", of "we" and of anyone else, each by its stem: up to the next one doing something. */
 function saidOf(told: string): Record<'mine' | 'ours' | 'theirs', Set<string>> {
@@ -156,12 +161,15 @@ function saidOf(told: string): Record<'mine' | 'ours' | 'theirs', Set<string>> {
       // Only the first part can start with nobody, as every other starts where somebody does.
       if ((who === undefined && at === 0) || who?.toLowerCase() === 'it') return;
       const rest = part.slice(who?.length ?? 0);
-      // "My mate fixed it with me" is shared too.
-      const isOurs = who?.toLowerCase() === 'we' || (who !== 'I' && WITH_ME.test(rest));
+      const isOurs = who?.toLowerCase() === 'we';
       // "We asked them to stay" is still something they did together: the asking.
       const asking = (asked: string) => (isOurs ? (/^\p{L}+/u.exec(asked)?.[0] ?? ' ') : ' ');
-      const said = (who === 'I' ? rest : rest.replace(ASKED, asking)).match(/\p{L}+/gu) ?? [];
-      for (const word of said) (who === 'I' ? mine : isOurs ? ours : theirs).add(stemOf(word));
+      const doings = (who === 'I' ? rest : rest.replace(ASKED, asking)).split(NEXT_CLAUSE);
+      for (const doing of doings) {
+        // "My mate fixed it with me" is shared too, but not what they did next.
+        const said = who === 'I' ? mine : isOurs || WITH_ME.test(doing) ? ours : theirs;
+        for (const word of doing.match(/\p{L}+/gu) ?? []) said.add(stemOf(word));
+      }
     });
   return { mine, ours, theirs };
 }
@@ -182,12 +190,22 @@ function toldAsMine(text: string, told: string): string[] {
     // "We agreed it with the client" is who it was agreed with, not who shared the work.
     const isShared =
       read.slice(0, index).endsWith('we and ') ||
-      (partner !== undefined &&
-        !any(String.raw`(?:with|alongside) (?:\p{L}+ ){0,3}${escaped(partner)}`).test(told));
+      (partner !== undefined && !toldWith(told, stem, partner));
     return ours.has(stem) ? !isShared : theirs.has(stem);
   });
   return [...new Set(done.map(([words]) => words))];
 }
+
+/** Whether they told that same doing as "with" somebody: "we agreed it with the client". */
+const toldWith = (told: string, stem: string, partner: string): boolean => {
+  const withThem = any(String.raw`(?:with|alongside) (?:\p{L}+ ){0,3}${escaped(partner)}`);
+  return sentencesOf(told.replace(SMALL_I, 'I'))
+    .flatMap(({ words }) => words.split(NEXT_ONE))
+    .some(
+      (part) =>
+        withThem.test(part) && (part.match(/\p{L}+/gu) ?? []).some((word) => stemOf(word) === stem),
+    );
+};
 
 /** Each length of time a text says, with what accounts for it: its own unit, one or many. */
 const timesIn = (text: string): Group[] =>

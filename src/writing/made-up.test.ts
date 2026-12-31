@@ -61,6 +61,10 @@ describe('what a draft made up', () => {
       'If a customer was rude, I’d stay calm.',
       'I’ll listen and put customers first.',
       'I want to cut queues and set customers at ease.',
+      'I’m passionate about helping customers.',
+      'I’m happy to help customers.',
+      'If a customer was angry, I’d first listen.',
+      'If a customer was angry, I’d calmly listen.',
       'I’m proud to have you as customers.',
       'I’ll make sure it’s tested before we ship it.',
       'I want everything tested before we sail.',
@@ -204,6 +208,13 @@ describe('what a draft made up', () => {
       'I’m proud to have been praised by my manager.',
     ])
       expect(madeUp(added), added).toEqual(['a person: manager', 'a result: praised']);
+    // "Put" is what they'd do only where they're who would.
+    for (const added of [
+      'I was worried it would flood and put my manager on it.',
+      'I thought it would flood and set up a call with my manager.',
+    ])
+      expect(madeUp(added), added).toEqual(['a person: manager']);
+    expect(madeUp('I’d quickly told my manager.')).toEqual(['a person: manager']);
     // What they thought of what they did is still a claim that they did it.
     expect(madeUp('I think I led it well.')).toEqual(['a bigger part: led']);
     expect(madeUp('I believe I phoned the office.')).toEqual(['something done: phoned']);
@@ -224,6 +235,7 @@ describe('what a draft made up', () => {
       ['I was glad people were impressed.', 'impressed'],
       ['I can honestly say it was a success.', 'success'],
       ['I’m glad to say it was a success.', 'success'],
+      ['I’m happy to say it was a success.', 'success'],
       ['I can show that bookings doubled.', 'doubled'],
     ] as const)
       expect(madeUp(added), added).toEqual([`a result: ${words}`]);
@@ -323,11 +335,29 @@ describe('what a draft made up', () => {
         expect(said(shared, told), `${told} ${shared}`).toEqual([]);
     expect(said('I fixed the ramp with my mate.', 'My mate fixed the ramp with me.')).toEqual([]);
     expect(said('I fixed the ramp.', 'My mate fixed the ramp with me.')).toEqual(['I fixed']);
+    expect(
+      said('I cleared the ramp with my mate.', 'My mate cleared and fixed it with me.'),
+    ).toEqual([]);
+    expect(
+      said(
+        'My manager and I rewrote the rota.',
+        'My manager shared it with me and rewrote the rota.',
+      ),
+    ).toEqual(['I rewrote']);
+    for (const told of [
+      'I worked with my mate that night. We fixed the ramp.',
+      'With my mate we fixed the ramp.',
+      'My mate fixed the ramp alongside me.',
+    ])
+      expect(said('I fixed the ramp with my mate.', told), told).toEqual([]);
     // "With" isn't always who shared it.
     for (const [mine, told] of [
       ['I resolved it with the client.', 'We resolved it with the client.'],
       ['I resolved it and then spoke with my manager.', 'We resolved it. I spoke with my manager.'],
       ['I resolved it with my mate.', 'My mate resolved it and agreed with me.'],
+      ['I resolved it with my mate.', 'My mate was happy with me and resolved it.'],
+      ['I resolved it with my mate.', 'My mate resolved it and went through it with me.'],
+      ['I resolved it with my mate.', 'My mate went through it with me and resolved it.'],
       [
         'I resolved it while Femi sat with my manager.',
         'We resolved it. Femi and my manager waited.',
