@@ -234,7 +234,7 @@ describe('the parts a story answers', () => {
       'What did you learn and how did you apply it?',
       'Tell us what you built, how it worked, and why it mattered.',
       'Have you led a crew? What went well?',
-      'When did you last describe a crossing? What went well?',
+      'Tell us, have you led a crew? What went well?',
       'Can you tell us what you built? Why did it matter?',
     ])
       expect(answered(question), question).toEqual(partsOf(question));
