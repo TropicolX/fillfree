@@ -106,9 +106,9 @@ describe('a posting on BambooHR', () => {
 });
 
 it('says what an employer on BambooHR is called', () => {
-  expect(bamboohr.readName?.({ result: { name: 'Northwind Freight', id: '7' } })).toBe(
-    'Northwind Freight',
-  );
-  expect(bamboohr.readName?.({ result: { name: '' } })).toBeUndefined();
-  expect(bamboohr.readName?.('<html>')).toBeUndefined();
+  expect(bamboohr.readAbout?.({ result: { name: 'Northwind Freight', id: '7' } })).toEqual({
+    company: 'Northwind Freight',
+  });
+  expect(bamboohr.readAbout?.({ result: { name: '' } })).toEqual({});
+  expect(bamboohr.readAbout?.('<html>')).toEqual({});
 });

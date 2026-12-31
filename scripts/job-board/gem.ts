@@ -75,7 +75,7 @@ export const gem: ListingEach = {
     };
     return { listed };
   },
-  nameAt: (site) => `https://${site}`,
-  nameIs: 'page',
-  readName: (data) => (typeof data === 'string' ? namedInTitle(data) : undefined),
+  aboutAt: (site) => `https://${site}`,
+  aboutIs: 'page',
+  readAbout: (page) => ({ company: namedInTitle(String(page)) }),
 };
