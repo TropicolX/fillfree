@@ -1322,7 +1322,11 @@ describe('a job in many places', () => {
   const counted = (words: string) =>
     page.getByText(words, { exact: true }).and(page.getByRole('paragraph'));
   const role = () => page.getByRole('textbox', { name: 'Role or company' });
-  const others = () => page.getByRole('link', { name: / for Night Cook at Harbour Ferries$/ });
+  const TO_OTHERS = / for Night Cook at Harbour Ferries$/;
+  const others = () =>
+    page.getByRole('list', { name: 'Jobs' }).getByRole('link', { name: TO_OTHERS });
+  const article = () => page.getByRole('article');
+  const onItsPage = () => article().getByRole('link', { name: TO_OTHERS });
   /** What a row says of who and where, and the board it's on, as it's seen. */
   const saying = (at: number) => {
     const line = rows().nth(at).element().querySelector<HTMLElement>('p + p');
@@ -1389,6 +1393,95 @@ describe('a job in many places', () => {
     }
   });
 
+  it('says so on its own page too, wherever the search looks, and has more at its company but it', async () => {
+    const some = [...inThree, cook(7, 'Kiel', { title: 'Purser', workplace: 'onsite' })];
+    history.replaceState(null, '', '#/jobs/j3?where=Haarlem&order=newest');
+    show(() => Promise.resolve(some));
+    await expect
+      .element(article())
+      .toMatchTextContent(
+        /^.*Night Cook ?Harbour Ferries · Haarlem\sand\s2 more places for .* · via Remote OK/,
+      );
+    const more = article().getByRole('region', { name: 'More at Harbour Ferries' });
+    await expect.element(more).toHaveTextContent('More at Harbour FerriesPurserKiel');
+    await userEvent.click(onItsPage());
+    await expect.poll(titles).toEqual(['Night Cook', 'Night Cook', 'Night Cook']);
+    expect(location.hash).toBe('#/jobs?role=at+Harbour+Ferries&title=Night+Cook&order=newest');
+
+    // Before how it's worked, and with nothing said where it's in one place alone.
+    history.back();
+    await expect.element(onItsPage()).toBeVisible();
+    const said = new Set<string | null>();
+    const watch = new MutationObserver(() => {
+      said.add(document.querySelector('article')?.textContent ?? null);
+    });
+    watch.observe(document.body, { childList: true, subtree: true, characterData: true });
+    await userEvent.click(more.getByRole('link', { name: 'Purser' }));
+    await expect.element(article()).toMatchTextContent(/Harbour Ferries · Kiel · On site · via/);
+    await expect.element(more).toMatchTextContent(/^More at Harbour FerriesNight Cook/);
+    watch.disconnect();
+    // Nor what the job before was said to be, while its own is asked.
+    expect([...said].filter((words) => words?.includes('more places for Purser'))).toEqual([]);
+  });
+
+  it('lists them from their top, whichever list its page was opened from', async () => {
+    const twenty = Array.from({ length: 20 }, (_, at) => cook(at + 1, `Pier ${String(at + 1)}`));
+    const more = Array.from({ length: 20 }, (_, at) =>
+      job(at + 40, 9_000 - at, { title: `Purser ${String(at)}` }),
+    );
+    show(() => Promise.resolve([...more, ...twenty]));
+    const cooks = page.getByRole('link', { name: 'Night Cook', exact: true });
+    await expect.element(cooks).toBeInTheDocument();
+    cooks.element().scrollIntoView();
+    await expect.poll(() => scrollY).toBeGreaterThan(900);
+    await userEvent.click(cooks);
+    // However far down its page is.
+    await expect.element(onItsPage()).toBeVisible();
+    document.body.style.minHeight = '3000px';
+    scrollTo(0, 40);
+    await userEvent.click(onItsPage());
+    document.body.style.minHeight = '';
+    await expect.poll(titles).toHaveLength(20);
+    await expect.element(cooks.first()).toHaveFocus();
+    expect(scrollY).toBe(0);
+
+    // From one of theirs it's back to that one, as they're the ones listed.
+    cooks.last().element().scrollIntoView();
+    await expect.poll(() => scrollY).toBeGreaterThan(500);
+    const down = scrollY;
+    await userEvent.click(cooks.last());
+    await userEvent.click(onItsPage());
+    await expect.element(cooks.last()).toHaveFocus();
+    expect(scrollY).toBe(down);
+  });
+
+  it('lists them from its page beside the list, which it stays beside', async () => {
+    await page.viewport(1500, 900);
+    try {
+      history.replaceState(null, '', '#/jobs/j1?where=Ystad');
+      show(() => Promise.resolve([job(2, 5_500, { title: 'Purser', place: 'Ystad' }), ...inThree]));
+      await expect.poll(titles).toEqual(['Purser', 'Night Cook']);
+      // Its row counts those the search finds, and its page all of them.
+      await expect.element(others()).toHaveAccessibleName(/^1 more place /);
+      await expect.element(onItsPage()).toHaveAccessibleName(/^2 more places /);
+      await userEvent.click(onItsPage());
+      await expect.poll(titles).toEqual(['Night Cook', 'Night Cook', 'Night Cook']);
+      expect(location.hash).toBe('#/jobs/j1?role=at+Harbour+Ferries&title=Night+Cook');
+      const first = page.getByRole('link', { name: 'Night Cook', exact: true }).first();
+      await expect.element(first).toHaveFocus();
+
+      // Pressed again it's to the first of them again, at once and never later.
+      await userEvent.click(onItsPage());
+      await expect.element(first).toHaveFocus();
+      await userEvent.fill(page.getByRole('textbox', { name: 'Where' }), 'Haarlem');
+      await expect.poll(titles).toEqual(['Night Cook']);
+      await new Promise((settle) => setTimeout(settle, 200));
+      await expect.element(page.getByRole('textbox', { name: 'Where' })).toHaveFocus();
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
   it('keeps the company beside an open job, by saying how many places there are in all', async () => {
     const pay = { currency: 'SEK', min: 42_000, max: 48_000, per: 'month' } as const;
     const over = { pay, postedAt: Date.now() - 3 * 24 * 3_600_000 };
@@ -1399,6 +1492,9 @@ describe('a job in many places', () => {
     const some = [
       ...[...on('lever', 'Night Cook', 1, 8), ...on('greenhouse', 'Purser', 10, 41)],
       ...on('work-at-a-startup', 'Diver', 60, 1_205),
+      ...[2_001, 2_002].map((id) =>
+        cook(id, 'Ystad', { source: 'lever', title: 'Dock Scheduler' }),
+      ),
     ];
     const parts = [{ headings: ['What you bring'], lines: ['Tidal charts'] }];
     const posting = { from: 'lever|practice/1', stamp: '0'.repeat(64), parts };
@@ -1414,10 +1510,11 @@ describe('a job in many places', () => {
     await page.viewport(1_440, 900);
     try {
       show(() => Promise.resolve(some), 0, undefined, undefined, undefined, fit);
-      await expect.poll(titles).toEqual(['Night Cook', 'Purser', 'Diver']);
+      await expect.poll(titles).toEqual(['Night Cook', 'Purser', 'Diver', 'Dock Scheduler']);
       asWideAs(1_440);
       await expect.element(rows().first()).toMatchTextContent(/^Fit 54/);
       await expect.poll(() => saying(0)).toBe('Harbour Ferries · 8 places · via Lever');
+      expect(saying(3)).toBe('Harbour Ferries · Ystad · 2 openings · via Lever');
       const whole = page.getByRole('link', { name: '8 places for Night Cook at Harbour Ferries' });
       await expect.element(whole).toBeVisible();
       for (const at of [0, 1, 2]) {

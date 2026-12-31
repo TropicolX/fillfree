@@ -240,6 +240,12 @@ describe('the list over the board’s table', () => {
     const second = its.page(asked({ page: 2, size: 2 }));
     expect(second).toMatchObject({ at: pageOf(2, 3, 2), found: 9, rowCount: 3 });
     expect(second.rows?.map(({ job }) => job.title)).toEqual(['Diver']);
+    // On a job's own page it's the same, whichever of them it is.
+    const own = (id: string) => its.othersOf(`board|ashby|kelpline/${id}`);
+    expect(own('1')).toEqual({ count: 5, places: 3, inAll: 5 });
+    expect(own('2')).toEqual({ count: 5, places: 4, inAll: 5 });
+    expect(own('6')).toEqual({ count: 1, places: 0, inAll: 1 });
+    expect([own('8'), its.othersOf('gone')]).toEqual([undefined, undefined]);
     // The first of those found, with what else was.
     expect(rows({ search: { where: 'Peachquay or Kiel', role: 'k' } })).toEqual([
       ['3', undefined],
@@ -613,11 +619,11 @@ describe('the list over the board’s table', () => {
     expect(new Set(northwind.map(({ company }) => company)).size).toBe(3);
     for (const job of [northwind[0], northwind.find(({ id }) => id === 'mine 2')]) {
       if (job === undefined) throw new Error('There are some at Northwind Freight');
-      const others = northwind.filter((each) => each !== job);
+      const others = northwind.filter((each) => !isOneJob(each, job));
       const found = list.atCompanyOf(job, 4);
       expect(found).toEqual({ jobs: eachOnce(others).slice(0, 4), count: others.length });
       expect(eachOnce(others).slice(0, 4)).not.toEqual(others.slice(0, 4));
-      // One in many places is there by its newest, with all of them counted.
+      // One in many places is there by its newest, with all of them counted: not the job itself.
       const { jobs, count } = list.atCompanyOf(job, 99);
       expect(jobs).toEqual(eachOnce(others));
       expect(count).toBeGreaterThan(5 * jobs.length);
@@ -646,7 +652,7 @@ describe('a list of some of a table’s jobs', () => {
     for (const job of ALL) expect(list.jobAt(job.id)).toEqual(rowOf(job));
     const [first] = some;
     if (first === undefined) throw new Error('There are some in Sweden');
-    const others = some.filter((job) => job !== first && sameCompany(job, first));
+    const others = some.filter((job) => !isOneJob(job, first) && sameCompany(job, first));
     expect(list.atCompanyOf(first, 99).jobs).toEqual(eachOnce(others));
   });
 
@@ -680,7 +686,7 @@ describe('a list of some of a table’s jobs', () => {
       expect(all.tally?.scored).toBe(theirs.flatMap((job) => scoreOf(job) ?? []).length);
       const first = theirs.find(({ company }) => /northwind/i.test(company));
       if (first === undefined) throw new Error('There are some at Northwind Freight');
-      const others = theirs.filter((job) => job !== first && sameCompany(job, first));
+      const others = theirs.filter((job) => !isOneJob(job, first) && sameCompany(job, first));
       expect(list.atCompanyOf(first, 99).jobs).toEqual(eachOnce(others));
       for (const search of [{}, { role: 'purser' }, { work: 'remote' }, { where: 'remote' }]) {
         const its = found(search as JobSearch).filter(isTheirs);
@@ -690,6 +696,25 @@ describe('a list of some of a table’s jobs', () => {
         expect(page.elsewhere).toBeGreaterThan(0);
       }
       expect(list.page(asked({ search: { role: 'zebra' } })).elsewhere).toBe(0);
+      // What else a job is counts only those they look for, as its row does.
+      const abroad = ALL.filter((job) => !isTheirs(job));
+      const placesOf = (...jobs: ListedJob[]) =>
+        new Set(jobs.flatMap(({ place }) => place.split('; ').filter(Boolean)));
+      const hereToo = abroad.flatMap((job) => {
+        const here = theirs.filter((one) => isOneJob(one, job));
+        return here.length === 0 ? [] : [{ job, here }];
+      });
+      const elsewhere = hereToo.filter(({ job, here }) =>
+        placesOf(job).isDisjointFrom(placesOf(...here)),
+      );
+      expect(elsewhere.length).toBeGreaterThan(0);
+      for (const { job, here } of hereToo) {
+        const inAll = placesOf(job, ...here).size;
+        const others = { count: here.length, places: inAll - placesOf(job).size, inAll };
+        expect(list.othersOf(job.id), job.id).toEqual(others);
+      }
+      const [{ here } = { here: [] }] = hereToo;
+      expect(list.othersOf(here[0]?.id ?? '')?.count ?? 0).toBe(here.length - 1);
       // A company's are counted wherever they are.
       const pike = ALL.filter(({ company }) => company === 'Pike and Harrow');
       expect(pike.some(isTheirs)).toBe(true);

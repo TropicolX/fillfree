@@ -6,6 +6,7 @@ import {
   type ListFits,
   type ListOf,
   listsOver,
+  type Others,
   type PageAsked,
   type PageOf,
   type RowOf,
@@ -60,6 +61,8 @@ export interface AskedJobs {
     job: Pick<Job, 'id' | 'company'>,
     few: number,
   ) => Promise<{ jobs: Job[]; count: number }>;
+  /** What else a job is where they look, by its id: none where it's in one place alone. */
+  othersOf: (id: string) => Promise<Others | undefined>;
   /** Works out every job's fit, and whatever else is asked of them all, until it's no longer wanted. */
   workOut: (gone: AbortSignal) => Promise<void>;
   /** Has a job, by its id before, be another in its place: as it's kept, or with more known of it. */
@@ -237,6 +240,10 @@ export class JobsHere implements AskedJobs {
 
   atCompanyOf(job: Pick<Job, 'id' | 'company'>, few: number) {
     return Promise.resolve(this.list.atCompanyOf(job, few));
+  }
+
+  othersOf(id: string) {
+    return Promise.resolve(this.list.othersOf(id));
   }
 
   async become(id: string, job: ListedJob): Promise<void> {

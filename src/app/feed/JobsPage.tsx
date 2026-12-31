@@ -61,7 +61,7 @@ import { LookForThem } from './LookForThem';
 import { JobFilters } from './JobFilters';
 import { elsewhereWords, jobsCount } from './jobs-count';
 import { MoreElsewhere } from './MoreElsewhere';
-import { JobDetail } from './JobDetail';
+import { JobDetail, type OthersOfJob } from './JobDetail';
 import { JobsHead } from './JobsHead';
 import { useAnswer } from './use-answer';
 import { YourSearches, type SavedSearchServices } from './SavedSearches';
@@ -227,7 +227,7 @@ const NOTHING: AllOf = {
   ...{ count: 0, everywhere: 0, hasKept: false, boards: 0 },
   ...{ sources: [], currencies: [], languages: [] },
 };
-const NO_OTHERS: { jobs: readonly Job[]; count: number } = { jobs: [], count: 0 };
+const NO_OTHERS: OthersOfJob = { jobs: [], count: 0 };
 const NO_PAGES = pageOf(1, 0, A_PAGE);
 
 const askAll = (jobs: AskedJobs) => jobs.all();
@@ -438,19 +438,24 @@ export function JobsPage({
     [search, asks, openRow],
   );
   const beside = wide && open !== undefined && (openJob === undefined || isFound(openJob));
-  // Its company's other jobs, where the job takes the list's place: beside it, the list has them.
+  // What else it is, and its company's other jobs where it takes the list's place: beside it, the
+  // list has them.
   const itsCompany = wide ? undefined : openJob?.company;
   const askOthers = useCallback(
-    async (jobs: AskedJobs) => ({
-      of: open,
-      ...(open === undefined || itsCompany === undefined
-        ? NO_OTHERS
-        : await jobs.atCompanyOf({ id: open, company: itsCompany }, AT_COMPANY)),
-    }),
+    async (jobs: AskedJobs) => {
+      if (open === undefined) return { of: open, ...NO_OTHERS };
+      const [places, atCompany] = await Promise.all([
+        jobs.othersOf(open),
+        itsCompany === undefined
+          ? NO_OTHERS
+          : jobs.atCompanyOf({ id: open, company: itsCompany }, AT_COMPANY),
+      ]);
+      return { of: open, places, ...atCompany };
+    },
     [open, itsCompany],
   );
   const others = useAnswer(asks, askOthers)?.is;
-  const atCompany = others !== undefined && others.of === open ? others : NO_OTHERS;
+  const othersOfIt = others !== undefined && others.of === open ? others : NO_OTHERS;
   const listShown = open === undefined || wide;
   const named = useRef<HTMLHeadingElement>(null);
   // Where the list was scrolled to, kept while it's shown, and the job whose title takes focus
@@ -485,6 +490,8 @@ export function JobsPage({
     };
   }, [listShown]);
 
+  // The page a press turns to, of this list or of another, until its jobs are here.
+  const turningTo = useRef<number>(undefined);
   // A job opened shows from its top, with focus on its title; back on the list, the list is
   // where it was, and the job's title takes focus. Beside the list, the list hasn't moved.
   useLayoutEffect(() => {
@@ -510,6 +517,9 @@ export function JobsPage({
       setArrived(wide ? { job: open, how: wasThere ? 'other' : 'opened' } : undefined);
       if (!wide) scrollTo(0, 0);
       named.current?.focus({ preventScroll: true });
+    } else if (was !== undefined && turningTo.current !== undefined) {
+      // To another list than the one it was opened from.
+      scrollTo(0, 0);
     } else if (was !== undefined) {
       if (!wide) scrollTo(0, listScroll.current);
       setReturning(was);
@@ -519,7 +529,11 @@ export function JobsPage({
   // A page turned to by a press shows from the list's top, with focus on its first job's title. One
   // that back turns to is where the browser had it.
   const over = useRef<HTMLDivElement>(null);
-  const turningTo = useRef<number>(undefined);
+  const toFirst = (first: string) => {
+    // Never down to it, from the end of a page short enough to show it already.
+    if ((over.current?.getBoundingClientRect().top ?? 0) < 0) over.current?.scrollIntoView();
+    setReturning(first);
+  };
   useLayoutEffect(() => {
     const first = onPage?.[0]?.job.id;
     // Where there are none it's over: the first of another search isn't the one it was for.
@@ -527,9 +541,7 @@ export function JobsPage({
     // Jobs just kept are listed once their fits are worked out, so there can be some and none here.
     if (first === undefined || turningTo.current !== page) return;
     turningTo.current = undefined;
-    // Never down to it, from the end of a page short enough to show it already.
-    if ((over.current?.getBoundingClientRect().top ?? 0) < 0) over.current?.scrollIntoView();
-    setReturning(first);
+    toFirst(first);
   }, [page, onPage, found]);
 
   // Every job, and that they've been seen as they were read, not after: one kept in between is still
@@ -762,9 +774,23 @@ export function JobsPage({
   }
   // A job open beside the list stays open as its pages are turned.
   const pageAddress = (to: number) => jobsAddress(search, { open, order: chosen, page: to });
-  // Its places are its title's at its company, with the rest of what the search asks.
-  const placesAddress = ({ title, company }: ListedJob) =>
-    jobsAddress({ ...search, role: `at ${company.trim()}`, title }, { open, order: chosen });
+  /** A job's places are its title's at its company. */
+  const placesOf = ({ title, company }: ListedJob) => ({ role: `at ${company.trim()}`, title });
+  // With the rest of what the search asks.
+  const placesAddress = (job: ListedJob) =>
+    jobsAddress({ ...search, ...placesOf(job) }, { open, order: chosen });
+  const onPlaces = () => {
+    turningTo.current = 1;
+  };
+  const placesFromPage = (job: ListedJob) =>
+    jobsAddress(placesOf(job), { open: beside ? open : undefined, order: chosen });
+  const onPlacesFromPage = () => {
+    const [first] = onPage ?? [];
+    const listed = jobsAddress(search, { open: beside ? open : undefined, order: chosen, page });
+    // Where they're the ones listed already no page turns: from the job's own page it's back there.
+    if (openJob === undefined || placesFromPage(openJob) !== listed) onPlaces();
+    else if (beside && first !== undefined) toFirst(first.job.id);
+  };
   const detail = (id: string) => (
     <JobDetail
       key={id}
@@ -789,7 +815,9 @@ export function JobsPage({
       sent={sent.get(id)}
       learned={boardRead ? sent.size > 0 : undefined}
       queueing={queueing}
-      atCompany={atCompany}
+      others={othersOfIt}
+      placesAddress={placesFromPage}
+      onPlaces={onPlacesFromPage}
       addressOf={addressOf}
     />
   );
@@ -977,9 +1005,7 @@ export function JobsPage({
                   fitColumn={fitColumn}
                   addressOf={addressOf}
                   placesAddress={placesAddress}
-                  onPlaces={() => {
-                    turningTo.current = 1;
-                  }}
+                  onPlaces={onPlaces}
                   current={open}
                   picking={beside}
                   focusOn={returning}

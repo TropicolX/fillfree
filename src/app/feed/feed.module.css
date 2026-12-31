@@ -759,6 +759,11 @@
   font: inherit;
 }
 
+/* All of that line is in ink, and this has no arrow to say it's a link, as a board's name has. */
+.detailMeta .morePlaces .source {
+  text-decoration: underline;
+}
+
 .detailFacts {
   margin: 0;
   color: var(--panel-muted);

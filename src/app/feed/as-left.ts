@@ -82,6 +82,7 @@ class JobsAsLeft implements AskedJobs {
   become = async (id: string, job: ListedJob) => (await this.now).become(id, job);
   atCompanyOf = async (job: Pick<Job, 'id' | 'company'>, few: number) =>
     (await this.now).atCompanyOf(job, few);
+  othersOf = async (id: string) => (await this.now).othersOf(id);
 }
 
 export function listAsLeft({
