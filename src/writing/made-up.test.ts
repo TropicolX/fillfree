@@ -61,6 +61,7 @@ describe('what a draft made up', () => {
       'I want everything tested before we sail.',
       'I thought somebody phoned before we docked.',
       'That’s how I’d treat your regular customers.',
+      'It’s the care your regular customers are used to.',
     ])
       expect(madeUp(added), added).toEqual([]);
   });
