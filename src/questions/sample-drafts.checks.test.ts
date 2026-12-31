@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { storyEach } from '../app/panel/drafts';
 import { leftoverIn } from '../companies/names';
-import { opensStock } from '../writing/checked';
+import { opensStock } from '../writing/as-a-letter';
 import { openingOf } from '../writing/openings';
 import { claiming } from '../writing/claims';
 import { theirsIn } from '../writing/rewrite';
