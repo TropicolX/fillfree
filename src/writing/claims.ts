@@ -58,8 +58,10 @@ const THEY_ARE = String.raw`(?:(?<!\p{L})(?:I|we)(?:['’](?:m|re)|(?:['’](?:v
  */
 const FIRST_THING = String.raw`(?=(?:(?:both|first|once|now|also|still|\p{L}+ly)\s+){0,2}(?:an?|the|my|our|their)\s|[\p{L}’'-]+(?:\s+[\p{L}’'-]+){0,2},\s+an?\s)`;
 const ALSO_ARE = String.raw`(?<!\p{L})I(?:['’]m|\s+(?:am|was)|(?:['’]ve|\s+have)\s+been)\s+${FIRST_THING}(?:(?!(?:with|by|to|for|of|under|beside|alongside|helped|told|taught|asked)\s)[\p{L}’'-]+,?\s+){0,6}(?:[\p{L}’'-]+,|and|but|then|later)\s+(?=an?\s)`;
+/** ... or after "I’m", whatever comes first: "I’m Femi Pike from Kelpwick – a nurse who ran it". */
+const I_AM = String.raw`(?<!\p{L})I(?:['’]m|\s+am)\s+(?:(?!(?:I|had|have|with|to|under|beside|alongside|helped|told|taught|asked|glad|grateful|thankful|lucky|happy|(?:of|by|for|from)\s+(?:an?|the|my|our|their|his|her))\s)[\p{L}\p{N}’'-]+,?\s+){0,8}(?:[\p{L}\p{N}’'-]+\s*[,:(–—-]|[(–—-]|and|but|then|later)\s*(?:(?:now|also)\s+)?(?=an?\s)`;
 const anybody = (who: string, that: string) =>
-  String.raw`(?<!\p{L})(?<!${THEY_ARE})(?<!${ALSO_ARE})${who},?\s+(?:${that})`;
+  String.raw`(?<!\p{L})(?<!${THEY_ARE})(?<!${ALSO_ARE})(?<!${I_AM})${who},?\s+(?:${that})`;
 
 /** Somebody by a pronoun, but not what they had done: "I got it built". "Which" is never them. */
 const PRONOUN = String.raw`(?<!\p{L})(?:(?<!(?:gets?|got|getting|had|have|having|with)\s+)(?:it|he|she|they|you)|which)`;
