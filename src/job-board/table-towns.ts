@@ -60,7 +60,6 @@ export function townsInTable(table: Places, saying: Saying): TownsHere {
       const isWanted = (word: string) => named.has(word) && !known.has(word);
       const wanted = [...new Set(words)].filter(isWanted).slice(0, WORDS_AT_ONCE);
       if (wanted.length === 0) return;
-      for (const word of wanted) known.set(word, 0);
       for (const [which, count] of countBy(wanted).entries()) {
         for (const [at, word] of wanted.entries()) {
           if ((which & (1 << at)) !== 0) known.set(word, (known.get(word) ?? 0) + count);

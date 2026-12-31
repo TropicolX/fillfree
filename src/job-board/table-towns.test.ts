@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { placesIn } from '../jobs/asked/places';
 import { townsOf, townsOfEach } from '../jobs/asked/towns';
 import type { BoardJob, EmployerJobs } from './job';
 import { listedFrom } from './listed';
@@ -20,6 +21,7 @@ const HELD = [
     'Northwind Freight',
     at('Purser', ['Kiel, Germany'], ['DE']),
     at('Purser', ['Kiel'], ['DE']),
+    at('Night Purser', ['Kiel']),
     at('Night Purser', ['Kiel'], ['DK']),
     // In two countries, so which of them has its towns isn't said.
     at('Diver', ['Kiel', 'Ystad'], ['DE', 'SE']),
@@ -88,6 +90,7 @@ describe('the towns of a table’s jobs', () => {
     for (const word of ['Harbour', 'Kiel', 'Harbour', 'Purser']) {
       townsOf([towns]).isTown(word);
       townsOf([towns]).isTown(word, 9);
+      townsOf([towns]).isTownBegun(`${word} b`);
     }
     expect(asked).toEqual(['harbour', 'kiel']);
   });
@@ -107,6 +110,13 @@ describe('the towns of a table’s jobs', () => {
     readAhead(['harbour', 'bergen']);
     readAhead(['ystad', 'harbour']);
     expect(asked).toEqual(['harbour kiel bath', 'ystad']);
+  });
+
+  it('take one look for the places in a sentence', () => {
+    const { towns, asked } = looks();
+    const { where, words } = placesIn('night harbour pilot in Kiel or Bath', townsOf([towns]));
+    expect([where, ...words]).toEqual(['Kiel or Bath', 'night', 'harbour', 'pilot']);
+    expect(asked).toEqual(['harbour kiel bath']);
   });
 
   it('look for no more words at once than there are bits for', () => {
