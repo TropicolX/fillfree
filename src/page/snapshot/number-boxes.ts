@@ -18,12 +18,17 @@ function valueOf(number: string): number {
 /** Words, or amounts of money or a number with a mark in it: more than figures in a row say. */
 const SAYS_MORE = /[\p{L}\p{Sc}]|\d[.,]\d/u;
 
+/** A phone as it's written: from its code or a bracket, or in three groups or more with dots. */
+const PHONE = /^(?:[+(][\d\s().-]+|\d{2,4}(?:\.\d{2,4}){2,})$/;
+const figures = (text: string) => text.replace(/\D/g, '');
+
 /**
  * Whether a page kept only a number of what was put in its box, which said something else: words,
  * two amounts, or another number. A phone's own shape, or a mark of money left out, isn't that.
  */
 export function keptOnlyANumber(given: string, kept: string): boolean {
   if (!NUMBER.test(kept.trim()) || !SAYS_MORE.test(given)) return false;
+  if (PHONE.test(given.trim()) && figures(given) === figures(kept)) return false;
   return !NUMBER.test(given.trim()) || valueOf(given) !== valueOf(kept);
 }
 

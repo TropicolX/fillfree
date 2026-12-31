@@ -248,7 +248,7 @@ const withinLimits = (field: Field, text: string) =>
   (field.limits.max === undefined || text <= field.limits.max);
 
 /** An amount as a person writes one: "48,000", "£48,000", "$25.50". */
-const AMOUNT = /^\p{Sc}?\s?(\d{1,3}(,\d{3})+|\d+)(\.\d+)?$/u;
+const AMOUNT = /^\p{Sc}?\s?(\d{1,3}(,\d{3})+|\d+)(\.\d{1,2})?$/u;
 
 /**
  * What to put in a field for a value, or nothing when it doesn't fit: a locked field, a password,
