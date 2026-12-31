@@ -7,6 +7,9 @@ import { everyShelf } from '../bank/every-shelf.fixture';
 import { BankRepository } from '../bank/repository';
 import { asFile as keptAsFile } from '../files/kept-file';
 import { FilesRepository } from '../files/files-repository';
+import type { KeptBoard } from '../job-board/kept';
+import type { KeptShelves } from '../job-board/kept-shelves';
+import { type KeptAsLeft, LIST_AS_LEFT } from '../job-board/list-as-left';
 import { JobsRepository } from '../jobs/jobs-repository';
 import { KeptInterviews } from '../calendars/kept-interviews';
 import { KeptLetters } from '../letters/kept-letters';
@@ -185,9 +188,6 @@ describe('export and import', () => {
       letters: 1,
       interviews: 1,
       postings: 0,
-      board: 0,
-      shelves: 0,
-      startupJobs: 0,
       reads: 0,
       tailorings: 0,
       totals: 0,
@@ -300,6 +300,22 @@ describe('export and import', () => {
     expect(await target.sentReports.toArray()).toEqual([sent]);
   });
 
+  it('leaves the job board’s files here, which are the same for everyone', async () => {
+    const files: KeptShelves[] = [
+      { name: 'SE-0123456789ab.json.gz', bytes: new Uint8Array([31, 139, 8]) },
+      { name: 'index.json', at: 7, shelves: {}, coming: [] },
+    ];
+    const places: KeptBoard = { name: 'jobs by place', at: 7, jobs: 1, places: { SE: 1 } };
+    const target = freshDb();
+    await target.shelves.bulkPut(files);
+    await target.board.bulkPut([places, { name: LIST_AS_LEFT } as KeptAsLeft]);
+
+    await importData(target, asFile(await exportData(freshDb())));
+    expect(await target.shelves.toArray()).toEqual(files);
+    // How the last person left the list of them goes, with their profile's fits in it.
+    expect(await target.board.toArray()).toEqual([places]);
+  });
+
   it('keeps the posting of a job saved from a page, as nothing fetches it again', async () => {
     const source = freshDb();
     await seed(source);
@@ -369,9 +385,6 @@ describe('export and import', () => {
       letters: 0,
       interviews: 0,
       postings: 0,
-      board: 0,
-      shelves: 0,
-      startupJobs: 0,
       reads: 0,
       tailorings: 0,
       totals: 0,

@@ -1,5 +1,6 @@
 import { Dexie } from 'dexie';
 import { z } from 'zod';
+import { LIST_AS_LEFT } from '../job-board/list-as-left';
 import { SAVED_FROM_PAGE } from '../jobs/job';
 import { AppDb } from './db';
 import { MIGRATIONS, type Migration } from './migrations';
@@ -56,8 +57,8 @@ export async function readBackup(file: Blob): Promise<ExportFile> {
  * Tables a backup leaves out, as fillfree fetches them again: each job's posting comes back with
  * the feed's next refresh, and the job board's files and Startup Jobs' jobs with theirs, and their
  * AI's closer reads and the resumes tailored to a job go with the postings they're of. A restore
- * empties them with the rest. The postings of jobs saved from a page are kept, as nothing fetches
- * them again. The day's totals, what they've counted once and the reports this browser sent are its
+ * empties them with the rest, but the jobs' files (`KEPT_ON_RESTORE`). The postings of jobs saved
+ * from a page are kept, as nothing fetches them again. The day's totals, what they've counted once and the reports this browser sent are its
  * own, not the person's, so they never go with a backup to another.
  */
 const NOT_BACKED_UP: ReadonlySet<string> = new Set([
@@ -73,10 +74,18 @@ const NOT_BACKED_UP: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Tables a restore leaves as they are: the reports this browser sent, which settings shows for 30
- * days (SPEC 2.9), as a restore replaces the person's data and doesn't change what was sent.
+ * Tables a restore leaves as they are, as it replaces the person's data. The reports this browser
+ * sent, which settings shows for 30 days (SPEC 2.9), were sent all the same. The job board's files
+ * and Startup Jobs' jobs are the same for everyone, and over 100 MB to fetch again: with them here,
+ * the Jobs page has every job as it opens. How far they were read is in `board`, beside the list as
+ * the last person left it, which goes.
  */
-const KEPT_ON_RESTORE: ReadonlySet<string> = new Set(['sentReports']);
+const KEPT_ON_RESTORE: ReadonlySet<string> = new Set([
+  'sentReports',
+  'shelves',
+  'startupJobs',
+  'board',
+]);
 
 export async function exportData(db: AppDb, now = new Date()): Promise<ExportFile> {
   const tables: Record<string, unknown[]> = {};
@@ -99,8 +108,8 @@ export async function exportData(db: AppDb, now = new Date()): Promise<ExportFil
 }
 
 /**
- * Replaces everything in `db` with the file's contents, but the reports this browser sent, or
- * changes nothing and throws ImportError.
+ * Replaces everything of the person's in `db` with the file's contents (all but
+ * `KEPT_ON_RESTORE`), or changes nothing and throws ImportError.
  * Rows from an older fillfree pass through the same migrations a real upgrade would run, and every row
  * is checked against today's schemas before anything is written.
  */
@@ -120,11 +129,12 @@ export async function importData(
   }
   const rows = await migrateRows(file, migrations);
   const restored = db.tables.filter((table) => !KEPT_ON_RESTORE.has(table.name));
-  await db.transaction('rw', restored, async () => {
+  await db.transaction('rw', [...restored, db.board], async () => {
     for (const table of restored) {
       await table.clear();
       await table.bulkPut(rows[table.name] ?? []);
     }
+    await db.board.delete(LIST_AS_LEFT);
   });
   return Object.fromEntries(restored.map((table) => [table.name, rows[table.name]?.length ?? 0]));
 }
