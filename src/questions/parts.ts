@@ -214,14 +214,14 @@ const POLITELY =
  * asks for something of its own.
  */
 const ANY_ONE: Readonly<Record<Language, string>> = {
-  en: 'an?(?! (?:\\p{L}+ )?(?:bit|little|overview|summary|description|outline|list)(?!\\p{L}))|one|any|some(?:thing)?|when|your (?:most \\p{L}+|\\p{L}+est|best|worst)',
+  en: 'an?(?! (?:\\p{L}+ )?(?:bit|little|overview|summary|description|outline|list)(?!\\p{L}))|one|any|some(?:thing)?|(?<=about )when|your (?:most \\p{L}+|(?!interest|request)\\p{L}+est|best|worst)(?! (?:strengths?|weakness(?:es)?)(?!\\p{L}))',
   de: 'eine?[mnr]?|etwas',
   fr: "une?|quelque chose|l[’']une?",
   es: 'una?|algo|algún|alguna',
   nl: 'een|iets',
   pt: 'uma?|algo|alguma?',
-  it: "un[ao]?|un[’']\\p{L}+|qualcosa|quando",
-  sv: 'en|ett|något|när',
+  it: "un[ao]?|un[’']\\p{L}+|qualcosa|(?<=di )quando",
+  sv: 'en|ett|något|(?<=om )när',
   no: 'en|et|ei|noe',
   da: 'en|et|noget',
 };
@@ -237,6 +237,10 @@ const WHERE_OR_WHEN = new Set(
 /** Whose it is, in any of them: "describe your role on a crew" isn't any one thing. */
 const WHOSE =
   'the|your|ihre?[rnms]?|deine?[rnms]?|eure?[rnms]?|votre|vos|ton|ta|tes|tus?|sus?|tuo|tua|suo|sua|je|jouw|uw|seu|teu|din|ditt|dina|dine|er|ert|deres|jeres';
+
+/** After these "a …" isn't what's told: "in a few words", "if you have a …", "leading a …". */
+const NOT_THE_STORY =
+  '(?:in|en|em|i)(?! (?:detail|détail|detalle|detalhe))|if|whether|ob|si|\\p{L}+ing';
 
 /** What asks only for a reason, which nobody can give for a story that isn't told. */
 const WHY = new RegExp(
@@ -257,11 +261,11 @@ function asksForStory(asked: string, language: Language): boolean {
   const word = (words: readonly string[]) => `(?:${words.join('|')})(?!${LETTER})`;
   const asking = word(asks.filter((one) => !WHERE_OR_WHEN.has(one)));
   // A few small words on: "Tell us a bit about a time …", "Erzählen Sie uns von einer …".
-  const anyOne = `${telling.source}(?:[ -](?!${asking}|${word([WHOSE])})\\p{L}+){0,4}[ -]${word([ANY_ONE[read]])}`;
+  const anyOne = `${telling.source}(?:[ -](?!${asking}|${word([WHOSE, NOT_THE_STORY])})\\p{L}+){0,4}[ -]${word([ANY_ONE[read]])}`;
   return (
     new RegExp(anyOne, 'iu').test(part) &&
     // "… a time you failed: what happened" asks something already.
-    !new RegExp(`[:,;–—]\\s*${asking}`, 'iu').test(part)
+    !new RegExp(`(?:[:,;(–—]|\\s-)\\s*${asking}`, 'iu').test(part)
   );
 }
 

@@ -222,6 +222,7 @@ describe('the parts a story answers', () => {
       'Could you please tell us about a time a plan fell through?',
       'Tell us a bit about a time a plan fell through.',
       'Tell us about when you failed.',
+      'Tell us in detail about a time a plan fell through.',
       'Describe your proudest crossing.',
     ])
       expect(answered(`${asks} What did you do, and how did it end?`), asks).toEqual([
@@ -268,6 +269,14 @@ describe('the parts a story answers', () => {
       'Describe the role you had on a crew. What went well?',
       'Describe your approach to a hard crossing. What went well?',
       'Tell us how you led a crew. What went well?',
+      'Tell us about a time you failed - what did you do and what did you learn?',
+      'Tell us about a time you failed (what happened?) and what you learned.',
+      'Tell us when you can start. What notice do you give?',
+      'Tell us about your interest in this role. What would you bring?',
+      'Tell us about your greatest strength. How do you use it?',
+      'Tell us in a few words what you built and how it went.',
+      'Tell us whether you have a licence. What kind?',
+      'Describe experience leading a team. What went well?',
       'Tell us a little about your role on the crew. What went well?',
       'Give a brief overview of your last crossing. What went well?',
     ])
@@ -292,7 +301,9 @@ describe('the parts a story answers', () => {
       ['de', 'Erzählen Sie uns von Ihrer Rolle in einem Projekt.', 'Was war das Ergebnis?'],
       ['fr', 'Décrivez brièvement ce que vous avez fait.', 'Quel était le résultat ?'],
       ['fr', 'Décrivez un projet dont vous êtes fier.', 'Pourquoi ?'],
+      ['de', 'Beschreiben Sie in einem Satz Ihre Rolle.', 'Was war das Ergebnis?'],
       ['it', 'Parlaci del tuo ruolo.', 'Cosa hai fatto?'],
+      ['it', 'Raccontaci quando puoi iniziare.', 'Cosa sai fare?'],
       ['sv', 'Beskriv din roll i ett projekt.', 'Vad gjorde du?'],
     ] as const)
       expect(answered(`${asks} ${next}`, language), asks).toEqual([asks, next]);
