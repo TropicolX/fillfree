@@ -67,6 +67,14 @@ describe('boardAsker', () => {
     );
   });
 
+  it.each(['file', 'lead', 'page'] as const)('reads a %s in its own letters', async (what) => {
+    const page = Uint8Array.of(0xcf, 0xee, 0xf0, 0xf2);
+    const headers = { 'content-type': 'text/html; charset=windows-1251' };
+    const { send } = host(() => new Response(page, { headers }));
+    const answer = await boardAsker(send)(at('harbour'), what);
+    expect(answer).toEqual({ kind: 'answered', data: 'Порт' });
+  });
+
   it.each(['file', 'page'] as const)('says where a %s came from, where it led', async (what) => {
     const moved = 'https://careers.northwind.example/robots.txt';
     const from = (url: string) => () =>
