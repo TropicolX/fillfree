@@ -32,7 +32,7 @@ const OF_ELSE_BEFORE = [
   // Within what time, how often or for how long: "in the last 3 years", "every 5 years"
   /\b(?:after|each|every|first|lasts?|limited to|next|older than|(?:in|most|over|the|with-?in|your) (?:past|previous|recent)|period of|up to|with-?in)\s+(?:\(\d*\)?\s*)?$/i,
   // How long the company has been there
-  /\bfor\s+(?:almost|more than|nearly|over)\s+$(?<!\byou\b[^.;]{0,60})/i,
+  /\bfor\s+(?:almost|more than|nearly|over)\s+$(?<!\b(?:applicants?|candidates?|must|you)\b[^.;]{0,60})/i,
 ];
 
 /**
@@ -47,12 +47,12 @@ const OF_ELSE_AFTER = [
   /^years?[\s-]+(?:of[\s-]+age|age|old|(?:and|or)\s+older)\b/i,
   // A course: "4 year college degree", "two years of study"
   new RegExp(
-    String.raw`^years?(?:\s*\([^)]{0,40}\))?\s+(?:of\s+)?(?:apprenticeship|college|degree|high school|higher education|post[- ]?secondary|student teaching|study|university)\b${NOT_ITS_EXPERIENCE}`,
+    String.raw`^years?['’]?(?:\s*\([^)]{0,40}\))?\s+(?:of\s+)?(?:formal\s+)?(?:apprenticeship|college|degree|education|high school|higher education|post[- ]?secondary|schooling|student teaching|study|university)\b${NOT_ITS_EXPERIENCE}`,
     'i',
   ),
   // How long a job is, or a paper lasts: "one year position", "3 year substitute licence"
   new RegExp(
-    String.raw`^year\s+(?:contract|diploma|only|position|program(?:me)?|sub|substitute|temp|temporary)\b${NOT_ITS_EXPERIENCE}`,
+    String.raw`^year\s+(?:contract|diploma|fixed[- ]term|only|position|program(?:me)?|sub|substitute|temp|temporary)\b${NOT_ITS_EXPERIENCE}`,
     'i',
   ),
 ];
@@ -65,8 +65,8 @@ const SO_MANY = 16;
 /** "With over 40 years of experience, Northwind is": the company's own, unless "you have" them. */
 const THE_COMPANYS =
   /(?:\b(?:almost|combined|more than|nearly|over)|^\W*with)\s+$(?<!\byou\b[^.;]{0,30})/i;
-const OF_EXPERIENCE = /^years?(?:(?!\b(?:no|years?)\b)[^.;\d]){0,70}\bexperience/i;
-const EXPERIENCE_OF = /\bexperience\b[^.;]{0,20}$/i;
+const OF_EXPERIENCE = /^years?(?:(?!\b(?:have|having|no|with|years?)\b)[^.;\d]){0,70}\bexperience/i;
+const EXPERIENCE_OF = /(?<!\b(?:no|without)\s(?:[a-z]+\s){0,2})\bexperience\b[^.;]{0,20}$/i;
 /** "Minimum 20 years in electrical engineering", or a line that starts with them. */
 const ASKED = /(?:^\W*|\b(?:at least|min\.?|minimum)(?:\s+of)?\s+)$/i;
 const DOING = /^years?\s+(?:as|in|of|[a-z]+ing)\b/i;
