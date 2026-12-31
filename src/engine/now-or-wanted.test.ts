@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest';
+import type { Field } from '../page/snapshot/fields';
+import { asksWhatTheyEarn, asksWhenAJobBegan } from './now-or-wanted';
+
+const field = (label: string, more: Partial<Field> = {}): Field => ({
+  ...{ id: 'e1', kind: 'text', label, group: '', hint: '', value: '', options: [] },
+  ...{ required: false, locked: false, limits: {} },
+  ...more,
+});
+
+describe('a question about pay', () => {
+  it.each([
+    'Current salary',
+    'What is your current salary?',
+    'Current CTC',
+    'Remuneration (current)',
+    'Please state your present remuneration',
+    'Existing salary package',
+    'What salary are you on now?',
+    'What is your salary at the moment?',
+    'What is your salary right now?',
+    'What are you currently earning?',
+    'How much do you earn?',
+    'What did you make a year?',
+    'What are you paid?',
+    'What were you earning?',
+    'What was your last salary?',
+    'Previous salary',
+    'Prior compensation',
+    'Former salary',
+    'Past salary',
+    'Most recent salary',
+    'Recent salary',
+    'Latest salary',
+    'Total compensation in your last role',
+    'Salary history',
+    // What they have and what they'd like, both.
+    'Current and expected salary',
+    'Current / desired compensation',
+    'Expected salary, current salary',
+    'Expected salary & current salary',
+    'Salary: current + expected',
+    'Desired salary - current salary',
+    'Expected salary vs current salary',
+    'Is what you expect more than your current salary?',
+  ])('asks what they have, or had: %s', (label) => {
+    expect(asksWhatTheyEarn(field(label))).toBe(true);
+  });
+
+  it.each([
+    'Salary',
+    'Salary expectations',
+    'What is your desired salary?',
+    'Expected CTC',
+    'What are your current salary expectations?',
+    'What salary are you currently looking for?',
+    'What compensation are you currently seeking?',
+    'What’s the salary you’d like right now?',
+    'Expected salary at present',
+    'What is your current minimum salary requirement?',
+    'What are you hoping to earn?',
+    'What would you like to be paid?',
+  ])('asks what they’d like: %s', (label) => {
+    expect(asksWhatTheyEarn(field(label))).toBe(false);
+  });
+
+  it('is read with its group and its hint', () => {
+    expect(asksWhatTheyEarn(field('Salary', { group: 'Your current job' }))).toBe(true);
+    expect(asksWhatTheyEarn(field('Salary', { hint: 'What you earn now' }))).toBe(true);
+    expect(asksWhatTheyEarn(field('Expected salary', { hint: 'And your current one' }))).toBe(true);
+  });
+});
+
+describe('a question about a start date', () => {
+  it.each([
+    'Current job start date',
+    'Current employer: start date',
+    'Previous role – start date',
+    'Start date of your current position',
+    'Starting date at the last company',
+    'Start date in most recent role',
+  ])('is on a job they have, or had: %s', (label) => {
+    expect(asksWhenAJobBegan(field(label))).toBe(true);
+  });
+
+  it.each([
+    'Start date',
+    'Earliest start date',
+    'When could you start?',
+    'What is your current notice period?',
+    'What notice do you give in your current role?',
+    'When could you leave your current role and start?',
+    'Start date for this position',
+  ])('is on the job they’d take: %s', (label) => {
+    expect(asksWhenAJobBegan(field(label))).toBe(false);
+  });
+});

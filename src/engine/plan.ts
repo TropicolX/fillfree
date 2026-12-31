@@ -230,7 +230,7 @@ function ownStep(field: Field, answers: Answers, form: readonly Field[], entries
       answers.jobIn,
     );
     if (fitted !== undefined) return { field, topic, by: 'code', from: 'saved', fit: fitted };
-    const range = topic === 'salary' ? savedRange(answers.saved) : undefined;
+    const range = savedRange(field, topic, answers.saved);
     return {
       ...{ field, topic, by: 'person', why: 'never-guessed' },
       ...(range === undefined ? {} : { saved: range }),

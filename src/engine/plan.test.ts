@@ -307,6 +307,35 @@ describe('planning a form', () => {
     ]);
   });
 
+  it('leaves what they earn now, and when the job they have began, to the person', () => {
+    const range = { currency: 'GBP', min: 45_000, max: 55_000, per: 'year' as const };
+    const steps = plan(
+      [
+        field('Current salary'),
+        field('Current salary, in figures', { kind: 'number' }),
+        field('Aktuelles Gehalt', { kind: 'number' }),
+        field('What are your current salary expectations?'),
+        field('Current job start date'),
+        field('Earliest start date'),
+      ],
+      answers({
+        saved: [
+          { topic: 'salary', choice: 'range', range },
+          { topic: 'start', choice: 'two-weeks', date: null },
+        ],
+      }),
+    );
+    expect(outcomes(steps)).toEqual({
+      'Current salary': 'person (never-guessed)',
+      'Current salary, in figures': 'person (never-guessed)',
+      'Aktuelles Gehalt': 'person (never-guessed)',
+      'What are your current salary expectations?': 'code: £45,000 to £55,000 a year',
+      'Current job start date': 'person (never-guessed)',
+      'Earliest start date': 'code: In two weeks',
+    });
+    expect(steps.filter((step) => 'saved' in step)).toEqual([]);
+  });
+
   it('gives an assessment to the person, never to a model, a saved or kept answer, the profile or a file', () => {
     const assessments = [
       field('How would you design a rate limiter?', { kind: 'longText' }),

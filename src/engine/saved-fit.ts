@@ -2,6 +2,7 @@ import { answerWords, type Standing } from '../bank/standing';
 import type { Field } from '../page/snapshot/fields';
 import { askedInAnotherLanguage, type NeverGuessed } from './classify';
 import { askedIn, fit, fitYesNo, OPTION_KINDS, optionSaying, type Fit } from './fit';
+import { asksWhatTheyEarn, asksWhenAJobBegan } from './now-or-wanted';
 import { isSelfIdAnswered, selfIdCouldTake, selfIdFit, selfIdWords } from './self-id';
 import { workRightsAnswer } from './work-rights';
 
@@ -74,12 +75,6 @@ function salaryFit(field: Field, answer: SalaryAnswer): Fit | undefined {
     : undefined;
 }
 
-/** The salary range they saved, in words: none where they decide it per job, or saved nothing. */
-export function savedRange(saved: readonly Standing[]): string | undefined {
-  const answer = saved.find((each) => each.topic === 'salary');
-  return answer?.choice === 'range' ? answerWords(answer) : undefined;
-}
-
 /** Which saved answer a never-guessed topic is answered by, where one is, self-ID's aside. */
 const topicOf: Partial<Record<NeverGuessed, Standing['topic']>> = {
   relocation: 'moving',
@@ -87,9 +82,34 @@ const topicOf: Partial<Record<NeverGuessed, Standing['topic']>> = {
   salary: 'salary',
 };
 
-/** The saved answer a never-guessed topic is answered by, where one is, self-ID's aside. */
-const savedFor = (topic: NeverGuessed, saved: readonly Standing[]): Standing | undefined =>
-  saved.find((each) => each.topic === topicOf[topic]);
+/**
+ * The saved answer a never-guessed question is answered by, where one is, self-ID's aside. What
+ * they'd like never answers for what they have: a question on what they earn now, or when the job
+ * they have began, is theirs.
+ */
+function savedFor(
+  field: Field,
+  topic: NeverGuessed,
+  saved: readonly Standing[],
+): Standing | undefined {
+  if (topic === 'salary' && asksWhatTheyEarn(field)) return undefined;
+  if (topic === 'start-date' && asksWhenAJobBegan(field)) return undefined;
+  return saved.find((each) => each.topic === topicOf[topic]);
+}
+
+/**
+ * The salary range they saved, in words, where a field that asks for one can't take it: none where
+ * they decide it per job, or saved nothing.
+ */
+export function savedRange(
+  field: Field,
+  topic: NeverGuessed,
+  saved: readonly Standing[],
+): string | undefined {
+  if (askedInAnotherLanguage(field)) return undefined;
+  const answer = savedFor(field, topic, saved);
+  return answer?.topic === 'salary' && answer.choice === 'range' ? answerWords(answer) : undefined;
+}
 
 /**
  * The saved answer a never-guessed question is answered by, in words: "Yes" or "No" where a yes
@@ -111,7 +131,7 @@ export function savedWords(
     return answer === undefined ? undefined : answer ? 'Yes' : 'No';
   }
   if (isSelfIdAnswered(topic)) return selfIdWords(field, topic, saved);
-  const answer = savedFor(topic, saved);
+  const answer = savedFor(field, topic, saved);
   if (answer?.topic === 'moving') return answer.choice === 'yes' ? 'Yes' : 'No';
   return answer === undefined ? undefined : answerWords(answer);
 }
@@ -135,7 +155,7 @@ export function listCouldTake(
     return workRightsAnswer(topic, askedIn(field), workIn, saved, jobIn) !== undefined;
   }
   if (isSelfIdAnswered(topic)) return selfIdCouldTake(field, topic, saved);
-  const answer = savedFor(topic, saved);
+  const answer = savedFor(field, topic, saved);
   if (answer === undefined || answer.topic === 'salary') return false;
   if (answer.topic === 'start') return answer.choice !== 'date';
   return true;
@@ -165,7 +185,7 @@ export function savedFit(
     return answer === undefined ? undefined : fitYesNo(field, answer);
   }
   if (isSelfIdAnswered(topic)) return selfIdFit(field, topic, saved);
-  const answer = savedFor(topic, saved);
+  const answer = savedFor(field, topic, saved);
   if (answer?.topic === 'moving') return fitYesNo(field, answer.choice === 'yes');
   if (answer?.topic === 'start') return startFit(field, answer, today);
   if (answer?.topic === 'salary') return salaryFit(field, answer);
