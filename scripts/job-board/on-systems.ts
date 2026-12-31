@@ -23,6 +23,7 @@ import {
   nameOn,
   systemOf,
   SYSTEMS,
+  type About,
   type InList,
   type Posted,
   type System,
@@ -261,12 +262,13 @@ async function listOf(
   }
 }
 
-/** What an employer is called, where that's to be asked for apart from its jobs. */
-async function nameOf(site: string, system: System, ask: Ask): Promise<string | undefined> {
-  const address = listsAll(system) ? undefined : system.nameAt?.(site);
-  if (listsAll(system) || address === undefined) return undefined;
-  const answer = await ask(address, system.nameIs);
-  return answer.kind === 'answered' ? system.readName?.(answer.data) : undefined;
+/** What a system says of an employer, where that's to be asked for apart from its jobs. */
+async function aboutIt(site: string, system: System, ask: Ask): Promise<About> {
+  const address = listsAll(system) ? undefined : system.aboutAt?.(site);
+  if (listsAll(system) || address === undefined) return {};
+  const answer = await ask(address, system.aboutIs);
+  const about = answer.kind === 'answered' ? system.readAbout?.(answer.data) : undefined;
+  return about ?? {};
 }
 
 /** What reading a site needs from the run it's part of. */
@@ -294,7 +296,9 @@ async function readSite(
   const { jobs: listed, website } = list;
 
   let company = list.company ?? last.company;
-  if (company === undefined && listed.length > 0) company = await nameOf(site, system, ask);
+  if (company === undefined && listed.length > 0) {
+    ({ company } = await aboutIt(site, system, ask));
+  }
 
   // Whether a job that isn't among those is new: all of them were read, and not long before this.
   const tellsNew = last.more !== true && now - last.readAt < NEWS_FOR;
