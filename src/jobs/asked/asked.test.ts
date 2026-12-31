@@ -802,11 +802,18 @@ describe('what a sentence asks for', () => {
       const is = { search: {}, isNewest: true, isNamed: true };
       expect(asked(newest), newest).toStrictEqual(is);
     }
-    expect(asked('newest cook jobs in Kiel')).toStrictEqual({
-      search: { role: 'cook', where: 'Kiel' },
-      isNewest: true,
-      isNamed: true,
-    });
+    for (const cook of [
+      'newest cook jobs in Kiel',
+      'cook in Kiel, newest first',
+      'most recent first, cook in Kiel',
+      'sort by newest, cook in Kiel',
+    ])
+      expect(asked(cook), cook).toStrictEqual({
+        search: { role: 'cook', where: 'Kiel' },
+        isNewest: true,
+        isNamed: true,
+      });
+    expect(asked('latest first aider jobs')?.search.role).toBe('first aider');
     // "New" is a word of a name too.
     eachAsks({ role: 'business', where: 'Kiel' }, 'new business in Kiel');
   });
@@ -967,6 +974,7 @@ describe('the words left of a sentence', () => {
       ...['social work', 'youth work', 'shift work', 'field work', 'senior living cook'],
       ...['assisted living', 'independent living', 'company driver', 'company nurse'],
       ...['company secretary', 'career coach', 'career adviser', 'career advisor'],
+      ...['level designer', 'work coach', 'job coach', 'hire controller'],
       ...['career consultant', 'career counsellor', 'career counselor'],
     ]) {
       expect(left(role), role).toBe(role);

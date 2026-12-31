@@ -359,7 +359,7 @@ const POSTED_PHRASES: readonly (readonly [Posted, RegExp])[] = [
   ],
 ];
 const NEWEST = phrase(
-  '(?:the )?(?:latest|newest|most recent)|(?:recently|just|newly) (?:posted|added|listed)|(?:new|recent)(?= (?:jobs?|roles?|openings?|positions?|listings?)(?!\\p{L}))',
+  `(?:sort(?:ed)? by )?(?:the )?(?:latest|newest|most recent)(?: first${ENDS})?|(?:recently|just|newly) (?:posted|added|listed)|(?:new|recent)(?= (?:jobs?|roles?|openings?|positions?|listings?)(?!\\p{L}))`,
 );
 
 /** Not "study start up", which is a part of a trial, nor a plant's. */
@@ -387,7 +387,7 @@ const OF_A_SENTENCE = new Set(
 );
 /** And yet these are, beside another. */
 const OF_A_TITLE =
-  /^(?:(?:social|youth|shift|field) work|(?:senior|assisted|independent) living|company (?:driver|nurse|secretary)|careers? (?:advis[eo]r|coach|consultant|counsell?or)|early careers?)s?$/i;
+  /^(?:(?:social|youth|shift|field) work|(?:senior|assisted|independent) living|company (?:driver|nurse|secretary)|level designer|(?:work|job) coach|hire controller|careers? (?:advis[eo]r|coach|consultant|counsell?or)|early careers?)s?$/i;
 /** What comes after "it" where it's no department: "if it pays well". */
 const IT_DOES =
   /^(?:is|was|has|does|doesn’t|can|could|must|should|will|would|gives|helps|needs|offers|pays)$/i;
