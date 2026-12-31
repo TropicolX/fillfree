@@ -344,6 +344,7 @@ describe('what a draft made up', () => {
     for (const told of [
       'I worked with my mate that night. We fixed the ramp.',
       'With my mate we fixed the ramp.',
+      'My mate fixed the ramp alongside me.',
     ])
       expect(said('I fixed the ramp with my mate.', told), told).toEqual([]);
     // "With" isn't always who shared it.

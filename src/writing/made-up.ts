@@ -140,9 +140,8 @@ const ASKED = new RegExp(
 /** "I" as many type it, but not "i.e.". */
 const SMALL_I = /(?<![\p{L}\p{N}.’-])i(?![\p{L}\p{N}-]|\.\p{L})/gu;
 
-/** Done with them: "my mate fixed it with me", not "they agreed with me". */
-const WITH_ME =
-  /(?<!(?:agree|agreed|met|spoke|talked|came|went|sat|was|were|happy|angry|annoyed|pleased) )(?:with|alongside) (?:me|us)(?!\p{L})/u;
+/** Done with them: "my mate fixed it with me". */
+const WITH_ME = /(?<!\p{L})(?:with|alongside) (?:me|us)(?!\p{L})/u;
 
 /** Where the same one's next doing starts, but not in "cleared and fixed it". */
 const NEXT_CLAUSE = new RegExp(
