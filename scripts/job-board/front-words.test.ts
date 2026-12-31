@@ -276,6 +276,8 @@ describe('what a front page says of its site', () => {
     '12,000 jobs from our network of trusted employers',
     '12,000 jobs from our network of companies',
     '12,000 jobs from our network of partners',
+    '12,000 jobs from our network of clients',
+    '12,000 jobs from our network of loyal customers',
     '12,000 jobs from our partner hospitals',
     'Search 12,000 jobs from our customers',
     '12,000 jobs from our website',
@@ -543,7 +545,7 @@ describe('what a front page says of its site', () => {
     'Zeitarbeit in unserem Kundendienst',
     'Travail en intérim dans notre service client',
     '12,000 jobs across our sites',
-    '12,000 jobs available at our networks',
+    '12,000 jobs across our networks',
     '海運の求人情報を掲載',
     '海運の仕事紹介',
   ])('is an employer’s own words: %s', (title) => {
