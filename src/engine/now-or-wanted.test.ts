@@ -25,6 +25,11 @@ describe('a question about pay', () => {
     'What salary were you on?',
     'How much are you making?',
     'What were you being paid?',
+    'What salary do you receive?',
+    'How much salary did you receive?',
+    'What salary are you receiving?',
+    'Leaving salary',
+    'Salary on leaving',
     'How much do you get paid?',
     'How much did you get paid?',
     ...['Final salary', 'Final pay', 'Final compensation', 'Ending salary'],
@@ -104,6 +109,8 @@ describe('a question about pay', () => {
     'Final salary requirements',
     'How much do you want to get paid?',
     'What salary are you on the lookout for?',
+    'What salary do you hope to receive?',
+    'What salary would you like to receive?',
     'What are your pay bands?',
     'What is your pay band?',
     'What are your salary goals?',
@@ -183,6 +190,11 @@ describe('a question about a start date', () => {
     'Start date of current or most recent job',
     'Start date of previous and current role',
     'Start date of current/last job',
+    'What was your start date?',
+    'If you have worked here before, what was your start date?',
+    'What was your most recent starting date?',
+    'Current job start date (preferred format MM/YYYY)',
+    'Start date of your current job (earliest first)',
     'Start date of current employment',
     ...['present', 'prior', 'former', 'recent', 'latest'].map((then) => `${then} job start date`),
   ])('is on a job they have, or had: %s', (label) => {
@@ -222,7 +234,10 @@ describe('a question about a start date', () => {
       ...['Tell us about your current job', 'About your previous employer', 'Certification 2'],
       ...['Work history', 'Licences'],
     ]) {
-      for (const label of ['Start date (MM/YYYY)', 'Start date (required)', 'Started', 'Start *']) {
+      for (const label of [
+        ...['Start date (MM/YYYY)', 'Start date (required)', 'Started', 'Start *'],
+        'Start date (preferred format: MM/YYYY)',
+      ]) {
         expect(asksWhenAJobBegan(field(label, { group })), `${group}: ${label}`).toBe(true);
       }
     }
@@ -242,6 +257,7 @@ describe('a question about a start date', () => {
 
   it('is on the job they’d take where it says so in such a part', () => {
     for (const label of [
+      ...['Start date (desired)', 'Starting date: earliest'],
       ...['When could you start?', 'When can you start?', 'When are you able to start?'],
       ...['Earliest start date', 'Available from', 'Availability', 'Notice period'],
       ...[
@@ -287,6 +303,13 @@ describe('a question about a start date', () => {
     ...['Desired', 'Earliest', 'Ideal', 'Preferred', 'Proposed', 'Soonest', 'Target'].map(
       (when) => `${when} start date (after completing your degree)`,
     ),
+    'What is your start date?',
+    'What was your desired start date?',
+    ...['available', 'possible', 'employment', 'job'].map(
+      (what) => `Earliest ${what} start date after university`,
+    ),
+    'Earliest date to start after university',
+    'Preferred day to start after your degree',
   ])('is on the job they’d take: %s', (label) => {
     expect(asksWhenAJobBegan(field(label))).toBe(false);
   });

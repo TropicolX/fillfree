@@ -20,7 +20,7 @@ const WANTED_NOW = new RegExp(`${NOW}${TOGETHER}${WANTED}|${WANTED}${TOGETHER}${
 const SAYS_NOW = new RegExp(NOW);
 /** What they earn, with no word for when: "How much do you earn?", "What are you paid?". */
 const EARNS =
-  /\b(?:do|did) you (?:earn|make|get paid)\b|\b(?:are|were) you (?:earning|making|paid|being paid|on(?! the\b))\b|\b(?:salary|pay|compensation) history\b|\b(?:final|ending) (?:salary|pay|compensation)\b(?! (?:expect|require))/;
+  /\b(?:do|did) you (?:earn|make|receive|get paid)\b|\b(?:are|were) you (?:earning|making|receiving|paid|being paid|on(?! the\b))\b|\b(?:salary|pay|compensation) (?:history|on leaving)\b|\b(?:final|ending|leaving) (?:salary|pay|compensation)\b(?! (?:expect|require))/;
 /** Theirs, and what they earn unless something says it's what they'd like: "What is your salary?". */
 const WHAT_IS = /\bwhat(?:'s| is| are| was| were) your\b/;
 const LIKED = new RegExp(
@@ -39,6 +39,7 @@ const JOB_BEGAN = new RegExp(
     String.raw`\b${JOB}\b\W{0,3}(?:'s )?start(?:ing)? date\b`,
     String.raw`\bstart(?:ing)? date(?:\W{1,3}| (?:of|in|at|for|with|on) )(?:your |the |my )?(?:${JOB}|(?:[\p{L}&/-]+ ){0,3}${PAST})\b`,
     String.raw`\b${PAST}\W{1,3}start(?:ing)? date\b`,
+    String.raw`\bwhat was your (?:[\p{L}-]+ ){0,2}start(?:ing)? date\b`,
   ].join('|'),
   'u',
 );
@@ -51,8 +52,15 @@ const ON_A_JOB = new RegExp(String.raw`\b${JOB}\b`);
 /** What says a heading is on the new job too: "Availability and experience", "Employment type". */
 const NEW_JOB_TOO =
   /\b(?:application|availability|available for|compensation|desired|eligibility|expectations?|future|notice|pay|preferences?|salary|sought|terms|types?|you'd)\b/;
-/** The start they'd like, whatever's said beside it: "Earliest start date after your degree". */
-const LIKED_START = /\b(?:desired|earliest|ideal|preferred|proposed|soonest|target)\b/;
+/**
+ * The start they'd like, whatever's said beside it: "Earliest start date after your degree", but not
+ * "Current job start date (preferred format MM/YYYY)".
+ */
+const OF_CHOICE = '(?:desired|earliest|ideal|preferred|proposed|soonest|target)';
+const LIKED_START = new RegExp(
+  String.raw`\b${OF_CHOICE}(?: (?:available|date|day|employment|job|possible|to))* start|\bstart(?:ing)? date\W{1,3}${OF_CHOICE}\b(?! \p{L})`,
+  'u',
+);
 /** In a part on a past job, still on the one they'd take: "When could you start?". */
 const COULD_START = /\b(?:able|availab\w*|can|could|like|notice|soon)\b/;
 
