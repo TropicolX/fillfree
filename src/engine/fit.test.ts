@@ -37,6 +37,19 @@ describe('text as it’s compared', () => {
     expect(plain('Đakovo, Þingvellir, Diyarbakır')).toBe('dakovo thingvellir diyarbakir');
   });
 
+  it('is the same however much of a text is in plain letters', () => {
+    for (const text of [
+      ...['  Night  Purser (Ystad), 2nd class ', 'C++/C# Diver_3', '~{Deck}|`hand`', '', ' - '],
+      ...['Purser\u00a0II\tNight\ufeff', 'Löpare i Föhrhafen', 'Night\u2013Purser’s', 'Cook ½ ²'],
+      ...['Straẞe, Æbelø', 'Λιμάνι\u0301', 'Cook\u0301 e\u0301', 'ﬁve ٣ ３', 'İzmir K', '\u0301'],
+    ]) {
+      // With a letter that no other is written for, none of the text is read as plain letters are.
+      const [first, ...rest] = plain(`海 ${text}`).split(' ');
+      expect(first, text).toBe('海');
+      expect(plain(text), text).toBe(rest.join(' '));
+    }
+  });
+
   it('are the same words whether they’re in plain letters or not', () => {
     for (const text of [
       ...['Night Purser (Ystad), 2nd  class', 'C++/C# Diver_3', '', ' - ', 'Purser\u00a0II\tNight'],

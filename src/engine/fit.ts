@@ -99,19 +99,25 @@ const LETTERS: Readonly<Record<string, string>> = {
   ı: 'i',
 };
 
-/** Text as options are compared: no accents, no case, no punctuation, single spaces. */
-export const plain = (text: string) =>
-  text
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .replace(/[øæœßłđþı]/g, (letter) => LETTERS[letter] ?? letter)
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim();
+/** Whether a text is in plain letters alone, as most are: those are quicker to read. */
+const isPlain = (text: string) => /^[ -~\s]*$/.test(text);
 
-/** The words of a text so. Most are in plain letters, whose words are found in half the time. */
+/** Text as options are compared: no accents, no case, no punctuation, single spaces. */
+export const plain = (text: string): string => {
+  const bare = isPlain(text)
+    ? text.toLowerCase()
+    : text
+        .normalize('NFD')
+        .replace(/\p{M}/gu, '')
+        .toLowerCase()
+        .replace(/[øæœßłđþı]/g, (letter) => LETTERS[letter] ?? letter);
+  // Most of the others are plain without their accents.
+  return bare.replace(isPlain(bare) ? /[^a-z\d]+/g : /[^\p{L}\p{N}]+/gu, ' ').trim();
+};
+
+/** The words of a text so. */
 export const plainWords = (text: string): string[] =>
-  /^[ -~\s]*$/.test(text)
+  isPlain(text)
     ? (text.toLowerCase().match(/[a-z\d]+/g) ?? [])
     : plain(text).split(' ').filter(Boolean);
 
