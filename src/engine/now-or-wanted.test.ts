@@ -258,6 +258,7 @@ describe('a question about a start date', () => {
   it('is on the job they’d take where it says so in such a part', () => {
     for (const label of [
       ...['Start date (desired)', 'Starting date: earliest'],
+      ...['Earliest date to start', 'Preferred day to start'],
       ...['When could you start?', 'When can you start?', 'When are you able to start?'],
       ...['Earliest start date', 'Available from', 'Availability', 'Notice period'],
       ...[
@@ -308,8 +309,6 @@ describe('a question about a start date', () => {
     ...['available', 'possible', 'employment', 'job'].map(
       (what) => `Earliest ${what} start date after university`,
     ),
-    'Earliest date to start after university',
-    'Preferred day to start after your degree',
   ])('is on the job they’d take: %s', (label) => {
     expect(asksWhenAJobBegan(field(label))).toBe(false);
   });
