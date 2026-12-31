@@ -7,24 +7,21 @@ import { writtenIn } from '../../lib/written-in';
 
 /**
  * Where none of the jobs read fits the profile well: "None fits your profile well yet.", or, with
- * none scored, that none has a posting to read. `yours` is the profile, as "your profile". While the
- * scores of some are to come (`isScoring`), it's of those scored so far.
+ * none scored, that none has a posting to read. `yours` is the profile, as "your profile".
  */
 export function noneWellWords(
   jobs: number,
   scored: number,
   yours: string,
-  { isScoring = false, locale = writtenIn() }: { isScoring?: boolean; locale?: string } = {},
+  { locale = writtenIn() }: { locale?: string } = {},
 ): string {
-  if (scored === 0 && isScoring) return 'None is scored yet.';
   if (scored === 0)
     return jobs === 1
       ? 'It has no posting to read, so it isn’t scored yet.'
       : 'None has a posting to read, so none is scored yet.';
   if (scored === jobs)
     return scored === 1 ? `It doesn’t fit ${yours} well yet.` : `None fits ${yours} well yet.`;
-  const which = isScoring ? 'scored so far' : 'with a posting to read';
   return scored === 1
-    ? `The one ${which} doesn’t fit ${yours} well yet.`
-    : `None of the ${scored.toLocaleString(locale)} ${which} fits ${yours} well yet.`;
+    ? `The one with a posting to read doesn’t fit ${yours} well yet.`
+    : `None of the ${scored.toLocaleString(locale)} with a posting to read fits ${yours} well yet.`;
 }

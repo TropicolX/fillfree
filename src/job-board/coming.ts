@@ -18,6 +18,21 @@ const BoardComing = z.object({
 });
 export type BoardComing = z.infer<typeof BoardComing>;
 
+/**
+ * How many open jobs the board has, once that's known, and how much of them is here, 0 to 1: of
+ * every shelf but those `leftOut`.
+ */
+export function openJobsOf(
+  told: BoardComing | undefined,
+  leftOut: readonly string[] = [],
+): { all: number | undefined; share: number } {
+  if (told === undefined) return { all: undefined, share: 0 };
+  const shelves = told.shelves.filter(({ shelf }) => !leftOut.includes(shelf));
+  const all = shelves.reduce((sum, { jobs }) => sum + jobs, 0);
+  const here = shelves.reduce((sum, { jobs, share }) => sum + jobs * share, 0);
+  return { all, share: all === 0 ? 0 : here / all };
+}
+
 const CHANNEL = 'board-coming';
 /** The least time between two that are told, in milliseconds: it's drawn as moving all the same. */
 const APART = 100;

@@ -253,22 +253,20 @@ function useTally({ count, tally }: AllOf): Tally | undefined {
   return now ?? kept;
 }
 
-/**
- * Rows held in their place while the jobs, or their order, come in, `waiting` said of them: nothing
- * where a line over them says it.
- */
-function Rows({ waiting }: { waiting?: string }) {
-  const rows = (
-    <div className={styles['loading']} aria-hidden="true">
-      {[0, 1, 2].map((each) => (
-        <div key={each} className={styles['skeletonRow']}>
-          <Skeleton type="body" width="long" />
-          <Skeleton type="small" width="medium" />
-        </div>
-      ))}
-    </div>
+/** Rows held in their place while the jobs, or their order, come in, `waiting` said of them. */
+function Rows({ waiting }: { waiting: string }) {
+  return (
+    <Loading label={waiting}>
+      <div className={styles['loading']} aria-hidden="true">
+        {[0, 1, 2].map((each) => (
+          <div key={each} className={styles['skeletonRow']}>
+            <Skeleton type="body" width="long" />
+            <Skeleton type="small" width="medium" />
+          </div>
+        ))}
+      </div>
+    </Loading>
   );
-  return waiting === undefined ? rows : <Loading label={waiting}>{rows}</Loading>;
 }
 
 export function JobsPage({
@@ -393,7 +391,6 @@ export function JobsPage({
   const isOfSearch = listed !== undefined && isSet(listed.search);
   // Out of the ones it looks among: every country's, where it says where.
   const among = listed !== undefined && saysWhere(listed.search) ? all.everywhere : all.count;
-  const countLine = isOfSearch ? `${figure(found)} of ${jobsCount(among)}` : jobsCount(among);
   const bar = useRef<HTMLDivElement>(null);
   const saved = useSyncExternalStore(searches.saved.subscribe, searches.saved.value);
   const inUse = savedAs(saved, search);
@@ -640,7 +637,6 @@ export function JobsPage({
     },
     [readEvery, fit, hadSome],
   );
-  useBoardNews(jobBoard, asks, among === 0, showNew);
   // Pressed with the page open, "Jobs" is the page as it opens: the latest, from the top.
   const showLatest = useCallback(() => {
     // A job that's open closes with it, and the list isn't put back where it was.
@@ -650,7 +646,14 @@ export function JobsPage({
     if (asksNow.current?.read.isAsLeft !== true) void showNew();
   }, [showNew]);
   usePressed('jobs', showLatest);
-  const choice = useBoardChoice(jobBoard, asks?.read, search, all.everywhere);
+  // Once it's all been asked for there's nothing more to wait for, whether or not it came.
+  const showLast = useCallback(() => {
+    void showNew({ lastly: true });
+  }, [showNew]);
+  const choice = useBoardChoice(jobBoard, asks?.read, search, all.everywhere, showLast);
+  const { waitsFor } = choice;
+  const holds = choice.holds === true && found > 0 && onPage !== undefined;
+  useBoardNews(jobBoard, asks, { isEmpty: among === 0, holds }, showNew);
   // Nothing's said of what a search finds before the jobs it's for are here.
   const awaited = found === 0 && choice.lacks === 'coming';
   // How many more there are in other countries, said once there's no more in theirs.
@@ -696,7 +699,17 @@ export function JobsPage({
     : isNone
       ? undefined
       : emptyBoard && isEmptyNow(emptyBoard);
-  const pageLine = pages > 1 ? `Page ${figure(page)} of ${figure(pages)}` : undefined;
+  // How many there are is the head's to say until they're all here, and a search's are so far.
+  const isSoFar = choice.lacks === 'coming';
+  const isAmongAll = waitsFor !== 'jobs' && !isSoFar;
+  const countLine = isAmongAll
+    ? isOfSearch
+      ? `${figure(found)} of ${jobsCount(among)}`
+      : jobsCount(among)
+    : isOfSearch && found > 0
+      ? `${jobsCount(found)}${isSoFar ? ' so far' : ''}`
+      : '';
+  const pageLine = pages > 1 && isAmongAll ? `Page ${figure(page)} of ${figure(pages)}` : undefined;
   const hasMore = isOfSearch && page === pages && elsewhere > 0;
   const moreLine = hasMore ? elsewhereWords(elsewhere, ' more') : undefined;
   // That it can be looked for comes with the list. The rest follows a press.
@@ -835,12 +848,15 @@ export function JobsPage({
   if (all.everywhere === 0 && choice.lacks === 'coming') {
     return (
       <>
-        <PageHead title="Jobs" counting band />
+        <JobsHead
+          all={all}
+          coming={choice.soFar}
+          isCounting
+          resumeVisit={resumeVisit}
+          countries={choice.countries}
+        />
         <PageBody reading>
-          <div className={styles['feed']}>
-            {choice.line}
-            <Rows />
-          </div>
+          <Rows waiting="Loading your jobs" />
         </PageBody>
       </>
     );
@@ -875,7 +891,8 @@ export function JobsPage({
         all={all}
         fit={shown.fit}
         tally={tally}
-        isScoring={shown.jobs.read.lacksFits}
+        coming={choice.soFar}
+        isCounting={waitsFor !== undefined}
         resumeVisit={resumeVisit}
         week={week}
         since={shown.came}
@@ -932,7 +949,7 @@ export function JobsPage({
             />
             <div className={styles['countLine']}>
               <div className={styles['counted']}>
-                <p className={styles['count']}>{countLine}</p>
+                {countLine !== '' && <p className={styles['count']}>{countLine}</p>}
                 {pageLine !== undefined && <p className={styles['onPage']}>{DOT + pageLine}</p>}
               </div>
               <VisuallyHidden role="status">{said}</VisuallyHidden>
@@ -978,7 +995,7 @@ export function JobsPage({
           {/* One element open or not, so the list stays as it is when a job opens beside it. */}
           <div className={beside ? styles['beside'] : undefined} data-glide>
             {awaited ? (
-              <Rows />
+              <Rows waiting="Loading your jobs" />
             ) : found === 0 && !searching && choice.lacks === 'failed' ? (
               // Why there are none is said over the list.
               <div />

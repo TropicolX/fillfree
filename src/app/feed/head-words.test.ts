@@ -20,19 +20,6 @@ describe('the Jobs head’s sentence where none fits well', () => {
     );
   });
 
-  it('counts only those scored so far, while the scores of some are to come', () => {
-    const isScoring = { isScoring: true, locale: 'en-GB' };
-    expect(noneWellWords(2070, 1904, 'your profile', isScoring)).toBe(
-      'None of the 1,904 scored so far fits your profile well yet.',
-    );
-    expect(noneWellWords(3, 1, 'your profile', isScoring)).toBe(
-      'The one scored so far doesn’t fit your profile well yet.',
-    );
-    for (const jobs of [1, 3]) {
-      expect(noneWellWords(jobs, 0, 'your profile', isScoring)).toBe('None is scored yet.');
-    }
-  });
-
   it('says none is scored where none has a posting to read, or that one isn’t', () => {
     expect(noneWellWords(2, 0, 'your profile')).toBe(
       'None has a posting to read, so none is scored yet.',

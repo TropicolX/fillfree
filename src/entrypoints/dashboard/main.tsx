@@ -81,6 +81,7 @@ import { standingOf } from '../../app/settings/standing';
 import { startupJobsKey } from '../../app/settings/startup-jobs-key';
 import { Shell } from '../../app/Shell';
 import { ThemeProvider } from '../../app/theme';
+import { comingNow } from '../../job-board/coming';
 import { STARTUP_JOBS_KEY } from '../../job-board/startup-jobs';
 import { SecretStore } from '../../secrets/secret-store';
 import { applicationFor, whereToApply } from '../../jobs/employer-page';
@@ -318,6 +319,7 @@ async function start() {
   const fitNow = fitKeeper({ ...profileStores, bank });
   const board = jobBoard(getDb(), settings, {
     ask: askForBoard,
+    coming: comingNow(),
     startupJobsKey: () => secrets.get(STARTUP_JOBS_KEY),
     everySite: { isAllowed: () => isInEverySite(), allow: () => askForEverySite() },
   });

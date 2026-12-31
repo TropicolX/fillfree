@@ -4,7 +4,6 @@ import type { JobsByPlace } from '../../job-board/places';
 import {
   boxesTicked,
   chosenNow,
-  gettingWords,
   placesFound,
   placesToChoose,
   placesWords,
@@ -167,21 +166,6 @@ describe('the countries the job board’s jobs are in', () => {
       'all countries but the EU and EEA',
     );
     expect(placesWords(eu.slice(1))).toBe('Belgium, Bulgaria and 27 more');
-  });
-
-  it.each([
-    [['everywhere'], 'Getting the 2,070 jobs in all countries…'],
-    [['unsaid'], 'Getting the 99 jobs in places they don’t name…'],
-    // Not a country's, listed with those open to all of Europe, nor all but one's.
-    [['SE'], 'Getting the jobs in Sweden…'],
-    [['SE', 'DE'], 'Getting the jobs in Sweden and Germany…'],
-    [['everywhere', 'but:DE'], 'Getting the jobs in all countries but Germany…'],
-  ])('say how many are on their way, where that’s known: %j', (coming, words) => {
-    const counts = countsOf({ everywhere: 2070, ...COUNTS.places });
-    expect(gettingWords(coming, counts)).toBe(words);
-    for (const none of [undefined, countsOf({})]) {
-      expect(gettingWords(coming, none)).toBe(`Getting the jobs in ${placesWords(coming)}…`);
-    }
   });
 
   it('are all named where there’s room for them', () => {
