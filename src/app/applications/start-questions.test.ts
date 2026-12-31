@@ -103,6 +103,24 @@ describe('what a queue asks before it starts', () => {
     expect(asks.asked.map(({ field: { label } }) => label)).toEqual(['Desired salary band']);
   });
 
+  it('asks what they earn now in the form’s own words, as no card asks it', () => {
+    const asks = asksOf(
+      [
+        { ...asked('Current salary', 'salary', ['1']), isPast: true },
+        { ...asked('Current job start date', 'start-date', ['1']), isPast: true },
+        asked('Salary expectations', 'salary', ['1']),
+      ],
+      [waiting('1')],
+      [],
+    );
+
+    expect(asks.cards).toEqual([{ topic: 'salary', from: ['1'] }]);
+    expect(asks.asked.map(({ field: { label } }) => label)).toEqual([
+      'Current salary',
+      'Current job start date',
+    ]);
+  });
+
   it('leaves years in the kind of role to the run, which answers them from the jobs their AI names', () => {
     const role = 'How many years of experience do you have in this type of role?';
     const sonar = 'How many years of experience do you have with sonar?';

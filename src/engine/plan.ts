@@ -22,7 +22,7 @@ import {
 import { dialFit, fit, holdsValue, lacksItsCode, type Fit } from './fit';
 import { profileValue } from './profile-values';
 import { keptWords } from './kept-words';
-import { hasItsEnd } from './now-or-wanted';
+import { asksOfThePast } from './now-or-wanted';
 import { savedFit, savedRange } from './saved-fit';
 import { fitSchool } from './schools';
 import { workedHere } from './worked-here';
@@ -107,7 +107,7 @@ type Outcome =
       why: 'never-guessed' | 'missing' | 'no-fit' | 'no-code';
       /** What they saved that its field can't take, where which part to give is theirs to choose. */
       saved?: string;
-      /** It's on a job or a course they had, by the end asked beside it, so nothing saved says it. */
+      /** It's on a job or a course they have or had, so nothing saved says it (`asksOfThePast`). */
       isPast?: true;
     }
   /**
@@ -222,8 +222,9 @@ function ownStep(field: Field, answers: Answers, form: readonly Field[], entries
       ? entryStep(field, entry, answers)
       : { field, topic, by: 'person', why: 'never-guessed' };
   }
-  // A start asked with its end is a past job's too, where no group says so.
-  if (topic === 'start-date' && hasItsEnd(field, form)) {
+  // What they'd like never answers for what they have: what they earn now, or when the job they
+  // have began, is theirs to say.
+  if (asksOfThePast(field, topic, form)) {
     return { field, topic, by: 'person', why: 'never-guessed', isPast: true };
   }
   // A never-guessed question takes a saved answer or the person's, never a model's (SPEC 2.4).
@@ -237,7 +238,7 @@ function ownStep(field: Field, answers: Answers, form: readonly Field[], entries
       answers.jobIn,
     );
     if (fitted !== undefined) return { field, topic, by: 'code', from: 'saved', fit: fitted };
-    const range = savedRange(field, topic, answers.saved);
+    const range = topic === 'salary' ? savedRange(field, answers.saved) : undefined;
     return {
       ...{ field, topic, by: 'person', why: 'never-guessed' },
       ...(range === undefined ? {} : { saved: range }),

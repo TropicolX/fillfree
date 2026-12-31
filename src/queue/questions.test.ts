@@ -150,6 +150,36 @@ describe('the queue’s questions before it starts', () => {
     expect(asked[0]).not.toHaveProperty('keptAs');
   });
 
+  it('tells a past job’s pay and start from the ones they’d like, also where they’re asked alike', async () => {
+    const words = (label: string, name: string) => question(label, true, name, 'input_text', []);
+    FORMS['105'] = {
+      questions: [
+        words('Current salary', 'question_1'),
+        words('Start date', 'question_2'),
+        words('End date', 'question_3'),
+      ],
+    };
+    FORMS['106'] = {
+      questions: [words('Salary expectations', 'question_1'), words('Start date', 'question_2')],
+    };
+    const { asked } = await beforeStarting(
+      ['105', '106'].map((id) =>
+        queued(id, `https://job-boards.greenhouse.io/northwindfreight/jobs/${id}`),
+      ),
+      sources({ profile: PROFILE, saved: [], workIn: [] }),
+    );
+
+    expect(
+      asked.map(({ field: { label }, isPast, keptAs, from }) => [label, isPast, keptAs, from]),
+    ).toEqual([
+      ['Current salary', true, 'Current salary', ['105']],
+      // Nothing kept: its words are the other form's too, and it's asked as its run comes to it.
+      ['Start date', true, undefined, ['105']],
+      ['Salary expectations', undefined, 'Salary expectations', ['106']],
+      ['Start date', undefined, 'Start date', ['106']],
+    ]);
+  });
+
   it('leaves a job whose answers can’t be read to ask as it runs, and gathers the rest', async () => {
     const answers = { profile: PROFILE, saved: [], workIn: [] };
     const { asked, unread } = await beforeStarting(WAITING.slice(0, 2), {

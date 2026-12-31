@@ -1,4 +1,5 @@
 import type { Field } from '../page/snapshot/fields';
+import type { Topic } from './classify';
 
 /*
  * Whether a question about pay or a start asks what the person has, or had, and not what they'd
@@ -45,7 +46,7 @@ function saysNeither(words: string): boolean {
 
 /** The day a job they have, or had, began: "Current job start date", "Current or last role". */
 const THEN = '(?:current|present|previous|prior|former|past|last|(?:most )?recent|latest)';
-const JOB = String.raw`${THEN}(?:(?: or | and |\s?/\s?)${THEN})* (?:(?:full|part)[- ]time )?(?:jobs?|roles?|positions?|posts?|employment|employers?|compan(?:y|ies))`;
+const JOB = String.raw`${THEN}(?:(?: \(?(?:or|and) |\s?/\s?)${THEN}\)?)* (?:(?:full|part)[- ]time |(?:\d+|two|three) )?(?:jobs?|roles?|positions?|posts?|employment|employers?|compan(?:y|ies)|organi[sz]ations?|workplaces?|firms?)`;
 /** What a form has a part for each of, with the day each began: "Work experience", "Education". */
 const PAST = String.raw`(?:experiences?|history|education|studies|schools?|colleges?|universit(?:y|ies)|degrees?|courses?|qualifications?|volunteering)`;
 const JOB_BEGAN = new RegExp(
@@ -138,3 +139,12 @@ export function asksWhenAJobBegan(field: Field): boolean {
   if (isInPastPart(field)) return !COULD_START.test(label);
   return JOB_BEGAN.test(asked({ ...field, group: '' }));
 }
+
+/**
+ * Whether a question is on the pay or the start of a job or a course they have or had, by its
+ * words, its part's heading or the end asked after it.
+ */
+export const asksOfThePast = (field: Field, topic: Topic, form: readonly Field[]): boolean =>
+  topic === 'salary'
+    ? asksWhatTheyEarn(field)
+    : topic === 'start-date' && (asksWhenAJobBegan(field) || hasItsEnd(field, form));

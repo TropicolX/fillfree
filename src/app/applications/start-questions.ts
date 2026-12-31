@@ -157,9 +157,10 @@ function ownAsked(each: Asked): OwnAsked | undefined {
  * Sorts what only the person can answer onto cards and the rest: each card once, however many
  * forms ask it and in whatever words, with every application asking it. A card asks only where
  * nothing is saved for it (`saved`): a saved answer that won't fit a form's choices leaves that
- * form's question, in its own words, and answering the card would only overwrite it. A part of
- * a past job or school is left out: nothing saved before can fill it, so it's asked as its run
- * comes to it.
+ * form's question, in its own words, and answering the card would only overwrite it. What
+ * they earn now, or when the job they have began, is asked in its own words too: no card asks
+ * that. A part of a past job or school is left out: nothing saved before can fill it, so it's
+ * asked as its run comes to it.
  */
 export function asksOf(
   asked: readonly Asked[],
@@ -171,7 +172,7 @@ export function asksOf(
   const rest: OwnAsked[] = [];
   for (const each of asked) {
     if (numberedOf(each.field) !== undefined) continue;
-    const card = each.why === 'never-guessed' ? cardOf(each) : undefined;
+    const card = each.why === 'never-guessed' && !each.isPast ? cardOf(each) : undefined;
     const topic = card !== undefined && !saved.includes(card) ? card : undefined;
     if (topic === undefined) {
       const own = ownAsked(each);

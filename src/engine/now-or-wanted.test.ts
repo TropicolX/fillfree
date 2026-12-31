@@ -367,6 +367,7 @@ describe('a question about a start date', () => {
     'Current job start date (preferred format MM/YYYY)',
     'Start date of your current job (earliest first)',
     'Start date of current employment',
+    'Current organization start date',
     ...['present', 'prior', 'former', 'recent', 'latest'].map((then) => `${then} job start date`),
   ])('is on a job they have, or had: %s', (label) => {
     expect(asksWhenAJobBegan(field(label))).toBe(true);
@@ -376,6 +377,10 @@ describe('a question about a start date', () => {
     for (const group of [
       ...['Current job', 'Current or most recent job', 'Current/last employer'],
       ...['Current full-time role', 'Previous part time job'],
+      ...['Current organization', 'Most recent organisation', 'Previous organisations'],
+      ...['Current workplace', 'Last two workplaces', 'Current firm', 'Previous firms'],
+      ...['Current (or most recent) employer', 'Your most recent (or current) job'],
+      ...['Current (and previous) job', 'Last 3 jobs', 'Last three jobs', 'Past 10 roles'],
       ...['Work experience', 'Experience', 'Your previous experiences', 'Employment history'],
       ...['Education', 'Education & training', 'Your studies', 'High school', 'College'],
       ...['University', 'Degree', 'Course', 'Qualification', 'Qualifications', 'Volunteering'],
