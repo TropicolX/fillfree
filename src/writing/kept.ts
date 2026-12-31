@@ -8,30 +8,51 @@
 const JOINING = new Set(
   (
     'about after again ago all also although and another any are around away back because been ' +
-    'before being bit both but came can could did didn’t does doesn’t doing done don’t down each ' +
-    'even ever every for from get gets getting give given goes going gone got had hadn’t has have ' +
-    'having her here him his how i’d i’ll i’m i’ve into isn’t it’s its just kept knew know let like ' +
-    'lot made make many more most much need needed never not now off one only onto other our out ' +
-    'over own put really said same saw say see she should some still such take taken than that ' +
-    'that’s the their them then there these they they’d thing things this those though through too ' +
-    'took until upon use used very want wanted was wasn’t way we’d well went were weren’t what when ' +
-    'where which while who why will with without won’t work would wouldn’t yet you your'
+    'before being bit both but came can could did does doing done down each even ever every for ' +
+    'from get gets getting give given goes going gone got had has have having her here him his how ' +
+    'into its just kept knew know let like lot made make many more most much need needed never not ' +
+    'now off one only onto other our out over own put really said same saw say see she should some ' +
+    'still such take taken than that the their them then there these they thing things this those ' +
+    'though through too took until upon use used very want wanted was way well went were what when ' +
+    'where which while who why will with without work would yet you your'
   ).split(' '),
 );
 
-/** A word without its ending, so "missed", "misses" and "missing" are one. */
-const stemOf = (word: string) =>
-  word.replace(/’s$/u, '').replace(/(?:ing|ied|ies|ed|es|ly|(?<!s)s|e|y)$/u, '');
+/** A word as it's compared: one kind of apostrophe, and no "’s", "’re" or "n’t" on its end. */
+const bare = (word: string) =>
+  word
+    .toLowerCase()
+    .replace(/['‘]/gu, '’')
+    .replace(/(?:n’t|’(?:s|re|ve|ll|d|m))$/u, '');
+
+/** An ending taken off a word, where a word of three letters or more is left. */
+const without = (word: string, ending: RegExp, instead = '') => {
+  const left = word.replace(ending, instead);
+  return left.length >= 3 && /[aeiouy]/u.test(left) ? left : word;
+};
+
+/**
+ * A word without its ending, so its forms are one: "plan", "plans", "planned" and "planning", or
+ * "try", "tries" and "tried". It's for comparing, and needn't be a word: "note" and "noted" are both
+ * "not".
+ */
+export function stemOf(word: string): string {
+  const one = without(
+    without(without(bare(word), /ies$/u, 'y'), /(?<=s|x|z|ch|sh)es$/u),
+    /(?<![su])s$/u,
+  );
+  const done = without(without(without(one, /ied$/u, 'y'), /(?:ed|ing)$/u), /(?<=\p{L}{4})ly$/u);
+  return without(done, /e$/u)
+    .replace(/(\p{L})\1$/u, '$1')
+    .replace(/y$/u, 'i');
+}
 
 /** The words of some text that carry what it says, each by its stem. */
 export function stemsOf(text: string): Set<string> {
-  const words =
-    text
-      .toLowerCase()
-      .replace(/['‘]/gu, '’')
-      .match(/[\p{L}\p{N}][\p{L}\p{N}’]*/gu) ?? [];
+  const words = text.match(/[\p{L}\p{N}][\p{L}\p{N}'‘’]*/gu) ?? [];
   return new Set(
     words
+      .map(bare)
       .filter((word) => (word.length > 2 || /^\p{N}+$/u.test(word)) && !JOINING.has(word))
       .map(stemOf),
   );

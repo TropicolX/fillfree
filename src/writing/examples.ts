@@ -25,6 +25,6 @@ export const EXAMPLES: readonly Example[] = [
     themes: ['disagreement', 'lead'],
     words:
       'My teammate wanted to rewrite our checkout page and I didn’t, because we had a release in two weeks and I thought we’d break something. We went back and forth on the PR for about two days. Eventually I just called him, and it turned out he was mostly worried about one part that kept causing bugs. So we fixed that part and left the rest until after the release. We did do the rewrite later, and he was right that it needed it.',
-    about: ['checkout', 'the PR', 'causing bugs', 'back and forth'],
+    about: ['checkout', 'PR', 'causing bugs', 'back and forth'],
   },
 ];

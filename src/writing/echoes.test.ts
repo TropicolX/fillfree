@@ -33,8 +33,17 @@ describe('the examples an AI is shown', () => {
       for (const one of about)
         for (const said of [one, `${one}s`, one.toUpperCase()])
           expect(echoesIn(`I salted the ${said} ramp.`, { examples, given: GIVEN }), said).toEqual([
-            one.toLowerCase(),
+            one,
           ]);
+    }
+    for (const [said, one] of [
+      ['I sent apologies to the crew.', 'apology'],
+      ['I discounted the salt.', 'discount'],
+      ['I put a PR in.', 'PR'],
+    ] as const) {
+      expect(echoesIn(said, { examples, given: GIVEN }), said).toEqual([one]);
+      // And in any form they gave it, it's theirs.
+      expect(echoesIn(said, { examples, given: `There were ${one}s.` }), said).toEqual([]);
     }
   });
 
@@ -43,6 +52,16 @@ describe('the examples an AI is shown', () => {
     const answer = 'There was a discount on the salt, after some back and forth.';
     expect(echoesIn(answer, { examples, given: GIVEN })).toEqual(['discount', 'back and forth']);
     expect(echoesIn(answer, { examples, given })).toEqual([]);
+  });
+
+  it('are no echo in the words round what the person gave', () => {
+    const given = 'I wanted to rewrite our checkout page.';
+    const said = (answer: string) => echoesIn(answer, { examples, given });
+    expect(said('We wanted to rewrite our checkout page and more.')).toEqual([]);
+    // The rest of a phrase that's partly theirs is still held to it.
+    expect(
+      said('We wanted to rewrite our checkout page and I didn’t, because we had a release.'),
+    ).toEqual(["and i didn't because we had a release"]);
   });
 });
 
@@ -65,6 +84,21 @@ describe('another answer', () => {
     // Words the person gave are for any answer to use.
     expect(said('I put salt down so I shut the gate first.')).toEqual(['so i shut the gate first']);
     expect(said('So I shut the gate first.', 'It was icy, so I shut the gate first.')).toEqual([]);
+    expect(said('It was icy so I shut the gate first.', 'I shut the gate first.')).toEqual([]);
+  });
+
+  it('isn’t by the question said back', () => {
+    for (const [asked, both] of [
+      [
+        'Tell me about a time when you disagreed with a colleague.',
+        'a time when I disagreed with a colleague',
+      ],
+      ['Why do you want to join our team?', 'I want to join your team'],
+    ] as const) {
+      const [one, other] = [`It was ${both} once.`, `That was ${both}, so I went.`];
+      expect(echoesIn(one, { answers: [other], given: GIVEN }), both).not.toEqual([]);
+      expect(echoesIn(one, { answers: [other], given: GIVEN, asked }), both).toEqual([]);
+    }
   });
 
   it('isn’t by how anybody joins a sentence up', () => {

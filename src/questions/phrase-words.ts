@@ -34,7 +34,7 @@ export function wordsOf(text: string, names: readonly string[] = []): string[] {
 
 /**
  * A question's words as an answer says them back: "you want to join" as "I want to join", and
- * "what draws you to" as "what draws me to".
+ * "what draws you to" as "what draws me to"; and "join our team" as "join your team".
  */
 const AS_THEIRS: Readonly<Record<string, readonly string[]>> = {
   you: ['i', 'me'],
@@ -42,6 +42,7 @@ const AS_THEIRS: Readonly<Record<string, readonly string[]>> = {
   yours: ['mine'],
   "you're": ["i'm"],
   yourself: ['myself'],
+  our: ['your'],
   are: ['am'],
 };
 

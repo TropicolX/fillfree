@@ -1,7 +1,7 @@
 import { commonRuns } from '../questions/shared-phrases';
-import { wordsOf } from '../questions/phrase-words';
+import { runsOf, saidBack, wordsOf, writtenRuns } from '../questions/phrase-words';
 import type { Example } from './examples';
-import { stemsOf } from './kept';
+import { stemOf, stemsOf } from './kept';
 
 /*
  * What an answer says that somebody else's does (SPEC 4.14: "too close to an example or to another
@@ -17,38 +17,66 @@ const OF_ANOTHER = 5;
 /** ... or whatever they say, as nobody says this many alike by chance. */
 const LONG = 8;
 
+/** The words in a row that make a stretch of what they gave, or of the question, theirs to say. */
+const THEIRS = 3;
+
 export interface Beside {
   /** The examples their AI was shown. */
   examples?: readonly Example[];
   /** Other answers: on this form, or sent before. */
   answers?: readonly string[];
-  /** What the person gave and the question, whose words are for any answer to use. */
+  /** What the person gave, whose words are for any answer to use. */
   given: string;
+  /** The question, whose words are too, as it's asked or as an answer says it back. */
+  asked?: string;
 }
 
-/** A text's words as one line to look in, with a space at each end. */
-const line = (text: string) => ` ${wordsOf(text).join(' ')} `;
+/** A text's words by their stems, as one line to look in, with a space at each end. */
+const stemmed = (text: string) => ` ${wordsOf(text).map(stemOf).join(' ')} `;
 
-/** Whether a line has some words, or many of what they name: "discounts" for "discount". */
-const has = (text: string, words: string) =>
-  [' ', 's '].some((end) => text.includes(` ${words}${end}`));
+/** A run without the stretches of it in `theirs`: what's left on each side of them. */
+function besides(run: readonly string[], theirs: ReadonlySet<string>): string[][] {
+  const isTheirs = run.map((_, at) =>
+    [0, 1, 2].some((back) => {
+      const from = at - back;
+      return from >= 0 && theirs.has(run.slice(from, from + THEIRS).join(' '));
+    }),
+  );
+  return run.reduce<string[][]>(
+    (left, word, at) =>
+      isTheirs[at] === true
+        ? [...left, []]
+        : [...left.slice(0, -1), [...(left.at(-1) ?? []), word]],
+    [[]],
+  );
+}
 
 /**
- * The phrases an answer shares with an example or another answer, and the words of an example's own
- * story, that the person never gave: each once, as the answer's words run.
+ * The phrases an answer shares with an example or another answer, and what an example's own story
+ * is about, that the person never gave: each once, as the answer's words run. A phrase that's partly
+ * theirs is held to the rest of it.
  */
-export function echoesIn(answer: string, { examples = [], answers = [], given }: Beside): string[] {
+export function echoesIn(answer: string, beside: Beside): string[] {
+  const { examples = [], answers = [], given, asked = '' } = beside;
   const words = wordsOf(answer);
-  const theirs = line(given);
+  const theirs = new Set([
+    ...writtenRuns(wordsOf(given), THEIRS),
+    ...runsOf(saidBack(asked), THEIRS),
+  ]);
   const shared = (other: string, fewest: number) =>
     commonRuns(words, wordsOf(other), fewest)
-      .map((run) => run.join(' '))
-      .filter((run) => !theirs.includes(` ${run} `));
+      .flatMap((run) => besides(run, theirs))
+      .filter((run) => run.length >= fewest)
+      .map((run) => run.join(' '));
   const saysMuch = (run: string) => run.split(' ').length >= LONG || stemsOf(run).size >= 2;
-  const said = line(answer);
+  const said = stemmed(answer);
+  const known = stemmed(`${given}\n${asked}`);
+  // "PRs" is too short for its ending to come off.
+  const has = (text: string, one: string) =>
+    [one, `${one}s`].some((form) => text.includes(stemmed(form)));
   const about = examples
-    .flatMap((example) => example.about.map((one) => wordsOf(one).join(' ')))
-    .filter((one) => has(said, one) && !has(theirs, one));
+    .flatMap((example) => example.about)
+    .filter((one) => has(said, one) && !has(known, one));
   return [
     ...new Set([
       ...examples.flatMap((example) => shared(example.words, OF_AN_EXAMPLE)),
