@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { companyAsked } from '../../src/jobs/company-asked';
 import { domainOf } from '../../src/research/site';
+import { applitrack } from './applitrack';
 import { hiringKey, type Hiring } from './hiring';
 import { writeWhole } from './kept-files';
 import { isNamedFor } from './logo-whose';
@@ -59,14 +60,17 @@ function isStock(its: readonly WithLogo[]): boolean {
 /**
  * Whose the logo is of an employer's companies: the only one there, as on every board, or of those on
  * one careers site, any it's named for, and with one of them the few others of what's then a group.
- * The rest are on a site that lists other companies' jobs.
+ * The rest are on a site that lists other companies' jobs, as the districts that share one on
+ * AppliTrack all are: they're no group.
  */
 function onTheirOwn(its: readonly Hiring[]): readonly Hiring[] {
   const site = its[0]?.goesBy ?? '';
   // On a job system's domain, what's before it says whose it is.
-  const name = systemOf(site) === undefined ? (domainOf(site)?.name ?? '') : nameOn(site);
+  const system = systemOf(site);
+  const name = system === undefined ? (domainOf(site)?.name ?? '') : nameOn(site);
   const namedFor = its.filter(({ employer }) => isNamedFor(name, employer.company));
-  const isTheirs = its.length === 1 || (its.length <= FEW && namedFor.length > 0);
+  const isGroup = its.length <= FEW && namedFor.length > 0 && system !== applitrack;
+  const isTheirs = its.length === 1 || isGroup;
   return isTheirs ? its : namedFor;
 }
 

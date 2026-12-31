@@ -75,8 +75,11 @@ function found(...all: On[]) {
     ([, host]) => host,
   );
   const kept = [...sites].map(([host, its]) => {
+    // On a host that many share, a page's address starts with whose it is.
+    const [, whose] = host.split('/');
+    const start = whose === undefined ? '' : `${whose}/onlineapp/`;
     const pages = its.flatMap(([, , company, count]) =>
-      jobs(count, host, `${company.replaceAll(' ', '-')}-`).map(
+      jobs(count, host, `${start}${company.replaceAll(' ', '-')}-`).map(
         (job) => [job.job, { said: '', company, readAt: NOW, job }] as const,
       ),
     );
@@ -236,6 +239,19 @@ describe('the packs of a folder’s logos', () => {
     expect(shown('Northwind Freight', `careers:${group}`)).toBe('A');
     expect(shown('Kelpline', `careers:${group}`)).toBe('A');
     expect(shown('Studio Nord', `careers:${list}`)).toBeUndefined();
+  });
+
+  it('take the one of a site that districts share for the district it’s named for alone', () => {
+    const [shared, own] = ['www.applitrack.com/kelpwick', 'www.applitrack.com/kelpton'];
+    found(
+      ['careers', shared, 'Kelpwick Schools', 2, 'A'],
+      ['careers', shared, 'Pellworth Schools', 1, 'A'],
+      ['careers', own, 'Harbourside Schools', 1, 'B'],
+    );
+    const its = (company: string) => shown(company, 'careers:www.applitrack.com');
+    expect(its('Kelpwick Schools')).toBe('A');
+    expect(its('Pellworth Schools')).toBeUndefined();
+    expect(its('Harbourside Schools')).toBe('B');
   });
 
   describe('leave out a picture', () => {
