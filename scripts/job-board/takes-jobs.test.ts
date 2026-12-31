@@ -213,6 +213,23 @@ describe('a site that takes other companies’ jobs', () => {
   });
 
   it.each([
+    ['Employers', 'Candidates', 'Students', 'Current students', 'For students', 'Alumni'],
+    ['Employers', 'Candidates', 'Future students', 'Prospective students'],
+    ['Für Unternehmen', 'Für Bewerber', 'Studierende', 'Für Studenten', 'Studium'],
+    ['Für Unternehmen', 'Für Bewerber', 'Studieninteressierte'],
+    ['Voor bedrijven', 'Voor kandidaten', 'Studenten', 'Voor studenten'],
+    ['Espace entreprises', 'Espace candidat', 'Étudiants', 'Étudiant', 'Accès étudiants'],
+    ['Espace entreprises', 'Espace candidat', 'Espace étudiant', 'Pour les étudiants'],
+    ['Dla firm', 'Dla kandydata', 'Dla studenta', 'Dla studentów'],
+    ['Dla firm', 'Dla kandydata', 'Dla absolwenta', 'Dla absolwentów'],
+    ['Работодателям', 'Соискателям', 'Абитуриентам', 'Выпускникам', 'Для студентов'],
+    ['企業の方へ', '仕事を探す', '受験生の方へ', '在学生の方へ', '卒業生の方へ'],
+  ])('is a university’s own with “%s” and “%s” beside its students’', (one, other, ...theirs) => {
+    expect(takesJobs(page(one, other, 'Harbour life'))).toBe(true);
+    for (const students of theirs) expect(takesJobs(page(one, other, students))).toBe(false);
+  });
+
+  it.each([
     '採用情報',
     '採用担当からのメッセージ',
     '企業情報',

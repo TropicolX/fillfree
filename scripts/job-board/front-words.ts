@@ -11,6 +11,9 @@ const SOME = String.raw`(?:[\p{L}\d'’-]{1,30} ){0,4}`;
 /** Not an employer's own: "in unserer Jobbörse für Köche", "our new job portal in Norway". */
 const NOT_OURS = String.raw`(?<!(?<!\p{L})(?:our|unser(?:e[mnrs]?)?|ons|onze|notre|nosso) (?:[\p{L}-]{1,30} )?)`;
 
+/** "In" as a whole word: not the start of "India" or "Empresa". */
+const IN = String.raw`(?:e[mn]|in)(?!\p{L})`;
+
 const ENGLISH = [
   'locum tenens',
   '(?:accounting|education|health ?care|hospitality|legal|maritime) recruit(?:ers|ment)(?! (?:at|team|process|event|day|campaign|department|cent(?:er|re)|page|portal|site|website))',
@@ -21,12 +24,12 @@ const ENGLISH = [
   'temp to perm',
   'nann(?:y|ies) (?:services|for hire)',
   // "14,312 jobs in India", but not a summer's, nor what a company does for a country
-  String.raw`(?<![\d,.])(?<!(?:creat(?:e[ds]?|ing)|support(?:s|ed|ing)?|sustain(?:s|ed|ing)?) (?:(?:about|almost|around|more than|nearly|over|some|up to) )?)(?!20\d\d )\d[\d,.]{3,12}\+? (?:active |live |new |open |verified )?jobs (?:across|available|from|in)`,
-  `${NOT_OURS}(?:jobs? portal|jobs? website) (?:connecting|designed|in)`,
+  String.raw`(?<![\d,.])(?<!(?:creat(?:e[ds]?|ing)|support(?:s|ed|ing)?|sustain(?:s|ed|ing)?) (?:(?:about|almost|around|more than|nearly|over|some|up to) )?)(?!20\d\d )\d[\d,.]{3,12}\+? (?:active |live |new |open |verified )?jobs (?:across|available|from|${IN})`,
+  `${NOT_OURS}(?:jobs? portal|jobs? website) (?:connecting|designed|${IN})`,
   '(?:maritime|free) job portal|(?:#|no\\. ?)1 (?:[a-z]{1,20} ){0,3}jobs? portal',
   'job advertis(?:ement|ing) (?:platform|site|website)',
   'latest job vacancies(?! with )',
-  'latest (?:[a-z]{1,20} )?jobs in india',
+  String.raw`latest (?:[a-z]{1,20} )?jobs in india(?!\p{L})`,
   'jobs with (?:leading|top|us) companies',
   'job ?seekers (?:and|with) (?:companies|employers|recruiters)|connects? job ?seekers',
   // Not investors, nor brokers, which is what a product does
@@ -83,9 +86,9 @@ const SPANISH_AND_PORTUGUESE = [
   // Not "bolsa de trabajo temporal", a town hall's own
   'empresas? de trabajo temporal',
   'empresas y candidatos|candidatos y empresas',
-  'vagas de emprego (?:abertas )?em',
+  `vagas de emprego (?:abertas )?${IN}`,
   String.raw`${NOT_OURS}portal de empregos?(?!\p{L}| d[aeo] )`,
-  String.raw`\d[\d.]{3,12} ofertas de emp(?:rego|leo) e[mn]`,
+  String.raw`\d[\d.]{3,12} ofertas de emp(?:rego|leo) ${IN}`,
 ];
 
 /** With Ukrainian and Kazakh. */
@@ -167,8 +170,11 @@ export const NOT = String.raw`(?<!(?<!\p{L})(?:${NO}) ${AN}(?:[\p{L}-]{1,30}(?:/
 /** In Japanese that comes after it: "人材派遣会社ではありません". */
 const NOT_IN_JAPANESE = '(?!(?:会社)?(?:では|じゃ)(?:ありません|な[いく]))';
 
-/** And what it says of its own: "Travel nurse jobs at Northwind Hospital". Not "at your service". */
-const AT_ITS_OWN = String.raw`(?!\p{L}*(?: (?:jobs?|positions?|roles?))? at (?!your service(?!\p{L})))`;
+/**
+ * And what it says of its own: "Travel nurse jobs at Northwind Hospital", "within our homes". Not
+ * "at your service".
+ */
+const AT_ITS_OWN = String.raw`(?!\p{L}*(?: (?:jobs?|positions?|roles?))? (?:at|within) (?!your service(?!\p{L})))`;
 
 /** What tells, in what a front page says of its site, that its jobs are other companies'. */
 export const SAYS_OTHERS = new RegExp(

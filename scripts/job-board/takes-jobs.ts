@@ -34,7 +34,7 @@ const POSTS = only(
 );
 /**
  * The same in Japanese, where it's part of what's pressed: "to whoever hires at a company", "list
- * your job here", "companies looking for people". A university has these for who hires its graduates.
+ * your job here", "companies looking for people".
  */
 const POSTS_IN_JAPANESE = new RegExp(
   [
@@ -100,8 +100,20 @@ const WAYS_IN_JAPANESE = [
   /(?:仕事|求人)を(?:お)?探|求職者|(?:スタッフ|派遣)登録/u,
 ];
 
-/** A university's ways in for who's to be its student, is one, or was. */
-const FOR_STUDENTS = /受験生|在学生|卒業生/u;
+/**
+ * A university's ways in for who's to be its student, is one, or was. Beside them a "Bewerber" is
+ * who wants to be, and "Für Unternehmen" is for who hires its graduates.
+ */
+const FOR_STUDENTS = [
+  only(
+    '(?:(?:current|for|future|prospective) )?students|alumni',
+    '(?:für |voor )?(?:studenten|studieninteressierte|studierende)|studium',
+    '(?:accès |espace |pour les )?étudiants?',
+    'dla (?:absolwent|student)(?:a|ów)',
+    '(?:для )?(?:абитуриент|выпускник|студент)(?:ам|ов)',
+  ),
+  /受験生|在学生|卒業生/u,
+];
 
 /** Whether a front page asks other companies for their jobs. */
 export function takesJobs(page: string): boolean {
@@ -111,7 +123,8 @@ export function takesJobs(page: string): boolean {
   const has = (what: RegExp) => pressed.some((words) => what.test(words));
   return (
     has(POSTS) ||
-    (has(POSTS_IN_JAPANESE) && !has(FOR_STUDENTS)) ||
-    [...WAYS_IN, WAYS_IN_JAPANESE].some((sides) => sides.every((one) => has(one)))
+    (!FOR_STUDENTS.some((one) => has(one)) &&
+      (has(POSTS_IN_JAPANESE) ||
+        [...WAYS_IN, WAYS_IN_JAPANESE].some((sides) => sides.every((one) => has(one)))))
   );
 }
