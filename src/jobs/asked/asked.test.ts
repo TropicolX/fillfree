@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { askedIn, type Among } from './asked';
-import { jobsIn } from './made-up';
-import { townsAmong } from './towns';
+import { jobsIn, townsAmong } from './made-up';
 
 /* What a sentence asks for, each part by the ways people say it. */
 
