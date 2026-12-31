@@ -135,7 +135,8 @@ describe('what a sentence asks for', () => {
       ...waysToSay('{internship,student placement} {scheme,program,programme}{,s} coordinator'),
       ...waysToSay('{student placement,placements} officer'),
       ...waysToSay('grad{,uate} {scheme,program,programme}{,s} {coordinator,manager,officer}'),
-      ...waysToSay('{grad,graduate,early career,early careers} recruiter'),
+      ...waysToSay('{grad,graduate,early career,early careers} {,program ,programme }recruiter'),
+      ...waysToSay('{graduate,early careers} {sourcer,talent partner,talent acquisition partner}'),
       ...waysToSay(
         '{grad,graduate,early careers} recruit{ing,ment} {manager,partner,coordinator,specialist}',
       ),
@@ -216,6 +217,12 @@ describe('what a sentence asks for', () => {
       { where: 'Anywhere', work: 'remote' },
       'remote from {,anywhere }{in,around,across,all over} the world',
     );
+    // Part of a job's own name.
+    for (const role of ['remote sensing scientist', 'remote pilot']) {
+      expect(asked(`${role} in Kiel`)?.search.work, role).toBeUndefined();
+      expect(asked(`${role} in Kiel`)?.search.role, role).toBe(role.replace(' ', '-'));
+      expect(asked(`fully remote ${role} in Kiel`)?.search.work, role).toBe('remote');
+    }
     // The filter holds one, so two are only words.
     eachAsks({ role: 'remote or hybrid', where: 'Kiel' }, 'remote or hybrid in Kiel');
     eachAsks({ role: 'hybrid or onsite', where: 'Kiel' }, 'hybrid or onsite in Kiel');
@@ -281,6 +288,7 @@ describe('what a sentence asks for', () => {
     eachAsks(
       { role: 'cook', where: 'Kiel' },
       ...['I {have,hold} {a ,my ,}{valid ,current ,}{work ,working ,student ,}visa, cook in Kiel'],
+      ...['{I’m,I am} {,here ,currently }on a {student,graduate,spouse} visa, cook in Kiel'],
       ...['I have {a,my} work permit, cook in Kiel', 'with {a,my} {visa,permit}, cook in Kiel'],
       ...['I{’m, am} a cook with a visa, in Kiel', 'in Kiel, with a work permit, cook'],
       ...['I have {a German,a German work,a residence,an open working} permit, cook in Kiel'],
@@ -681,8 +689,15 @@ describe('what a sentence asks for', () => {
       askedIn('cook at startups', { ...AMONG, sources })?.search;
     expect(among('Startup Jobs', 'Ashby')).toEqual({ role: 'cook', foundOn: 'Startup Jobs' });
     expect(among('Ashby')).toEqual({ role: 'cook startups' });
+    eachAsks(
+      { role: 'commissioning start-up clerk', where: 'Kiel' },
+      'commissioning {,and ,& }start-up clerk in Kiel',
+    );
     // A trial's, or a factory's.
-    for (const role of ['dock start up clerk', '{site,study,trial} {startup,start-up} clerk']) {
+    for (const role of [
+      'dock start up clerk',
+      '{site,study,trial,commissioning} {startup,start-up} clerk',
+    ]) {
       for (const its of waysToSay(role)) eachAsks({ role: its, where: 'Kiel' }, `${its} in Kiel`);
     }
   });

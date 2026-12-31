@@ -102,6 +102,8 @@ const NEAR = phrase(
 const HOME =
   '(?:fully|full|100%|completely)[- ]remote|remote(?:ly|[- ]first|[- ]only|[- ]friendly)(?: work(?:ing)?)?|from home|home[- ]?based|(?<!the )home[- ]?office|wfh';
 const REMOTE = phrase(HOME);
+/** Jobs that aren't done from home: a drone's pilot is at the site. */
+const REMOTE_JOB = phrase('remote (sensing|pilots?)');
 const WORLD = phrase('(?:anywhere )?(?:in|around|across|all over) the world');
 /** A cloud and a car can be one too. */
 const HYBRID = phrase(
@@ -116,7 +118,7 @@ const RUNG = '(?:[- ]level)?';
 const RUNS_IT = String.raw`(?! (?:(?:scheme|program(?:me)?)s? )?(?:coordinator|manager|advis[eo]r|officer|assessor|recruiter|tutor|trainer)s?(?!\p{L}))`;
 /** Nor is whoever hires for one: "graduate recruiter", "early careers manager". */
 const HIRER = '(?:manager|partner|coordinator|specialist|advis[eo]r)s?(?!\\p{L})';
-const HIRES = String.raw`(?! (?:recruiters?(?!\p{L})|recruit(?:ing|ment) ${HIRER}))`;
+const HIRES = String.raw`(?! (?:(?:scheme|program(?:me)?)s? )?(?:(?:recruiter|sourcer)s?(?!\p{L})|talent acquisition|(?:talent|recruit(?:ing|ment)) ${HIRER}))`;
 /** What a ladder's jobs are called, for its rungs that are something else before other words. */
 const ON_A_LADDER = String.raw`(?=(?: \S+){0,3} (?:engineer|developer|programmer|scientist|architect|designer|analyst|consultant|researcher)s?(?!\p{L}))`;
 /**
@@ -271,6 +273,8 @@ const HAS_VISA = phrase(
     `(?<!(?:that|which|to) )(?:(?:already )?have(?: got)?|hold|i’ve(?: got)?) ${WITH_ONE}(?! (?:jobs?|roles?|positions?)(?!\\p{L}))`,
     // Not "I'm looking for a cook job with a visa".
     `(?<=(?:^|[,;.] ?|i(?:’m| am) (?:(?!(?:jobs?|roles?|positions?|work)(?!\\p{L}))[^,;.\\n])*))with (?=an? |my )${WITH_ONE}`,
+    // "I'm on a student visa", but not "jobs on a skilled worker visa".
+    `(?<=i(?:’m| am)\\s+)(?:here )?on ${WITH_ONE}`,
     `(?<=i(?:’m| am) )${WITH_ONE} holder|(?:${KIND}|${VISA}) holder`,
   ].join('|'),
 );
@@ -324,9 +328,9 @@ const NEWEST = phrase(
   '(?:the )?(?:latest|newest|most recent)|(?:recently|just|newly) (?:posted|added|listed)|(?:new|recent)(?= (?:jobs?|roles?|openings?|positions?|listings?)(?!\\p{L}))',
 );
 
-/** Not "study start up", which is a part of a trial. */
+/** Not "study start up", which is a part of a trial, nor a plant's. */
 const STARTUPS = phrase(
-  '(?:early[- ]stage |seed |yc |series [a-d] )?(?<!(?:site|study|trial) )(?:start-?ups?|start ups)|(?<=(?:^|(?:\\ba|\\bat|\\bfor) ))start up',
+  '(?:early[- ]stage |seed |yc |series [a-d] )?(?<!(?:site|study|trial|commissioning(?: and| &)?) )(?:start-?ups?|start ups)|(?<=(?:^|(?:\\ba|\\bat|\\bfor) ))start up',
 );
 /** The boards of startups' jobs, whichever there is first. */
 const OF_STARTUPS = ['Work at a Startup', 'Startup Jobs'];
@@ -425,6 +429,7 @@ export function askedIn(typed: string, { towns, currenciesIn, sources }: Among):
   sentence.left = sentence.left.replace(HELP_WITH, '');
   sentence.left = sentence.left
     .replace(REMOTE, 'remote')
+    .replace(REMOTE_JOB, 'remote-$1')
     .replace(WORLD, 'anywhere')
     .replace(NOTHING, 'not');
 
