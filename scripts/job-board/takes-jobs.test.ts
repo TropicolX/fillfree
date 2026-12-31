@@ -209,6 +209,7 @@ describe('a site that takes other companies’ jobs', () => {
     '仕入先企業様へ',
     '提携企業の方はこちら',
     'パートナー企業の方へ',
+    '企業様への納品実績',
   ])('asks for none of the companies it works with, whatever is beside it: %s', (says) => {
     expect(takesJobs(page(says, '仕事を探す'))).toBe(false);
   });

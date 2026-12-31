@@ -29,6 +29,8 @@ describe('what a front page says of its site', () => {
     'The best labour agencies',
     'A labor agency in Ogden',
     'Crewing agencies in Pellworth',
+    // A word that only ends in a “no” is none.
+    'Casino crewing agencies in Pellworth',
     'Kelpline Tutor Agency',
     'A tutoring agency',
     'Nanny Placement | Kelpline',
