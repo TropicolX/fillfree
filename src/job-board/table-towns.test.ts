@@ -141,12 +141,15 @@ describe('the towns of a table’s jobs', () => {
 
   it('are read a little at a time, so whatever else is asked for gets its turn', async () => {
     let now = 0;
-    vi.spyOn(performance, 'now').mockImplementation(() => (now += 5));
+    vi.spyOn(performance, 'now').mockImplementation(() => (now += 3));
+    const later = vi.spyOn(globalThis, 'setTimeout');
     const done: string[] = [];
     const reading = townsInTable(table, saying).then(() => done.push('towns'));
     setTimeout(() => done.push('another'));
     await reading;
     expect(done).toEqual(['another', 'towns']);
+    // Every third place, as three of them take over 8 ms, and the other's own.
+    expect(later).toHaveBeenCalledTimes(Math.floor(table.places.length / 3) + 1);
   });
 
   it('look for no more words at once than there are bits for', async () => {
