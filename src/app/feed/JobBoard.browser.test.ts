@@ -2898,6 +2898,54 @@ describe('the countries their jobs are in, on the Jobs page', () => {
     }
   });
 
+  it.each([
+    ['the EU, with one of its countries here', ['EU'], ['everywhere']],
+    ['a country left out and one that’s here', ['SE', 'DE'], ['everywhere', 'but:SE']],
+  ])('join it once where they can work in %s', async (_, workIn, chosen) => {
+    await settings.set('workIn', workIn);
+    await settings.set('boardPlaces', chosen);
+    const places = {
+      DE: [job('2', { countries: ['DE'] })],
+      FR: [job('3', { countries: ['FR'] })],
+      SE: [job('4')],
+      NO: [job('5', { countries: ['NO'] })],
+    };
+    let last: (() => void) | undefined;
+    came = () =>
+      new Promise((resolve) => {
+        last = () => {
+          resolve(true);
+        };
+      });
+    await kept(2000, places, ['DE']);
+    show();
+    await expect.poll(titles).toEqual(['Software Engineer 2']);
+    await kept(3000, places, ['DE', 'FR']);
+    await new Promise((settle) => setTimeout(settle, 300));
+    expect(titles()).toEqual(['Software Engineer 2']);
+    await kept(4000, places);
+    last?.();
+    await expect.poll(titles).toHaveLength(chosen.length === 1 ? 4 : 3);
+  });
+
+  it('are listed as the first of them come, beside the feed’s, where they’ve said nowhere they can work', async () => {
+    const places = {
+      SE: [job('2')],
+      DE: [job('3', { countries: ['DE'] })],
+      FR: [job('4', { countries: ['FR'] })],
+    };
+    await keepSame();
+    came = () => new Promise(() => undefined);
+    await kept(1000, places, []);
+    show();
+    await expect.poll(titles).toEqual(['Software Engineer 1']);
+    await kept(2000, places, ['SE']);
+    await expect.poll(titles).toContain('Software Engineer 2');
+    await kept(3000, places, ['SE', 'DE']);
+    await new Promise((settle) => setTimeout(settle, 300));
+    expect(titles()).not.toContain('Software Engineer 3');
+  });
+
   it('are only counted where they’re to be newest first, with nothing of how they fit', async () => {
     history.replaceState(null, '', '#/jobs?order=newest');
     came = () => new Promise(() => undefined);

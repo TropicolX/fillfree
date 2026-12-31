@@ -2,7 +2,7 @@ import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Button as AriaButton } from 'react-aria-components';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
-import { EVERYWHERE, leftOutOf } from '../../job-board/places';
+import { EVERYWHERE, firstToCome, leftOutOf } from '../../job-board/places';
 import { comingTo, SEVERAL } from '../../job-board/shelves';
 import { countriesAsked, isInAnyCountry, type JobSearch, saysWhere } from '../../jobs/search';
 import { Button } from '../../ui/components/Button';
@@ -47,12 +47,12 @@ function comingFor(search: JobSearch, { coming, lacks }: ReadOf): readonly strin
   return comingTo(lacks && new Set(lacks), asked);
 }
 
-/** Whether every job in one of the countries they'd look in first is here. */
-function isFirstHere({ places, theirs, lacks }: ReadOf): boolean {
-  const first = places.includes(EVERYWHERE) ? theirs : places;
+/** Whether every job in one of the countries they'd look in first is here: in any, for none. */
+function isFirstHere({ places, theirs, lacks, here }: ReadOf): boolean {
+  const first = firstToCome(places, theirs);
   // A country's jobs that are open to others too come after its own.
   const others = lacks && new Set(lacks.filter((shelf) => shelf !== SEVERAL));
-  return first.length === 0 || comingTo(others, first).length < first.length;
+  return first.length === 0 ? here >= 1 : comingTo(others, first).length < first.length;
 }
 
 /**

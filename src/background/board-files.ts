@@ -2,7 +2,7 @@ import { keepJobsByPlace } from '../job-board/kept';
 import type { BoardComing } from '../job-board/coming';
 import { hostedIndex, refreshShelves } from '../job-board/kept-shelves';
 import { deleteBoardsLeft } from '../job-board/list-as-left';
-import { EVERYWHERE, leftOutOf, NOWHERE_SAID, partNamed } from '../job-board/places';
+import { firstToCome } from '../job-board/places';
 import type { AppDb } from '../storage/db';
 
 /*
@@ -46,12 +46,7 @@ export const boardFiles =
     }
     const hosted = await hostedIndex(send);
     await keepJobsByPlace(db, hosted);
-    // Of every country's jobs, the ones where they can work come first.
-    const first = chosen.includes(EVERYWHERE)
-      ? (await theirs()).flatMap((one) => (one === 'EU' ? [...(partNamed(one) ?? [])] : [one]))
-      : chosen.filter((place) => place !== NOWHERE_SAID);
-    const out = new Set(leftOutOf(chosen));
-    const countries = first.filter((country) => !out.has(country));
+    const countries = firstToCome(chosen, await theirs());
     // Looked at again before each file, as they can turn it off while the rest are to come.
     const isOn = async () => (await places()).length > 0;
     const onShare = (come: Omit<BoardComing, 'jobs'>) => tell?.({ jobs: hosted.jobs, ...come });
