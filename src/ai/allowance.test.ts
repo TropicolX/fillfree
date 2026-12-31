@@ -48,7 +48,7 @@ function sources(
   const asked: number[] = [];
   const given: AllowanceSources = {
     connections: {
-      list: () => Promise.resolve(list),
+      connected: () => Promise.resolve(list),
       spent: () => Promise.resolve(spent),
       limits: () => Promise.resolve(limits),
     },

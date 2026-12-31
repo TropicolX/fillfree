@@ -27,12 +27,21 @@ const task: Task<string> = {
 
 const log = { record: () => Promise.resolve() };
 
-/** The person's connections as fillfree keeps them, with what's used up for now. */
-function connectionsOf(list: Connection[], chosen?: Connection, spent: Spent = {}) {
+/**
+ * The person's connections as fillfree keeps them, with what's used up for now: all of them
+ * connected, but for the ones named as signed out.
+ */
+function connectionsOf(
+  list: Connection[],
+  chosen?: Connection,
+  spent: Spent = {},
+  signedOut: readonly string[] = [],
+) {
   const spends: [string, number][] = [];
   const limits: [string, number][] = [];
   const connections: YourConnections = {
     list: () => Promise.resolve(list),
+    connected: () => Promise.resolve(list.filter(({ id }) => !signedOut.includes(id))),
     default: () => Promise.resolve(chosen),
     spent: () => Promise.resolve(spent),
     spend: (id, until) => {
@@ -93,6 +102,29 @@ describe("running a task on the person's AI", () => {
     await expect(runOnYourAi(task, { connections, build, log })).rejects.toMatchObject({
       kind: 'network',
     });
+  });
+
+  it('leaves out the ones signed out, and says so where that’s all of them', async () => {
+    const [mine, free] = [connection('mine', 'anthropic'), connection('free', 'openrouter')];
+    const build = vi.fn((each: Connection) =>
+      Promise.resolve(
+        scriptedProvider([{ text: 'done' }], {
+          id: each.id,
+          ref: { kind: each.kind },
+          capabilities: each.capabilities,
+        }),
+      ),
+    );
+    const one = connectionsOf([mine, free], free, {}, ['mine']);
+    expect(await runOnYourAi(task, { connections: one.connections, build, log })).toBe(
+      'free: done',
+    );
+    expect(build.mock.calls.map(([{ id }]) => id)).toEqual(['free']);
+
+    const both = connectionsOf([mine, free], undefined, {}, ['mine', 'free']);
+    await expect(runOnYourAi(task, { connections: both.connections, build, log })).rejects.toEqual(
+      new NoRouteError('signed-out'),
+    );
   });
 
   it('logs its requests against the application it’s for', async () => {
@@ -187,6 +219,10 @@ describe("Chrome’s built-in AI beside the person's AI", () => {
 
   it('joins no one where they chose no AI, and isn’t added twice where it’s theirs', async () => {
     const onDevice = vi.fn(() => Promise.resolve(ready()));
+    const out = connectionsOf([free], undefined, {}, [free.id]).connections;
+    await expect(runOnYourAi(light, { connections: out, build, onDevice, log })).rejects.toEqual(
+      new NoRouteError('signed-out'),
+    );
     await expect(
       runOnYourAi(light, { connections: connectionsOf([]).connections, build, onDevice, log }),
     ).rejects.toEqual(new NoRouteError('none-connected'));

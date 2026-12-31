@@ -168,6 +168,8 @@ export function withoutAiWords(why: NoRoute | undefined): string {
     case undefined:
     case 'none-connected':
       return 'With an AI connected, it can say your lines in this job’s words too.';
+    case 'signed-out':
+      return 'Your AI is signed out. Connect it again and it can say your lines in this job’s words.';
     case 'needs-stronger':
       return 'Your AI is for small tasks. A stronger one could say your lines in this job’s words.';
     case 'needs-structured':

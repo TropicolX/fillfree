@@ -24,6 +24,7 @@ export interface Needs {
 /** Why no connected provider can take a task, for a message that says what to do. */
 export type NoRoute =
   | 'none-connected' // no provider is set up yet
+  | 'signed-out' // the ones set up have no key or sign-in here, as after a restore
   | 'needs-stronger' // only light models are connected, such as Chrome's built-in AI (SPEC 2.3)
   | 'needs-structured' // no capable model can answer in a fixed shape
   | 'needs-search' // no capable model can search the web

@@ -18,6 +18,7 @@ import { keptWhole, Whole } from '../../ui/components/Whole';
 import styles from './your-data.module.css';
 import { asOne } from '../../lib/text';
 import { writtenIn } from '../../lib/written-in';
+import { settingsAt } from '../router';
 import { SettingsSection } from './SettingsSection';
 
 /** What settings' "Your data" asks of storage. */
@@ -101,9 +102,12 @@ export function YourData({
   restored,
   wipe,
   startOver,
+  isAiSignedOut = false,
   save = saveFile,
   locale,
 }: DataServices & {
+  /** Whether none of their AIs can be used until they connect one again, as after a restore. */
+  isAiSignedOut?: boolean;
   /** Hands the browser the file; a stand-in in tests. */
   save?: (name: string, text: string) => void;
   /** For the backup's day; the browser's own by default. */
@@ -206,6 +210,15 @@ export function YourData({
       {restoredFrom !== undefined && (
         <p className={styles['restored']}>
           Restored the backup made on {dayOf(restoredFrom, locale)}.
+          {isAiSignedOut && (
+            <>
+              {' '}
+              Your AI is signed out, as a backup has no key or sign-in in it.{' '}
+              <a href={settingsAt('ai')}>
+                <Whole>Connect it again</Whole>
+              </a>
+            </>
+          )}
         </p>
       )}
       <ul className={styles['list']}>

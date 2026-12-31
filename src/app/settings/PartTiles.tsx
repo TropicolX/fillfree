@@ -7,7 +7,7 @@ import { EVERYWHERE, NOWHERE_SAID } from '../../job-board/places';
 import { placesWords, theirOwn } from '../feed/board-places';
 import { SETTINGS_PARTS, settingsAt, type SettingsPart } from '../router';
 import { useTheme } from '../theme';
-import type { Standing } from './standing';
+import type { AiStanding, Standing } from './standing';
 import styles from './part-tiles.module.css';
 
 /*
@@ -51,6 +51,17 @@ const jobsFrom = ({ places, employers }: { places: readonly string[]; employers:
   return `${figure(employers)} ${employers === 1 ? 'employer' : 'employers'}`;
 };
 
+const aiWords = (ai: AiStanding): string => {
+  switch (ai.is) {
+    case 'in-use':
+      return ai.name;
+    case 'signed-out':
+      return 'Signed out';
+    case 'none':
+      return 'Not connected yet';
+  }
+};
+
 /** What `value` is said as, once it's read. */
 const once = <T,>(value: T | undefined, words: (value: T) => string) =>
   value === undefined ? undefined : words(value);
@@ -63,7 +74,7 @@ function useFacts(standing: Standing): Readonly<Record<SettingsPart, string | un
   const totals = useSyncExternalStore(standing.totals.subscribe, standing.totals.value);
   const { preference } = useTheme();
   return {
-    ai: ai === null ? 'Not connected yet' : ai,
+    ai: once(ai, aiWords),
     applying: once(mode, (each) => GOES[each]),
     jobs: once(jobs, jobsFrom),
     privacy: once(totals, (on) => `Anonymous totals ${on ? 'on' : 'off'}`),
@@ -73,13 +84,13 @@ function useFacts(standing: Standing): Readonly<Record<SettingsPart, string | un
 
 export function PartTiles({ shown, standing }: { shown: SettingsPart; standing: Standing }) {
   const facts = useFacts(standing);
-  const connected = useSyncExternalStore(standing.ai.subscribe, standing.ai.value);
+  const ai = useSyncExternalStore(standing.ai.subscribe, standing.ai.value);
   return (
     <nav aria-label="Parts of Settings">
       <ul className={styles['tiles']}>
         {SETTINGS_PARTS.map((part) => {
-          // The one thing to do on the page while there's no AI: marked as the stories' next is.
-          const toDo = part === 'ai' && connected === null;
+          // The one thing to do on the page while there's no AI to use: marked as the stories' next is.
+          const toDo = part === 'ai' && ai !== undefined && ai.is !== 'in-use';
           return (
             <li key={part}>
               <a

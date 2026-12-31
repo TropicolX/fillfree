@@ -22,7 +22,7 @@ export async function allowanceToday(sources: AllowanceTodaySources): Promise<Al
   const now = sources.now ?? Date.now();
   const [allowances, list, applications] = await Promise.all([
     allowancesToday({ ...sources, now }),
-    sources.connections.list(),
+    sources.connections.connected(),
     sources.usage.applications(now - AVERAGE_OVER),
   ]);
   const drivers = list.filter(({ capabilities }) => capabilities.strong && capabilities.structured);

@@ -43,12 +43,18 @@ interface PasteProps extends KeyChange {
  */
 export function ChangeKey({
   connection,
+  isMissing = false,
   isOpen,
   ...rest
-}: Omit<PasteProps, 'connection'> & { connection: Connection | undefined; isOpen: boolean }) {
+}: Omit<PasteProps, 'connection'> & {
+  connection: Connection | undefined;
+  /** Whether it has no key here, as after a restore, so there's none to change. */
+  isMissing?: boolean;
+  isOpen: boolean;
+}) {
   return (
     <Dialog
-      title="Change the key"
+      title={isMissing ? 'Paste its key' : 'Change the key'}
       isOpen={isOpen}
       onOpenChange={(open) => {
         if (!open) rest.onClose();

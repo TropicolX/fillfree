@@ -61,6 +61,8 @@ export function withoutAiWords(why: NoRoute): string {
   switch (why) {
     case 'none-connected':
       return 'With an AI connected, fillfree writes your letter from your stories, in your voice.';
+    case 'signed-out':
+      return 'Your AI is signed out. Connect it again and it can write your letter, in your voice.';
     case 'needs-stronger':
       return 'Your AI is for small tasks. A stronger one could write your letter, in your voice.';
     case 'needs-structured':
@@ -75,9 +77,13 @@ export function withoutAiWords(why: NoRoute): string {
   }
 }
 
-/** The link to settings beside why: to connect one where there's none, else another. */
+/** The link to settings beside why: to connect one where there's none, or theirs again, else another. */
 export const connectWords = (why: NoRoute): string =>
-  why === 'none-connected' ? 'Connect an AI' : 'Connect another AI';
+  why === 'none-connected'
+    ? 'Connect an AI'
+    : why === 'signed-out'
+      ? 'Connect your AI again'
+      : 'Connect another AI';
 
 /** A paragraph's name for a screen reader, as there's no label on the letter: "Paragraph 2". */
 export const paragraphName = (at: number): string => `Paragraph ${String(at + 1)}`;

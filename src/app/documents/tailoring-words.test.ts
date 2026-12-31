@@ -221,6 +221,9 @@ describe('the words of a tailoring’s changes', () => {
       'With an AI connected, it can say your lines in this job’s words too.',
     );
     expect(withoutAiWords(undefined)).toBe(withoutAiWords('none-connected'));
+    expect(withoutAiWords('signed-out')).toBe(
+      'Your AI is signed out. Connect it again and it can say your lines in this job’s words.',
+    );
     expect(withoutAiWords('needs-stronger')).toBe(
       'Your AI is for small tasks. A stronger one could say your lines in this job’s words.',
     );

@@ -7,9 +7,10 @@ import {
   startMockOpenRouter,
   type MockOpenRouter,
 } from './mock-openrouter';
-import { putSetting, settled, storedSetting } from './onboarding-steps';
+import { settled, storedSetting } from './onboarding-steps';
 import { livesInSettings } from './provider-life';
 import { readStore } from './storage';
+import { connectAis } from './your-ais';
 
 /*
  * Onboarding's AI step (SPEC 4.1, step 2), with OpenRouter connecting in place against a stand-in
@@ -205,7 +206,7 @@ test('a card’s note keeps its sentence whole, its “How this works” after i
 
   // Connected, and the window narrower, the note half the card.
   await page.setViewportSize({ width: 760, height: 900 });
-  await putSetting(page, 'aiConnections', [
+  await connectAis(page, [
     {
       id: 'openrouter-free',
       kind: 'openrouter',
@@ -421,7 +422,7 @@ test('stops a sign-in the person leaves, and closes its tab', async ({
 
 test('shows what is already connected, and continues', async ({ page, extensionId }) => {
   await openAiStep(page, extensionId);
-  await putSetting(page, 'aiConnections', [
+  await connectAis(page, [
     {
       id: 'openrouter-free',
       kind: 'openrouter',
@@ -448,7 +449,7 @@ test('shows what is already connected, and continues', async ({ page, extensionI
 
 test('gives a connection made another way a card of its own', async ({ page, extensionId }) => {
   await openAiStep(page, extensionId);
-  await putSetting(page, 'aiConnections', [
+  await connectAis(page, [
     {
       id: 'ollama',
       kind: 'ollama',
@@ -537,7 +538,7 @@ for (const { title, inUse, note, connection } of NOTED) {
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openAiStep(page, extensionId);
-    await putSetting(page, 'aiConnections', [connection]);
+    await connectAis(page, [connection]);
     await page.reload();
     const chosen = card(page, title);
     await expect(chosen).toContainText(inUse);
@@ -611,7 +612,7 @@ for (const { title, said, connection } of UNNOTED) {
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openAiStep(page, extensionId);
-    await putSetting(page, 'aiConnections', [connection]);
+    await connectAis(page, [connection]);
     await page.reload();
     const chosen = card(page, title);
     await expect(chosen).toContainText(said);
@@ -770,7 +771,7 @@ test('once an AI is connected, the ways not chosen fold under “Use a different
   extensionId,
 }) => {
   await openAiStep(page, extensionId);
-  await putSetting(page, 'aiConnections', [
+  await connectAis(page, [
     {
       id: 'openrouter-free',
       kind: 'openrouter',
@@ -822,7 +823,7 @@ test('with one of the other ways in use, “Use a different AI” shows the othe
   extensionId,
 }) => {
   await openAiStep(page, extensionId);
-  await putSetting(page, 'aiConnections', [UNNOTED[1].connection]);
+  await connectAis(page, [UNNOTED[1].connection]);
   await page.reload();
   await expect(page.getByRole('heading', { level: 2 })).toHaveText(['A free Gemini key']);
 
@@ -844,7 +845,7 @@ test('with one of the other ways in use, “Use a different AI” shows the othe
 
 test('Enter on a menu opened with the pointer stays on the step', async ({ page, extensionId }) => {
   await openAiStep(page, extensionId);
-  await putSetting(page, 'aiConnections', [
+  await connectAis(page, [
     {
       id: 'openrouter-free',
       kind: 'openrouter',

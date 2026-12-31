@@ -281,6 +281,14 @@ describe('the agent’s run in the side panel', () => {
     const { pressed, draw } = show({ title: TITLE, state: { is: 'no-ai', why: 'none-connected' } });
     await page.getByRole('button', { name: 'Connect an AI' }).click();
 
+    draw({ title: TITLE, state: { is: 'no-ai', why: 'signed-out' } });
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent(
+        'Your AI is signed out. Connect it again and fillfree can fill and answer with it.',
+      );
+    await expect.element(page.getByRole('button', { name: 'Connect your AI again' })).toBeVisible();
+
     draw({
       title: TITLE,
       site: 'Lever',

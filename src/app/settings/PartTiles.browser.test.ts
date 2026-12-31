@@ -10,7 +10,7 @@ import type { Live } from '../live';
 import type { SettingsPart } from '../router';
 import { ThemeProvider } from '../theme';
 import { PartTiles } from './PartTiles';
-import type { Standing } from './standing';
+import type { AiStanding, Standing } from './standing';
 
 /* Settings' parts, a tile each, on their own over how things stand. */
 
@@ -77,6 +77,7 @@ function show(
 /** Jobs from these places on the job board, with an employer of their own in the feed. */
 const from = (...places: string[]) => ({ places, employers: 1 });
 const tile = (name: string) => page.getByRole('link', { name: new RegExp(`^${name}( |$)`, 'u') });
+const using = (name: string): AiStanding => ({ is: 'in-use', name });
 const NAMES = ['Your AI', 'Applying', 'Jobs and reminders', 'Privacy and data', 'Look and help'];
 const facts = () =>
   NAMES.map((name) => tile(name).element().querySelector(':scope > :nth-child(2)')?.textContent);
@@ -85,7 +86,7 @@ const boxes = () => NAMES.map((name) => tile(name).element().getBoundingClientRe
 describe('Settings’ parts', () => {
   it('has a tile for each, with how it stands now, at an address of its own', async () => {
     show({
-      ai: 'Your OpenAI key',
+      ai: using('Your OpenAI key'),
       mode: 'review-every-step',
       jobs: from('everywhere'),
       totals: false,
@@ -112,7 +113,7 @@ describe('Settings’ parts', () => {
 
   it('says the others the way they’re chosen, and follows each as it changes', () => {
     const standing = show(
-      { ai: 'Ollama', mode: 'review-before-submit', jobs: from('SE', 'DE'), totals: true },
+      { ai: using('Ollama'), mode: 'review-before-submit', jobs: from('SE', 'DE'), totals: true },
       { theme: 'system' },
     );
     expect(facts()).toEqual([
@@ -149,7 +150,7 @@ describe('Settings’ parts', () => {
   });
 
   it('marks the part shown, and only that', () => {
-    show({ ai: 'Ollama' }, { shown: 'privacy' });
+    show({ ai: using('Ollama') }, { shown: 'privacy' });
     const current = NAMES.filter((name) => tile(name).element().hasAttribute('aria-current'));
     expect(current).toEqual(['Privacy and data']);
     const filled = (name: string) => getComputedStyle(tile(name).element()).backgroundColor;
@@ -157,11 +158,18 @@ describe('Settings’ parts', () => {
   });
 
   it('marks “Your AI” as next while none is connected, whichever part is shown', async () => {
-    const standing = show({ ai: null }, { shown: 'look' });
+    const standing = show({ ai: { is: 'none' } }, { shown: 'look' });
     await expect.element(tile('Your AI')).toHaveAccessibleName('Your AI Not connected yet Next');
     expect(page.getByText('Next').query()).not.toBeNull();
-    standing.ai.say('Your Gemini key');
+    standing.ai.say(using('Your Gemini key'));
     expect(page.getByText('Next').query()).toBeNull();
+    await expect.element(tile('Your AI')).toHaveAccessibleName('Your AI Your Gemini key');
+  });
+
+  it('says theirs is signed out, and marks it as next till one of theirs is back', async () => {
+    const standing = show({ ai: { is: 'signed-out' } }, { shown: 'privacy' });
+    await expect.element(tile('Your AI')).toHaveAccessibleName('Your AI Signed out Next');
+    standing.ai.say(using('Your Gemini key'));
     await expect.element(tile('Your AI')).toHaveAccessibleName('Your AI Your Gemini key');
   });
 
@@ -173,7 +181,7 @@ describe('Settings’ parts', () => {
     // Not yet known isn't not connected.
     expect(page.getByText('Next').query()).toBeNull();
     const before = boxes().map(({ top, height }) => [top, height]);
-    standing.ai.say('Ollama');
+    standing.ai.say(using('Ollama'));
     standing.mode.say('auto-submit');
     standing.jobs.say(from('everywhere'));
     standing.totals.say(true);
@@ -190,7 +198,10 @@ describe('Settings’ parts', () => {
     const at = (width: number) => {
       root?.unmount();
       document.body.replaceChildren();
-      show({ ai: null, mode: 'auto-submit', jobs: from('everywhere'), totals: true }, { width });
+      show(
+        { ai: { is: 'none' }, mode: 'auto-submit', jobs: from('everywhere'), totals: true },
+        { width },
+      );
       const all = boxes();
       const right = Math.max(...all.map((box) => box.right));
       // No hole at the end of a row, and none of it past its edge.

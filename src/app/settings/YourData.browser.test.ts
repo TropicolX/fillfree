@@ -34,7 +34,10 @@ function show(
     restore = () => Promise.resolve(),
     restored: news,
     wipe = () => Promise.resolve({ failed: [] }),
-  }: Partial<Pick<DataServices, 'restore' | 'restored' | 'wipe'>> = {},
+    isAiSignedOut = false,
+  }: Partial<Pick<DataServices, 'restore' | 'restored' | 'wipe'>> & {
+    isAiSignedOut?: boolean;
+  } = {},
 ) {
   const saved: { name: string; text: string }[] = [];
   const restored: ExportFile[] = [];
@@ -47,6 +50,7 @@ function show(
     shown.render(
       createElement(YourData, {
         backUp,
+        isAiSignedOut,
         restore: (backup: ExportFile) => {
           restored.push(backup);
           return restore(backup);
@@ -307,6 +311,24 @@ describe('settings’ “Your data”', () => {
     await expect.element(download()).toBeVisible();
     expect(page.getByText('Restored the backup', { exact: false }).elements()).toHaveLength(0);
     expect(document.activeElement).toBe(document.body);
+  });
+
+  it('says after it that their AI is signed out, with the way to connect it again', async () => {
+    show(undefined, { restored: () => '2026-11-28T10:00:00.000Z', isAiSignedOut: true });
+    await expect
+      .element(page.getByText('Restored the backup', { exact: false }))
+      .toMatchTextContent(
+        /2026\. Your AI is signed out, as a backup has no key or sign-in in it\. Connect it again$/,
+      );
+    await expect
+      .element(page.getByRole('link', { name: 'Connect it again' }))
+      .toHaveAttribute('href', '#/settings');
+    root?.unmount();
+    document.body.replaceChildren();
+    // Without a restore, Your AI's own part says it.
+    show(undefined, { isAiSignedOut: true });
+    await expect.element(download()).toBeVisible();
+    expect(page.getByText('signed out', { exact: false }).elements()).toHaveLength(0);
   });
 
   it('names a backup for the day it was made, where the person is', () => {

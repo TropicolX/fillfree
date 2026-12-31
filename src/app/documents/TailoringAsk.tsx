@@ -11,6 +11,7 @@ import { Button, ButtonLink } from '../../ui/components/Button';
 import { askButton } from '../feed/read-words';
 import { hrefOf } from '../router';
 import { WrittenForAnAI } from '../WrittenForAnAI';
+import { connectWords } from './letter-words';
 import styles from './tailoring-ask.module.css';
 import {
   hasLines,
@@ -235,9 +236,7 @@ export function TailoringAsk({
         <>
           <p className={styles['said']}>{withoutAiWords(none)}</p>
           <ButtonLink variant="link" href={hrefOf('settings')}>
-            {none === undefined || none === 'none-connected'
-              ? 'Connect an AI'
-              : 'Connect another AI'}
+            {connectWords(none ?? 'none-connected')}
           </ButtonLink>
         </>
       );

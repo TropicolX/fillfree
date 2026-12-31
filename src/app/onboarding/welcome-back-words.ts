@@ -1,5 +1,3 @@
-import type { Connection } from '../../ai/connection';
-import { PROVIDERS } from '../../ai/providers';
 import type { Restored } from './restore';
 
 /** What each is called, those that took them the most to make first. */
@@ -22,10 +20,3 @@ export const broughtBack = (
   CALLED.filter(({ of }) => !hasBoard || of !== 'jobs')
     .map(({ of, label }) => ({ label, count: restored[of] }))
     .filter(({ count }) => count > 0);
-
-/**
- * Whether an AI of theirs has to be connected again: a backup has no keys and no sign-ins in it, but
- * one that runs on their computer is back whole.
- */
-export const hasToReconnect = (connections: readonly Pick<Connection, 'kind'>[]): boolean =>
-  connections.some(({ kind }) => !PROVIDERS[kind].local);

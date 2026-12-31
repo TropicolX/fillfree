@@ -1,5 +1,4 @@
-import { KEY_KEPT } from '../../ai/change-key';
-import type { Connection } from '../../ai/connection';
+import { type Connection, KEY_KEPT } from '../../ai/connection';
 import { ERRORS, type ErrorEntry } from '../../errors/errors';
 import { FREE_CONNECTION_ID } from '../../ai/openrouter/free-connection';
 import { connectionNameInSentence } from './connection-name';
@@ -13,11 +12,20 @@ const FORGETS = {
 
 /**
  * What removing `connection` asks and says: what goes with it, and what fillfree uses afterwards
- * (the first of the rest, as `Connections.default` picks once the choice is cleared).
+ * (the first of the rest it can use, as `Connections.default` picks once the choice is cleared).
  */
 export function removalWords(
   connection: Connection,
-  { all, inUse }: { all: readonly Connection[]; inUse: string | undefined },
+  {
+    all,
+    inUse,
+    signedOut,
+  }: {
+    all: readonly Connection[];
+    inUse: string | undefined;
+    /** The ones it can't use, as their key or their sign-in isn't here. */
+    signedOut: ReadonlySet<string>;
+  },
 ): {
   title: string;
   body: string;
@@ -26,8 +34,7 @@ export function removalWords(
   doing: string;
   failed: ErrorEntry;
 } {
-  const rest = all.filter(({ id }) => id !== connection.id);
-  const next = rest[0];
+  const next = all.find(({ id }) => id !== connection.id && !signedOut.has(id));
   const after =
     next === undefined
       ? 'With no AI connected, fillfree still fills everything it knows and asks you the rest.'
@@ -35,7 +42,7 @@ export function removalWords(
         ? `fillfree will use ${connectionNameInSentence(next)} instead.`
         : '';
   // The ChatGPT plan is signed in to, so it's signed out of, not removed.
-  if (connection.kind === 'chatgpt') {
+  if (connection.kind === 'chatgpt' && !signedOut.has(connection.id)) {
     return {
       title: 'Sign out of ChatGPT?',
       body: 'fillfree signs out of your ChatGPT plan and forgets the sign-in. You can sign in again any time.',

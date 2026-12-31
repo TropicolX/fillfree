@@ -53,6 +53,13 @@ describe('the AI for a run of many requests', () => {
     expect(moved).not.toHaveBeenCalled();
   });
 
+  it('starts on none where the ones they have are signed out, and says so', () => {
+    expect(movingOn(STRONG, { connected: [], areSignedOut: true, spent: {} })).toEqual({
+      ok: false,
+      reason: 'signed-out',
+    });
+  });
+
   it('moves on for a used-up allowance only, not a per-minute limit or another failure', async () => {
     const tooMany = new ProviderError('rate-limit', 'Too many requests.');
     const free = ai(FREE_CONNECTION_ID, 'openrouter', [{ error: tooMany }]);

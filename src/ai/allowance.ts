@@ -52,7 +52,7 @@ const DAY_ZONE: Partial<Record<ProviderKind, string>> = {
 const OPENROUTER_FREE_DAY = 50;
 
 export interface AllowanceSources {
-  connections: Pick<Connections, 'list' | 'spent' | 'limits'>;
+  connections: Pick<Connections, 'connected' | 'spent' | 'limits'>;
   usage: Pick<UsageLog, 'summary'>;
   /** OpenRouter's record of the free connection's requests today (`freeRequestsToday`). */
   freeRequests: () => Promise<FreeRequests>;
@@ -71,7 +71,7 @@ export async function allowancesToday({
   now = Date.now(),
 }: AllowanceSources): Promise<Allowance[]> {
   const [list, spent, limits] = await Promise.all([
-    connections.list(),
+    connections.connected(),
     connections.spent(),
     connections.limits(),
   ]);

@@ -222,6 +222,7 @@ describe('Connections', () => {
     db = new AppDb(crypto.randomUUID());
     saved = new Map();
     connections = new Connections(new SettingsRepository(db), {
+      get: (name) => Promise.resolve(saved.get(name)),
       set: (name, value) => {
         saved.set(name, value);
         return Promise.resolve();
@@ -269,7 +270,7 @@ describe('Connections', () => {
 
     await connections.setModel('openai', 'another-model', roomier);
 
-    // Still first, so still the one in use: saving it again would have moved it to the end.
+    // Still first, so still the one in use.
     expect(await connections.list()).toEqual([
       connection('openai', { model: 'another-model', capabilities: roomier }),
       connection('gemini'),
@@ -288,10 +289,12 @@ describe('Connections', () => {
 
     await connections.setKey('compatible', 'new-key-not-real');
     expect(saved.get(keyName('compatible'))).toBe('new-key-not-real');
+    expect(await connections.list()).toEqual(before);
     await connections.setKey('compatible');
     expect(saved.has(keyName('compatible'))).toBe(false);
 
-    expect(await connections.list()).toEqual(before);
+    // The server is one that needs no key now, so none is missing.
+    expect(await connections.list()).toEqual([connection('compatible'), connection('gemini')]);
     expect(saved.get(keyName('gemini'))).toBe('gemini-key-not-real');
     await expect(connections.setKey('ollama', 'a-key-not-real')).rejects.toThrow(
       'There’s no connection ollama.',
@@ -300,13 +303,96 @@ describe('Connections', () => {
   });
 
   it('switches the default, and refuses one it does not have', async () => {
-    await connections.save(connection('gemini'));
+    await connections.save(connection('gemini'), 'gemini-key-not-real');
     await connections.save(connection('ollama'));
 
     await connections.makeDefault('ollama');
 
     expect((await connections.default())?.id).toBe('ollama');
     await expect(connections.makeDefault('openai')).rejects.toThrow();
+  });
+
+  describe('signed out, where a key or a sign-in isn’t here', () => {
+    const ids = async () => (await connections.connected()).map(({ id }) => id);
+    const account = (tokens?: object) =>
+      JSON.stringify({ hostId: 'a-host', clientId: 'a-client', ...(tokens && { tokens }) });
+    const session = {
+      accessToken: 'access-not-real',
+      refreshToken: 'refresh-not-real',
+      idToken: 'id-not-real',
+      clientId: 'a-client',
+      expiresAt: 1,
+      scopes: [],
+    };
+
+    it('counts as connected only what has all it needs, and stands in for the one chosen', async () => {
+      await connections.save(connection('ollama'));
+      await connections.save(connection('gemini'), 'gemini-key-not-real');
+      await connections.save(connection('chatgpt'));
+      saved.set('provider:chatgpt:account', account(session));
+      await connections.makeDefault('chatgpt');
+      expect(await ids()).toEqual(['ollama', 'gemini', 'chatgpt']);
+      expect((await connections.default())?.id).toBe('chatgpt');
+
+      // As after a restore: a backup has no key and no sign-in in it.
+      saved.clear();
+      expect(await ids()).toEqual(['ollama']);
+      expect((await connections.default())?.id).toBe('ollama');
+      // Still theirs, for Settings to say it's signed out.
+      expect((await connections.list()).map(({ id }) => id)).toEqual([
+        'ollama',
+        'gemini',
+        'chatgpt',
+      ]);
+
+      // Signed in again, the one they chose is back in use.
+      saved.set('provider:chatgpt:account', account(session));
+      expect((await connections.default())?.id).toBe('chatgpt');
+    });
+
+    it('takes the ChatGPT plan for signed out once OpenAI has ended the session', async () => {
+      await connections.save(connection('chatgpt'));
+      saved.set('provider:chatgpt:account', account());
+      expect(await ids()).toEqual([]);
+      expect(await connections.default()).toBeUndefined();
+    });
+
+    it('knows a server that may go without a key was given one, and one that wasn’t', async () => {
+      await connections.save(connection('compatible'), 'a-key-not-real');
+      await connections.save(connection('local'));
+      expect(await ids()).toEqual(['compatible', 'local']);
+      saved.clear();
+      expect(await ids()).toEqual(['local']);
+
+      await connections.setKey('compatible', 'a-key-not-real');
+      expect(await ids()).toEqual(['compatible', 'local']);
+      // Left with none, it's one that needs none.
+      await connections.setKey('compatible');
+      expect(await ids()).toEqual(['compatible', 'local']);
+    });
+
+    it('leaves out one whose key can’t be read, and keeps the rest', async () => {
+      const unread = new Connections(new SettingsRepository(db), {
+        get: () => Promise.reject(new Error('IndexedDB closed')),
+        set: () => Promise.resolve(),
+        delete: () => Promise.resolve(),
+      });
+      await connections.save(connection('gemini'), 'gemini-key-not-real');
+      await connections.save(connection('ollama'));
+      expect((await unread.connected()).map(({ id }) => id)).toEqual(['ollama']);
+    });
+
+    it('saves one connected again in its own place, so the first of them stays the first', async () => {
+      await connections.save(connection('gemini'), 'gemini-key-not-real');
+      await connections.save(connection('ollama'));
+      saved.clear();
+      await connections.save(connection('gemini', { model: 'a-newer-model' }), 'a-key-not-real');
+      expect((await connections.list()).map(({ id, model }) => [id, model])).toEqual([
+        ['gemini', 'a-newer-model'],
+        ['ollama', connection('ollama').model],
+      ]);
+      expect((await connections.default())?.id).toBe('gemini');
+    });
   });
 
   it('removes a connection with its key, and the next one takes over as default', async () => {
@@ -323,7 +409,7 @@ describe('Connections', () => {
   });
 
   it('forgets a chosen default that was removed, even if it is connected again', async () => {
-    await connections.save(connection('gemini'));
+    await connections.save(connection('gemini'), 'gemini-key-not-real');
     await connections.save(connection('ollama'));
     await connections.makeDefault('ollama');
 

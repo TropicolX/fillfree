@@ -14,14 +14,21 @@ import { ChangeModel, type ModelChange } from './ChangeModel';
 import { connectionName, connectionNameInSentence } from './connection-name';
 import { failureWords, type Failed } from './failure-words';
 import { removalWords } from './removal-words';
+import { SignedOutRow } from './SignedOutRow';
 import styles from './your-ai.module.css';
 import { SettingsSection } from './SettingsSection';
 
 interface Shown {
   all: readonly Connection[];
-  /** The one fillfree uses: the person's choice, or else the first. */
+  /** The one fillfree uses: the person's choice, or else the first, of the ones it can. */
   inUse: string | undefined;
+  /** The ones it can't use, as their key or their sign-in isn't here. */
+  signedOut: ReadonlySet<string>;
 }
+
+/** What the person's connections say of themselves, all signed out: "Yours is signed out, …" */
+const allSignedOut = (count: number): string =>
+  `${count === 1 ? 'Yours is' : 'Yours are'} signed out, so it asks you instead.`;
 
 /** What the section shows: nothing yet, what's connected, or that it couldn't be read. */
 type Loaded = Shown | 'failed' | undefined;
@@ -48,8 +55,9 @@ const TEST_LIMIT_MS = 60_000;
  * others, which switches at once, "Test it" on each, which asks it one small question and says
  * how it went, "Change model", which lists its provider's models and keeps the one chosen once it
  * answers, "Change key" where a key was pasted, which tries a new one before it replaces the old,
- * and "Remove" (for the ChatGPT plan, "Sign out"), which asks first. With none connected, it says
- * what still works. "Connect another AI" opens setup's AI step.
+ * and "Remove" (for the ChatGPT plan, "Sign out"), which asks first. One whose key or sign-in isn't
+ * here says it's signed out, and has the way back in place of all that. With none connected, it
+ * says what still works. "Connect another AI" opens setup's AI step.
  */
 export function YourAi({
   connections,
@@ -62,7 +70,7 @@ export function YourAi({
   limit = TEST_LIMIT_MS,
 }: ModelChange &
   KeyChange & {
-    connections: Pick<Connections, 'list' | 'default' | 'makeDefault'>;
+    connections: Pick<Connections, 'list' | 'connected' | 'default' | 'makeDefault'>;
     /** Asks the connection one small question; resolves once it has answered. */
     test: (connection: Connection, signal: AbortSignal) => Promise<void>;
     /**
@@ -92,10 +100,13 @@ export function YourAi({
   }, []);
   const load = useCallback(
     () =>
-      Promise.all([connections.list(), connections.default()]).then(([all, chosen]): Shown => ({
-        all,
-        inUse: chosen?.id,
-      })),
+      Promise.all([connections.list(), connections.connected(), connections.default()]).then(
+        ([all, connected, chosen]): Shown => {
+          const here = new Set(connected.map(({ id }) => id));
+          const signedOut = all.map(({ id }) => id).filter((id) => !here.has(id));
+          return { all, inUse: chosen?.id, signedOut: new Set(signedOut) };
+        },
+      ),
     [connections],
   );
   useEffect(() => {
@@ -114,14 +125,14 @@ export function YourAi({
       open = false;
     };
   }, [load]);
-  // The button pressed is gone once it's in use, so the name of the one now in use takes focus.
+  // The button pressed is gone once its row has changed, as "Use this one" is, so the row's name
+  // takes focus.
   const names = useRef(new Map<string, HTMLElement>());
   const focusOn = useRef<string>(undefined);
   useEffect(() => {
-    const chosen = focusOn.current;
-    if (chosen === undefined || shown?.inUse !== chosen) return;
+    if (focusOn.current === undefined) return;
+    names.current.get(focusOn.current)?.focus();
     focusOn.current = undefined;
-    names.current.get(chosen)?.focus();
   }, [shown]);
   const check = async (connection: Connection) => {
     const name = connectionName(connection);
@@ -141,6 +152,12 @@ export function YourAi({
       const failed = failureWords(error, connection, late.aborted, 'row');
       setTested((all) => ({ ...all, [connection.id]: { status: 'failed', failed } }));
       setSaid(`${name}: ${failed.words}`);
+      // The test may be what found its session over, and its row says so from here on.
+      const found = await load().catch(() => undefined);
+      if (found?.signedOut.has(connection.id) !== true) return;
+      const row = names.current.get(connection.id)?.closest('li');
+      if (row?.contains(document.activeElement) === true) focusOn.current = connection.id;
+      setLoaded(found);
     } finally {
       running.current.delete(controller);
     }
@@ -168,6 +185,7 @@ export function YourAi({
     if (asked === undefined || shown === undefined || removal === 'removing') return;
     const gone = asked;
     const rest = shown.all.filter(({ id }) => id !== gone.id);
+    const next = rest.find(({ id }) => !shown.signedOut.has(id));
     setRemoval('removing');
     let confirmed: boolean;
     try {
@@ -183,22 +201,22 @@ export function YourAi({
     // What's in use may have changed with it, so a switch that failed before is no longer news.
     setUnswitched(undefined);
     setTested(({ [gone.id]: _, ...others }) => others);
-    const next = gone.id === shown.inUse ? rest[0] : undefined;
+    const wasInUse = gone.id === shown.inUse;
     // Heard as it's seen: "signed out" alone would say more than fillfree knows.
     const signedOut = confirmed ? 'Signed out of ChatGPT.' : ERRORS.signOutUnconfirmed.words;
-    const went = gone.kind === 'chatgpt' ? signedOut : `${connectionName(gone)} is removed.`;
+    const went =
+      gone.kind === 'chatgpt' && !shown.signedOut.has(gone.id)
+        ? signedOut
+        : `${connectionName(gone)} is removed.`;
     setSaid(
-      next === undefined ? went : `${went} fillfree uses ${connectionNameInSentence(next)} now.`,
+      wasInUse && next !== undefined
+        ? `${went} fillfree uses ${connectionNameInSentence(next)} now.`
+        : went,
     );
     focusTitle.current = true;
     // Removed, whether or not the list reads back: taken out of what's shown if not.
     const found = await load().catch(() => undefined);
-    setLoaded(
-      found ?? {
-        all: rest,
-        inUse: next?.id ?? (gone.id === shown.inUse ? undefined : shown.inUse),
-      },
-    );
+    setLoaded(found ?? { ...shown, all: rest, inUse: wasInUse ? next?.id : shown.inUse });
   };
   const words = asked === undefined || shown === undefined ? undefined : removalWords(asked, shown);
 
@@ -209,7 +227,13 @@ export function YourAi({
   const [choosing, setChoosing] = useState(false);
   // And the one "Change key" is open for.
   const [keying, setKeying] = useState<Connection>();
+  const [isKeyMissing, setKeyMissing] = useState(false);
   const [pasting, setPasting] = useState(false);
+  const paste = (connection: Connection, isMissing: boolean) => {
+    setKeying(connection);
+    setKeyMissing(isMissing);
+    setPasting(true);
+  };
   /** What's connected, read again; on a failed read, `otherwise` says what to show instead. */
   const refresh = async (otherwise: (before: Shown) => Shown = (before) => before) => {
     const found = await load().catch(() => undefined);
@@ -226,9 +250,9 @@ export function YourAi({
       return;
     }
     // Saved, so it's in use whether or not the list reads back: marked from what was chosen if not.
-    focusOn.current = connection.id;
     setSaid(`fillfree uses ${connectionNameInSentence(connection)} now.`);
     const found = await load().catch(() => undefined);
+    focusOn.current = connection.id;
     setLoaded(
       (before) =>
         found ?? (typeof before === 'object' ? { ...before, inUse: connection.id } : before),
@@ -248,7 +272,9 @@ export function YourAi({
           {loaded !== 'failed' && shown?.all.length !== 0 && (
             <span className={styles['toDo']} data-unread={shown === undefined || undefined}>
               {' '}
-              Check that it works, or choose another.
+              {shown !== undefined && shown.signedOut.size === shown.all.length
+                ? allSignedOut(shown.all.length)
+                : 'Check that it works, or choose another.'}
             </span>
           )}
         </>
@@ -274,6 +300,28 @@ export function YourAi({
             <ul className={styles['list']}>
               {shown.all.map((connection) => {
                 const nameId = `${id}-${connection.id}`;
+                const nameRef = (element: HTMLElement | null) => {
+                  if (element === null) names.current.delete(connection.id);
+                  else names.current.set(connection.id, element);
+                };
+                if (shown.signedOut.has(connection.id))
+                  return (
+                    <SignedOutRow
+                      key={connection.id}
+                      {...{ connection, nameId, nameRef }}
+                      isNext={shown.inUse === undefined && connection === shown.all[0]}
+                      onBack={
+                        pastedKey(connection) === 'never'
+                          ? onConnect
+                          : () => {
+                              paste(connection, true);
+                            }
+                      }
+                      onRemove={() => {
+                        ask(connection);
+                      }}
+                    />
+                  );
                 const result = tested[connection.id];
                 return (
                   <li
@@ -284,15 +332,7 @@ export function YourAi({
                     className={styles['row']}
                   >
                     <span className={styles['what']}>
-                      <span
-                        id={nameId}
-                        tabIndex={-1}
-                        className={styles['name']}
-                        ref={(element) => {
-                          if (element === null) names.current.delete(connection.id);
-                          else names.current.set(connection.id, element);
-                        }}
-                      >
+                      <span id={nameId} tabIndex={-1} className={styles['name']} ref={nameRef}>
                         {connectionName(connection)}
                       </span>
                       <span className={styles['model']}>
@@ -343,8 +383,7 @@ export function YourAi({
                           variant="link"
                           aria-describedby={nameId}
                           onPress={() => {
-                            setKeying(connection);
-                            setPasting(true);
+                            paste(connection, false);
                           }}
                         >
                           Change key
@@ -454,6 +493,7 @@ export function YourAi({
       />
       <ChangeKey
         connection={keying}
+        isMissing={isKeyMissing}
         isOpen={pasting}
         changeKey={changeKey}
         limit={limit}
@@ -464,6 +504,17 @@ export function YourAi({
           setPasting(false);
           // What a test said was about the key before.
           setTested(({ [changed.id]: _, ...others }) => others);
+          if (isKeyMissing) {
+            setSaid(`${connectionName(changed)} is connected again.`);
+            void load().then(
+              (found) => {
+                focusOn.current = changed.id;
+                setLoaded(found);
+              },
+              () => undefined,
+            );
+            return;
+          }
           setSaid(
             kept
               ? `${connectionName(changed)} has its new key.`

@@ -70,6 +70,33 @@ const Stored = z.object({
 });
 type Stored = z.infer<typeof Stored>;
 
+/** The account's record as it's kept: none where there's none, or it can't be read. */
+async function storedIn(secrets: Pick<SecretStore, 'get'>): Promise<Stored | undefined> {
+  const value = await secrets.get(SECRET_NAME);
+  if (value === undefined) return undefined;
+  let parsed;
+  try {
+    parsed = Stored.safeParse(JSON.parse(value));
+  } catch {
+    parsed = undefined;
+  }
+  if (!parsed?.success) {
+    logger.warn('ChatGPT: the saved sign-in could not be read, so it starts over');
+    return undefined;
+  }
+  // Each page's redactor starts empty, so the tokens are hidden from its logs once read.
+  const { tokens } = parsed.data;
+  if (tokens)
+    for (const token of [tokens.accessToken, tokens.refreshToken, tokens.idToken]) {
+      registerSecret(token);
+    }
+  return parsed.data;
+}
+
+/** Whether they're signed in with ChatGPT: a backup has no sign-in in it, and OpenAI can end one. */
+export const isSignedIn = async (secrets: Pick<SecretStore, 'get'>): Promise<boolean> =>
+  (await storedIn(secrets))?.tokens !== undefined;
+
 /** The person's ChatGPT account in fillfree (SPEC 2.3, provider 1): signing in, and who it is. */
 export class ChatGptAccount {
   constructor(private readonly options: AccountOptions) {}
@@ -191,26 +218,8 @@ export class ChatGptAccount {
     return (this.options.lock ?? webLock)(task);
   }
 
-  private async load(): Promise<Stored | undefined> {
-    const value = await this.options.secrets.get(SECRET_NAME);
-    if (value === undefined) return undefined;
-    let parsed;
-    try {
-      parsed = Stored.safeParse(JSON.parse(value));
-    } catch {
-      parsed = undefined;
-    }
-    if (!parsed?.success) {
-      logger.warn('ChatGPT: the saved sign-in could not be read, so it starts over');
-      return undefined;
-    }
-    // Each page's redactor starts empty, so the tokens are hidden from its logs once read.
-    const { tokens } = parsed.data;
-    if (tokens)
-      for (const token of [tokens.accessToken, tokens.refreshToken, tokens.idToken]) {
-        registerSecret(token);
-      }
-    return parsed.data;
+  private load(): Promise<Stored | undefined> {
+    return storedIn(this.options.secrets);
   }
 
   private save(account: Stored): Promise<void> {

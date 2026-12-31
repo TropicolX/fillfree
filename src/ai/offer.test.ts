@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { noDearer, type Offer } from './offer';
+import { noDearer, offerFor, offerOrWhy, type Offer } from './offer';
 
 const SHOWN: Offer = {
   id: 'anthropic',
@@ -8,6 +8,18 @@ const SHOWN: Offer = {
   free: false,
   price: 0.0061,
 };
+
+describe('what asking would be where none of their AIs can', () => {
+  it('is no offer, for want of one, or as the ones they have are signed out', async () => {
+    const from = (areSignedOut: boolean) => ({
+      ais: () => Promise.resolve({ connected: [], areSignedOut, spent: {} }),
+      models: () => Promise.resolve(new Map<string, string>()),
+    });
+    expect(await offerOrWhy({}, 100, from(false))).toEqual({ why: 'none-connected' });
+    expect(await offerOrWhy({}, 100, from(true))).toEqual({ why: 'signed-out' });
+    expect(await offerFor({}, 100, from(true))).toBeUndefined();
+  });
+});
 
 describe('an offer no dearer than the one shown', () => {
   it('is one whose price is said no higher, to the same connection, free as shown', () => {

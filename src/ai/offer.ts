@@ -1,8 +1,8 @@
 import { priceOf, requestCost } from './prices';
 import { PROVIDERS, type ProviderRef } from './providers';
-import { route, type Needs, type NoRoute } from './router';
+import type { Needs, NoRoute } from './router';
 import { isFree } from './spent';
-import type { YourAis } from './your-ai';
+import { routeAmong, type YourAis } from './your-ai';
 
 /*
  * What asking their AI for something would be, said before anything is sent: whose AI it goes to,
@@ -80,8 +80,7 @@ export async function offerOrWhy(
   outputTokens: number,
   { ais, models }: OfferFrom,
 ): Promise<{ offer: Offer } | { why: NoRoute }> {
-  const { connected, defaultId, spent } = await ais();
-  const routed = route(needs, connected, defaultId, spent);
+  const routed = routeAmong(needs, await ais());
   if (!routed.ok) return { why: routed.reason };
   const { id, ref } = routed.provider;
   const going = { id, ref, account: PROVIDERS[ref.kind].name };

@@ -266,7 +266,7 @@ async function start() {
     told: async () => ({
       entries: await bank.list(),
       notAsked: await settings.get('notAskedKinds'),
-      canHear: (await connections.list()).length > 0,
+      canHear: (await connections.connected()).length > 0,
     }),
     // What drew them to a job they saved (SPEC 4.14's why): by the job it was queued from, as
     // the queue's address is where it's applied, which may not be the page it was saved from.

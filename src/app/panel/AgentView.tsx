@@ -322,7 +322,7 @@ export function AgentView({
       <PanelFooter pinned={handOver === undefined && !reading}>
         {state.is === 'no-ai' && (
           <Button variant="primary" onPress={onConnect}>
-            Connect an AI
+            {state.why === 'signed-out' ? 'Connect your AI again' : 'Connect an AI'}
           </Button>
         )}
         {state.is === 'failed' && (

@@ -187,6 +187,8 @@ function noAiWords(why: Extract<AgentState, { is: 'no-ai' }>['why']): string {
   switch (why) {
     case 'none-connected':
       return 'Connect an AI first. fillfree answers the open questions with it.';
+    case 'signed-out':
+      return 'Your AI is signed out. Connect it again and fillfree can fill and answer with it.';
     case 'needs-stronger':
       return 'Your AI is for small tasks. Connect a stronger one and fillfree can fill and answer with it.';
     case 'needs-structured':
