@@ -433,6 +433,7 @@ describe('what a sentence asks for', () => {
       'jobs that help{,s} {,me ,us ,you }with {,a ,an ,my ,the }visa, cook in Kiel',
       'help{,ing} {to get,getting} a {work permit,visa,H1B}, cook in Kiel',
       'cook in Kiel with visa help',
+      'companies that help with sponsorship, cook in Kiel',
     );
     eachAsks(
       { role: 'cook', where: 'Kiel', moving: 'either' },
@@ -453,14 +454,18 @@ describe('what a sentence asks for', () => {
   it('is a visa of the job’s, and none they have, where the job is between', () => {
     eachAsks(
       { role: 'cook', where: 'Kiel', moving: 'sponsors' },
-      'do you have cook {jobs,job,roles,role,positions,position} with a visa in Kiel',
+      'do you have cook jobs with a visa in Kiel',
+      'have you got {a ,}cook {jobs,job,roles,role,positions,position} offering a visa in Kiel',
     );
     eachAsks(
       { role: 'experience', where: 'Kiel', moving: 'sponsors' },
       'I have experience {for,looking for,seeking} a visa in Kiel',
     );
     eachAsks({ where: 'Kiel', moving: 'sponsors' }, 'do you have work with a visa in Kiel');
-    eachAsks({ where: 'Kiel', moving: 'sponsors' }, 'do you have visa {jobs,roles} in Kiel');
+    eachAsks(
+      { where: 'Kiel', moving: 'sponsors' },
+      'do you have visa {jobs,roles,positions} in Kiel',
+    );
     eachAsks({ role: 'cook', where: 'Kiel' }, 'I have a visa, cook in Kiel');
   });
 
@@ -528,8 +533,8 @@ describe('what a sentence asks for', () => {
   it('is near a place, however far off they’d go', () => {
     eachAsks(
       { role: 'cook', where: 'Kiel' },
-      'cook within {10 mile,10 miles,a mile,5km,5 kms,5 kilometre,5 kilometres,5 kilometers} of Kiel',
-      'cook {about,around,up to,less than,under} 30 {minute,minutes,mins,min} from Kiel',
+      'cook within {10 mile,10 miles,a mile,5 mi,5km,5 kms,5 kilometre,5 kilometres,5 kilometers} of Kiel',
+      'cook {,about ,up to ,less than ,under }30 {minute,minutes,mins,min} from Kiel',
       'cook within {an hour,2 hours,half an hour’s drive,an hours walk} of Kiel',
       'cook within a 10 mile {radius,commute} of Kiel',
       'cook an hour’s train from Kiel',
@@ -664,6 +669,23 @@ describe('the words left of a sentence', () => {
     expect(left('a city planner')).toBe('city planner');
     expect(left('jobs')).toBeUndefined();
     expect(left('student officer')).toBe('student officer');
+  });
+
+  it('have no “I’ll” or “there’s”, however the apostrophe is typed', () => {
+    const said = [
+      'I’ll',
+      'I’d',
+      'we’re',
+      'you’ve',
+      'they’re',
+      'it’s',
+      'that’s',
+      'there’s',
+      'here’s',
+    ];
+    for (const word of [...said, 'let’s', 'I\x27d', 'we‘re']) {
+      eachAsks({ role: 'cook', where: 'Kiel' }, `${word} a cook job in Kiel`);
+    }
   });
 
   it('have those of a sentence that are a title’s beside another', () => {

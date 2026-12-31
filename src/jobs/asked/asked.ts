@@ -80,7 +80,7 @@ const BUT = phrase('(?<=any(?:where|thing) )but');
 const IN_IT = phrase('(?<=in )it');
 /** How far off a place a job can be, as no job says how far it is: "within 10 miles of Leeds". */
 const NEAR = phrase(
-  '(?:within )?(?:(?:about|around|up to|less than|under) )?(?:\\d+|an?|half an) ?(?:miles?|mi|kms?|kilomet(?:re|er)s?|minutes?|mins?|hours?)(?:’s?)?(?: (?:drive|walk|commute|radius|train))? (?:of|from)',
+  '(?:within )?(?:(?:about|up to|less than|under) )?(?:\\d+|an?|half an) ?(?:miles?|mi|kms?|kilomet(?:re|er)s?|minutes?|mins?|hours?)(?:’s?)?(?: (?:drive|walk|commute|radius|train))? (?:of|from)',
 );
 
 /** Each way of working, and "remote" by its other names put as that. */
@@ -236,13 +236,13 @@ const HELP_WITH = phrase(
   `help(?:s|ing)?(?: me| us| you)?(?: with| to get| getting)?(?: an?| my| the)?(?= (?:${KIND}|(?:work )?(?:visas?|permits?|sponsorship))(?!\\p{L}))|(?<=visas? )help`,
 );
 /** The few words before one that say which: "a youth mobility visa", but not "cook jobs with a visa". */
-const WHICH = String.raw`(?:(?!(?:to|with|for|want|jobs?|roles?|positions?|(?:look|seek)ing|(?:need|requir)\p{L}*)(?!\p{L}))[\p{L}-]+ ){0,4}`;
+const WHICH = String.raw`(?:(?!(?:to|with|for|want|jobs?|roles?|positions?|seeking|(?:need|requir)\p{L}*)(?!\p{L}))[\p{L}-]+ ){0,4}`;
 const WITH_ONE = String.raw`${WHICH}(?:${KIND}|${VISA})(?! (?:sponsor|support|${OFFICER}))`;
 /** Nor does who has one: "I have a work permit", "I'm a cook with a visa", "I'm a visa holder". */
 const HAS_VISA = phrase(
   [
     // Nor "do you have visa jobs".
-    `(?<!(?:that|which|to|you) )(?:(?:already )?have(?: got)?|hold|i’ve(?: got)?) ${WITH_ONE}(?! (?:jobs?|roles?|positions?)(?!\\p{L}))`,
+    `(?<!(?:that|which|to) )(?:(?:already )?have(?: got)?|hold|i’ve(?: got)?) ${WITH_ONE}(?! (?:jobs?|roles?|positions?)(?!\\p{L}))`,
     // Not "I'm looking for a cook job with a visa".
     `(?<=(?:^|[,;.] ?|i(?:’m| am) (?:(?!(?:jobs?|roles?|positions?|work)(?!\\p{L}))[^,;.\\n])*))with (?=an? |my )${WITH_ONE}`,
     `(?<=i(?:’m| am) )${WITH_ONE} holder|(?:${KIND}|${VISA}) holder`,
