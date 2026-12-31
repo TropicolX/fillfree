@@ -293,6 +293,18 @@ describe('the one that’s taken', () => {
         1.4,
       ],
       [
+        'less of what they gave',
+        cost(GOOD),
+        cost({ sentences: [say('Nobody was down for the ferry.'), DID, END] }),
+        0.5,
+      ],
+      [
+        'a tell-tale phrase',
+        cost(withMore('I was good at that part.')),
+        cost(withMore('I was passionate about that part.')),
+        1.9,
+      ],
+      [
         'a short last line',
         cost(GOOD),
         cost({ sentences: [...GOOD.sentences, say('It sailed an hour late.', [3])] }),
