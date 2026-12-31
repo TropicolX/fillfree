@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import { gzipSync } from 'node:zlib';
 import { Dexie } from 'dexie';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from 'vitest';
+import type { BoardComing } from '../job-board/coming';
 import type { BoardJob } from '../job-board/job';
 import { jobsByPlace } from '../job-board/kept';
 import { shelvesHere } from '../job-board/kept-shelves';
@@ -84,10 +85,12 @@ async function refreshed(
     const pack = packs.find((_, at) => path === `2/${packFile(`${shelf}-7`, at)}`);
     return new Response(new Uint8Array(pack ?? table));
   };
+  const told: BoardComing[] = [];
   const all = await boardFiles({
     ...{ db, theirs: () => Promise.resolve(theirs) },
     places: () => Promise.resolve(asked.length < offAfter ? chosen : []),
     words: () => Promise.resolve(new Set(words)),
+    tell: (coming) => told.push(coming),
     send: ((input: string) =>
       Promise.resolve(answer(new URL(input).pathname.slice(1)))) as typeof fetch,
   })();
@@ -96,13 +99,16 @@ async function refreshed(
     const name = SHELVES.find((shelf) => path === `2/${tableFile(`${shelf}-7`)}`);
     return name === undefined ? [] : [name];
   });
-  return { all, asked, order };
+  return { all, asked, order, told };
 }
 
 describe('the job board’s files', () => {
   it('are every shelf’s, the ones for the countries chosen first, and what each country has', async () => {
-    const { all, order } = await refreshed(['US', 'unsaid']);
+    const { all, order, told } = await refreshed(['US', 'unsaid']);
     expect(all).toBe(true);
+    // Told as they come, with how many jobs there are.
+    expect(told[0]).toEqual({ jobs: 5, share: 0 });
+    expect(told.at(-1)?.share).toBeGreaterThan(0.8);
     expect(order).toEqual(['US', 'several', 'DE', 'FR', 'SE', 'others']);
     expect((await shelvesHere(db))?.coming).toEqual([]);
     expect(await jobsByPlace(db)).toMatchObject({ jobs: 5, places: { SE: 1 } });

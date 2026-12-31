@@ -135,6 +135,58 @@ const refresh = (site: ReturnType<typeof hosting>, words = NONE, countries: stri
   refreshFrom(site.send, { countries, words });
 
 describe('the job board’s shelves, kept in the browser', () => {
+  it('are told of as they come: a table by its jobs, as much of it as has, then the packs', async () => {
+    const site = hosting();
+    const big = site.part('SE-1', ['1', '2', '3', '4'], 4);
+    const small = site.part('US-1', ['5'], 4);
+    site.index({ SE: { jobs: 4, parts: [big] }, US: { jobs: 1, parts: [small] } });
+    const shares: number[] = [];
+    // Each file in two halves.
+    const halves = (async (input: string, init?: RequestInit) => {
+      const answer = await site.send(input, init);
+      const bytes = new Uint8Array(await answer.arrayBuffer());
+      const middle = Math.ceil(bytes.length / 2);
+      const body = new ReadableStream({
+        start: (to) => {
+          to.enqueue(bytes.slice(0, middle));
+          to.enqueue(bytes.slice(middle));
+          to.close();
+        },
+      });
+      return new Response(body, { headers: { 'content-length': String(bytes.length) } });
+    }) as typeof fetch;
+    const wanted = { countries: ['SE'], onShare: (share: number) => shares.push(share) };
+    expect(await refreshFrom(halves, { ...wanted, words: NONE })).toBe(true);
+    // Four of the five jobs are in the first, and there's nothing between none of it and all.
+    const [none, half, most, first] = shares;
+    expect(none).toBe(0);
+    expect(half).toBeGreaterThan(0.3);
+    expect(half).toBeLessThan(0.4);
+    expect(most).toBeLessThan(0.72);
+    expect(first).toBeCloseTo(0.72);
+    // Every table is here, and the packs are for once there are words.
+    expect(shares.at(-1)).toBeCloseTo(0.9);
+    expect(shares).toEqual([...shares].sort((one, other) => one - other));
+
+    // A pack counts once it's here, each as much as another.
+    shares.length = 0;
+    expect(await refreshFrom(halves, { ...wanted, words: THEIRS })).toBe(true);
+    expect(shares[0]).toBeCloseTo(0.9);
+    expect(shares.at(-1)).toBe(1);
+    const packs = new Set([...THEIRS].map((word) => packOf(word, 4))).size * 2;
+    expect(new Set(shares.map((share) => share.toFixed(4))).size).toBe(packs + 1);
+    expect(shares).toEqual([...shares].sort((one, other) => one - other));
+    // With everything here, it's all here from the first.
+    shares.length = 0;
+    expect(await refreshFrom(site.send, { ...wanted, words: THEIRS })).toBe(true);
+    expect(shares).toEqual([1]);
+    // A board with no jobs has none to come.
+    shares.length = 0;
+    site.index({});
+    await refreshFrom(site.send, { ...wanted, words: NONE });
+    expect(shares).toEqual([0.9]);
+  });
+
   it('are nothing before they’re first fetched', async () => {
     expect(await shelvesHere(db)).toBeUndefined();
   });

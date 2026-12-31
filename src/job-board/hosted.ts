@@ -33,6 +33,26 @@ export async function askLogos(send: typeof fetch, path: string): Promise<unknow
   return unzipped(new Uint8Array(await answer.arrayBuffer()));
 }
 
+/**
+ * What a file holds, told as it comes how much of it has, 0 to 1, where its host says how big it is.
+ */
+export async function bytesOf(
+  answer: Response,
+  onShare: (share: number) => void,
+): Promise<Uint8Array<ArrayBuffer>> {
+  const size = Number(answer.headers.get('content-length') ?? 0);
+  if (answer.body === null || size === 0) return new Uint8Array(await answer.arrayBuffer());
+  const reader = answer.body.getReader();
+  const pieces: Uint8Array<ArrayBuffer>[] = [];
+  let came = 0;
+  for (let read = await reader.read(); !read.done; read = await reader.read()) {
+    pieces.push(read.value);
+    came += read.value.length;
+    onShare(Math.min(1, came / size));
+  }
+  return new Uint8Array(await new Blob(pieces).arrayBuffer());
+}
+
 /** What a gzipped file holds. */
 export async function unzipped(bytes: Uint8Array<ArrayBuffer>): Promise<unknown> {
   const whole = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));

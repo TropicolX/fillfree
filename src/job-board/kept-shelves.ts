@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { logger } from '../lib/logger';
 import type { AppDb } from '../storage/db';
 import { bring } from './bring';
-import { askHosted, unzipped } from './hosted';
+import { askHosted, bytesOf, unzipped } from './hosted';
 import { FORM, keptAgain, KeptTable, keptTable, readKept } from './kept-table';
 import {
   GoneFile,
@@ -32,6 +32,11 @@ import { addEarned, packOf } from './word-index';
  * line, and many packs, as they're small and nearly all the wait is for each to start coming.
  */
 const AT_ONCE = { tables: 12, packs: 100 };
+/**
+ * How much of the wait for them the tables are, of 1, where the packs are the rest: they're nearly all
+ * there is to fetch, and the packs' wait is for each to start coming.
+ */
+const TABLES_SHARE = 0.9;
 /** How long whoever is showing the jobs goes, in milliseconds, before the ones here since are said. */
 const SAID_EVERY = 3000;
 
@@ -97,6 +102,8 @@ export interface Wanted {
   words: ReadonlySet<string>;
   /** Whether they still want them: nothing more is asked for once they don't. */
   isOn: () => Promise<boolean>;
+  /** Told as they come how much of what's needed is here, 0 to 1. */
+  onShare?: (share: number) => void;
 }
 
 /** The names of a part's packs that some words are in. */
@@ -179,6 +186,34 @@ async function rowOf(
 }
 
 /**
+ * How much of what's needed is here, 0 to 1: of each table by its jobs, so a big one counts as it
+ * comes, and then of the packs. Where there are no words yet, theirs are still to be asked for.
+ */
+function sharesOf(hosted: ShelfIndex, isHere: (name: string) => boolean, words: Wanted['words']) {
+  const parts = Object.values(hosted.shelves).flatMap((its) => its.parts);
+  const all = parts.reduce((count, { jobs }) => count + jobs, 0);
+  const packs = new Set(parts.flatMap((part) => packsOf(part, words)));
+  let packsCame = [...packs].filter(isHere).length;
+  /** How much has come of each file that's on its way. */
+  const coming = new Map<string, number>();
+  return {
+    /** So much of a file has come: all of it once it's kept. */
+    came: (name: string, share: number) => {
+      coming.set(name, share);
+      if (share === 1 && packs.has(name)) packsCame += 1;
+    },
+    now: () => {
+      const jobs = parts.reduce((count, part) => {
+        const name = tableFile(part.name);
+        return count + part.jobs * (isHere(name) ? 1 : (coming.get(name) ?? 0));
+      }, 0);
+      const tables = all === 0 ? 1 : jobs / all;
+      return TABLES_SHARE * tables + (1 - TABLES_SHARE) * (packsCame / Math.max(1, packs.size));
+    },
+  };
+}
+
+/**
  * Keeps those of these shelves' tables that are here in the form of now, and says whether every one
  * is. One that couldn't be is still read as it was.
  */
@@ -231,7 +266,7 @@ export const hostedIndex = async (send: typeof fetch = fetch): Promise<ShelfInde
 export async function refreshShelves(
   db: AppDb,
   hosted: ShelfIndex,
-  { countries, words, isOn }: Wanted,
+  { countries, words, isOn, onShare }: Wanted,
   send: typeof fetch = fetch,
 ): Promise<boolean> {
   const before = await shelvesHere(db);
@@ -307,6 +342,8 @@ export async function refreshShelves(
     return isNew;
   };
 
+  const share = sharesOf(hosted, (name) => here.has(name), words);
+  onShare?.(share.now());
   let hasStopped = false;
   /** Whether they've stopped wanting them. */
   const isOff = () => hasStopped;
@@ -339,9 +376,15 @@ export async function refreshShelves(
       // Kept here, so the browser needn't keep another.
       const waits = newest !== undefined && its === hostedNearest && !newestFiles.has(name);
       const answer = await ask(send, name, 'no-store', waits ? 'low' : 'auto');
-      const bytes = new Uint8Array(await answer.arrayBuffer());
+      const bytes = await bytesOf(answer, (some) => {
+        // Not all of it till it's kept.
+        share.came(name, some * 0.99);
+        onShare?.(share.now());
+      });
       await db.shelves.put(await rowOf(name, bytes, its));
       here.add(name);
+      share.came(name, 1);
+      onShare?.(share.now());
       hasMore = true;
       // The newest can be shown as soon as the last of theirs is here.
       const isOfTheirs = newestToCome.delete(name);
