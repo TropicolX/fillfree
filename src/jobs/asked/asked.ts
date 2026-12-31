@@ -273,8 +273,8 @@ const HAS_VISA = phrase(
     `(?<!(?:that|which|to) )(?:(?:already )?have(?: got)?|hold|i’ve(?: got)?) ${WITH_ONE}(?! (?:jobs?|roles?|positions?)(?!\\p{L}))`,
     // Not "I'm looking for a cook job with a visa".
     `(?<=(?:^|[,;.] ?|i(?:’m| am) (?:(?!(?:jobs?|roles?|positions?|work)(?!\\p{L}))[^,;.\\n])*))with (?=an? |my )${WITH_ONE}`,
-    // "I'm on a student visa", but not "jobs on a skilled worker visa".
-    `(?<=(?:^|i(?:’m| am)(?!\\p{L})(?:(?!(?:jobs?|roles?|positions?|work)(?!\\p{L}))[^,;.])*)\\s*)(?:here )?on (?=an? |my |${KIND})${WITH_ONE}`,
+    // "I'm on a student visa", but not "jobs on a skilled worker visa", nor one they'd move on.
+    `(?<=(?:^|i(?:’m| am)(?!\\p{L})(?:(?!(?:jobs?|roles?|positions?|work|to)(?!\\p{L}))[^,;.])*)\\s*)(?:here )?on (?=an? |my |${KIND})${WITH_ONE}`,
     `(?<=i(?:’m| am) )${WITH_ONE} holder|(?:${KIND}|${VISA}) holder`,
   ].join('|'),
 );
@@ -330,7 +330,7 @@ const NEWEST = phrase(
 
 /** Not "study start up", which is a part of a trial, nor a plant's. */
 const STARTUPS = phrase(
-  '(?:early[- ]stage |seed |yc |series [a-d] )?(?<!(?:site|study|trial|commissioning(?: and| &)?) )(?:start-?ups?|start ups)(?! (?:and|&) commissioning)|(?<=(?:^|(?:\\ba|\\bat|\\bfor) ))start up',
+  '(?:early[- ]stage |seed |yc |series [a-d] )?(?<!(?:site|study|trial|commissioning(?: and| &)?) )(?:start-?ups?|start ups|(?<=(?:^|(?:\\ba|\\bat|\\bfor) ))start up)(?! ?(?:and|&|/) ?commissioning)',
 );
 /** The boards of startups' jobs, whichever there is first. */
 const OF_STARTUPS = ['Work at a Startup', 'Startup Jobs'];

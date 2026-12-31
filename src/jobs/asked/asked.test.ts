@@ -550,6 +550,8 @@ describe('what a sentence asks for', () => {
       'help{,ing} {to get,getting} a {work permit,visa,H1B}, cook in Kiel',
       'cook in Kiel with visa help',
       'cook with {,a }certificate of sponsorship in Kiel',
+      'I’m a cook hoping to move to Kiel on a {skilled worker visa,blue card}',
+      'I’m a cook moving to Kiel on a blue card',
       'companies that help with sponsorship, cook in Kiel',
     );
     // Nobody’s on this one: it's on-call work.
@@ -707,6 +709,8 @@ describe('what a sentence asks for', () => {
       { role: 'startup commissioning clerk', where: 'Kiel' },
       'startup {and,&} commissioning clerk in Kiel',
     );
+    for (const said of ['start up and ', 'start-up/', 'start-up / '])
+      expect(asked(`${said}commissioning clerk`)?.search.foundOn, said).toBeUndefined();
     // A trial's, or a factory's.
     for (const role of [
       'dock start up clerk',
