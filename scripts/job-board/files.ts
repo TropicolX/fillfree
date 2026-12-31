@@ -29,7 +29,7 @@ import { matchOf, nameOfPlace, placesFit } from '../../src/jobs/match';
 import { asRead } from './as-read';
 import { onCareers, type OnCareers } from './careers';
 import { keyOf, type Held } from './collect';
-import { isAside, withoutItsPage } from './company';
+import { companyRead, isAside } from './company';
 import { readTowns } from './gazetteer';
 import { onHimalayas } from './himalayas';
 import { readHeld, readKnown, type Known } from './known';
@@ -215,9 +215,6 @@ function onListsToo(copies: readonly Copy[]): ReadonlyMap<BoardJob, OnLists> {
   }
   return onEach;
 }
-
-/** What an employer is called, as a person would write it. */
-const companyRead = (name: string): string => withoutItsPage(asRead(name));
 
 /** An employer's own list of its jobs. */
 interface OwnList {

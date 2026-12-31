@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { allIn, readXml, saidIn } from '../../src/boards/xml';
 import { plainWords } from '../../src/feed/plain-words';
+import { asRead } from './as-read';
 import type { OnBoard } from './collect';
 
 /*
@@ -43,6 +44,9 @@ export function withoutItsPage(name: string): string {
   const its = left.replace(/^(?:der|het|the) |^[\s:,|–—-]+|\s*[:,|–—-]+$/g, '');
   return its === '' || NO_NAME.test(its) || IS_CUT.test(its) ? name : its;
 }
+
+/** What an employer is called on the board, as a person would write it, from how a page has it. */
+export const companyRead = (name: string): string => withoutItsPage(asRead(name));
 
 /**
  * What an employer on Greenhouse calls the boards it has besides its public one: for its own people
