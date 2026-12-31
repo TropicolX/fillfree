@@ -569,6 +569,8 @@ describe('what a sentence asks for', () => {
       'cook with {,a }certificate of sponsorship in Kiel',
       'I’m a cook hoping to move to Kiel on a {skilled worker visa,blue card}',
       'I’m a cook moving to Kiel on a blue card',
+      'cook jobs in Kiel, on a {work visa,work permit,sponsored visa}',
+      'I’m looking to move to Kiel on a work visa, cook',
       'companies that help with sponsorship, cook in Kiel',
     );
     // Nobody’s on this one: it's on-call work.
@@ -728,6 +730,12 @@ describe('what a sentence asks for', () => {
     );
     for (const said of ['start up and ', 'start-up/', 'start-up / '])
       expect(asked(`${said}commissioning clerk`)?.search.foundOn, said).toBeUndefined();
+    for (const said of ['onsite', 'on-site'])
+      expect(asked(`${said} startup clerk`)?.search, said).toMatchObject({
+        role: 'clerk',
+        work: 'onsite',
+        foundOn: 'Work at a Startup',
+      });
     for (const said of ['commissioning/', 'commissioning / '])
       expect(asked(`${said}start-up clerk`)?.search.foundOn, said).toBeUndefined();
     // A trial's, or a factory's.
