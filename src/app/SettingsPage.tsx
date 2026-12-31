@@ -80,6 +80,7 @@ export function SettingsPage({
   remove,
   modelChange,
   keyChange,
+  signInTo,
   connectAi,
   usage,
   data,
@@ -114,6 +115,7 @@ export function SettingsPage({
           remove={remove}
           {...modelChange}
           {...keyChange}
+          signInTo={signInTo}
           onConnect={connectAi}
         />
         <Usage usage={usage} connections={connections} />

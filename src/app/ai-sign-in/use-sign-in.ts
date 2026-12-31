@@ -46,13 +46,22 @@ export function useSignIn({
   button,
   connections,
   onConnected,
+  onFailed,
   say,
 }: {
   makeSignIn: () => SignIn;
-  /** The button that starts it: it comes back with focus after a try that didn't connect. */
+  /**
+   * The button that starts it: it comes back with focus after a try that didn't connect, unless
+   * they've gone elsewhere meanwhile.
+   */
   button: RefObject<HTMLButtonElement | null>;
   connections: Pick<Connections, 'list' | 'save'>;
   onConnected: (connection: Connection) => void;
+  /**
+   * It ended without connecting: why, or nothing when they stopped it themselves. The try is
+   * still under way till this is done, so what signs in can be replaced without a word between.
+   */
+  onFailed?: (outcome: Outcome | undefined) => Promise<void>;
   say: (words: string) => void;
 }): {
   doing: Doing | undefined;
@@ -67,7 +76,11 @@ export function useSignIn({
   const [tried, setTried] = useState(false);
   const running = useRef<AbortController>(undefined);
   useEffect(() => {
-    if (tried && doing === undefined) button.current?.focus();
+    if (!tried || doing !== undefined) return;
+    // What they pressed is gone, so focus is nowhere, or on what its row passed it on to.
+    const at = document.activeElement;
+    const isHere = at === document.body || button.current?.closest('li')?.contains(at) === true;
+    if (isHere) button.current?.focus();
   }, [tried, doing, button]);
 
   const start = () => {
@@ -89,12 +102,13 @@ export function useSignIn({
         setDoing(undefined);
         onConnected(connection);
       },
-      (error: unknown) => {
+      async (error: unknown) => {
         const outcome = signIn.outcomeOf(error);
+        say(outcome?.words ?? 'Stopped. Nothing was connected.');
+        await onFailed?.(outcome);
         setDoing(undefined);
         setProblem(outcome);
         setTried(true);
-        say(outcome?.words ?? 'Stopped. Nothing was connected.');
       },
     );
   };

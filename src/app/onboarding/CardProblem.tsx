@@ -1,4 +1,5 @@
 import { ErrorCode } from '../../errors/Failure';
+import { OutcomeWords } from '../ai-sign-in/OutcomeWords';
 import type { Outcome } from '../ai-sign-in/use-sign-in';
 import styles from './ai-step.module.css';
 
@@ -10,15 +11,7 @@ export function CardProblem({ problem }: { problem: Outcome }) {
   return (
     <div className={styles['outcome']}>
       <p className={styles['problem']} data-quiet={problem.quiet}>
-        {problem.words}
-        {problem.link !== undefined && (
-          <>
-            {' '}
-            <a href={problem.link.href} target="_blank" rel="noreferrer">
-              {problem.link.label}
-            </a>
-          </>
-        )}
+        <OutcomeWords outcome={problem} />
       </p>
       {problem.code !== undefined && <ErrorCode error={{ code: problem.code }} step="ai" />}
     </div>

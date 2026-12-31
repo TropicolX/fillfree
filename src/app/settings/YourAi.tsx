@@ -9,14 +9,17 @@ import { Button } from '../../ui/components/Button';
 import { useGlide } from '../../ui/components/Glide';
 import { Dialog, OverlayActions } from '../../ui/components/Overlay';
 import { keptWhole } from '../../ui/components/Whole';
+import type { Outcome, SignIn } from '../ai-sign-in/use-sign-in';
 import { ChangeKey, type KeyChange } from './ChangeKey';
 import { ChangeModel, type ModelChange } from './ChangeModel';
 import { connectionName, connectionNameInSentence } from './connection-name';
-import { failureWords, type Failed } from './failure-words';
+import { failureWords } from './failure-words';
 import { removalWords } from './removal-words';
-import { SignedOutRow } from './SignedOutRow';
-import styles from './your-ai.module.css';
+import { RowOutcome } from './RowOutcome';
 import { SettingsSection } from './SettingsSection';
+import { SignedOutRow } from './SignedOutRow';
+import { SignInRow } from './SignInRow';
+import styles from './your-ai.module.css';
 
 interface Shown {
   all: readonly Connection[];
@@ -35,7 +38,9 @@ type Loaded = Shown | 'failed' | undefined;
 
 /** How a connection's test went: under way, answered after `ms`, or failed, said in words. */
 type Tested =
-  { status: 'testing' } | { status: 'answered'; ms: number } | { status: 'failed'; failed: Failed };
+  | { status: 'testing' }
+  | { status: 'answered'; ms: number }
+  | { status: 'failed'; failed: Outcome };
 
 /** "It answered in under a second.", "It answered in 1.2 seconds." */
 export const answeredIn = (ms: number): string =>
@@ -56,8 +61,9 @@ const TEST_LIMIT_MS = 60_000;
  * how it went, "Change model", which lists its provider's models and keeps the one chosen once it
  * answers, "Change key" where a key was pasted, which tries a new one before it replaces the old,
  * and "Remove" (for the ChatGPT plan, "Sign out"), which asks first. One whose key or sign-in isn't
- * here says it's signed out, and has the way back in place of all that. With none connected, it
- * says what still works. "Connect another AI" opens setup's AI step.
+ * here says it's signed out, and has the way back in place of all that: signing in again, from its
+ * row, or its key pasted again. With none connected, it says what still works. "Connect another
+ * AI" opens setup's AI step.
  */
 export function YourAi({
   connections,
@@ -66,11 +72,12 @@ export function YourAi({
   models,
   change,
   changeKey,
+  signInTo,
   onConnect,
   limit = TEST_LIMIT_MS,
 }: ModelChange &
   KeyChange & {
-    connections: Pick<Connections, 'list' | 'connected' | 'default' | 'makeDefault'>;
+    connections: Pick<Connections, 'list' | 'connected' | 'default' | 'makeDefault' | 'save'>;
     /** Asks the connection one small question; resolves once it has answered. */
     test: (connection: Connection, signal: AbortSignal) => Promise<void>;
     /**
@@ -78,6 +85,8 @@ export function YourAi({
      * first. `confirmed` is false when OpenAI didn't confirm the sign-out.
      */
     remove: (connection: Connection) => Promise<{ confirmed: boolean }>;
+    /** Signs in again to one that's signed in to on its company's page. */
+    signInTo: (connection: Connection) => SignIn;
     /** Opens setup's AI step, which leads back here. */
     onConnect: () => void;
     /** How long a test may take, in milliseconds; shorter in tests. */
@@ -134,6 +143,11 @@ export function YourAi({
     names.current.get(focusOn.current)?.focus();
     focusOn.current = undefined;
   }, [shown]);
+  /** Before a row is another: the keyboard stays on it, unless it's somewhere else by now. */
+  const keepFocusOn = useCallback((id: string) => {
+    const row = names.current.get(id)?.closest('li');
+    if (row?.contains(document.activeElement) === true) focusOn.current = id;
+  }, []);
   const check = async (connection: Connection) => {
     const name = connectionName(connection);
     const controller = new AbortController();
@@ -155,8 +169,7 @@ export function YourAi({
       // The test may be what found its session over, and its row says so from here on.
       const found = await load().catch(() => undefined);
       if (found?.signedOut.has(connection.id) !== true) return;
-      const row = names.current.get(connection.id)?.closest('li');
-      if (row?.contains(document.activeElement) === true) focusOn.current = connection.id;
+      keepFocusOn(connection.id);
       setLoaded(found);
     } finally {
       running.current.delete(controller);
@@ -219,6 +232,12 @@ export function YourAi({
     setLoaded(found ?? { ...shown, all: rest, inUse: wasInUse ? next?.id : shown.inUse });
   };
   const words = asked === undefined || shown === undefined ? undefined : removalWords(asked, shown);
+  // With none of theirs working, one signed-out row leads: ChatGPT's where there's one, as its
+  // button is OpenAI's own and always solid, or else the first.
+  const leads =
+    shown !== undefined && shown.inUse === undefined
+      ? (shown.all.find(({ kind }) => kind === 'chatgpt') ?? shown.all[0])
+      : undefined;
 
   useGlide();
   // The one "Change model" is open for: kept while its dialog closes, as `asked` is.
@@ -238,6 +257,35 @@ export function YourAi({
   const refresh = async (otherwise: (before: Shown) => Shown = (before) => before) => {
     const found = await load().catch(() => undefined);
     setLoaded((before) => found ?? (typeof before === 'object' ? otherwise(before) : before));
+  };
+
+  /** A signed-out one is back: its row says so in place of what a test said of it before. */
+  const back = (connection: Connection) => {
+    setTested(({ [connection.id]: _, ...others }) => others);
+    setSaid(`${connectionName(connection)} is connected again.`);
+    void refresh((before) => ({
+      all: before.all.map((each) => (each.id === connection.id ? connection : each)),
+      inUse: before.inUse ?? connection.id,
+      signedOut: new Set([...before.signedOut].filter((id) => id !== connection.id)),
+    }));
+  };
+
+  /**
+   * A sign-in ended without a model answering. They may be signed in all the same, as where the
+   * plan's usage is used up: then the row is one that works, and says why under it, in place of
+   * what a test said before.
+   */
+  const unanswered = async (connection: Connection, outcome: Outcome | undefined) => {
+    const { id } = connection;
+    const found = await load().catch(() => undefined);
+    if (found === undefined || found.signedOut.has(id)) return;
+    // Stopped as it went through: "Nothing was connected" was heard, and isn't so.
+    if (outcome === undefined) setSaid(`${connectionName(connection)} is connected again.`);
+    setTested(({ [id]: _, ...others }) =>
+      outcome === undefined ? others : { ...others, [id]: { status: 'failed', failed: outcome } },
+    );
+    keepFocusOn(id);
+    setLoaded(found);
   };
 
   const use = async (connection: Connection) => {
@@ -304,24 +352,44 @@ export function YourAi({
                   if (element === null) names.current.delete(connection.id);
                   else names.current.set(connection.id, element);
                 };
-                if (shown.signedOut.has(connection.id))
-                  return (
+                if (shown.signedOut.has(connection.id)) {
+                  const isNext = connection === leads;
+                  const onRemove = () => {
+                    ask(connection);
+                  };
+                  const row = { connection, nameId, nameRef, onRemove };
+                  return pastedKey(connection) === 'never' ? (
+                    <SignInRow
+                      key={connection.id}
+                      {...row}
+                      isNext={isNext}
+                      makeSignIn={() => signInTo(connection)}
+                      connections={connections}
+                      say={setSaid}
+                      onConnected={(connected) => {
+                        keepFocusOn(connected.id);
+                        back(connected);
+                      }}
+                      onFailed={(outcome) => unanswered(connection, outcome)}
+                    />
+                  ) : (
                     <SignedOutRow
                       key={connection.id}
-                      {...{ connection, nameId, nameRef }}
-                      isNext={shown.inUse === undefined && connection === shown.all[0]}
-                      onBack={
-                        pastedKey(connection) === 'never'
-                          ? onConnect
-                          : () => {
-                              paste(connection, true);
-                            }
-                      }
-                      onRemove={() => {
-                        ask(connection);
-                      }}
-                    />
+                      {...row}
+                      says="Paste its key again and fillfree can use it."
+                    >
+                      <Button
+                        variant={isNext ? 'primary' : 'secondary'}
+                        aria-describedby={nameId}
+                        onPress={() => {
+                          paste(connection, true);
+                        }}
+                      >
+                        Paste its key
+                      </Button>
+                    </SignedOutRow>
                   );
+                }
                 const result = tested[connection.id];
                 return (
                   <li
@@ -422,22 +490,14 @@ export function YourAi({
                       )}
                     </span>
                     {/* Under the row, across it, so an error's words have the room to be read. */}
-                    {result !== undefined && (
-                      <div className={styles['result']} data-status={result.status}>
-                        {result.status === 'testing' ? (
-                          'Testing…'
-                        ) : result.status === 'answered' ? (
-                          answeredIn(result.ms)
-                        ) : (
-                          <>
-                            <p className={styles['resultWords']}>{result.failed.words}</p>
-                            {result.failed.code !== undefined && (
-                              <ErrorCode error={{ code: result.failed.code }} step="settings" />
-                            )}
-                          </>
-                        )}
-                      </div>
-                    )}
+                    {result !== undefined &&
+                      (result.status === 'failed' ? (
+                        <RowOutcome outcome={result.failed} />
+                      ) : (
+                        <div className={styles['result']} data-status={result.status}>
+                          {result.status === 'testing' ? 'Testing…' : answeredIn(result.ms)}
+                        </div>
+                      ))}
                     {unswitched === connection.id && (
                       <div className={styles['result']} data-status="failed">
                         <Failure
@@ -505,14 +565,8 @@ export function YourAi({
           // What a test said was about the key before.
           setTested(({ [changed.id]: _, ...others }) => others);
           if (isKeyMissing) {
-            setSaid(`${connectionName(changed)} is connected again.`);
-            void load().then(
-              (found) => {
-                focusOn.current = changed.id;
-                setLoaded(found);
-              },
-              () => undefined,
-            );
+            focusOn.current = changed.id;
+            back(changed);
             return;
           }
           setSaid(

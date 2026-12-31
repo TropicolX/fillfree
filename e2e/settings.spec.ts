@@ -613,7 +613,7 @@ test('“Remove” asks first, then forgets the connection, and what’s left is
   await expect(rows).toHaveText(['OllamaThe model llama-local ChangeTest itRemoveIn use']);
 });
 
-test('“Sign in again” opens setup’s AI step at that sign-in, also where another AI works', async ({
+test('setup’s AI step, opened from settings, has the signed-out one’s sign-in, also where another AI works', async ({
   page,
   extensionId,
 }) => {
@@ -627,7 +627,7 @@ test('“Sign in again” opens setup’s AI step at that sign-in, also where an
   await page.reload();
   const rows = page.getByRole('region', { name: 'Your AI' }).getByRole('listitem');
   await expect(rows).toContainText(['Signed out', 'In use']);
-  await rows.first().getByRole('button', { name: 'Sign in again' }).click();
+  await page.getByRole('button', { name: 'Connect another AI' }).click();
   await expect(page).toHaveURL(/\/onboarding\.html\?from=settings#\/ai$/);
   await expect(page.getByRole('heading', { level: 2 })).toHaveText([
     'Paying for ChatGPT?',

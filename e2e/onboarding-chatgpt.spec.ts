@@ -4,7 +4,7 @@ import { test as base, expect } from './fixtures';
 import { startMockOpenAi, type MockOpenAi } from './mock-openai';
 import { putSetting, storedSetting } from './onboarding-steps';
 import { livesInSettings } from './provider-life';
-import { readStore } from './storage';
+import { clearStore, readStore } from './storage';
 
 /*
  * Connecting the person's ChatGPT plan in place on onboarding's AI step (SPEC 2.3, provider 1, and
@@ -35,6 +35,16 @@ const open = async (page: Page, extensionId: string) => {
 const chatGpt = (page: Page) => page.getByRole('group', { name: 'Your ChatGPT plan' });
 const welcome = (page: Page) =>
   page.getByRole('dialog', { name: 'You’re using your ChatGPT plan' });
+/** From here on the plan's models answer that its usage is used up. */
+const usedUp = (page: Page) =>
+  page.route('https://api.openai.com/v1/responses', (route) =>
+    route.fulfill({
+      status: 429,
+      json: {
+        error: { code: 'subscription_sharing_usage_limit_exceeded', message: 'Usage limit' },
+      },
+    }),
+  );
 
 test("connects the plan in place, says once that it's in use, and leaves focus on continue", async ({
   page,
@@ -90,6 +100,56 @@ test('in settings, the plan is tested, switched away from and back to, and signe
     'clientId',
     'hostId',
   ]);
+});
+
+test('in settings, a signed-out plan is signed in to again from its row, with the model it had', async ({
+  page,
+  extensionId,
+}) => {
+  await open(page, extensionId);
+  await chatGpt(page).getByRole('button', { name: 'Continue with ChatGPT' }).click();
+  await welcome(page).getByRole('button', { name: 'Got it' }).click();
+  const [plan] = (await storedSetting(page, 'aiConnections')) as { model: string }[];
+  await putSetting(page, 'aiConnections', [{ ...plan, model: 'gpt-luna' }]);
+  // As after a restore: a backup has no sign-in in it.
+  await clearStore(page, 'fillfree-secrets', 'secrets');
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+
+  const row = page.getByRole('region', { name: 'Your AI' }).getByRole('listitem');
+  await expect(row).toContainText('Signed out');
+  await row.getByRole('button', { name: 'Continue with ChatGPT' }).click();
+  await expect(row).toContainText('In use');
+  await expect(row).toContainText('The model gpt-luna');
+  await expect(row).not.toContainText('Signed out');
+  await expect(page).toHaveURL(/\/dashboard\.html#\/settings$/);
+  // It works from here, and the part's tile says so.
+  await row.getByRole('button', { name: 'Test it' }).click();
+  await expect(row).toContainText('It answered in');
+  await expect(page.getByRole('link', { name: /^Your AI/ })).not.toContainText('Signed out');
+  // OpenAI's notice is for the first sign-in alone.
+  await expect(welcome(page)).toHaveCount(0);
+});
+
+test('in settings, a plan signed in to again with its usage used up works from its row, which says so', async ({
+  page,
+  extensionId,
+}) => {
+  await open(page, extensionId);
+  await chatGpt(page).getByRole('button', { name: 'Continue with ChatGPT' }).click();
+  await welcome(page).getByRole('button', { name: 'Got it' }).click();
+  await clearStore(page, 'fillfree-secrets', 'secrets');
+  await usedUp(page);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+
+  const row = page.getByRole('region', { name: 'Your AI' }).getByRole('listitem');
+  await expect(row).toContainText('Signed out');
+  await row.getByRole('button', { name: 'Continue with ChatGPT' }).click();
+  await expect(row).toContainText('You’ve reached your ChatGPT usage limit.');
+  await expect(row.getByRole('link', { name: 'Manage usage' })).toBeVisible();
+  // They're signed in all the same, so it's the one fillfree uses, and can be signed out of.
+  await expect(row).toContainText('In use');
+  await expect(row).not.toContainText('Signed out');
+  await expect(row.getByRole('button', { name: 'Sign out' })).toBeVisible();
 });
 
 test('shows the notice after the first sign-in only', async ({ page, extensionId }) => {
@@ -157,14 +217,7 @@ test('leads to OpenAI\'s "Manage usage" when the plan\'s usage is used up', asyn
   page,
   extensionId,
 }) => {
-  await page.route('https://api.openai.com/v1/responses', (route) =>
-    route.fulfill({
-      status: 429,
-      json: {
-        error: { code: 'subscription_sharing_usage_limit_exceeded', message: 'Usage limit' },
-      },
-    }),
-  );
+  await usedUp(page);
   await open(page, extensionId);
 
   await chatGpt(page).getByRole('button', { name: 'Continue with ChatGPT' }).click();

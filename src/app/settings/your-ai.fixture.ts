@@ -6,6 +6,7 @@ import type { Connection } from '../../ai/connection';
 import { DEFAULT_CAPABILITIES } from '../../ai/connections';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import type { SignIn } from '../ai-sign-in/use-sign-in';
 import type { KeyChange } from './ChangeKey';
 import type { ModelChange } from './ChangeModel';
 import { YourAi } from './YourAi';
@@ -41,16 +42,18 @@ const MODELS: OfferedModel[] = [
 
 /**
  * The section, over `theirs` with `chosen` in use, the store it switches (its reads failing
- * after `reads`, a switch failing where `switching` throws), `test` for "Test it", `changeKey` for
+ * after `reads`, each after the first waiting for `readAgain`, a switch failing where `switching` throws), `test` for "Test it", `changeKey` for
  * "Change key", and how "Remove" goes: `removal` says whether OpenAI confirmed a sign-out, or
  * throws. What was asked to be removed is in the list it gives back. The ones in `signedOut` have
- * no key or sign-in here, till a key is kept for them; `end` takes another's away.
+ * no key or sign-in here, till a key is kept for them or `signIn` has saved them; `begin` signs
+ * one in without that, and `end` takes another's away.
  */
 export function show(
   theirs: Connection[],
   chosen?: string,
   {
     reads = Infinity,
+    readAgain = () => Promise.resolve(),
     switching = () => undefined,
     test = () => Promise.resolve(),
     limit,
@@ -58,9 +61,16 @@ export function show(
     changeKey = () => Promise.resolve(),
     models = () => Promise.resolve(MODELS),
     signedOut = [],
+    signIn = {
+      signingIn: '',
+      connect: () => new Promise(() => undefined),
+      outcomeOf: () => undefined,
+    },
   }: {
+    signIn?: SignIn;
     signedOut?: readonly string[];
     reads?: number;
+    readAgain?: () => Promise<void>;
     switching?: () => void;
     test?: Test;
     limit?: number;
@@ -68,10 +78,16 @@ export function show(
     changeKey?: KeyChange['changeKey'];
     models?: ModelChange['models'];
   } = {},
-): { removed: Connection[]; asked: { toConnect: number }; end: (id: string) => void } {
+): {
+  removed: Connection[];
+  asked: { toConnect: number };
+  begin: (id: string) => void;
+  end: (id: string) => void;
+} {
   let all = theirs;
   let inUse = chosen;
   let left = reads;
+  let wasRead = false;
   const removed: Connection[] = [];
   const asked = { toConnect: 0 };
   const out = new Set(signedOut);
@@ -79,7 +95,10 @@ export function show(
   const connections = {
     list: () => {
       left -= 1;
-      return left < 0 ? Promise.reject(new Error('IndexedDB closed')) : Promise.resolve(all);
+      if (left < 0) return Promise.reject(new Error('IndexedDB closed'));
+      const isAgain = wasRead;
+      wasRead = true;
+      return isAgain ? readAgain().then(() => all) : Promise.resolve(all);
     },
     connected: () => Promise.resolve(connected()),
     default: () => Promise.resolve(connected().find(({ id }) => id === inUse) ?? connected()[0]),
@@ -88,6 +107,11 @@ export function show(
         switching();
         inUse = id;
       }),
+    save: (connected: Connection) => {
+      all = all.map((each) => (each.id === connected.id ? connected : each));
+      out.delete(connected.id);
+      return Promise.resolve();
+    },
   };
   const remove = (gone: Connection) =>
     Promise.resolve().then(() => {
@@ -117,6 +141,7 @@ export function show(
           all = all.map((each) => (each.id === kept.id ? kept : each));
           return Promise.resolve(kept);
         },
+        signInTo: () => signIn,
         onConnect: () => {
           asked.toConnect += 1;
         },
@@ -124,5 +149,5 @@ export function show(
       }),
     );
   });
-  return { removed, asked, end: (id) => out.add(id) };
+  return { removed, asked, begin: (id) => out.delete(id), end: (id) => out.add(id) };
 }

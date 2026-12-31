@@ -23,7 +23,10 @@ export interface MockOpenAi {
 
 /** What the plan's model answers, and the model list it shows. */
 export const ANSWER = 'Hello from your plan.';
-const MODELS = [{ slug: 'gpt-sol', display_name: 'GPT Sol', visibility: 'list' }];
+const MODELS = [
+  { slug: 'gpt-sol', display_name: 'GPT Sol', visibility: 'list' },
+  { slug: 'gpt-luna', display_name: 'GPT Luna', visibility: 'list' },
+];
 
 export async function startMockOpenAi(): Promise<MockOpenAi> {
   const tls = await throwawayTls('openai.com');

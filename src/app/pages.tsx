@@ -4,6 +4,7 @@ import type { Connections } from '../ai/connections';
 import type { UsageLog } from '../ai/usage-log';
 import type { Shown } from '../errors/Failure';
 import type { SitesInUse } from '../permissions/sites-in-use';
+import type { SignIn } from './ai-sign-in/use-sign-in';
 import type { AllowanceToday } from './applications/allowance-words';
 import { ApplicationsPage, type Deleting } from './applications/ApplicationsPage';
 import type { InterviewsRead } from './interviews/interviews-read';
@@ -87,7 +88,7 @@ const DocumentsPage = lazy(() =>
 
 /** What the dashboard's pages work with. */
 export interface PageServices {
-  connections: Pick<Connections, 'list' | 'connected' | 'default' | 'makeDefault'>;
+  connections: Pick<Connections, 'list' | 'connected' | 'default' | 'makeDefault' | 'save'>;
   /** Asks a connection one small question, as settings' "Test it" does. */
   test: (connection: Connection, signal: AbortSignal) => Promise<void>;
   /**
@@ -99,6 +100,8 @@ export interface PageServices {
   modelChange: ModelChange;
   /** A new key for a connection, tried before it's kept, as settings' "Change key" does. */
   keyChange: KeyChange;
+  /** Signing in again on a connection's own page, as settings does for one that's signed out. */
+  signInTo: (connection: Connection) => SignIn;
   /** A backup of everything fillfree keeps, as settings' "Your data" offers it. */
   data: DataServices;
   /** Opens setup's AI step from settings, which leads back to settings. */
