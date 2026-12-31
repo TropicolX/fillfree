@@ -79,7 +79,7 @@ const WHO = phrase(
 
 /** When they can start, which isn't how long ago a job was posted. */
 const STARTS = phrase(
-  '(?:can |to )?(?:start(?:ing)?|join(?:ing)?|available|leave) (?:within (?:(?:an?|one|\\d+|two|three|few) )*(?:days?|weeks?|months?)|today|immediately|asap|this (?:week|month))',
+  '(?:start(?:ing)?|join(?:ing)?|available|leave) (?:within (?:(?:an?|one|\\d+|two|three|few) )*(?:days?|weeks?|months?)|today|immediately|asap|this (?:week|month))',
 );
 
 /** "Anywhere but the US", "anything but internships". */
@@ -328,7 +328,7 @@ const OF_A_SENTENCE = new Set(
     'possibly either both too even just still ok okay fine if possible so then this year let lets ' +
     'hold graduated graduating studied studying employed hi hello hey thanks thank asap ' +
     'a an the any all some my me i we us our they you your that which who whose is are am be to with ' +
-    'has have having got at on from of for by via as also only there now ' +
+    'has have having at on from of for by via as also only there now ' +
     'job jobs wanted role roles position positions opening openings vacancy vacancies opportunity ' +
     'opportunities listing listings gig gigs career careers work working offer offers offered ' +
     'offering provide provides providing give gives giving company companies employer employers hiring hire hires ' +
