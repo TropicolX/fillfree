@@ -21,6 +21,11 @@ describe('a question about pay', () => {
     'What is your salary right now?',
     'What are you currently earning?',
     'How much do you earn?',
+    'What salary are you on?',
+    'What salary were you on?',
+    'How much do you get paid?',
+    'How much did you get paid?',
+    ...['Final salary', 'Final pay', 'Final compensation', 'Ending salary'],
     'What did you make a year?',
     'What are you paid?',
     'What were you earning?',
@@ -93,6 +98,10 @@ describe('a question about pay', () => {
     'What salary would you accept now?',
     'What is your salary expectation?',
     'What is your salary range?',
+    'Final salary expectations',
+    'Final salary requirements',
+    'How much do you want to get paid?',
+    'What salary are you on the lookout for?',
     'What are your pay bands?',
     'What is your pay band?',
     'What are your salary goals?',
@@ -204,6 +213,9 @@ describe('a question about a start date', () => {
       ...['Certifications', 'Licenses and certifications', 'Licences & certifications'],
       ...['Volunteer work', 'Employment record', 'Professional background'],
       ...['Academic background', 'Career background'],
+      ...['Education and certifications', 'Work experience and skills', 'Experience, 2 of 3'],
+      ...['Current job and notice period', 'Details of your current job', 'License 1 (licenses)'],
+      ...['Tell us about your current job', 'About your previous employer', 'Certification 2'],
     ]) {
       for (const label of ['Start date (MM/YYYY)', 'Start date (required)', 'Started', 'Start *']) {
         expect(asksWhenAJobBegan(field(label, { group })), `${group}: ${label}`).toBe(true);
@@ -242,7 +254,7 @@ describe('a question about a start date', () => {
       ...['', 'Education and availability', 'Education & availability', 'Employment  type'],
       ...['Availability and experience', 'Experience, availability', 'Notice and experience'],
       ...['Preferences and experience', 'Experience: your preference', 'Internship', 'Employer'],
-      ...['Career', 'Experience & next steps'],
+      ...['Career', 'Application for employment', 'Employment application', 'Types of employment'],
     ]) {
       expect(asksWhenAJobBegan(field('Start date (MM/YYYY)', { group })), group).toBe(false);
       expect(asksWhenAJobBegan(field('Start date', { group })), group).toBe(false);

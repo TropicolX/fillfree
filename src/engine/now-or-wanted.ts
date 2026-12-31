@@ -20,7 +20,7 @@ const WANTED_NOW = new RegExp(`${NOW}${TOGETHER}${WANTED}|${WANTED}${TOGETHER}${
 const SAYS_NOW = new RegExp(NOW);
 /** What they earn, with no word for when: "How much do you earn?", "What are you paid?". */
 const EARNS =
-  /\b(?:do|did) you (?:earn|make)\b|\b(?:are|were) you (?:earning|making|paid|being paid)\b|\b(?:salary|pay|compensation) history\b/;
+  /\b(?:do|did) you (?:earn|make|get paid)\b|\b(?:are|were) you (?:earning|making|paid|being paid|on(?! the\b))\b|\b(?:salary|pay|compensation) history\b|\b(?:final|ending) (?:salary|pay|compensation)\b(?! (?:expect|require))/;
 /** Theirs, and what they earn unless something says it's what they'd like: "What is your salary?". */
 const WHAT_IS = /\bwhat(?:'s| is| are| was| were) your\b/;
 const LIKED = new RegExp(
@@ -33,29 +33,24 @@ const RANGE = /\b(?:bands?|range)\b/;
 const THEN = '(?:current|present|previous|prior|former|past|last|(?:most )?recent|latest)';
 const JOB = String.raw`${THEN}(?:(?: or | and |\s?/\s?)${THEN})* (?:(?:full|part)[- ]time )?(?:jobs?|roles?|positions?|posts?|employment|employers?|compan(?:y|ies))`;
 /** What a form has a part for each of, with the day each began: "Work experience", "Education". */
-const PAST = String.raw`(?:[\p{L}&/-]+ ){0,3}(?:experiences?|history|education|studies|schools?|colleges?|universit(?:y|ies)|degrees?|courses?|qualifications?|volunteering)`;
+const PAST = String.raw`(?:experiences?|history|education|studies|schools?|colleges?|universit(?:y|ies)|degrees?|courses?|qualifications?|volunteering)`;
 const JOB_BEGAN = new RegExp(
   [
     String.raw`\b${JOB}\b\W{0,3}(?:'s )?start(?:ing)? date\b`,
-    String.raw`\bstart(?:ing)? date(?:\W{1,3}| (?:of|in|at|for|with|on) )(?:your |the |my )?(?:${JOB}|${PAST})\b`,
+    String.raw`\bstart(?:ing)? date(?:\W{1,3}| (?:of|in|at|for|with|on) )(?:your |the |my )?(?:${JOB}|(?:[\p{L}&/-]+ ){0,3}${PAST})\b`,
     String.raw`\b${PAST}\W{1,3}start(?:ing)? date\b`,
   ].join('|'),
   'u',
 );
 
-/** Of a part as a whole. In a label they can be the job they'd take: "Internship start date". */
-const ONLY_A_PART = String.raw`employment(?: record)?|(?:academic|career|educational|professional)(?= background)|internships|(?:employer|internship)(?= *#?\d)|military service|volunteer work|(?:licen[cs]es (?:and|&) )?certifications`;
-/** What's asked of a new job, in a heading for both: "Availability and experience". */
-const NEW_JOB_TOO =
-  /\b(?:availability|compensation|expectations?|notice|pay|preferences?|salary)\b/;
-/**
- * A part's own heading, for whatever it asks, with no word of something else after it: "Employment
- * details", "Work experience (optional)", but not "Employment type".
- */
+/** What's said of a past job, or of studies, in a part's heading, whatever else it says. */
 const PAST_PART = new RegExp(
-  String.raw`^(?:(?:your|my|the) )?(?:${PAST}|${JOB}|${ONLY_A_PART})(?: (?:and|&) training)?(?: (?:background|details?|info(?:rmation)?))?(?! *[\p{L}&])`,
-  'u',
+  String.raw`\b(?:${PAST}|certifications?|employment|internships|licen[cs]es|military service|volunteer work|(?:academic|career|educational|professional) background|(?:employer|internship)(?= *#?\d))\b`,
 );
+const ON_A_JOB = new RegExp(String.raw`\b${JOB}\b`);
+/** What says a heading is on the new job too: "Availability and experience", "Employment type". */
+const NEW_JOB_TOO =
+  /\b(?:application|availability|compensation|expectations?|notice|pay|preferences?|salary|terms|types?|you'd)\b/;
 /** In such a part, still the job they'd take: "When could you start?", "Desired start date". */
 const COULD_START =
   /\b(?:able|availab\w*|can|could|desired|earliest|ideal|like|notice|preferred|proposed|soon\w*|target)\b/;
@@ -63,8 +58,11 @@ const COULD_START =
 const plain = (words: string) => words.toLowerCase().replaceAll('’', "'");
 const asked = ({ label, group, hint }: Field) =>
   plain([label, group, hint].filter(Boolean).join('. '));
-const isInPastPart = ({ group }: Field) =>
-  PAST_PART.test(plain(group)) && !NEW_JOB_TOO.test(plain(group));
+/** Whether a field's part is on a past job or on studies: where in doubt, the person is asked. */
+function isInPastPart({ group }: Field): boolean {
+  const heading = plain(group);
+  return ON_A_JOB.test(heading) || (PAST_PART.test(heading) && !NEW_JOB_TOO.test(heading));
+}
 
 /** Whether a question about pay asks, or asks too, what they earn or have earned. */
 export function asksWhatTheyEarn(field: Field): boolean {
