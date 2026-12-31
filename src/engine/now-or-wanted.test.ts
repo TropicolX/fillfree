@@ -34,9 +34,24 @@ describe('a question about pay', () => {
     'Latest salary',
     'Total compensation in your last role',
     'Salary history',
+    'What is your salary?',
+    'What’s your annual gross salary?',
+    // Words of wanting that aren't of the pay.
+    'Current salary (required)',
+    'What is your current salary (if you wish to share it)?',
+    'Would you like to tell us your current salary?',
+    'We’d like to know your current salary',
+    'We also require your current salary',
+    'We ask for your current salary',
+    'Current salary in your preferred currency',
+    'Current on-target compensation',
+    'Current on target compensation',
     // What they have and what they'd like, both.
     'Current and expected salary',
     'Current / desired compensation',
+    'Current salary (expected salary below)',
+    'Current salary | Expected salary',
+    'Salary (current) and salary (expected)',
     'Expected salary, current salary',
     'Expected salary & current salary',
     'Salary: current + expected',
@@ -62,8 +77,15 @@ describe('a question about pay', () => {
     'What is your current minimum salary requirement?',
     'What are you hoping to earn?',
     'What would you like to be paid?',
+    'What would you like to earn now?',
+    'What do you currently want to make?',
+    'What salary do you currently require?',
+    'What salary would you accept now?',
+    'What is your salary expectation?',
+    'What is your salary range?',
+    'We currently pay from £45,000. What are your salary expectations?',
     'What are your current salary expectations? What would you accept now?',
-    ...['desired', 'wanted', 'targeted', 'ideal', 'preferred', 'accepted'].map(
+    ...['desired', 'wanted', 'targeted', 'ideal', 'preferred', 'acceptable'].map(
       (liked) => `Current ${liked} salary`,
     ),
     ...['would like', 'wish for', 'hope for', 'aim for', 'are asking'].map(
@@ -89,9 +111,17 @@ describe('a question about a start date', () => {
     'Starting date at the last company',
     'Start date in most recent role',
     'Current job starting date',
+    'Start date (current job)',
+    'Start date: your current employer',
+    'Start date - current role',
     ...['present', 'prior', 'former', 'recent', 'latest'].map((then) => `${then} job start date`),
   ])('is on a job they have, or had: %s', (label) => {
     expect(asksWhenAJobBegan(field(label))).toBe(true);
+  });
+
+  it('is read with its group', () => {
+    expect(asksWhenAJobBegan(field('Start date', { group: 'Current job' }))).toBe(true);
+    expect(asksWhenAJobBegan(field('Start date', { group: 'The job you’d have' }))).toBe(false);
   });
 
   it.each([
@@ -102,6 +132,7 @@ describe('a question about a start date', () => {
     'What notice do you give in your current role?',
     'When could you leave your current role and start?',
     'Start date for this position',
+    'Start date (new job)',
   ])('is on the job they’d take: %s', (label) => {
     expect(asksWhenAJobBegan(field(label))).toBe(false);
   });
