@@ -41,7 +41,7 @@ const IN_MIND =
  */
 
 /** Where a clause starts, by what comes right before it: a mark, or a word that joins one on. */
-const STARTS = String.raw`(?:^\s*|[^\p{L}\p{N}\s’'-]\s*|(?<!\p{L})(?:and|but|or|so|then|because|(?:as|when|while)(?=\s+my\s)|that|how|why|if|where|since|after|before|until|though|although|like|liked|glad|proud|pleased|happy|sure|heard|hear|know|knew|think|thought|say|said|saw|see|time|day|way)\s+)`;
+const STARTS = String.raw`(?:^\s*|[^\p{L}\p{N}\s’'-]\s*|(?<!\p{L})(?:and|but|or|so|then|because|(?:as|when|while)(?=\s+my\s+(?!own\s))|that|how|why|if|where|since|after|before|until|though|although|like|liked|glad|proud|pleased|happy|sure|heard|hear|know|knew|think|thought|say|said|saw|see|time|day|way)\s+)`;
 /**
  * What may come between who did it and the word: "he quietly built it", "she’d also led it". Not
  * "then", which starts the next thing they did: "I planned it then built it".
@@ -71,12 +71,12 @@ const TEAM = new RegExp(
 );
 /** ... or a name, past a sentence's first word: "how Kelpline runs its ramps". A month is when. */
 const NAMED =
-  /(?:[\p{L}\p{N}][,;:]|(?<!\p{L})(?:and|but|so|then|because|when|while|that|how|why|if|where|glad|proud|heard|hear|know|knew|think|thought|say|said|saw|see|time))\s+(?!(?:January|February|March|April|May|June|July|August|September|October|November|December|Christmas|Easter|\p{L}+day)\s)\p{Lu}\p{Ll}[\p{L}’'-]*(?:['’]d)?\s+(?:(?:had|has|have|also|\p{Ll}+ly)\s+){0,2}$/u;
+  /(?:[\p{L}\p{N}][,;:]|(?<!\p{L})(?:and|but|so|then|because|when|while|that|how|why|if|where|glad|proud|heard|hear|know|knew|think|thought|say|said|saw|see|time))\s+(?!(?:January|February|March|April|May|June|July|August|September|October|November|December|Christmas|Easter|Also|Then|Later|\p{L}+day|\p{L}{5,}ly)\s)\p{Lu}\p{Ll}[\p{L}’'-]*(?:['’]d)?\s+(?:(?:had|has|have|also|\p{Ll}+ly)\s+){0,2}$/u;
 /** "We", with a word or two before what they did: "we then built it", "we’ve also run it". */
-const WE = /(?<!\p{L})we(?:['’](?:ve|d))?\s+(?:(?!I\s)[\p{L}’'-]+\s+){0,2}$/iu;
+const WE = /(?<!\p{L})we(?:['’](?:ve|d))?\s+(?:(?!I(?:['’]\p{L}+)?\s)[\p{L}’'-]+\s+){0,2}$/iu;
 /** Them beside somebody else, where a clause starts: "me and my mate built it", "me, Sam and Bo". */
 const BESIDE =
-  /(?:^|[^\p{L}\s]\s*|(?<!\p{L})(?:so|then|when|where|while|but|both|\d{4}|(?:last|this|that|one|next)\s+\p{L}+)\s+)(?:I|me|myself)(?:\s+and|,(?:\s+[\p{L}’'-]+){1,3}(?:,(?:\s+[\p{L}’'-]+){1,3})*,?\s+and)\s+(?:[\p{L}’'-]+\s+){1,5}$/iu;
+  /(?:^|[^\p{L}\s]\s*|(?<!\p{L})(?:so|then|when|where|while|but|both|\d{4}|(?:last|this|that|one|next)\s+\p{L}+)\s+)(?:I|me|myself)(?:\s+and|,(?:\s+[\p{L}’'-]+){1,3}(?:,(?:\s+[\p{L}’'-]+){1,3})*,?\s+and)\s+(?:(?!(?:but|while|when|as|so|because|then|that|who|which|(?:help|watch|work|plan|start|learn|train)ed)\s)[\p{L}’'-]+\s+){1,5}$/iu;
 /** A thing going, where nothing is run and it isn't they who ran: "the ferry actually ran." */
 const RAN = /^ran$/i;
 const THEY_RAN =

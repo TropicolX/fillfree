@@ -118,14 +118,22 @@ describe('the claims some words make beyond theirs', () => {
       'Myself and a colleague built the ramp.',
       'Last year me and my mate built the ramp.',
       'Both me and my mate built it.',
+      'Me and Ahmed built it.',
       'Me, my mate and Sam built it.',
       'Me and my two best mates built it.',
     ])
       expect(claimsIn('I built the ramp.', both), both).toEqual([]);
     expect(claimsIn('I and my mate built the ramp.', THEIRS)).toEqual(['built']);
     expect(claimsIn('I built it.', 'She helped me and the skipper built it.')).toEqual(['built']);
-    // And what someone else did is no claim of theirs either.
-    for (const others of ['My manager led it and I helped.', 'Our night crew led it.'])
+    // And what someone else did is no claim of theirs either, whoever helped.
+    for (const others of [
+      'My manager led it and I helped.',
+      'Our night crew led it.',
+      'Me and Sam helped and Femi led it.',
+      'Me and my mate watched while Femi led it.',
+      'Me and my mate helped when she led it.',
+      'Me and Sam helped as my manager led it.',
+    ])
       expect(claimsIn('I led the crossing.', others), others).toEqual(['led']);
   });
 
@@ -196,6 +204,12 @@ describe('the claims some words make beyond theirs', () => {
       ['built', 'As the first designer built the site'],
       ['built', 'As our first hire built the site'],
       ['built', 'While a student built a ramp'],
+      ['ran', 'As my own boss ran a stall'],
+      ['built', 'I went solo and as my own boss built a shop.'],
+      // A word for how, with a capital as it starts a line.
+      ['led', 'Kelp Ferries: Successfully led 5 crossings'],
+      ['ran', 'Deckhand, Kelp Ferries: Also ran the rota'],
+      ['led', 'In 2020, Personally led a crew'],
       ['built', 'I was still the mate who built it.'],
       ['built', 'I was not just the mate who built it.'],
       ['built', 'I was among the deckhands who built it.'],
@@ -228,7 +242,11 @@ describe('the claims some words make beyond theirs', () => {
         'built',
       ]);
     // "I" past "we" is them alone.
-    for (const alone of ['When we started I built it.', 'While we sailed I built it.'])
+    for (const alone of [
+      'When we started I built it.',
+      'While we sailed I built it.',
+      'When we started I’d built it.',
+    ])
       expect(claimsIn(alone, 'Our team built it.'), alone).toEqual(['built']);
     // What claims nothing of the team claims nothing for "we" either.
     for (const [claim, plain] of [
