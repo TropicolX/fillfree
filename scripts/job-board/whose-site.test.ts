@@ -125,6 +125,8 @@ describe('whose a site is', () => {
     ['kelpline.recruiting.mindkey-app.com', 'Kelpline'],
     ['recruiting.kelpline.mindkey-app.com', 'Kelpline'],
     ['emplois.kelpline.gestmax.fr', 'Kelpline'],
+    ['kelpline.jobs.hr.cloud.sap', 'Kelpline'],
+    ['careers-kelpline.jobs.hr.cloud.sap', 'Kelpline'],
     // A word for jobs is a part of the name where it isn't all of the part, or there's no other.
     ['jobsatsea.varbi.com', 'Jobsatsea'],
     ['jobs.varbi.com', 'Varbi'],
@@ -222,9 +224,28 @@ describe('whose a site is', () => {
 
 describe('a name that’s nobody’s', () => {
   it.each([
-    ...['Home', 'index', 'Startseite', 'WELCOME', 'トップページ', 'Blog', 'My Website', 'New site'],
+    ...[
+      'Home',
+      'Homepage',
+      'index',
+      'Startseite',
+      'WELCOME',
+      'トップページ',
+      'Blog',
+      'My Website',
+      'New site',
+    ],
     ...['Site', 'admin', 'Administrator', 'Demo', 'TEST', ' Test ', 'My Career Site', 'Career'],
-    ...['Career Center', 'Careers Page', 'Career Portal', 'Job', 'Jobs', 'Vacancy', 'Vacancies'],
+    ...[
+      'Career Center',
+      'Career Centre',
+      'Careers Page',
+      'Career Portal',
+      'Job',
+      'Jobs',
+      'Vacancy',
+      'Vacancies',
+    ],
     ...['Bewerbung', 'Carrière', 'Carrières et recrutement', 'Karriere', 'Karriereseite'],
     ...['Karriereportal', 'Recrutement', 'Our team', 'Our Vacancies', 'Vacature', 'Vacatures'],
     ...[
@@ -233,6 +254,8 @@ describe('a name that’s nobody’s', () => {
       '採用サイト',
       'company',
       'Company Name',
+      'My Company',
+      'Our Company',
       'Your Company',
       'The company',
     ],
@@ -252,7 +275,7 @@ describe('a name that’s nobody’s', () => {
       'Jobs at Sea',
       'Muster Bay',
     ],
-    ...['Career Harbour', 'Kelpline Vacancies', 'Our Harbour', 'CATS', 'Catsone', 'Site 7'],
+    ...['Career Harbour', 'Kelpline Vacancies', 'Our Harbour', 'CATS', 'Kelpline', 'Site 7'],
   ])('isn’t one that only has such a word in it, or a system’s elsewhere: %s', (name) => {
     expect(nobodysOn('kelpline.example')(name)).toBe(false);
   });
@@ -264,8 +287,13 @@ describe('a name that’s nobody’s', () => {
       ['kelpline-karriere.dvinci-hr.com', 'd.vinci', 'Dvinci Hr'],
       ['kelpline.careercentre.net.nz', 'Careercentre'],
       ['www.kelpline.vercel.app', 'Vercel'],
+      ['kelpline.jobs.hr.cloud.sap', 'Cloud'],
     ] as const) {
       for (const name of names) expect(nobodysOn(host)(name)).toBe(true);
+    }
+    // Its own site is the system's.
+    for (const own of ['catsone.nl', 'www.catsone.nl', 'jobs.catsone.nl']) {
+      expect(nobodysOn(own)('Catsone')).toBe(false);
     }
     // With fewer letters it can be anyone's.
     for (const name of ['CAT', 'Cats at Sea', 'Kelpline', 'One']) {

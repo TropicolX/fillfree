@@ -60,6 +60,7 @@ const SYSTEMS = new Set([
   'azurewebsites.net',
   'careercentre.net.nz',
   'catsone.nl',
+  'cloud.sap',
   'csod.com',
   'current-vacancies.com',
   'dvinci-easy.com',
@@ -71,6 +72,7 @@ const SYSTEMS = new Set([
   'gupy.io',
   'hiringroom.com',
   'isolvedhire.com',
+  'jobs2web.com',
   'jobsoid.com',
   'keka.com',
   'mindkey-app.com',
@@ -100,11 +102,17 @@ const FOR_JOBS =
 /** And with it, in one: "kelpline-karriere.dvinci-hr.com". */
 const WITH_JOBS = /^(?:bewerbung|careers?|jobs?|karriere)-|-(?:careers?|jobs?|karriere|recrute)$/i;
 
-/** An address, as a person reads it, and the domain it's on. */
+/** The domain an address is on, as a person reads it, and what a system's site there goes by. */
 function placed(host: string) {
   // The whole host, as a name that's a number would be read as an address: "3600" as 0.0.14.16.
   const written = domainToUnicode(host);
-  return { written, on: domainOf(written) ?? { name: host, domain: host } };
+  const on = domainOf(written) ?? { name: host, domain: host };
+  // Some have a part of the system's own between the two: "kelpline.hire.trakstar.com".
+  const first = written
+    .slice(0, -on.domain.length - 1)
+    .split('.')
+    .find((part) => part !== '' && !FOR_JOBS.test(part));
+  return { on, first, isOnSystem: SYSTEMS.has(on.domain) };
 }
 
 /**
@@ -112,8 +120,9 @@ function placed(host: string) {
  * called, or how that begins: "CATS" on "kelpline.catsone.nl".
  */
 export function nobodysOn(host: string): (company: string) => boolean {
-  const { on } = placed(host);
-  const system = SYSTEMS.has(on.domain) ? spelled(on.name) : '';
+  const { on, first, isOnSystem } = placed(host);
+  // The system's own site goes by its name.
+  const system = isOnSystem && first !== undefined ? spelled(on.name) : '';
   return (company) => {
     const name = spelled(company);
     return IS_NOBODY.test(company.trim()) || (name.length >= TELLING && system.startsWith(name));
@@ -185,13 +194,8 @@ function writtenOn(front: string, name: string): string | undefined {
  * as words. On a system's domain that's never the system's.
  */
 export function ownerOf(host: string, front: string): string {
-  const { written, on } = placed(host);
-  const system = SYSTEMS.has(on.domain) ? on.name : undefined;
-  // Some have a part of the system's own between the two: "kelpline.hire.trakstar.com".
-  const first = written
-    .slice(0, -on.domain.length - 1)
-    .split('.')
-    .find((part) => part !== '' && !FOR_JOBS.test(part));
+  const { on, first, isOnSystem } = placed(host);
+  const system = isOnSystem ? on.name : undefined;
   const isSystems = (one: string) => system !== undefined && isNamedFor(system, one);
   const whole = (system === undefined ? undefined : first) ?? on.name;
   const name = system === undefined ? whole : whole.replace(WITH_JOBS, '');
