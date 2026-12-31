@@ -123,6 +123,12 @@ describe('the careers sites of a folder', () => {
     expect((await read({}, ['kelpwick.hh.kz', 'rabota.by', 'hh.md'])).hosts).toEqual([]);
   });
 
+  it('are none at a site builder’s own address, where templates have made-up jobs', async () => {
+    const drafts = ['ai', 'app', 'media', 'website'].map((end) => `northwind.framer.${end}`);
+    const { hosts } = await read({}, [...drafts, 'northwind.webflow.io', 'www.framer.com']);
+    expect(hosts).toEqual(['www.framer.com']);
+  });
+
   it('are none on a job system whose sites are read by its own lists', async () => {
     const web = { ...WEB, ...hiring('northwind.applytojob.com') };
     // Gem has all of its employers' on one host.
@@ -939,7 +945,7 @@ describe('the jobs on careers sites', () => {
     expect(after(0)).toHaveLength(2);
   });
 
-  describe('on one of SAP’s sites that has its code for a company', () => {
+  describe('that have a code for a company, or a name that’s nobody’s', () => {
     const SITE = 'careers.kelpline.example';
     /** The companies that a site's jobs are given out under. */
     const under = (
@@ -998,6 +1004,19 @@ describe('the jobs on careers sites', () => {
         expect(under(['kelpline'], 'job/Ystad-Cook', { end })).toEqual(['Kelpline Ports']);
       }
       expect(under(['kelpline'], 'job/Ystad-Cook', { end: '-cook' })).toEqual(['kelpline']);
+    });
+
+    it('are under the site’s name where theirs is nobody’s', () => {
+      const jobs = 'jobs/ystad-cook';
+      expect(under(['Test', 'Tidewater', 'our team'], jobs)).toEqual([
+        'Kelpline Ports',
+        'Tidewater',
+      ]);
+      // Where that’s nobody's either, it goes by its address.
+      expect(under(['Test'], jobs, { goesBy: 'Vacancies' })).toEqual(['Kelpline']);
+      expect(under(['Test'], jobs, { goesBy: undefined })).toEqual(['Kelpline']);
+      const on = { host: 'tidewater.catsone.nl', goesBy: 'Catsone' };
+      expect(under(['CATS', 'Kelpline'], jobs, on)).toEqual(['Tidewater', 'Kelpline']);
     });
 
     it('are one company’s, whichever of its codes they’re under', () => {

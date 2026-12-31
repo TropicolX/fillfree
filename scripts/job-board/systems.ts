@@ -62,15 +62,21 @@ interface Postings {
   postingIs: Gives;
 }
 
-/** Where a system says what an employer is called, and that: its postings can say it too. */
-interface Naming {
-  nameAt: (site: string) => string;
-  nameIs: Gives;
-  readName: (data: unknown) => string | undefined;
+/** What a system says of an employer itself, apart from its jobs. */
+export interface About {
+  /** What it's called: its postings can say that too. */
+  company?: string | undefined;
+}
+
+/** Where a system says that. */
+interface Telling {
+  aboutAt: (site: string) => string;
+  aboutIs: Gives;
+  readAbout: (data: unknown) => About;
 }
 
 /** A system where each employer has a list of its own jobs, by its site: with their postings or not. */
-export interface ListingEach extends Any, Partial<Postings>, Partial<Naming> {
+export interface ListingEach extends Any, Partial<Postings>, Partial<Telling> {
   /** Where an employer's list is: the first page of it, and those after, where it has `aPage`. */
   listAt: (site: string, page: number) => string;
   /** What that gives, where it isn't data. */

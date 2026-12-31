@@ -31,7 +31,7 @@ describe('a list on Gem', () => {
 
   it('is asked for by the employer’s name in its page’s address', () => {
     expect(gem.listAt(SITE, 1)).toBe('https://api.gem.com/job_board/v0/northwind-com/job_posts/');
-    expect(gem.nameAt?.(SITE)).toBe('https://jobs.gem.com/northwind-com');
+    expect(gem.aboutAt?.(SITE)).toBe('https://jobs.gem.com/northwind-com');
   });
 });
 
@@ -76,9 +76,11 @@ describe('a posting on Gem', () => {
 describe('what an employer on Gem is called', () => {
   it('is in its page’s title', () => {
     const page = (title: string) => `<html><head><title>${title}</title></head></html>`;
-    expect(gem.readName?.(page('Northwind Freight Careers'))).toBe('Northwind Freight');
-    expect(gem.readName?.(page('Careers'))).toBeUndefined();
-    expect(gem.readName?.({})).toBeUndefined();
+    expect(gem.readAbout?.(page('Northwind Freight Careers'))).toEqual({
+      company: 'Northwind Freight',
+    });
+    expect(gem.readAbout?.(page('Careers'))).toEqual({});
+    expect(gem.readAbout?.({})).toEqual({});
   });
 });
 

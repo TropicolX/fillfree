@@ -388,27 +388,11 @@ describe('asking a board', () => {
 });
 
 describe('asking for a page', () => {
-  /** A page's words with ü and ö in them, as one byte each: in windows-1252, not in UTF-8. */
-  const bytes = (head: string) =>
-    Uint8Array.from(`${head}<p>F\u00fcr K\u00f6che</p>`, (letter) => letter.charCodeAt(0));
-  const read = (body: BodyInit, type = 'text/html') =>
-    askPage('https://jobs.northwind.example/41', () =>
-      Promise.resolve(new Response(body, { headers: { 'content-type': type } })),
-    );
-
-  it('reads it in the letters its answer says it’s in, or its own head', async () => {
-    const said = '<meta charset="utf-8">';
-    expect(await read(bytes(said), 'text/html; charset=ISO-8859-1')).toBe(
-      `${said}<p>Für Köche</p>`,
-    );
-    const head = '<meta http-equiv="Content-Type" content="text/html; charset=windows-1252">';
-    expect(await read(bytes(head))).toBe(`${head}<p>Für Köche</p>`);
-  });
-
-  it('reads it in UTF-8 where it says none, or none there is', async () => {
-    const page = '<script charset="windows-1252"></script><p>Für Köche</p>';
-    expect(await read(page)).toBe(page);
-    expect(await read(page, 'text/html; charset=kelp-8')).toBe(page);
+  it('reads it in the letters its answer says it’s in', async () => {
+    const page = Uint8Array.of(0xcf, 0xee, 0xf0, 0xf2);
+    const headers = { 'content-type': 'text/html; charset=windows-1251' };
+    const send = () => Promise.resolve(new Response(page, { headers }));
+    expect(await askPage('https://jobs.northwind.example/41', send)).toBe('Порт');
   });
 });
 

@@ -92,11 +92,11 @@ export const pinpoint: ListingEach = {
     };
     return { listed };
   },
-  nameAt: (host) => `https://${host}/`,
-  nameIs: 'page',
+  aboutAt: (host) => `https://${host}/`,
+  aboutIs: 'page',
   // "Jobs at Northwind Freight | Northwind Freight Careers"
-  readName(data) {
-    const [, name = ''] = /<title>\s*Jobs at ([^<]*?) \| /.exec(String(data)) ?? [];
-    return plainWords(name) || undefined;
+  readAbout(page) {
+    const [, name = ''] = /<title>\s*Jobs at ([^<]*?) \| /.exec(String(page)) ?? [];
+    return { company: plainWords(name) || undefined };
   },
 };

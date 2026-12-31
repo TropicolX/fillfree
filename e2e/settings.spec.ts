@@ -257,6 +257,10 @@ test('an employer added to the feed is marked where it lands, and one removed co
     },
   );
   await slow(page);
+  // The mark is on for a moment, and on a slow machine it was gone before it was looked at.
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty('--moment-pulse', '20000ms');
+  });
   await field.fill('jobs.lever.co/practice-studio');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   const added = rows.filter({ hasText: 'Practice Studio' });
@@ -268,6 +272,7 @@ test('an employer added to the feed is marked where it lands, and one removed co
     page.getByText('Practice Studio added. Its 2 open jobs are coming into your feed.'),
   ).toBeVisible();
   await expect(field).toBeFocused();
+  await arrive(page);
   await expect(added).not.toHaveAttribute('data-landed');
   await slow(page, false);
 
