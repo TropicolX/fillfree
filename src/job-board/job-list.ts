@@ -177,9 +177,11 @@ export interface JobList {
   jobAt: (address: string) => RowOf | undefined;
   /**
    * The newest few of the other jobs at a job's company, each once however many places it's in, and
-   * how many there are in all of those.
+   * how many there are in all of those. The same job in its other places isn't one.
    */
   atCompanyOf: (job: Pick<Job, 'id' | 'company'>, few: number) => { jobs: Job[]; count: number };
+  /** What else a job is where they look, by its id: none where it's in one place alone. */
+  othersOf: (id: string) => Others | undefined;
 }
 
 /**
@@ -455,7 +457,7 @@ function jobList(
         const its = theirs.get(of[at] ?? 0) ?? [];
         const inAll = new Set(its.flatMap(placesAt)).size;
         const places = inAll - new Set(placesAt(at)).size;
-        return [at, { count: its.length - 1, places, inAll }];
+        return [at, { count: its.length - Number(found[at] === 1), places, inAll }];
       }),
     );
   };
@@ -596,13 +598,20 @@ function jobList(
     },
     atCompanyOf({ id, company }, few) {
       const name = companyAsked(company);
+      const { of } = theSame();
       const itself = placeOf(id);
+      const one = itself === undefined ? undefined : of[itself];
       const isIts = isAtCompany(name);
-      const its = theirs.newest().filter((at) => name !== '' && at !== itself && isIts(at));
+      const its = theirs.newest().filter((at) => name !== '' && of[at] !== one && isIts(at));
       return {
         jobs: eachOnce(its, few).flatMap((at) => jobIn(at) ?? []),
         count: its.length,
       };
+    },
+    othersOf(id) {
+      const itself = placeOf(id);
+      const others = itself === undefined ? undefined : othersOf([itself], listed).get(itself);
+      return others?.count ? others : undefined;
     },
   };
 }

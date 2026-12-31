@@ -1,14 +1,12 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { VisuallyHidden } from 'react-aria-components';
 import { STRONG_FIT, WEAK_FIT } from '../../jobs/fit/fit';
-import type { Others, RowOf } from '../../job-board/job-list';
+import type { RowOf } from '../../job-board/job-list';
 import type { ListedJob, Said } from '../../job-board/listed';
 import type { Job } from '../../jobs/job';
 import type { QueueItem } from '../../queue/item';
 import { type Card, STAGE_NAMES } from '../applications/board';
 import { FitScore } from '../../ui/components/Progress';
 import { useGlide } from '../../ui/components/Glide';
-import { opensHere } from '../../ui/opens-here';
 import type { FitPoint } from '../../jobs/fit/fit';
 import { logoOfJob } from '../../job-board/logo-packs';
 import { CompanyMark } from '../CompanyMark';
@@ -21,7 +19,8 @@ import { SentAction } from './SentAction';
 import ways from '../../ui/components/row-ways.module.css';
 import styles from './feed.module.css';
 import { DOT } from '../../lib/text';
-import { movingOnRow, othersWords, payShort, placesWords, postedWords } from './job-words';
+import { movingOnRow, payShort, postedWords } from './job-words';
+import { OtherPlaces } from './OtherPlaces';
 
 /*
  * The feed's jobs as a list (SPEC 4.3): the job's fit against the profile in use, where
@@ -91,41 +90,6 @@ function Moving({
         )}
       </span>
     </p>
-  );
-}
-
-/**
- * In how many more places a row's job is, a link to the list of them, after its own; or in how many
- * in all, its own among them, where the row has no room for that.
- */
-function OtherPlaces({
-  job,
-  others,
-  address,
-  onOpen,
-}: {
-  job: Job;
-  others: Others;
-  address: string;
-  onOpen: () => void;
-}) {
-  const afterItsOwn = job.place !== '' && others.places > 0;
-  return (
-    <span className={styles['morePlaces']}>
-      {afterItsOwn ? <span className={styles['withPlace']}>{'\u00a0and\u00a0'}</span> : DOT}
-      {afterItsOwn && <span className={styles['forPlace']}>{DOT}</span>}
-      <a
-        href={address}
-        className={styles['source']}
-        onClick={(event) => {
-          if (opensHere(event)) onOpen();
-        }}
-      >
-        <span className={afterItsOwn ? styles['withPlace'] : undefined}>{othersWords(others)}</span>
-        {afterItsOwn && <span className={styles['forPlace']}>{placesWords(others)}</span>}
-        <VisuallyHidden elementType="span">{` for ${job.title} at ${job.company}`}</VisuallyHidden>
-      </a>
-    </span>
   );
 }
 
@@ -318,6 +282,7 @@ export function FeedList({
                     {...{ job, others }}
                     address={placesAddress(job)}
                     onOpen={onPlaces}
+                    isShort
                   />
                 )}
                 <span className={styles['via']}>

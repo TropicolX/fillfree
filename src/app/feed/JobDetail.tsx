@@ -8,6 +8,7 @@ import { marksIn } from '../../jobs/fit/marks';
 import { onlyGoesOn } from '../../boards/new-grad';
 import { STARTUP_JOBS } from '../../job-board/startup-jobs';
 import { onItsOwnSite, opensItsForm, whereToApply } from '../../jobs/employer-page';
+import type { Others } from '../../job-board/job-list';
 import type { ListedJob } from '../../job-board/listed';
 import type { Job } from '../../jobs/job';
 import type { QueueItem } from '../../queue/item';
@@ -33,6 +34,7 @@ import { FoundOn } from './FoundOn';
 import styles from './feed.module.css';
 import { OnRegister } from './OnRegister';
 import { movingWords, payWords, postedWords, workplaceWords } from './job-words';
+import { OtherPlaces } from './OtherPlaces';
 import { PostingView } from './PostingView';
 import { QueueAction, queueOffered, type Queueing } from './QueueAction';
 import { SentAction } from './SentAction';
@@ -42,15 +44,20 @@ import { jobsAddress } from './search-address';
 import { usePosting, type AskedPosting } from './use-posting';
 
 /*
- * A job opened from the Jobs list, in the list's place or beside it: its title, who and where and
- * how it's worked with a link to each listing of it, its pay and when it was posted, its fit and an
- * AI's closer read of it, the ways on the row has and what Apply does, and its posting as its board
- * gave it with any lines in it written for an AI over it.
+ * A job opened from the Jobs list, in the list's place or beside it: its title, who and where, in
+ * how many more places, and how it's worked with a link to each listing of it, its pay and when it
+ * was posted, its fit and an AI's closer read of it, the ways on the row has and what Apply does,
+ * and its posting as its board gave it with any lines in it written for an AI over it.
  */
 
-/** "Northwind Freight · Ystad, Sweden · Hybrid": each where it's known. */
-const metaOf = ({ company, place, workplace }: Job) =>
-  [company, place, workplace && workplaceWords(workplace)].filter(Boolean).join(DOT);
+/** What the page says of a job's others: the same job elsewhere, and more at its company. */
+export interface OthersOfJob {
+  /** What else it is, where it's in more places than one. */
+  places?: Others | undefined;
+  /** The newest few other jobs at its company, and how many there are: none beside the list. */
+  jobs: readonly Job[];
+  count: number;
+}
 
 /** "SEK 42,000 to SEK 48,000 a month · Posted 3 days ago · Sponsors a visa": each where known. */
 const factsOf = ({ pay, postedAt, said }: ListedJob, readAt: number) =>
@@ -96,7 +103,9 @@ export function JobDetail({
   sent,
   learned,
   queueing,
-  atCompany,
+  others: { places, ...atCompany },
+  placesAddress,
+  onPlaces,
   addressOf,
 }: {
   /** The job, or that it isn't in the list any more. */
@@ -151,8 +160,10 @@ export function JobDetail({
   learned: boolean | undefined;
   /** Puts a job in the queue, and takes it out again. */
   queueing: Queueing;
-  /** The newest few other jobs at its company, and how many there are: none beside the list. */
-  atCompany: { jobs: readonly Job[]; count: number };
+  others: OthersOfJob;
+  /** The address of the list of a job's places, and what follows a press on the link to it. */
+  placesAddress: (job: ListedJob) => string;
+  onPlaces?: (() => void) | undefined;
   /** A job's address on the page, the list's search kept. */
   addressOf: (id: string) => string;
 }) {
@@ -183,7 +194,19 @@ export function JobDetail({
   // What holds it back most, on its head.
   const held = jobFit && heldWords(jobFit);
   // Who, where and how, where any is known, then the boards: no dot before them with none.
-  const meta = job === 'gone' ? '' : metaOf(job);
+  const whose = job === 'gone' ? '' : [job.company, job.place].filter(Boolean).join(DOT);
+  const worked = job !== 'gone' && job.workplace !== undefined && workplaceWords(job.workplace);
+  const meta = job !== 'gone' && (
+    <>
+      {whose}
+      {places !== undefined && (
+        <OtherPlaces job={job} others={places} address={placesAddress(job)} onOpen={onPlaces} />
+      )}
+      {worked !== false && `${whose === '' ? '' : DOT}${worked}`}
+      {whose === '' && worked === false ? 'via ' : `${DOT}via `}
+      <FoundOn job={job} />
+    </>
+  );
   // Its resume and letter, where there's a posting with words and a profile to make them from,
   // under its ways (DESIGN 7, "Heads that step back once learned"); their line's place held while
   // its posting is read.
@@ -391,10 +414,7 @@ export function JobDetail({
                 <p>It may have gone from your feed.</p>
               ) : (
                 <>
-                  <p>
-                    {meta === '' ? 'via ' : `${meta}${DOT}via `}
-                    <FoundOn job={job} />
-                  </p>
+                  <p>{meta}</p>
                   {factsOf(job, readAt) !== '' && <p>{factsOf(job, readAt)}</p>}
                   <OnRegister said={job.said} theirs={theirs} />
                 </>
@@ -457,10 +477,7 @@ export function JobDetail({
                 <h2 id={named} ref={titled} tabIndex={-1} className={styles['detailTitle']}>
                   {job.title}
                 </h2>
-                <p className={styles['detailMeta']}>
-                  {meta === '' ? 'via ' : `${meta}${DOT}via `}
-                  <FoundOn job={job} />
-                </p>
+                <p className={styles['detailMeta']}>{meta}</p>
                 {factsOf(job, readAt) !== '' && (
                   <p className={styles['detailFacts']}>{factsOf(job, readAt)}</p>
                 )}

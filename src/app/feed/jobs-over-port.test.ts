@@ -27,7 +27,7 @@ const onBoard = (id: string): BoardJob => ({
 const HELD: EmployerJobs[] = [
   {
     employer: { board: 'lever', name: 'kelpline', company: 'Kelpline' },
-    jobs: [onBoard('1'), onBoard('2')],
+    jobs: [onBoard('1'), { ...onBoard('2'), title: 'Purser 1', places: ['Kiel'] }],
   },
 ];
 const TABLE = openTable(tableOf(HELD));
@@ -95,9 +95,11 @@ describe('jobs in another thread', () => {
       page: await jobs.page(asked),
       at: [await jobs.jobAt('j2'), await jobs.jobAt('none')],
       company: await jobs.atCompanyOf(job(1), 1),
+      others: await jobs.othersOf('board|lever|kelpline/1'),
     });
     expect(await answers(other)).toEqual(await answers(one));
-    expect((await other.page(asked)).rows).toHaveLength(5);
+    expect((await answers(other)).others).toEqual({ count: 1, places: 1, inAll: 2 });
+    expect((await other.page(asked)).rows).toHaveLength(4);
 
     // With a profile to measure against, too.
     const fitted = await reads({ since: 998, fit });

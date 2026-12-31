@@ -1322,7 +1322,11 @@ describe('a job in many places', () => {
   const counted = (words: string) =>
     page.getByText(words, { exact: true }).and(page.getByRole('paragraph'));
   const role = () => page.getByRole('textbox', { name: 'Role or company' });
-  const others = () => page.getByRole('link', { name: / for Night Cook at Harbour Ferries$/ });
+  const TO_OTHERS = / for Night Cook at Harbour Ferries$/;
+  const others = () =>
+    page.getByRole('list', { name: 'Jobs' }).getByRole('link', { name: TO_OTHERS });
+  const article = () => page.getByRole('article');
+  const onItsPage = () => article().getByRole('link', { name: TO_OTHERS });
   /** What a row says of who and where, and the board it's on, as it's seen. */
   const saying = (at: number) => {
     const line = rows().nth(at).element().querySelector<HTMLElement>('p + p');
@@ -1384,6 +1388,48 @@ describe('a job in many places', () => {
       await expect.poll(titles).toHaveLength(3);
       expect(location.hash).toBe('#/jobs/j1?role=at+Harbour+Ferries&title=Night+Cook');
       await expect.element(page.getByRole('heading', { name: 'Night Cook' })).toBeVisible();
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
+  it('says so on its own page too, wherever the search looks, and has more at its company but it', async () => {
+    const some = [...inThree, cook(7, 'Kiel', { title: 'Purser', workplace: 'onsite' })];
+    history.replaceState(null, '', '#/jobs/j3?where=Haarlem&order=newest');
+    show(() => Promise.resolve(some));
+    await expect
+      .element(article())
+      .toMatchTextContent(
+        /^.*Night Cook ?Harbour Ferries · Haarlem\sand\s2 more places for .* · via Remote OK/,
+      );
+    const more = article().getByRole('region', { name: 'More at Harbour Ferries' });
+    await expect.element(more).toHaveTextContent('More at Harbour FerriesPurserKiel');
+    await userEvent.click(onItsPage());
+    await expect.poll(titles).toEqual(['Night Cook', 'Night Cook', 'Night Cook']);
+    expect(location.hash).toBe('#/jobs?role=at+Harbour+Ferries&title=Night+Cook&order=newest');
+
+    // Before how it's worked, and with nothing said where it's in one place alone.
+    history.back();
+    await expect.element(onItsPage()).toBeVisible();
+    await userEvent.click(more.getByRole('link', { name: 'Purser' }));
+    await expect.element(article()).toMatchTextContent(/Harbour Ferries · Kiel · On site · via/);
+  });
+
+  it('lists them from its page beside the list, which it stays beside', async () => {
+    await page.viewport(1500, 900);
+    try {
+      history.replaceState(null, '', '#/jobs/j1?where=Ystad');
+      show(() => Promise.resolve([...inThree, job(2, 1, { title: 'Purser', place: 'Ystad' })]));
+      await expect.poll(titles).toEqual(['Night Cook', 'Purser']);
+      // Its row counts those the search finds, and its page all of them.
+      await expect.element(others()).toHaveAccessibleName(/^1 more place /);
+      await expect.element(onItsPage()).toHaveAccessibleName(/^2 more places /);
+      await userEvent.click(onItsPage());
+      await expect.poll(titles).toEqual(['Night Cook', 'Night Cook', 'Night Cook']);
+      expect(location.hash).toBe('#/jobs/j1?role=at+Harbour+Ferries&title=Night+Cook');
+      await expect
+        .element(page.getByRole('link', { name: 'Night Cook', exact: true }).first())
+        .toHaveFocus();
     } finally {
       await page.viewport(414, 896);
     }

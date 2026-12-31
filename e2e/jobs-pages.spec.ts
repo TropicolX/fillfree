@@ -111,6 +111,13 @@ test('a job in many places has one row, whose link lists each of them, and back 
   await page.goBack();
   await expect(row).toHaveCount(1);
   await expect(page).toHaveURL(/#\/jobs\?order=newest&page=5$/);
+
+  // Its own page says so too.
+  await row.getByRole('link', { name: 'Night Cook', exact: true }).click();
+  const itsPage = page.getByRole('article', { name: 'Night Cook' });
+  await expect(itsPage.getByText(/Kiel, Germany and 2 more places/)).toBeVisible();
+  await itsPage.getByRole('link', { name: /^2 more places/ }).click();
+  await expect(rows).toHaveCount(3);
 });
 
 test('“Jobs” pressed in the rail shows the latest jobs, from the top of the list', async ({
