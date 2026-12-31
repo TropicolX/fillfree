@@ -53,6 +53,9 @@ describe('what a draft made up', () => {
       'I look forward to meeting your team lead.',
       'I’ll never forget to thank a customer.',
       'I’ll never say no to a customer.',
+      'I would treat customers the same way.',
+      'I’d apologise to the customer.',
+      'I’d be there for years.',
       'I’m proud to have you as customers.',
       'I’ll make sure it’s tested before we ship it.',
       'I want everything tested before we sail.',
@@ -180,6 +183,10 @@ describe('what a draft made up', () => {
       'I’ll never forget when my manager praised me.',
       'I’ll always remember how my manager praised me.',
       'I can’t forget that my manager praised me.',
+      'I can still hear my manager, who praised me.',
+      'I’ll admit my manager praised me.',
+      'I can tell you my manager praised me.',
+      'I’d told my manager, who praised me.',
       'I felt proud: my manager praised me.',
       'I felt proud (my manager praised me).',
       'I was nervous – my manager came down and praised me.',
@@ -256,6 +263,8 @@ describe('what a draft made up', () => {
       'I waited and I fixed the ramp.',
       'My manager was off. I fixed the ramp.',
       'I asked my mate what they’d seen, and fixed the ramp.',
+      // ... however they type it.
+      'my manager was off so i fixed the ramp.',
     ])
       expect(said('I fixed the ramp.', told), told).toEqual([]);
     // Asked for, or needed, is no doing of anyone else's.
@@ -283,7 +292,17 @@ describe('what a draft made up', () => {
       'They asked for salt and fixed the ramp.',
     ])
       expect(said('I fixed the ramp.', told), told).toEqual(['I fixed']);
+    expect(said('I fixed the ramp.', 'i waited and they fixed the ramp')).toEqual(['I fixed']);
     expect(said('I built the ramp.', 'We built the ramp.')).toEqual(['I built']);
+    // Shared as they shared it.
+    for (const told of [
+      'My manager and I fixed the ramp.',
+      'We fixed the ramp, me and my manager.',
+    ])
+      expect(said('My manager and I fixed the ramp.', told), told).toEqual([]);
+    expect(said('I worked with my crew on it.', 'We worked on it as a crew.')).toEqual([]);
+    expect(said('I worked late.', 'My manager worked late.')).toEqual(['I worked']);
+    expect(said('I said why.', 'They said no. I told them why.')).toEqual([]);
     expect(said('I built it.', 'They asked for wood and built it.')).toEqual(['I built']);
     expect(said('I asked them to stay.', 'We asked them to stay.')).toEqual(['I asked']);
     expect(said('I asked them to stay.', 'They asked me to stay.')).toEqual([]);

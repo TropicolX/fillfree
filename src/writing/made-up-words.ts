@@ -243,8 +243,12 @@ const LISTED = String.raw`,(?= (?!(?:${NEXT}|${NEXT_DONE})(?!\p{L}))(?:\p{L}+(?:
 /** A thought goes on until the next thing that happened, or a mark that isn't inside a list. */
 const thought = (starts: string, ends: string) =>
   String.raw`(?:${starts})(?!\p{L})(?:(?! ${ends}(?:so|and|but|then|because) (?:then )?(?:(?:${NEXT})(?!\p{L})(?!(?:(?: \p{L}+){0,2} |)${LIKELY})|${NEXT_DONE}(?!\p{L})))(?! - )(?:[^.,;:!?()–—\n]|${LISTED}))*`;
-/** What they'd do in the job, but not "I’ll never forget when they praised me", which says it was so. */
-const WOULD_DO = String.raw`(?:(?:’ll| will| can)(?!(?:’t)?(?: (?:\p{L}+ly|always|still|never))* (?:(?:forget|remember)(?! to)|recall|say(?! (?:no|yes|sorry|hello|thank\p{L}*|so|if|when)(?!\p{L}))|(?:show|see|tell you) (?:that|how))(?!\p{L}))| look forward)`;
+/** What they'd do, by a verb that can't be the past: "I’d treat", not "I’d told" nor "I’d put". */
+const BY_WOULD = String.raw` would(?!(?:n’t| not)? have(?!\p{L}))|’d(?= (?:(?:also|always|never|still|just) )?(?:be|bring|treat|help|make|take|keep|give|ask|tell|call|phone|listen|apologi[sz]e|work|do|get|go|start|try|use|look|show|offer|talk|speak|check|explain|thank)(?!\p{L}))`;
+/** What says it was so, after "will" or "can": "I’ll admit they praised me", "I can still picture it". */
+const SAYS_SO = String.raw`(?:(?:forget|remember)(?! to)|recall|admit|add that|tell you(?! (?:if|when|so)(?!\p{L}))|(?<=still )(?:see|hear|picture)|say(?! (?:no|yes|sorry|hello|thank\p{L}*|so|if|when)(?!\p{L}))|(?:show|see) (?:that|how))(?!\p{L})`;
+/** What they'd do in the job, but not "I’ll never forget when they praised me". */
+const WOULD_DO = String.raw`(?:(?:’ll| will| can|${BY_WOULD})(?!(?:n?’t)?(?: (?:\p{L}+ly|always|still|never))* ${SAYS_SO})| look forward)`;
 /** Glad or proud that it did happen: "I was proud that my manager praised me", "I’m glad I stayed". */
 const THAT_IT_DID = String.raw`(?<=(?:glad|proud|like|love|enjoy) )(?:of )?(?:that |how )?(?:I|we|he|she|they|it|(?:some|every)(?:one|body)|(?<=(?:that|how) )\p{L}+|(?:my|our|the|an?)(?: \p{L}+){1,3}?|(?:customers|people|bookings|sales)) (?:(?:was|were|had|\p{L}+ly) )*(?:was|were|${NEXT_DONE})(?!\p{L})`;
 const HOW = '(?: (?:just|only|really|also|still|always))?';
@@ -278,7 +282,8 @@ const NO_DOING = [
   'see|saw|hear|heard|mean|meant|expect|expected|prefer|preferred|trust|trusted|agree|agreed',
   'enjoy|enjoyed|learn|learned|learnt|believe|believed|understand|understood|appreciate|appreciated',
   'realised|realized|noticed|remember|remembered|guess|guessed|figured|worried|minded|cared',
-  'struggled|wait|waited|stay|stayed|stood|sat|come|came|arrived|leave|left',
+  // ... nor what they said, nor working with somebody, which makes their part no bigger.
+  'say|said|work(?:ed)?(?= (?:with|alongside) )|struggled|wait|waited|stay|stayed|stood|sat|come|came|arrived|leave|left',
   'not|never|and|or|to|of|in|on|at',
 ].join('|');
 

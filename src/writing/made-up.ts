@@ -136,12 +136,15 @@ const ASKED = new RegExp(
   'giu',
 );
 
+/** "I" as many type it, but not "i.e.". */
+const SMALL_I = /(?<![\p{L}\p{N}.’-])i(?![\p{L}\p{N}-]|\.\p{L})/gu;
+
 /** The words said of "I" and of anyone else, each by its stem: up to the next one doing something. */
 function saidOf(told: string): { mine: Set<string>; others: Set<string> } {
   const mine = new Set<string>();
   const others = new Set<string>();
   const someone = new RegExp(`^(?:${SOMEONE_DOES.source})`, 'u');
-  for (const { words } of sentencesOf(told.replace(WITH_SOMEONE, 'we')))
+  for (const { words } of sentencesOf(told.replace(SMALL_I, 'I').replace(WITH_SOMEONE, 'we')))
     words.split(NEXT_ONE).forEach((part, at) => {
       const [who] = /^(?:I|[Ii]t)(?!\p{L})/u.exec(part) ?? someone.exec(part) ?? [];
       // Only the first part can start with nobody, as every other starts where somebody does.
@@ -159,7 +162,7 @@ function saidOf(told: string): { mine: Set<string>; others: Set<string> } {
 /** What they did with others, or others did, told as theirs alone: "I tested it" of "we tested it". */
 function toldAsMine(text: string, told: string): string[] {
   const { mine, others } = saidOf(told);
-  const done = [...text.matchAll(DOING)].filter(([, verb = '']) => {
+  const done = [...text.replace(WITH_SOMEONE, 'we').matchAll(DOING)].filter(([, verb = '']) => {
     const stem = stemOf(verb);
     return others.has(stem) && !mine.has(stem);
   });
