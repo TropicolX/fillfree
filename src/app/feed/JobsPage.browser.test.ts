@@ -1435,7 +1435,12 @@ describe('a job in many places', () => {
     cooks.element().scrollIntoView();
     await expect.poll(() => scrollY).toBeGreaterThan(900);
     await userEvent.click(cooks);
+    // However far down its page is.
+    await expect.element(onItsPage()).toBeVisible();
+    document.body.style.minHeight = '3000px';
+    scrollTo(0, 40);
     await userEvent.click(onItsPage());
+    document.body.style.minHeight = '';
     await expect.poll(titles).toHaveLength(20);
     await expect.element(cooks.first()).toHaveFocus();
     expect(scrollY).toBe(0);
