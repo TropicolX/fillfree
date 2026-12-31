@@ -23,6 +23,8 @@ export interface Asked {
   field: Field;
   topic: Topic;
   why: PersonsWhy;
+  /** It's on a job or a course they have or had, so no answer saved for the next one says it. */
+  isPast?: true;
   /** Whether any of them must have it answered to be sent. */
   required: boolean;
   /** The queued applications asking it, by their IDs, the first added first. */
@@ -97,7 +99,9 @@ export async function beforeStarting(
     planned.push({ id: item.id, steps });
     for (const step of steps) {
       if (step.by !== 'person' || step.why === 'assessment') continue;
-      const key = `${step.topic}|${wordsOf(step.field.label)}`;
+      // A past job's "Start date" isn't the one another form asks in the same words.
+      const isPast = step.isPast === true;
+      const key = `${step.topic}|${String(isPast)}|${wordsOf(step.field.label)}`;
       const keptAs = keptWords(step.field, form);
       const known = asked.get(key);
       if (known === undefined) {
@@ -105,6 +109,7 @@ export async function beforeStarting(
           field: step.field,
           topic: step.topic,
           why: step.why,
+          ...(isPast ? { isPast } : {}),
           required: step.field.required,
           from: [item.id],
           ...(keptAs === undefined ? {} : { keptAs }),
