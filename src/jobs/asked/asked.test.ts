@@ -455,7 +455,7 @@ describe('what a sentence asks for', () => {
     eachAsks(
       { role: 'cook', where: 'Kiel', moving: 'sponsors' },
       'do you have cook jobs with a visa in Kiel',
-      'have you got {a ,}cook {jobs,job,roles,role,positions,position} offering a visa in Kiel',
+      'do you have cook {jobs,job,roles,role,positions,position} offering a visa in Kiel',
     );
     eachAsks(
       { role: 'experience', where: 'Kiel', moving: 'sponsors' },
