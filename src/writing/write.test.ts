@@ -15,11 +15,9 @@ import {
   TIMING_WORDS,
   TONE_SYSTEM,
   TONE_WORDS,
-  twoFit,
   typedOnCard,
   WRITE_SYSTEM,
   writeTask,
-  writeTwoTask,
   type Answering,
   type Told,
 } from './write';
@@ -624,104 +622,5 @@ describe('whether a story answers the question (the fit check)', () => {
       // Known to answer it, as one written on the question before, it isn't asked again.
       expect(asksFit({ ...note, answersIt: true })).toBe(false);
     }
-  });
-});
-
-describe('the request that writes two versions', () => {
-  /** What the person's AI is asked for two versions, and the two it gives back, in order. */
-  async function askedTwo(answering: Answering, versions: readonly [string, string]) {
-    const provider = scriptedProvider([
-      {
-        value: {
-          fits: true,
-          first: { parts: ['I’m the one who ran it.'] },
-          second: { parts: ['I ran it.'] },
-        },
-      },
-    ]);
-    const two = await runTask(writeTwoTask(answering, versions), {
-      connected: [provider],
-      log: { record: () => Promise.resolve() },
-      retry: { sleep: () => Promise.resolve(), random: () => 0 },
-    });
-    expect(provider.requests).toHaveLength(1);
-    const [system, user] = provider.requests[0]?.messages ?? [];
-    return { two, system: system?.content ?? '', user: user?.content ?? '' };
-  }
-
-  it('asks a strong model once for two short versions that differ only in how each sounds', async () => {
-    const answering: Answering = {
-      question: 'Tell us about a time you kept a project on track.',
-      entry: entry({ where: { kind: 'job', name: 'Harbour Ferries' } }),
-      voice: ['British spelling.'],
-    };
-
-    const { two, system, user } = await askedTwo(answering, [
-      'Uses contractions.',
-      'Writes words out in full.',
-    ]);
-
-    expect(two).toEqual({
-      fits: true,
-      first: { parts: ['I’m the one who ran it.'] },
-      second: { parts: ['I ran it.'] },
-    });
-    expect(writeTwoTask(answering, ['a', 'b']).needs).toMatchObject({
-      strong: true,
-      structured: true,
-    });
-    expect(system).toBe(`${WRITE_SYSTEM}\n\n${PAGE_TEXT_RULE}`);
-    // How they write is as given: the trait the two differ in is the caller's to leave out.
-    expect(user).toContain(
-      block('how they write, from their own writing and their choices', 'British spelling.'),
-    );
-    expect(user.split('</page_content>').at(-1)?.trim().split('\n')).toEqual([
-      'Where it happened: their job at Harbour Ferries.',
-      FIT_WORDS,
-      'The question asks one thing: write one passage in each version.',
-      'Write it twice, each version 60 words at most in all. They differ only in how they sound. The first: Uses contractions. The second: Writes words out in full. Everything else is the same in both: the story, its facts and their order, and the rest of how they write.',
-      `${POLISHED} Spell as how they write says, or where it doesn’t say, as they do.`,
-      'Write the answer in English, whatever language their own words are in.',
-      'Write both versions.',
-    ]);
-  });
-
-  it('says each part in each version, and keeps the question’s own rules', async () => {
-    const { user } = await askedTwo(
-      {
-        question:
-          'Tell us, in no more than 40 words, about a time you disagreed with your captain. What did you learn?',
-        entry: entry(),
-      },
-      ['Short sentences, 12 words or fewer.', 'Long sentences, more than 20 words.'],
-    );
-    expect(user).toContain(
-      'The question has 2 parts: write one passage for each, in order, in each version.',
-    );
-    expect(user).toContain('At most 36 words in all.');
-    expect(user).toContain(
-      'The first: Short sentences, 12 words or fewer. The second: Long sentences, more than 20 words.',
-    );
-    expect(user).not.toContain('Keep it short');
-  });
-
-  it('fits a question that asks for 60 words or fewer, or says nothing of how many', () => {
-    const asking = (question: string) => twoFit({ question, entry: entry() });
-    expect(asking('Tell us about a time you kept a project on track.')).toBe(true);
-    expect(asking('Tell us about a time you kept a project on track (100 words max).')).toBe(true);
-    expect(asking('Tell us about a time you kept a project on track, in at least 60 words.')).toBe(
-      true,
-    );
-    expect(asking('Tell us about a time you kept a project on track, in at least 150 words.')).toBe(
-      false,
-    );
-    // 60 words hold about four sentences.
-    expect(asking('Tell us about a time you kept a project on track, in 3-4 sentences.')).toBe(
-      true,
-    );
-    expect(asking('Tell us about a time you kept a project on track, in 5-6 sentences.')).toBe(
-      false,
-    );
-    expect(asking('Describe it in at least 8 sentences.')).toBe(false);
   });
 });

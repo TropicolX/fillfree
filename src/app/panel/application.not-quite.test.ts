@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BankEntry } from '../../bank/entry';
 import type { Field } from '../../page/snapshot/fields';
-import { application, field, panel, settled, TITLE, versionOf } from './application-world';
+import { application, field, panel, settled, TITLE } from './application-world';
 
 /*
  * "Not quite me" on a draft their AI wrote (SPEC 4.14; DESIGN 6): one reason, kept as their choice
- * as a pick is, and the draft written again from the same story, or their own words for "Not true".
+ * and the draft written again from the same story, or their own words for "Not true".
  */
 
 const DISAGREED = 'Tell us about a time you disagreed with a teammate.';
@@ -225,23 +225,6 @@ describe('“Not quite me” on a draft', () => {
       words: ROTA,
       notQuite: { reason: 'formal', taught: true },
     });
-  });
-
-  it('writes it again as one draft, where the card could still have asked for two', async () => {
-    // The first request asked for two, and code took only one: the card wasn't counted.
-    vi.spyOn(Math, 'random').mockReturnValue(0.1);
-    const refused = { ok: false, why: 'a list' } as const;
-    const made = await written((world) => {
-      world.twoShown = 0;
-      world.twoWritten = (versions) => [refused, versionOf(versions[1])];
-    });
-    expect(made.world.twoWritings).toHaveLength(1);
-    expect(draftOf(made)?.state).toBe('written');
-
-    await made.app.notQuite('e5', 'formal');
-    await made.app.writeDraft('e5');
-    expect(made.world.twoWritings).toHaveLength(1);
-    expect(made.world.writings.map(({ answering }) => answering.found)).toEqual(['formal']);
   });
 
   it('isn’t taken on their own words, where there’s no AI', async () => {

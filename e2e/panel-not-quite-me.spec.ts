@@ -4,7 +4,7 @@ import { voiceLines } from '../src/writing/voice';
 import { CHANGES_WORDS, FOUND_WORDS } from '../src/writing/write';
 import { connectAnthropic, message } from './anthropic-stand-in';
 import { expect, test } from './fixtures';
-import { giveResume, putSetting, storedSetting } from './onboarding-steps';
+import { giveResume, storedSetting } from './onboarding-steps';
 import {
   cardIn,
   GREENHOUSE_LEAD,
@@ -118,8 +118,6 @@ test('learns from a changed draft, a choice in Settings and “Not quite me”, 
   await giveResume(page, 'alex-rivera.pdf');
   await connectAnthropic(page, extensionId);
   await putRecord(page, 'fillfree', 'bank', STORY);
-  // Past the first three cards that show two versions to pick from (DESIGN 6): each draft is one.
-  await putSetting(page, 'twoVersionsShown', 3);
 
   // One application: the draft from their story, changed before it's filled in.
   const first = await atTheLead(context, extensionId, [GREENHOUSE_STORIES, LED], [DRAFTED]);
@@ -209,7 +207,6 @@ test('a story a filled-in draft was written from shows that application under �
   await giveResume(page, 'alex-rivera.pdf');
   await connectAnthropic(page, extensionId);
   await putRecord(page, 'fillfree', 'bank', STORY);
-  await putSetting(page, 'twoVersionsShown', 3);
 
   const at = await atTheLead(context, extensionId, [GREENHOUSE_STORIES, LED], [DRAFTED]);
   await expect(at.box).toHaveValue(DRAFTED);

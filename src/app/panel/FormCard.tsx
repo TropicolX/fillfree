@@ -57,7 +57,6 @@ export function FormCard({
   onHearStory,
   onWriteDraft,
   onSwapDraft,
-  onPickVersion,
   onNotQuite,
   onTone,
   onFillDraft,
@@ -227,9 +226,6 @@ export function FormCard({
               }}
               onUntap={() => {
                 onUntap(card.id);
-              }}
-              onPickVersion={(at) => {
-                onPickVersion(card.id, at);
               }}
               onNotQuite={(reason) => {
                 onNotQuite(card.id, reason);

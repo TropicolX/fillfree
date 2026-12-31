@@ -89,7 +89,6 @@ describe('SettingsRepository', () => {
       agentDailyCap: 10,
       voiceChosen: {},
       writingPolish: 'polish',
-      twoVersionsShown: 0,
       noAiChoices: {},
       calendars: [],
       remindersOn: true,

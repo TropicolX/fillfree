@@ -17,7 +17,6 @@ import { AskSearch } from './AskSearch';
 import { AskOneTap } from './AskOneTap';
 import { AskTaps } from './AskTaps';
 import { AskTicks, tickedIn } from './AskTicks';
-import { AskTwo, learnedOf } from './AskTwo';
 import { NotQuiteMe, TAUGHT } from './NotQuiteMe';
 import { ANSWER_FIRST, PICK_FIRST, type Card } from './cards';
 import { draftError, draftFrom, draftLine } from './draft-lines';
@@ -110,8 +109,6 @@ interface AskCardProps {
   onWriteTapped?: (tapped: readonly string[], words: string) => void;
   /** "Change what I tapped" under the answer written from them. */
   onUntap?: () => void;
-  /** "Use this one" under the first or the second of a draft's two versions. */
-  onPickVersion?: (at: 0 | 1) => void;
   /** "Not quite me" on a draft their AI wrote, with the one reason they gave. */
   onNotQuite?: (reason: NotQuite) => void;
   /**
@@ -189,7 +186,6 @@ function Asking({
   onReadCard,
   onWriteTapped,
   onUntap,
-  onPickVersion,
   onNotQuite,
   onTone,
 }: AskCardProps) {
@@ -203,9 +199,7 @@ function Asking({
   // A draft waiting to be written is asked for as the card shows it, and goes in the box as it
   // comes: the box takes nothing typed until then, so nothing typed is lost to it.
   const writing = draft?.state === 'waiting' || draft?.state === 'writing';
-  // Two versions to pick from stand in the box's place, and nothing is filled in until they pick.
-  const two = draft?.state === 'two' ? draft.two : undefined;
-  // One piece an entry lacks stands in the box's place too, where nothing else is offered there.
+  // One piece an entry lacks stands in the box's place, where nothing else is offered there.
   const asksOne =
     given === undefined && draft === undefined && last === undefined ? oneTap : undefined;
   // A draft from the resume can end with none, its box as it was.
@@ -266,7 +260,7 @@ function Asking({
   // elsewhere since.
   const piece = asksOne === undefined ? undefined : JSON.stringify(asksOne.ask);
   const oneBox = useRef<HTMLDivElement>(null);
-  const pressed = useRef({ two: false, reasoned, resuming, piece, fromTapped, writingTapped });
+  const pressed = useRef({ reasoned, resuming, piece, fromTapped, writingTapped });
   useEffect(() => {
     const lost = document.activeElement === null || document.activeElement === document.body;
     const was = pressed.current;
@@ -279,7 +273,6 @@ function Asking({
         chips.querySelector<HTMLElement>('button')
       )?.focus();
     } else if (
-      (was.two && draft?.state === 'written') ||
       (reasoned && !was.reasoned) ||
       (was.resuming && !resuming && draft?.state !== 'failed' && lost) ||
       (was.writingTapped && fromTapped && lost) ||
@@ -288,7 +281,6 @@ function Asking({
       box.current?.querySelector<HTMLElement>('textarea, input')?.focus();
     }
     pressed.current = {
-      two: draft?.state === 'two',
       reasoned,
       resuming,
       piece,
@@ -421,9 +413,9 @@ function Asking({
     }
     fillWords();
   };
-  // Two versions, or one piece an entry lacks, stand in the box's place: their own presses are
-  // the way on, and nothing is filled in from the card until one is made.
-  const picking = two !== undefined || asksOne !== undefined;
+  // One piece an entry lacks stands in the box's place: its own presses are the way on, and
+  // nothing is filled in from the card until one is made.
+  const picking = asksOne !== undefined;
   // What's in the box is still being written in, and isn't used until it's all there.
   const landingNow = landing.writing && lands && !picking;
   // "Fill it in" waits only while fillfree is busy at the card: an answer on its way, their words
@@ -603,19 +595,13 @@ function Asking({
                 `It also fits questions about ${new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(draft.covers)}.`,
               ]),
         ].join(' ');
-  // What a pick or a "Not quite me" reason taught fillfree, once it's kept (DESIGN 6). It's said by
-  // a region on the card from when it shows two, or the link, as one that comes with its words
-  // isn't said.
-  const learned =
-    draft?.notQuite?.taught === true
-      ? TAUGHT[draft.notQuite.reason]
-      : draft?.learned === undefined
-        ? ''
-        : learnedOf(draft.learned);
+  // What a "Not quite me" reason taught fillfree, once it's kept (DESIGN 6). It's said by a region
+  // on the card from when it shows the link, as one that comes with its words isn't said.
+  const learned = draft?.notQuite?.taught === true ? TAUGHT[draft.notQuite.reason] : '';
   const notQuite =
     draft?.state === 'written' && draft.notQuite === undefined ? onNotQuite : undefined;
   const [heard, setHeard] = useState(false);
-  if (!heard && (two !== undefined || notQuite !== undefined || learned !== '')) setHeard(true);
+  if (!heard && (notQuite !== undefined || learned !== '')) setHeard(true);
 
   return (
     <section
@@ -749,15 +735,7 @@ function Asking({
       ) : (
         // The browser's own checks stay off: the form on the page is the judge of an answer.
         <form className={styles['answer']} noValidate onSubmit={fillIn}>
-          {two !== undefined ? (
-            <AskTwo
-              versions={two}
-              going={going}
-              onPick={(at) => {
-                onPickVersion?.(at);
-              }}
-            />
-          ) : asksOne !== undefined ? (
+          {asksOne !== undefined ? (
             <div ref={oneBox}>
               <AskOneTap
                 // Each piece afresh: a pill held as picked belongs to the one it answered.

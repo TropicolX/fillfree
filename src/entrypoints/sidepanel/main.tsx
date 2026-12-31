@@ -85,7 +85,7 @@ import { CountedIn } from '../../totals/shown';
 import { Totals } from '../../totals/totals';
 import { hooksFor } from '../../research/ai-hooks';
 import { whereIsJob } from '../../boards/where';
-import { writeAnswer, writeTwo } from '../../writing/checked';
+import { writeAnswer } from '../../writing/checked';
 import { openingsFor } from '../../writing/openings';
 import { namedOn } from '../../writing/people';
 
@@ -255,7 +255,6 @@ async function start() {
         // Read with the bank before each draft, so a change in Settings reaches the next one.
         chosen: await settings.get('voiceChosen'),
         polish: await settings.get('writingPolish'),
-        twoShown: await settings.get('twoVersionsShown'),
       }),
       keep: (story, id) => sources.bank.keepStory(story, id),
       // What a question's one tap question was told, kept on the entry it asked about.
@@ -421,24 +420,6 @@ async function start() {
           signal: AbortSignal.any([signal, AbortSignal.timeout(WRITING_TAKES_AT_MOST)]),
         }),
       ),
-    // The first three drafts as two versions to pick from (DESIGN 6, "Two versions…"): one request,
-    // as a draft is, let go and logged as one is; a card that showed its two counted once, and a
-    // pick kept as their choice of its trait, as Settings keeps one.
-    two: {
-      write: async (answering, versions, { signal, application }) =>
-        writeTwo(await withPostingAt(answering, application?.address), versions, (task) =>
-          runOnYourAi(task, {
-            connections,
-            build: (connection) => providerFor(connection, working),
-            onDevice: () => readyOnDevice(deps.languageModel),
-            log: usage,
-            ...(application === undefined ? {} : { application }),
-            signal: AbortSignal.any([signal, AbortSignal.timeout(WRITING_TAKES_AT_MOST)]),
-          }),
-        ),
-      shown: () => settings.update('twoVersionsShown', (shown) => shown + 1),
-      pick: (end) => settings.update('voiceChosen', (chosen) => ({ ...chosen, ...end })),
-    },
     // What "Not quite me" teaches, kept as Settings keeps their choices.
     reasons: {
       choose: (end) => settings.update('voiceChosen', (chosen) => ({ ...chosen, ...end })),

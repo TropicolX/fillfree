@@ -52,38 +52,6 @@ export function withChoice<T extends Trait>(
   return value === undefined ? rest : { ...rest, [trait]: value };
 }
 
-/**
- * The traits two versions of a draft can differ in (DESIGN 6, "Two versions, the first three
- * times"), in the order fillfree asks about them: what a reader hears first, first. Spelling isn't
- * one: their resume shows it.
- */
-export const CALIBRATED = ['sentences', 'contractions', 'tone', 'self'] as const;
-export type Calibrated = (typeof CALIBRATED)[number];
-
-/** Each trait's two ends, a version written at each, so the difference is heard in a few lines. */
-export const ENDS = {
-  sentences: [{ sentences: 'short' }, { sentences: 'long' }],
-  contractions: [{ contractions: 'use' }, { contractions: 'in-full' }],
-  tone: [{ tone: 'everyday' }, { tone: 'formal' }],
-  self: [{ self: 'i' }, { self: 'we' }],
-} as const satisfies Record<Calibrated, readonly [VoiceChoice, VoiceChoice]>;
-
-/**
- * The trait two versions differ in: the first fillfree neither found in their writing nor was
- * told, else the first it found at one of its ends that they haven't chosen, which a pick confirms
- * or turns. A middle it found (medium sentences, "I" mostly) stays as found, as neither end would
- * confirm it; so there's none where every trait left is chosen or a middle.
- */
-export function toCalibrate(voice: Voice, chosen: VoiceChoice): Calibrated | undefined {
-  const found = foundIn(voice);
-  const open = CALIBRATED.filter((trait) => chosen[trait] === undefined);
-  const atAnEnd = (trait: Calibrated): boolean => {
-    const ends: readonly VoiceChoice[] = ENDS[trait];
-    return ends.some((end) => end[trait] === found[trait]);
-  };
-  return open.find((trait) => found[trait] === undefined) ?? open.find(atAnEnd);
-}
-
 /** How much fillfree changes their words (SPEC 4.14's polish setting): "Polish it" until they say. */
 export const POLISHES = ['polish', 'close'] as const;
 export type Polish = (typeof POLISHES)[number];
@@ -416,10 +384,9 @@ const SELVES = {
  * How they write in plain words, a line a trait, as settings show it and the request sends it:
  * their choice where they made one, else what their writing shows. Their own words are examples
  * only where the line is what their writing shows: against a choice they'd contradict it. No line
- * names anyone, so it reads the same to them and to their AI. A trait `leaving` has no line, as
- * where two versions differ in it.
+ * names anyone, so it reads the same to them and to their AI.
  */
-export function voiceLines(voice: Voice, chosen: VoiceChoice = {}, leaving?: Trait): string[] {
+export function voiceLines(voice: Voice, chosen: VoiceChoice = {}): string[] {
   const found = foundIn(voice);
   /** Whether a trait's line is what was measured: not chosen, or chosen as their writing shows. */
   const measured = (trait: Trait): boolean =>
@@ -456,7 +423,5 @@ export function voiceLines(voice: Voice, chosen: VoiceChoice = {}, leaving?: Tra
         : `${tone === 'formal' ? 'Formal' : 'Everyday'} words${like('tone', voice.tone?.like)}.`,
     self: self === undefined ? '' : SELVES[self],
   };
-  return TRAITS.filter((trait) => trait !== leaving)
-    .map((trait) => lines[trait])
-    .filter((line) => line !== '');
+  return TRAITS.map((trait) => lines[trait]).filter((line) => line !== '');
 }

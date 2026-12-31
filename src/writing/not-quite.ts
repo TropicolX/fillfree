@@ -2,7 +2,7 @@ import { foundIn, type Polish, type Voice, type VoiceChoice } from './voice';
 
 /*
  * "Not quite me" (SPEC 4.14; DESIGN 6): the one reason someone who won't rewrite a draft gives
- * for it, and what each teaches fillfree, kept as their choice as a pick between two versions is.
+ * for it, and what each teaches fillfree, kept as their choice.
  */
 
 /** The reasons, in the order the card shows them. */

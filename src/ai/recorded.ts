@@ -156,7 +156,7 @@ export interface ReplayOptions {
 
 /**
  * The answers `recorded` holds, each given back once to a request sent as the one that got it was,
- * in whatever order they're sent: requests sent at once, as two versions' rewrites are, come back
+ * in whatever order they're sent: requests sent at once come back
  * in either order. A request that matches none left fails, and is said in
  * `problems`; a structured answer is checked against the request's shape, as a real adapter's is.
  */
