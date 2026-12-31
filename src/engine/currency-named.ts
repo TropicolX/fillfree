@@ -1,18 +1,10 @@
+import { CURRENCY_CODES } from '../bank/currencies';
+
 /*
  * The currencies a question names, by their codes, and by the names and the signs the browser has
  * for each: "in EUR", "Canadian dollars", "(₦)", "R$".
  */
 
-/** The money in use. A browser's own list can have what's long gone too, as Firefox's does. */
-const CODES = [
-  'AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN BWP',
-  'BYN BZD CAD CDF CHF CLP CNY COP CRC CUC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP',
-  'GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HRK HTG HUF IDR ILS INR IQD IRR ISK JMD JOD JPY KES',
-  'KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR',
-  'MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB',
-  'RWF SAR SBD SCR SDG SEK SGD SHP SLE SLL SOS SRD SSP STN SVC SYP SZL THB TJS TMT TND TOP TRY',
-  'TTD TWD TZS UAH UGX USD UYU UZS VES VND VUV WST XAF XCD XCG XOF XPF YER ZAR ZMW ZWG ZWL',
-].flatMap((codes) => codes.split(' '));
 /** Signs the browser's list lacks: a country's own way to write what others share. */
 const ALSO: Readonly<Record<string, readonly string[]>> = {
   USD: ['US$', 'US $'],
@@ -69,7 +61,7 @@ function readNames(): Names {
     to.add(words);
     means.set(words, (means.get(words) ?? new Set()).add(code));
   };
-  for (const code of CODES) {
+  for (const code of CURRENCY_CODES) {
     const as = (currencyDisplay: 'name' | 'symbol' | 'narrowSymbol', amount = 1) =>
       new Intl.NumberFormat('en', {
         ...{ style: 'currency', currency: code, currencyDisplay },
