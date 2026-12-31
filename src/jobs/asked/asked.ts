@@ -85,7 +85,9 @@ const STARTS = phrase(
 /** "Anywhere but the US", "anything but internships". */
 const BUT = phrase('(?<=any(?:where|thing) )but');
 /** "Nothing remote", which rules a place out as “not” does, but not a company called Nothing. */
-const NOTHING = phrase('(?<!at )nothing(?= (?:in|remote)(?!\\p{L}))');
+const NOTHING = phrase(
+  '(?<!(?:at|for|with|by) )nothing(?= (?:in|near|from|based in|remote)(?!\\p{L}))',
+);
 /** "Jobs in it", in small letters. */
 const IN_IT = phrase('(?<=in )it');
 /**
@@ -112,6 +114,9 @@ const ONSITE = phrase(
 const RUNG = '(?:[- ]level)?';
 /** Whoever runs a scheme isn't on it: "internship coordinator". */
 const RUNS_IT = String.raw`(?! (?:(?:scheme|program(?:me)?)s? )?(?:coordinator|manager|advis[eo]r|officer|assessor|recruiter|tutor|trainer)s?(?!\p{L}))`;
+/** Nor is whoever hires for one: "graduate recruiter", "early careers manager". */
+const HIRER = '(?:manager|partner|coordinator|specialist|advis[eo]r)s?(?!\\p{L})';
+const HIRES = String.raw`(?! (?:recruiters?(?!\p{L})|recruit(?:ing|ment) ${HIRER}))`;
 /** What a ladder's jobs are called, for its rungs that are something else before other words. */
 const ON_A_LADDER = String.raw`(?=(?: \S+){0,3} (?:engineer|developer|programmer|scientist|architect|designer|analyst|consultant|researcher)s?(?!\p{L}))`;
 /**
@@ -123,7 +128,7 @@ const LEVEL_PHRASES: readonly { levels: readonly Level[]; words: RegExp; isTitle
     levels: ['graduate'],
     // "Scheme" after it is a word of a sentence, left out with the others.
     words: phrase(
-      '(?:(?:new|recent|fresh|university|college)[- ])?grad(?:uate)?s?(?! (?:scheme|program(?:me)?)s? (?:coordinator|manager|officer)s?(?!\\p{L}))(?: program(?:me)?s?)?|early[- ]careers?|campus (?:hires?|hiring)|freshers?',
+      String.raw`(?:(?:new|recent|fresh|university|college)[- ])?grad(?:uate)?s?${HIRES}(?! (?:scheme|program(?:me)?)s? (?:coordinator|manager|officer)s?(?!\p{L}))(?: program(?:me)?s?)?|early[- ]careers?${HIRES}(?! (?:program(?:me)? )?${HIRER})|campus (?:hires?|hiring)|freshers?`,
     ),
   },
   { levels: ['graduate', 'junior'], words: phrase('entry[- ]levels?') },
@@ -181,11 +186,11 @@ const NOT = new RegExp(
   'iu',
 );
 /**
- * "No senior, lead or director roles": a comma before an "or" is one too, but not in "no
- * internships, junior or mid level cook".
+ * "No senior, lead or director roles": a comma before an "or" is one too, and so is an "and" at the
+ * end of them, but not in "no internships, junior or mid level cook".
  */
 const NONE_OF_THESE = new RegExp(
-  String.raw`(?<!\p{L})${NOT_ASKED}${THIS}(?:, ${THIS})+,? n?or (?=${THIS}${ENDS})`,
+  String.raw`(?<!\p{L})${NOT_ASKED}${THIS}(?:, ${THIS})*,? (?:n?or|and|&|/) (?=${THIS}${ENDS})`,
   'giu',
 );
 
@@ -344,7 +349,7 @@ const OF_A_SENTENCE = new Set(
 );
 /** And yet these are, beside another. */
 const OF_A_TITLE =
-  /^(?:(?:social|youth|shift|field) work|(?:senior|assisted|independent) living|company (?:driver|nurse|secretary)|career (?:advis[eo]r|coach|consultant|counsell?or))s?$/i;
+  /^(?:(?:social|youth|shift|field) work|(?:senior|assisted|independent) living|company (?:driver|nurse|secretary)|career (?:advis[eo]r|coach|consultant|counsell?or)|early careers?)s?$/i;
 /** What comes after "it" where it's no department: "if it pays well". */
 const IT_DOES =
   /^(?:is|was|has|does|doesn’t|can|could|must|should|will|would|gives|helps|needs|offers|pays)$/i;
@@ -415,7 +420,7 @@ export function askedIn(typed: string, { towns, currenciesIn, sources }: Among):
     .replace(BUT, 'except')
     .replace(IN_IT, 'IT')
     .replace(NEAR, 'near')
-    .replace(NONE_OF_THESE, (these) => these.replace(/,(?: n?or)? /gi, ' or '));
+    .replace(NONE_OF_THESE, (these) => these.replace(/,? (?:and|&|\/) |,(?: n?or)? /gi, ' or '));
   sentence.takeAll(ASKING);
   sentence.left = sentence.left.replace(HELP_WITH, '');
   sentence.left = sentence.left

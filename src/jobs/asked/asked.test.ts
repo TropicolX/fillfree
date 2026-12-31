@@ -135,11 +135,23 @@ describe('what a sentence asks for', () => {
       ...waysToSay('{internship,student placement} {scheme,program,programme}{,s} coordinator'),
       ...waysToSay('{student placement,placements} officer'),
       ...waysToSay('grad{,uate} {scheme,program,programme}{,s} {coordinator,manager,officer}'),
+      ...waysToSay('{grad,graduate,early career,early careers} recruiter'),
+      ...waysToSay(
+        '{grad,graduate,early careers} recruit{ing,ment} {manager,partner,coordinator,specialist}',
+      ),
+      ...waysToSay(
+        'early careers {,program ,programme }{manager,partner,specialist,adviser,advisor}',
+      ),
     ]) {
-      // "Scheme" is a word of a sentence.
-      const kept = role.replace(/ schemes?/, '');
+      // "Scheme" is a word of a sentence, and a title is of one.
+      const kept = role.replace(/ schemes?/, '').replace('careers', 'career');
       expect(asked(`${role} in Kiel`)?.search, role).toEqual({ role: kept, where: 'Kiel' });
     }
+    // A graduate can be one who recruits.
+    eachAsks(
+      { role: 'recruitment consultant', where: 'Kiel', levels: ['graduate'] },
+      '{graduate,early careers} recruitment consultant in Kiel',
+    );
     // "Senior care assistant" is a care assistant.
     eachAsks(
       { role: 'care assistant', where: 'Kiel', levels: ['senior'] },
@@ -395,7 +407,12 @@ describe('what a sentence asks for', () => {
     for (const not of waysToSay('{not,nothing} {too,very,overly} senior, cook in Kiel')) {
       expect(asked(not)?.search.levels, not).toBeUndefined();
     }
-    for (const not of ['no senior/lead roles', 'no internship/apprenticeship']) {
+    for (const not of [
+      ...['no senior/lead roles', 'no internship/apprenticeship'],
+      ...waysToSay('no senior {and,&,/} lead roles'),
+      ...['no internships and apprenticeships', 'no internships, and apprenticeships'],
+      ...waysToSay('no internships, apprenticeships {and,&} graduate schemes'),
+    ]) {
       expect(asked(`${not}, cook in Kiel`)?.search.levels, not).toBeUndefined();
     }
     eachAsks(
@@ -407,7 +424,15 @@ describe('what a sentence asks for', () => {
       asked('not remote, cook in Kiel')?.search,
     );
     expect(asked('cook in Kiel, nothing in Leeds')?.search.where).toBe('Kiel');
-    expect(asked('jobs at Nothing in Kiel')?.search).toEqual({ role: 'Nothing', where: 'Kiel' });
+    for (const near of ['near', 'from', 'based in']) {
+      const none = `nothing ${near} Leeds, cook in Kiel`;
+      expect(asked(none)?.search.where, none).toBe('Kiel');
+    }
+    for (const word of ['at', 'for', 'with', 'by']) {
+      const company = `jobs ${word} Nothing in Kiel`;
+      expect(asked(company)?.search.where, company).toBe('Kiel');
+      expect(asked(company)?.search.role, company).toContain('Nothing');
+    }
     eachAsks({ role: 'non-remote', where: 'Kiel' }, 'non-remote in Kiel');
     for (const [role, ...ways] of [
       ['not internships', 'not {looking for,interested in} internships'],
@@ -455,6 +480,10 @@ describe('what a sentence asks for', () => {
     eachAsks(
       { role: 'no internships or cook', levels: ['junior', 'mid'], where: 'Kiel' },
       'no internships, junior or mid level cook in Kiel',
+    );
+    eachAsks(
+      { role: 'no internships cook', levels: ['senior'], where: 'Kiel' },
+      'no internships and senior cook in Kiel',
     );
     // What they have none of isn't a level.
     eachAsks(
