@@ -359,7 +359,7 @@ const POSTED_PHRASES: readonly (readonly [Posted, RegExp])[] = [
   ],
 ];
 const NEWEST = phrase(
-  `(?:sort(?:ed)? by )?(?:the )?(?:latest|newest|most recent)(?: first${ENDS})?|(?:recently|just|newly) (?:posted|added|listed)|(?:new|recent)(?= (?:jobs?|roles?|openings?|positions?|listings?)(?!\\p{L}))`,
+  `(?:sort(?:ed)? by )?(?:the )?(?:latest|newest|most recent|(?:(?:most )?recently|just|newly) (?:posted|added|listed))(?: first${ENDS})?|(?:new|recent)(?= (?:jobs?|roles?|openings?|positions?|listings?)(?!\\p{L}))`,
 );
 
 /** Not "study start up", which is a part of a trial, nor a plant's. */
@@ -387,7 +387,7 @@ const OF_A_SENTENCE = new Set(
 );
 /** And yet these are, beside another. */
 const OF_A_TITLE =
-  /^(?:(?:social|youth|shift|field) work|(?:senior|assisted|independent) living|company (?:driver|nurse|secretary)|level designer|(?:work|job) coach|hire controller|careers? (?:advis[eo]r|coach|consultant|counsell?or)|early careers?)s?$/i;
+  /^(?:(?:social|youth|shift|field) work|(?:senior|assisted|independent) living|company (?:driver|nurse|secretary)|level designer|(?:work|job) coach|hire controller|careers? (?:advis[eo]r|coach|consultant|counsell?or)|early careers?)(?:e?s)?$/i;
 /** What comes after "it" where it's no department: "if it pays well". */
 const IT_DOES =
   /^(?:is|was|has|does|doesn’t|can|could|must|should|will|would|gives|helps|needs|offers|pays)$/i;
@@ -395,7 +395,7 @@ const IT_DOES =
 const SAID_TO = /^(?:i|to|and|now)$/i;
 /** Several of someone, by their title's word: "bus drivers", "nurses", "accountants". */
 const MANY =
-  /^(\p{L}*(?:[eo]r|ist|ian|yst|ant)|agent|aide|architect|associate|chef|clerk|cook|guard|maid|mechanic|nurse|pilot|student|vet)s$/iu;
+  /^(\p{L}*(?:[eo]r|ist|ian|yst|ant)|agent|aide|architect|associate|chef|clerk|cook|guard|maid|mechanic|nurse|pilot|student|vet|coach)(?:(?<=coach)e)?s$/iu;
 /** What a title has in full. */
 const SOFTWARE_ENGINEER = /^(?:swe|sde)s?$/i;
 

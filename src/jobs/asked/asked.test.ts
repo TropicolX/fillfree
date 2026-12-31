@@ -807,6 +807,8 @@ describe('what a sentence asks for', () => {
       'cook in Kiel, newest first',
       'most recent first, cook in Kiel',
       'sort by newest, cook in Kiel',
+      'most recently posted cook jobs in Kiel',
+      'cook in Kiel, recently posted first',
     ])
       expect(asked(cook), cook).toStrictEqual({
         search: { role: 'cook', where: 'Kiel' },
@@ -980,6 +982,8 @@ describe('the words left of a sentence', () => {
       expect(left(role), role).toBe(role);
     }
     expect(left('company drivers')).toBe('company driver');
+    expect(left('work coaches')).toBe('work coach');
+    expect(left('football coaches')).toBe('football coach');
     expect(left('careers advisers')).toBe('career adviser');
     expect(left('career in the company')).toBeUndefined();
   });
