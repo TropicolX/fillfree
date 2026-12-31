@@ -1,6 +1,7 @@
 import { gunzipSync } from 'node:zlib';
 import { CAREERPLUGS, ZOHO_RECRUITS } from '../../src/boards/job-systems';
 import { heldIn } from '../../src/boards/lookup';
+import { textIn } from '../../src/boards/page-letters';
 
 /*
  * How the collector asks the employers' boards for their lists: thousands of requests a run, to a
@@ -271,12 +272,16 @@ const ACCEPTS: Readonly<Record<Asked, string>> = {
   lead: 'text/html',
 };
 
-/** A file's text, unpacked where it's kept packed, as many long ones are ("sitemap.xml.gz"). */
+/**
+ * The text of a page or a file, in its own letters, and unpacked where it's kept packed, as many long
+ * files are ("sitemap.xml.gz").
+ */
 async function textOf(answer: Response): Promise<string> {
   const bytes = Buffer.from(await answer.arrayBuffer());
   const packed = bytes[0] === 0x1f && bytes[1] === 0x8b;
-  return new TextDecoder().decode(
+  return textIn(
     packed ? gunzipSync(bytes, { maxOutputLength: LONGEST_FILE }) : bytes,
+    answer.headers.get('content-type'),
   );
 }
 
@@ -344,7 +349,7 @@ async function once(
       if (what === 'image') {
         return { kind: 'answered', data: Buffer.from(await body.arrayBuffer()) };
       }
-      const data = await (what === 'file' ? textOf(body) : body.text());
+      const data = await textOf(body);
       const led = answer.url !== '' && answer.url !== new URL(address).href;
       return { kind: 'answered', data, ...(led && { from: answer.url }) };
     }
