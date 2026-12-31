@@ -62,7 +62,7 @@ const OTHERS_FOR = 90 * DAY;
  * Raised by one where a front page tells more than it did of whose the site's jobs are: each is
  * looked at again then.
  */
-export const LOOK = 2;
+export const LOOK = 3;
 
 /** How many jobs it takes to tell whose they are, where there are pages still to read. */
 const ENOUGH_TO_TELL = 10;
