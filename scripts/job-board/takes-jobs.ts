@@ -41,8 +41,6 @@ const POSTS_IN_JAPANESE = new RegExp(
     '(?:求人|案件)(?:広告)?(?:の|を)?掲載(?:$|する|について|の|はこちら|希望)',
     '(?:エンジニア|人材|医師|看護師) ?を ?(?:お探し|お求め|依頼)',
     '求人(?:企業|募集中の企業)様',
-    // Not the companies it buys from or builds with
-    '(?<!仕入先|協力|取引先|提携|パートナー)企業(?:の)?(?:ご担当者?)?(?:様|の方)(?:へ|はこちら)?$',
   ].join('|'),
   'u',
 );
@@ -82,6 +80,14 @@ const WAYS_IN = [
   ['dla firm', 'dla kandydat(?:a|ów)'],
   ['(?:для )?работодател(?:и|ям|ей)', '(?:для )?соискател(?:и|ям|ей)'],
 ].map((words) => words.map((each) => only(each)));
+/**
+ * The same in Japanese. A university has a way in for companies too, and one for its students, and a
+ * builder one for the companies it builds with.
+ */
+const WAYS_IN_JAPANESE = [
+  /(?<!仕入先|協力|取引先|提携|パートナー)企業(?:の)?(?:ご担当者?)?(?:様|の方)(?:へ|はこちら)?$/u,
+  /(?:仕事|求人)を(?:お)?探|求職者|(?:スタッフ|派遣)登録/u,
+];
 
 /** Whether a front page asks other companies for their jobs. */
 export function takesJobs(page: string): boolean {
@@ -90,6 +96,7 @@ export function takesJobs(page: string): boolean {
   );
   const has = (what: RegExp) => pressed.some((words) => what.test(words));
   return (
-    [POSTS, POSTS_IN_JAPANESE].some(has) || WAYS_IN.some((sides) => sides.every((one) => has(one)))
+    [POSTS, POSTS_IN_JAPANESE].some(has) ||
+    [...WAYS_IN, WAYS_IN_JAPANESE].some((sides) => sides.every((one) => has(one)))
   );
 }

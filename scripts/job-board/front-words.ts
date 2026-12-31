@@ -18,8 +18,8 @@ const ENGLISH = [
   'temp to perm',
   'nann(?:y|ies) (?:services|for hire)',
   // "14,312 jobs in India", but not a summer's, nor what a company does for a country
-  String.raw`(?<![\d,.])(?<!(?:creat(?:es?|ing)|support(?:s|ing)?) )(?!20\d\d )\d[\d,.]{3,12}\+? (?:active |live |new |open |verified )?jobs (?:across|available|from|in)`,
-  '(?:jobs? portal|job site|jobs? website) (?:connecting|designed|in)',
+  String.raw`(?<![\d,.])(?<!(?:creat(?:e[ds]?|ing)|support(?:s|ed|ing)?|sustain(?:s|ed|ing)?) (?:(?:about|almost|around|more than|nearly|over|some|up to) )?)(?!20\d\d )\d[\d,.]{3,12}\+? (?:active |live |new |open |verified )?jobs (?:across|available|from|in)`,
+  '(?:jobs? portal|jobs? website) (?:connecting|designed|in)',
   '(?:maritime|free) job portal|(?:#|no\\. ?)1 (?:[a-z]{1,20} ){0,3}jobs? portal',
   'job advertis(?:ement|ing) (?:platform|site|website)',
   'latest job vacancies(?! (?:at|with) )',
@@ -32,7 +32,7 @@ const ENGLISH = [
 ];
 
 const GERMAN = [
-  '(?<!(?:keine|nicht|ohne|statt) )zeitarbeit',
+  'zeitarbeit',
   'arbeitnehmerüberlassung',
   // A town hall has a "Personalservice" too, for its own people.
   'personal(?:verleih|leasing|experte|lösung)|personal(?:service|management) (?:gmbh|in )',
@@ -129,7 +129,8 @@ const JAPANESE = [
   '求人情報なら',
   '(?:バイト|パート)探し',
   '案件(?:紹介|情報|検索|・求人)',
-  'フリーランス(?:エンジニア|向け|専門)',
+  // Not what's sold to them, as "フリーランス向け会計ソフト"
+  'フリーランス(?:エンジニア|専門|向けの?(?:案件|求人|お?仕事))',
 ];
 
 const SPACED = [
@@ -142,8 +143,11 @@ const SPACED = [
   ...OTHERS,
 ];
 
+/** What an employer says its jobs aren't: "keine Leiharbeit", "sans intérim". */
+const NOT = String.raw`(?<!(?<!\p{L})(?:geen|keine?n?|nicht|no|not(?: an?)?|ohne|pas|sans|sin|statt|without) (?:d['’])?(?:\p{L}{1,30} (?:oder|und) )?)`;
+
 /** What tells, in what a front page says of its site, that its jobs are other companies'. */
 export const SAYS_OTHERS = new RegExp(
-  String.raw`(?<!\p{L})(?:${SPACED.join('|')})|${JAPANESE.join('|')}`,
+  String.raw`(?<!\p{L})${NOT}(?:${SPACED.join('|')})|${JAPANESE.join('|')}`,
   'iu',
 );

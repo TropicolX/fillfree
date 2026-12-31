@@ -93,10 +93,6 @@ describe('a site that takes other companies’ jobs', () => {
     '人材を依頼したい方',
     '求人企業様へご案内',
     '求人募集中の企業様へご案内',
-    '企業様へ',
-    '企業の方はこちら',
-    '企業のご担当者様へ',
-    '企業ご担当様',
   ])('asks for one in Japanese, whatever is beside it: “%s”', (says) => {
     expect(takesJobs(page('会社概要', says))).toBe(true);
     expect(takesJobs(page(`海運 ${says}`))).toBe(true);
@@ -154,6 +150,12 @@ describe('a site that takes other companies’ jobs', () => {
     ['Работодатели', 'Соискатели'],
     ['Recruteurs', 'Candidats'],
     ['Dla pracodawców', 'Dla kandydatów'],
+    ['企業様へ', 'お仕事をお探しの方'],
+    ['企業の方はこちら', '仕事を探す'],
+    ['企業のご担当者様へ', '求人を探す'],
+    ['企業ご担当様', '求職者の方へ'],
+    ['企業の方へ', 'スタッフ登録'],
+    ['企業の方', '派遣登録はこちら'],
   ])('has a way in for both: “%s” and “%s”', (employers, seekers) => {
     expect(takesJobs(page(employers, seekers))).toBe(true);
     // An insurer has one for employers, and any company one for who applies.
@@ -182,8 +184,10 @@ describe('a site that takes other companies’ jobs', () => {
     ['Voor bedrijven', 'Professionals'],
     ['Voor bedrijven', 'Voor professionals'],
     ['Dla firm', 'Kandydata'],
-    // A university's list of who works there
+    // A university's list of who works there, and its links for each it's for
     ['Find staff', 'Search jobs'],
+    ['在学生の方へ', '企業の方へ'],
+    ['採用情報', '法人・企業の方へ'],
   ])('has none for both where it has “%s” and “%s”', (one, other) => {
     expect(takesJobs(page(one, other))).toBe(false);
   });
@@ -194,14 +198,19 @@ describe('a site that takes other companies’ jobs', () => {
     '企業情報',
     '上場企業',
     '法人のお客様へ',
+    '求人情報',
+  ])('asks for none with an employer’s own words in Japanese: %s', (says) => {
+    expect(takesJobs(page(says))).toBe(false);
+  });
+
+  it.each([
     '協力企業様へ',
     'お取引先企業様へ',
     '仕入先企業様へ',
     '提携企業の方はこちら',
     'パートナー企業の方へ',
-    '求人情報',
-  ])('asks for none with an employer’s own words in Japanese: %s', (says) => {
-    expect(takesJobs(page(says))).toBe(false);
+  ])('asks for none of the companies it works with, whatever is beside it: %s', (says) => {
+    expect(takesJobs(page(says, '仕事を探す'))).toBe(false);
   });
 
   it('is told by a link with a picture in it, and whatever its tag says', () => {

@@ -53,7 +53,6 @@ describe('what a front page says of its site', () => {
     '10,000 verified jobs in Reno',
     'A job portal in Norway',
     'The job portal designed for you',
-    'A job site in Pellworth',
     'Job portal connecting ports',
     'The jobs website in Pellworth',
     'Kelpline Maritime Job Portal',
@@ -229,7 +228,9 @@ describe('what a front page says of its site', () => {
     'バイト探し',
     'パート探し',
     ...'紹介 情報 検索 ・求人'.split(' ').map((what) => `海運の案件${what}`),
-    ...'エンジニア 向け 専門'.split(' ').map((what) => `フリーランス${what}`),
+    ...'エンジニア 専門 向け案件 向けの求人 向け仕事 向けお仕事'
+      .split(' ')
+      .map((what) => `フリーランス${what}`),
   ])('is that its jobs are other companies’: %s', (title) => {
     expect(isForOthers(titled(title))).toBe(true);
   });
@@ -263,17 +264,19 @@ describe('what a front page says of its site', () => {
     'Contract, permanent and part-time jobs at Northwind',
     '500 jobs in Norway',
     'Summer 2027 jobs in Reno | Northwind',
-    'Northwind supports 25,000 jobs across Norway',
-    'Northwind support 25,000 jobs across Norway',
-    'Supporting 25,000 jobs across Norway',
-    'Northwind creates 25,000 jobs in Norway',
-    'Our plan to create 25,000 jobs in Norway',
-    'Creating 25,000 jobs in Norway',
+    ...'support supports supported supporting create creates created creating sustain sustains'
+      .split(' ')
+      .concat('sustained', 'sustaining')
+      .map((does) => `Northwind: ${does} 25,000 jobs in Norway`),
+    ...['about', 'almost', 'around', 'more than', 'nearly', 'over', 'some', 'up to'].map(
+      (many) => `Northwind supports ${many} 25,000 jobs across Norway`,
+    ),
     'Latest job vacancies at Northwind Hospital',
     'Latest job vacancies with Northwind',
     'Northwind has 14,312 people',
     'Northwind Job Portal',
     'The job portal for Northwind’s people',
+    'Safety on every job site in Reno',
     'Northwind jobs worldwide',
     'Join us: jobs for job seekers',
     'Connect with your employers at Northwind',
@@ -289,6 +292,21 @@ describe('what a front page says of its site', () => {
     'Keine Zeitarbeit',
     'Fest statt Zeitarbeit',
     'Nicht Zeitarbeit',
+    'Direkteinstellung, keine Leiharbeit',
+    'Festanstellung ohne Leiharbeit',
+    'Keine Arbeitnehmerüberlassung',
+    'Wir sind kein Zeitarbeitsunternehmen',
+    'Keine Zeitarbeit oder Leiharbeit',
+    'Keine Zeitarbeit und Leiharbeit',
+    'Wir haben keinen Personalverleih',
+    'Geen uitzendwerk',
+    'No temp to perm',
+    'We are not a job portal in Norway',
+    'Not an employment site: not crewing agencies',
+    'Permanent jobs without travel nursing jobs',
+    'Pas d’intérim, CDI',
+    'En CDI, sans intérim, CDD',
+    'Sin empresas de trabajo temporal',
     'Personalabteilung von Northwind',
     'Personalservice der Stadt Kelpwick',
     'Northwind Personalmanagement',
@@ -341,6 +359,8 @@ describe('what a front page says of its site', () => {
     '派遣社員・パートの採用情報',
     '正社員・派遣社員の採用情報',
     '船の検索サイトを運営する海運',
+    'フリーランス向け会計ソフト',
+    'フリーランス向けの保険',
     '海運の求人情報を掲載',
     '海運の仕事紹介',
   ])('is an employer’s own words: %s', (title) => {
