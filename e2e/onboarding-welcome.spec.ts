@@ -24,7 +24,9 @@ const GEMINI = {
   model: 'gemini-made-up',
   capabilities: { strong: true, structured: true, streaming: true, contextTokens: 32_000 },
 };
-const RECONNECT = 'keys and sign-ins aren’t in a backup. connect your ai again in settings.';
+const SIGNED_OUT = /^you’re signed out of your ai\. backups never hold keys or sign-ins\./;
+/** What a restore brings, a field each. */
+const back = (page: Page) => page.getByRole('list', { name: 'what’s back' });
 
 /** What the FileTrigger hands the browser's file picker. */
 const backupInput = (page: Page) => page.locator('input[type="file"]');
@@ -133,6 +135,7 @@ test('start applying, or Enter, goes on to the resume step, and back comes back'
 });
 
 test("restores a backup and welcomes them back, or says why a file isn't one", async ({
+  context,
   page,
   extensionId,
 }) => {
@@ -199,18 +202,27 @@ test("restores a backup and welcomes them back, or says why a file isn't one", a
       }),
     ),
   });
-  // It says it's back, with nothing counted that the backup hadn't, then goes on to the dashboard.
+  // It says it's back, with nothing counted that the backup hadn't, and that the job board can't be
+  // reached, then goes on to the dashboard.
   await expect(page.getByRole('heading', { level: 1, name: 'welcome back.' })).toBeFocused();
-  await expect(page.getByRole('region', { name: 'Your backup' })).toHaveCount(0);
+  await expect(page.getByText('code E611')).toBeVisible();
   // The backup's AI had a key, which it hasn't.
-  await expect(page.getByText(RECONNECT)).toBeVisible();
+  await expect(back(page).getByRole('listitem')).toHaveText([/^Your AI signed out/]);
+  await expect(page.getByText(SIGNED_OUT)).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+  // Once it can be, its jobs come at a press.
+  await hostBoard(context, { SE: madeUp(40, 'Ystad, Sweden', { countries: ['SE'] }) });
+  await page.getByRole('button', { name: 'try again' }).click();
+  await expect(page.getByRole('status')).toHaveText('every open job is here.');
+  await expect(back(page).getByRole('listitem').filter({ hasText: 'Sweden' })).toHaveText(/ 40/);
+  await expect(page.getByText('code E611')).toHaveCount(0);
   await page.getByRole('button', { name: 'open the dashboard' }).click();
   await expect(page).toHaveURL(`chrome-extension://${extensionId}/dashboard.html`);
   // What the backup held is what the dashboard now shows.
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });
 
-test('a backup with things in it is welcomed back by name, with how many of each came', async ({
+test('a backup with things in it fills in with every open job, then is welcomed back by name', async ({
   context,
   page,
   extensionId,
@@ -219,44 +231,106 @@ test('a backup with things in it is welcomed back by name, with how many of each
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   await giveResume(page, 'alex-rivera.pdf');
   const backup = await backUp(page, extensionId);
-  const asked = await hostBoard(context, {
-    US: madeUp(90, 'Peachquay, GA', { countries: ['US'] }),
-  });
+  // Sweden's jobs, and then what says how well they fit, come only once they're let.
+  const held = {
+    jobs: Promise.withResolvers<undefined>(),
+    fit: Promise.withResolvers<undefined>(),
+  };
+  const asked = await hostBoard(
+    context,
+    {
+      US: madeUp(90, 'Peachquay, GA', { countries: ['US'] }),
+      SE: madeUp(40, 'Ystad, Sweden', { countries: ['SE'] }),
+    },
+    {
+      until: async (name) => {
+        if (name.startsWith('SE-')) await held.jobs.promise;
+        if (name.startsWith('words/SE-')) await held.fit.promise;
+        return undefined;
+      },
+    },
+  );
   await open(page, extensionId);
-  await backupInput(page).setInputFiles({
+  expect(asked).toEqual([]);
+  // The jobs start to come as they go to find the file.
+  const choosing = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'restore a backup' }).click();
+  await expect.poll(() => asked).toContain('US-0123456789ab.json.gz');
+  await (
+    await choosing
+  ).setFiles({
     name: 'fillfree-backup.json',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(backup)),
   });
-  await expect(page.getByRole('heading', { level: 1, name: 'welcome back.' })).toBeFocused();
+  const heading = page.getByRole('heading', { level: 1 });
+  await expect(heading).toHaveText('90 jobs and counting.');
+  await expect(heading).toBeFocused();
+  await expect(heading).toHaveAccessibleName('putting it all back');
   await expect(
-    page.getByText('your backup is restored, Alex. pick up where you left off.'),
+    page.getByText(/^your backup is restored, Alex\. now all 130 open jobs,/),
   ).toBeVisible();
-  // The job board's jobs come meanwhile, and the list of them, for the Jobs page to open on.
-  await expect
-    .poll(() => readStore(page, 'fillfree', 'shelves'))
-    .toContain('US-0123456789ab.json.gz');
-  await expect.poll(() => readStore(page, 'fillfree', 'board')).toContain('list as left');
-  expect(asked).toContain('index.json');
-  await expect(page.getByText(RECONNECT)).toHaveCount(0);
-  // Only what came: no row for applications or jobs there are none of.
-  const came = page.getByRole('region', { name: 'Your backup' });
-  await expect(came.getByRole('term')).toHaveText(['Documents']);
-  await expect(came.getByRole('definition')).toHaveText(['1']);
+  // Only what came: no field for applications there are none of.
+  await expect(back(page).getByRole('listitem')).toHaveText([
+    /^Documents 1/,
+    /^Best fit coming/,
+    /^United States 90/,
+    /^Sweden coming/,
+  ]);
+  await expect(page.getByRole('button')).toHaveCount(0);
   expect(await violations(page)).toEqual([]);
-  // Its count on its label's line, whole, in the narrowest window with the card beside the words
-  // and on a phone, where it's under them.
-  const count = came.getByRole('definition');
-  for (const width of [840, 414]) {
-    await page.setViewportSize({ width, height: 896 });
-    const [row, label] = [await count.boundingBox(), await came.getByRole('term').boundingBox()];
-    if (row === null || label === null) throw new Error('Not on screen.');
-    expect(Math.abs(row.y + row.height / 2 - (label.y + label.height / 2))).toBeLessThan(2);
-    expect(await count.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
-  }
+  held.jobs.resolve(undefined);
+  await expect(heading).toHaveText('130 jobs, all here.');
+  held.fit.resolve(undefined);
+
+  // By then the list of them is made, for the Jobs page to open on.
+  await expect(page.getByRole('heading', { level: 1, name: 'welcome back.' })).toBeFocused();
+  expect(await readStore(page, 'fillfree', 'board')).toContain('list as left');
+  expect(await readStore(page, 'fillfree', 'shelves')).toContain('SE-0123456789ab.json.gz');
+  expect(asked).toContain('index.json');
+  await expect(
+    page.getByText('it’s all here, Alex, with every open job. pick up where you left off.'),
+  ).toBeVisible();
+  await expect(page.getByText(SIGNED_OUT)).toHaveCount(0);
+  expect(await violations(page)).toEqual([]);
+  // Each field's words whole, two to a line on a phone.
+  await page.setViewportSize({ width: 414, height: 896 });
+  const boxes = await back(page)
+    .getByRole('listitem')
+    .evaluateAll((all) =>
+      all.map((one) => ({
+        top: one.getBoundingClientRect().top,
+        isCut: [...one.querySelectorAll('[aria-hidden] span')].some(
+          (e) => e.scrollWidth > e.clientWidth + 1,
+        ),
+      })),
+    );
+  expect(boxes.map(({ top }) => boxes.findIndex((one) => one.top === top))).toEqual([0, 0, 2, 2]);
+  expect(boxes.every(({ isCut }) => !isCut)).toBe(true);
   // Enter goes on, as the button does.
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(`chrome-extension://${extensionId}/dashboard.html`);
+});
+
+test('a backup with the job board off is back at once, with nothing said of its jobs', async ({
+  page,
+  extensionId,
+}) => {
+  await open(page, extensionId);
+  const tables = { settings: [{ key: 'boardPlaces', value: [] }] };
+  await backupInput(page).setInputFiles({
+    name: 'fillfree-backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      JSON.stringify({
+        ...{ format: 'fillfree-export', version: 1, schemaVersion: CURRENT_SCHEMA_VERSION },
+        ...{ exportedAt: '2026-11-28T10:00:00.000Z', tables },
+      }),
+    ),
+  });
+  await expect(page.getByRole('heading', { level: 1, name: 'welcome back.' })).toBeFocused();
+  await expect(page.getByText('it’s all here. pick up where you left off.')).toBeVisible();
+  await expect(page.getByText('code E611')).toHaveCount(0);
 });
 
 test('the way on to the dashboard fades from one page to the other, but not with reduced motion', async ({

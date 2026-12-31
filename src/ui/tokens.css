@@ -166,6 +166,7 @@
   --type-button-tracking: -0.01em;
   --type-card-title: 700 15px / normal var(--font-display);
   --type-answers-count: 700 15px / 1 var(--font-display); /* added: "answer once"'s count, a card title's type on one line */
+  --type-field-value: 700 18px / 1.2 var(--font-display); /* added: what a restore's field has in it */
   --type-lead: 400 19px / 1.5 var(--font-text);
   --type-link: 600 16px / normal var(--font-text);
   --type-tag: 600 14px / normal var(--font-text);
@@ -223,6 +224,13 @@
     min(39vw, 100vh - 2 * var(--welcome-edge) - var(--logo-mark-lg) - var(--welcome-gap)),
     560px
   );
+
+  /* A restore's form that fills in, and the words over it. */
+  --welcome-back-say: min(26vw, 440px); /* added: the words beside "welcome back" */
+  --welcome-back-top: 224px; /* added: they and what's to press, at their tallest */
+  --welcome-back-top-narrow: 364px; /* added: with the words under the headline */
+  --field-wall-least: 172px; /* added: the narrowest a restore's fields are, a big count whole */
+  --field-wall-height: 58px;
 
   /* The brand ground's three fields, measured from the onboarding reference's 1440px frame. */
   --brand-fields-width: clamp(360px, 39vw, 560px);
@@ -453,6 +461,9 @@
   --moment-tick: 240ms; /* added: a ticked box's check drawing in */
   --moment-pick: 360ms; /* a chosen answer filling from the left */
   --moment-count: 900ms; /* a number rolling up from zero */
+  --moment-bring: 1600ms; /* added: the least a restore's jobs take to fill their field */
+  --moment-close: 420ms; /* added: how soon a fill closes on what has come */
+  --moment-turn: 28ms; /* added: between a restore's fields, dozens of them, as they rise in */
   --moment-count-quick: 500ms; /* added: practice done's numbers, done as its stamp lands */
   --moment-pulse: 900ms; /* added: a ring pulsing out once from where something landed */
   --moment-travel: 600ms; /* added: fillfree's icon travelling from the menu to the toolbar */

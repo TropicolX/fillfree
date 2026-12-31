@@ -290,54 +290,19 @@
 }
 
 /* A record too narrow for a row's words beside its label: they go under it, from its left edge, a
-   size down, as a swept highlight keeps its line. A restored backup's counts are a number each, so
-   they stay beside theirs (DESIGN 7, "Welcome back"). */
+   size down, as a swept highlight keeps its line. */
 @container (width < 440px) {
-  .soFar[data-card]:not([data-ahead], [data-counts]) .rows {
+  .soFar[data-card]:not([data-ahead]) .rows {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-1-5);
   }
 
-  .soFar[data-card]:not([data-ahead], [data-counts]) .label,
-  .soFar[data-card]:not([data-ahead], [data-counts]) .value {
+  .soFar[data-card]:not([data-ahead]) .label,
+  .soFar[data-card]:not([data-ahead]) .value {
     font: var(--type-row);
   }
 
-  .soFar[data-card]:not([data-ahead], [data-counts]) .value {
+  .soFar[data-card]:not([data-ahead]) .value {
     margin-bottom: var(--space-2);
-  }
-}
-
-/* In a card this narrow, beside the words in a window under 1050px, a count of four digits still
-   stands whole: its rows a size down, as beside the steps. */
-@container (width < 260px) {
-  .soFar[data-counts] .rows {
-    gap: var(--space-2) var(--space-3);
-  }
-
-  .soFar[data-counts] .label {
-    gap: var(--space-2);
-  }
-
-  .soFar[data-counts] .label,
-  .soFar[data-counts] .value {
-    font: var(--type-row);
-  }
-
-  .soFar[data-counts] .marker {
-    width: var(--so-far-marker);
-    height: var(--so-far-marker);
-  }
-
-  .soFar[data-counts] .marker svg {
-    width: var(--so-far-check);
-    height: var(--so-far-check);
-  }
-}
-
-/* And in the narrowest there is, at 840px, without the checks: every row here is one that came. */
-@container (width < 180px) {
-  .soFar[data-counts] .marker {
-    display: none;
   }
 }

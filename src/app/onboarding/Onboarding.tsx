@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { browser } from 'wxt/browser';
 import type { Connections } from '../../ai/connections';
 import type { ProfilesRepository } from '../../profiles/profiles-repository';
 import { NoRouteError } from '../../ai/run-task';
+import type { BoardComing } from '../../job-board/coming';
+import { EVERYWHERE } from '../../job-board/places';
 import { logger } from '../../lib/logger';
 import type { ResumeSummary } from '../../resume/summary';
 import { ERRORS } from '../../errors/errors';
@@ -14,6 +16,7 @@ import { AiStep, type AiRead } from './AiStep';
 import { ConnectKey } from './ConnectKey';
 import { ConnectServer, isServerKind } from './ConnectServer';
 import { profileInUse } from '../answers';
+import { placesSeen } from '../feed/board-for';
 import { fixProfile, removeFromProfile, restoreToProfile } from '../profile/changes';
 import { CheckProfile } from './ProfileStep';
 import { isKeyKind } from './key-providers';
@@ -36,7 +39,7 @@ import type { PracticeOutcome } from './practice-done';
 import { PracticeStep } from './PracticeStep';
 import type { WhyDraft, WhyRequest } from './why-draft';
 import type { Restored } from './restore';
-import { type Back, WelcomeBack } from './WelcomeBack';
+import { type Back, type JobsComing, WelcomeBack } from './WelcomeBack';
 import { hasToReconnect } from './welcome-back-words';
 import { firstNameOf, type SetRecord, YouAreSet } from './YouAreSet';
 import type { BankRepository } from '../../bank/repository';
@@ -125,19 +128,28 @@ export function Onboarding({
   browserName,
   draftWhy,
   totals,
+  startJobs,
   getJobs,
+  jobsComing,
 }: {
   connections: Connections;
   settings: Pick<SettingsRepository, 'get' | 'set' | 'update'>;
   /** The day's totals (SPEC 2.9), for setup's steps, its resume and the kind of AI connected. */
   totals: Pick<Totals, 'countOnce'>;
+  /** Has the job board's jobs start to come, ahead of what says which of them fit. */
+  startJobs: () => void;
   /**
    * Has the job board's jobs downloaded and the Jobs page's list made of them, so both are there by
-   * the time the page opens. Asked for once setup is past the resume, which says where they live and
-   * what to score jobs by, and again on its last screen, for what they've said since. Also when a
-   * backup is in.
+   * the time the page opens: whether they are. Asked for once setup is past the resume, which says
+   * where they live and what to score jobs by, and again on its last screen, for what they've said
+   * since. Also when a backup is in.
    */
-  getJobs: () => void;
+  getJobs: () => Promise<boolean>;
+  /** How far they've come, as the background tells it. */
+  jobsComing: {
+    subscribe: (listener: () => void) => () => void;
+    value: () => BoardComing | undefined;
+  };
   /** Restores a backup file, or throws with what to tell the person. */
   restore: (file: File) => Promise<Restored>;
   /**
@@ -199,6 +211,16 @@ export function Onboarding({
   const [practiceJustFinished, setPracticeJustFinished] = useState(false);
   /** What a backup brought back, once one is restored from the welcome. */
   const [back, setBack] = useState<Back>();
+  /** How the job board's jobs stand after it: nothing where they have the board off. */
+  const [jobs, setJobs] = useState<JobsComing['status']>();
+  const told = useSyncExternalStore(jobsComing.subscribe, jobsComing.value);
+  const coming = useMemo(() => jobs && { status: jobs, told }, [jobs, told]);
+  const waitForJobs = useCallback(() => {
+    setJobs('coming');
+    void getJobs().then((came) => {
+      setJobs(came ? 'here' : 'failed');
+    });
+  }, [getJobs]);
   useEffect(() => {
     const follow = () => {
       setHash(location.hash);
@@ -523,7 +545,7 @@ export function Onboarding({
     // Once on the way, however they go through the steps or back, and each time they reach the end.
     if (!canAsk || (hasAsked.current && !isAtEnd)) return;
     hasAsked.current = true;
-    getJobs();
+    void getJobs();
   }, [canAsk, isAtEnd, getJobs]);
 
   const openDashboard = () => {
@@ -557,7 +579,15 @@ export function Onboarding({
     : { onSkip: openDashboard };
   if (bare) return null;
   if (current === 'welcome' && back !== undefined) {
-    return <WelcomeBack back={back} onDashboard={openDashboard} />;
+    return (
+      <WelcomeBack
+        back={back}
+        coming={coming}
+        onDashboard={openDashboard}
+        onConnect={toSettings}
+        onAgain={waitForJobs}
+      />
+    );
   }
   if (current === 'welcome') {
     return (
@@ -565,14 +595,17 @@ export function Onboarding({
         onStart={() => {
           location.assign(addressOf('resume'));
         }}
+        // While they're finding the file, as it's most of the wait after it.
+        onChooseBackup={startJobs}
         onRestore={async (file) => {
           const restored = await restore(file);
-          getJobs();
           // Whose they are is a nicety: what came back is said without it.
-          const [profile, connected] = await Promise.all([
+          const [profile, connected, places] = await Promise.all([
             profileInUse({ settings, profiles }).catch(() => undefined),
             connections.list().catch(() => []),
+            placesSeen(settings).catch(() => [EVERYWHERE]),
           ]);
+          if (places.length > 0) waitForJobs();
           setBack({
             name: firstNameOf(profile?.contact.fullName ?? ''),
             restored,

@@ -208,12 +208,13 @@ function sharesOf(hosted: ShelfIndex, isHere: (name: string) => boolean, words: 
     },
     now: () => {
       const shelves = Object.entries(hosted.shelves).map(([shelf, its]) => {
-        const jobs = sumOf(its.parts, (part) => part.jobs);
+        const filed = sumOf(its.parts, (part) => part.jobs);
         const came = sumOf(its.parts, (part) => {
           const name = tableFile(part.name);
           return part.jobs * (isHere(name) ? 1 : (coming.get(name) ?? 0));
         });
-        return { shelf, jobs, share: jobs === 0 ? 1 : came / jobs };
+        // Its parts have the ones that are gone since too, until it's next written whole.
+        return { shelf, jobs: its.jobs, share: filed === 0 ? 1 : came / filed };
       });
       const all = sumOf(shelves, ({ jobs }) => jobs);
       const tables = all === 0 ? 1 : sumOf(shelves, ({ jobs, share }) => jobs * share) / all;
