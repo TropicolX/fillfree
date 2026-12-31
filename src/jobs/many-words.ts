@@ -32,19 +32,19 @@ export function manyWords<Text>(
   return { words: [...known.keys()], counts, places };
 }
 
-/** 1 for each of the texts with a word that's one of these, and 0 for the others. */
+/** The bits that `bitsOf` gives of each word, together for each of the texts: 0 for one with none. */
 export function textsWith(
   { words, counts, places }: ManyWords,
-  isOne: (word: string) => boolean,
-): Uint8Array {
-  const isIn = Uint8Array.from(words, (word) => Number(isOne(word)));
-  const has = new Uint8Array(counts.length);
+  bitsOf: (word: string) => number,
+): Uint16Array {
+  const bits = Uint16Array.from(words, bitsOf);
+  const has = new Uint16Array(counts.length);
   let its = 0;
   for (let at = 0; at < has.length; at += 1) {
     const to = its + (counts[at] ?? 0);
-    let is = 0;
-    for (; its < to; its += 1) is |= isIn[places[its] ?? 0] ?? 0;
-    has[at] = is;
+    let all = 0;
+    for (; its < to; its += 1) all |= bits[places[its] ?? 0] ?? 0;
+    has[at] = all;
   }
   return has;
 }

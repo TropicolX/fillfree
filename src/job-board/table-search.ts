@@ -12,7 +12,7 @@ import { once } from '../lib/once';
 import { listedFrom, type ListedJob, placeIn } from './listed';
 import { type BoardTable, HOUR } from './table';
 import { levelKept, saidByTitles } from './table-levels';
-import { type Saying, sayingIn, wordsIn } from './table-words';
+import { type Saying, sayingIn, WORDS_AT_ONCE, wordsIn } from './table-words';
 
 /*
  * The Jobs page's search over a table of the board's jobs. A filter reads only a few things of a job,
@@ -178,9 +178,12 @@ export function searchTable(
 
   const find: TableSearch['find'] = (search, now) => {
     const found = known.slice();
-    for (const word of roleWords(search)) {
-      const has = saying(word);
-      for (let at = 0; at < length; at += 1) found[at] = (found[at] ?? 0) & (has[at] ?? 0);
+    const words = roleWords(search);
+    for (let from = 0; from < words.length; from += WORDS_AT_ONCE) {
+      const some = words.slice(from, from + WORDS_AT_ONCE);
+      const all = 2 ** some.length - 1;
+      const has = saying(some);
+      for (let at = 0; at < length; at += 1) if (has[at] !== all) found[at] = 0;
     }
     const checks = checksOf(search, now);
     for (const { narrow } of Object.values(filters)) narrow(found, checks);
