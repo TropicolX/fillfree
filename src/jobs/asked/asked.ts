@@ -278,7 +278,7 @@ const OF_A_TITLE =
 const IT_DOES =
   /^(?:is|was|has|does|doesn’t|can|could|must|should|will|would|gives|helps|needs|offers|pays)$/i;
 /** The words "live" is one of a sentence after: "I live in Leeds", but not "live sound engineer". */
-const SAID_TO = /^(?:i|to|and|now|currently)$/i;
+const SAID_TO = /^(?:i|to|and|now)$/i;
 /** Several of someone, by their title's word: "bus drivers", "nurses", "accountants". */
 const MANY =
   /^(\p{L}*(?:[eo]r|ist|ian|yst|ant)|agent|aide|architect|associate|chef|clerk|cook|guard|maid|mechanic|nurse|pilot|student|vet)s$/iu;
