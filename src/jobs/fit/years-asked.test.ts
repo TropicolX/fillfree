@@ -173,6 +173,7 @@ describe('the years of experience a line of a posting asks for', () => {
     'We value experience. Be 21 years',
     'Must be at least 18 years, no experience needed',
     'Must be at least 18 years; experience helps',
+    'Must be at least 18 years, 6 months of experience helps',
     'No experience required, must be 18 years',
     'No prior sailing experience, must be 18 years',
     'Without experience, from 18 years',
