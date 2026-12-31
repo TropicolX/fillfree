@@ -893,6 +893,7 @@ export function JobsPage({
         tally={tally}
         coming={choice.soFar}
         isCounting={waitsFor !== undefined}
+        isByFit={byFit}
         resumeVisit={resumeVisit}
         week={week}
         since={shown.came}

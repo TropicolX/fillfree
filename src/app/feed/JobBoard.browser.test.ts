@@ -198,6 +198,8 @@ async function kept(
   at: number,
   places: Record<string, BoardJob[]>,
   come: readonly string[] = Object.keys(places),
+  /** Whether the shelf of the jobs open to several countries hasn't come. */
+  { lacksSeveral = false } = {},
 ) {
   const counts = Object.entries(places).map(([place, { length: jobs }]) => [place, jobs] as const);
   await db.board.put({
@@ -205,7 +207,7 @@ async function kept(
   });
   const shelfAt = (place: string) => (/^[A-Z]{2}$/.test(place) ? shelfOfCountry(place) : SEVERAL);
   const shelves = new Map<string, BoardJob[]>(come.map((place) => [shelfAt(place), []]));
-  if (come.length > 0) shelves.set(SEVERAL, []);
+  if (come.length > 0 && !lacksSeveral) shelves.set(SEVERAL, []);
   for (const place of come) {
     for (const each of places[place] ?? []) {
       const its = placed(place, each);
@@ -443,7 +445,7 @@ describe('the job board on the Jobs page', () => {
     came = () => new Promise(() => undefined);
     await kept(2000, { everywhere: [job('1')], DE: [] }, []);
     await fromFeed(NOW);
-    tell({ SE: [2000, 0.5], DE: [900, 0], others: [1000, 1] });
+    tell({ SE: [2000, 0.5], DE: [900, 0.5], others: [1000, 1] });
     show();
     await expect.element(page.getByText('2,000 jobs and counting.')).toBeVisible();
   });
@@ -1991,7 +1993,8 @@ describe('the job board on the Jobs page', () => {
     });
 
   it('lists the best of those whose words are here while the others’ come, best fit first', async () => {
-    const come = await wordsHeld({ SE: [unlike('1'), job('2')], DE: [job('4')] });
+    const places = { SE: [unlike('1'), job('2')], DE: [job('4')] };
+    const come = await wordsHeld(places);
     show();
     const [first, low, other] = [2, 1, 4].map((id) => `Software Engineer ${String(id)}`);
     await expect.poll(titles).toEqual([first, low, other]);
@@ -2001,6 +2004,10 @@ describe('the job board on the Jobs page', () => {
     await expect.element(page.getByText(/you well/)).not.toBeInTheDocument();
     expect(row(2).getByText(/^Fit /).elements()).toEqual([]);
     await expect.element(page.getByRole('button', { name: /^Best fit first/ })).toBeVisible();
+    // The words are here before it's said that all of them are, and the list changes once.
+    await kept(2000, places);
+    await new Promise((settle) => setTimeout(settle, 300));
+    expect(titles()).toEqual([first, low, other]);
 
     await come();
     await expect.poll(titles).toEqual([first, other, low]);
@@ -2837,8 +2844,13 @@ describe('the countries their jobs are in, on the Jobs page', () => {
     show();
     await expect.poll(titles).toEqual(['Software Engineer 2']);
     await expect.element(page.getByText('all here.')).not.toBeInTheDocument();
+    tell({ SE: [2000, 0], DE: [6000, 0], FR: [1000, 0] });
+    await expect.element(page.getByText('all here.')).not.toBeInTheDocument();
+    await expect.element(page.getByText(/ and counting\./)).not.toBeInTheDocument();
     tell({ SE: [2000, 1], DE: [6000, 0], FR: [1000, 0] });
     await expect.element(page.getByText('2,000 jobs and counting.')).toBeVisible();
+    const rest = page.getByText(/^The rest join the list once they’re all here\./);
+    await expect.element(rest).toBeVisible();
     const role = page.getByRole('textbox', { name: 'Role or company' });
     await role.click();
 
@@ -2848,10 +2860,101 @@ describe('the countries their jobs are in, on the Jobs page', () => {
     await kept(2000, places);
     await new Promise((settle) => setTimeout(settle, 300));
     expect(titles()).toEqual(['Software Engineer 2']);
+    tell({ SE: [2000, 1], DE: [6000, 1], FR: [1000, 1] });
+    await expect.element(page.getByText('Putting the ones that fit you best first.')).toBeVisible();
+    await expect.element(rest).not.toBeInTheDocument();
     last?.();
     await expect.poll(titles).toHaveLength(3);
     await expect.element(page.getByText('3 fit you well.')).toBeVisible();
     await expect.element(role).toHaveFocus();
+  });
+
+  it('join it once where they’ve said nowhere they can work, or a job is open to several', async () => {
+    const places = {
+      SE: [job('2')],
+      DE: [job('3', { countries: ['DE'] })],
+      several: [job('4', { countries: ['SE', 'DE'] })],
+    };
+    for (const workIn of [[], ['SE']]) {
+      await settings.set('workIn', workIn);
+      let last: (() => void) | undefined;
+      came = () =>
+        new Promise((resolve) => {
+          last = () => {
+            resolve(true);
+          };
+        });
+      await kept(2000, places, ['SE'], { lacksSeveral: true });
+      show();
+      await expect.poll(titles).toEqual(['Software Engineer 2']);
+      await kept(3000, places, ['SE', 'DE'], { lacksSeveral: true });
+      await new Promise((settle) => setTimeout(settle, 300));
+      expect(titles(), workIn.join()).toEqual(['Software Engineer 2']);
+      await kept(4000, places);
+      last?.();
+      await expect.poll(titles).toHaveLength(3);
+      root?.unmount();
+      document.body.replaceChildren();
+    }
+  });
+
+  it('are only counted where they’re to be newest first, with nothing of how they fit', async () => {
+    history.replaceState(null, '', '#/jobs?order=newest');
+    came = () => new Promise(() => undefined);
+    await kept(2000, { SE: [job('2')], DE: [job('3')] }, ['SE']);
+    show();
+    await expect.poll(titles).toEqual(['Software Engineer 2']);
+    tell({ SE: [2000, 1], DE: [6000, 1] });
+    await expect.element(page.getByText('8,000 jobs, all here.')).toBeVisible();
+    await expect.element(page.getByText(/fit you best|The rest join/)).not.toBeInTheDocument();
+  });
+
+  it('say nothing of ones that came before, where they’ve just chosen every country', async () => {
+    const places = { SE: [job('2')], DE: [job('3')] };
+    await settings.set('boardPlaces', ['SE']);
+    await kept(2000, places, ['SE']);
+    show();
+    await expect.poll(titles).toEqual(['Software Engineer 2']);
+    tell({ SE: [2000, 1] });
+    came = () => new Promise(() => undefined);
+    await settings.set('boardPlaces', ['everywhere']);
+    await expect.element(page.getByText('In Sweden', { exact: false })).not.toBeInTheDocument();
+    await new Promise((settle) => setTimeout(settle, 300));
+    await expect.element(page.getByText(/all here\.|and counting\./)).not.toBeInTheDocument();
+    tell({ SE: [2000, 1], DE: [6000, 0.5] });
+    await expect.element(page.getByText('5,000 jobs and counting.')).toBeVisible();
+  });
+
+  it('count a search’s own under the head’s, with no pages of them until all are here', async () => {
+    const many = (from: number, over: Partial<BoardJob> = {}) =>
+      Array.from({ length: 30 }, (_, index) => job(String(from + index), over));
+    const inKiel = { places: ['Kiel'], countries: ['DE'] };
+    const places = { SE: many(1), DE: many(101, inKiel), FR: many(201, { countries: ['FR'] }) };
+    await kept(2000, places, ['SE']);
+    came = () => new Promise(() => undefined);
+    show();
+    await expect.poll(titles).toHaveLength(25);
+    await expect.element(page.getByText(/Page 1/)).not.toBeInTheDocument();
+    const [role, where] = ['Role or company', 'Where'].map((name) =>
+      page.getByRole('textbox', { name }),
+    );
+    if (role === undefined || where === undefined) throw new Error('There’s no search.');
+    // Looked for in a country that's here, all of them are.
+    await where.fill('Sweden');
+    await expect.element(page.getByText('30 jobs', { exact: true })).toBeVisible();
+    await expect.element(page.getByText(/Page 1/)).not.toBeInTheDocument();
+    // In one that isn't, there's nothing to count yet, and what comes of it is shown as it does.
+    await where.fill('Germany');
+    await expect.poll(rowsHeld).toBeGreaterThan(0);
+    await expect.element(page.getByText(/\d jobs?( so far)?$/)).not.toBeInTheDocument();
+    await kept(2000, places, ['SE', 'DE']);
+    await expect.poll(titles).toHaveLength(25);
+    await expect.element(page.getByText('30 jobs', { exact: true })).toBeVisible();
+    // And in all of them, those found are only so far.
+    await where.fill('');
+    await role.fill('engineer');
+    await expect.element(page.getByText('60 jobs so far', { exact: true })).toBeVisible();
+    await expect.element(page.getByText(/Page 1/)).not.toBeInTheDocument();
   });
 
   it('come under what the feed has already, which stays', async () => {

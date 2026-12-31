@@ -45,6 +45,7 @@ export function JobsHead({
   tally,
   coming,
   isCounting = false,
+  isByFit = false,
   resumeVisit,
   week,
   since,
@@ -61,6 +62,8 @@ export function JobsHead({
   coming?: JobsComing | undefined;
   /** Whether something of what's chosen is still to come, so how many there are isn't known. */
   isCounting?: boolean;
+  /** Whether they're listed by how well they fit, the best first. */
+  isByFit?: boolean;
   /** Setup's resume step, where there's no profile to measure against. */
   resumeVisit: string;
   /** The week's sent applications and the goal, once both are read. */
@@ -72,7 +75,7 @@ export function JobsHead({
   /** The page's search. */
   children?: ReactNode;
 }) {
-  const soFar = useComingHead(coming, fit !== undefined);
+  const soFar = useComingHead(coming, isByFit);
   // Where they're from: the countries chosen, and the feed where it has some the board doesn't; with
   // none chosen, how many boards. By its key it's one thing in every sentence, so the countries'
   // button keeps the focus as what's said around it changes.
