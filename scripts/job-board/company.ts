@@ -30,16 +30,18 @@ const PAGE_OF =
 /** And after it: "Kelpline Karriere", "Kelpline Internal Job Board". */
 const ITS_PAGE =
   /(?:\s+(?:corporate|internal|private|public))?\s+(?:careers(?: (?:page|portal|site))?|career (?:page|portal|site)|carreiras|carrières?|job ?(?:board|portal)|karriere(?:portal|seite)?|karriär|stellenangebote|vacatures)$/i;
-/** What's left of one that names nobody, "Our" or "Private", or is cut in the middle: "Beruf &". */
-const NO_NAME =
-  /^(?:aktuelle|alle|campus|corporate|external|internal|my|nos|offene|ons|onze|our|private|public|student program|the|uns|unsere?|us)$|(?:[&/]|\s(?:and|en|et|och|og|und))$/i;
+/** What's left of one that names nobody: "Our" or "Private". */
+export const NO_NAME =
+  /^(?:aktuelle|alle|campus|corporate|external|internal|my|nos|offene|ons|onze|our|private|public|student program|the|uns|unsere?|us)$/i;
+/** Or that's cut in the middle: "Beruf &". */
+const IS_CUT = /(?:[&/]|\s(?:and|en|et|och|og|und))$/i;
 
 /** What an employer goes by, where it's called what its careers page is: "Kelpline Karriere". */
 export function withoutItsPage(name: string): string {
   const left = name.replace(PAGE_OF, '').replace(ITS_PAGE, '');
   if (left === name) return name;
   const its = left.replace(/^(?:der|het|the) |^[\s:,|–—-]+|\s*[:,|–—-]+$/g, '');
-  return its === '' || NO_NAME.test(its) ? name : its;
+  return its === '' || NO_NAME.test(its) || IS_CUT.test(its) ? name : its;
 }
 
 /**

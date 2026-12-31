@@ -3,7 +3,7 @@ import { COUNTRY_CODES } from '../../src/bank/standing';
 import { shownName } from '../../src/feed/add-employer';
 import { plainWords } from '../../src/feed/plain-words';
 import { domainOf, spelled } from '../../src/research/site';
-import { cleaned, titleOf } from './company';
+import { cleaned, NO_NAME, titleOf } from './company';
 import { siteOn } from './job-page';
 import { isCalled, isNamedFor } from './logo-whose';
 import { seenOf } from './page-heading';
@@ -18,13 +18,17 @@ import { READ_AS_ANY } from './sites';
 const APART = /(?:^|\s+)[-–—|·•→]+(?:\s+|$)|[:;]\s+|\s*[｜：]\s*/;
 /** A name no company goes by, which a site can have on its pages for its own. */
 const IS_NOBODY =
-  /^(?:home(?:page)?|careers?|jobs?|welcome|website|my site|blog|index|start(?:seite)?|uns|us|ホーム|トップページ)$/i;
+  /^(?:home(?:page)?|careers?|jobs?|welcome|website|my site|blog|index|oss|start(?:seite)?|ホーム|トップページ)$/i;
 
 /** What a site for a company's jobs has before the name: "Careers at Kelpline". */
 const JOBS_AT =
-  /^.*\b(?:careers?|empleos?|jobs?|karriere|opportunities|stellen(?:angebote)?|vacancies)\s+(?:@|at|bei|en|with)\s+(?:the\s+)?/i;
+  /^.*\b(?:careers?|empleos?|jobb|jobs?|karriere|opportunities|stellen(?:angebote)?|vacancies)\s+(?:@|at|bei|en|hos|with)\s+(?:the\s+)?/i;
 /** And after it: "Kelpline Career Site". */
-const ITS_JOBS = /\s+(?:career site|jobs|karriere|recruitment|vacatures)$/i;
+const ITS_JOBS =
+  /\s+(?:career (?:opportunities|site)|jobs|karriere(?:portal)?|recruitment|vacatures)$/i;
+/** What a system can call each site on it, beside whose it is: "Kelpline - Stellenportal". */
+const JOBS_SITE =
+  /^(?:careers? (?:web)?site|karriärsida|site d['’]offres d['’]emploi|stellenportal)$/i;
 /**
  * Systems for careers sites that are each a company's own, by the first name in its address: those
  * read here, and others whose sites the crawls have.
@@ -50,17 +54,34 @@ const SYSTEMS = new Set([
 ]);
 /** What some put before that name, in one of a few languages: "jobs.kelpline.bizneo.cloud". */
 const FOR_JOBS = /^(?:careers?|empleos?|jobs?|karriere|stellen|trabaj[ao]s?|vacantes?|vagas|www)$/i;
+/** And with it, in one: "kelpline-karriere.dvinci-hr.com". */
+const WITH_JOBS = /^(?:bewerbung|careers?|jobs?|karriere)-|-(?:careers?|jobs?|karriere|recrute)$/i;
 
 /** The longest a name is, in words, where the address has only its start: past that it's a sentence. */
 const MOST_WORDS = 5;
 
-/** The names some words of a page can be, in their order. */
-const namesIn = (words: string): string[] =>
-  words
-    .replace(/[®™©]/g, '')
-    .split(APART)
-    .flatMap((part) => cleaned(part.replace(JOBS_AT, '').replace(ITS_JOBS, '')) ?? [])
-    .filter((name) => !IS_NOBODY.test(name));
+const partsOf = (words: string): string[] => words.replace(/[®™©]/g, '').split(APART);
+/** One of them without what it says of jobs. */
+const withoutJobs = (part: string) => part.replace(JOBS_AT, '').replace(ITS_JOBS, '');
+
+/** The names some parts of a page's words can be, in their order. */
+const namesOf = (parts: string[]): string[] =>
+  parts
+    .flatMap((part) => cleaned(withoutJobs(part)) ?? [])
+    .filter((name) => !IS_NOBODY.test(name) && !NO_NAME.test(name));
+
+/**
+ * Whose jobs a title says a site has, where that's one name: beside what it calls the site,
+ * "Careers site | Kelpline", or with a word for them, "Kelpline Career Opportunities".
+ */
+function whoseJobs(title: string): string | undefined {
+  const parts = partsOf(title);
+  const beside = parts.filter((part) => !JOBS_SITE.test(part));
+  const names = namesOf(
+    beside.length < parts.length ? beside : parts.filter((part) => withoutJobs(part) !== part),
+  );
+  return names.length === 1 ? names[0] : undefined;
+}
 
 /** The fewest letters a name is told by however it's written: with less, only its capitals do. */
 const TELLING = 4;
@@ -105,16 +126,21 @@ export function ownerOf(host: string, front: string): string {
     .slice(0, -on.domain.length - 1)
     .split('.')
     .find((part) => part !== '' && !FOR_JOBS.test(part));
-  const name = (system === undefined ? undefined : first) ?? on.name;
-  const theirs = (words: string) =>
-    namesIn(words).filter((one) => system === undefined || !isNamedFor(system, one));
-  const [site, title] = [theirs(siteOn(front)), theirs(titleOf(front))];
+  const isSystems = (one: string) => system !== undefined && isNamedFor(system, one);
+  const whole = (system === undefined ? undefined : first) ?? on.name;
+  const name = system === undefined ? whole : whole.replace(WITH_JOBS, '');
+  const said = titleOf(front);
+  const theirs = (words: string) => namesOf(partsOf(words)).filter((one) => !isSystems(one));
+  const [site, title] = [theirs(siteOn(front)), theirs(said)];
   const either = [...site, ...title];
   const isShort = (one: string) => one.split(' ').length <= MOST_WORDS;
+  const whose = system === undefined ? undefined : whoseJobs(said);
   return (
     either.find((one) => isCalled(name, one)) ??
     either.find((one) => isShort(one) && isNamedFor(name, one)) ??
     site.find((one) => title.includes(one)) ??
+    (whose === undefined || isSystems(whose) ? undefined : whose) ??
+    writtenOn(front, whole) ??
     writtenOn(front, name) ??
     shownName(name)
   );
