@@ -145,11 +145,14 @@
   color: var(--panel-muted);
 }
 
-/* "Use this one", or "In use" on the one fillfree uses, at the row's end. */
+/* "Use this one", or "In use" on the one fillfree uses, at the row's end. As high as a button also
+   where it has none, as while a sign-in's models are tried, so the row keeps its height. */
 .choice {
   display: flex;
   grid-column: 5;
+  align-items: center;
   justify-content: flex-end;
+  min-height: var(--target);
 }
 
 /* The one fillfree uses: a check in the done colour, then "In use", as a fixed line's "Fixed". */

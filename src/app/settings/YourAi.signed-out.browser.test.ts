@@ -8,7 +8,10 @@ import { connection, show, unmount } from './your-ai.fixture';
 
 /* The rows in settings' "Your AI" whose key or sign-in isn't here, as after a restore. */
 
-afterEach(unmount);
+afterEach(async () => {
+  unmount();
+  await page.viewport(414, 896);
+});
 
 const PLAN = connection('chatgpt', 'chatgpt', 'gpt-sol');
 const GEMINI = connection('gemini', 'gemini', 'gemini-fixture');
@@ -78,12 +81,17 @@ describe('a signed-out AI in settings’ “Your AI”', () => {
 
   it('is signed in to again from its row, which says how far it is, and is back in use', async () => {
     const { at, signIn } = led();
+    await page.viewport(1280, 900);
     const { asked } = show([PLAN], undefined, { signedOut: ['chatgpt'], signIn });
+    await expect.element(button(CHATGPT)).toBeVisible();
+    const height = () => rows().first().element().getBoundingClientRect().height;
+    const before = height();
     await userEvent.click(button(CHATGPT));
     await expect
       .element(rows().first())
       .toMatchTextContent(/^Your ChatGPT plan Signed outFinish signing in on OpenAI’s page\.Stop$/);
     await expect.element(button('Stop')).toHaveFocus();
+    expect(height()).toBe(before);
     await expect
       .element(page.getByRole('status'))
       .toHaveTextContent('Finish signing in on OpenAI’s page.');
@@ -96,11 +104,13 @@ describe('a signed-out AI in settings’ “Your AI”', () => {
         /^Your ChatGPT plan Signed in as ada@example\.com\. Checking your plan’s models\.$/,
       );
     await expect.element(name('Your ChatGPT plan')).toHaveFocus();
+    expect(height()).toBe(before);
 
     await at.finish({ ...PLAN, model: 'gpt-luna' });
     await expect.element(page.getByText('In use')).toBeVisible();
     await expect.element(rows().first()).toMatchTextContent(/The model gpt-luna/);
     expect(buttons()).toEqual(['Change', 'Test it', 'Sign out']);
+    expect(height()).toBe(before);
     await expect
       .element(page.getByRole('status'))
       .toHaveTextContent('Your ChatGPT plan is connected again.');
