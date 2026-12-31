@@ -129,7 +129,7 @@ const JOINED = String.raw`(?: ?(?:,|,? ?(?:n?or|and|&|/)) ?| to )`;
 const RANKS = phrase(String.raw`${RANK}(?:${JOINED}${RANK})+`);
 /** Those that are something else before most words: "mid shift", "school principal", "staff nurse". */
 const BARE_RANK = /(?<!\p{L})(?:entry|mid|staff|principal|distinguished)(?![- ]level|\p{L})/giu;
-const AFTER_MID = /^[ -](?:market|shift|atlantic)(?!\p{L})/iu;
+const AFTER_MID = /^[ -](?:market|shift|atlantic|weight)(?!\p{L})/iu;
 const AFTER_STAFF = new RegExp(`^${HAS_STAFF}`, 'iu');
 /**
  * A sentence whose ranks beside another are said as the levels they are there: "mid/senior" as
@@ -176,7 +176,7 @@ const LEVEL_PHRASES: readonly { levels: readonly Level[]; words: RegExp; isTitle
   {
     levels: ['mid'],
     words: phrase(
-      `mid(?:dle)?(?:[- ]level|(?=[- ](?:to[- ])?senior))|mid(?! market)(?:${ON_A_LADDER}|${ENDS})`,
+      `mid(?:dle)?(?:[- ]level|[- ]?weight|(?=[- ](?:to[- ])?senior))|mid(?! market)(?:${ON_A_LADDER}|${ENDS})`,
     ),
   },
   {
@@ -195,7 +195,7 @@ const LEVEL_PHRASES: readonly { levels: readonly Level[]; words: RegExp; isTitle
     levels: ['lead'],
     // A school's principal and a staff nurse aren't on one of these ladders.
     words: phrase(
-      String.raw`(?:(?:team|tech(?:nical)?) )?(?:lead${RUNG}(?! gen)|leads(?! (?:gen|coordinator|manager|specialist|executive)))|(?:principal|staff|distinguished)[- ]level|principal${ON_A_LADDER}|staff${HAS_STAFF}`,
+      String.raw`(?:(?:team|tech(?:nical)?) )?(?:lead${RUNG}(?![ -]gen)|leads(?![ -](?:gen|coordinator|manager|specialist|executive)))|(?:principal|staff|distinguished)[- ]level|principal${ON_A_LADDER}|staff${HAS_STAFF}`,
     ),
     isTitle: true,
   },
@@ -387,7 +387,7 @@ const OF_A_SENTENCE = new Set(
 );
 /** And yet these are, beside another. */
 const OF_A_TITLE =
-  /^(?:(?:social|youth|shift|field) work|(?:senior|assisted|independent) living|company (?:driver|nurse|secretary)|career (?:advis[eo]r|coach|consultant|counsell?or)|early careers?)s?$/i;
+  /^(?:(?:social|youth|shift|field) work|(?:senior|assisted|independent) living|company (?:driver|nurse|secretary)|careers? (?:advis[eo]r|coach|consultant|counsell?or)|early careers?)s?$/i;
 /** What comes after "it" where it's no department: "if it pays well". */
 const IT_DOES =
   /^(?:is|was|has|does|doesn’t|can|could|must|should|will|would|gives|helps|needs|offers|pays)$/i;

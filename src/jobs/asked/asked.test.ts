@@ -153,6 +153,8 @@ describe('what a sentence asks for', () => {
       ['principal and visa sponsorship in Kiel', 'principal'],
       ['senior or mid shift nurse in Kiel', 'mid shift nurse'],
       ['senior or mid-shift nurse in Kiel', 'mid-shift nurse'],
+      ['senior or midweight designer in Kiel', 'designer'],
+      ['mid-weight or senior designer in Kiel', 'designer'],
       ['senior or mid-market sales in Kiel', 'mid-market sales'],
       ['data entry/senior administrator in Kiel', 'data entry administrator'],
       ['data entry or junior clerk in Kiel', 'data entry or clerk'],
@@ -199,6 +201,8 @@ describe('what a sentence asks for', () => {
         'assistant principal',
         'principal cook',
         'lead generation',
+        'lead-generation specialist',
+        'lead-gen rigger',
       ],
       ...['mid-ship cook', 'mid cook', 'mid market', 'mid market analyst', 'mid Atlantic cook'],
       ...[
@@ -968,6 +972,7 @@ describe('the words left of a sentence', () => {
       expect(left(role), role).toBe(role);
     }
     expect(left('company drivers')).toBe('company driver');
+    expect(left('careers advisers')).toBe('career adviser');
     expect(left('career in the company')).toBeUndefined();
   });
 
