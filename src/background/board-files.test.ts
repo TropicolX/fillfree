@@ -107,7 +107,8 @@ describe('the job board’s files', () => {
     const { all, order, told } = await refreshed(['US', 'unsaid']);
     expect(all).toBe(true);
     // Told as they come, with how many jobs there are.
-    expect(told[0]).toEqual({ jobs: 5, share: 0 });
+    expect(told[0]).toMatchObject({ jobs: 5, share: 0, fit: 0 });
+    expect(told[0]?.shelves.map(({ shelf }) => shelf)).toEqual(SHELVES);
     expect(told.at(-1)?.share).toBeGreaterThan(0.8);
     expect(order).toEqual(['US', 'several', 'DE', 'FR', 'SE', 'others']);
     expect((await shelvesHere(db))?.coming).toEqual([]);

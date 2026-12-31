@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { logger } from '../lib/logger';
 import type { AppDb } from '../storage/db';
 import { bring } from './bring';
+import type { BoardComing } from './coming';
 import { askHosted, bytesOf, unzipped } from './hosted';
 import { FORM, keptAgain, KeptTable, keptTable, readKept } from './kept-table';
 import {
@@ -102,8 +103,8 @@ export interface Wanted {
   words: ReadonlySet<string>;
   /** Whether they still want them: nothing more is asked for once they don't. */
   isOn: () => Promise<boolean>;
-  /** Told as they come how much of what's needed is here, 0 to 1. */
-  onShare?: (share: number) => void;
+  /** Told as they come how much of what's needed is here. */
+  onShare?: (come: Omit<BoardComing, 'jobs'>) => void;
 }
 
 /** The names of a part's packs that some words are in. */
@@ -185,13 +186,16 @@ async function rowOf(
   return { name, bytes };
 }
 
+const sumOf = <T>(all: readonly T[], of: (one: T) => number): number =>
+  all.reduce((sum, one) => sum + of(one), 0);
+
 /**
  * How much of what's needed is here, 0 to 1: of each table by its jobs, so a big one counts as it
- * comes, and then of the packs. Where there are no words yet, theirs are still to be asked for.
+ * comes, for each shelf and for them all, and then of the packs. Where there are no words yet,
+ * theirs are still to be asked for.
  */
 function sharesOf(hosted: ShelfIndex, isHere: (name: string) => boolean, words: Wanted['words']) {
   const parts = Object.values(hosted.shelves).flatMap((its) => its.parts);
-  const all = parts.reduce((count, { jobs }) => count + jobs, 0);
   const packs = new Set(parts.flatMap((part) => packsOf(part, words)));
   let packsCame = [...packs].filter(isHere).length;
   /** How much has come of each file that's on its way. */
@@ -203,12 +207,18 @@ function sharesOf(hosted: ShelfIndex, isHere: (name: string) => boolean, words: 
       if (share === 1 && packs.has(name)) packsCame += 1;
     },
     now: () => {
-      const jobs = parts.reduce((count, part) => {
-        const name = tableFile(part.name);
-        return count + part.jobs * (isHere(name) ? 1 : (coming.get(name) ?? 0));
-      }, 0);
-      const tables = all === 0 ? 1 : jobs / all;
-      return TABLES_SHARE * tables + (1 - TABLES_SHARE) * (packsCame / Math.max(1, packs.size));
+      const shelves = Object.entries(hosted.shelves).map(([shelf, its]) => {
+        const jobs = sumOf(its.parts, (part) => part.jobs);
+        const came = sumOf(its.parts, (part) => {
+          const name = tableFile(part.name);
+          return part.jobs * (isHere(name) ? 1 : (coming.get(name) ?? 0));
+        });
+        return { shelf, jobs, share: jobs === 0 ? 1 : came / jobs };
+      });
+      const all = sumOf(shelves, ({ jobs }) => jobs);
+      const tables = all === 0 ? 1 : sumOf(shelves, ({ jobs, share }) => jobs * share) / all;
+      const fit = packsCame / Math.max(1, packs.size);
+      return { share: TABLES_SHARE * tables + (1 - TABLES_SHARE) * fit, shelves, fit };
     },
   };
 }

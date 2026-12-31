@@ -4,6 +4,7 @@ import { Dexie } from 'dexie';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { type LogLevel, setLogSink } from '../lib/logger';
 import { AppDb } from '../storage/db';
+import type { BoardComing } from './coming';
 import type { BoardJob } from './job';
 import {
   hostedIndex,
@@ -140,7 +141,7 @@ describe('the job board’s shelves, kept in the browser', () => {
     const big = site.part('SE-1', ['1', '2', '3', '4'], 4);
     const small = site.part('US-1', ['5'], 4);
     site.index({ SE: { jobs: 4, parts: [big] }, US: { jobs: 1, parts: [small] } });
-    const shares: number[] = [];
+    const told: Omit<BoardComing, 'jobs'>[] = [];
     // Each file in two halves.
     const halves = (async (input: string, init?: RequestInit) => {
       const answer = await site.send(input, init);
@@ -155,8 +156,14 @@ describe('the job board’s shelves, kept in the browser', () => {
       });
       return new Response(body, { headers: { 'content-length': String(bytes.length) } });
     }) as typeof fetch;
-    const wanted = { countries: ['SE'], onShare: (share: number) => shares.push(share) };
+    const onShare = (come: Omit<BoardComing, 'jobs'>) => told.push(come);
+    const wanted = { countries: ['SE'], onShare };
+    /** What was told of it since this was last asked for. */
+    const sinceThen = () => told.splice(0);
+    const sharesOf = (come: readonly { share: number }[]) => come.map(({ share }) => share);
     expect(await refreshFrom(halves, { ...wanted, words: NONE })).toBe(true);
+    const tables = sinceThen();
+    const shares = sharesOf(tables);
     // Four of the five jobs are in the first, and there's nothing between none of it and all.
     const [none, half, most, first] = shares;
     expect(none).toBe(0);
@@ -167,24 +174,48 @@ describe('the job board’s shelves, kept in the browser', () => {
     // Every table is here, and the packs are for once there are words.
     expect(shares.at(-1)).toBeCloseTo(0.9);
     expect(shares).toEqual([...shares].sort((one, other) => one - other));
+    // Each shelf by its own jobs, the first's before the other has begun.
+    const se = { shelf: 'SE', jobs: 4 };
+    const us = { shelf: 'US', jobs: 1 };
+    expect(tables[0]).toEqual({
+      ...{ share: 0, fit: 0 },
+      shelves: [
+        { ...se, share: 0 },
+        { ...us, share: 0 },
+      ],
+    });
+    expect(tables[1]?.shelves[0]?.share).toBeCloseTo((half ?? 0) / 0.72);
+    expect(tables[3]?.shelves).toEqual([
+      { ...se, share: 1 },
+      { ...us, share: 0 },
+    ]);
+    const allHere = [
+      { ...se, share: 1 },
+      { ...us, share: 1 },
+    ];
+    expect(tables.at(-1)).toMatchObject({ shelves: allHere, fit: 0 });
 
     // A pack counts once it's here, each as much as another.
-    shares.length = 0;
     expect(await refreshFrom(halves, { ...wanted, words: THEIRS })).toBe(true);
-    expect(shares[0]).toBeCloseTo(0.9);
-    expect(shares.at(-1)).toBe(1);
+    const packed = sinceThen();
+    expect(packed[0]?.share).toBeCloseTo(0.9);
+    expect(packed.at(-1)).toEqual({ share: 1, shelves: allHere, fit: 1 });
     const packs = new Set([...THEIRS].map((word) => packOf(word, 4))).size * 2;
-    expect(new Set(shares.map((share) => share.toFixed(4))).size).toBe(packs + 1);
-    expect(shares).toEqual([...shares].sort((one, other) => one - other));
+    const fits = packed.map(({ fit }) => fit);
+    expect(new Set(fits)).toEqual(
+      new Set(Array.from({ length: packs + 1 }, (_, came) => came / packs)),
+    );
+    expect(fits).toEqual([...fits].sort((one, other) => one - other));
+    expect(new Set(sharesOf(packed).map((share) => share.toFixed(4))).size).toBe(packs + 1);
     // With everything here, it's all here from the first.
-    shares.length = 0;
     expect(await refreshFrom(site.send, { ...wanted, words: THEIRS })).toBe(true);
-    expect(shares).toEqual([1]);
-    // A board with no jobs has none to come.
-    shares.length = 0;
-    site.index({});
+    expect(sinceThen()).toEqual([{ share: 1, shelves: allHere, fit: 1 }]);
+    // A board with no jobs has none to come, nor has a shelf.
+    site.index({ SE: { jobs: 0, parts: [] } });
     await refreshFrom(site.send, { ...wanted, words: NONE });
-    expect(shares).toEqual([0.9]);
+    expect(sinceThen()).toEqual([
+      { share: 0.9, shelves: [{ shelf: 'SE', jobs: 0, share: 1 }], fit: 0 },
+    ]);
   });
 
   it('are nothing before they’re first fetched', async () => {

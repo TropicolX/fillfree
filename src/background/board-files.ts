@@ -54,6 +54,6 @@ export const boardFiles =
     const countries = first.filter((country) => !out.has(country));
     // Looked at again before each file, as they can turn it off while the rest are to come.
     const isOn = async () => (await places()).length > 0;
-    const onShare = (share: number) => tell?.({ jobs: hosted.jobs, share });
+    const onShare = (come: Omit<BoardComing, 'jobs'>) => tell?.({ jobs: hosted.jobs, ...come });
     return refreshShelves(db, hosted, { countries, words: await words(), isOn, onShare }, send);
   };
