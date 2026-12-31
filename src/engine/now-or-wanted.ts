@@ -43,12 +43,17 @@ const JOB_BEGAN = new RegExp(
   'u',
 );
 
+/** Of a part as a whole. In a label they can be the job they'd take: "Internship start date". */
+const ONLY_A_PART = String.raw`employment(?: record)?|(?:academic|career|educational|professional)(?= background)|internships|(?:employer|internship)(?= *#?\d)|military service|volunteer work|(?:licen[cs]es (?:and|&) )?certifications`;
+/** What's asked of a new job, in a heading for both: "Availability and experience". */
+const NEW_JOB_TOO =
+  /\b(?:availability|compensation|expectations?|notice|pay|preferences?|salary)\b/;
 /**
  * A part's own heading, for whatever it asks, with no word of something else after it: "Employment
  * details", "Work experience (optional)", but not "Employment type".
  */
 const PAST_PART = new RegExp(
-  String.raw`^(?:(?:your|my|the) )?(?:${PAST}|${JOB}|employment|educational)(?: (?:and|&) training)?(?: (?:background|details?|info(?:rmation)?))?(?! *[\p{L}&])`,
+  String.raw`^(?:(?:your|my|the) )?(?:${PAST}|${JOB}|${ONLY_A_PART})(?: (?:and|&) training)?(?: (?:background|details?|info(?:rmation)?))?(?! *[\p{L}&])`,
   'u',
 );
 /** In such a part, still the job they'd take: "When could you start?", "Desired start date". */
@@ -58,7 +63,8 @@ const COULD_START =
 const plain = (words: string) => words.toLowerCase().replaceAll('’', "'");
 const asked = ({ label, group, hint }: Field) =>
   plain([label, group, hint].filter(Boolean).join('. '));
-const isInPastPart = ({ group }: Field) => PAST_PART.test(plain(group));
+const isInPastPart = ({ group }: Field) =>
+  PAST_PART.test(plain(group)) && !NEW_JOB_TOO.test(plain(group));
 
 /** Whether a question about pay asks, or asks too, what they earn or have earned. */
 export function asksWhatTheyEarn(field: Field): boolean {
@@ -72,4 +78,6 @@ export function asksWhatTheyEarn(field: Field): boolean {
 
 /** Whether a question about a start date is on a job they have or had, or on their studies. */
 export const asksWhenAJobBegan = (field: Field): boolean =>
-  isInPastPart(field) ? !COULD_START.test(plain(field.label)) : JOB_BEGAN.test(asked(field));
+  isInPastPart(field)
+    ? !COULD_START.test(plain(field.label))
+    : [asked({ ...field, group: '' }), plain(field.group)].some((words) => JOB_BEGAN.test(words));
