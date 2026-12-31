@@ -6,6 +6,7 @@ import type { Connection } from '../../ai/connection';
 import { DEFAULT_CAPABILITIES } from '../../ai/connections';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import type { SignIn } from '../ai-sign-in/use-sign-in';
 import type { KeyChange } from './ChangeKey';
 import type { ModelChange } from './ChangeModel';
 import { YourAi } from './YourAi';
@@ -44,7 +45,8 @@ const MODELS: OfferedModel[] = [
  * after `reads`, a switch failing where `switching` throws), `test` for "Test it", `changeKey` for
  * "Change key", and how "Remove" goes: `removal` says whether OpenAI confirmed a sign-out, or
  * throws. What was asked to be removed is in the list it gives back. The ones in `signedOut` have
- * no key or sign-in here, till a key is kept for them; `end` takes another's away.
+ * no key or sign-in here, till a key is kept for them or `signIn` has saved them; `end` takes
+ * another's away.
  */
 export function show(
   theirs: Connection[],
@@ -58,7 +60,13 @@ export function show(
     changeKey = () => Promise.resolve(),
     models = () => Promise.resolve(MODELS),
     signedOut = [],
+    signIn = {
+      signingIn: '',
+      connect: () => new Promise(() => undefined),
+      outcomeOf: () => undefined,
+    },
   }: {
+    signIn?: SignIn;
     signedOut?: readonly string[];
     reads?: number;
     switching?: () => void;
@@ -88,6 +96,11 @@ export function show(
         switching();
         inUse = id;
       }),
+    save: (connected: Connection) => {
+      all = all.map((each) => (each.id === connected.id ? connected : each));
+      out.delete(connected.id);
+      return Promise.resolve();
+    },
   };
   const remove = (gone: Connection) =>
     Promise.resolve().then(() => {
@@ -117,6 +130,7 @@ export function show(
           all = all.map((each) => (each.id === kept.id ? kept : each));
           return Promise.resolve(kept);
         },
+        signInTo: () => signIn,
         onConnect: () => {
           asked.toConnect += 1;
         },

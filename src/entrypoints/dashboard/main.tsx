@@ -23,6 +23,8 @@ import { heardIn } from '../../questions/clauses';
 import { hearStory } from '../../questions/facts';
 import { storiesIn } from '../../questions/passages';
 import { withThemes } from '../../questions/themes';
+import { chatGptSignIn } from '../../app/ai-sign-in/chatgpt';
+import { openRouterSignIn } from '../../app/ai-sign-in/openrouter';
 import { edited } from '../../app/stories/edited';
 import { mergeInto } from '../../app/stories/merged';
 import { nameOf } from '../../app/stories/story-rows';
@@ -633,6 +635,7 @@ async function start() {
         changeKey(connection, key, { connections, deps, signal }),
       ),
     },
+    signInTo: ({ kind }) => (kind === 'chatgpt' ? chatGptSignIn() : openRouterSignIn()),
     connectAi: () => {
       location.assign(browser.runtime.getURL(`/onboarding.html?${FROM_SETTINGS}#/ai`));
     },

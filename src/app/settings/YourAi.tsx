@@ -9,14 +9,16 @@ import { Button } from '../../ui/components/Button';
 import { useGlide } from '../../ui/components/Glide';
 import { Dialog, OverlayActions } from '../../ui/components/Overlay';
 import { keptWhole } from '../../ui/components/Whole';
+import type { SignIn } from '../ai-sign-in/use-sign-in';
 import { ChangeKey, type KeyChange } from './ChangeKey';
 import { ChangeModel, type ModelChange } from './ChangeModel';
 import { connectionName, connectionNameInSentence } from './connection-name';
 import { failureWords, type Failed } from './failure-words';
 import { removalWords } from './removal-words';
-import { SignedOutRow } from './SignedOutRow';
-import styles from './your-ai.module.css';
 import { SettingsSection } from './SettingsSection';
+import { SignedOutRow } from './SignedOutRow';
+import { SignInRow } from './SignInRow';
+import styles from './your-ai.module.css';
 
 interface Shown {
   all: readonly Connection[];
@@ -56,8 +58,9 @@ const TEST_LIMIT_MS = 60_000;
  * how it went, "Change model", which lists its provider's models and keeps the one chosen once it
  * answers, "Change key" where a key was pasted, which tries a new one before it replaces the old,
  * and "Remove" (for the ChatGPT plan, "Sign out"), which asks first. One whose key or sign-in isn't
- * here says it's signed out, and has the way back in place of all that. With none connected, it
- * says what still works. "Connect another AI" opens setup's AI step.
+ * here says it's signed out, and has the way back in place of all that: signing in again, from its
+ * row, or its key pasted again. With none connected, it says what still works. "Connect another
+ * AI" opens setup's AI step.
  */
 export function YourAi({
   connections,
@@ -66,11 +69,12 @@ export function YourAi({
   models,
   change,
   changeKey,
+  signInTo,
   onConnect,
   limit = TEST_LIMIT_MS,
 }: ModelChange &
   KeyChange & {
-    connections: Pick<Connections, 'list' | 'connected' | 'default' | 'makeDefault'>;
+    connections: Pick<Connections, 'list' | 'connected' | 'default' | 'makeDefault' | 'save'>;
     /** Asks the connection one small question; resolves once it has answered. */
     test: (connection: Connection, signal: AbortSignal) => Promise<void>;
     /**
@@ -78,6 +82,8 @@ export function YourAi({
      * first. `confirmed` is false when OpenAI didn't confirm the sign-out.
      */
     remove: (connection: Connection) => Promise<{ confirmed: boolean }>;
+    /** Signs in again to one that's signed in to on its company's page. */
+    signInTo: (connection: Connection) => SignIn;
     /** Opens setup's AI step, which leads back here. */
     onConnect: () => void;
     /** How long a test may take, in milliseconds; shorter in tests. */
@@ -219,6 +225,12 @@ export function YourAi({
     setLoaded(found ?? { ...shown, all: rest, inUse: wasInUse ? next?.id : shown.inUse });
   };
   const words = asked === undefined || shown === undefined ? undefined : removalWords(asked, shown);
+  // With none of theirs working, one signed-out row leads: ChatGPT's where there's one, as its
+  // button is OpenAI's own and always solid, or else the first.
+  const leads =
+    shown !== undefined && shown.inUse === undefined
+      ? (shown.all.find(({ kind }) => kind === 'chatgpt') ?? shown.all[0])
+      : undefined;
 
   useGlide();
   // The one "Change model" is open for: kept while its dialog closes, as `asked` is.
@@ -238,6 +250,17 @@ export function YourAi({
   const refresh = async (otherwise: (before: Shown) => Shown = (before) => before) => {
     const found = await load().catch(() => undefined);
     setLoaded((before) => found ?? (typeof before === 'object' ? otherwise(before) : before));
+  };
+
+  /** A signed-out one is back: its row says so in place of what a test said of it before. */
+  const back = (connection: Connection) => {
+    setTested(({ [connection.id]: _, ...others }) => others);
+    setSaid(`${connectionName(connection)} is connected again.`);
+    void refresh((before) => ({
+      all: before.all.map((each) => (each.id === connection.id ? connection : each)),
+      inUse: before.inUse ?? connection.id,
+      signedOut: new Set([...before.signedOut].filter((id) => id !== connection.id)),
+    }));
   };
 
   const use = async (connection: Connection) => {
@@ -304,24 +327,47 @@ export function YourAi({
                   if (element === null) names.current.delete(connection.id);
                   else names.current.set(connection.id, element);
                 };
-                if (shown.signedOut.has(connection.id))
-                  return (
-                    <SignedOutRow
+                if (shown.signedOut.has(connection.id)) {
+                  const isNext = connection === leads;
+                  const onRemove = () => {
+                    ask(connection);
+                  };
+                  const row = { connection, nameId, nameRef, onRemove };
+                  return pastedKey(connection) === 'never' ? (
+                    <SignInRow
                       key={connection.id}
-                      {...{ connection, nameId, nameRef }}
-                      isNext={shown.inUse === undefined && connection === shown.all[0]}
-                      onBack={
-                        pastedKey(connection) === 'never'
-                          ? onConnect
-                          : () => {
-                              paste(connection, true);
-                            }
-                      }
-                      onRemove={() => {
-                        ask(connection);
+                      {...row}
+                      isNext={isNext}
+                      makeSignIn={() => signInTo(connection)}
+                      connections={connections}
+                      say={setSaid}
+                      onConnected={(connected) => {
+                        // The keyboard stays on its row, unless they've left it meanwhile.
+                        const at = names.current.get(connected.id)?.closest('li');
+                        if (at?.contains(document.activeElement) === true) {
+                          focusOn.current = connected.id;
+                        }
+                        back(connected);
                       }}
                     />
+                  ) : (
+                    <SignedOutRow
+                      key={connection.id}
+                      {...row}
+                      says="Paste its key again and fillfree can use it."
+                    >
+                      <Button
+                        variant={isNext ? 'primary' : 'secondary'}
+                        aria-describedby={nameId}
+                        onPress={() => {
+                          paste(connection, true);
+                        }}
+                      >
+                        Paste its key
+                      </Button>
+                    </SignedOutRow>
                   );
+                }
                 const result = tested[connection.id];
                 return (
                   <li
@@ -505,14 +551,8 @@ export function YourAi({
           // What a test said was about the key before.
           setTested(({ [changed.id]: _, ...others }) => others);
           if (isKeyMissing) {
-            setSaid(`${connectionName(changed)} is connected again.`);
-            void load().then(
-              (found) => {
-                focusOn.current = changed.id;
-                setLoaded(found);
-              },
-              () => undefined,
-            );
+            focusOn.current = changed.id;
+            back(changed);
             return;
           }
           setSaid(

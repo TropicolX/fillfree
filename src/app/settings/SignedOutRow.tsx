@@ -1,33 +1,43 @@
-import type { RefCallback } from 'react';
+import type { ReactNode, Ref } from 'react';
 import type { Connection } from '../../ai/connection';
 import { Button } from '../../ui/components/Button';
 import { connectionName } from './connection-name';
-import { signedOutWords } from './signed-out-words';
 import styles from './your-ai.module.css';
+
+/** Where a signed-out connection's row is, among the others: what it's told by, and its way out. */
+export interface SignedOutRowProps {
+  connection: Connection;
+  nameId: string;
+  nameRef: Ref<HTMLElement>;
+  onRemove: () => void;
+}
 
 /**
  * A connection in Settings' "Your AI" whose key or sign-in isn't here, as after a restore: it says
- * so by its name, what it needs, and has the way back at its end, where one that works has "In
- * use". There's nothing of it to test or change till then.
+ * so by its name, what it needs, and has the way back at its end (`children`), where one that works
+ * has "In use". There's nothing of it to test or change till then.
  */
 export function SignedOutRow({
   connection,
   nameId,
   nameRef,
-  isNext,
-  onBack,
+  says,
+  isSigningIn = false,
+  isSignedIn = false,
   onRemove,
-}: {
-  connection: Connection;
-  nameId: string;
-  nameRef: RefCallback<HTMLElement>;
-  /** Whether bringing this one back is the one thing to do: none of theirs can be used. */
-  isNext: boolean;
-  /** Signs in again, or asks for its key. */
-  onBack: () => void;
-  onRemove: () => void;
+  under,
+  children,
+}: SignedOutRowProps & {
+  /** What it needs, or how far a sign-in is. */
+  says: string;
+  /** While a sign-in is under way there's no removing it. */
+  isSigningIn?: boolean;
+  /** Signed in again, with its models being tried: it's not signed out any more. */
+  isSignedIn?: boolean;
+  /** Under the row, across it: why the last try didn't connect. */
+  under?: ReactNode;
+  children?: ReactNode;
 }) {
-  const { needs, action } = signedOutWords(connection);
   return (
     <li data-glide data-opens data-fades-out className={styles['row']}>
       <span className={styles['what']}>
@@ -35,24 +45,19 @@ export function SignedOutRow({
           <span id={nameId} tabIndex={-1} className={styles['name']} ref={nameRef}>
             {connectionName(connection)}
           </span>{' '}
-          <span className={styles['signedOut']}>Signed out</span>
+          {!isSignedIn && <span className={styles['signedOut']}>Signed out</span>}
         </span>
-        <span className={styles['model']}>{needs}</span>
+        <span className={styles['model']}>{says}</span>
       </span>
-      <span className={styles['remove']}>
-        <Button variant="link" aria-describedby={nameId} onPress={onRemove}>
-          Remove
-        </Button>
-      </span>
-      <span className={styles['choice']}>
-        <Button
-          variant={isNext ? 'primary' : 'secondary'}
-          aria-describedby={nameId}
-          onPress={onBack}
-        >
-          {action}
-        </Button>
-      </span>
+      {!isSigningIn && (
+        <span className={styles['remove']}>
+          <Button variant="link" aria-describedby={nameId} onPress={onRemove}>
+            Remove
+          </Button>
+        </span>
+      )}
+      <span className={styles['choice']}>{children}</span>
+      {under}
     </li>
   );
 }

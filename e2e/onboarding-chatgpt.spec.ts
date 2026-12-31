@@ -4,7 +4,7 @@ import { test as base, expect } from './fixtures';
 import { startMockOpenAi, type MockOpenAi } from './mock-openai';
 import { putSetting, storedSetting } from './onboarding-steps';
 import { livesInSettings } from './provider-life';
-import { readStore } from './storage';
+import { clearStore, readStore } from './storage';
 
 /*
  * Connecting the person's ChatGPT plan in place on onboarding's AI step (SPEC 2.3, provider 1, and
@@ -90,6 +90,34 @@ test('in settings, the plan is tested, switched away from and back to, and signe
     'clientId',
     'hostId',
   ]);
+});
+
+test('in settings, a signed-out plan is signed in to again from its row, with the model it had', async ({
+  page,
+  extensionId,
+}) => {
+  await open(page, extensionId);
+  await chatGpt(page).getByRole('button', { name: 'Continue with ChatGPT' }).click();
+  await welcome(page).getByRole('button', { name: 'Got it' }).click();
+  const [plan] = (await storedSetting(page, 'aiConnections')) as { model: string }[];
+  await putSetting(page, 'aiConnections', [{ ...plan, model: 'gpt-luna' }]);
+  // As after a restore: a backup has no sign-in in it.
+  await clearStore(page, 'fillfree-secrets', 'secrets');
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+
+  const row = page.getByRole('region', { name: 'Your AI' }).getByRole('listitem');
+  await expect(row).toContainText('Signed out');
+  await row.getByRole('button', { name: 'Continue with ChatGPT' }).click();
+  await expect(row).toContainText('In use');
+  await expect(row).toContainText('The model gpt-luna');
+  await expect(row).not.toContainText('Signed out');
+  await expect(page).toHaveURL(/\/dashboard\.html#\/settings$/);
+  // It works from here, and the part's tile says so.
+  await row.getByRole('button', { name: 'Test it' }).click();
+  await expect(row).toContainText('It answered in');
+  await expect(page.getByRole('link', { name: /^Your AI/ })).not.toContainText('Signed out');
+  // OpenAI's notice is for the first sign-in alone.
+  await expect(welcome(page)).toHaveCount(0);
 });
 
 test('shows the notice after the first sign-in only', async ({ page, extensionId }) => {
