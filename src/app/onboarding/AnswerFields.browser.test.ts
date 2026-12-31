@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
+import { CURRENCY_CODES, currencyName } from '../../bank/currencies';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { SalaryRangeFields } from './AnswerFields';
@@ -30,5 +31,11 @@ it('offers the money that’s in use, and none that’s long gone', async () => 
   await expect.poll(() => offered('US Dollar')).toEqual(['USD']);
   await expect.poll(() => offered('Mexican')).toEqual(['MXN']);
   await expect.poll(() => offered('Naira')).toEqual(['NGN']);
+  // Too new for Chrome to have a name for it.
+  await expect.poll(() => offered('Caribbean')).toEqual(['XCD', 'XCG']);
   await expect.poll(() => offered('Peseta')).toEqual(['Nothing matches.']);
+});
+
+it('has a name for each', () => {
+  expect(CURRENCY_CODES.filter((code) => currencyName(code) === code)).toEqual([]);
 });

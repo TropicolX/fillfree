@@ -11,3 +11,17 @@ export const CURRENCY_CODES = [
   'RWF SAR SBD SCR SDG SEK SGD SHP SLE SLL SOS SRD SSP STN SVC SYP SZL THB TJS TMT TND TOP TRY',
   'TTD TWD TZS UAH UGX USD UYU UZS VES VND VUV WST XAF XCD XCG XOF XPF YER ZAR ZMW ZWG ZWL',
 ].flatMap((codes) => codes.split(' '));
+
+const NAMES = new Intl.DisplayNames(['en'], { type: 'currency' });
+/** The names of money that's too new for some browsers, as Chrome has none for these. */
+const NEW: Readonly<Record<string, string>> = {
+  SLE: 'Sierra Leonean Leone',
+  XCG: 'Caribbean guilder',
+  ZWG: 'Zimbabwean Gold',
+};
+
+/** A currency's name in English: “Norwegian Krone”. */
+export function currencyName(code: string): string {
+  const name = NAMES.of(code) ?? code;
+  return name === code ? (NEW[code] ?? code) : name;
+}
