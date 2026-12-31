@@ -86,6 +86,10 @@ describe('the claims some words make beyond theirs', () => {
       expect(claimsIn(others, THEIRS), others).toEqual([]);
     // But what they did to it, what they are, and what they did beside someone, is theirs.
     expect(claimsIn('It was the crossing I led.', THEIRS)).toEqual(['led']);
+    expect(claimsIn('I was the one who led the crossing.', THEIRS)).toEqual(['led']);
+    expect(claimsIn('I was the person who quietly ran the crossing.', THEIRS)).toEqual(['ran']);
+    expect(claimsIn('I’m someone who built the rota.', THEIRS)).toEqual(['built']);
+    expect(claimsIn('I led it.', 'I was the one who led the crossing.')).toEqual([]);
     expect(claimsIn('I was the night lead.', THEIRS)).toEqual(['lead']);
     expect(claimsIn('I was ill. Then ran the crossing.', THEIRS)).toEqual(['ran']);
     expect(claimsIn('I helped the mate and ran the crossing.', THEIRS)).toEqual(['ran']);
@@ -95,7 +99,10 @@ describe('the claims some words make beyond theirs', () => {
 
   it('reads “on my own” of theirs as “by myself”', () => {
     expect(claimsIn('I did the last one by myself.', THEIRS)).toEqual(['by myself']);
-    expect(claimsIn('I did the last one by myself.', 'I did the last one on my own.')).toEqual([]);
+    for (const own of ['I did the last one on my own.', 'On my own for two nights', 'On my own'])
+      expect(claimsIn('I did the last one by myself.', own), own).toEqual([]);
+    for (const own of ['I did it on my own time.', 'I went on my own boat', 'on my own initiative'])
+      expect(claimsIn('I did the last one by myself.', own), own).toEqual(['by myself']);
   });
 
   it('reads theirs as it reads the words: what claims nothing there is no claim of theirs', () => {
@@ -103,6 +110,9 @@ describe('the claims some words make beyond theirs', () => {
     expect(claimsIn(led, 'I helped the mate, which led to a calm crossing.')).toEqual(['led']);
     expect(claimsIn(led, 'I’d like to lead one day.')).toEqual(['led']);
     expect(claimsIn(led, `${THEIRS}\nLed the night crossing`)).toEqual([]);
+    // A line of its own, whatever the one above ends with.
+    expect(claimsIn(led, 'Kept the rota\nLed the night crossing')).toEqual([]);
+    expect(claimsIn(led, 'Deckhand, Kelp Ferries\nLed the night crossing')).toEqual([]);
   });
 });
 

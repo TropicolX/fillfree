@@ -35,6 +35,9 @@ const ELSE =
   /\b(?:(?:it|he|she|they|you|who|which|that)|(?:the|an?|my|our|their|his|her|its|this|that)(?:\s+(?!(?:I|we|and|but|or|so|then)\s)[\p{L}-]+){1,2})\s+(?:\p{L}+ly\s+)?$/iu;
 /** ... or a name, past a sentence's first word: "how Kelpline runs its ramps". */
 const NAMED = /\p{L},?\s+\p{Lu}\p{Ll}[\p{L}’'-]*\s+(?:\p{Ll}+ly\s+)?$/u;
+/** "Who" or "that" which is them: "I was the one who led it", "I’m someone who built it". */
+const THEMSELVES =
+  /\bI(?:['’]m|\s+(?:was|am))\s+(?:(?:the|an?)\s+)?(?:[\p{L}-]+\s+){1,2}(?:who|that)\s+(?:\p{L}+ly\s+)?$/iu;
 const DOES =
   /^(?:runs|leads|manages|owns|heads|directs|builds|creates|launches|designs|drives|oversees|supervises)$/i;
 
@@ -53,10 +56,15 @@ const NOT_CLAIMS: readonly (readonly [RegExp, RegExp])[] = [
 
 /** Whether a claim's word, `said` at `at` in `words`, claims nothing: an aim, someone else's, … */
 function claimsNothing(words: string, said: string, at: number): boolean {
-  const before = words.slice(0, at);
+  // On its own line: what they gave has a line for each thing, with no full stop at the end of most.
+  const before = words.slice(words.lastIndexOf('\n', at - 1) + 1, at);
   if (AIM.test(before) && !DONE.test(said)) return true;
   if (BELONGS.test(said) && POSSESSIVE.test(before)) return true;
-  if ((DONE.test(said) || DOES.test(said)) && (ELSE.test(before) || NAMED.test(before)))
+  if (
+    (DONE.test(said) || DOES.test(said)) &&
+    !THEMSELVES.test(before) &&
+    (ELSE.test(before) || NAMED.test(before))
+  )
     return true;
   const after = words.slice(at + said.length);
   return NOT_CLAIMS.some(([word, next]) => word.test(said) && next.test(after));
@@ -68,8 +76,12 @@ const claimsBy = (words: string, claim: RegExp) =>
     (one) => !claimsNothing(words, one[0], one.index),
   );
 
+/** "On my own" with nothing of theirs after it, as "on my own time" and "on my own boat" have. */
+const ALONE =
+  /\bon my own(?=\s*(?:$|[^\s\p{L}])|\s+(?:and|but|or|so|for|in|at|on|with|when|while|after|before|since|until|because|once|as|to|from|the|a|this|that)\b)/gimu;
+
 /** Their words, where "on my own" is said as the claim it is: "by myself". */
-const asClaimed = (theirs: string) => theirs.replace(/\bon my own\b/gi, 'by myself');
+const asClaimed = (theirs: string) => theirs.replace(ALONE, 'by myself');
 
 /**
  * The claims some words make that `theirs` never does, as the words say them: "led". Where the
