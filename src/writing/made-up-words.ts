@@ -239,7 +239,7 @@ const NEXT = 'I|we|he|she|they|it|my|our|the|an?|another|some(?:one|body)|every(
 export const NEXT_DONE = String.raw`(?:\p{L}+ly |also |just )?(?!(?:annoy|stress|tir|embarrass|frustrat|reliev|worri|scar|pleas|asham|confus|surpris|rush|pressur|bother|interest|excit|need)ed(?!\p{L}))(?:\p{L}+ed|rang|sent|wrote|met|sat|made|took|went|came|told|gave|had|got|stayed|spoke|read|ran|built|drew|led|put|taught)`;
 const LIKELY = '(?:would|could|might|should|wouldn’t|couldn’t|’d)';
 /** A comma in a list of single words: "customers, drivers and suppliers", not "worried, rang and emailed". */
-const LISTED = String.raw`,(?= (?!(?:${NEXT}|${NEXT_DONE})(?!\p{L}))(?:\p{L}+(?:, \p{L}+)*,? )?(?:and|or) (?!${NEXT_DONE}(?!\p{L}))\p{L}+[.,;!?])`;
+const LISTED = String.raw`,(?= (?!(?:${NEXT}|${NEXT_DONE})(?!\p{L}))(?:\p{L}+(?:, \p{L}+)*,? )?(?:and|or) \p{L}+[.,;!?])`;
 /** A thought goes on until the next thing that happened, or a mark that isn't inside a list. */
 const thought = (starts: string, ends: string) =>
   String.raw`(?:${starts})(?!\p{L})(?:(?! ${ends}(?:so|and|but|then|because) (?:then )?(?:(?:${NEXT})(?!\p{L})(?!(?:(?: \p{L}+){0,2} |)${LIKELY})|${NEXT_DONE}(?!\p{L})))(?! - )(?:[^.,;:!?()–—\n]|${LISTED}))*`;
