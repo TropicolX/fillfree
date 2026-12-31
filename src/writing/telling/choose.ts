@@ -71,9 +71,10 @@ const BRACKETED = /(?<![\p{L}\p{N}])\[[^\]\n]*\p{L}[^\]\n]*\]/gu;
 const FEWEST_IN_PARAGRAPH = 45;
 
 /**
- * The answer's words, its parts in order. A part long enough stands as a paragraph of its own, and a
- * short one goes on with the next, as somebody telling a story tells it. Bullet points, where the
- * form asks for them, have a line each.
+ * The answer's words, in the order it tells them: a story answers a question's parts as they come up,
+ * so putting those in the question's order would tell it backwards. A part long enough stands as a
+ * paragraph of its own where nothing later goes back to it, and a short one goes on with the next.
+ * Bullet points, where the form asks for them, have a line each.
  */
 export function wordsOf({ sentences }: Version, isBullets = false): string {
   if (isBullets) {
@@ -83,32 +84,26 @@ export function wordsOf({ sentences }: Version, isBullets = false): string {
       .map((text) => `- ${text}`)
       .join('\n');
   }
-  const partOf = ({ part = 1 }: Sentence) => part;
-  const parts = [...new Set(sentences.map(partOf))]
-    .sort((one, other) => one - other)
-    .map((part) =>
-      sentences
-        .filter((sentence) => partOf(sentence) === part)
-        .map(({ text }) => text.trim())
-        .filter((text) => text !== '')
-        .join(' '),
-    )
-    .filter((text) => text !== '');
-  return parts
-    .reduce<string[]>((paragraphs, part, at) => {
-      const before = paragraphs.at(-1);
-      const isShort =
-        before !== undefined &&
-        (wordsIn(before).length < FEWEST_IN_PARAGRAPH ||
-          wordsIn(parts.slice(at).join(' ')).length < FEWEST_IN_PARAGRAPH);
-      return isShort ? [...paragraphs.slice(0, -1), `${before} ${part}`] : [...paragraphs, part];
-    }, [])
-    .join('\n\n');
+  const told = sentences
+    .map(({ text, part = 1 }) => ({ text: text.trim(), part }))
+    .filter(({ text }) => text !== '');
+  const joined = (some: typeof told) => some.map(({ text }) => text).join(' ');
+  const isLong = (some: typeof told) => wordsIn(joined(some)).length >= FEWEST_IN_PARAGRAPH;
+  const starts = told.reduce<number[]>(
+    (all, _, at) => {
+      const [before, rest] = [told.slice(0, at), told.slice(at)];
+      const isNextPart =
+        Math.max(...before.map(({ part }) => part)) < Math.min(...rest.map(({ part }) => part));
+      return isNextPart && isLong(told.slice(all.at(-1), at)) && isLong(rest) ? [...all, at] : all;
+    },
+    [0],
+  );
+  return starts.map((from, at) => joined(told.slice(from, starts[at + 1]))).join('\n\n');
 }
 
 /** The word that opens a German sentence, before its noun: "Der Regen", "Am Abend", "Mein Chef". */
 const GERMAN_OPENS =
-  /^(?:D(?:er|ie|as|en|em|es)|(?:Ein|Kein|Mein|Unser|Dies|Jed|Sein|Ihr|Viel|Wenig|All|Beid|Mehrer|Manch|Ander|Letzt|Nächst)\p{Ll}*|Zwei|Drei|Vier|Fünf|Um|Gegen|Trotz|Unter|Über|Durch|Seit|Während|Bis|Wenn|Weil|Als|Dass|Ob|Da|Damit|Und|Aber|Im|Am|In|An|Auf|Aus|Bei|Beim|Mit|Nach|Vor|Von|Vom|Zu|Zum|Zur|Für|Ohne|Wegen) /u;
+  /^(?:D(?:er|ie|as|en|em|es)|(?:Ein|Kein|Mein|Unser|Eur|Euer|Dies|Jed|Jen|Sein|Ihr|Viel|Wenig|All|Beid|Mehrer|Manch|Ander|Letzt|Nächst|Welch|Solch|Erst|Zweit|Neu|Gut|Groß|Klein)(?:e[mnrs]?|ige[mnrs]?)?|Zwei|Drei|Vier|Fünf|Sechs|Sieben|Acht|Neun|Zehn|Etwas|Um|Gegen|Trotz|Unter|Über|Durch|Seit|Während|Bis|Ab|Pro|Laut|Statt|Hinter|Neben|Zwischen|Innerhalb|Außerhalb|Wenn|Weil|Als|Dass|Ob|Da|Damit|Bevor|Nachdem|Obwohl|Sobald|Solange|Falls|Und|Aber|Oder|Denn|Doch|Nur|Auch|Sogar|Im|Ins|Am|Ans|In|An|Auf|Aus|Bei|Beim|Mit|Nach|Vor|Von|Vom|Zu|Zum|Zur|Für|Ohne|Wegen) /u;
 
 /**
  * Whether they told it in another language than the answer's: its words are then none of theirs,

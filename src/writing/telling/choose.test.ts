@@ -48,10 +48,10 @@ const withMore = (text: string): Version => ({ sentences: [START, DID, say(text,
 describe('an answer’s words', () => {
   const long = (start: string) => `${start} ${'and then I went on down the ramp '.repeat(7)}again.`;
 
-  it('go in the question’s order, a short part on with the next', () => {
+  it('go in the order they’re told, whichever part each is for', () => {
     expect(
       wordsOf({
-        sentences: [say('It sailed.', [3], '', 2), say('It broke.', [1], '', 1), say(' ', [1])],
+        sentences: [say('It broke.', [1], '', 2), say('It sailed.', [3], '', 1), say(' ', [1])],
       }),
     ).toBe('It broke. It sailed.');
   });
@@ -68,6 +68,11 @@ describe('an answer’s words', () => {
         sentences: [short, first, second].map((text, at) => say(text, [1], '', at + 1)),
       }).split('\n\n'),
     ).toEqual([`${short} ${first}`, second]);
+    // One that's gone back to later is no paragraph: it would end in the middle of the telling.
+    const back = [long('First'), long('Second'), long('Third')].map((text, at) =>
+      say(text, [1], '', [1, 2, 1][at] ?? 1),
+    );
+    expect(wordsOf({ sentences: back })).not.toContain('\n');
   });
 
   it('are bullet points where the form asks for them, each a line', () => {
@@ -208,6 +213,9 @@ describe('a version', () => {
       'Letzte Woche war es ruhig.',
       'Seit Wochen war es ruhig.',
       'Wenn Autos kommen, ist es laut.',
+      'Nachdem Autos kamen, war es laut.',
+      'Neue Autos kamen an.',
+      'Zehn Minuten hat es gedauert.',
     ])
       expect(opening(opens), opens).toEqual([]);
     expect(opening('Femi Pike war froh.')).toEqual(['a name']);
