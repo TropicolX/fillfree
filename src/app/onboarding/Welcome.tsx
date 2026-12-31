@@ -19,10 +19,13 @@ import { DOT } from '../../lib/text';
  */
 export function Welcome({
   onStart,
+  onChooseBackup,
   onRestore,
   setup,
 }: {
   onStart: () => void;
+  /** Told as they go to choose a backup's file. */
+  onChooseBackup: () => void;
   /** Restores a backup file, or throws with what to tell the person. */
   onRestore: (file: File) => Promise<void>;
   /** What setup will give fillfree, in the drawing's card (DESIGN 7, "So far", on the welcome). */
@@ -90,7 +93,7 @@ export function Welcome({
                 start applying
               </Button>
               <FileTrigger acceptedFileTypes={['application/json', '.json']} onSelect={restore}>
-                <Button variant="link" isDisabled={restoring}>
+                <Button variant="link" isDisabled={restoring} onPress={onChooseBackup}>
                   {restoring ? 'restoring your backup' : 'restore a backup'}
                 </Button>
               </FileTrigger>

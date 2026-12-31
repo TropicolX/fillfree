@@ -1,17 +1,43 @@
-/* "Welcome back" (SPEC 4.1): what "you're set" doesn't have. */
+/* "Welcome back" (SPEC 4.1): the headline with what to know beside it, over a form as wide as the
+   page that fills in (field-wall.module.css). */
 
-/* The headline alone says how wide the words stand, and these fill it: on one line of their own,
-   they took the room the backup's card needs beside them in a window under 1000px. */
-.lead,
-.note {
-  contain: inline-size;
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--welcome-gap);
 }
 
-.note {
-  align-self: stretch;
+/* The headline, and the words beside it on its foot. It's as tall from the start as it gets, so the
+   form under it never moves as the headline changes. */
+.top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--welcome-back-say);
+  gap: var(--space-6) var(--space-10);
+  align-items: end;
+  min-height: var(--welcome-back-top);
 }
 
-/* A sentence that goes to a line of its own whole, where the name before it is long. */
-.next {
-  display: inline-block;
+.count {
+  font-variant-numeric: tabular-nums;
+}
+
+.say {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  align-items: flex-start;
+}
+
+/* The link that ends it keeps its whole target, over the lines around it. */
+.note > button {
+  margin-block: calc((var(--space-6) - var(--target)) / 2);
+}
+
+/* A window too narrow for "jobs and counting." beside the words gets them under it. */
+@media (width < 1160px) {
+  .top {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    min-height: var(--welcome-back-top-narrow);
+  }
 }

@@ -1,0 +1,136 @@
+/* The form that fills in as a restore's things come (DESIGN 7, "Welcome back"). */
+
+.wall {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(var(--field-wall-least), 50% - var(--space-1)), 1fr)
+  );
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.field {
+  position: relative;
+  box-sizing: border-box;
+  height: var(--field-wall-height);
+  overflow: hidden;
+  border-radius: var(--radius-highlight);
+  background: var(--brand-field);
+  color: var(--on-brand-field);
+  animation: arrive var(--moment-up) var(--ease-out) calc(var(--turn) * var(--moment-turn)) both;
+}
+
+.name,
+.value {
+  position: absolute;
+  left: var(--space-3-5);
+  overflow: hidden;
+  max-width: calc(100% - 2 * var(--space-3-5));
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.name {
+  top: var(--space-2);
+  font: var(--type-tag-regular);
+}
+
+.value {
+  bottom: var(--space-2);
+  font: var(--type-field-value);
+  font-variant-numeric: tabular-nums;
+}
+
+/* One that stays empty shows where it is in the dark, where a field is the ground lifted. */
+.field[data-left] {
+  box-shadow: inset 0 0 0 2px var(--brand-field-edge);
+}
+
+/* A field's name in it while it's empty, as a form shows it. */
+.field > .name {
+  color: var(--on-brand-field-muted);
+}
+
+/* As much of it as is here, from the left, as the logo's field fills. */
+.fill {
+  position: absolute;
+  inset: 0;
+  background: var(--highlighter);
+  color: var(--on-highlighter);
+  clip-path: inset(0 calc(100% - 100% * var(--share)) 0 0);
+  transition: clip-path var(--moment-close) linear;
+}
+
+/* At the fill's end, and out of the field with it once it's full: a box as wide as the field, moved
+   as much of its own width as is filled, with the caret at its start. */
+.caret {
+  position: absolute;
+  inset: 25% 0;
+  transform: translateX(calc(100% * var(--share) + var(--space-1)));
+  transition: transform var(--moment-close) linear;
+  pointer-events: none;
+}
+
+.caret::before {
+  content: '';
+  display: block;
+  width: 3px;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--on-brand-field);
+}
+
+/* What was in the backup is seen filling, a field after another, each as the logo's does. */
+.field[data-here] :is(.fill, .caret) {
+  transition-duration: var(--moment-grow);
+  transition-timing-function: var(--ease-in-out);
+  transition-delay: calc(var(--moment-in) + var(--turn) * var(--moment-stagger));
+}
+
+/* The whole of one that can be pressed, over its words. */
+.press {
+  position: absolute;
+  inset: 0;
+  border: none;
+  border-radius: inherit;
+  background: none;
+  cursor: pointer;
+}
+
+.press[data-hovered] {
+  box-shadow: inset 0 0 0 3px var(--highlighter);
+}
+
+.press[data-focus-visible] {
+  outline: var(--focus-width) solid var(--on-brand-field);
+  outline-offset: calc(-2 * var(--focus-width));
+}
+
+@starting-style {
+  .fill {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  .caret {
+    transform: translateX(var(--space-1));
+  }
+}
+
+.heard {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-6));
+  }
+}

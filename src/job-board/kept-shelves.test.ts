@@ -140,7 +140,8 @@ describe('the job board’s shelves, kept in the browser', () => {
     const site = hosting();
     const big = site.part('SE-1', ['1', '2', '3', '4'], 4);
     const small = site.part('US-1', ['5'], 4);
-    site.index({ SE: { jobs: 4, parts: [big] }, US: { jobs: 1, parts: [small] } });
+    // One of the big one's is gone since.
+    site.index({ SE: { jobs: 3, parts: [big] }, US: { jobs: 1, parts: [small] } });
     const told: Omit<BoardComing, 'jobs'>[] = [];
     // Each file in two halves.
     const halves = (async (input: string, init?: RequestInit) => {
@@ -164,18 +165,18 @@ describe('the job board’s shelves, kept in the browser', () => {
     expect(await refreshFrom(halves, { ...wanted, words: NONE })).toBe(true);
     const tables = sinceThen();
     const shares = sharesOf(tables);
-    // Four of the five jobs are in the first, and there's nothing between none of it and all.
+    // Three of the four jobs are in the first, and there's nothing between none of it and all.
     const [none, half, most, first] = shares;
     expect(none).toBe(0);
     expect(half).toBeGreaterThan(0.3);
     expect(half).toBeLessThan(0.4);
-    expect(most).toBeLessThan(0.72);
-    expect(first).toBeCloseTo(0.72);
+    expect(most).toBeLessThan(0.675);
+    expect(first).toBeCloseTo(0.675);
     // Every table is here, and the packs are for once there are words.
     expect(shares.at(-1)).toBeCloseTo(0.9);
     expect(shares).toEqual([...shares].sort((one, other) => one - other));
     // Each shelf by its own jobs, the first's before the other has begun.
-    const se = { shelf: 'SE', jobs: 4 };
+    const se = { shelf: 'SE', jobs: 3 };
     const us = { shelf: 'US', jobs: 1 };
     expect(tables[0]).toEqual({
       ...{ share: 0, fit: 0 },
@@ -184,7 +185,7 @@ describe('the job board’s shelves, kept in the browser', () => {
         { ...us, share: 0 },
       ],
     });
-    expect(tables[1]?.shelves[0]?.share).toBeCloseTo((half ?? 0) / 0.72);
+    expect(tables[1]?.shelves[0]?.share).toBeCloseTo((half ?? 0) / 0.675);
     expect(tables[3]?.shelves).toEqual([
       { ...se, share: 1 },
       { ...us, share: 0 },

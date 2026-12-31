@@ -14,6 +14,7 @@ import { placesSeen, theirCountries } from '../../app/feed/board-for';
 import { fitKeeper } from '../../app/feed/fit-scores';
 import { withJobsInWorker } from '../../app/feed/jobs-worker';
 import { listAhead } from '../../app/feed/list-ahead';
+import { comingNow } from '../../job-board/coming';
 import { Onboarding } from '../../app/onboarding/Onboarding';
 import { DashboardAddress, ShownAt } from '../../errors/Failure';
 import { whichBrowser } from '../../app/onboarding/pin-words';
@@ -77,14 +78,20 @@ async function start() {
       logger.warn('Onboarding: the Jobs page’s list couldn’t be made ready', error);
     }),
   );
-  const getJobs = () => {
+  const wantJobs = () =>
     createClient(BoardNews, runtimeTransport)('boardWanted', {}).then(
-      ({ came }) => (came ? listJobs() : undefined),
+      ({ came }) => came,
       (error: unknown) => {
         logger.warn('Onboarding: the job board couldn’t be asked for', error);
+        return false;
       },
     );
+  const getJobs = async () => {
+    const came = await wantJobs();
+    if (came) await listJobs();
+    return came;
   };
+  const jobsComing = comingNow();
   const root = document.getElementById('root');
   if (root) {
     createRoot(root).render(
@@ -111,7 +118,9 @@ async function start() {
                     toolbar={browser.action}
                     browserName={whichBrowser()}
                     totals={totals}
+                    startJobs={() => void wantJobs()}
                     getJobs={getJobs}
+                    jobsComing={jobsComing}
                     draftWhy={(request, signal) =>
                       runOnYourAi(whyDraftTask(request), {
                         connections,

@@ -1,0 +1,338 @@
+import { type ComponentProps, createElement } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import type { BoardComing } from '../../job-board/coming';
+import { withMotion } from '../../ui/browser-test-motion';
+import '../../ui/fonts.css';
+import '../../ui/tokens.css';
+import '../../ui/base.css';
+import { WelcomeBack } from './WelcomeBack';
+
+/* "Welcome back": the form that fills in as a restore's things come, then the way on. */
+
+type Props = ComponentProps<typeof WelcomeBack>;
+
+let root: Root | undefined;
+
+afterEach(async () => {
+  root?.unmount();
+  root = undefined;
+  document.body.replaceChildren();
+  await page.viewport(414, 896);
+});
+
+const BACK = {
+  name: 'Ada',
+  restored: { applications: 1204, answers: 0, stories: 9, documents: 3, jobs: 40 },
+  mustReconnect: false,
+};
+
+/** So much of the jobs on each shelf here, and of what says how well they fit. */
+const told = (shares: Record<string, number>, fit = 0): BoardComing => {
+  const jobs: Record<string, number> = { SE: 300, several: 100, US: 500, others: 100, NO: 0 };
+  return {
+    ...{ jobs: 1000, share: 0, fit },
+    shelves: Object.entries(jobs).map(([shelf, its]) => {
+      return { shelf, jobs: its, share: shares[shelf] ?? 0 };
+    }),
+  };
+};
+const ALL = { SE: 1, several: 1, US: 1, others: 1 };
+
+function show(props: Partial<Props> = {}) {
+  const pressed = { onDashboard: vi.fn(), onConnect: vi.fn(), onAgain: vi.fn() };
+  root ??= createRoot(document.body.appendChild(document.createElement('div')));
+  const now = root;
+  flushSync(() => {
+    now.render(createElement(WelcomeBack, { back: BACK, coming: undefined, ...pressed, ...props }));
+  });
+  return pressed;
+}
+
+/** What each field says, by its name: a screen reader hears no more of it than this. */
+const fields = () =>
+  page
+    .getByRole('list', { name: 'what’s back' })
+    .getByRole('listitem')
+    .elements()
+    .map((field) =>
+      [...field.children]
+        .filter((one) => one.getAttribute('aria-hidden') === null)
+        .map((one) => one.textContent)
+        .filter(Boolean)
+        .join(': '),
+    );
+const headline = () => page.getByRole('heading', { level: 1 });
+const wayOn = () => page.getByRole('button', { name: 'open the dashboard' });
+/** How much of a field is filled, as its drawing has it. */
+const filled = (name: string) => {
+  const field = page.getByRole('listitem').filter({ hasText: name }).element();
+  return Number(getComputedStyle(field).getPropertyValue('--share'));
+};
+
+describe('while the jobs come', () => {
+  it('counts them, and fills a field for each country, the ones with the most first', async () => {
+    const { onDashboard } = show({
+      coming: { status: 'coming', told: told({ SE: 0.5, US: 1 }, 0.4) },
+    });
+    // 500 of the US's and half of Sweden's 300.
+    await expect.element(headline()).toHaveTextContent('650 jobs and counting.');
+    await expect.element(page.getByRole('heading', { name: 'putting it all back' })).toHaveFocus();
+    await expect
+      .element(page.getByRole('progressbar', { name: 'open jobs' }))
+      .toHaveAttribute('aria-valuenow', '65');
+    await expect
+      .element(page.getByText(/^your backup is restored, Ada\. now all 1,000 open jobs, /))
+      .toBeVisible();
+    // What the backup had is in, but for its own jobs, which the board's are beside.
+    expect(fields()).toEqual([
+      'Applications: 1,204',
+      'Stories: 9',
+      'Documents: 3',
+      'Best fit: coming',
+      'United States: 500',
+      'Sweden: coming',
+      'Several countries: coming',
+      'Everywhere else: coming',
+    ]);
+    expect(filled('Applications')).toBe(1);
+    expect(filled('Sweden')).toBe(0.5);
+    // There's no way on yet, by the keyboard either.
+    await expect.element(wayOn()).not.toBeInTheDocument();
+    await userEvent.keyboard('{Enter}');
+    expect(onDashboard).not.toHaveBeenCalled();
+  });
+
+  it('says so before it’s known how many there are', async () => {
+    show({ coming: { status: 'coming', told: undefined } });
+    await expect.element(headline()).toHaveTextContent('putting it all back.');
+    await expect.element(page.getByText(/ now every open job, so they’re there /)).toBeVisible();
+    expect(fields()).toEqual(['Applications: 1,204', 'Stories: 9', 'Documents: 3']);
+  });
+
+  it('has none to count on a board with no jobs', async () => {
+    const none = { jobs: 0, share: 0.9, fit: 0, shelves: [] };
+    show({ coming: { status: 'coming', told: none } });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await expect.element(headline()).toHaveTextContent('putting it all back.');
+    show({ coming: { status: 'here', told: none } });
+    await expect.element(headline()).toHaveTextContent('welcome back.');
+  });
+
+  it('says what’s left once they’re all here and the list of them isn’t', async () => {
+    show({ coming: { status: 'coming', told: told(ALL, 1) } });
+    await expect.element(headline()).toHaveTextContent('1,000 jobs, all here.');
+    await expect
+      .element(page.getByText('last thing: putting the ones that fit you best first.'))
+      .toBeVisible();
+    // Not all of it till the list is made.
+    expect(filled('Best fit')).toBeLessThan(1);
+    expect(fields()).toContain('Best fit: coming');
+    await expect.element(wayOn()).not.toBeInTheDocument();
+  });
+
+  it('has a way in without them after a while', async () => {
+    const { onDashboard } = show({
+      coming: { status: 'coming', told: told({ US: 0.1 }) },
+      late: 300,
+    });
+    await expect.element(page.getByText(/ you only wait for them once\.$/)).toBeVisible();
+    await page.getByRole('button', { name: 'go in now' }).click();
+    expect(onDashboard).toHaveBeenCalledOnce();
+    await expect.element(headline()).toHaveTextContent('50 jobs and counting.');
+  });
+});
+
+describe('once it’s over', () => {
+  it('is welcomed back, every field filled, and Enter goes on', async () => {
+    // The last that was told can be from just before they all were.
+    const { onDashboard } = show({
+      coming: { status: 'here', told: told({ ...ALL, SE: 0.99 }, 0.9) },
+    });
+    await expect.element(page.getByRole('heading', { name: 'welcome back.' })).toHaveFocus();
+    await expect
+      .element(
+        page.getByText('it’s all here, Ada, with every open job. pick up where you left off.'),
+      )
+      .toBeVisible();
+    await expect.element(page.getByRole('status')).toHaveTextContent('every open job is here.');
+    await expect.element(page.getByRole('progressbar')).not.toBeInTheDocument();
+    expect(fields()).toContain('Best fit: sorted');
+    expect(fields()).toContain('Sweden: 300');
+    expect(filled('Best fit')).toBe(1);
+    await userEvent.keyboard('{Enter}');
+    expect(onDashboard).toHaveBeenCalledOnce();
+  });
+
+  it('says an AI is signed out: its field stays empty, and both ways connect it again', async () => {
+    const back = { ...BACK, mustReconnect: true };
+    // While the jobs come it only says so: leaving then would be to half a list of them.
+    show({ back, coming: { status: 'coming', told: told({ US: 1 }) } });
+    await expect.element(headline()).toHaveTextContent('500 jobs and counting.');
+    expect(fields()).toContain('Your AI: signed out');
+    await expect.element(page.getByRole('button')).not.toBeInTheDocument();
+
+    const { onConnect } = show({ back, coming: { status: 'here', told: told(ALL, 1) } });
+    await expect.element(headline()).toHaveTextContent('welcome back.');
+    expect(fields()).toContain('Your AI: signed out');
+    expect(filled('Your AI')).toBe(0);
+    await expect
+      .element(
+        page.getByText(/^you’re signed out of your ai\. backups never hold keys or sign-ins\. /),
+      )
+      .toBeVisible();
+    await page.getByRole('button', { name: 'connect it again' }).click();
+    await page.getByRole('button', { name: 'connect your ai again' }).click();
+    expect(onConnect).toHaveBeenCalledTimes(2);
+  });
+
+  it('says nothing of an AI where there’s none to connect', async () => {
+    show({ coming: { status: 'here', told: told(ALL, 1) } });
+    await expect.element(wayOn()).toBeVisible();
+    await expect.element(page.getByText(/signed out/)).not.toBeInTheDocument();
+  });
+
+  it('says the jobs couldn’t be had, with a way to ask again beside the way on', async () => {
+    const { onAgain, onDashboard } = show({ coming: { status: 'failed', told: undefined } });
+    await expect.element(headline()).toHaveTextContent('welcome back.');
+    await expect.element(page.getByText('your backup is restored, Ada.')).toBeVisible();
+    await expect.element(page.getByText(/^the job board couldn’t be reached\. /)).toBeVisible();
+    await expect.element(page.getByRole('status')).toHaveTextContent('');
+    await page.getByRole('button', { name: 'try again' }).click();
+    expect(onAgain).toHaveBeenCalledOnce();
+    await wayOn().click();
+    expect(onDashboard).toHaveBeenCalledOnce();
+  });
+
+  it('is that from the start with the board off, the backup’s own jobs counted', async () => {
+    show({ back: { ...BACK, name: '' } });
+    await expect.element(headline()).toHaveTextContent('welcome back.');
+    await expect
+      .element(page.getByText('it’s all here. pick up where you left off.'))
+      .toBeVisible();
+    expect(fields()).toEqual(['Applications: 1,204', 'Stories: 9', 'Documents: 3', 'Jobs: 40']);
+  });
+});
+
+it('keeps the form where it is as the headline and the words beside it change', async () => {
+  const back = { ...BACK, mustReconnect: true };
+  const top = () =>
+    page.getByRole('list', { name: 'what’s back' }).element().getBoundingClientRect().top;
+  for (const [width, height] of [
+    [1440, 900],
+    [1440, 720],
+    [1160, 900],
+    [1159, 800],
+    [900, 1000],
+    [1024, 768],
+    [414, 896],
+  ] as const) {
+    await page.viewport(width, height);
+    show({ back, coming: { status: 'coming', told: undefined } });
+    await expect.element(headline()).toHaveTextContent('putting it all back.');
+    const before = top();
+    show({ back, coming: { status: 'coming', told: told({ US: 0.5 }) } });
+    await expect.element(headline()).toMatchTextContent(/ jobs and counting\.$/);
+    expect(top(), `counting at ${String(width)}`).toBe(before);
+    show({ back, coming: { status: 'coming', told: told(ALL) } });
+    await expect.element(headline()).toMatchTextContent(/ jobs, all here\.$/);
+    expect(top(), `all here at ${String(width)}`).toBe(before);
+    show({ back, coming: { status: 'here', told: told(ALL, 1) } });
+    await expect.element(headline()).toHaveTextContent('welcome back.');
+    expect(top(), `over at ${String(width)}`).toBe(before);
+    root?.unmount();
+    root = undefined;
+  }
+});
+
+it('has room for each field’s words, the longest there are, two to a line on a phone', async () => {
+  const jobs = {
+    US: 12_815_470,
+    several: 3_627_360,
+    others: 2_597_620,
+    GB: 1_566_190,
+    CH: 409_780,
+  };
+  const shelves = Object.entries(jobs).map(([shelf, its]) => ({ shelf, jobs: its, share: 1 }));
+  const back = { ...BACK, mustReconnect: true };
+  show({ back, coming: { status: 'here', told: { jobs: 1, share: 1, fit: 1, shelves } } });
+  await expect.element(headline()).toHaveTextContent('welcome back.');
+  for (const [width, inLine] of [
+    [1440, 7],
+    [1024, 5],
+    [414, 2],
+  ] as const) {
+    await page.viewport(width, 900);
+    const all = page.getByRole('list', { name: 'what’s back' }).getByRole('listitem').elements();
+    const [top] = all.map((field) => field.getBoundingClientRect().top);
+    expect(all.filter((field) => field.getBoundingClientRect().top === top)).toHaveLength(inLine);
+    const drawn = all.flatMap((field) => [...field.querySelectorAll('[aria-hidden] span')]);
+    expect(drawn).toHaveLength(18);
+    expect(drawn.filter((words) => words.scrollWidth > words.clientWidth)).toEqual([]);
+  }
+});
+
+it('fills what was in the backup a field after another, its caret at the fill’s end', async () => {
+  await withMotion();
+  show({ coming: { status: 'coming', told: undefined } });
+  const all = page.getByRole('list', { name: 'what’s back' }).getByRole('listitem').elements();
+  /** How far each field's fill and its caret are, of its width. */
+  const drawn = () =>
+    all.map((field) => {
+      const [fill, caret] = field.querySelectorAll('[aria-hidden]');
+      const cut = /inset\(0(?:px)? ([\d.]+)%/.exec(getComputedStyle(fill ?? field).clipPath)?.[1];
+      const at = new DOMMatrix(getComputedStyle(caret ?? field).transform).e;
+      return { fill: 1 - Number(cut ?? 0) / 100, caret: (at - 4) / field.clientWidth };
+    });
+  await vi.waitFor(
+    () => {
+      const [first, second, third] = drawn().map(({ fill }) => fill);
+      expect(first).toBeGreaterThan(0.6);
+      expect(second).toBeLessThan(first ?? 0);
+      expect(third).toBeLessThan(second ?? 0);
+      expect(third).toBeGreaterThan(0.01);
+    },
+    { interval: 10 },
+  );
+  for (const { fill, caret } of drawn()) expect(caret).toBeCloseTo(fill, 2);
+  // Whole, with the caret gone out of it.
+  await expect.poll(() => drawn().map(({ fill }) => fill)).toEqual([1, 1, 1]);
+  expect(drawn().every(({ caret }) => caret >= 1)).toBe(true);
+});
+
+it('counts up to what has come as one movement: never back, nor at once, nor slowly to its end', async () => {
+  await withMotion();
+  const seen: { at: number; count: number }[] = [];
+  const watch = new MutationObserver(() => {
+    const said = /^([\d,]+)/.exec(document.querySelector('h1')?.textContent ?? '')?.[1];
+    if (said === undefined) return;
+    seen.push({ at: performance.now() - started, count: Number(said.replaceAll(',', '')) });
+  });
+  watch.observe(document.body, { childList: true, subtree: true, characterData: true });
+  const started = performance.now();
+  show({ coming: { status: 'coming', told: told({ US: 1 }) } });
+  // It slows as it gets to what has come, so what comes next only takes it on.
+  await vi.waitFor(
+    () => {
+      expect(seen.at(-1)?.count).toBeGreaterThanOrEqual(490);
+    },
+    { timeout: 4000 },
+  );
+  expect(seen.at(-1)?.at).toBeGreaterThan(1300);
+  // Told of less, as a refresh that starts again is, it stays.
+  show({ coming: { status: 'coming', told: told({}) } });
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  const ending = performance.now();
+  show({ coming: { status: 'here', told: told(ALL, 1) } });
+  await expect.element(headline()).toHaveTextContent('welcome back.');
+  const took = performance.now() - ending;
+  watch.disconnect();
+  const counts = seen.map(({ count }) => count);
+  expect(counts).toEqual([...counts].sort((one, other) => one - other));
+  expect(new Set(counts).size).toBeGreaterThan(20);
+  // All 1,000 take 1.6 seconds at the fastest, and the last of them no more than one.
+  for (const { at, count } of seen) expect(count).toBeLessThanOrEqual((at / 1600) * 1000 + 1);
+  expect(took).toBeLessThan(2600);
+});

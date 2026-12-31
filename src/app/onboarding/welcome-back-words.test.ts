@@ -17,6 +17,12 @@ describe('what a backup brought back', () => {
     expect(broughtBack({ ...none, jobs: 1 })).toEqual([{ label: 'Jobs', count: 1 }]);
     expect(broughtBack(none)).toEqual([]);
   });
+
+  it('has none for its jobs where the job board’s are counted', () => {
+    expect(broughtBack({ ...none, stories: 2, jobs: 1903 }, true)).toEqual([
+      { label: 'Stories', count: 2 },
+    ]);
+  });
 });
 
 it('an AI has to be connected again where it had a key or a sign-in, whichever is the default', () => {

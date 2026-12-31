@@ -38,12 +38,12 @@ Settings, "Sites fillfree may use". Those requests ask only for listings. To fin
 page, fillfree asks a board for the company by name. Where a search may name a company fillfree
 doesn't know, it asks seven boards for one by that name, but only when you press "Look for them".
 
-**The job board.** As you set up, once you go on from the step for your resume, or as you restore a
-backup, or else the first time you open the Jobs page, fillfree downloads every country's open jobs
-from jobs.fillfree.app, and works out which fit you in your browser. They're files, the same for
-everyone. It lists all of them until you choose countries, there or in Settings, "Job board".
-Choosing no country turns it off: nothing more is downloaded, and what's here is deleted, but for
-jobs you've opened.
+**The job board.** As you set up, once you go on from the step for your resume, or once you press
+"restore a backup", or else the first time you open the Jobs page, fillfree downloads every
+country's open jobs from jobs.fillfree.app, and works out which fit you in your browser. They're
+files, the same for everyone. It lists all of them until you choose countries, there or in Settings,
+"Job board". Choosing no country turns it off: nothing more is downloaded, and what's here is
+deleted, but for jobs you've opened.
 
 To score them, it also downloads which jobs ask for the words in your profile. Neither your profile
 nor any word in it is sent. The words of all the jobs are split into numbered packs, dozens of words
