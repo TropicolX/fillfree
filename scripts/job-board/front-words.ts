@@ -55,8 +55,8 @@ const DUTCH = [
   'vacature(?:platform|site) voor ',
   '(?:leukste|mooiste) vacatures (?:in|voor) ',
   'duizenden vacatures',
-  'banen en vacatures',
-  'tijdelijke opdrachten',
+  // Not in the guard for them all: an "uitzendbureau bij jou in de buurt" is an agency.
+  '(?:banen en vacatures|tijdelijke opdrachten)(?! bij (?!toonaangevende ))',
   'interim professionals',
   'selectie(?:bureau|kantoor)',
   'rekrutering en selectie',
@@ -67,7 +67,8 @@ const DUTCH = [
 
 const FRENCH = [
   "missions? (?:d['’]|en )?intérim",
-  "(?<!par )intérim(?: (?:&|et)|,)|(?:travail|recrutement|spécialiste) (?:en |de l['’])?intérim",
+  // Not as one of the kinds of contract there are: "CDI, CDD, intérim, stage"
+  "(?<!par |[,/] ?|(?:cdi|cdd|et|ou) )intérim(?: (?:&|et)|,)|(?:travail|recrutement|spécialiste) (?:en |de l['’])?intérim",
   "site (?:d['’])?(?:offres? d['’])?emploi (?:dédié|spécialisé)",
   // A drug maker's is for those of health
   'site .{0,12}dédié aux professionnels(?! de (?:la )?santé)',
@@ -150,7 +151,7 @@ const SPACED = [
 export const NOT = String.raw`(?<!(?<!\p{L})(?:geen|keine?n?|nicht|no|not(?: an?)?|ohne|pas|sans|sin|statt|without) (?:d['’]|de )?(?:[\p{L}-]{1,30}(?:/| (?:en|ni|o|oder|of|or|ou|und) ))?)`;
 
 /** And what it says of its own: "Travel nurse jobs at Northwind Hospital". Not "at your service". */
-const AT_ITS_OWN = String.raw`(?!\p{L}*(?: (?:jobs?|positions?|roles?))? at (?!your ))`;
+const AT_ITS_OWN = String.raw`(?!\p{L}*(?: (?:jobs?|positions?|roles?))? at (?!your service(?!\p{L})))`;
 
 /** What tells, in what a front page says of its site, that its jobs are other companies'. */
 export const SAYS_OTHERS = new RegExp(
