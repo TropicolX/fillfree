@@ -295,6 +295,8 @@ describe('what a sentence asks for', () => {
       ...['I {have,hold} {a ,my ,}{valid ,current ,}{work ,working ,student ,}visa, cook in Kiel'],
       ...['{I’m,I am} {,here ,currently }on a {student,graduate,spouse} visa, cook in Kiel'],
       ...['I’m a cook on a student visa in Kiel', 'Currently on a student visa, cook in Kiel'],
+      ...['I’m a cook, on a student visa, in Kiel', 'I’m moving to Kiel on a student visa, cook'],
+      'I’m looking to be a cook in Kiel on a student visa',
       ...['I have {a,my} work permit, cook in Kiel', 'with {a,my} {visa,permit}, cook in Kiel'],
       ...['I{’m, am} a cook with a visa, in Kiel', 'in Kiel, with a work permit, cook'],
       ...['I have {a German,a German work,a residence,an open working} permit, cook in Kiel'],
@@ -543,6 +545,21 @@ describe('what a sentence asks for', () => {
     }
   });
 
+  it('is only a title where a way of working or a level is part of one', () => {
+    for (const role of [
+      'care home office clerk',
+      'nursing home office cook',
+      'hybrid electric vehicle clerk',
+      'hybrid car clerk',
+      'co-op coordinator',
+      'co-op program manager',
+    ])
+      eachAsks({ role, where: 'Kiel' }, `${role} in Kiel`);
+    eachAsks({ role: 'clerk', where: 'Kiel', levels: ['intern'] }, 'co-op clerk in Kiel');
+    eachAsks({ role: 'clerk', where: 'Kiel', work: 'remote' }, 'home office clerk in Kiel');
+    eachAsks({ role: 'electrician', where: 'Kiel', work: 'hybrid' }, 'hybrid electrician in Kiel');
+  });
+
   it('is a visa somebody helps with, or that an employer sponsors anyone for', () => {
     eachAsks(
       { role: 'cook', where: 'Kiel', moving: 'sponsors' },
@@ -711,6 +728,8 @@ describe('what a sentence asks for', () => {
     );
     for (const said of ['start up and ', 'start-up/', 'start-up / '])
       expect(asked(`${said}commissioning clerk`)?.search.foundOn, said).toBeUndefined();
+    for (const said of ['commissioning/', 'commissioning / '])
+      expect(asked(`${said}start-up clerk`)?.search.foundOn, said).toBeUndefined();
     // A trial's, or a factory's.
     for (const role of [
       'dock start up clerk',

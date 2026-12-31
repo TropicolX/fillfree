@@ -100,14 +100,14 @@ const NEAR = phrase(
 
 /** Each way of working, and "remote" by its other names put as that. */
 const HOME =
-  '(?:fully|full|100%|completely)[- ]remote|remote(?:ly|[- ]first|[- ]only|[- ]friendly)(?: work(?:ing)?)?|from home|home[- ]?based|(?<!the )home[- ]?office|wfh';
+  '(?:fully|full|100%|completely)[- ]remote|remote(?:ly|[- ]first|[- ]only|[- ]friendly)(?: work(?:ing)?)?|from home|home[- ]?based|(?<!(?:the|care|nursing|residential|rest|funeral) )home[- ]?office|wfh';
 const REMOTE = phrase(HOME);
 /** Jobs that aren't done from home: a drone's pilot is at the site. */
 const REMOTE_JOB = phrase('remote (sensing|pilot)s?');
 const WORLD = phrase('(?:anywhere )?(?:in|around|across|all over) the world');
 /** A cloud and a car can be one too. */
 const HYBRID = phrase(
-  'hybrid(?! (?:clouds?|infrastructure|vehicles?|cars?)(?!\\p{L}))(?: work(?:ing)?)?',
+  'hybrid(?! (?:clouds?|infrastructure|(?:electric )?(?:vehicles?|cars?))(?!\\p{L}))(?: work(?:ing)?)?',
 );
 const ONSITE = phrase(
   '(?:fully |100% )?on[- ]?site|in[- ](?:the )?office|office[- ]based|in[- ]person',
@@ -141,7 +141,7 @@ const LEVEL_PHRASES: readonly { levels: readonly Level[]; words: RegExp; isTitle
       [
         `(?:(?:summer|winter|spring) )?(?:internships?|interns)${RUNS_IT}`,
         `(?:(?:summer|industrial|student) placements?|placements)${RUNS_IT}|placement(?: (?:years?|students?|schemes?|program(?:me)?s?)${RUNS_IT}|${ENDS})`,
-        'working students?|(?<!at (?:the )?)co-?ops?',
+        `working students?|(?<!at (?:the )?)co-?ops?${RUNS_IT}`,
       ].join('|'),
     ),
   },
@@ -273,8 +273,9 @@ const HAS_VISA = phrase(
     `(?<!(?:that|which|to) )(?:(?:already )?have(?: got)?|hold|i’ve(?: got)?) ${WITH_ONE}(?! (?:jobs?|roles?|positions?)(?!\\p{L}))`,
     // Not "I'm looking for a cook job with a visa".
     `(?<=(?:^|[,;.] ?|i(?:’m| am) (?:(?!(?:jobs?|roles?|positions?|work)(?!\\p{L}))[^,;.\\n])*))with (?=an? |my )${WITH_ONE}`,
-    // "I'm on a student visa", but not "jobs on a skilled worker visa", nor one they'd move on.
-    `(?<=(?:^|i(?:’m| am)(?!\\p{L})(?:(?!(?:jobs?|roles?|positions?|work|to)(?!\\p{L}))[^,;.])*)\\s*)(?:here )?on (?=an? |my |${KIND})${WITH_ONE}`,
+    // "I'm on a student visa", but not "jobs on a skilled worker visa", nor one an employer has to
+    // sponsor that they'd move on: "I'm hoping to move to Kiel on a blue card".
+    `(?<=(?:^|[,;.]|(?:^\\s*to|i(?:’m| am))(?!\\p{L})(?:(?!(?:jobs?|roles?|positions?|work)(?!\\p{L}))[^,;.])*)\\s*)(?:here )?(?!(?<=[,;.]\\s*|\\sto [^,;.]*)on (?:an? )?${KIND})on (?=an? |my |${KIND})${WITH_ONE}`,
     `(?<=i(?:’m| am) )${WITH_ONE} holder|(?:${KIND}|${VISA}) holder`,
   ].join('|'),
 );
@@ -330,7 +331,7 @@ const NEWEST = phrase(
 
 /** Not "study start up", which is a part of a trial, nor a plant's. */
 const STARTUPS = phrase(
-  '(?:early[- ]stage |seed |yc |series [a-d] )?(?<!(?:site|study|trial|commissioning(?: and| &)?) )(?:start-?ups?|start ups|(?<=(?:^|(?:\\ba|\\bat|\\bfor) ))start up)(?! ?(?:and|&|/) ?commissioning)',
+  '(?:early[- ]stage |seed |yc |series [a-d] )?(?<!(?:site|study|trial|commissioning(?: ?(?:and|&|/))?) ?)(?:start-?ups?|start ups|(?<=(?:^|(?:\\ba|\\bat|\\bfor) ))start up)(?! ?(?:and|&|/) ?commissioning)',
 );
 /** The boards of startups' jobs, whichever there is first. */
 const OF_STARTUPS = ['Work at a Startup', 'Startup Jobs'];
