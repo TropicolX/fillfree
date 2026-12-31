@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import { asThey } from './they';
+
+/* Somebody nobody called he or she (SPEC 2.4), on made-up sentences. */
+
+const TOLD = 'A student I was helping told a passenger the wrong ramp.';
+
+describe('somebody they never called he or she', () => {
+  it('is “they”, with the verb it takes', () => {
+    for (const [said, as] of [
+      ['She told a passenger the wrong ramp.', 'They told a passenger the wrong ramp.'],
+      [
+        'I could see he was upset and he wasn’t sure.',
+        'I could see they were upset and they weren’t sure.',
+      ],
+      ['She’s fine now, and she’s told them.', 'They’re fine now, and they’ve told them.'],
+      ['He has a list and he doesn’t use it.', 'They have a list and they don’t use it.'],
+      [
+        'She really knows it, and she tries. He goes first.',
+        'They really know it, and they try. They go first.',
+      ],
+      ['He always asks, and she just watches.', 'They always ask, and they just watch.'],
+      ['I asked her what she’d said.', 'I asked them what they’d said.'],
+      ['I asked her, then I took her list.', 'I asked them, then I took their list.'],
+      ['It was her idea and I told her.', 'It was their idea and I told them.'],
+      [
+        'I gave him his list and he did it himself.',
+        'I gave them their list and they did it themselves.',
+      ],
+      ['It was hers, and she did it herself.', 'It was theirs, and they did it themselves.'],
+      ['Her list was wrong.', 'Their list was wrong.'],
+      ['I let her know and she tried it.', 'I let them know and they tried it.'],
+      ['I helped her find it, on her list.', 'I helped them find it, on their list.'],
+      [
+        'I gave her two days. I liked her two lists.',
+        'I gave them two days. I liked their two lists.',
+      ],
+      ['I told her everything, quietly.', 'I told them everything, quietly.'],
+      ['I was annoyed and so was she.', 'I was annoyed and so were they.'],
+      [
+        'He as well as I knew. He lies, and he tries.',
+        'They as well as I knew. They lie, and they try.',
+      ],
+    ] as const)
+      expect(asThey(said, TOLD), said).toBe(as);
+  });
+
+  it('is left as they said it where they did, one and not the other', () => {
+    expect(asThey('She told him her idea.', 'My sister had an idea.')).toBe(
+      'She told them her idea.',
+    );
+    expect(asThey('He took his list.', 'A guy had a list.')).toBe('He took his list.');
+    expect(asThey('She took it.', 'She took it.')).toBe('She took it.');
+  });
+
+  it('is nothing in words that only have one inside', () => {
+    const plain = 'There were others there, and the shed was here. This is where he';
+    expect(asThey('There were others there, and the shed was here.', TOLD)).toBe(
+      'There were others there, and the shed was here.',
+    );
+    expect(asThey(plain, TOLD)).toBe(
+      'There were others there, and the shed was here. This is where they',
+    );
+  });
+});
