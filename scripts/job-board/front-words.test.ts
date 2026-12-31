@@ -135,10 +135,11 @@ describe('what a front page says of its site', () => {
     'Het vacatureplatform voor koks',
     'De vacaturesite voor koks',
     'De leukste vacatures in Haarlem',
-    ...['jou in de buurt', 'leuke bedrijven', 'onze klanten', 'toonaangevende werkgevers'].map(
+    ...['jou in de buurt', 'leuke bedrijven', 'onze klanten', 'toonaangevende ziekenhuizen'].map(
       (whom) => `De leukste vacatures in de zorg bij ${whom}`,
     ),
     'De mooiste vacatures in Haarlem | Vind werk bij Kelpline',
+    'De leukste vacatures in de zorg nabij Haarlem',
     'De mooiste vacatures voor koks',
     'Duizenden vacatures',
     'Banen en vacatures',
