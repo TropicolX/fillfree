@@ -119,6 +119,9 @@ describe('what a draft made up', () => {
         ['They got away on time.', 'on time'],
         ['Bookings went up.', 'Bookings went up'],
         ['It wasn’t raining and it went perfectly.', 'perfectly'],
+        ['In no time bookings doubled.', 'doubled'],
+        ['With no training I was praised.', 'praised'],
+        ['There was no doubt they were impressed.', 'impressed'],
       ],
       ['a bigger part', ['I ran the ramp.', 'ran'], ['I led it.', 'led']],
     ];
