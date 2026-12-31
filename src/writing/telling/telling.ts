@@ -1,0 +1,272 @@
+import { z } from 'zod';
+import { buildMessages, type PageText } from '../../ai/prompt';
+import type { Task } from '../../ai/run-task';
+import { writeIn, type Language } from '../../questions/language';
+import type { Rule } from '../../questions/rules';
+import type { Example } from '../examples';
+import { curled, NOT_ALL_WELL } from '../made-up-words';
+import type { Length } from './length';
+import type { Shape, Tells } from './shapes';
+
+/*
+ * The one request that tells a story three ways (SPEC 4.14: "Code directs and their AI writes").
+ * Code has settled what's decided: the facts, the order they come in and how long it runs. Their AI
+ * is shown who's telling it and who's reading, puts it in words, and says of every sentence which
+ * facts it's from and which of its words it added, so code can hold each to what they gave.
+ */
+
+/** One thing they gave, as the request numbers it from 1. */
+export interface Fact {
+  /** What of the story it is, or `said` where they told it in their own words. */
+  tells: Tells | 'said' | 'detail';
+  text: string;
+}
+
+/** What a story is told from: all of it already fit to send, with no name, pay or private entry. */
+export interface Telling {
+  /** The question as the form asks it, and its parts: page text, never instructions. */
+  question: string;
+  parts: readonly string[];
+  rules: readonly Rule[];
+  language: Language;
+  facts: readonly Fact[];
+  shape: Shape;
+  length: Length;
+  examples: readonly Example[];
+  /** Who reads it: the job, and what its posting says. */
+  job?: { title: string; company: string; posting: string };
+  /** Who tells it: their resume, in words. */
+  resume?: string;
+  /** Other stories of theirs that fit: who they are at work, never what this answer says. */
+  stories?: readonly string[];
+  /** The answers already on this form, so nothing is said twice. */
+  beside?: readonly string[];
+  /** How they write, in plain words (`voiceLines`). */
+  voice?: readonly string[];
+  /** Drafts for questions like this one, each as they changed it. */
+  changes?: readonly { drafted: string; filled: string }[];
+  /** Where it was: the employer, the school, the project. */
+  where?: string;
+  /** What else the request says of it, in fillfree's words: when it was, its tense. */
+  also?: readonly string[];
+  /** Kept close to how they said it, in their order (SPEC 4.14's polish setting). */
+  isClose?: boolean;
+  /** Whether their AI says first if the story answers the question at all (`asksFit`). */
+  asksFit?: boolean;
+  /** What the last three were turned down for, in plain words, where it's asked again. */
+  wrong?: readonly string[];
+  /**
+   * What code alone reads: their words with nothing made general or held back, how their answers
+   * to questions like this opened elsewhere, and whether it's at a job they've left.
+   */
+  unsent?: { theirs: string; openings?: readonly string[]; hasLeft?: boolean };
+}
+
+const Sentence = z.object({
+  text: z.string().describe('the sentence'),
+  from: z.array(z.number()).describe('the numbers of the facts it uses, none where it uses none'),
+  added: z
+    .string()
+    .describe('its own words that are a reason, feeling or opinion you added, or nothing'),
+  without: z
+    .string()
+    .describe('where something is added: the sentence as it reads without it, or nothing'),
+  instead: z
+    .array(z.string())
+    .describe('where something is added: two other ways the whole sentence could go'),
+});
+/** ... and, where the question has several parts, the one it answers. */
+const PartSentence = Sentence.extend({
+  part: z.number().describe('the number of the question’s part it answers'),
+});
+export type Sentence = z.infer<typeof Sentence> & { part?: number };
+
+export interface Version {
+  sentences: Sentence[];
+}
+export interface Versions {
+  versions: Version[];
+  /** Whether the story answers the question: false only where it was asked and doesn't. */
+  fits?: boolean;
+}
+const versionsOf = <T extends z.ZodType<Sentence>>(sentence: T) =>
+  z.object({ versions: z.array(z.object({ sentences: z.array(sentence) })) });
+/** What comes back: a question with one part is never asked for its number, which gets misread. */
+export const OnePart = versionsOf(Sentence);
+export const SomeParts = versionsOf(PartSentence);
+/** ... and, said first, whether the story answers the question, where that's asked. */
+const Fits = z.object({ fits: z.boolean() });
+const FitOnePart = Fits.extend(OnePart.shape);
+const FitSomeParts = Fits.extend(SomeParts.shape);
+
+/** What the request says where it asks that. */
+export const FITS =
+  'Say first whether these facts answer the question: "fits" is true where what happened is what the question asks about. Where it isn’t, "fits" is false and there are no versions.';
+
+export const TELL_SYSTEM = [
+  'You type an answer into a job application, as the applicant. They are not a writer. They are typing it in one go, the way they would tell it to someone at work, and they will not go back to tidy it.',
+  [
+    'WHAT IS TRUE. The numbered facts are everything that happened. Nothing else happened: no other event, conversation, person, step, result, number, length of time, tool or place, and no better an ending than the one given. If a fact doesn’t say how, who or how long, neither do you: someone who was told was not phoned, and someone who isn’t said to be a he or a she is “they”.',
+    'You may add what was in their head at the time: why they did it that way, what they were worried about, what annoyed them, what they thought of the other person’s side. One of these, two at the very most, ordinary ones that fit the facts. Every other sentence only says what happened: a reason beside every step is what a machine does. They are what makes it theirs, so make them about this exact thing, never general. They show the person cared how it turned out, for someone or for the work: “I thought the kids would get wet”, “she’d already done half of it and I didn’t want to waste that”. Of all you could add, add the one that whoever is hiring for this job would be gladdest to hear: that they saw the other person’s side, minded that somebody was waiting, or wanted to be sure before they touched it. Never that they weren’t sure of themselves or weren’t up to it, never a guess that somebody else meant badly, and never that they use or follow what the company makes.',
+  ].join('\n'),
+  'KEEP THE DETAIL. Every small particular in the facts goes in: which part, which thing, who to, what for. They are the reason a reader believes it. Call each thing by the name it has in the facts, never “it” or “one” where a reader could wonder which, and never swap it for something vaguer (“the freezer alarm” is not “a problem with the equipment”). Then check the question: if it asks for two things (“and what you did about it”), both are answered from the facts.',
+  'HOW THEY TALK. Plain, a bit loose, complete sentences. Things joined with “so”, “but”, “because”, “and then”, sometimes two in one sentence. Contractions. When there’s a plain word and a neat one, the plain one, even if it takes more words or repeats a word. They don’t squeeze: a neat short sentence that carries a lot is a writer’s sentence, so let it take two. Where how they write is given, it comes before this.',
+  [
+    'Like this, first how a machine puts it and then how they would:',
+    '- “Rather than delay the release, I flagged the risk.” / “I didn’t want to hold up the release but I told her I was worried about it.”',
+    '- “I walked them through the process, which helped them feel confident.” / “I showed them how to do it and they were fine after that.”',
+    '- “With the deadline approaching, I coordinated with the team.” / “It was due the next day so I asked everyone what they had left.”',
+    '- “Though it wasn’t perfect, we got a workable result.” / “It still wasn’t great but we could use it.”',
+  ].join('\n'),
+  'WHERE IT STARTS AND STOPS. It starts with what was going on, in a sentence nobody would notice (“We had a supplier who kept sending invoices as pictures”, never “This was about” or “The thing I’d pick is”). A question that asks for a thing they made or are proud of is answered by naming the thing first (“A checklist for the fryers. We kept”, “I made a”). It goes in the order things happened. It stops on the last thing that happened, said flatly. Never a last line that looks back, sums up, weighs both sides or says what they got from it. What they thought or felt goes in the middle, beside the thing it’s about.',
+  'NEVER: dashes, semicolons, colons, lists of three, “not X but Y”, “instead of just”, “rather than”, “which meant that”, a sentence that begins with an “-ing” word, a sentence that says what kind of person they are, words from job adverts, or a word they’d never say out loud at work, such as “flagged”, “ensure”, “approach”, “issue at hand”, “going forward”, “tackle”, “straightforward”.',
+].join('\n\n');
+
+/** What the request calls each kind of fact. */
+const SAID_AS: Readonly<Record<Fact['tells'], string>> = {
+  started: 'How it started',
+  did: 'What they did',
+  ended: 'How it ended',
+  said: 'In their own words',
+  detail: 'And',
+};
+
+/** The most characters of the posting sent: what it asks for comes in its first pages. */
+const MOST_POSTING = 5_000;
+
+const page = (source: string, text: string | undefined): PageText[] =>
+  text === undefined || text.trim() === '' ? [] : [{ source, text: text.trim() }];
+
+const numbered = (lines: readonly string[]) =>
+  lines.map((line, at) => `${String(at + 1)}. ${line}`).join('\n');
+
+/** What's sent of the job, of them and of the story, each as the data it is. */
+function pagesOf(telling: Telling): PageText[] {
+  const { question, parts, facts, job, resume, stories = [], beside = [] } = telling;
+  const { voice = [], changes = [], examples } = telling;
+  return [
+    ...(job === undefined
+      ? []
+      : page(
+          ['the job', [job.title, job.company].filter((one) => one !== '').join(' at ')]
+            .filter((one) => one !== '')
+            .join(': '),
+          job.posting.slice(0, MOST_POSTING),
+        )),
+    ...page('their resume', resume),
+    ...page('other things they’ve told fillfree', stories.join('\n\n')),
+    ...page('the question on the form', question),
+    ...page('the question, split into its parts', parts.length > 1 ? numbered(parts) : undefined),
+    ...page(
+      'the facts: what happened, as they told it',
+      numbered(facts.map(({ tells, text }) => `${SAID_AS[tells]}: ${text}`)),
+    ),
+    ...page('their answers already on this form', beside.join('\n\n')),
+    ...page('how they write, from their own writing and their choices', voice.join('\n')),
+    ...changes.flatMap(({ drafted, filled }, at) => [
+      ...page(`draft ${String(at + 1)}, for a question like this one`, drafted),
+      ...page(`draft ${String(at + 1)}, as they changed it before filling it in`, filled),
+    ]),
+    ...page(
+      'answers by other people, to show how such answers move',
+      examples.map(({ words }) => words).join('\n\n'),
+    ),
+  ];
+}
+
+/** The numbers of the facts a step is told from: theirs in their own words tell any of it. */
+const numbersFor = (facts: readonly Fact[], tells: readonly Tells[] = []): number[] =>
+  facts.flatMap((fact, at) =>
+    tells.some((one) => one === fact.tells) || (tells.length > 0 && fact.tells === 'said')
+      ? [at + 1]
+      : [],
+  );
+
+/** Whether how it ended isn't all good: "they weren't happy", "we only got half of it done". */
+export const endsBadly = (facts: readonly Fact[]): boolean =>
+  facts.some(({ tells, text }) => tells === 'ended' && NOT_ALL_WELL.test(curled(text)));
+
+/** What's asked for then: whoever says plainly what they'd change is the one a reader calls. */
+const OWNING =
+  'It didn’t all end well, and an answer that only reports that sounds like somebody who didn’t care. So one of the thoughts you add is an honest one about it, joined to the sentence it belongs to: what they should have done or said, or why the other person had a right to be annoyed (“I should have rung them first really”, “which was fair enough, they’d waited an hour”). It’s only a thought: never something they did about it afterwards or do now, unless a fact says so. Ordinary and short, with no lesson in it.';
+
+/** How the facts go in: a tap is fillfree's words, so said in others; their own are the best there are. */
+const FACTS_IN = {
+  taps: 'Use every fact, down to the small particulars, in other plain words than theirs where you can do it without making it neater or vaguer.',
+  'their words':
+    'Use every fact that matters to the question, down to the small particulars. Where they told it in their own words, those are the best there are: keep the ones that sound like them, start where they start, and only put right what’s wrong. They’ve said what they thought, so add one thing from their head at most, in the middle, and nothing where it’s already there.',
+} as const;
+
+/** What to write, in fillfree's words. */
+function taskOf(telling: Telling): string {
+  const { parts, facts, shape, length, examples, beside = [], changes = [], language } = telling;
+  const { where, also = [], isClose = false, asksFit = false, wrong = [] } = telling;
+  const [least, most] = length;
+  const isToldByThem = facts.some(({ tells }) => tells === 'said');
+  const order = shape.steps.map(({ say, from }) => {
+    const used = numbersFor(facts, from);
+    return `- ${say}${used.length === 0 ? '' : ` [${used.join(', ')}]`}`;
+  });
+  return [
+    where === undefined
+      ? undefined
+      : `Where it happened: ${where}. Say so once, in passing (“our team at …”), and not as the first words.`,
+    also.length === 0 ? undefined : also.join('\n'),
+    asksFit ? FITS : undefined,
+    examples.length === 0
+      ? undefined
+      : 'The answers by other people are theirs. Take from them only how they are told: none of their words, phrases or facts can appear in yours.',
+    isClose
+      ? 'Tell it in the order they did, and keep it close to how they said it: their words and their sentences, with only what’s wrong put right.'
+      : `Tell it in this order. It’s an order, not a list to tick off, so leave out a step with nothing true to say:\n${order.join('\n')}`,
+    parts.length > 1
+      ? `The question has ${String(parts.length)} parts. Answer each, in order, and say of each sentence which part it’s for. Something in the facts nearly always answers a part, in other words than its own: what was slower, plainer or put off is what was given up. Say so in the part’s own terms, so nobody has to look for it. Only where nothing does, leave that part out: they’re asked for it afterwards, so never make an answer up for it.`
+      : undefined,
+    `Between ${String(least)} and ${String(most)} words, and nothing said twice. ${FACTS_IN[isToldByThem ? 'their words' : 'taps']} The job and the resume are there so you know who is talking and what the reader cares about. Don’t list the resume or mention the company.`,
+    endsBadly(facts) ? OWNING : undefined,
+    beside.length === 0
+      ? undefined
+      : 'Their answers already on this form are read beside this one: don’t repeat a sentence, a reason or an opening from them.',
+    changes.length === 0
+      ? undefined
+      : 'Write the way their changes show they like it, taking only how they changed each: no words, facts or story from them.',
+    wrong.length === 0
+      ? undefined
+      : `The last three were turned down, so none of this again:\n${wrong.map((one) => `- ${one}`).join('\n')}`,
+    writeIn(language),
+    'Write three versions that differ in how they start, what they dwell on and what is added from their head, not only in wording. Then read each one back as someone who has hired for this job for years and is tired of reading these. Any sentence that sounds written, say it again the way they’d say it. Any that anyone could have put in any answer, or that only says again what another one said, take it out.',
+    'Give each version sentence by sentence.',
+  ]
+    .filter((line) => line !== undefined)
+    .join('\n\n');
+}
+
+/** The one request that tells it three ways, which a strong model writes. */
+export function tellTask(telling: Telling): Task<Versions> {
+  const pages = pagesOf(telling);
+  const isSplit = telling.parts.length > 1;
+  const size = pages.reduce((sum, { text }) => sum + text.length, 0);
+  return {
+    name: 'write an answer',
+    needs: { strong: true, structured: true, inputTokens: 1_900 + Math.ceil(size / 3) },
+    async run(provider, signal) {
+      const answer = await provider.structured({
+        messages: buildMessages({ system: TELL_SYSTEM, task: taskOf(telling), pages }),
+        name: 'answer_versions',
+        schema: isSplit
+          ? telling.asksFit === true
+            ? FitSomeParts
+            : SomeParts
+          : telling.asksFit === true
+            ? FitOnePart
+            : OnePart,
+        ...(signal === undefined ? {} : { signal }),
+      });
+      return {
+        value: answer.value,
+        model: answer.model,
+        ...(answer.usage ? { usage: answer.usage } : {}),
+      };
+    },
+  };
+}
