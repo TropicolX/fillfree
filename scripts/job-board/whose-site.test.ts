@@ -36,7 +36,11 @@ describe('whose a site is', () => {
     ],
     ['kelpline.example', page('', 'Jobs @ Kelpline Ports'), 'Kelpline Ports'],
     ['kelpline.example', page('', 'Offene Stellen bei Kelpline Ports'), 'Kelpline Ports'],
+    ['kelpline.example', page('', 'Karriere bei der Kelpline Ports'), 'Kelpline Ports'],
     ['kelpline.example', page('', 'Empleos en Kelpline Ports'), 'Kelpline Ports'],
+    ['kelpline.example', page('', 'Lediga jobb hos Kelpline Ports'), 'Kelpline Ports'],
+    ['kelpline.example', page('', 'Kelpline Ports Career Opportunities'), 'Kelpline Ports'],
+    ['kelpline.example', page('', 'Kelpline Ports Karriereportal'), 'Kelpline Ports'],
     ['xn--fjrdvik-r1a.example', page('', 'Night boats | Fjørdvik'), 'Fjørdvik'],
     ['www.kelpline.or.jp', page('', 'Kelpline Ports'), 'Kelpline Ports'],
     // A name that's a number, and a title with nothing said beside the name.
@@ -124,6 +128,75 @@ describe('whose a site is', () => {
     ['varbi.com', 'Varbi'],
   ])('is by the part of its address that’s a name: %s', (host, owner) => {
     expect(ownerOf(host, page('', 'Night boats'))).toBe(owner);
+  });
+
+  it.each([
+    // Beside what the system calls each site on it.
+    ['Careers site | Kelp &amp; Line', 'Kelp & Line'],
+    ['Kelp &amp; Line - Careers website', 'Kelp & Line'],
+    ['Karriärsida - Kelp &amp; Line', 'Kelp & Line'],
+    ['Kelp &amp; Line - Site d’offres d’emploi', 'Kelp & Line'],
+    ['Kelp &amp; Line - Site d&#39;offres d&#39;emploi', 'Kelp & Line'],
+    ['Kelp &amp; Line OG - Stellenportal', 'Kelp & Line OG'],
+    // Or with a word for its jobs.
+    ['Lediga jobb hos Kelp &amp; Line', 'Kelp & Line'],
+    ['Karriere bei Kelp &amp; Line', 'Kelp & Line'],
+    ['Karriere bei der Kelp &amp; Line GmbH', 'Kelp & Line GmbH'],
+    ['Careers at Kelp &amp; Line', 'Kelp & Line'],
+    ['Jobs @ Kelp &amp; Line', 'Kelp & Line'],
+    ['Kelp &amp; Line Career Opportunities | Night boats', 'Kelp & Line'],
+    ['Kelp &amp; Line Career Site', 'Kelp & Line'],
+    ['Kelp &amp; Line Karriereportal', 'Kelp & Line'],
+    // Not where that's nobody, the system itself, or could be either of two.
+    ['Lediga jobb hos oss', 'KLP'],
+    ['Open Jobs', 'KLP'],
+    ['Current Career Opportunities', 'KLP'],
+    ['Night Jobs | Kelp &amp; Line', 'KLP'],
+    ['Start a career with purpose', 'KLP'],
+    ['Welcome to our Career Site', 'KLP'],
+    ['Offene Stellen - Stellenportal', 'KLP'],
+    ['Jobs at a line that sails by night', 'KLP'],
+    ['Onze vacatures | Night boats', 'KLP'],
+    ['Careers site', 'KLP'],
+    ['Careers site | Talexio', 'KLP'],
+    ['Careers site | Kelp &amp; Line | Night boats', 'KLP'],
+    ['Kelp &amp; Line | Night boats', 'KLP'],
+  ])('is on a system the one its title says the jobs are of: %s', (title, owner) => {
+    expect(ownerOf('klp.talexio.com', `${page('', title)}<p>Sail with KLP`)).toBe(owner);
+  });
+
+  it('is by its address before that where it’s long enough to tell, and the page writes it', () => {
+    for (const title of ['Career Site | Login', 'Night Career Opportunities']) {
+      const front = page('', title);
+      expect(ownerOf('kelpline.csod.com', `${front}<p>Sail with Kelp Line`)).toBe('Kelp Line');
+    }
+    // Where the page doesn't, the name in the address may be an old one.
+    const title = page('', 'Career Site | Tidewater');
+    expect(ownerOf('kelpline.csod.com', `${title}<p>Sail with us`)).toBe('Tidewater');
+  });
+
+  it('is only on a system the one its title says the jobs are of', () => {
+    const title = page('', 'Lediga jobb hos Kelp &amp; Line');
+    expect(ownerOf('klp.example', title)).toBe('Klp');
+  });
+
+  it.each([
+    ['kelpline-karriere.dvinci-hr.com', 'Night boats', 'Kelp Line'],
+    ['kelpline-recrute.talent-soft.com', 'Kelpline Ports', 'Kelpline Ports'],
+    ['careers-kelpline.careers.flair.hr', 'Night boats', 'Kelp Line'],
+    ['bewerbung-tidewater.dvinci-hr.com', 'Night boats', 'Tidewater'],
+    ['bewerbung-tidewater.dvinci-hr.com', 'Bewerbung | Tidewater Ports', 'Tidewater Ports'],
+    ['karriere-kelpline.dvinci-hr.com', 'Karriere | Kelpline Ports', 'Kelpline Ports'],
+    // All of it goes first where the page has it, as that can be the name, or its start.
+    ['jobs-for-all.catsone.com', 'All | Jobs for All', 'Jobs for All'],
+    ['job-harbour.dvinci-hr.com', 'Job Harbour Ports GmbH | Night boats', 'Job Harbour Ports GmbH'],
+    ['career-harbour.dvinci-hr.com', 'Harbour Login | Career Harbour', 'Career Harbour'],
+    ['all-hands-jobs.catsone.com', 'Night boats', 'All Hands Jobs'],
+    // On its own domain it's a part of the name.
+    ['tidewater-jobs.example', 'Night boats', 'Tidewater Jobs'],
+  ])('is by a system’s address without its word for jobs: %s', (host, title, owner) => {
+    const front = `${page('', title)}<p>Sail with Kelp Line, or All Hands Jobs`;
+    expect(ownerOf(host, front)).toBe(owner);
   });
 
   it('is else by its address, as where its pages have a name that’s nobody’s', () => {
