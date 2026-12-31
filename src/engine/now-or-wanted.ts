@@ -41,15 +41,27 @@ const JOB_BEGAN = new RegExp(
   'u',
 );
 
+/** A part's own heading, for whatever it asks: "Employment history", "Work experience 1". */
+const PAST_PART = new RegExp(
+  String.raw`^(?:(?:your|my|the) )?(?:${PAST}|${JOB}|employment)(?: \d+)?$`,
+  'u',
+);
+/** In such a part, still the job they'd take: "When could you start?", "Earliest start date". */
+const COULD_START = /\b(?:able|availab\w*|can|could|earliest|notice|soon\w*)\b/;
+
+const plain = (words: string) => words.toLowerCase().replaceAll('’', "'");
 const asked = ({ label, group, hint }: Field) =>
-  [label, group, hint].filter(Boolean).join('. ').toLowerCase().replaceAll('’', "'");
+  plain([label, group, hint].filter(Boolean).join('. '));
+const isInPastPart = ({ group }: Field) => PAST_PART.test(plain(group).trim());
 
 /** Whether a question about pay asks, or asks too, what they earn or have earned. */
 export function asksWhatTheyEarn(field: Field): boolean {
   const words = asked(field).replace(WE_ASK, ' ');
-  if (EARNS.test(words) || (WHAT_IS.test(words) && !LIKED.test(words))) return true;
+  const isTheirs = WHAT_IS.test(words) || isInPastPart(field);
+  if (EARNS.test(words) || (isTheirs && !LIKED.test(words))) return true;
   return SAYS_NOW.test(words.replace(WANTED_NOW, ' '));
 }
 
 /** Whether a question about a start date is on a job they have or had, or on their studies. */
-export const asksWhenAJobBegan = (field: Field): boolean => JOB_BEGAN.test(asked(field));
+export const asksWhenAJobBegan = (field: Field): boolean =>
+  isInPastPart(field) ? !COULD_START.test(plain(field.label)) : JOB_BEGAN.test(asked(field));
