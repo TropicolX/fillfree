@@ -3314,8 +3314,8 @@ packages:
   undici-types@7.30.5:
     resolution: {integrity: sha512-a7IeEusGkDAIezxBxsQW2NZLJrNtxPChjxarkNgU2st5aaIq1Ergu5s0NuU3yJE64bUrj92BGWSWFoCpEEHUng==}
 
-  undici@7.30.2:
-    resolution: {integrity: sha512-mLyPQnHwUxaM/rideoK/+KL8DaAJLRl4aBCfmX444aCSLnIaomqPLtNRe2jdCYcsk5wZzXrDIQC8ZeYNRAYyIA==}
+  undici@7.30.5:
+    resolution: {integrity: sha512-i3Q7zyqV+qOwVSWUtILr0mXTQt0oUevFobbyCKiQ2MZKgYufbel4+RtdTcfvFt89g0kIaLkTzuYsNZNrUNnwHA==}
     engines: {node: '>=20.18.1'}
 
   unicode-properties@2.0.2:
@@ -4916,7 +4916,7 @@ snapshots:
       parse5: 7.3.0
       parse5-htmlparser2-tree-adapter: 7.1.0
       parse5-parser-stream: 7.1.2
-      undici: 7.30.2
+      undici: 7.30.5
       whatwg-mimetype: 4.0.0
 
   chokidar@5.0.0:
@@ -5931,7 +5931,7 @@ snapshots:
       saxes: 6.0.0
       symbol-tree: 3.2.4
       tough-cookie: 6.1.1
-      undici: 7.30.2
+      undici: 7.30.5
       w3c-xmlserializer: 5.0.0
       webidl-conversions: 8.0.1
       whatwg-mimetype: 5.0.0
@@ -7048,7 +7048,7 @@ snapshots:
 
   undici-types@7.30.5: {}
 
-  undici@7.30.2: {}
+  undici@7.30.5: {}
 
   unicode-properties@2.0.2:
     dependencies:
