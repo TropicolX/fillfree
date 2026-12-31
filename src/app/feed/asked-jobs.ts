@@ -10,6 +10,7 @@ import {
   type PageAsked,
   type PageOf,
   type RowOf,
+  type SearchedBy,
 } from '../../job-board/job-list';
 import { isOnBoard, type ListedJob } from '../../job-board/listed';
 import { type BoardTable, openTable, tableOf } from '../../job-board/table';
@@ -65,6 +66,8 @@ export interface AskedJobs {
   othersOf: (id: string) => Promise<Others | undefined>;
   /** Works out every job's fit, and whatever else is asked of them all, until it's no longer wanted. */
   workOut: (gone: AbortSignal) => Promise<void>;
+  /** Reads what a search by something asks of every job, before there's one. */
+  ready: (by: SearchedBy) => Promise<void>;
   /** Has a job, by its id before, be another in its place: as it's kept, or with more known of it. */
   become: (id: string, job: ListedJob) => Promise<void>;
   /** Whether the list has an order by fit, by the fits of every job or of those that are known. */
@@ -244,6 +247,12 @@ export class JobsHere implements AskedJobs {
 
   othersOf(id: string) {
     return Promise.resolve(this.list.othersOf(id));
+  }
+
+  async ready(by: SearchedBy): Promise<void> {
+    // After whatever else is asked by then, as someone waits for that.
+    await new Promise((resolve) => setTimeout(resolve));
+    this.list.ready(by);
   }
 
   async become(id: string, job: ListedJob): Promise<void> {

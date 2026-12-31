@@ -17,6 +17,7 @@ import {
   listsOver,
   type PageAsked,
   type RowOf,
+  type SearchedBy,
 } from './job-list';
 import { isOnBoard, listedFrom, type ListedJob } from './listed';
 import { HOUR, openTable, TableFile, tableOf } from './table';
@@ -179,6 +180,74 @@ const NONE_SENT: ReadonlySet<string> = new Set();
 const asked = (over: Partial<PageAsked> = {}): PageAsked => ({
   ...{ search: {}, now: NOW, order: 'newest', page: 1, size: 25, sent: NONE_SENT },
   ...over,
+});
+
+describe('a table made ready for a search', () => {
+  /** The made-up table, and how often a job's own is read of it since it was last asked. */
+  const counted = () => {
+    let reads = 0;
+    const jobs = new Proxy(TABLE.jobs, {
+      get: (of, name) => {
+        reads += 1;
+        return Reflect.get(of, name) as unknown;
+      },
+    });
+    const placeAt = (at: number) => {
+      reads += 1;
+      return TABLE.placeAt(at);
+    };
+    const payAt = (at: number) => {
+      reads += 1;
+      return TABLE.payAt(at);
+    };
+    const sinceThen = () => {
+      const those = reads;
+      reads = 0;
+      return those;
+    };
+    return { table: { ...TABLE, jobs, placeAt, payAt }, sinceThen };
+  };
+  const WAYS: [SearchedBy, JobSearch][] = [
+    ['role', { role: 'pilot' }],
+    ['where', { where: 'haarlem' }],
+    ['work', { work: 'onsite' }],
+    ['levels', { levels: ['senior'] }],
+    ['moving', { moving: 'sponsors' }],
+    ['languages', { languages: ['English', 'Swedish'] }],
+    ['pay', { pay: { atLeast: 40_000, currency: 'SEK' } }],
+    ['posted', { posted: 'month' }],
+    ['foundOn', { foundOn: 'Lever' }],
+  ];
+
+  it.each(WAYS)(
+    'has all that’s asked of each job by “%s” read once, before it is',
+    (by, search) => {
+      const { table, sinceThen } = counted();
+      const lists = listsOver(table);
+      /** A list with its first page drawn. */
+      const drawn = () => {
+        const list = lists(OF);
+        list.page(asked({ size: 0 }));
+        sinceThen();
+        return list;
+      };
+      const list = drawn();
+      list.ready(by);
+      expect(sinceThen()).toBeGreaterThanOrEqual(TABLE.length);
+      // Asked again, it's as it is the second time: all that's read then is of what it found.
+      const reads = [1, 2].map(() => {
+        list.page(asked({ search, size: 0 }));
+        return sinceThen();
+      });
+      expect(reads[0]).toBe(reads[1]);
+      // It's of the table, so it's there for the list that takes this one's place.
+      const next = drawn();
+      next.ready(by);
+      expect(sinceThen()).toBe(0);
+      const without = listsOver(TABLE)(OF).page(asked({ search }));
+      expect(next.page(asked({ search }))).toEqual(without);
+    },
+  );
 });
 
 describe('the list over the board’s table', () => {

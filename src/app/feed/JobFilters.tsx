@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { shortCountryName } from '../../bank/standing';
 import { Workplace } from '../../jobs/facts';
-import type { AllOf } from '../../job-board/job-list';
+import type { AllOf, SearchedBy } from '../../job-board/job-list';
 import {
   askingOnlyFor,
   languageWords,
@@ -83,6 +83,7 @@ export function JobFilters({
   home,
   speaks = NONE_KNOWN,
   onChange,
+  onReach,
   onTitleGone,
 }: {
   search: JobSearch;
@@ -93,6 +94,8 @@ export function JobFilters({
   /** The languages they could work in, where their profile says. */
   speaks?: readonly string[] | undefined;
   onChange: (search: JobSearch) => void;
+  /** Told as a filter's choices open, before there's one. */
+  onReach: (by: SearchedBy) => void;
   /** Says the title they took off has gone, with the pill that had the focus. */
   onTitleGone: () => void;
 }) {
@@ -106,6 +109,9 @@ export function JobFilters({
   // A part set to nothing is unset: the search and its address read it so.
   const set = (part: Partial<JobSearch>) => {
     onChange({ ...search, ...part });
+  };
+  const reaching = (by: SearchedBy) => () => {
+    onReach(by);
   };
   const { sources, moving, currencies } = all;
   // One the address names shows too, where they've moved since or never lived there.
@@ -153,6 +159,7 @@ export function JobFilters({
               : { work, from: undefined },
           );
         }}
+        onOpen={reaching('work')}
       />
       <FilterPicks
         name="Level"
@@ -163,6 +170,7 @@ export function JobFilters({
         onChange={(levels) => {
           set({ levels });
         }}
+        onOpen={reaching('levels')}
       />
       {(moving !== undefined || search.moving !== undefined) && (
         <FilterPill
@@ -177,6 +185,7 @@ export function JobFilters({
           onChange={(chosen) => {
             set({ moving: chosen });
           }}
+          onOpen={reaching('moving')}
         />
       )}
       {languages !== undefined && (
@@ -189,9 +198,10 @@ export function JobFilters({
           onChange={(chosen) => {
             set({ languages: chosen?.split(',') });
           }}
+          onOpen={reaching('languages')}
         />
       )}
-      <PayFilter search={search} currencies={currencies} onChange={set} />
+      <PayFilter search={search} currencies={currencies} onChange={set} onOpen={reaching('pay')} />
       <FilterPill
         name="Posted"
         any="Any time"
@@ -200,6 +210,7 @@ export function JobFilters({
         onChange={(posted) => {
           set({ posted });
         }}
+        onOpen={reaching('posted')}
       />
       <FilterPill
         name="Found on"
@@ -209,6 +220,7 @@ export function JobFilters({
         onChange={(found) => {
           set({ foundOn: found });
         }}
+        onOpen={reaching('foundOn')}
       />
     </div>
   );

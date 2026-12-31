@@ -1,4 +1,4 @@
-import type { PageAsked } from '../../job-board/job-list';
+import type { PageAsked, SearchedBy } from '../../job-board/job-list';
 import { LIST_AS_LEFT, type Opening } from '../../job-board/list-as-left';
 import type { ListedJob } from '../../job-board/listed';
 import type { Job } from '../../jobs/job';
@@ -83,6 +83,7 @@ class JobsAsLeft implements AskedJobs {
   atCompanyOf = async (job: Pick<Job, 'id' | 'company'>, few: number) =>
     (await this.now).atCompanyOf(job, few);
   othersOf = async (id: string) => (await this.now).othersOf(id);
+  ready = async (by: SearchedBy) => (await this.now).ready(by);
 }
 
 export function listAsLeft({

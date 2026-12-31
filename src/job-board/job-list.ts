@@ -170,8 +170,32 @@ export interface AllOf {
   languages: AskFor[];
 }
 
+/** What someone can be about to search by: a field that's gone to, or a filter that's opened. */
+export type SearchedBy = Exclude<keyof JobSearch, 'title' | 'from' | 'showsPay'>;
+
+/** The words of a place, and what they say of working from home, are read together. */
+const BY_PLACE: JobSearch = { work: 'remote' };
+
+/**
+ * A search by each, whatever for: the first that asks something of all the jobs reads that of them,
+ * for all the others. The word starts no other, so nothing's done but to read them.
+ */
+const FIRST_SEARCHES: Readonly<Record<SearchedBy, JobSearch>> = {
+  role: { role: 'qzxjq' },
+  where: BY_PLACE,
+  work: BY_PLACE,
+  levels: { levels: ['junior'] },
+  moving: { moving: 'not-ruled-out' },
+  languages: { languages: ['English'] },
+  pay: { showsPay: true },
+  posted: { posted: 'week' },
+  foundOn: { foundOn: 'Lever' },
+};
+
 export interface JobList {
   all: () => AllOf;
+  /** Reads what a search by something asks of all the table's jobs, before there's one. */
+  ready: (by: SearchedBy) => void;
   page: (asked: PageAsked) => PageOf;
   /** A job by its address: its id, or one of the listings it's kept as. */
   jobAt: (address: string) => RowOf | undefined;
@@ -236,14 +260,22 @@ export interface TextsRead {
 interface TableRead extends TableSearch {
   /** Which of its jobs are one job in many places, and what tells that. */
   oneJob: () => TitlesOf & { theirs: OneJob };
+  ready: JobList['ready'];
 }
 
 /** Makes lists over a table, as often as what's kept or seen changes: it's read for them once. */
 export function listsOver(table: BoardTable, read: TextsRead = {}): (of: ListOf) => JobList {
   const { jobs } = table;
   const search = searchTable(table, read.saying, read.levels);
+  const readied = new Set<JobSearch>();
   const its: TableRead = {
     ...search,
+    ready: (by) => {
+      const first = FIRST_SEARCHES[by];
+      if (readied.has(first)) return;
+      readied.add(first);
+      search.find(first, 0);
+    },
     oneJob: once(() => {
       const titles = read.titleNumbers?.() ?? titleNumbers(jobs.title);
       const of = { employer: jobs.employer, companies: search.companies(), titles };
@@ -255,7 +287,7 @@ export function listsOver(table: BoardTable, read: TextsRead = {}): (of: ListOf)
 
 function jobList(
   table: BoardTable,
-  { find, kindsAmong, companies, oneJob }: TableRead,
+  { find, kindsAmong, companies, oneJob, ready }: TableRead,
   { kept, same, away = [], there, unlisted = [], look, fits }: ListOf,
 ): JobList {
   const mine = [...kept, ...away].toSorted((one, other) => other.createdAt - one.createdAt);
@@ -548,6 +580,7 @@ function jobList(
 
   return {
     all,
+    ready,
     page({ search, now, order, page, size: each, sent }) {
       const { found: isFound, elsewhere } = lookFor(search, now);
       const { newest, bestFirst } = saysWhere(search) ? everyOne : theirs;

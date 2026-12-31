@@ -1,4 +1,5 @@
 import type { ReactNode, Ref } from 'react';
+import type { SearchedBy } from '../../job-board/job-list';
 import type { JobSearch } from '../../jobs/search';
 import { Field } from '../../ui/components/Field';
 import styles from './search.module.css';
@@ -14,12 +15,15 @@ export function SearchBar({
   saved,
   search,
   onChange,
+  onReach,
 }: {
   ref?: Ref<HTMLDivElement>;
   /** The saved searches, over the fields. */
   saved?: ReactNode;
   search: JobSearch;
   onChange: (search: JobSearch) => void;
+  /** Told as someone goes to a field, before there's anything in it. */
+  onReach: (by: SearchedBy) => void;
 }) {
   // A part set to nothing is unset: the search and its address read it so.
   const set = (part: Partial<JobSearch>) => {
@@ -37,6 +41,9 @@ export function SearchBar({
           onChange={(role) => {
             set({ role: role === '' ? undefined : role });
           }}
+          onFocus={() => {
+            onReach('role');
+          }}
         />
         <Field
           aria-label="Where"
@@ -45,6 +52,9 @@ export function SearchBar({
           value={search.where ?? ''}
           onChange={(where) => {
             set({ where: where === '' ? undefined : where });
+          }}
+          onFocus={() => {
+            onReach('where');
           }}
         />
       </div>

@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, onTestFinished } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { commands, page, userEvent, type Locator } from 'vitest/browser';
 import { seen, tapped } from '../../ui/components/row-ways.fixture';
 import { Job, SAVED_FROM_PAGE } from '../../jobs/job';
@@ -26,6 +26,7 @@ import { firstDayOf, weekOf } from '../applications/weekly-goal';
 import type { Employer } from '../../feed/employer-board';
 import type { SettingsRepository } from '../../storage/settings';
 import type { NewJobs } from '../new-jobs';
+import { JobsHere } from './asked-jobs';
 import type { FitInUse, PostingsOf } from './fit-scores';
 import { JobsPage, type FeedServices } from './JobsPage';
 import { jobsReader } from './read-jobs';
@@ -1308,6 +1309,39 @@ describe('the Jobs page’s search', () => {
     const href = new URL(indeed.element().getAttribute('href') ?? '');
     expect(href.host).toBe('uk.indeed.com');
     expect([href.searchParams.get('q'), href.searchParams.get('l')]).toEqual(['tugboat', 'Remote']);
+  });
+});
+
+describe('reaching for a search', () => {
+  afterEach(() => {
+    history.replaceState(null, '', '#/jobs');
+  });
+
+  it('has the jobs ready for it as its field is gone to or its filter opened, and those that come later', async () => {
+    const ready = vi.spyOn(JobsHere.prototype, 'ready');
+    onTestFinished(() => {
+      ready.mockRestore();
+    });
+    const asked = () => ready.mock.calls.splice(0).map(([by]) => by);
+    show(() => Promise.resolve([job(1, 1), job(2, 2)]));
+    await expect.element(rows().first()).toBeVisible();
+    expect(asked()).toEqual([]);
+
+    const role = page.getByRole('textbox', { name: 'Role or company' });
+    await userEvent.click(role);
+    expect(asked()).toEqual(['role']);
+    await userEvent.fill(role, 'Pilot');
+    await userEvent.tab();
+    expect(asked()).toEqual(['where']);
+    await userEvent.click(page.getByRole('button', { name: /^Level/ }));
+    expect(asked()).toEqual(['levels']);
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(role);
+    expect(asked()).toEqual([]);
+
+    // Read again, they're other jobs.
+    sayPressed('jobs');
+    await expect.poll(asked).toEqual(['role', 'where', 'levels']);
   });
 });
 
