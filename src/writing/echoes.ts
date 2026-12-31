@@ -31,8 +31,14 @@ export interface Beside {
   asked?: string;
 }
 
-/** A text's words by their stems, as one line to look in, with a space at each end. */
-const stemmed = (text: string) => ` ${wordsOf(text).map(stemOf).join(' ')} `;
+/**
+ * A text's words by their stems, as one line to look in, with a space at each end. A number's one
+ * word, however it's written: "1,400" is "1400".
+ */
+const stemmed = (text: string) =>
+  ` ${wordsOf(text.replace(/(?<=\d),(?=\d{3})/gu, ''))
+    .map(stemOf)
+    .join(' ')} `;
 
 /** A run without the stretches of it in `theirs`: what's left on each side of them. */
 function besides(run: readonly string[], theirs: ReadonlySet<string>): string[][] {
@@ -59,16 +65,19 @@ function besides(run: readonly string[], theirs: ReadonlySet<string>): string[][
 export function echoesIn(answer: string, beside: Beside): string[] {
   const { examples = [], answers = [], given, asked = '' } = beside;
   const words = wordsOf(answer);
-  // Not one that only joins a sentence up ("it was a"), which nearly anything they write has.
-  const theirs = new Set(
-    [...writtenRuns(wordsOf(given), THEIRS), ...runsOf(saidBack(asked), THEIRS)].filter(
-      (run) => stemsOf(run).size > 0,
-    ),
-  );
+  const gave = new Set([
+    ...writtenRuns(wordsOf(given), THEIRS),
+    ...runsOf(saidBack(asked), THEIRS),
+  ]);
+  // One that only joins a sentence up ("it was a") is in nearly anything they write, so it doesn't
+  // split a phrase that's copied; but one they gave nearly all of is theirs, whatever it says.
+  const theirs = new Set([...gave].filter((run) => stemsOf(run).size > 0));
+  const isTheirs = (run: readonly string[], fewest: number) =>
+    besides(run, gave).every((left) => left.length < fewest && stemsOf(left.join(' ')).size === 0);
   const shared = (other: string, fewest: number) =>
     commonRuns(words, wordsOf(other), fewest)
       .flatMap((run) => besides(run, theirs))
-      .filter((run) => run.length >= fewest)
+      .filter((run) => run.length >= fewest && !isTheirs(run, fewest))
       .map((run) => run.join(' '));
   const saysMuch = (run: string) => run.split(' ').length >= LONG || stemsOf(run).size >= 2;
   const said = stemmed(answer);

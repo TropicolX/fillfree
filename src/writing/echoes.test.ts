@@ -60,6 +60,14 @@ describe('the examples an AI is shown', () => {
     expect(echoesIn(answer, { examples, given })).toEqual([]);
   });
 
+  it('are no echo in a number the person gave, however it’s written', () => {
+    const said = (answer: string, given: string) => echoesIn(answer, { examples, given });
+    expect(said('We had 1,400 users.', 'We had 1400 users.')).toEqual([]);
+    expect(said('We had 400 users.', 'We had four hundred users.')).toEqual([]);
+    expect(said('We had 400 users.', 'We had 1,400 users.')).toEqual(['400']);
+    expect(said('It took twenty minutes.', GIVEN)).toEqual(['20 minute']);
+  });
+
   it('are no echo in the words round what the person gave', () => {
     const given = 'I wanted to rewrite our checkout page.';
     const said = (answer: string) => echoesIn(answer, { examples, given });
@@ -71,6 +79,9 @@ describe('the examples an AI is shown', () => {
         given: 'The shop shut and we got a taxi home.',
       }),
     ).toEqual(['and we got a new code']);
+    // But a phrase of them that the person gave is theirs.
+    for (const own of ['I didn’t because we had a deadline.', 'I left because we had a deadline.'])
+      expect(echoesIn(own, { examples, given: own }), own).toEqual([]);
     // The rest of a phrase that's partly theirs is still held to it.
     expect(
       said('We wanted to rewrite our checkout page and I didn’t, because we had a release.'),

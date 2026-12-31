@@ -27,8 +27,8 @@ export const EXAMPLES: readonly Example[] = [
       'staff account',
       'my own account',
       ['apology', 'apologise', 'apologize'],
-      '400',
-      '20 minute',
+      ['400', 'four hundred'],
+      ['20 minute', 'twenty minute'],
     ],
   },
   {
