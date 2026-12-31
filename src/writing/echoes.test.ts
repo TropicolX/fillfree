@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest';
+import { echoesIn } from './echoes';
+import { EXAMPLES } from './examples';
+import { habitsIn } from './habits';
+import { sentencesOf } from './tell-tales';
+
+/*
+ * An answer's words are its own (SPEC 4.14): none of an example's reach it, nor another answer's.
+ * The examples are the ones that ship; the rest is made up.
+ */
+
+const GIVEN = 'The ramp was wet. I put salt down. The cars had to wait.';
+const examples = EXAMPLES;
+
+describe('the examples an AI is shown', () => {
+  it('read as a person’s, with what each is about in its own words', () => {
+    for (const { words, about, themes } of EXAMPLES) {
+      expect(habitsIn(words), words).toEqual([]);
+      expect(themes).not.toEqual([]);
+      for (const one of about) expect(words.toLowerCase()).toContain(one.toLowerCase());
+    }
+  });
+
+  it('reach no answer: not a sentence of one, a part of a sentence, nor what it’s about', () => {
+    for (const { words, about } of EXAMPLES) {
+      for (const sentence of sentencesOf(words)) {
+        const all = sentence.words.split(' ');
+        for (const part of [all, all.slice(0, 4), all.slice(-4)]) {
+          const answer = `The ramp was wet. ${part.join(' ')} The cars had to wait.`;
+          expect(echoesIn(answer, { examples, given: GIVEN }), answer).not.toEqual([]);
+        }
+      }
+      for (const one of about)
+        for (const said of [one, `${one}s`, one.toUpperCase()])
+          expect(echoesIn(`I salted the ${said} ramp.`, { examples, given: GIVEN }), said).toEqual([
+            one.toLowerCase(),
+          ]);
+    }
+  });
+
+  it('are no echo where the person gave the same thing themselves', () => {
+    const given = 'I got a discount on the salt after some back and forth with the shop.';
+    const answer = 'There was a discount on the salt, after some back and forth.';
+    expect(echoesIn(answer, { examples, given: GIVEN })).toEqual(['discount', 'back and forth']);
+    expect(echoesIn(answer, { examples, given })).toEqual([]);
+  });
+});
+
+describe('another answer', () => {
+  const other = 'I didn’t want anybody going over on the wet ramp, so I shut the gate first.';
+
+  it('is echoed by a phrase of five words or more, each as long as it goes', () => {
+    const said = (answer: string, given = GIVEN) => echoesIn(answer, { answers: [other], given });
+    expect(said('I shut it. I didn\x27t want anybody going over on the way to the car.')).toEqual([
+      "i didn't want anybody going over on the",
+    ]);
+    expect(said('I didn’t want anybody hurt, so I shut it.')).toEqual([]);
+    // Once, however often it's there.
+    expect(said('So I shut the gate first. I told you, so I shut the gate first.')).toEqual([
+      'so i shut the gate first',
+    ]);
+    // Words the person gave are for any answer to use.
+    expect(said('I put salt down so I shut the gate first.')).toEqual(['so i shut the gate first']);
+    expect(said('So I shut the gate first.', 'It was icy, so I shut the gate first.')).toEqual([]);
+  });
+
+  it('isn’t by how anybody joins a sentence up', () => {
+    const joined = 'In the end it was all of them, and that was it for the day.';
+    expect(
+      echoesIn('In the end it was fine. And that was it.', { answers: [joined], given: GIVEN }),
+    ).toEqual([]);
+  });
+
+  it('is nothing with none beside it', () => {
+    expect(echoesIn('I put salt down.', { given: GIVEN })).toEqual([]);
+    expect(echoesIn('', { examples, answers: [other], given: '' })).toEqual([]);
+  });
+});
