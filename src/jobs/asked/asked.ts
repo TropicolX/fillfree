@@ -10,7 +10,8 @@ import type { Towns } from './towns';
  * A sentence typed in "Role or company", read as the search it asks for (SPEC 4.3b): "new grad jobs
  * in the UK or Germany that help with moving". Read by rules, on the device: each part a filter holds
  * is taken out of the sentence by the phrases people say it in, and what's left, but for the words a
- * sentence has for itself, stays as words of a title or a company.
+ * sentence has for itself, stays as words of a title or a company. It knows the common ways to say
+ * each part and not all of them, as what it reads is shown before anything is searched for.
  */
 
 /** What the listed jobs have that a sentence can name. */
@@ -44,7 +45,7 @@ const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 const ENDS = String.raw`(?=\s*(?:$|[\n,;.!?)])| (?:in|at|for|near|from|n?or|and|with|that)(?!\p{L}))`;
 
 /** What a phrase after it isn't asked for: "no internships", "not looking for internships". */
-const NOT_ASKED = String.raw`(?:no|not|non|without|never|cannot|except(?:ing)?|excluding|(?:do|does|ca|wo|is|are)n’?t)(?:[ -]+(?:an?|any|the|need|needing|want|offer|require|requiring|looking|interested|open|show|me|work|working|based|willing|able|happy|ready|for|to|be|in|at))*[ -]*`;
+const NOT_ASKED = String.raw`(?:no|not|non|without|never|cannot|nothing|avoid(?:ing)?|except(?:ing)?|excluding|other than|apart from|(?:do|does|ca|wo|is|are)n’?t)(?:[ -]+(?:an?|any|the|need|needing|want|offer|require|requiring|looking|interested|open|show|me|work|working|based|willing|able|happy|ready|for|to|be|in|at))*[ -]*`;
 const PAID = phrase(PAY);
 
 /** What starts a sentence, or stands in it, and asks for nothing. */
@@ -54,6 +55,8 @@ const ASKING = phrase(
     '(?:show|give|find|get|tell|bring) (?:me|us)|(?:look|search|hunting) for',
     'help (?:me|us)(?! (?:with |to )?(?:my |the )?mov(?:e|ing))',
     'right now|at the moment|currently|(?:wh(?:at|ere|o(?!(?: can| will| would)? sponsor))|how)(?:’re)?',
+    'open to relocat(?:ion|ing)(?! (?:support|packages?|assistance|help|aid|allowance|costs?)(?!\\p{L}))',
+    '(?:i|i’ll|i’d)(?: can| will| could| would)? relocate(?! (?:me|us|you)(?!\\p{L}))',
     '(?:not |don’?t )?(?:willing|able|happy|ready|want|wanting|hoping|planning|looking) to (?:move|relocate)(?! (?:me|us|you)(?!\\p{L}))',
     'i(?:’m| am) (?:moving|relocating)|open to|full[- ]time|permanent',
     `(?:any|a) (?:big |major )?(?:city|town)${ENDS}|(?:big|major) cities|anything|not (?:just|only)`,
@@ -70,30 +73,43 @@ const ASKING = phrase(
 const WHO = phrase(
   [
     '(?<!working )(?:(?:first|second|third|final|last)[- ]year )?student(?: (at)|(?= (?:in|from|looking|searching|seeking|and|with)(?!\\p{L})))',
-    '(?:graduated|graduating|studied|studying|employed)(?: (at)|(?= (?:in|from)(?!\\p{L})))',
+    '(?:graduated|graduating|studied|studying|(?:self[- ])?employed)(?: (at)|(?= (?:in|from)(?!\\p{L})))',
   ].join('|'),
+);
+
+/** When they can start, which isn't how long ago a job was posted. */
+const STARTS = phrase(
+  '(?:can |to )?(?:start(?:ing)?|join(?:ing)?|available|leave) (?:within (?:(?:an?|one|\\d+|two|three|few) )*(?:days?|weeks?|months?)|today|immediately|asap|this (?:week|month))',
 );
 
 /** "Anywhere but the US", "anything but internships". */
 const BUT = phrase('(?<=any(?:where|thing) )but');
 /** "Jobs in it", in small letters. */
 const IN_IT = phrase('(?<=in )it');
-/** How far off a place a job can be, as no job says how far it is: "within 10 miles of Leeds". */
+/**
+ * How far off a place a job can be, as no job says how far it is: "within 10 miles of Leeds", but not
+ * "£25 an hour from home".
+ */
 const NEAR = phrase(
-  '(?:within )?(?:(?:about|up to|less than|under) )?(?:\\d+|an?|half an) ?(?:miles?|mi|kms?|kilomet(?:re|er)s?|minutes?|mins?|hours?)(?:’s?)?(?: (?:drive|walk|commute|radius|train))? (?:of|from)',
+  '(?<!\\dk? )(?:within )?(?:(?:about|up to|less than|under) )?(?:\\d+|an?|half an) ?(?:miles?|mi|kms?|kilomet(?:re|er)s?|minutes?|mins?|hours?)(?:’s?)?(?: (?:drive|walk|commute|radius|train))? (?:of|from)',
 );
 
 /** Each way of working, and "remote" by its other names put as that. */
 const HOME =
-  '(?:fully|full|100%|completely)[- ]remote|remote(?:ly|[- ]first|[- ]only|[- ]friendly)(?: work(?:ing)?)?|from home|home[- ]?based|home[- ]?office|wfh';
+  '(?:fully|full|100%|completely)[- ]remote|remote(?:ly|[- ]first|[- ]only|[- ]friendly)(?: work(?:ing)?)?|from home|home[- ]?based|(?<!the )home[- ]?office|wfh';
 const REMOTE = phrase(HOME);
 const WORLD = phrase('(?:anywhere )?(?:in|around|across|all over) the world');
-const HYBRID = phrase('hybrid(?: work(?:ing)?)?');
+/** A cloud and a car can be one too. */
+const HYBRID = phrase(
+  'hybrid(?! (?:clouds?|infrastructure|vehicles?|cars?)(?!\\p{L}))(?: work(?:ing)?)?',
+);
 const ONSITE = phrase(
   '(?:fully |100% )?on[- ]?site|in[- ](?:the )?office|office[- ]based|in[- ]person',
 );
 
 const RUNG = '(?:[- ]level)?';
+/** Whoever runs a scheme isn't on it: "internship coordinator". */
+const RUNS_IT = String.raw`(?! (?:coordinator|manager|advis[eo]r|officer|assessor|recruiter|tutor|trainer)s?(?!\p{L}))`;
 /** What a ladder's jobs are called, for its rungs that are something else before other words. */
 const ON_A_LADDER = String.raw`(?=(?: \S+){0,3} (?:engineer|developer|programmer|scientist|architect|designer|analyst|consultant|researcher)s?(?!\p{L}))`;
 /**
@@ -114,13 +130,13 @@ const LEVEL_PHRASES: readonly { levels: readonly Level[]; words: RegExp; isTitle
     // "Placement coordinator" is someone's job, and the Co-op a grocer.
     words: phrase(
       [
-        '(?:(?:summer|winter|spring) )?(?:internships?|interns)',
+        `(?:(?:summer|winter|spring) )?(?:internships?|interns)${RUNS_IT}`,
         `(?:summer|industrial|student) placements?|placements|placement(?: (?:years?|students?|schemes?|program(?:me)?s?)|${ENDS})`,
         'working students?|(?<!at (?:the )?)co-?ops?',
       ].join('|'),
     ),
   },
-  { levels: ['junior'], words: phrase('apprenticeships?|traineeships?') },
+  { levels: ['junior'], words: phrase(`(?:apprentice|trainee)ships?${RUNS_IT}`) },
   { levels: ['intern'], words: phrase('intern'), isTitle: true },
   // "Mid" is a rung before few titles, and part of "mid market", "mid Atlantic" and "mid shift".
   {
@@ -223,7 +239,7 @@ const SPONSOR_IN = phrase(`${VISA}|${SPONSOR}`);
 const RELOCATE_IN = phrase(RELOCATE);
 const UNNEEDED = `(?:${SPONSORED}|${RELOCATION})`;
 /** One of them, whatever's after it. */
-const EITHER = `(?:${KIND}|(?:work(?:ing)? )?${VISA}(?: ${SPONSOR})?|${SPONSOR}|${RELOCATE})`;
+const EITHER = `(?:${KIND}|(?:work(?:ing)? )?${VISA}(?: ${SPONSOR}| support)?|${SPONSOR}|${RELOCATE}(?: (?:support|packages?|assistance|help))?)`;
 /** Who needs none can take any job: "no sponsorship or relocation needed", "a visa isn't needed". */
 const NO_VISA = phrase(
   [
@@ -275,9 +291,8 @@ const ENGLISH = phrase(
 );
 
 const SINCE = '(?:(?:posted|added|listed|published) )?(?:(?:since|during|over) )?(?:the )?';
-/** "Within a week" too, but not when they can start. */
-const LAST =
-  '(?:last|past|(?<!(?:start(?:ing)?|join(?:ing)?|available|leave) )within(?: an?| one)?)';
+/** "Within a week" too. */
+const LAST = '(?:last|past|within(?: an?| one)?)';
 /** How far back each phrase looks. Of several in one sentence it's the longest. */
 const POSTED_PHRASES: readonly (readonly [Posted, RegExp])[] = [
   ['day', phrase(`${SINCE}(?:today|(?:last|past) hour|${LAST} (?:day|24 ?(?:h|hours?|hrs?)))`)],
@@ -403,6 +418,7 @@ export function askedIn(typed: string, { towns, currenciesIn, sources }: Among):
   let pay: PayAsked | undefined;
   sentence.take(PAID, (found) => (pay = payAsked(found)) !== undefined);
 
+  sentence.takeAll(STARTS);
   const posted = POSTED_PHRASES.filter(([, words]) => sentence.takeAll(words)).at(-1)?.[0];
   const isNewest = sentence.takeAll(NEWEST);
   const isEnglish = sentence.take(ENGLISH);

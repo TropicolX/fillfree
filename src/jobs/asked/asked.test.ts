@@ -122,6 +122,15 @@ describe('what a sentence asks for', () => {
     ]) {
       eachAsks({ role, where: 'Kiel' }, `${role} in Kiel`);
     }
+    // Whoever runs a scheme isn't on it.
+    const runs =
+      '{coordinator,manager,adviser,advisor,officer,assessor,recruiter,tutor,trainer}{,s}';
+    for (const role of ['internship', 'apprenticeship', 'traineeship']) {
+      for (const its of waysToSay(`${role} ${runs}`)) {
+        const said = asked(`${its} in Kiel`)?.search;
+        expect(said, its).toEqual({ role: its.replace(/s$/, ''), where: 'Kiel' });
+      }
+    }
     // "Senior care assistant" is a care assistant.
     eachAsks(
       { role: 'care assistant', where: 'Kiel', levels: ['senior'] },
@@ -159,6 +168,19 @@ describe('what a sentence asks for', () => {
       ...['home{ ,-,}{based,office}'],
     );
     eachAsks({ work: 'hybrid' }, 'hybrid{, work, working}');
+    for (const role of [
+      'cloud',
+      'clouds',
+      'infrastructure',
+      'vehicle',
+      'vehicles',
+      'car',
+      'cars',
+    ]) {
+      const its = `hybrid ${role} engineer`;
+      eachAsks({ role: its, where: 'Kiel' }, `${its} in Kiel`);
+    }
+    eachAsks({ role: 'Home Office', where: 'Kiel' }, 'jobs at the Home Office in Kiel');
     eachAsks(
       { work: 'onsite' },
       ...[
@@ -352,10 +374,15 @@ describe('what a sentence asks for', () => {
     );
     eachAsks({ role: 'not remote', where: 'Kiel' }, 'not remote in Kiel');
     eachAsks({ role: 'no internships', where: 'Kiel' }, 'no internships in Kiel');
-    for (const except of ['except', 'excepting', 'excluding']) {
+    for (const except of ['except', 'excepting', 'excluding', 'nothing', 'avoid', 'avoiding']) {
       eachAsks({ role: `cook ${except} senior`, where: 'Kiel' }, `cook ${except} senior in Kiel`);
     }
     eachAsks({ role: 'except internships', where: 'Kiel' }, 'anything but internships in Kiel');
+    eachAsks(
+      { role: 'cook other than internships', where: 'Kiel' },
+      'cook other than internships in Kiel',
+    );
+    expect(asked('cook in Kiel, apart from internships')?.search.levels).toBeUndefined();
     eachAsks({ role: 'non-remote', where: 'Kiel' }, 'non-remote in Kiel');
     for (const [role, ...ways] of [
       ['not internships', 'not {looking for,interested in} internships'],
@@ -425,6 +452,26 @@ describe('what a sentence asks for', () => {
       { role: 'experience not required cook', where: 'Kiel' },
       'experience not required, cook in Kiel',
     );
+  });
+
+  it('is no help with a move they’re only open to', () => {
+    eachAsks(
+      { role: 'cook', where: 'Kiel' },
+      '{,I’m }open to {relocation,relocating}, cook in Kiel',
+      '{I,I’ll,I’d,I can,I will,I could,I would} relocate, cook in Kiel',
+      '{relocation,visa} support not needed, cook in Kiel',
+      'relocation {package,packages,assistance,help} not needed, cook in Kiel',
+    );
+    eachAsks(
+      { role: 'cook', where: 'Kiel', moving: 'helps' },
+      'open to relocation {support,package,packages,assistance,help,aid,allowance,cost,costs}, cook in Kiel',
+      'companies that can relocate {me,us,you}, cook in Kiel',
+    );
+    // Whoever is asked, it's them who are moved.
+    for (const who of ['me', 'us', 'you']) {
+      const said = asked(`cook in Kiel, I can relocate ${who}`);
+      expect(said?.search.moving).toBe('helps');
+    }
   });
 
   it('is a visa somebody helps with, or that an employer sponsors anyone for', () => {
@@ -524,10 +571,15 @@ describe('what a sentence asks for', () => {
       { role: 'cook', where: 'Kiel', posted: 'month' },
       'cook within {a month,2 weeks,30 days} in Kiel',
     );
-    // Not when they can start.
-    for (const start of ['start', 'starting', 'join', 'joining', 'available', 'leave']) {
-      expect(asked(`cook in Kiel, ${start} within a month`)?.search.posted).toBeUndefined();
-    }
+  });
+
+  it('is no more for when they can start', () => {
+    eachAsks(
+      { role: 'cook', where: 'Kiel' },
+      'cook in Kiel, {,can ,to }{start,starting,join,joining,available,leave} today',
+      'cook in Kiel, start {immediately,asap,this week,this month}',
+      'cook in Kiel, start within {a,an,one,2,two,three,a few} {day,days,week,weeks,month,months}',
+    );
   });
 
   it('is near a place, however far off they’d go', () => {
@@ -540,6 +592,10 @@ describe('what a sentence asks for', () => {
       'cook an hour’s train from Kiel',
     );
     eachAsks({ role: 'cook 20 hours', where: 'Kiel' }, 'cook 20 hours in Kiel');
+    // Not the hour that's paid for.
+    const pay = { atLeast: 52_000, currency: 'GBP' };
+    eachAsks({ role: 'cook', where: 'Kiel', pay }, 'cook £25 an hour from Kiel');
+    eachAsks({ role: 'cook', work: 'remote', pay }, 'cook £25 an hour from home');
   });
 
   it('is the newest first', () => {
@@ -650,6 +706,7 @@ describe('the words left of a sentence', () => {
       'I’m a {,first year ,second-year ,third year ,final year ,last year }student in Leeds, cook',
       'a student {at,from,in} Leeds, cook',
       'I {graduated,studied} {at,from,in} Leeds, cook',
+      '{employed,self-employed,self employed} in Leeds, cook',
       '{graduating,studying,employed} {at,from,in} Leeds, cook',
       'a student {looking for,searching for,seeking,and,with} cook jobs',
     ]) {
