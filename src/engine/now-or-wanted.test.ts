@@ -244,7 +244,12 @@ describe('a question about a start date', () => {
     for (const label of [
       ...['When could you start?', 'When can you start?', 'When are you able to start?'],
       ...['Earliest start date', 'Available from', 'Availability', 'Notice period'],
-      ...['How soon could you start?', 'Soonest start date', 'When would you like to start?'],
+      ...[
+        'How soon could you start?',
+        'How soon would you start?',
+        'Soonest start date',
+        'When would you like to start?',
+      ],
       ...['Desired', 'Ideal', 'Preferred', 'Proposed', 'Target'].map(
         (when) => `${when} start date`,
       ),
