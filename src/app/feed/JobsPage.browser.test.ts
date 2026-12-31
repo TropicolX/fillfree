@@ -1411,8 +1411,17 @@ describe('a job in many places', () => {
     // Before how it's worked, and with nothing said where it's in one place alone.
     history.back();
     await expect.element(onItsPage()).toBeVisible();
+    const said = new Set<string | null>();
+    const watch = new MutationObserver(() => {
+      said.add(document.querySelector('article')?.textContent ?? null);
+    });
+    watch.observe(document.body, { childList: true, subtree: true, characterData: true });
     await userEvent.click(more.getByRole('link', { name: 'Purser' }));
     await expect.element(article()).toMatchTextContent(/Harbour Ferries · Kiel · On site · via/);
+    await expect.element(more).toMatchTextContent(/^More at Harbour FerriesNight Cook/);
+    watch.disconnect();
+    // Nor what the job before was said to be, while its own is asked.
+    expect([...said].filter((words) => words?.includes('more places for Purser'))).toEqual([]);
   });
 
   it('lists them from its page beside the list, which it stays beside', async () => {
@@ -1445,6 +1454,9 @@ describe('a job in many places', () => {
     const some = [
       ...[...on('lever', 'Night Cook', 1, 8), ...on('greenhouse', 'Purser', 10, 41)],
       ...on('work-at-a-startup', 'Diver', 60, 1_205),
+      ...[2_001, 2_002].map((id) =>
+        cook(id, 'Ystad', { source: 'lever', title: 'Dock Scheduler' }),
+      ),
     ];
     const parts = [{ headings: ['What you bring'], lines: ['Tidal charts'] }];
     const posting = { from: 'lever|practice/1', stamp: '0'.repeat(64), parts };
@@ -1460,10 +1472,11 @@ describe('a job in many places', () => {
     await page.viewport(1_440, 900);
     try {
       show(() => Promise.resolve(some), 0, undefined, undefined, undefined, fit);
-      await expect.poll(titles).toEqual(['Night Cook', 'Purser', 'Diver']);
+      await expect.poll(titles).toEqual(['Night Cook', 'Purser', 'Diver', 'Dock Scheduler']);
       asWideAs(1_440);
       await expect.element(rows().first()).toMatchTextContent(/^Fit 54/);
       await expect.poll(() => saying(0)).toBe('Harbour Ferries · 8 places · via Lever');
+      expect(saying(3)).toBe('Harbour Ferries · Ystad · 2 openings · via Lever');
       const whole = page.getByRole('link', { name: '8 places for Night Cook at Harbour Ferries' });
       await expect.element(whole).toBeVisible();
       for (const at of [0, 1, 2]) {
