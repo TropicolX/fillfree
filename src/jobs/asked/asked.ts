@@ -176,7 +176,7 @@ const LEVEL_PHRASES: readonly { levels: readonly Level[]; words: RegExp; isTitle
   {
     levels: ['mid'],
     words: phrase(
-      `mid(?:dle)?(?:[- ]level|[- ]?weight|(?=[- ](?:to[- ])?senior))|mid(?! market)(?:${ON_A_LADDER}|${ENDS})`,
+      `mid(?:dle)?(?:[- ](?:level|career)|[- ]?weight|(?=[- ](?:to[- ])?senior))|mid(?! market)(?:${ON_A_LADDER}|${ENDS})`,
     ),
   },
   {
@@ -187,7 +187,7 @@ const LEVEL_PHRASES: readonly { levels: readonly Level[]; words: RegExp; isTitle
   {
     levels: ['senior'],
     words: phrase(
-      String.raw`(?:seniors?|snr|sr)(?!${RUNG}\.? (?:(?:living|citizens?|cent(?:er|re)s?|housing|vice|vps?)(?!\p{L})|principal(?!${ON_A_LADDER})|distinguished(?!\p{L})))(?:${RUNG}|\.?)`,
+      String.raw`(?:seniors?|snr|sr)(?!${RUNG}\.? (?:(?:living|citizens?|cent(?:er|re)s?|housing|vice|vps?|directors?)(?!\p{L})|principal(?!${ON_A_LADDER})|distinguished(?!\p{L})))(?:${RUNG}|\.?)`,
     ),
     isTitle: true,
   },
@@ -203,7 +203,7 @@ const LEVEL_PHRASES: readonly { levels: readonly Level[]; words: RegExp; isTitle
     levels: ['director'],
     // The whole of the rank, so that "senior" before it is no level of its own.
     words: phrase(
-      String.raw`directors?${RUNG}|head of|(?:(?:senior(?:[- ]level)?|snr\.?|sr\.?|executive|assistant) )?(?:vps?|vice[- ]presidents?)`,
+      String.raw`heads? of|(?:(?:senior(?:[- ]level)?|snr\.?|sr\.?) )?directors?${RUNG}|(?:(?:senior(?:[- ]level)?|snr\.?|sr\.?|executive|assistant) )?(?:vps?|vice[- ]presidents?)`,
     ),
     isTitle: true,
   },
@@ -359,7 +359,7 @@ const POSTED_PHRASES: readonly (readonly [Posted, RegExp])[] = [
   ],
 ];
 const NEWEST = phrase(
-  `(?:sort(?:ed)? by )?(?:the )?(?:latest|newest|most recent|(?:(?:most )?recently|just|newly) (?:posted|added|listed))(?: first${ENDS})?|(?:new|recent)(?= (?:jobs?|roles?|openings?|positions?|listings?)(?!\\p{L}))`,
+  `(?:sort(?:ed)? by )?(?:the )?(?:latest|newest|most recent|(?:(?:most )?recently|just|newly) (?:posted|added|listed)|(?:posted|added|listed) recently)(?: first${ENDS})?|(?:new|recent)(?= (?:jobs?|roles?|openings?|positions?|listings?)(?!\\p{L}))`,
 );
 
 /** Not "study start up", which is a part of a trial, nor a plant's. */
@@ -380,7 +380,7 @@ const OF_A_SENTENCE = new Set(
     'job jobs wanted role roles position positions opening openings vacancy vacancies opportunity ' +
     'opportunities listing listings gig gigs career careers work working offer offers offered ' +
     'offering provide provides providing give gives giving company companies employer employers hiring hire hires ' +
-    'based available posted new show find get want need needing require requires requiring will do level levels scheme schemes ' +
+    'based available posted new recent show find get want need needing require requires requiring will do level levels scheme schemes ' +
     'starting best top good great timezone timezones eligible authorized ' +
     'authorised accept accepts accepting candidates'
   ).split(' '),
@@ -395,11 +395,14 @@ const IT_DOES =
 const SAID_TO = /^(?:i|to|and|now)$/i;
 /** Several of someone, by their title's word: "bus drivers", "nurses", "accountants". */
 const MANY =
-  /^(\p{L}*(?:[eo]r|ist|ian|yst|ant)|agent|aide|apprentice|architect|associate|chef|clerk|cook|executive|guard|intern|maid|mechanic|nurse|operative|paralegal|pilot|rep|representative|student|trainee|vet|coach)(?:(?<=coach)e)?s$/iu;
-/** ... where the word changes at its end: "secretaries", "midwives". */
+  /^(\p{L}*(?:[eo]r|ist|ian|yst|ant|medic|hand|guard)|agent|aide|apprentice|architect|associate|attorney|barista|chef|clerk|cook|dev|executive|fellow|host|intern|maid|mechanic|nurse|operative|paralegal|pilot|registrar|rep|representative|steward|student|superintendent|surgeon|tech|trainee|vet|coach)(?:(?<=coach)e)?s$/iu;
+/** ... where the word changes at its end, or is only letters: "secretaries", "midwives", "RNs". */
 const oneOf = (word: string): string =>
   word
     .replace(MANY, '$1')
+    .replace(/^(\p{Lu}{2,})s$/u, '$1')
+    .replace(/^((?:host|waitr)ess)es$/i, '$1')
+    .replace(/^((?:fore|handy|sales)m)en$/i, '$1an')
     .replace(/^(secretar|nann)ies$/i, '$1y')
     .replace(/^(midwi)ves$/i, '$1fe');
 /** What a title has in full. */

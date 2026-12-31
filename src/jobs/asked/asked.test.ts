@@ -89,11 +89,11 @@ describe('what a sentence asks for', () => {
   it('is a title’s level too, beside anything else', () => {
     for (const [level, said] of [
       ['junior', '{junior,juniors,junior-level,junior level,jr,jr.}'],
-      ['mid', '{mid-level,mid level,middle-level}'],
+      ['mid', '{mid-level,mid level,middle-level,mid-career,mid career}'],
       ['senior', '{senior,seniors,senior-level,senior level,sr,sr.,snr,snr.}'],
       ['lead', '{lead,leads,lead-level,team lead,tech lead,technical lead}'],
       ['lead', '{staff,principal}{-, }level'],
-      ['director', '{director,directors,director-level,head of,vp,vps}'],
+      ['director', '{director,directors,director-level,senior director,head of,heads of,vp,vps}'],
       ['intern', 'intern'],
     ] as const) {
       eachAsks({ role: 'cook', where: 'Kiel', levels: [level] }, `${said} cook in Kiel`);
@@ -809,6 +809,7 @@ describe('what a sentence asks for', () => {
       'sort by newest, cook in Kiel',
       'most recently posted cook jobs in Kiel',
       'cook in Kiel, recently posted first',
+      'cook jobs posted recently in Kiel',
     ])
       expect(asked(cook), cook).toStrictEqual({
         search: { role: 'cook', where: 'Kiel' },
@@ -986,11 +987,15 @@ describe('the words left of a sentence', () => {
     expect(left('football coaches')).toBe('football coach');
     for (const role of [
       ...['sales executive', 'warehouse operative', 'customer service representative'],
-      ...['sales rep', 'paralegal', 'apprentice', 'trainee'],
+      ...['sales rep', 'paralegal', 'apprentice', 'trainee', 'paramedic', 'attorney', 'barista'],
+      ...['farm hand', 'RN'],
     ])
       expect(left(`${role}s`), role).toBe(role);
     expect(left('medical secretaries')).toBe('medical secretary');
     expect(left('midwives')).toBe('midwife');
+    expect(left('waitresses')).toBe('waitress');
+    expect(left('foremen')).toBe('foreman');
+    expect(left('recent cook jobs')).toBe('cook');
     expect(left('careers advisers')).toBe('career adviser');
     expect(left('career in the company')).toBeUndefined();
   });
