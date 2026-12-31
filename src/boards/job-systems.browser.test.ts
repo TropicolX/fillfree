@@ -115,6 +115,43 @@ describe('a posting on a system many employers’ sites are on', () => {
     ]);
   });
 
+  it('is in what AppliTrack’s own page asks for, whose script writes it there', async () => {
+    const site = 'https://www.applitrack.com/kelpwick/onlineapp';
+    const at =
+      `${site}/jobpostings/Output.asp?` +
+      'AppliTrackJobId=41&AppliTrackLayoutMode=detail&AppliTrackViewPosting=1&embed=1';
+    const says = (label: string, said: string) =>
+      `<li><span class="label" >${label}:</span><br/>&nbsp;&nbsp;<span class="normal">${said}</span><br/><br/></li>`;
+    const job = (words: string) => `
+      <div id='AppliTrackListContent'><p id='p41_h'><span>Openings as of 1/2/2027</span></p>
+      <ul class='postingsList' id='p41_'>
+        <table class='title'><tr><td id='wrapword'>Deckhand</td><td>JobID: 41</td></tr></table>
+        <div>
+          ${says('Position Type', 'Boats/</span><span class="normal">Deck')}
+          ${says('Date Posted', '1/1/2027')}
+          ${says('Location', 'Pier 1 &amp; 2')}
+          ${says(' Closing Date', '1/9/2027')}
+          ${says('District', 'Kelpwick School District')}
+          <span>&nbsp&nbsp</span>${words}<br/>
+          <div class='label' align='right'><a href='mailto:?subject=Job'>Email To A Friend</a></div>
+        </div>
+      </ul></div>`;
+    const facts = ['Location: Pier 1 & 2', 'Closing Date: 1/9/2027'];
+    there[at] = job(`<span class="normal">${SAILS}</span>`);
+    const page = `${site}/default.aspx?AppliTrackJobId=41`;
+    expect(await linesAt(page)).toEqual([...facts, ...AS_LINES]);
+    expect(asked).toEqual([at]);
+    // Hidden there until a button's pressed.
+    there[at] = job(
+      `<span class="label" >Additional Information:</span><span class="normal"><a href="javascript:void(toggle_block('DescriptionText41_'))"><u>Show/Hide</u></a></span><br/>` +
+        `<span id='DescriptionText41_' style='display:none;'><span class="normal">${SAILS}</span></span>`,
+    );
+    expect(await linesAt(page)).toEqual([...facts, ...AS_LINES]);
+    // The job has gone.
+    there[at] = "<div id='AppliTrackListContent'></div>";
+    expect(await linesAt(page)).toBeUndefined();
+  });
+
   it('is asked for at CareerPlug’s own domain, whichever of its others the site is on', async () => {
     const at = 'https://northwind.careerplug.com/jobs/4100';
     there[at] = inData(SAILS);

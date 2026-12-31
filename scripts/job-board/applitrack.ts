@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { statesNamed, stateName } from '../../src/bank/states';
+import { APPLITRACK, jobsOn, labelled, wordsOf } from '../../src/boards/applitrack';
 import { postingOf } from '../../src/boards/listed';
 import { plainWords } from '../../src/feed/plain-words';
 import { factsOf, momentOf } from '../../src/jobs/facts';
@@ -13,56 +14,28 @@ import type { About, InList, ListingEach } from './systems';
  * jobs of its own that name their district, and lists others' that are on their sites as well.
  */
 
-const HOST = 'www.applitrack.com';
 /** A district's name in its pages' addresses, in any case. The pages that aren't one's have none. */
 const NAME = /^([\w-]+)\/onlineapp(?:\/|$)/i;
-const nameOf = (site: string) => site.slice(HOST.length + 1);
+const nameOf = (site: string) => site.slice(APPLITRACK.length + 1);
 
 /** What a page has around its jobs, with or without any. */
 const LIST = /\bid=["']AppliTrackListContent["']/;
-/** Where each job starts, and its number on its site. */
-const EACH = /(?=<ul class=["']postingsList["'])/;
+/** A job's number on its site, where it starts. */
 const NUMBER = /^<ul class=["']postingsList["'] id=["']p(\d+)/;
-/** The table a job starts with: its title, its number and the button to apply. */
-const HEAD = /<table class=["']title["'][\s\S]*?<\/table>/;
 const TITLE = /<td id=["']wrapword["'][^>]*>([\s\S]*?)<\/td>/;
-/** Where what a job says ends, and the ways to share it start. */
-const SHARED = /<div class=["']label["'] align=["']right["']/;
 /** The button on a job that's on its own district's site as well, which it names. */
 const ON_ANOTHER = /\bapplyForOutsideDistrict\(["']([\w-]+)["']/;
 
-/** Each thing a job says under a name: "Date Posted:", "Location:", "District:". */
-const LABELLED = /<li><span class=["']label["'][^>]*>([^<]*):\s*<\/span>([\s\S]*?)<\/li>/g;
-const labelled = (job: string): ReadonlyMap<string, string> =>
-  new Map(
-    [...job.matchAll(LABELLED)].map(([, label = '', said = '']) => [
-      label.trim(),
-      plainWords(said),
-    ]),
-  );
 /** A district's name, whole: "Kelpwick - Pellworth School District" is one. */
 const called = (said = ''): string | undefined => plainWords(said) || undefined;
-
-/** What shows a job's description, and its start, which is hidden until that's pressed. */
-const TOGGLE =
-  /<span class=["']label["'][^>]*>[^<]*<\/span><span[^>]*><a href=["']javascript:[\s\S]*?<\/a>/g;
-const HIDDEN = /<span id=["']DescriptionText[^>]*>/g;
 
 const DAY = 24 * 60 * 60 * 1000;
 /** The start of a day as it's written there: "12/31/2026". Nothing for "Until filled". */
 function dayOf(said = ''): number | undefined {
-  const [, month = '', day = '', year = ''] = /^(\d\d?)\/(\d\d?)\/(\d{4})$/.exec(said) ?? [];
+  const [, month = '', day = '', year = ''] =
+    /^(\d\d?)\/(\d\d?)\/(\d{4})$/.exec(plainWords(said)) ?? [];
   return momentOf(`${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`);
 }
-
-/** The jobs on a page, each as it's written there up to the ways to share it. */
-const jobsOn = (page: string): string[] =>
-  page
-    // A space as it's mostly written there. Only a browser reads it so.
-    .replace(/&nbsp(?!;)/g, '&nbsp;')
-    .split(EACH)
-    .slice(1)
-    .map((job) => job.split(SHARED, 1)[0] ?? '');
 
 const CLIENT_NAME = /\bid="LbLHeaderClientName"[^>]*>([^<]*)</;
 const CLIENT_PAGE = /<a href="([^"]*)" id="HrefClientHomePage"/;
@@ -91,18 +64,18 @@ function placed(page: string): Pick<About, 'at' | 'around'> {
 }
 
 export const applitrack: ListingEach = {
-  domain: HOST,
+  domain: APPLITRACK,
   isOneHost: true,
   nameIn: (path) => NAME.exec(path)?.[1]?.toLowerCase(),
   // Without `embed` it's a script that writes the page.
   listAt: (site) =>
-    `https://${HOST}/${nameOf(site)}/onlineapp/jobpostings/Output.asp?all=1&embed=1`,
+    `https://${APPLITRACK}/${nameOf(site)}/onlineapp/jobpostings/Output.asp?all=1&embed=1`,
   listIs: 'page',
   names: {
     sitesIn: (page) =>
       jobsOn(String(page)).flatMap((job) => {
         const [, name] = ON_ANOTHER.exec(job) ?? [];
-        return name === undefined ? [] : [`${HOST}/${name.toLowerCase()}`];
+        return name === undefined ? [] : [`${APPLITRACK}/${name.toLowerCase()}`];
       }),
   },
   readList(data, site = '', now = Date.now()) {
@@ -129,23 +102,18 @@ export const applitrack: ListingEach = {
     const job = String(data);
     const title = plainWords(TITLE.exec(job)?.[1] ?? '');
     if (title === '') return undefined;
-    // The kind of work it's filed under isn't what it asks for: "Administration/Principal".
-    const markup = job
-      .replace(HEAD, '')
-      .replace(LABELLED, '')
-      .replace(TOGGLE, '')
-      .replace(HIDDEN, '<span>');
     return {
       listed: {
         title,
         place: '',
         ...factsOf({ postedAt: dayOf(labelled(job).get('Date Posted')) }),
-        ...postingOf([{ markup }]),
+        // The kind of work it's filed under isn't what it asks for: "Administration/Principal".
+        ...postingOf([{ markup: wordsOf(job) }]),
       },
     };
   },
   leftFor: 20 * 60 * 60 * 1000,
-  aboutAt: (site) => `https://${HOST}/${nameOf(site)}/onlineapp/default.aspx`,
+  aboutAt: (site) => `https://${APPLITRACK}/${nameOf(site)}/onlineapp/default.aspx`,
   aboutIs: 'page',
   needsAbout: true,
   readAbout(data) {

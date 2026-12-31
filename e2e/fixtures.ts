@@ -31,7 +31,7 @@ export const FEED_APIS =
 
 /** The systems on which a job's posting is asked for as it's opened (`src/boards/job-systems.ts`). */
 export const JOB_SYSTEMS =
-  /^https:\/\/([a-z0-9-]+\.(applytojob\.com|bamboohr\.com|careerplug\.com|gupy\.io|hire\.trakstar\.com|homerun\.co|pinpointhq\.com|softgarden\.io|zohorecruit\.(com|com\.au|eu|in))|api\.gem\.com|recruiting\.paylocity\.com)\//;
+  /^https:\/\/([a-z0-9-]+\.(applytojob\.com|bamboohr\.com|careerplug\.com|gupy\.io|hire\.trakstar\.com|homerun\.co|pinpointhq\.com|softgarden\.io|zohorecruit\.(com|com\.au|eu|in))|api\.gem\.com|recruiting\.paylocity\.com|www\.applitrack\.com)\//;
 
 /** Where the job board's files are hosted, which the Jobs page's card has the background ask for. */
 export const JOB_BOARD = /^https:\/\/jobs\.fillfree\.app\//;
