@@ -203,6 +203,7 @@ const NEVER_SAID = new Map([
   ['src/writing/figures.ts', 'what their AI is told of the figures they didn’t confirm'],
   ['src/writing/from-taps.ts', 'what their AI is told of an answer from what they tapped'],
   ['src/writing/habits.ts', 'phrases looked for in an answer their AI wrote'],
+  ['src/writing/made-up-words.ts', 'phrases looked for in an answer their AI wrote'],
   ['src/writing/rewrite.ts', 'what their AI is told when a sentence is written again'],
   ['src/writing/telling/choose.ts', 'phrases looked for in an answer their AI wrote'],
   ['src/writing/telling/shapes.ts', 'what their AI is told of the order a story goes in'],

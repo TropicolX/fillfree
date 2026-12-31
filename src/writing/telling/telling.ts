@@ -4,7 +4,7 @@ import type { Task } from '../../ai/run-task';
 import { writeIn, type Language } from '../../questions/language';
 import type { Rule } from '../../questions/rules';
 import type { Example } from '../examples';
-import { curled, NOT_ALL_WELL } from '../made-up-words';
+import { any, curled, unlessDenied } from '../made-up-words';
 import type { Length } from './length';
 import type { Shape, Tells } from './shapes';
 
@@ -133,6 +133,8 @@ const SAID_AS: Readonly<Record<Fact['tells'], string>> = {
 
 /** The most characters of the posting sent: what it asks for comes in its first pages. */
 const MOST_POSTING = 5_000;
+/** ... and of a job's title or a company's name, which a page can make as long as it likes. */
+const MOST_NAME = 300;
 
 const page = (source: string, text: string | undefined): PageText[] =>
   text === undefined || text.trim() === '' ? [] : [{ source, text: text.trim() }];
@@ -145,14 +147,14 @@ function pagesOf(telling: Telling): PageText[] {
   const { question, parts, facts, job, resume, stories = [], beside = [] } = telling;
   const { voice = [], changes = [], examples } = telling;
   return [
-    ...(job === undefined
-      ? []
-      : page(
-          ['the job', [job.title, job.company].filter((one) => one !== '').join(' at ')]
-            .filter((one) => one !== '')
-            .join(': '),
-          job.posting.slice(0, MOST_POSTING),
-        )),
+    ...page(
+      'the job',
+      [job?.title ?? '', job?.company ?? '']
+        .map((one) => one.trim().slice(0, MOST_NAME))
+        .filter((one) => one !== '')
+        .join(', at '),
+    ),
+    ...page('what its posting says', job?.posting.slice(0, MOST_POSTING)),
     ...page('their resume', resume),
     ...page('other things they’ve told fillfree', stories.join('\n\n')),
     ...page('the question on the form', question),
@@ -175,16 +177,33 @@ function pagesOf(telling: Telling): PageText[] {
 }
 
 /** The numbers of the facts a step is told from: theirs in their own words tell any of it. */
-const numbersFor = (facts: readonly Fact[], tells: readonly Tells[] = []): number[] =>
+const numbersFor = (facts: readonly Fact[], tells: readonly Tells[]): number[] =>
   facts.flatMap((fact, at) =>
     tells.some((one) => one === fact.tells) || (tells.length > 0 && fact.tells === 'said')
       ? [at + 1]
       : [],
   );
 
+/** What only an ending that went wrong says, or one that didn't go right. */
+const WENT_BADLY = [
+  // Not "it was never late" nor "nobody was annoyed".
+  unlessDenied(
+    String.raw`late|later than|wrong|worse|annoy\p{L}*|upset|angry|unhappy|complain\p{L}*|disappoint\p{L}*|frustrat\p{L}*`,
+    String.raw`fail\p{L}*|lost|lose|missed|broke\p{L}*|cancel\p{L}*|fell (?:through|apart)|gave up|let (?:\p{L}+ ){1,2}down`,
+    'too (?:long|late|slow)|longer than|slower|differently|ran out of|told off|cost (?:us|me|them)|had to (?:cancel|redo|start (?:again|over)|do it again|apologi[sz]e|pay)',
+  ),
+  any(
+    String.raw`(?:\p{L}+n’t|not|never|nobody|no one)(?: (?!(?:and|but|so) )\p{L}+){0,3} (?:work(?:ed|ing)?|happy|pleased|impressed|fixed|sorted|done|finish(?:ed)?|get (?:it|the|there|to)|ready|enough|right|perfect|great|good|ideal|agree[ds]?|convinced|change[ds]?|in time|on time|make it)`,
+    String.raw`only (?:\p{L}+ ){0,3}(?:half|part|some|one|a few|partly)|(?:half|partly) (?:done|finished|worked|fixed)`,
+    String.raw`could(?: have|’ve) (?:gone|been|done) (?:\p{L}+ )?better|went along with it|still (?:\p{L}+n’t|not|got stuck|had to)|but (?:\p{L}+ )?had to|mis\p{L}+ed (?:it|the|one|a)`,
+  ),
+];
+
 /** Whether how it ended isn't all good: "they weren't happy", "we only got half of it done". */
 export const endsBadly = (facts: readonly Fact[]): boolean =>
-  facts.some(({ tells, text }) => tells === 'ended' && NOT_ALL_WELL.test(curled(text)));
+  facts.some(
+    ({ tells, text }) => tells === 'ended' && WENT_BADLY.some((bad) => bad.test(curled(text))),
+  );
 
 /** What's asked for then: whoever says plainly what they'd change is the one a reader calls. */
 const OWNING =
@@ -197,15 +216,27 @@ const FACTS_IN = {
     'Use every fact that matters to the question, down to the small particulars. Where they told it in their own words, those are the best there are: keep the ones that sound like them, start where they start, and only put right what’s wrong. They’ve said what they thought, so add one thing from their head at most, in the middle, and nothing where it’s already there.',
 } as const;
 
+/** A rule of the question's that how many words it runs to doesn't carry. */
+function ruleWords({ kind, ...rule }: Rule): string | undefined {
+  const count = 'count' in rule ? String(rule.count) : '';
+  if (kind === 'most-sentences') return `The form asks for ${count} sentences at most, in all.`;
+  if (kind === 'fewest-sentences') return `The form asks for at least ${count} sentences, in all.`;
+  if (kind === 'bullets')
+    return 'The form asks for bullet points: every sentence is one, and starts with "- ".';
+  return undefined;
+}
+
 /** What to write, in fillfree's words. */
 function taskOf(telling: Telling): string {
   const { parts, facts, shape, length, examples, beside = [], changes = [], language } = telling;
   const { where, also = [], isClose = false, asksFit = false, wrong = [] } = telling;
   const [least, most] = length;
   const isToldByThem = facts.some(({ tells }) => tells === 'said');
-  const order = shape.steps.map(({ say, from }) => {
+  const order = shape.steps.flatMap(({ say, from = [] }) => {
     const used = numbersFor(facts, from);
-    return `- ${say}${used.length === 0 ? '' : ` [${used.join(', ')}]`}`;
+    // A step told from what they never gave would read as one to make up.
+    if (from.length > 0 && used.length === 0) return [];
+    return [`- ${say}${used.length === 0 ? '' : ` [${used.join(', ')}]`}`];
   });
   return [
     where === undefined
@@ -216,12 +247,14 @@ function taskOf(telling: Telling): string {
     examples.length === 0
       ? undefined
       : 'The answers by other people are theirs. Take from them only how they are told: none of their words, phrases or facts can appear in yours.',
-    isClose
+    // What they tapped is in fillfree's words, so there's no wording of theirs to keep to.
+    isClose && isToldByThem
       ? 'Tell it in the order they did, and keep it close to how they said it: their words and their sentences, with only what’s wrong put right.'
       : `Tell it in this order. It’s an order, not a list to tick off, so leave out a step with nothing true to say:\n${order.join('\n')}`,
     parts.length > 1
       ? `The question has ${String(parts.length)} parts. Answer each, in order, and say of each sentence which part it’s for. Something in the facts nearly always answers a part, in other words than its own: what was slower, plainer or put off is what was given up. Say so in the part’s own terms, so nobody has to look for it. Only where nothing does, leave that part out: they’re asked for it afterwards, so never make an answer up for it.`
       : undefined,
+    ...telling.rules.map(ruleWords),
     `Between ${String(least)} and ${String(most)} words, and nothing said twice. ${FACTS_IN[isToldByThem ? 'their words' : 'taps']} The job and the resume are there so you know who is talking and what the reader cares about. Don’t list the resume or mention the company.`,
     endsBadly(facts) ? OWNING : undefined,
     beside.length === 0

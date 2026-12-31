@@ -91,16 +91,45 @@ describe('the request that tells a story', () => {
     expect(user).toContain('in other plain words than theirs');
   });
 
-  it('keeps their order and their words where that’s how they like it', async () => {
-    const { user } = await sent({ isClose: true });
+  it('leaves out a step told from something they never gave', async () => {
+    const { user } = await sent({ facts: TELLING.facts.slice(0, 1) });
+    expect(user).toContain('- what was going on [1]\n- what was on your mind\n\n');
+    expect(user).not.toContain('how it is now');
+  });
+
+  it('keeps their order and their words where that’s how they like it, and they’re theirs', async () => {
+    const said = [{ tells: 'said' as const, text: 'Nobody was down, so I asked.' }];
+    const { user } = await sent({ isClose: true, facts: said });
     expect(user).toContain('Tell it in the order they did');
     expect(user).not.toContain('what was on your mind');
+    // What they tapped is in fillfree's words.
+    const tapped = (await sent({ isClose: true })).user;
+    expect(tapped).not.toContain('Tell it in the order they did');
+    expect(tapped).toContain('what was on your mind');
+  });
+
+  it('says the question’s rules that a number of words doesn’t carry', async () => {
+    const { user } = await sent({
+      rules: [
+        { kind: 'most-sentences', count: 4 },
+        { kind: 'fewest-sentences', count: 2 },
+        { kind: 'bullets' },
+        { kind: 'most-words', count: 77 },
+      ],
+    });
+    expect(user).toContain('4 sentences at most');
+    expect(user).toContain('at least 2 sentences');
+    expect(user).toContain('starts with "- "');
+    expect(user).not.toContain('77');
+    const words = await sent({ rules: [{ kind: 'most-words', count: 77 }] });
+    expect(words.user).not.toContain('The form asks for');
   });
 
   it('shows who’s telling it and who reads it, and nothing of what isn’t known', async () => {
     const plain = await sent();
     for (const source of [
       'the job',
+      'what its posting says',
       'their resume',
       'other things',
       'their answers already',
@@ -126,7 +155,8 @@ describe('the request that tells a story', () => {
       where: 'Harbour Ferries',
       also: ['When: March 2024.'],
     });
-    expect(user).toContain('source="the job: Night Mate at Kelp Ferries"');
+    expect(user).toContain(block('the job', 'Night Mate, at Kelp Ferries'));
+    expect(user).toContain('source="what its posting says"');
     expect(user).not.toContain('x'.repeat(5_001));
     expect(user).toContain(block('their resume', 'Deckhand at Harbour Ferries'));
     expect(user).toContain('I kept the log.\n\nI fixed the tannoy.');
@@ -141,12 +171,17 @@ describe('the request that tells a story', () => {
     expect(user).toContain('When: March 2024.');
   });
 
-  it('names a job page with no company, or no title, by what it has', async () => {
-    const page = async (title: string, company: string) =>
-      (await sent({ job: { title, company, posting: 'Nights.' } })).user;
-    expect(await page('Night Mate', '')).toContain('source="the job: Night Mate"');
-    expect(await page('', 'Kelp Ferries')).toContain('source="the job: Kelp Ferries"');
-    expect(await page('', '')).toContain('source="the job"');
+  it('names the job by what’s known of it, as page text and no longer than a name is', async () => {
+    const page = async (title: string, company: string, posting = 'Nights.') =>
+      (await sent({ job: { title, company, posting } })).user;
+    expect(await page('Night Mate', '')).toContain(block('the job', 'Night Mate'));
+    expect(await page('', 'Kelp Ferries')).toContain(block('the job', 'Kelp Ferries'));
+    expect(await page('', '')).not.toContain('source="the job"');
+    expect(await page('Night Mate', 'Kelp Ferries', '')).toContain(
+      block('the job', 'Night Mate, at Kelp Ferries'),
+    );
+    expect(await page('Night Mate', '', '')).not.toContain('source="what its posting says"');
+    expect(await page('x'.repeat(900), '')).not.toContain('x'.repeat(301));
   });
 
   it('never sends what’s kept for code to read', async () => {
@@ -195,9 +230,29 @@ describe('the request that tells a story', () => {
 
   it('asks for an honest thought only where it didn’t all end well', async () => {
     const ended = (text: string) => [{ tells: 'ended' as const, text }];
-    for (const bad of ['it sailed an hour late', 'They weren’t happy.', 'we only got half of it'])
+    for (const bad of [
+      'it sailed an hour late',
+      'They weren’t happy.',
+      'we only got half of it',
+      'I went along with it',
+      'we did it but had to send one on the next day',
+      'it still didn’t open',
+      'it was wrong for a week and we fixed it',
+      'I’d have done it differently',
+    ])
       expect(endsBadly(ended(bad)), bad).toBe(true);
-    expect(endsBadly(ended('it sailed on the hour'))).toBe(false);
+    for (const good of [
+      'it sailed on the hour',
+      'It never happened again.',
+      'They still use it today.',
+      'Nothing broke.',
+      'we didn’t lose the customer',
+      'it cut the cost by a third',
+      'nobody was annoyed',
+      'There were no complaints.',
+      'It was never late again.',
+    ])
+      expect(endsBadly(ended(good)), good).toBe(false);
     // How it started is no ending.
     expect(endsBadly([{ tells: 'started', text: 'it was late' }])).toBe(false);
     expect((await sent({ facts: ended('it sailed an hour late') })).user).toContain(

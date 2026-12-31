@@ -31,6 +31,15 @@ describe('what a draft made up', () => {
       'I should have checked it before they docked.',
       'I felt bad about it, and I’d never rung anyone about a ramp.',
       'So I slowed right down so that the customers would see it.',
+      // ... now as much as then.
+      'I want to help your customers.',
+      'I think my manager would rather it was late than wet.',
+      'I believe a manager should listen.',
+      'I hope to stay for years.',
+      'I’d love to work with passengers all day.',
+      'I’m keen to learn from a mentor.',
+      'I thought it was my fault and a customer would be angry.',
+      'I was patient with them.',
     ])
       expect(madeUp(added), added).toEqual([]);
   });
@@ -50,6 +59,8 @@ describe('what a draft made up', () => {
         ['The passengers were good about it.', 'passengers'],
         ['A mum with a pram went first.', 'mum'],
         ['There was a driver who got out.', 'driver'],
+        ['A patient waved.', 'A patient'],
+        ['I wanted to be sure so a manager looked at it.', 'manager'],
       ],
       [
         'he or she',
@@ -62,6 +73,11 @@ describe('what a draft made up', () => {
         ['I called the office up.', 'called the'],
         ['I gave the office a call.', 'gave the office a call'],
         ['They had to ring me.', 'had to ring'],
+        ['I’ve phoned the office.', 'phoned'],
+        ['I have emailed them.', 'emailed'],
+        // After what they thought or felt, and what they did about it.
+        ['I was worried and rang the office.', 'rang'],
+        ['It was wet, so I emailed them and could relax.', 'emailed'],
         ['I emailed the office.', 'emailed'],
         ['I sent the office a message.', 'sent the office a message'],
         ['I apologised to all of them.', 'apologised'],
@@ -81,6 +97,8 @@ describe('what a draft made up', () => {
         ['It was a few minutes.', 'minutes'],
         ['It was the weekend.', 'weekend'],
         ['It dried overnight.', 'overnight'],
+        ['It took one week.', 'week'],
+        ['It took one hour to clear.', 'hour'],
       ],
       [
         'a result',
@@ -90,6 +108,7 @@ describe('what a draft made up', () => {
         ['It went without a hitch.', 'without a hitch'],
         ['They got away on time.', 'on time'],
         ['Bookings went up.', 'Bookings went up'],
+        ['It wasn’t raining and it went perfectly.', 'perfectly'],
       ],
       ['a bigger part', ['I ran the ramp.', 'ran'], ['I led it.', 'led']],
     ];
@@ -116,11 +135,90 @@ describe('what a draft made up', () => {
       ['It got an annual clean.', 'It got a clean every year.'],
       ['Nobody owned the ramp.', 'The ramp had no owner.'],
       ['Both of them stayed on.', 'Two of them stayed on.'],
+      ['His patient was cold.', 'The patient was cold.'],
+      ['We sold more tickets after.', 'Bookings went up.'],
+      ['We made it in the end, before the deadline.', 'We were on time.'],
+      ['It went without any fuss.', 'It went smoothly.'],
+      ['They loved it.', 'They were delighted.'],
     ];
     for (const [more, added] of cases) {
       expect(madeUp(added), added).not.toEqual([]);
       expect(madeUp(added, { told: `${TOLD} ${more}` }), added).toEqual([]);
     }
+  });
+
+  it('is praise or a person even inside how they felt', () => {
+    for (const added of [
+      'I felt proud when my manager praised me.',
+      'I felt relieved after my manager praised me.',
+      'I was proud and my manager praised me.',
+    ])
+      expect(madeUp(added), added).toEqual(['a person: manager', 'a result: praised']);
+    // What they thought of what they did is still a claim that they did it.
+    expect(madeUp('I think I led it well.')).toEqual(['a bigger part: led']);
+  });
+
+  it('is no result where it says there wasn’t one', () => {
+    for (const added of [
+      'It wasn’t perfect.',
+      'It didn’t go smoothly.',
+      'Nobody was impressed.',
+      'It never went very smoothly.',
+    ])
+      expect(madeUp(added), added).toEqual([]);
+  });
+
+  it('is a result that only an everyday word of theirs could account for', () => {
+    for (const [more, added] of [
+      ['I cleaned up.', 'Bookings doubled.'],
+      ['I put more salt down.', 'Sales went up.'],
+      ['I had done it before.', 'We were ahead of schedule.'],
+      ['I did it without a ladder.', 'It was a success.'],
+      ['I love my job.', 'They were thrilled.'],
+      ['There was a deadline.', 'We were on time.'],
+    ] as const)
+      expect(madeUp(added, { told: `${TOLD} ${more}` }), added).toHaveLength(1);
+  });
+
+  it('is what somebody else did, however they said who', () => {
+    const said = (answer: string, told: string) =>
+      madeUpIn(answer, { told }).map(({ words }) => words);
+    for (const told of [
+      'My manager fixed the ramp.',
+      'I waited, and my manager fixed the ramp.',
+      'I waited while the deck crew fixed the ramp.',
+      'I waited and Femi fixed the ramp.',
+      'I was glad they fixed the ramp.',
+      'Femi and I fixed the ramp.',
+      'Me and my mate fixed the ramp.',
+      'It broke, so my manager and I fixed the ramp.',
+    ])
+      expect(said('I fixed the ramp.', told), told).toEqual(['I fixed']);
+    // Somebody they told, asked or helped did nothing.
+    for (const told of [
+      'I told my manager and fixed the ramp.',
+      'I asked the crew and my manager about it, and fixed the ramp.',
+      'I helped the crew and quickly fixed the ramp.',
+      'I waited and I fixed the ramp.',
+      'My manager was off. I fixed the ramp.',
+      'I asked my mate what they’d seen, and fixed the ramp.',
+    ])
+      expect(said('I fixed the ramp.', told), told).toEqual([]);
+    // Who they are isn't what they did, and "it was fixed" doesn't say who by.
+    expect(said('I mentored the new ones.', 'My mentor was off.')).toEqual([]);
+    expect(said('I fixed the ramp.', 'I waited and it was fixed.')).toEqual([]);
+  });
+
+  it('is no doing in what they felt, learned or didn’t do', () => {
+    const told = 'We learned a lot, enjoyed it and waited. We hadn’t planned for it.';
+    for (const fair of [
+      'I learned a lot.',
+      'I enjoyed it.',
+      'I waited.',
+      'I hadn’t planned for it.',
+    ])
+      expect(madeUpIn(fair, { told }), fair).toEqual([]);
+    expect(madeUpIn('I won it.', { told: 'We won it.' })).toHaveLength(1);
   });
 
   it('is having done alone what they did with others', () => {
@@ -179,7 +277,13 @@ describe('what a draft made up', () => {
   });
 
   it('is nothing in a day that’s only a way of saying when', () => {
-    for (const added of ['One day it’ll be covered.', 'These days it’s fenced off.'])
+    for (const added of [
+      'One day it’ll be covered.',
+      'These days it’s fenced off.',
+      'That day I put salt down.',
+      'I like the day-to-day work.',
+      'It’s what I do day to day.',
+    ])
       expect(madeUp(added), added).toEqual([]);
   });
 
@@ -207,19 +311,25 @@ describe('what a draft made up', () => {
       ['I’ve used Kelpline to get to work.', 'I’ve used Kelpline to get to work'],
       ['I have always followed your ferries.', 'I have always followed your ferries'],
       ['I’ve been a customer of Kelpline.', 'I’ve been a customer of Kelpline'],
+      ['I’m a big fan of your app.', 'I’m a big fan of your app'],
+      ['We’re all fans of Kelpline.', 'We’re all fans of Kelpline'],
+      ['I’ve been a really big fan of Kelpline.', 'I’ve been a really big fan of Kelpline'],
     ] as const) {
       const found = madeUp(added, { company });
       expect(found, added).toContain(`their product: ${words}`);
-      expect(
-        madeUp(added, { company, told: `${TOLD} I use Kelpline a lot, as a customer.` }),
-        added,
-      ).toEqual([]);
+      for (const more of ['I use Kelpline a lot, as a customer.', 'I’m a customer of Kelpline.'])
+        expect(madeUp(added, { company, told: `${TOLD} ${more}` }), added).toEqual([]);
     }
     // Liking what they do is an opinion, and using something else is no claim about them.
     expect(madeUp('I like how Kelpline runs its ramps.', { company })).toEqual([]);
     expect(madeUp('I used a bag of salt.', { company })).toEqual([]);
     expect(madeUp('I’ve used your app.')).toEqual(['their product: I’ve used your app']);
     expect(madeUp('I used salt, as ever.')).toEqual([]);
+    expect(madeUp('I used to think your ramps were dry.')).toEqual([]);
+    expect(madeUp('I used a bag of salt from the shed by your ramps.')).toEqual([]);
+    expect(madeUp('I used a bag of salt a night, which your ramps need.')).toEqual([
+      'a length of time: night',
+    ]);
   });
 
   it('is the same however its apostrophes are typed', () => {
@@ -229,6 +339,8 @@ describe('what a draft made up', () => {
     expect(
       madeUp('I’ve used your app.', { told: `${TOLD} ${typed('I’ve used your app.')}` }),
     ).toEqual([]);
+    const company = typed('O’Neap');
+    expect(madeUp('I want to work at O’Neap.', { company })).toEqual([]);
   });
 
   it('is only its names and numbers in another language', () => {
