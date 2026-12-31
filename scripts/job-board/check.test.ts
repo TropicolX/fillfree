@@ -5,7 +5,7 @@ import { gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BoardJob } from '../../src/job-board/job';
 import { packFile, type ShelfIndex, tableFile } from '../../src/job-board/shelf-index';
-import { checkShelves, indexIn, MOST_FILES } from './check';
+import { checkShelves, indexIn, MOST_BYTES, MOST_FILES } from './check';
 import { writeFiles } from './files';
 import { writeHeld } from './known';
 
@@ -66,6 +66,19 @@ describe('checking the board’s files before they’re put up', () => {
     expect(indexIn(folder).shelves['SE']?.parts).toHaveLength(1);
     expect(() => checkShelves(folder, 7)).toThrow('There are 8 files, of at most 7');
     expect(MOST_FILES).toBe(20_000);
+  });
+
+  it('refuses a file that’s too big to be put up, wherever it is', () => {
+    filesOf(many(3));
+    for (const name of ['big.json.gz', 'words/big.bin']) {
+      writeFileSync(at(name), Buffer.alloc(MOST_BYTES));
+      expect(checkShelves(folder), name).toContain('3 jobs');
+      writeFileSync(at(name), Buffer.alloc(MOST_BYTES + 1));
+      const [file = ''] = name.split('/').slice(-1);
+      const why = `${file} is 26214401 bytes, of at most 26214400`;
+      expect(() => checkShelves(folder), name).toThrow(why);
+      rmSync(at(name));
+    }
   });
 
   it('refuses a table, a list of the jobs gone or a pack that isn’t there or can’t be read', () => {

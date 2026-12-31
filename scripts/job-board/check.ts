@@ -4,9 +4,9 @@
 // A shelf whose tables can't be read, or that has another number of jobs than the index says, is an
 // error: whoever chose a country on it would have no jobs from there until the next files. So is a
 // place's count of the jobs on them, a pack of words that can't be read, or a company said to have
-// nothing open that has a job. And more files than can be put up are one before they're sent, and not
-// part of the way through.
-import { readdirSync, readFileSync } from 'node:fs';
+// nothing open that has a job. And more files than can be put up, or one that's too big to be, are
+// one before they're sent, and not part of the way through.
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
@@ -27,6 +27,8 @@ import { addEarned } from '../../src/job-board/word-index';
 
 /** The most files a Cloudflare Worker can have on its free plan, and so the most to put up. */
 export const MOST_FILES = 20_000;
+/** The biggest a file of one can be, in bytes. */
+export const MOST_BYTES = 25 * 1024 * 1024;
 
 const bytesOf = (folder: string, name: string) =>
   readFileSync(join(folder, 'files', SHELF_FILES, name));
@@ -51,10 +53,17 @@ export function jobsOn(folder: string, { parts, gone }: Shelf): FiledJob[] {
 /** Reads every shelf's tables and packs of words, and says what there is, of at `most` so many files. */
 export function checkShelves(folder: string, most = MOST_FILES): string {
   // The last run's are among them, as someone may still be about to ask for those.
-  const files = readdirSync(join(folder, 'files'), { recursive: true, withFileTypes: true }).filter(
+  const each = readdirSync(join(folder, 'files'), { recursive: true, withFileTypes: true }).filter(
     (one) => one.isFile(),
-  ).length;
+  );
+  const files = each.length;
   if (files > most) throw new Error(`There are ${String(files)} files, of at most ${String(most)}`);
+  for (const { name, parentPath } of each) {
+    const { size } = statSync(join(parentPath, name));
+    if (size > MOST_BYTES) {
+      throw new Error(`${name} is ${String(size)} bytes, of at most ${String(MOST_BYTES)}`);
+    }
+  }
   const index = indexIn(folder);
   const none = NoneOpen.parse(index.none === undefined ? [] : open(folder, index.none));
   const quiet = new Map(none.map((name) => [goesBy(name), name]));
