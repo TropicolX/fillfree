@@ -108,7 +108,7 @@ describe('what a draft made up', () => {
         ['It went without a hitch.', 'without a hitch'],
         ['They got away on time.', 'on time'],
         ['Bookings went up.', 'Bookings went up'],
-        ['It wasn’t raining, and it went perfectly.', 'perfectly'],
+        ['It wasn’t raining and it went perfectly.', 'perfectly'],
       ],
       ['a bigger part', ['I ran the ramp.', 'ran'], ['I led it.', 'led']],
     ];
@@ -202,7 +202,9 @@ describe('what a draft made up', () => {
       'My manager was off. I fixed the ramp.',
     ])
       expect(said('I fixed the ramp.', told), told).toEqual([]);
-    expect(said('I managed to fix it.', 'My manager was off.')).toEqual([]);
+    // Who they are isn't what they did, and "it was fixed" doesn't say who by.
+    expect(said('I mentored the new ones.', 'My mentor was off.')).toEqual([]);
+    expect(said('I fixed the ramp.', 'I waited and it was fixed.')).toEqual([]);
   });
 
   it('is no doing in what they felt, learned or didn’t do', () => {
@@ -322,6 +324,7 @@ describe('what a draft made up', () => {
     expect(madeUp('I’ve used your app.')).toEqual(['their product: I’ve used your app']);
     expect(madeUp('I used salt, as ever.')).toEqual([]);
     expect(madeUp('I used to think your ramps were dry.')).toEqual([]);
+    expect(madeUp('I used a bag of salt from the shed by your ramps.')).toEqual([]);
     expect(madeUp('I used a bag of salt a night, which your ramps need.')).toEqual([
       'a length of time: night',
     ]);
