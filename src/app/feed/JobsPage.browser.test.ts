@@ -1428,8 +1428,8 @@ describe('a job in many places', () => {
     await page.viewport(1500, 900);
     try {
       history.replaceState(null, '', '#/jobs/j1?where=Ystad');
-      show(() => Promise.resolve([...inThree, job(2, 1, { title: 'Purser', place: 'Ystad' })]));
-      await expect.poll(titles).toEqual(['Night Cook', 'Purser']);
+      show(() => Promise.resolve([job(2, 5_500, { title: 'Purser', place: 'Ystad' }), ...inThree]));
+      await expect.poll(titles).toEqual(['Purser', 'Night Cook']);
       // Its row counts those the search finds, and its page all of them.
       await expect.element(others()).toHaveAccessibleName(/^1 more place /);
       await expect.element(onItsPage()).toHaveAccessibleName(/^2 more places /);
