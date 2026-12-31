@@ -111,6 +111,52 @@ describe('a signed-out AI in settings’ “Your AI”', () => {
     await expect.element(page.getByText('Your ChatGPT plan', { exact: true })).toHaveFocus();
   });
 
+  it('leaves the keyboard where it is as a test fails, away from its row or with it still signed in', async () => {
+    let fail = (): void => undefined;
+    const { end } = show([PLAN, OLLAMA], 'chatgpt', {
+      test: () =>
+        new Promise((_, reject) => {
+          fail = () => {
+            reject(new ProviderError('auth', 'The session has ended.'));
+          };
+        }),
+    });
+    await userEvent.click(button('Test it'));
+    fail();
+    await expect.element(rows().first()).not.toMatchTextContent(/Testing…/);
+    await expect.element(button('Test it')).toHaveFocus();
+
+    await userEvent.click(button('Test it'));
+    button('Test it', rows().nth(1)).element().focus();
+    end('chatgpt');
+    fail();
+    await expect.element(button('Sign in again')).toBeVisible();
+    // The keyboard would be moved just after the row has turned.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await expect.element(button('Test it', rows().nth(1))).toHaveFocus();
+  });
+
+  it('isn’t what fillfree goes over to as the one in use is removed', async () => {
+    show([PLAN, GEMINI], 'gemini', { signedOut: ['chatgpt'] });
+    await userEvent.click(button('Remove', rows().nth(1)));
+    await userEvent.click(page.getByRole('dialog').getByRole('button', { name: 'Remove' }));
+    await expect.element(page.getByRole('status')).toHaveTextContent('Your Gemini key is removed.');
+  });
+
+  it('is removed with the one in use still in use, where the list can’t be read again', async () => {
+    show([PLAN, GEMINI, OLLAMA], 'ollama', { signedOut: ['chatgpt'], reads: 1 });
+    await userEvent.click(button('Remove'));
+    await userEvent.click(page.getByRole('dialog').getByRole('button', { name: 'Remove' }));
+    await expect.poll(() => rows().all().length).toBe(2);
+    await expect.element(rows().nth(1)).toMatchTextContent(/In use/);
+    await expect.element(rows().first()).not.toMatchTextContent(/In use/);
+
+    await userEvent.click(button('Remove', rows().nth(1)));
+    await userEvent.click(page.getByRole('dialog').getByRole('button', { name: 'Remove' }));
+    await expect.poll(() => rows().all().length).toBe(1);
+    await expect.element(rows().first()).toMatchTextContent(/In use/);
+  });
+
   it('is removed, not signed out of, and never named as what fillfree will use instead', async () => {
     const { removed } = show([PLAN, GEMINI], 'gemini', { signedOut: ['chatgpt'] });
     await userEvent.click(button('Remove', rows().nth(1)));

@@ -27,10 +27,8 @@ export function routeAmong(
   { connected, areSignedOut = false, defaultId, spent }: YourAis,
   now?: number,
 ): Route {
-  const routed = route(needs, connected, defaultId, spent, now);
-  return !routed.ok && routed.reason === 'none-connected' && areSignedOut
-    ? { ok: false, reason: 'signed-out' }
-    : routed;
+  if (areSignedOut) return { ok: false, reason: 'signed-out' };
+  return route(needs, connected, defaultId, spent, now);
 }
 
 /**
