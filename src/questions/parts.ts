@@ -247,8 +247,6 @@ const WHY = new RegExp(
 /** A part that asks for a story and nothing of it yet: "Tell us about a time …", "Describe a project …". */
 function asksForStory(asked: string, language: Language): boolean {
   const part = asked.replace(POLITELY, '');
-  // "Have you led a crew?" has an answer of its own.
-  if (part === asked && asked.includes('?')) return false;
   // Its own language first: "describe" tells in Spanish as it does in English.
   const own = ASKING_IN[language];
   const { tells } = readingOf(own);

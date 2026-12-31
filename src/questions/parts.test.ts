@@ -221,7 +221,7 @@ describe('the parts a story answers', () => {
       'Can you describe a crossing you led?',
       'Could you please tell us about a time a plan fell through?',
       'Tell us a bit about a time a plan fell through.',
-      'Tell us about when a plan fell through.',
+      'Tell us about when you failed.',
       'Describe your proudest crossing.',
     ])
       expect(answered(`${asks} What did you do, and how did it end?`), asks).toEqual([
@@ -234,7 +234,7 @@ describe('the parts a story answers', () => {
       ['fr', 'Décrivez une situation où un plan a échoué.', 'Quel était votre rôle ?'],
       ['da', 'Beskriv en situation, hvor en plan gik galt.', 'Hvad gjorde du?'],
       ['sv', 'Berätta om en gång när en plan gick fel.', 'Vad gjorde du?'],
-      ['it', 'Raccontaci di quando un piano è fallito.', 'Cosa hai fatto?'],
+      ['it', 'Raccontaci di quando hai fallito.', 'Cosa hai fatto?'],
       ['es', 'Describe una situación en la que fallaste.', '¿Qué hiciste?'],
       ['de', 'Erzählen Sie uns kurz von einer Panne.', 'Was haben Sie getan?'],
       ['de', 'Describe a crossing you led.', 'Was haben Sie getan?'],
@@ -267,6 +267,7 @@ describe('the parts a story answers', () => {
       'Describe a decision you made and why you made it.',
       'Describe the role you had on a crew. What went well?',
       'Describe your approach to a hard crossing. What went well?',
+      'Tell us how you led a crew. What went well?',
       'Tell us a little about your role on the crew. What went well?',
       'Give a brief overview of your last crossing. What went well?',
     ])
