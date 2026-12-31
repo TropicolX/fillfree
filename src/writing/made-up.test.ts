@@ -1,0 +1,241 @@
+import { describe, expect, it } from 'vitest';
+import { madeUpIn, type Given, type MadeUpKind } from './made-up';
+
+/* What a draft says that they never gave (SPEC 2.4, 4.14: "Only from them"), on made-up stories. */
+
+const ENDED = 'It took longer than it should have and some of them were annoyed.';
+const TOLD = `A late ferry came in and the ramp was wet. I put salt down and told the cars to wait. ${ENDED}`;
+const PLAIN =
+  'We had a late ferry in and the ramp was wet. I put salt down and told the cars to wait.';
+const LAST = 'It took longer than it should have, and some of them were annoyed.';
+
+const madeUp = (added: string, given: Partial<Given> = {}) =>
+  madeUpIn(`${PLAIN} ${added} ${LAST}`, { told: TOLD, ending: ENDED, ...given }).map(
+    ({ what, words }) => `${what}: ${words}`,
+  );
+
+describe('what a draft made up', () => {
+  it('is nothing where it only tells what they told', () => {
+    expect(madeUp('')).toEqual([]);
+    expect(madeUpIn('', { told: '' })).toEqual([]);
+  });
+
+  it('is nothing in a reason, a feeling or an opinion, whoever is in it', () => {
+    for (const added of [
+      'I was worried someone would slip, so I didn’t rush it.',
+      'I didn’t want a passenger going over on it.',
+      'I thought my manager would rather it was late than wet.',
+      'I figured it’d dry in an hour or so.',
+      'I thought somebody phoned ahead about it.',
+      'I hoped it would go perfectly, because it never does.',
+      'I should have checked it before they docked.',
+      'I felt bad about it, and I’d never rung anyone about a ramp.',
+      'So I slowed right down so that the customers would see it.',
+    ])
+      expect(madeUp(added), added).toEqual([]);
+  });
+
+  it('is what an AI adds, each by its kind', () => {
+    const cases: readonly [MadeUpKind, ...(readonly [added: string, words: string])[]][] = [
+      [
+        'a number',
+        ['There were 40 cars.', '40'],
+        ['There were about forty cars.', 'forty'],
+        ['It was only half full, at 50%.', '50%'],
+      ],
+      ['a name', ['Then Femi came over.', 'Femi'], ['It was the Kelpwick one.', 'Kelpwick']],
+      [
+        'a person',
+        ['My manager came down to look.', 'manager'],
+        ['The passengers were good about it.', 'passengers'],
+        ['A mum with a pram went first.', 'mum'],
+        ['There was a driver who got out.', 'driver'],
+      ],
+      [
+        'he or she',
+        ['The first one waved and he went round.', 'he'],
+        ['I waved at her first.', 'her'],
+      ],
+      [
+        'something done',
+        ['I rang the office.', 'rang'],
+        ['I called the office up.', 'called the'],
+        ['I gave the office a call.', 'gave the office a call'],
+        ['They had to ring me.', 'had to ring'],
+        ['I emailed the office.', 'emailed'],
+        ['I sent the office a message.', 'sent the office a message'],
+        ['I apologised to all of them.', 'apologised'],
+        ['I sent round a short apology.', 'apology'],
+        ['I told them I was sorry.', 'told them I was sorry'],
+        ['They thanked me.', 'thanked'],
+        ['I persuaded them.', 'persuaded'],
+        ['I double-checked the ramp.', 'double-checked'],
+        ['I tested it with my boot.', 'tested'],
+        ['I stayed late to clear it.', 'stayed late'],
+        ['I made a checklist for it.', 'made a checklist'],
+        ['I watched a video on salt.', 'watched a video'],
+        ['I trained the others on it.', 'trained'],
+      ],
+      [
+        'a length of time',
+        ['It was a few minutes.', 'minutes'],
+        ['It was the weekend.', 'weekend'],
+        ['It dried overnight.', 'overnight'],
+      ],
+      [
+        'a result',
+        ['I was praised for it.', 'praised'],
+        ['They were impressed.', 'impressed'],
+        ['It went perfectly.', 'perfectly'],
+        ['It went without a hitch.', 'without a hitch'],
+        ['They got away on time.', 'on time'],
+        ['Bookings went up.', 'Bookings went up'],
+      ],
+      ['a bigger part', ['I ran the ramp.', 'ran'], ['I led it.', 'led']],
+    ];
+    for (const [what, ...those] of cases)
+      for (const [added, words] of those)
+        expect(madeUp(added), added).toEqual([`${what}: ${words}`]);
+  });
+
+  it('is nothing they said some other way', () => {
+    const cases: readonly [told: string, added: string][] = [
+      ['I gave the office a ring.', 'I phoned the office.'],
+      ['I sent a note round.', 'I emailed everyone.'],
+      ['The boss came down.', 'My manager came down.'],
+      ['I said sorry.', 'I apologised.'],
+      ['I had a look at it again after.', 'I checked it again after.'],
+      ['It was dry by the evening.', 'It was dry that night.'],
+      ['It took 5 mins.', 'It took five minutes.'],
+      ['We went on for a month.', 'We went on for months.'],
+      ['A guy got out and helped.', 'He got out and helped.'],
+      ['It all went smoothly after.', 'After that it went without any problems.'],
+      ['I led the crew that day.', 'I was leading that day.'],
+      ['It got a monthly look over.', 'It got a look over every month.'],
+      ['It was on the daily sheet.', 'It was on the sheet every day.'],
+      ['It got an annual clean.', 'It got a clean every year.'],
+      ['Nobody owned the ramp.', 'The ramp had no owner.'],
+      ['Both of them stayed on.', 'Two of them stayed on.'],
+    ];
+    for (const [more, added] of cases) {
+      expect(madeUp(added), added).not.toEqual([]);
+      expect(madeUp(added, { told: `${TOLD} ${more}` }), added).toEqual([]);
+    }
+  });
+
+  it('is having done alone what they did with others', () => {
+    const told = 'We tested it on the deck crew and swapped two breaks. I asked them to stay.';
+    const said = (answer: string) => madeUpIn(answer, { told }).map(({ words }) => words);
+    expect(said('I tested it on the deck crew.')).toEqual(['I tested']);
+    expect(said('Then I also swapped two breaks.')).toEqual(['I also swapped']);
+    for (const fair of [
+      'We tested it on the deck crew, and I asked them to stay.',
+      'I asked them to stay, and we swapped two breaks.',
+      'I wanted it tested on the deck crew.',
+    ])
+      expect(said(fair), fair).toEqual([]);
+    // What somebody else did is no more theirs.
+    expect(madeUpIn('I salted it.', { told: 'I waited, and they salted it.' })).toEqual([
+      { what: 'a bigger part', words: 'I salted' },
+    ]);
+    // It's only for what's said of somebody: what no one is said to have done is for the rest.
+    expect(said('I opened the gate.')).toEqual([]);
+    // Done with others and alone, it's theirs to say either way.
+    expect(madeUpIn('I tested it.', { told: `${told} I tested it again after.` })).toEqual([]);
+    // "It was tested" says nobody did.
+    expect(said(`I tested it.`)).toEqual(['I tested']);
+    expect(madeUpIn('I tested it.', { told: `${told} It was tested again.` })).not.toEqual([]);
+    // What nobody is said to have done isn't "ours".
+    expect(madeUpIn('I tested it.', { told: 'Tested it on the deck crew.' })).toEqual([]);
+  });
+
+  it('is a colleague only where nobody was with them', () => {
+    const answer = 'A colleague put salt down.';
+    expect(madeUpIn(answer, { told: 'I put salt down.' })).toEqual([
+      { what: 'a person', words: 'colleague' },
+    ]);
+    for (const told of ['We put salt down.', 'Someone put salt down.', 'A deck mate salted it.'])
+      expect(madeUpIn(answer, { told }), told).toEqual([]);
+  });
+
+  it('is no name or number that’s known, but what happened is only what they told', () => {
+    const known = 'Deckhand at Harbour Ferries, 12 crew. I phoned customers and led a shift.';
+    expect(madeUp('There were 12 of us at Harbour Ferries.')).toEqual([
+      'a number: 12',
+      'a name: Harbour Ferries',
+    ]);
+    expect(madeUp('There were 12 of us at Harbour Ferries.', { known })).toEqual([]);
+    expect(madeUp('I phoned a customer.', { known })).toEqual([
+      'a person: customer',
+      'something done: phoned',
+    ]);
+  });
+
+  it('is no sum of theirs said by its size, and one of another size still is', () => {
+    const sums = 'It saved £42,000.';
+    const said = (added: string) => madeUp(added, { sums });
+    expect(said('It was a five-figure saving.')).toEqual([]);
+    expect(said('It was a six-figure saving.')).not.toEqual([]);
+  });
+
+  it('is nothing in a day that’s only a way of saying when', () => {
+    for (const added of ['One day it’ll be covered.', 'These days it’s fenced off.'])
+      expect(madeUp(added), added).toEqual([]);
+  });
+
+  it('is an ending better than theirs', () => {
+    const better = (last: string, ending = ENDED) =>
+      madeUpIn(`${PLAIN} ${last}`, { told: `${PLAIN} ${ending}`, ending }).map(
+        ({ words }) => words,
+      );
+    // Its last two sentences, as an ending is often told in two.
+    expect(better('They all drove off and it was fine.')).toEqual([
+      'I put salt down and told the cars to wait. They all drove off and it was fine.',
+    ]);
+    expect(better('It was slow. They all drove off.')).toEqual([]);
+    // Said in their own words, with none for what wasn't right.
+    const shuffled = 'We had to move the sailing a bit but it was fine.';
+    expect(better('We moved the sailing and it was fine.', shuffled)).toEqual([]);
+    expect(better('They all drove off.', 'It didn\x27t dry.')).not.toEqual([]);
+    // One that did end well may be told so.
+    expect(better('They all drove off.', 'They all got off dry.')).toEqual([]);
+  });
+
+  it('is having used or followed what the company makes', () => {
+    const company = 'Kelpline';
+    for (const [added, words] of [
+      ['I’ve used Kelpline to get to work.', 'I’ve used Kelpline to get to work'],
+      ['I have always followed your ferries.', 'I have always followed your ferries'],
+      ['I’ve been a customer of Kelpline.', 'I’ve been a customer of Kelpline'],
+    ] as const) {
+      const found = madeUp(added, { company });
+      expect(found, added).toContain(`their product: ${words}`);
+      expect(
+        madeUp(added, { company, told: `${TOLD} I use Kelpline a lot, as a customer.` }),
+        added,
+      ).toEqual([]);
+    }
+    // Liking what they do is an opinion, and using something else is no claim about them.
+    expect(madeUp('I like how Kelpline runs its ramps.', { company })).toEqual([]);
+    expect(madeUp('I used a bag of salt.', { company })).toEqual([]);
+    expect(madeUp('I’ve used your app.')).toEqual(['their product: I’ve used your app']);
+    expect(madeUp('I used salt, as ever.')).toEqual([]);
+  });
+
+  it('is the same however its apostrophes are typed', () => {
+    const typed = (text: string) => text.replaceAll('’', '\x27');
+    const added = 'I didn’t want a passenger on it, and I’ve used your app.';
+    expect(madeUp(typed(added))).toEqual(madeUp(added));
+    expect(
+      madeUp('I’ve used your app.', { told: `${TOLD} ${typed('I’ve used your app.')}` }),
+    ).toEqual([]);
+  });
+
+  it('is only its names and numbers in another language', () => {
+    const answer = 'J’ai appelé mon manager Femi, et 40 clients ont attendu.';
+    expect(madeUpIn(answer, { told: 'La rampe était mouillée.', isEnglish: false })).toEqual([
+      { what: 'a number', words: '40' },
+      { what: 'a name', words: 'Femi' },
+    ]);
+  });
+});
