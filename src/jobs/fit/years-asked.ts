@@ -36,10 +36,10 @@ const OF_ELSE_BEFORE = [
 ];
 
 /**
- * Unless it's experience of it: "2 years of university teaching experience". In "4 year degree or
- * equivalent experience" that's only beside it.
+ * Unless it's work in it, or experience of it: "2 years of university teaching". In "4 year degree
+ * or equivalent experience" that's only beside it.
  */
-const NOT_ITS_EXPERIENCE = String.raw`(?!(?:(?!\b(?:and|or|plus|with)\b)[^.;,)\d]){0,40}\bexperience)`;
+const NOT_ITS_EXPERIENCE = String.raw`(?!\s+(?:administrat\w*|leadership|manage\w*|recruit\w*|teach\w*)\b)(?!(?:(?!\b(?:and|or|plus|with)\b)[^.;,)\d]){0,40}\bexperience)`;
 
 /** What comes after one, from "years" on. */
 const OF_ELSE_AFTER = [
@@ -62,10 +62,11 @@ const OF_ELSE_AFTER = [
  * have to be said to be of experience, or to be asked for.
  */
 const SO_MANY = 16;
-/** "With over 40 years of experience, Northwind is": the company's own, unless "you have" them. */
+/** "With over 40 years of experience, Northwind is": the company's own, unless "you" have them. */
 const THE_COMPANYS =
-  /(?:\b(?:almost|combined|more than|nearly|over)|^\W*with)\s+$(?<!\byou\b[^.;]{0,30})/i;
-const OF_EXPERIENCE = /^years?(?:(?!\b(?:have|having|no|with|years?)\b)[^.;\d]){0,70}\bexperience/i;
+  /(?:\b(?:almost|combined|more than|nearly|over)|^\W*with)\s+$(?<!\b(?:applicants?|candidates?|must|you)\b[^.;]{0,30})/i;
+const OF_EXPERIENCE =
+  /^years?\b(?!,|\s+to\b)(?:(?!\b(?:have|having|no|with|years?)\b)[^.;\d]){0,70}\bexperience/i;
 const EXPERIENCE_OF = /(?<!\b(?:no|without)\s(?:[a-z]+\s){0,2})\bexperience\b[^.;]{0,20}$/i;
 /** "Minimum 20 years in electrical engineering", or a line that starts with them. */
 const ASKED = /(?:^\W*|\b(?:at least|min\.?|minimum)(?:\s+of)?\s+)$/i;

@@ -146,6 +146,22 @@ describe('the years of experience a line of a posting asks for', () => {
     expect(asked('5 years contract negotiation at sea')).toEqual([5]);
   });
 
+  it.each<[string, number]>([
+    ['3+ years of university teaching', 3],
+    ['2 years of college teacher work', 2],
+    ['5 years of higher education administration', 5],
+    ['4 years as a university administrator', 4],
+    ['6 years university administrator', 6],
+    ['3 years of education leadership', 3],
+    ['1 year program management', 1],
+    ['1 year contract manager', 1],
+    ['2 years of college recruiting', 2],
+    ['2 years as a college recruiter', 2],
+    ['2 years college recruitment', 2],
+  ])('are where the work is in a school or on contracts: “%s”', (line, years) => {
+    expect(asked(line)).toEqual([years]);
+  });
+
   it('aren’t where the experience is only beside it', () => {
     expect(asked('4 year degree or equivalent experience')).toEqual([]);
     expect(asked('4 year degree plus experience')).toEqual([]);
@@ -173,6 +189,9 @@ describe('the years of experience a line of a posting asks for', () => {
     'We value experience. Be 21 years',
     'Must be at least 18 years, no experience needed',
     'Must be at least 18 years; experience helps',
+    'Must be at least 18 years, experience preferred',
+    'Must be 18 years, previous experience preferred',
+    'You must be 18 years to apply, experience preferred',
     'Must be at least 18 years, 6 months of experience helps',
     'No experience required, must be 18 years',
     'No prior sailing experience, must be 18 years',
@@ -188,6 +207,17 @@ describe('the years of experience a line of a posting asks for', () => {
     'Experience isn’t needed. A pension at 65 years',
   ])('aren’t as many as people are old, or companies, unless that’s said: “%s”', (line) => {
     expect(asked(line)).toEqual([]);
+  });
+
+  it.each([
+    'Must have over 20 years of experience',
+    'Candidates with over 20 years of experience',
+    'A candidate with over 20 years of experience',
+    'Applicants must have more than 20 years of experience',
+    'The applicant has nearly 20 years of experience',
+    'You bring over 20 years of experience',
+  ])('are as many as a company has been there where the applicant has them: “%s”', (line) => {
+    expect(asked(line)).toEqual([20]);
   });
 
   it('are how old someone is beside the experience asked for', () => {
