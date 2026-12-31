@@ -42,6 +42,8 @@ const OTHER_CARDS: Readonly<Record<Connection['kind'], { title: string; inUse: s
 interface Way {
   key: string;
   chosen: boolean;
+  /** Whether they'd connected it and its sign-in isn't here, as after a restore. */
+  isSignedOut?: boolean;
   card: ReactNode;
 }
 
@@ -134,6 +136,8 @@ export function AiStep({
   continueWords?: string;
 }) {
   const [list, setList] = useState<readonly Connection[]>();
+  /** The ones they'd connected whose key or sign-in isn't here, by their ids. */
+  const [signedOut, setSignedOut] = useState<ReadonlySet<string>>(new Set());
   const [news, setNews] = useState('');
   // Once an AI is connected, the ways not chosen fold away under "Use a different AI".
   const [othersOpen, setOthersOpen] = useState(false);
@@ -156,9 +160,11 @@ export function AiStep({
   });
   useEffect(() => {
     let shown = true;
-    connections.connected().then(
-      (found) => {
+    Promise.all([connections.connected(), connections.list()]).then(
+      ([found, all]) => {
         if (!shown) return;
+        const here = new Set(found.map(({ id }) => id));
+        setSignedOut(new Set(all.map(({ id }) => id).filter((id) => !here.has(id))));
         setList(found);
         if (found.length > 0) markDone.current();
       },
@@ -185,7 +191,8 @@ export function AiStep({
     onConnected(connection);
   };
 
-  // Once something is connected, it leads, and the ways not chosen fold away until asked for.
+  // Once something is connected, it leads, and the ways not chosen fold away until asked for. One
+  // of theirs that's signed out stays, as "Sign in again" in Settings leads here.
   const folded = any && !othersOpen;
   // The ways in, in SPEC 2.3's order, each with whether it's the person's now: first the two it
   // recommends, the plan they pay for or else free models, then the others, a list under them.
@@ -193,6 +200,7 @@ export function AiStep({
     {
       key: 'chatgpt',
       chosen: has('chatgpt'),
+      isSignedOut: signedOut.has(CHATGPT_CONNECTION_ID),
       card: (
         <ChatGptCard
           connections={connections}
@@ -210,6 +218,7 @@ export function AiStep({
     {
       key: 'openrouter',
       chosen: connected.some(({ id }) => id === FREE_CONNECTION_ID),
+      isSignedOut: signedOut.has(FREE_CONNECTION_ID),
       card: (
         <OpenRouterCard
           connections={connections}
@@ -324,11 +333,11 @@ export function AiStep({
   // such as ChatGPT's notice on the plan it's using.
   const place =
     (other: boolean) =>
-    ({ key, chosen, card }: Way) => (
+    ({ key, chosen, isSignedOut = false, card }: Way) => (
       <div
         key={key}
         className={styles['cell']}
-        hidden={(folded && !chosen) || (other && !listShown)}
+        hidden={(folded && !chosen && !isSignedOut) || (other && !listShown)}
       >
         {card}
       </div>
