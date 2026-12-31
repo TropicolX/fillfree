@@ -92,6 +92,7 @@ describe('the habits that give an answer away', () => {
         'written punctuation',
         `The ramp was wet; the cars were waiting. ${plain}`,
         `There was one thing to do: salt it. ${plain}`,
+        `I had one goal for 2024: a dry ramp. ${plain}`,
         `The ramp — all of it — was wet. ${plain}`,
         `The ramp was wet - all of it. ${plain}`,
       ],
@@ -102,6 +103,7 @@ describe('the habits that give an answer away', () => {
     }
     // A time isn't a colon, a range isn't a dash, and three things done aren't always a list.
     expect(habits(`We left at 6:15 that day. ${plain}`)).toEqual([]);
+    expect(habits(`It’s all on https://ramps.example now. ${plain}`)).toEqual([]);
     for (const range of ['4-5', '4 - 5', '4 – 5'])
       expect(habits(`It was a crew of ${range} people. ${plain}`), range).toEqual([]);
     for (const dash of ['It was wet - 5 cars were on it.', 'We had 5 - all of them wet.'])
