@@ -133,18 +133,22 @@ const LEFT_OUT = [
   'welcomekit.co',
   'workbrightats.com',
 ];
+/**
+ * Where a site builder puts what isn't on a domain of its own yet: templates to buy, with made-up
+ * jobs on their careers pages, and the odd draft of a site that's up elsewhere.
+ */
+const TRIED_OUT = ['framer.ai', 'framer.app', 'framer.media', 'framer.website', 'webflow.io'];
 /** Whether a host is on one of these domains. */
 const isOn = (host: string, domains: readonly string[]) =>
   domains.some((domain) => host === domain || host.endsWith(`.${domain}`));
 /** Whether a site's terms keep programs out of it. */
 export const keepsOut = (host: string) => isOn(host, LEFT_OUT);
-/** Whether a site is one of those, or on a job system whose sites are read by its own lists. */
+/**
+ * Whether a site is one of those, has only a template on it, or is on a job system whose sites are
+ * read by its own lists.
+ */
 export const isLeftOut = (host: string) =>
-  isOn(host, LEFT_OUT) ||
-  isOn(
-    host,
-    SYSTEMS.map(({ domain }) => domain),
-  );
+  isOn(host, [...LEFT_OUT, ...TRIED_OUT, ...SYSTEMS.map(({ domain }) => domain)]);
 
 /** What's kept of a site. */
 interface Known extends Site {
