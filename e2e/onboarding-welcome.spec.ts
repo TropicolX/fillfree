@@ -312,13 +312,30 @@ test('a backup with things in it fills in with every open job, then is welcomed 
   await expect(page).toHaveURL(`chrome-extension://${extensionId}/dashboard.html`);
 });
 
-test('a backup with the job board off is back at once, with nothing said of its jobs', async ({
+test('a backup with the job board off is back at once, with none of its jobs kept', async ({
+  context,
   page,
   extensionId,
 }) => {
+  const rest = Promise.withResolvers<undefined>();
+  await hostBoard(
+    context,
+    {
+      US: madeUp(90, 'Peachquay, GA', { countries: ['US'] }),
+      SE: madeUp(40, 'Ystad, Sweden', { countries: ['SE'] }),
+    },
+    { until: (name) => (name.startsWith('SE-') ? rest.promise : Promise.resolve(undefined)) },
+  );
   await open(page, extensionId);
   const tables = { settings: [{ key: 'boardPlaces', value: [] }] };
-  await backupInput(page).setInputFiles({
+  const choosing = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'restore a backup' }).click();
+  // Some of them have come by the time the file is chosen, and more after it.
+  const kept = () => readStore(page, 'fillfree', 'shelves');
+  await expect.poll(kept).toContain('US-0123456789ab.json.gz');
+  await (
+    await choosing
+  ).setFiles({
     name: 'fillfree-backup.json',
     mimeType: 'application/json',
     buffer: Buffer.from(
@@ -331,6 +348,8 @@ test('a backup with the job board off is back at once, with nothing said of its 
   await expect(page.getByRole('heading', { level: 1, name: 'welcome back.' })).toBeFocused();
   await expect(page.getByText('it’s all here. pick up where you left off.')).toBeVisible();
   await expect(page.getByText('code E611')).toHaveCount(0);
+  rest.resolve(undefined);
+  await expect.poll(kept).toEqual([]);
 });
 
 test('the way on to the dashboard fades from one page to the other, but not with reduced motion', async ({

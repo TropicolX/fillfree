@@ -606,6 +606,8 @@ export function Onboarding({
             placesSeen(settings).catch(() => [EVERYWHERE]),
           ]);
           if (places.length > 0) waitForJobs();
+          // With the board off, what has come since the press goes.
+          else startJobs();
           setBack({
             name: firstNameOf(profile?.contact.fullName ?? ''),
             restored,
