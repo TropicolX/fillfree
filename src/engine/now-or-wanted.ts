@@ -28,10 +28,10 @@ const LIKED = new RegExp(
 );
 
 /** The day a job they have, or had, began: "Current job start date", "Current or last role". */
-const THEN = '(?:current|present|previous|prior|former|last|(?:most )?recent|latest)';
-const JOB = String.raw`${THEN}(?:(?: or | and |\s?/\s?)${THEN})* (?:(?:full|part)[- ]time )?(?:job|role|position|post|employment|employer|company)`;
+const THEN = '(?:current|present|previous|prior|former|past|last|(?:most )?recent|latest)';
+const JOB = String.raw`${THEN}(?:(?: or | and |\s?/\s?)${THEN})* (?:(?:full|part)[- ]time )?(?:jobs?|roles?|positions?|posts?|employment|employers?|compan(?:y|ies))`;
 /** What a form has a part for each of, with the day each began: "Work experience", "Education". */
-const PAST = String.raw`(?:[\p{L}&/-]+ ){0,3}(?:experiences?|history|education|studies|school|college|university|degree|course|qualifications?|volunteering)`;
+const PAST = String.raw`(?:[\p{L}&/-]+ ){0,3}(?:experiences?|history|education|studies|schools?|colleges?|universit(?:y|ies)|degrees?|courses?|qualifications?|volunteering)`;
 const JOB_BEGAN = new RegExp(
   [
     String.raw`\b${JOB}\b\W{0,3}(?:'s )?start(?:ing)? date\b`,
@@ -41,18 +41,22 @@ const JOB_BEGAN = new RegExp(
   'u',
 );
 
-/** A part's own heading, for whatever it asks: "Employment history", "Work experience 1". */
+/**
+ * A part's own heading, for whatever it asks, with no word of something else after it: "Employment
+ * history", "Work experience (optional)", but not "Employment type".
+ */
 const PAST_PART = new RegExp(
-  String.raw`^(?:(?:your|my|the) )?(?:${PAST}|${JOB}|employment)(?: \d+)?$`,
+  String.raw`^(?:(?:your|my|the) )?(?:${PAST}|${JOB}|employment)(?: (?:and|&) training)?(?! *[\p{L}&])`,
   'u',
 );
-/** In such a part, still the job they'd take: "When could you start?", "Earliest start date". */
-const COULD_START = /\b(?:able|availab\w*|can|could|earliest|notice|soon\w*)\b/;
+/** In such a part, still the job they'd take: "When could you start?", "Desired start date". */
+const COULD_START =
+  /\b(?:able|availab\w*|can|could|desired|earliest|ideal|like|notice|preferred|proposed|soon\w*|target)\b/;
 
 const plain = (words: string) => words.toLowerCase().replaceAll('’', "'");
 const asked = ({ label, group, hint }: Field) =>
   plain([label, group, hint].filter(Boolean).join('. '));
-const isInPastPart = ({ group }: Field) => PAST_PART.test(plain(group).trim());
+const isInPastPart = ({ group }: Field) => PAST_PART.test(plain(group));
 
 /** Whether a question about pay asks, or asks too, what they earn or have earned. */
 export function asksWhatTheyEarn(field: Field): boolean {

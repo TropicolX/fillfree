@@ -117,7 +117,10 @@ describe('a question about pay', () => {
 
   it('is read with its group and its hint', () => {
     expect(asksWhatTheyEarn(field('Salary', { group: 'Your current job' }))).toBe(true);
-    for (const group of ['Work experience', 'Employment history', 'Employment', 'Experience 2']) {
+    for (const group of [
+      ...['Work experience', 'Employment history', 'Employment', 'Experience 2'],
+      ...['Work experience:', 'Work experience (optional)'],
+    ]) {
       for (const label of ['Salary', 'Starting salary', 'Ending salary', 'Final salary']) {
         expect(asksWhatTheyEarn(field(label, { group })), `${group}: ${label}`).toBe(true);
       }
@@ -171,6 +174,10 @@ describe('a question about a start date', () => {
     for (const group of [
       ...['Employment', 'Work experience', 'Work experience 1', 'EDUCATION ', 'Your current job'],
       ...['My previous role', 'The last company', 'Current employer'],
+      ...['Work experience:', 'Work experience (optional)', 'Work experience #1', 'Education *'],
+      ...['Education & training', 'Education and training', 'Past jobs', 'Previous roles'],
+      ...['Previous positions', 'Previous posts', 'Previous employers', 'Previous companies'],
+      ...['Schools', 'Colleges', 'Universities', 'Degrees', 'Courses'],
     ]) {
       for (const label of ['Start date (MM/YYYY)', 'Start date (required)', 'Started', 'Start *']) {
         expect(asksWhenAJobBegan(field(label, { group })), `${group}: ${label}`).toBe(true);
@@ -187,7 +194,10 @@ describe('a question about a start date', () => {
     for (const label of [
       ...['When could you start?', 'When can you start?', 'When are you able to start?'],
       ...['Earliest start date', 'Available from', 'Availability', 'Notice period'],
-      ...['How soon could you start?', 'Soonest start date'],
+      ...['How soon could you start?', 'Soonest start date', 'When would you like to start?'],
+      ...['Desired', 'Ideal', 'Preferred', 'Proposed', 'Target'].map(
+        (when) => `${when} start date`,
+      ),
     ]) {
       expect(asksWhenAJobBegan(field(label, { group: 'Work experience' })), label).toBe(false);
     }
@@ -196,7 +206,7 @@ describe('a question about a start date', () => {
   it('is read by itself where its group is no such part', () => {
     for (const group of [
       ...['Availability', 'Terms of employment', 'Experience you’d bring', 'Employment type'],
-      ...['', 'Education and availability'],
+      ...['', 'Education and availability', 'Education & availability', 'Employment  type'],
     ]) {
       expect(asksWhenAJobBegan(field('Start date (MM/YYYY)', { group })), group).toBe(false);
     }
