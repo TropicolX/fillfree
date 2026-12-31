@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Connection } from '../connection';
+import { DEFAULT_CAPABILITIES } from '../connections';
 import { SignInError } from './authorize';
 import { connectChatGpt } from './connect';
 
@@ -32,6 +33,7 @@ function setUp(
   models: string[],
   refusals: Readonly<Record<string, { status: number; code?: string }>> = {},
   signIn: () => Promise<typeof SAM> = () => Promise.resolve(SAM),
+  before: Connection[] = [],
 ) {
   const happened: string[] = [];
   const saved: Connection[] = [];
@@ -68,6 +70,7 @@ function setUp(
     accessToken: () => Promise.resolve('plan-token-not-real'),
   };
   const connections = {
+    list: () => Promise.resolve(before),
     save: (connection: Connection) => {
       saved.push(connection);
       return Promise.resolve();
@@ -113,6 +116,30 @@ describe('connecting a ChatGPT plan', () => {
     ).rejects.toMatchObject({ kind: 'quota' });
     expect(usedUp.happened.filter((step) => step.startsWith('tried'))).toEqual(['tried gpt-sol']);
     expect(usedUp.saved).toEqual([]);
+  });
+
+  it('signing in again, tries the model they had first, while the plan still has it', async () => {
+    const had = (id: string, model: string): Connection => ({
+      ...{ id, kind: 'chatgpt', model },
+      capabilities: DEFAULT_CAPABILITIES.chatgpt,
+    });
+    const again = async (before: Connection[]) => {
+      const { happened, fetch, account, connections } = setUp(
+        ['gpt-sol', 'gpt-luna', 'gpt-terra', 'gpt-lark'],
+        { 'gpt-lark': { status: 404 } },
+        undefined,
+        before,
+      );
+      const { connection } = await connectChatGpt(account, { connections, fetch });
+      return [connection.model, ...happened.slice(2)];
+    };
+    expect(await again([had('chatgpt', 'gpt-terra')])).toEqual(['gpt-terra', 'tried gpt-terra']);
+    // Gone, or another connection's: the plan's own first.
+    expect(await again([had('chatgpt', 'gpt-gone')])).toEqual(['gpt-sol', 'tried gpt-sol']);
+    expect(await again([had('other', 'gpt-terra')])).toEqual(['gpt-sol', 'tried gpt-sol']);
+    expect(await again([had('chatgpt', 'gpt-lark')])).toEqual([
+      ...['gpt-sol', 'tried gpt-lark', 'tried gpt-sol'],
+    ]);
   });
 
   it('says the plan has nothing to use when it lists no models', async () => {

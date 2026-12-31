@@ -65,10 +65,11 @@ function openRouter(
 }
 
 /** The connections setting, as far as connecting saves to it. */
-function connections() {
+function connections(before: Connection[] = []) {
   const saved: { connection: Connection; key: string | undefined }[] = [];
   return {
     saved,
+    list: () => Promise.resolve(before),
     save: (connection: Connection, key?: string) => {
       saved.push({ connection, key });
       return Promise.resolve();
@@ -112,6 +113,20 @@ describe('connecting OpenRouter with a free model', () => {
     // The router won't send it a task that needs a strict JSON schema.
     expect(connection.capabilities.structured).toBe(false);
     expect(store.saved).toHaveLength(1);
+  });
+
+  it('signing in again, tries the model they had first, while it’s still free', async () => {
+    const api = openRouter([{ id: 'lark/eight:free' }, { id: 'wren/two:free' }]);
+    const first = await freeConnection(KEY, { connections: connections(), fetch: api.fetch });
+    const had = (model: string) => connections([{ ...first, model }]);
+    const again = await freeConnection(KEY, {
+      connections: had('wren/two:free'),
+      fetch: api.fetch,
+    });
+    expect(again.model).toBe('wren/two:free');
+    const gone = await freeConnection(KEY, { connections: had('gone/one:free'), fetch: api.fetch });
+    expect(gone.model).toBe('lark/eight:free');
+    expect(api.tested).toEqual(['lark/eight:free', 'wren/two:free', 'lark/eight:free']);
   });
 
   it("tries three at most, so a bad hour doesn't use up the person's free requests", async () => {

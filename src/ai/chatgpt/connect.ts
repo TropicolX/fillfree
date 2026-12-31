@@ -11,6 +11,7 @@ import { toProviderError, type ProviderError, type ProviderErrorKind } from '../
 import type { ChatGptAccount } from './account';
 import { SignInError } from './authorize';
 import type { Identity } from './id-token';
+import { theirsFirst } from '../their-model';
 
 /** The connection signing in with ChatGPT makes. Signing in again replaces it. */
 export const CHATGPT_CONNECTION_ID = 'chatgpt';
@@ -27,7 +28,7 @@ const ENDS_CONNECT: ReadonlySet<ProviderErrorKind> = new Set([
 ]);
 
 export interface ChatGptConnectOptions {
-  connections: Pick<Connections, 'save'>;
+  connections: Pick<Connections, 'list' | 'save'>;
   /** Called once signed in, with who it is, as fillfree starts trying the plan's models. */
   onSignedIn?: (identity: Identity) => void;
   signal?: AbortSignal;
@@ -38,8 +39,8 @@ export interface ChatGptConnectOptions {
 /**
  * Connecting the person's ChatGPT plan, start to finish (SPEC 2.3, provider 1): signs in on
  * OpenAI's page in a tab, then makes the connection with the plan's models in OpenAI's own order,
- * trying each with one small request until one answers, and saves it. The model can be changed
- * later in settings. Call it straight from the click: the sign-in asks for OpenAI's sites first.
+ * trying each with one small request until one answers, and saves it. The model they had is tried
+ * first where they've signed in before, and it can be changed later in settings. Call it straight from the click: the sign-in asks for OpenAI's sites first.
  */
 export function connectChatGpt(
   account: Pick<ChatGptAccount, 'signIn' | 'accessToken'>,
@@ -53,7 +54,13 @@ export function connectChatGpt(
       throw new SignInError('no-plan', 'The plan offers no models fillfree can use.');
     }
     let last: ProviderError | undefined;
-    for (const model of models.slice(0, MOST_TRIED)) {
+    const inOrder = await theirsFirst(
+      models,
+      ({ slug }) => slug,
+      connections,
+      CHATGPT_CONNECTION_ID,
+    );
+    for (const model of inOrder.slice(0, MOST_TRIED)) {
       const connection: Connection = {
         id: CHATGPT_CONNECTION_ID,
         kind: 'chatgpt',

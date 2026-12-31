@@ -23,7 +23,7 @@ export interface SignIn {
    * and a model is being tried.
    */
   connect: (options: {
-    connections: Pick<Connections, 'save'>;
+    connections: Pick<Connections, 'list' | 'save'>;
     signal: AbortSignal;
     onChecking: (words: string) => void;
   }) => Promise<Connection>;
@@ -51,7 +51,7 @@ export function useSignIn({
   makeSignIn: () => SignIn;
   /** The button that starts it: it comes back with focus after a try that didn't connect. */
   button: RefObject<HTMLButtonElement | null>;
-  connections: Pick<Connections, 'save'>;
+  connections: Pick<Connections, 'list' | 'save'>;
   onConnected: (connection: Connection) => void;
   say: (words: string) => void;
 }): {

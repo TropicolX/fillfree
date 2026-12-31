@@ -10,6 +10,7 @@ import { toProviderError, type ProviderError, type ProviderErrorKind } from '../
 import { freeOpenRouterModels } from '../models';
 import { connectOpenRouter, type ConnectBrowser, type ConnectOptions } from './connect';
 import { OpenRouterSignInError } from './sign-in';
+import { theirsFirst } from '../their-model';
 
 // Kept with the connection's model, so the AI layer can name it without importing this module.
 export { FREE_CONNECTION_ID } from '../connection';
@@ -26,7 +27,7 @@ const ENDS_CONNECT: ReadonlySet<ProviderErrorKind> = new Set([
 ]);
 
 export interface FreeConnectOptions extends ConnectOptions {
-  connections: Pick<Connections, 'save'>;
+  connections: Pick<Connections, 'list' | 'save'>;
   /** Called once the sign-in has given a key, as fillfree starts trying the free models. */
   onSignedIn?: () => void;
 }
@@ -48,7 +49,7 @@ export function connectFreeOpenRouter(
 
 /**
  * Makes the connection for an OpenRouter key: takes the account's free models in OpenRouter's
- * order, tries them one at a time with a small request until one answers, and saves that
+ * order, the one they had first where they've signed in before, tries them one at a time with a small request until one answers, and saves that
  * connection with the key. A free model that's busy, gone or broken gives way to the next, up to
  * three; a refused key or a used-up day stops at once, since no other free model would help.
  */
@@ -62,7 +63,8 @@ export async function freeConnection(
     throw new OpenRouterSignInError('no-free-models', 'The account has no free models to use.');
   }
   let last: ProviderError | undefined;
-  for (const model of models.slice(0, MOST_TRIED)) {
+  const inOrder = await theirsFirst(models, ({ id }) => id, connections, FREE_CONNECTION_ID);
+  for (const model of inOrder.slice(0, MOST_TRIED)) {
     const connection: Connection = {
       id: FREE_CONNECTION_ID,
       kind: 'openrouter',
