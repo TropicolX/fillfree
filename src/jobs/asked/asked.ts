@@ -124,12 +124,12 @@ const ON_A_LADDER = String.raw`(?=(?: \S+){0,3} (?:engineer|developer|programmer
 /** Those "staff" is a rank before, as the level filter has it: a staff analyst is no lead. */
 const HAS_STAFF = String.raw`(?=(?: \S+){0,2} (?:engineer|developer|scientist|designer|architect|researcher)s?(?!\p{L}))`;
 /** A rank as a title has it, and what joins two: "mid/senior", "entry to mid level". */
-const RANK = String.raw`(?:entry|juniors?|jr\.?|mid|seniors?|snr\.?|sr\.?|staff|(?<!(?:vice|assistant|deputy) )principal|distinguished|leads?|directors?|vps?)${RUNG}(?!\p{L})`;
+const RANK = String.raw`(?:(?<!(?:data|order)[ -])entry|juniors?|jr\.?|mid|seniors?|snr\.?|sr\.?|staff|(?<!(?:vice|assistant|deputy) )principal|distinguished|leads?|directors?|vps?)${RUNG}(?!\p{L})`;
 const JOINED = String.raw`(?: ?(?:,|,? ?(?:n?or|and|&|/)) ?| to )`;
 const RANKS = phrase(String.raw`${RANK}(?:${JOINED}${RANK})+`);
 /** Those that are something else before most words: "mid shift", "school principal", "staff nurse". */
 const BARE_RANK = /(?<!\p{L})(?:entry|mid|staff|principal|distinguished)(?![- ]level|\p{L})/giu;
-const AFTER_MID = /^ (?:market|shift|atlantic)(?!\p{L})/iu;
+const AFTER_MID = /^[ -](?:market|shift|atlantic)(?!\p{L})/iu;
 const AFTER_STAFF = new RegExp(`^${HAS_STAFF}`, 'iu');
 /**
  * A sentence whose ranks beside another are said as the levels they are there: "mid/senior" as

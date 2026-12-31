@@ -152,6 +152,11 @@ describe('what a sentence asks for', () => {
       ['school principal, £80k in Kiel', 'school principal'],
       ['principal and visa sponsorship in Kiel', 'principal'],
       ['senior or mid shift nurse in Kiel', 'mid shift nurse'],
+      ['senior or mid-shift nurse in Kiel', 'mid-shift nurse'],
+      ['senior or mid-market sales in Kiel', 'mid-market sales'],
+      ['data entry/senior administrator in Kiel', 'data entry administrator'],
+      ['data entry or junior clerk in Kiel', 'data entry or clerk'],
+      ['order entry, senior clerk in Kiel', 'order entry clerk'],
       ['staff or senior nurse in Kiel', 'staff or nurse'],
     ] as const)
       expect(asked(said)?.search.role, said).toBe(role);
