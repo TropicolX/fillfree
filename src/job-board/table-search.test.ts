@@ -229,7 +229,7 @@ describe('searching a table of the board’s jobs', () => {
     findHere({ company: 'northwind freight', showsPay: true, posted: 'week' }, NOW);
     expect(jobAt).not.toHaveBeenCalled();
     const all = findHere({}, NOW);
-    for (const thing of ['place', 'pay', 'company', 'posted'] as const)
+    for (const thing of ['place', 'pay', 'posted'] as const)
       for (const { job } of kindsHere(thing, all)) expect(job).not.toHaveProperty('title');
   });
 
