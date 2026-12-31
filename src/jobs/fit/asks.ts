@@ -19,6 +19,7 @@ import {
   saysLittle,
   SMALL_WORDS,
 } from './words';
+import { yearsSaid } from './years-asked';
 
 /*
  * What a posting asks of whoever applies, read in code from its words: its key terms,
@@ -250,29 +251,6 @@ function phrasesOf(line: string, cut: (word: string) => boolean): string[] {
   }
   return phrases;
 }
-
-/** A number of years written as a word, as postings write the smaller ones. */
-const NUMBERS: Record<string, number> = {
-  one: 1,
-  two: 2,
-  three: 3,
-  four: 4,
-  five: 5,
-  six: 6,
-  seven: 7,
-  eight: 8,
-  nine: 9,
-  ten: 10,
-};
-const YEARS =
-  /\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\s*\+?\s*(?:(?:-|–|to)\s*\d{1,2}\s*)?\+?\s*years?\b(?!\s+old)/gi;
-
-/** Each number of years a line says: a range's low end. */
-export const yearsSaid = (line: string): Said<number>[] =>
-  [...line.matchAll(YEARS)].map((match) => {
-    const [, count = ''] = match;
-    return saidAt(NUMBERS[count.toLowerCase()] ?? Number(count), match);
-  });
 
 /** The fewest years lines ask for: the most of several asked. */
 function yearsIn(lines: readonly string[]): number | undefined {

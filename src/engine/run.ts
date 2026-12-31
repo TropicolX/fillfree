@@ -130,6 +130,7 @@ export const mayOpen = (step: Step, answers: Answers): boolean =>
   isShutList(step.field) &&
   step.by === 'person' &&
   ((step.why === 'never-guessed' &&
+    step.isPast !== true &&
     isNeverGuessed(step.topic) &&
     listCouldTake(step.field, step.topic, answers.saved, answers.workIn, answers.jobIn)) ||
     (step.topic === 'how-heard' && answers.heard !== undefined));

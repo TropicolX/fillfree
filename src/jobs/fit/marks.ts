@@ -7,12 +7,12 @@ import {
   linesOf,
   sayingLines,
   wordsOf,
-  yearsSaid,
   type PostingLine,
   type Said,
 } from './asks';
 import type { FitPoint, Gap, JobFit } from './fit';
 import { languagesSaid } from './languages-asked';
+import { yearsSaid } from './years-asked';
 
 /*
  * Where a posting says what its fit names (DESIGN 7, "Its fit marked in the posting"): each thing

@@ -7,6 +7,7 @@ import { CAREERS_PAGE_ELSEWHERE } from '../questions/heard-languages';
 import { forTheModel, plan, type Answers, type Step } from './plan';
 import { HEARD_ASKED } from './question-set-languages';
 import { fitWords } from './fit';
+import { mayOpen } from './run';
 
 /* A made-up person applying through a made-up company's form, as an ATS lays one out. */
 
@@ -305,6 +306,64 @@ describe('planning a form', () => {
     expect(savedIn({ topic: 'salary', choice: 'per-job', range: null })).toEqual([
       ...[undefined, undefined, undefined, undefined],
     ]);
+  });
+
+  it('leaves what they earn now, and when the job they have began, to the person', () => {
+    const range = { currency: 'GBP', min: 45_000, max: 55_000, per: 'year' as const };
+    const steps = plan(
+      [
+        field('Current salary'),
+        field('Current salary, in figures', { kind: 'number' }),
+        field('Aktuelles Gehalt', { kind: 'number' }),
+        field('What are your current salary expectations?'),
+        field('Current job start date'),
+        field('Earliest start date'),
+      ],
+      answers({
+        saved: [
+          { topic: 'salary', choice: 'range', range },
+          { topic: 'start', choice: 'two-weeks', date: null },
+        ],
+      }),
+    );
+    expect(outcomes(steps)).toEqual({
+      'Current salary': 'person (never-guessed)',
+      'Current salary, in figures': 'person (never-guessed)',
+      'Aktuelles Gehalt': 'person (never-guessed)',
+      'What are your current salary expectations?': 'code: £45,000 to £55,000 a year',
+      'Current job start date': 'person (never-guessed)',
+      'Earliest start date': 'code: In two weeks',
+    });
+    expect(steps.filter((step) => 'saved' in step)).toEqual([]);
+  });
+
+  it('leaves a start asked with its end to the person, and opens no list for it', () => {
+    const saved = answers({ saved: [{ topic: 'start', choice: 'two-weeks', date: null }] });
+    const list = { kind: 'combobox' } as const;
+    const steps = plan(
+      [
+        field('Start date', { ...list, id: 'then' }),
+        field('End date', { ...list, id: 'left' }),
+        field('Start date', { id: 'next' }),
+        field('Start date', { ...list, id: 'next list' }),
+        field('Full name'),
+        field('Started', { id: 'said otherwise' }),
+        field('Ended', { id: 'its end' }),
+      ],
+      saved,
+    );
+    expect(
+      steps.filter(({ topic }) => topic !== 'full-name').map(({ field: { id }, by }) => [id, by]),
+    ).toEqual([
+      ['then', 'person'],
+      ['left', 'model'],
+      ['next', 'code'],
+      ['next list', 'person'],
+      ['said otherwise', 'model'],
+      ['its end', 'model'],
+    ]);
+    const opened = steps.filter((step) => mayOpen(step, saved));
+    expect(opened.map(({ field: { id } }) => id)).toEqual(['next list']);
   });
 
   it('gives an assessment to the person, never to a model, a saved or kept answer, the profile or a file', () => {
