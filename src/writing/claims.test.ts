@@ -85,6 +85,9 @@ describe('the claims some words make beyond theirs', () => {
       'I heard they quietly built a second ramp.',
       'I worked with a skipper who built the ramp.',
       'I like how at the harbour my manager led it.',
+      'As the skipper had led it, I helped.',
+      'After my supervisor’s call she’d quietly built it.',
+      'I saw it was the skipper who led it.',
     ])
       expect(claimsIn(others, THEIRS), others).toEqual([]);
     // But what they did to it, what they are, and what they did beside someone, is theirs.
@@ -136,11 +139,43 @@ describe('the claims some words make beyond theirs', () => {
       ['built', 'I know it was me that built it.'],
       ['built', 'We as a team built the ramp.'],
       ['built', 'We as a small crew built the ramp.'],
+      ['ran', 'Ran 12 night crossings a week'],
+      ['ran', '- Ran at least ten crossings'],
+      ['ran', 'Successfully ran in-store events'],
+      ['ran', 'At Kelpline ran 5 crossings'],
+      ['ran', 'I helped the mate and later ran 5 crossings.'],
+      ['ran', 'I started as a deckhand and within a year ran 5 crossings.'],
+      ['ran', 'I was the one who ran 5 crossings.'],
+      ['led', 'I’d been the one who led it.'],
+      ['led', 'I ended up being the one who led it.'],
+      ['led', 'Being the one who led it, I know it.'],
+      ['built', 'I was the only one on the crew who built ramps.'],
+      ['led', 'I was the first person there who led a crossing.'],
+      ['ran', 'I joined in 2020 and before that ran the night crossing.'],
+      ['ran', 'I helped the mate and alongside that ran the rota.'],
+      ['built', 'I helped the mate and on top of that built the ramp.'],
+      ['head', 'I was their head of sales.'],
     ] as const) {
-      expect(claimsOf(said, THEIRS), said).toEqual([claim]);
+      expect(
+        claimsIn(said, THEIRS).map((one) => one.toLowerCase()),
+        said,
+      ).toEqual([claim]);
       // And said by them, it's theirs to say again.
       expect(claimsIn(`I ${claim} it.`, said), said).toEqual([]);
     }
+  });
+
+  it('lets “we” say what their team did, and never “I”', () => {
+    for (const ours of [
+      'Our team built the ramp.',
+      'I was on the small crew that built the ramp.',
+    ]) {
+      expect(claimsIn('We built the ramp.', ours), ours).toEqual([]);
+      expect(claimsIn('We quickly built the ramp.', ours), ours).toEqual([]);
+      expect(claimsIn('I built the ramp.', ours), ours).toEqual(['built']);
+      expect(claimsIn('We built the ramp, and I built the gate.', ours), ours).toEqual(['built']);
+    }
+    expect(claimsIn('We built the ramp.', 'My manager built the ramp.')).toEqual(['built']);
   });
 
   it('reads “on my own” of theirs as “by myself”', () => {

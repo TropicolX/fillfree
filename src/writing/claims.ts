@@ -28,6 +28,14 @@ const DONE = /^(?:\w+ed|led|ran|built|drove|driven|oversaw|overseen)$/i;
 const BELONGS = /^(?:own|head|leader|manager|owner|director|founder|supervisor)$/i;
 const POSSESSIVE = /\b(?:my|our|their|his|her|its|your)\s+(?:[\w'’-]+\s+)?$/i;
 
+/** What says who or what they were, right after it: "I was", "I’d been", "we ended up being". */
+const THEY_ARE = String.raw`(?<!\p{L})(?:to\s+be|being|(?:I|we)(?:['’](?:m|re)|(?:['’](?:ve|d))?\s+(?:(?:have|had|also|often|always|\p{L}+ly)\s+)*(?:was|were|am|are|been|became|become|ended\s+up(?:\s+(?:as|being))?)))\s+(?:(?:also|often|always|\p{L}+ly)\s+)?`;
+/** A title of theirs, whoever they held it for: "I was their head of design". */
+const TITLED = new RegExp(
+  String.raw`${THEY_ARE}(?:our|their|his|her|its|your)\s+(?:[\w'’-]+\s+)?$`,
+  'iu',
+);
+
 /**
  * Somebody else right before the word, who then did it: "my manager ran it", "the tannoy that ran
  * all night". Only somebody, by who they are to them: any other words there may be when it was or
@@ -36,30 +44,29 @@ const POSSESSIVE = /\b(?:my|our|their|his|her|its|your)\s+(?:[\w'’-]+\s+)?$/i;
  * done, too, as "the night lead" may be them.
  */
 const ELSE = new RegExp(
-  String.raw`(?<!\p{L})(?<!(?<!\p{L})(?:in|at|by|for|with|from|on|through|under|after(?=\s+that)|got|get|had|have)\s+)(?:it|he|she|they|you|who|which|that|(?<!(?<!\p{L})as\s+)(?:the|an?|my|our|their|his|her|another)\s+(?:[\p{L}-]+\s+){0,2}(?:${ROLE_WORDS}|team|crew|company)s?)\s+(?:\p{L}+ly\s+)?$`,
+  String.raw`(?<!\p{L})(?:(?<!(?<!\p{L})(?:got|get|had|have)\s+)(?:it|he|she|they|you|who)|(?<!(?<!\p{L})(?:in|at|by|for|with|from|on|through|under|after|before|since|until|during|alongside|besides|beyond|despite|of|to|got|get|had|have)\s+)(?:that|which)|(?<!(?<!\p{L})(?:in|at|by|for|with|from|on|through|under|alongside|besides|(?:I|we)(?:\s+all)?\s+as|got|get|had|have)\s+)(?:the|an?|my|our|their|his|her|another)\s+(?:[\p{L}-]+\s+){0,2}(?:${ROLE_WORDS}|team|crew|company)s?)(?:['’]d|\s+(?:had|has|have))?\s+(?:\p{L}+ly\s+)?$`,
   'iu',
 );
 /** ... or a name, past a sentence's first word: "how Kelpline runs its ramps". A month is when. */
 const NAMED =
   /\p{L},?\s+(?!(?:January|February|March|April|May|June|July|August|September|October|November|December|Christmas|Easter|\p{L}+day)\s)(?<!(?<!\p{L})(?:[Ii]n|[Aa]t|[Bb]y|[Ff]or|[Ww]ith|[Ff]rom|[Oo]n|[Uu]nder)\s+(?:\p{Lu}[\p{L}’'-]*\s+)*)\p{Lu}\p{Ll}[\p{L}’'-]*\s+(?:\p{Ll}+ly\s+)?$/u;
 /**
- * "Who" or "that" which is them: "I was the one who led it", "I’m someone who built it", "we were
- * the ones who ran it", "I was one of the people who led it", "proud to be the one who led it".
+ * "Who" or "that" which is them, by what comes before it: "I was the one who led it", "I ended up
+ * being the only one on the crew who built it", "as someone who ran it", "it was me who led it".
  */
-const THEMSELVES =
-  /\b(?:to\s+be|(?:I|we)(?:['’](?:m|re)|(?:['’]ve|\s+have)?\s+(?:(?:also|often|always|\p{L}+ly)\s+)?(?:was|were|am|are|been|became)))\s+(?:(?:also|often|always|\p{L}+ly)\s+)?(?:one\s+of\s+)?(?:(?:the|an?)\s+)?(?:[\p{L}-]+\s+){1,2}(?:who|that)\s+(?:\p{L}+ly\s+)?$/iu;
-/** ... or them, said another way: "as someone who built it, I …", "it was me who led it". */
-const AS_THEM =
-  /(?:\bas\s+(?:someone|somebody|one|(?:the|an?)\s+(?:[\p{L}-]+\s+)?[\p{L}-]+)|\bit\s+was\s+(?:me|I|us|we))\s+(?:who|that)\s+(?:\p{L}+ly\s+)?$/iu;
+const THEMSELVES = new RegExp(
+  String.raw`(?:(?:${THEY_ARE}|(?<!\p{L})as\s+)(?:one|someone|somebody|(?:one\s+of\s+)?(?:the|an?)\s+(?:[\p{L}-]+\s+){0,6}?[\p{L}-]+)|(?<!\p{L})it\s+was\s+(?:me|I|us|we))\s+(?:who|that)\s+(?:\p{L}+ly\s+)?$`,
+  'iu',
+);
 /** Them beside somebody else, where a clause starts: "me and my mate built it". */
 const BESIDE =
   /(?:^|[^\p{L}\s]\s*|\b(?:so|then|when|where|while|but)\s+)(?:I|me)\s+and\s+(?:[\p{L}’'-]+\s+){1,3}$/iu;
 /** A thing going, where nothing is run and it isn't they who ran: "the ferry actually ran." */
 const RAN = /^ran$/i;
 const THEY_RAN =
-  /(?:\b(?:I|we)(?:['’](?:ve|d))?|,|\b(?:and|or|but|then))\s+(?:(?:also|both|all|then|once|just|even|still|often|always|not\s+only|have|had|\p{L}+ly)\s+)*$/iu;
+  /(?:^\s*|[^\p{L}\p{N}\s]\s*|\b(?:(?:I|we)(?:['’](?:ve|d))?|and|or|but|then)\s+)(?:(?:also|both|all|then|once|just|even|still|often|always|later|soon|first|sometimes|never|myself|not\s+only|have|had|\p{L}+ly)\s+)*$/iu;
 const GOING =
-  /^\s*(?:$|[^\s\p{L}]|(?:on|in|at|for|from|until|through|without|fine|well|smoothly|again|all\s+(?:day|night|morning|afternoon|evening|week|weekend|month|year|summer|winter|season|the\s+time)|as|and|but|so)(?!\p{L}))/iu;
+  /^\s*(?:$|[.,;:!?…)\]”’"]|(?:on|in|at(?!\s+(?:least|most)\b)|for|from|until|through|without|fine|well|smoothly|again|all\s+(?:day|night|morning|afternoon|evening|week|weekend|month|year|summer|winter|season|the\s+time)|as|and|but|so)(?![\p{L}-]))/iu;
 const DOES =
   /^(?:runs|leads|manages|owns|heads|directs|builds|creates|launches|designs|drives|oversees|supervises)$/i;
 
@@ -81,11 +88,10 @@ function claimsNothing(words: string, said: string, at: number): boolean {
   // On its own line: what they gave has a line for each thing, with no full stop at the end of most.
   const before = words.slice(words.lastIndexOf('\n', at - 1) + 1, at);
   if (AIM.test(before) && !DONE.test(said)) return true;
-  if (BELONGS.test(said) && POSSESSIVE.test(before)) return true;
+  if (BELONGS.test(said) && POSSESSIVE.test(before) && !TITLED.test(before)) return true;
   if (
     (DONE.test(said) || DOES.test(said)) &&
     !THEMSELVES.test(before) &&
-    !AS_THEM.test(before) &&
     !BESIDE.test(before) &&
     (ELSE.test(before) || NAMED.test(before))
   )
@@ -100,6 +106,11 @@ const claimsBy = (words: string, claim: RegExp) =>
   [...words.matchAll(new RegExp(claim.source, 'gi'))].filter(
     (one) => !claimsNothing(words, one[0], one.index),
   );
+
+/** Their team's doing, which "we" may say too: "our team built it" is "we built it". */
+const OURS =
+  /\b(?:my|our|the)\s+(?:[\p{L}-]+\s+){0,2}(?:team|crew|company)\s+(?:(?:who|that|which)\s+)?(?:\p{L}+ly\s+)?$/iu;
+const WE = /\bwe\s+(?:\p{L}+ly\s+)?$/iu;
 
 /** "On my own" with nothing of theirs after it, as "on my own time" and "on my own boat" have. */
 const ALONE =
@@ -116,7 +127,12 @@ const asClaimed = (theirs: string) => theirs.replace(ALONE, 'by myself');
 export const claimsIn = (words: string, theirs: string): string[] =>
   CLAIMS.flatMap((claim) => {
     if (claimsBy(asClaimed(theirs), claim).length > 0) return [];
-    const [found] = claimsBy(words, claim);
+    const ours = [...theirs.matchAll(new RegExp(claim.source, 'gi'))].some((one) =>
+      OURS.test(theirs.slice(0, one.index)),
+    );
+    const found = claimsBy(words, claim).find(
+      (one) => !(ours && WE.test(words.slice(0, one.index))),
+    );
     return found === undefined ? [] : [found[0]];
   });
 
