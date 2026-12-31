@@ -338,6 +338,9 @@ describe('what an employer’s page has of it', () => {
     const its = (company: string) => on('careers', 'www.applitrack.com/kelpwick', company);
     const [front, site] = [frontOf('Kelpwick Schools'), 'http://www.kelpwick.example/'];
     expect(placesFrom(its('Kelpwick Schools'), front)).toEqual({ site });
+    expect(placesFrom(its('Kelpwick Schools'), frontOf('Kelpwick Schools Careers'))).toEqual({
+      site,
+    });
     expect(placesFrom(its('Pellworth Schools'), front)).toEqual({});
     expect(placesFrom(its('Kelpwick Schools'), LEFT)).toEqual({});
     expect(placesFrom(its('Kelpwick Schools'), OFFLINE)).toEqual({});

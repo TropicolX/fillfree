@@ -6,6 +6,7 @@ import type { BoardEmployer } from '../../src/job-board/job';
 import { domainOf } from '../../src/research/site';
 import { CAREERPLUGS, ZOHO_RECRUITS } from '../../src/boards/job-systems';
 import { applitrack } from './applitrack';
+import { companyRead } from './company';
 import { dataOn } from './job-page';
 import { webAddress } from './leads';
 import { isCalled, isNamedFor } from './logo-whose';
@@ -203,7 +204,8 @@ const onAppliTrack =
   ({ company }: On) =>
   (came: unknown) => {
     const about = applitrack.readAbout(came);
-    return { site: about !== 'gone' && about?.company === company ? about.website : undefined };
+    if (about === undefined || about === 'gone') return {};
+    return { site: companyRead(about.company ?? '') === company ? about.website : undefined };
   };
 
 /** What a job's page says of whose it is, in its data for search engines. */
