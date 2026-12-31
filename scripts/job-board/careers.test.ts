@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { partNamed } from '../../src/job-board/places';
 import { OUT_OF_TIME, type Answer } from './ask';
-import { onCareers, readCareers } from './careers';
+import { LOOK, onCareers, readCareers } from './careers';
 import { careersAt, isIn, ON_SITES } from './careers-shares';
 import type { Site } from './careers-site';
 import { readEntries, writeEntries } from './kept-files';
@@ -408,6 +408,45 @@ describe('a site whose jobs are other companies’', () => {
     const closed = text('User-agent: *\nDisallow: /$');
     rmSync(join(folder, 'careers'), { recursive: true });
     expect(await wasAsked({ ...WEB, [`https://${BUSY}/robots.txt`]: closed }, 3)).toBe(false);
+  });
+
+  describe('once a front page tells more than it did', () => {
+    const front = `https://${BUSY}/`;
+    /** Reads a site whose front page was looked at before that, and is this now. */
+    const readAgain = async (now: Answer, look?: number) => {
+      const site = { readAt: 1, triedAt: 1, others: {}, refused: {}, jobs: {} };
+      const last = { ...site, goesBy: 'Tidewater', ...(look !== undefined && { look }) };
+      writeEntries(join(folder, 'careers'), [[BUSY, last]]);
+      const { asked, kept } = await read({ ...WEB, [front]: now }, [BUSY]);
+      return { times: asked.filter(({ address }) => address === front).length, its: kept[BUSY] };
+    };
+
+    it.each([undefined, LOOK - 1])('is looked at once more, if it last was in %s', async (look) => {
+      const { times, its } = await readAgain(text('<title>Northwind</title>'), look);
+      expect(times).toBe(1);
+      expect(its).toMatchObject({ goesBy: 'Northwind', look: LOOK });
+      expect(jobsOn(its)).toBe(1);
+      const next = await read(WEB, [BUSY], NOW + DAY);
+      expect(next.asked.map(({ address }) => address)).not.toContain(front);
+      expect(next.kept[BUSY]).toMatchObject({ goesBy: 'Northwind', look: LOOK });
+    });
+
+    it('is left out where it says so now, and isn’t looked at where it was since', async () => {
+      const agencys = text('<title>Tidewater Staffing</title>');
+      expect(await readAgain(agencys)).toMatchObject({ times: 1, its: { whose: 'others' } });
+      const since = await readAgain(agencys, LOOK);
+      expect(since).toMatchObject({ times: 0, its: { goesBy: 'Tidewater', look: LOOK } });
+      expect(jobsOn(since.its)).toBe(1);
+    });
+
+    it('keeps the name it had where it says nothing now, or can’t be read', async () => {
+      const gone = await readAgain({ kind: 'gone' });
+      expect(gone.its).toMatchObject({ goesBy: 'Tidewater', look: LOOK });
+      const refused = await readAgain(REFUSED);
+      expect(refused.its).toMatchObject({ goesBy: 'Tidewater' });
+      expect(refused.its).not.toHaveProperty('look');
+      expect(jobsOn(refused.its)).toBe(1);
+    });
   });
 });
 
