@@ -33,6 +33,8 @@ const OF_ELSE_BEFORE = [
   /\b(?:after|each|every|first|lasts?|limited to|next|older than|(?:in|most|over|the|with-?in|your) (?:past|previous|recent)|period of|up to|with-?in)\s+(?:\(\d*\)?\s*)?$/i,
   // How long the company has been there, unless it's said of the applicant, or of nobody
   /\bfor\s+(?:almost|more than|nearly|over)\s+$(?<!(?:\b(?:applicants?|candidates?|must|someone|you)|^\W*(?:experience|have|having|held))\b[^.;]{0,60})/i,
+  // How long the company has done it: "We have 30 years of experience in shipping"
+  /\b(?:we|our\s+(?:company|crew|firm|team))(?:['’]ve|\s+(?:brings?|has|have))\s+(?:(?:almost|more than|nearly|over)\s+)?$/i,
 ];
 
 /**
@@ -65,14 +67,17 @@ const SO_MANY = 16;
 /** "With over 40 years of experience, Northwind is": the company's own, unless "you" have them. */
 const THE_COMPANYS =
   /(?:\b(?:almost|combined|more than|nearly|over)|^\W*with)\s+$(?<!\b(?:applicants?|candidates?|must|someone|you)\b(?:(?!\b(?:company|crew|firm|team)\b(?!\s+(?:lead\w*|manager|member|player)\b))[^.;]){0,60})/i;
+/** Asked for all the same, in so many words: "Over 20 years of experience required". */
+const REQUIRED_BEFORE = /\brequir\w*[^.;,]{0,20}$/i;
+const REQUIRED_AFTER = /^years?\b[^.;,]{0,60}\b(?:needed|required)\b/i;
 /** "Must be at least 18 years" is how old, whatever the line goes on to say. */
 const MUST_BE =
   /(?<!\bexperience\s+)\bmust be\s+(?:(?:a|at least|min\.?|minimum|of|over)\s+){0,3}$/i;
 const OF_EXPERIENCE =
   /^years?\b(?!,|\s+to\b)(?:(?!\b(?:have|having|no|with|years?)\b)[^.;\d]){0,70}\bexperience/i;
 const EXPERIENCE_OF = /(?<!\b(?:no|without)\s(?:[a-z]+\s){0,2})\bexperience\b[^.;]{0,20}$/i;
-/** "Minimum 20 years in electrical engineering", or a line that starts with them. */
-const ASKED = /(?:^\W*|\b(?:at least|min\.?|minimum)(?:\s+of)?\s+)$/i;
+/** "Minimum 20 years in electrical engineering", "you have 20 years", or a line's own start. */
+const ASKED = /(?:^\W*|\b(?:at least|min\.?|minimum)(?:\s+of)?\s+|\byou(?:['’]ve|\s+have)\s+)$/i;
 const DOING = /^years?\s+(?:as|in|of|[a-z]+ing)\b/i;
 
 /** Whether years so said, between these words, are of experience it asks for. */
@@ -82,7 +87,7 @@ function areAsked(years: number, before: string, after: string): boolean {
   if (years < SO_MANY) return true;
   return (
     !MUST_BE.test(before) &&
-    !THE_COMPANYS.test(before) &&
+    (!THE_COMPANYS.test(before) || REQUIRED_BEFORE.test(before) || REQUIRED_AFTER.test(after)) &&
     (OF_EXPERIENCE.test(after) ||
       EXPERIENCE_OF.test(before) ||
       (ASKED.test(before) && DOING.test(after)))

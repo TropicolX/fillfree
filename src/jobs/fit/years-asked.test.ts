@@ -258,7 +258,47 @@ describe('the years of experience a line of a posting asks for', () => {
     'You are an experienced crew leader with more than 20 years of experience',
     'We need someone with more than 20 years of experience',
     'Experience must be at least 20 years',
+    'Over 20 years of experience required',
+    'Over 20 years of experience needed',
+    'Requires over 20 years of experience',
+    'Required: over 20 years of experience',
+    'This role requires more than 20 years of experience',
   ])('are as many as a company has been there where the applicant has them: “%s”', (line) => {
+    expect(asked(line)).toEqual([20]);
+  });
+
+  it.each([
+    'With over 40 years of experience, a licence is required',
+    'Licence required, with over 40 years of experience',
+    'A licence is required aboard any ferry with over 40 years of experience',
+    'Licence required. With over 40 years of experience',
+    'With over 40 years of experience. A licence is required',
+    'We have 30 years of experience in shipping',
+    'We’ve 30 years of experience in shipping',
+    "We've 10 years of experience in shipping",
+    'We have 10 years of experience in shipping',
+    'We have over 10 years of experience in shipping',
+    'We have more than 10 years of experience in shipping',
+    'We have almost 10 years of experience in shipping',
+    'We have nearly 10 years of experience in shipping',
+    'Our company has 25 years of experience',
+    'Our firm brings 25 years of experience',
+    'Our crew bring 25 years of experience',
+    'Our team has 50 years of combined experience',
+    'You have 18 years to apply',
+  ])('aren’t the applicant’s where the company has them: “%s”', (line) => {
+    expect(asked(line)).toEqual([]);
+  });
+
+  it.each([
+    'You have 20+ years building software',
+    'You have 20+ years in software',
+    'You’ve 20 years as a rigger',
+    "You've 20 years as a rigger",
+    'We need 20 years of experience',
+    'Your team has 20 years of experience',
+    'We have a post for a rigger with 20 years of experience',
+  ])('are the applicant’s where “you” have them: “%s”', (line) => {
     expect(asked(line)).toEqual([20]);
   });
 
