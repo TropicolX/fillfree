@@ -51,8 +51,8 @@ export function connectFreeOpenRouter(
  * Makes the connection for an OpenRouter key: takes the account's free models in OpenRouter's
  * order, tries them one at a time with a small request until one answers, and saves that
  * connection with the key. Where they've signed in before, the model they had is tried first. A
- * free model that's busy, gone or broken gives way to the next, up to
- * three; a refused key or a used-up day stops at once, since no other free model would help.
+ * free model that's busy, gone or broken gives way to the next, up to three; a refused key or a
+ * used-up day stops at once, since no other free model would help.
  */
 export async function freeConnection(
   key: string,
