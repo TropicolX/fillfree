@@ -76,6 +76,7 @@ describe('a site that takes other companies’ jobs', () => {
     '採用のご相談',
     '採用をお考えの学校',
     '採用をご検討の方',
+    'ご採用をお考えの企業様',
     '求人掲載',
     '求人広告の掲載',
     '求人を掲載する',
@@ -224,6 +225,7 @@ describe('a site that takes other companies’ jobs', () => {
         `${what}採用をご検討の方`,
         `${what}採用をお考えの方`,
         `${what}採用のご相談`,
+        `${what}ご採用のご相談`,
       ]),
     ...'M&A Ｍ＆Ａ 不動産の 投資'.split(' ').map((what) => `${what}案件を掲載する`),
   ])('asks for none with an employer’s own words in Japanese: %s', (says) => {

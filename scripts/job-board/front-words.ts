@@ -8,6 +8,9 @@
 /** Up to four words between others: "connects young ship’s cooks with employers". */
 const SOME = String.raw`(?:[\p{L}\d'’-]{1,30} ){0,4}`;
 
+/** Not an employer's own: "in unserer Jobbörse für Köche", "our new job portal in Norway". */
+const NOT_OURS = String.raw`(?<!(?<!\p{L})(?:our|unser(?:e[mnrs]?)?|ons|onze|notre|nosso) (?:[\p{L}-]{1,30} )?)`;
+
 const ENGLISH = [
   'locum tenens',
   '(?:accounting|education|health ?care|hospitality|legal|maritime) recruit(?:ers|ment)(?! (?:at|team|process|event|day|campaign|department|cent(?:er|re)|page|portal|site|website))',
@@ -19,7 +22,7 @@ const ENGLISH = [
   'nann(?:y|ies) (?:services|for hire)',
   // "14,312 jobs in India", but not a summer's, nor what a company does for a country
   String.raw`(?<![\d,.])(?<!(?:creat(?:e[ds]?|ing)|support(?:s|ed|ing)?|sustain(?:s|ed|ing)?) (?:(?:about|almost|around|more than|nearly|over|some|up to) )?)(?!20\d\d )\d[\d,.]{3,12}\+? (?:active |live |new |open |verified )?jobs (?:across|available|from|in)`,
-  '(?:jobs? portal|jobs? website) (?:connecting|designed|in)',
+  `${NOT_OURS}(?:jobs? portal|jobs? website) (?:connecting|designed|in)`,
   '(?:maritime|free) job portal|(?:#|no\\. ?)1 (?:[a-z]{1,20} ){0,3}jobs? portal',
   'job advertis(?:ement|ing) (?:platform|site|website)',
   'latest job vacancies(?! with )',
@@ -40,10 +43,8 @@ const GERMAN = [
   'personal(?:verleih|leasing|experte|lösung)|personal(?:service|management) (?:gmbh|in )',
   'temporär(?:büro|stellen|arbeit)|temporär und fest',
   'leiharbeit',
-  // Not "unsere Jobbörse", an employer's own
-  '(?:it-|größte |regionale )jobb(?:ö|oe)rse|jobb(?:ö|oe)rse (?:für|in) ',
-  'jobplattform für ',
-  'stellen(?:markt|portal) für',
+  '(?:it-|größte |regionale )jobb(?:ö|oe)rse',
+  `${NOT_OURS}(?:jobb(?:ö|oe)rse (?:für|in) |jobplattform für |stellen(?:markt|portal) für)`,
   '(?:ärzte?|arzt|jobs?|stellen)-?vermittlung',
   'bringen bewerber',
   'verbinden (?:bewerber|fachkräfte|talente)',
@@ -52,7 +53,7 @@ const GERMAN = [
 
 const DUTCH = [
   'uitzend(?!ing)',
-  'vacature(?:platform|site) voor ',
+  `${NOT_OURS}vacature(?:platform|site) voor `,
   '(?:leukste|mooiste) vacatures (?:in|voor) ',
   'duizenden vacatures',
   // Not in the guard for them all: an "uitzendbureau bij jou in de buurt" is an agency.
@@ -69,7 +70,7 @@ const FRENCH = [
   "missions? (?:d['’]|en )?intérim",
   // Not as one of the kinds of contract there are: "CDI, CDD, intérim, stage"
   "(?<!par |[,/] ?|(?:cdi|cdd|et|ou) )intérim(?: (?:&|et)|,)|(?:travail|recrutement|spécialiste) (?:en |de l['’])?intérim",
-  "site (?:d['’])?(?:offres? d['’])?emploi (?:dédié|spécialisé)",
+  `${NOT_OURS}site (?:d['’])?(?:offres? d['’])?emploi (?:dédié|spécialisé)`,
   // A drug maker's is for those of health
   'site .{0,12}dédié aux professionnels(?! de (?:la )?santé)',
   "les offres d['’]emploi (?:du )?secteur",
@@ -83,7 +84,7 @@ const SPANISH_AND_PORTUGUESE = [
   'empresas? de trabajo temporal',
   'empresas y candidatos|candidatos y empresas',
   'vagas de emprego (?:abertas )?em',
-  String.raw`portal de empregos?(?!\p{L}| d[aeo] )`,
+  String.raw`${NOT_OURS}portal de empregos?(?!\p{L}| d[aeo] )`,
   String.raw`\d[\d.]{3,12} ofertas de emp(?:rego|leo) e[mn]`,
 ];
 
