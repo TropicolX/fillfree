@@ -129,7 +129,7 @@ const NEXT_ONE = new RegExp(
 );
 
 /** A verb that's the same after "to" as in the past, after a "to": "asked me to clear up and put salt down". */
-const STILL_ASKED = String.raw`(?<= to [^,;.]*)(?:\p{L}+ly |also |just )?(?:put|read|feed)(?!\p{L})`;
+const STILL_ASKED = String.raw`(?<= to [^,;.]*)(?:\p{L}+ly |also |just )?(?:put|read|feed|set|cut)(?!\p{L})`;
 
 /** What somebody asked for, needed or let them do, up to what was then done: it's no doing of theirs. */
 const ASKED = new RegExp(
@@ -139,6 +139,10 @@ const ASKED = new RegExp(
 
 /** "I" as many type it, but not "i.e.". */
 const SMALL_I = /(?<![\p{L}\p{N}.’-])i(?![\p{L}\p{N}-]|\.\p{L})/gu;
+
+/** Done with them: "my mate fixed it with me", not "they agreed with me". */
+const WITH_ME =
+  /(?<!(?:agree|agreed|met|spoke|talked|came|went|sat|was|were|happy|angry|annoyed|pleased) )(?:with|alongside) (?:me|us)(?!\p{L})/u;
 
 /** The words said of "I", of "we" and of anyone else, each by its stem: up to the next one doing something. */
 function saidOf(told: string): Record<'mine' | 'ours' | 'theirs', Set<string>> {
@@ -152,7 +156,8 @@ function saidOf(told: string): Record<'mine' | 'ours' | 'theirs', Set<string>> {
       // Only the first part can start with nobody, as every other starts where somebody does.
       if ((who === undefined && at === 0) || who?.toLowerCase() === 'it') return;
       const rest = part.slice(who?.length ?? 0);
-      const isOurs = who?.toLowerCase() === 'we';
+      // "My mate fixed it with me" is shared too.
+      const isOurs = who?.toLowerCase() === 'we' || (who !== 'I' && WITH_ME.test(rest));
       // "We asked them to stay" is still something they did together: the asking.
       const asking = (asked: string) => (isOurs ? (/^\p{L}+/u.exec(asked)?.[0] ?? ' ') : ' ');
       const said = (who === 'I' ? rest : rest.replace(ASKED, asking)).match(/\p{L}+/gu) ?? [];
@@ -171,8 +176,14 @@ function toldAsMine(text: string, told: string): string[] {
   const done = [...read.matchAll(DOING)].filter(({ 0: words, 1: verb = '', index }) => {
     const stem = stemOf(verb);
     if (mine.has(stem)) return false;
+    const partner = ALONGSIDE.exec(read.slice(index + words.length))?.[1]
+      ?.split(' ')
+      .at(-1);
+    // "We agreed it with the client" is who it was agreed with, not who shared the work.
     const isShared =
-      read.slice(0, index).endsWith('we and ') || ALONGSIDE.test(read.slice(index + words.length));
+      read.slice(0, index).endsWith('we and ') ||
+      (partner !== undefined &&
+        !any(String.raw`(?:with|alongside) (?:\p{L}+ ){0,3}${escaped(partner)}`).test(told));
     return ours.has(stem) ? !isShared : theirs.has(stem);
   });
   return [...new Set(done.map(([words]) => words))];

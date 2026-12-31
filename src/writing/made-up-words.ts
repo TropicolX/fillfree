@@ -240,11 +240,13 @@ export const NEXT_DONE = String.raw`(?:\p{L}+ly |also |just )?(?!(?:annoy|stress
 const LIKELY = '(?:would|could|might|should|wouldn’t|couldn’t|’d)';
 /** A comma in a list of single words: "customers, drivers and suppliers", not "worried, rang and emailed". */
 const LISTED = String.raw`,(?= (?!(?:${NEXT}|${NEXT_DONE})(?!\p{L}))(?:\p{L}+(?:, \p{L}+)*,? )?(?:and|or) \p{L}+[.,;!?])`;
+/** A verb that's the same in the past, in what they'd do: "I’ll listen and put customers first". */
+const STILL_MEANT = String.raw`(?<=(?:(?:want|like|love|prefer|hope|keen|looking|excited) to|’ll| will| can| would|’d) [^.,;:!?()–—\n]*)(?:\p{L}+ly |also |just )?(?:put|read|set|cut)(?!\p{L})`;
 /** A thought goes on until the next thing that happened, or a mark that isn't inside a list. */
 const thought = (starts: string, ends: string) =>
-  String.raw`(?:${starts})(?!\p{L})(?:(?! ${ends}(?:so|and|but|then|because) (?:then )?(?:(?:${NEXT})(?!\p{L})(?!(?:(?: \p{L}+){0,2} |)${LIKELY})|${NEXT_DONE}(?!\p{L})))(?! - )(?:[^.,;:!?()–—\n]|${LISTED}))*`;
+  String.raw`(?:${starts})(?!\p{L})(?:(?! ${ends}(?:so|and|but|then|because) (?:then )?(?:(?:${NEXT})(?!\p{L})(?!(?:(?: \p{L}+){0,2} |)${LIKELY})|(?!${STILL_MEANT})${NEXT_DONE}(?!\p{L})))(?! - )(?:[^.,;:!?()–—\n]|${LISTED}))*`;
 /** What they'd do, by a verb that can't be the past: "I’d treat", not "I’d told" nor "I’d put". */
-const BY_WOULD = String.raw` would(?!(?:n’t| not)? have(?!\p{L}))|’d(?= (?:(?:also|always|never|still|just) )?(?:be|bring|treat|help|make|take|keep|give|ask|tell|call|phone|listen|apologi[sz]e|work|do|get|go|start|try|use|look|show|offer|talk|speak|check|explain|thank)(?!\p{L}))`;
+const BY_WOULD = String.raw` would(?!(?:n’t| not)? have(?!\p{L}))|’d(?= (?:(?:also|always|never|still|just) )?(?:be|bring|treat|help|make|take|keep|give|ask|tell|call|phone|listen|apologi[sz]e|work|do|get|go|start|try|use|look|show|offer|talk|speak|check|explain|thank|stay|answer|find|respect|remind|reassure|follow|handle|learn|wait|see|think|want|need|know|feel|step|greet|serve|welcome|support|focus|aim|share|suggest|reply|respond|move|raise|report)(?!\p{L}))`;
 /** What says it was so, after "will" or "can": "I’ll admit they praised me", "I can still picture it". */
 const SAYS_SO = String.raw`(?:(?:forget|remember)(?! to)|recall|admit|add that|tell you(?! (?:if|when|so)(?!\p{L}))|(?<=still )(?:see|hear|picture)|say(?! (?:no|yes|sorry|hello|thank\p{L}*|so|if|when)(?!\p{L}))|(?:show|see) (?:that|how))(?!\p{L})`;
 /** What they'd do in the job, but not "I’ll never forget when they praised me". */
@@ -316,7 +318,7 @@ export const WITH_SOMEONE = new RegExp(
 
 /** Who they did it with, later in the clause: "with my manager", not "with my manager watching". */
 export const ALONGSIDE = new RegExp(
-  String.raw`^[^.,;:!?()–—\n]* (?:with|alongside) (?:${SOMEBODY}|${NAME}|them|him|her)(?![\p{L}’]| \p{L}+ing(?!\p{L}))`,
+  String.raw`^(?: and ${NEXT_DONE}(?!\p{L}))?(?:(?! (?:(?:and|but|so) (?:then )?(?:I|we|they|he|she|${NEXT_DONE})|then|because|while|when)(?!\p{L}))[^.,;:!?()–—\n])* (?:with|alongside) (${SOMEBODY}|${NAME}|them|him|her)(?![\p{L}’]| \p{L}+ing(?!\p{L}))`,
   'u',
 );
 
