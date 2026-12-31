@@ -41,6 +41,8 @@ describe('a question about pay', () => {
     'What is your annual salary before tax?',
     'What is your annual income?',
     'What are your earnings?',
+    'What was your salary?',
+    'What were your earnings?',
     // Words of wanting that aren't of the pay.
     'Current salary (required)',
     'Current salary required',
@@ -93,6 +95,10 @@ describe('a question about pay', () => {
     'What is your salary range?',
     'What are your salary goals?',
     'What are your salary needs?',
+    'What is your salary preference?',
+    'What is your anticipated salary?',
+    'What are your salary aspirations?',
+    'What was your expected salary?',
     'What is your minimum salary?',
     'What is your salary band?',
     'What is your salary requirement?',
@@ -128,6 +134,8 @@ describe('a question about a start date', () => {
     'Start date (current job)',
     'Start date: your current employer',
     'Start date - current role',
+    'Education: start date',
+    'Start date of your degree',
     'Start date of current or most recent job',
     'Start date of previous and current role',
     ...['present', 'prior', 'former', 'recent', 'latest'].map((then) => `${then} job start date`),
@@ -136,7 +144,13 @@ describe('a question about a start date', () => {
   });
 
   it('is read with its group', () => {
-    for (const group of ['Current job', 'Current or most recent job', 'Current/last employer']) {
+    for (const group of [
+      ...['Current job', 'Current or most recent job', 'Current/last employer'],
+      ...['Current full-time role', 'Previous part time job'],
+      ...['Work experience', 'Experience', 'Your previous experiences', 'Employment history'],
+      ...['Education', 'Education & training', 'Your studies', 'High school', 'College'],
+      ...['University', 'Degree', 'Course', 'Qualification', 'Qualifications', 'Volunteering'],
+    ]) {
       expect(asksWhenAJobBegan(field('Start date', { group })), group).toBe(true);
     }
     expect(asksWhenAJobBegan(field('Start date', { group: 'The job you’d have' }))).toBe(false);
@@ -151,6 +165,7 @@ describe('a question about a start date', () => {
     'When could you leave your current role and start?',
     'Start date for this position',
     'Start date (new job)',
+    'Start date for the job',
   ])('is on the job they’d take: %s', (label) => {
     expect(asksWhenAJobBegan(field(label))).toBe(false);
   });

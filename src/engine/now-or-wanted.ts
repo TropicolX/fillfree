@@ -22,14 +22,23 @@ const SAYS_NOW = new RegExp(NOW);
 const EARNS =
   /\b(?:do|did) you (?:earn|make)\b|\b(?:are|were) you (?:earning|making|paid|being paid)\b|\b(?:salary|pay|compensation) history\b/;
 /** Theirs, and what they earn unless something says it's what they'd like: "What is your salary?". */
-const WHAT_IS = /\bwhat(?:'s| is| are) your\b/;
-const LIKED = new RegExp(String.raw`${WANTED}|\b(?:bands?|goals?|minimum|needs?|range)\b`);
+const WHAT_IS = /\bwhat(?:'s| is| are| was| were) your\b/;
+const LIKED = new RegExp(
+  String.raw`${WANTED}|\b(?:anticipated|aspirations?|bands?|goals?|minimum|needs?|preferences?|range)\b`,
+);
 
 /** The day a job they have, or had, began: "Current job start date", "Current or last role". */
 const THEN = '(?:current|present|previous|prior|former|last|(?:most )?recent|latest)';
-const JOB = String.raw`${THEN}(?:(?: or | and |\s?/\s?)${THEN})* (?:job|role|position|post|employment|employer|company)`;
+const JOB = String.raw`${THEN}(?:(?: or | and |\s?/\s?)${THEN})* (?:(?:full|part)[- ]time )?(?:job|role|position|post|employment|employer|company)`;
+/** What a form has a part for each of, with the day each began: "Work experience", "Education". */
+const PAST = String.raw`(?:[\p{L}&/-]+ ){0,3}(?:experiences?|history|education|studies|school|college|university|degree|course|qualifications?|volunteering)`;
 const JOB_BEGAN = new RegExp(
-  String.raw`\b${JOB}\b\W{0,3}(?:'s )?start(?:ing)? date\b|\bstart(?:ing)? date(?:\W{1,3}| (?:of|in|at|for|with|on) )(?:your |the |my )?${JOB}\b`,
+  [
+    String.raw`\b${JOB}\b\W{0,3}(?:'s )?start(?:ing)? date\b`,
+    String.raw`\bstart(?:ing)? date(?:\W{1,3}| (?:of|in|at|for|with|on) )(?:your |the |my )?(?:${JOB}|${PAST})\b`,
+    String.raw`\b${PAST}\W{1,3}start(?:ing)? date\b`,
+  ].join('|'),
+  'u',
 );
 
 const asked = ({ label, group, hint }: Field) =>
@@ -42,5 +51,5 @@ export function asksWhatTheyEarn(field: Field): boolean {
   return SAYS_NOW.test(words.replace(WANTED_NOW, ' '));
 }
 
-/** Whether a question about a start date is on a job they have or had. */
+/** Whether a question about a start date is on a job they have or had, or on their studies. */
 export const asksWhenAJobBegan = (field: Field): boolean => JOB_BEGAN.test(asked(field));
