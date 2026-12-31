@@ -65,7 +65,7 @@ const DUTCH = [
 
 const FRENCH = [
   "missions? (?:d['’]|en )?intérim",
-  "(?<!par )intérim(?: (?:&|et)|,)|(?:agence|travail|emploi|recrutement|spécialiste) (?:en |de l['’])?intérim",
+  "(?<!par )intérim(?: (?:&|et)|,)|(?:travail|recrutement|spécialiste) (?:en |de l['’])?intérim",
   "site (?:d['’])?(?:offres? d['’])?emploi (?:dédié|des|du|en|pour|spécialisé)",
   'site .{0,12}dédié aux professionnels',
   "les offres d['’]emploi (?:du )?secteur",
