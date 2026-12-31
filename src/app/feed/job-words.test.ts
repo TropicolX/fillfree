@@ -6,6 +6,7 @@ import {
   movingOnRow,
   movingWords,
   needsVisa,
+  othersWords,
   payShort,
   payWords,
   postedWords,
@@ -19,6 +20,12 @@ const NOW = Date.UTC(2026, 11, 11, 12);
 const short = (pay: Pay) => payShort(pay).replace(/(?<=\d)[km]\b/g, (unit) => unit.toUpperCase());
 
 describe('a job’s facts, as its detail says them', () => {
+  it('says in how many more places it is, or how many openings there are in its own', () => {
+    expect(othersWords({ count: 5_058, places: 1_204 })).toBe('1,204 more places');
+    expect(othersWords({ count: 3, places: 1 })).toBe('1 more place');
+    expect(othersWords({ count: 1, places: 0 })).toBe('2 openings');
+  });
+
   it('says its pay with the currency plain, a range or one end of one, for its span', () => {
     expect(payWords({ currency: 'SEK', min: 42_000, max: 48_000, per: 'month' })).toBe(
       // A no-break space keeps the currency with its amount.

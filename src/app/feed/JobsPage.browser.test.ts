@@ -1311,6 +1311,95 @@ describe('the Jobs page’s search', () => {
   });
 });
 
+describe('a job in many places', () => {
+  const cook = (id: number, place: string, over: Partial<Job> = {}) =>
+    job(id, 5_000 - id, { title: 'Night Cook', company: 'Harbour Ferries', place, ...over });
+  const inThree = [cook(1, 'Ystad'), cook(3, 'Haarlem'), cook(4, 'Peachquay; Ystad')];
+  const titles = () => {
+    const links = document.querySelectorAll('ol[aria-label="Jobs"] li p:first-child a');
+    return [...links].map((link) => link.textContent);
+  };
+  const counted = (words: string) =>
+    page.getByText(words, { exact: true }).and(page.getByRole('paragraph'));
+  const role = () => page.getByRole('textbox', { name: 'Role or company' });
+  const others = () => page.getByRole('link', { name: / for Night Cook at Harbour Ferries$/ });
+  /** What a row says of who and where, and the board it's on. */
+  const saying = (at: number) => rows().nth(at).element().querySelector('p + p')?.textContent;
+
+  beforeEach(() => {
+    history.replaceState(null, '', '#/jobs');
+  });
+  afterEach(() => {
+    history.replaceState(null, '', '#/jobs');
+  });
+
+  it('has one row, whose link lists each of them with the rest of the search', async () => {
+    const away = [cook(5, 'Kiel', { postedAt: 0 }), job(6, 1, { title: 'Head Cook' })];
+    const some = [...inThree, job(2, 4_998, { title: 'Purser' }), ...away];
+    history.replaceState(null, '', '#/jobs?role=cook&page=1&order=newest');
+    show(() => Promise.resolve(some));
+    await expect.poll(titles).toEqual(['Night Cook', 'Head Cook']);
+    expect(saying(0)).toMatch(/^Harbour Ferries\s·\sYstad\sand\s3 more places\s·\svia /);
+    await expect.element(counted('5 of 6 jobs')).toBeVisible();
+
+    await userEvent.click(others());
+    await expect.poll(titles).toEqual(['Night Cook', 'Night Cook', 'Night Cook', 'Night Cook']);
+    expect([0, 1, 2, 3].map((at) => saying(at)?.split(/\s·\s/)[1])).toEqual([
+      ...['Ystad', 'Haarlem', 'Peachquay; Ystad', 'Kiel'],
+    ]);
+    expect(others().query()).toBeNull();
+    await expect.element(role()).toHaveValue('at Harbour Ferries');
+    const filters = page.getByRole('group', { name: 'Filters' });
+    await expect.element(filters.getByRole('button', { name: /Night Cook/ })).toBeVisible();
+    await expect
+      .element(page.getByRole('link', { name: 'Night Cook', exact: true }).first())
+      .toHaveFocus();
+    expect(location.hash).toBe('#/jobs?role=at+Harbour+Ferries&title=Night+Cook&order=newest');
+    history.back();
+    await expect.poll(titles).toEqual(['Night Cook', 'Head Cook']);
+  });
+
+  it('counts the places of those the search finds', async () => {
+    show(() => Promise.resolve([...inThree, job(2, 1, { title: 'Purser' })]));
+    await expect.element(others()).toHaveTextContent('2 more places');
+    await userEvent.fill(page.getByRole('textbox', { name: 'Where' }), 'Ystad');
+    await expect.element(others()).toHaveTextContent('1 more place');
+    expect(titles()).toEqual(['Night Cook', 'Purser']);
+  });
+
+  it('says how many openings there are where they’re all in one place, and more places after none', async () => {
+    const two = [cook(1, 'Ystad'), cook(2, 'Ystad'), cook(3, 'Ystad')];
+    const none = ['', 'Kiel'].map((place, at) => cook(at + 5, place, { title: 'Purser' }));
+    show(() => Promise.resolve([...two, ...none]));
+    await expect.poll(titles).toEqual(['Night Cook', 'Purser']);
+    expect(saying(0)).toMatch(/^Harbour Ferries\s·\sYstad\s·\s3 openings\s·\svia /);
+    expect(saying(1)).toMatch(/^Harbour Ferries\s·\s1 more place\s·\svia /);
+  });
+
+  it('is one of the different jobs its pages are of', async () => {
+    const thirty = Array.from({ length: 30 }, (_, at) => job(at + 10, 4_000 - at));
+    show(() => Promise.resolve([...inThree, ...thirty]));
+    await expect.element(page.getByText('1 to 25 of 31 different jobs')).toBeVisible();
+    await expect.element(counted('33 jobs')).toBeVisible();
+    expect(rows().first().element().getAttribute('aria-setsize')).toBe('31');
+    expect(rows().elements()).toHaveLength(25);
+  });
+
+  it('opens its link in another tab with the keys for that, and stays where it is', async () => {
+    const some = [...inThree, job(2, 1, { title: 'Purser' })];
+    show(() => Promise.resolve(some));
+    await expect.element(others()).toBeVisible();
+    const link = others().element();
+    link.addEventListener('click', (event) => {
+      event.preventDefault();
+    });
+    link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true }));
+    await userEvent.fill(role(), 'cook');
+    await expect.poll(titles).toHaveLength(3);
+    await expect.element(role()).toHaveFocus();
+  });
+});
+
 describe('the list’s pages', () => {
   const sixty = () => Promise.resolve(Array.from({ length: 60 }, (_, at) => job(at, 5_000 - at)));
   const pages = () => page.getByRole('navigation', { name: 'Pages' });

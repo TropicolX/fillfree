@@ -9,6 +9,7 @@ import type { FitAgainst } from '../../jobs/fit/against';
 import { fitter } from '../../jobs/fit/fit';
 import type { JobInput } from '../../jobs/job';
 import { JobsRepository } from '../../jobs/jobs-repository';
+import type { JobSearch } from '../../jobs/search';
 import { type LogLevel, setLogSink } from '../../lib/logger';
 import { Profile } from '../../profiles/profile';
 import { AppDb } from '../../storage/db';
@@ -98,8 +99,10 @@ async function keepOne(here: AskedJobs, id: string) {
 }
 const newest = { search: {}, order: 'newest', page: 1, size: 9, sent: new Set<string>() } as const;
 const best = { ...newest, order: 'fit' } as const;
-const idsOf = async (here: AskedJobs) =>
-  new Set((await here.page(newest)).rows?.map(({ job: its }) => its.id));
+const idsOf = async (here: AskedJobs, search: JobSearch = {}) =>
+  new Set((await here.page({ ...newest, search })).rows?.map(({ job: its }) => its.id));
+/** The one job that's listed twice in some of these, each of them with its row. */
+const EACH_PILOT: JobSearch = { title: 'Harbour Pilot', role: 'at Northwind Freight' };
 
 describe('every job there is, with the board’s on its shelves', () => {
   it('is the kept ones and the board’s in the places chosen, with what’s known of them', async () => {
@@ -216,7 +219,7 @@ describe('every job there is, with the board’s on its shelves', () => {
     const mine = await fromFeed({ title: 'Harbour Pilot', company: 'Northwind Freight' });
     vi.spyOn(JobsRepository.prototype, 'join').mockRejectedValue(new Error('Disk full.'));
     const here = await reader()({ since: 0 });
-    expect(await idsOf(here)).toEqual(new Set([mine.id, PILOT, COOK]));
+    expect(await idsOf(here, EACH_PILOT)).toEqual(new Set([mine.id, PILOT]));
     expect(logged).toEqual([
       ['warn', 'Jobs: a job on the board wasn’t joined to the one they’ve kept'],
     ]);
@@ -254,7 +257,7 @@ describe('every job there is, with the board’s on its shelves', () => {
     await keepOne(await read({ since: 0 }), id);
     // Not joined to that until the whole board is here.
     await keepBoard(db, { SE }, { at: 7, coming: ['DE'] });
-    expect(await idsOf(await read({ since: 0 }))).toEqual(new Set([id, PILOT, COOK]));
+    expect(await idsOf(await read({ since: 0 }), EACH_PILOT)).toEqual(new Set([id, PILOT]));
     await keepBoard(db, { SE }, { at: 7 });
     expect(await idsOf(await read({ since: 0 }))).toEqual(new Set([id, COOK]));
   });
