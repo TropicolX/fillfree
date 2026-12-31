@@ -1,0 +1,89 @@
+import type { Said } from './asks';
+
+/*
+ * The years of experience a posting's line asks for. Postings say years of much else: how old
+ * someone has to be, how long the company has been there, a degree, a contract.
+ */
+
+/** A number of years written as a word, as postings write the smaller ones. */
+const NUMBERS: Record<string, number> = {
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+};
+const NUMBER = String.raw`\d{1,2}|${Object.keys(NUMBERS).join('|')}`;
+const YEARS = new RegExp(
+  String.raw`\b(${NUMBER})\s?\+?\s?(?:(?:-|–|to)\s?(?:${NUMBER})\s?)?\+?\s?(?=(years?)\b)`,
+  'gi',
+);
+
+/** What comes before a number of years that aren't of experience, up to it. */
+const OF_ELSE_BEFORE = [
+  // How old: "Age: 18 to 30 years", "ages 3-5 years". Not what's asked beside that: "21 years of age
+  // with 2 years at sea", "2 years in aged care".
+  /(?<!\bof[\s-])\bage[ds]?\b(?!\s+care\b)[^.;\d]{0,40}$/i,
+  // Within what time, how often or for how long: "in the last 3 years", "every 5 years"
+  /\b(?:after|each|every|first|lasts?|limited to|next|older than|past|period of|previous|recent|up to|with-?in)\s+(?:\(\d*\)?\s*)?$/i,
+  // How long the company has been there
+  /\bfor\s+(?:almost|more than|nearly|over)\s+$/i,
+];
+
+/** What comes after one, from "years" on. */
+const OF_ELSE_AFTER = [
+  // How old: "18 years of age", "21 years or older", "the 5-12 year age group"
+  /^years?[\s-]+(?:of[\s-]+age|age|old|(?:and|or)\s+older)\b/i,
+  // A course: "4 year college degree", "two years of study", but not "2 years of university teaching
+  // experience".
+  /^years?(?:\s*\([^)]{0,40}\))?\s+(?:of\s+)?(?:apprenticeship|college|degree|high school|higher education|post[- ]?secondary|student teaching|study|university)\b(?![^.;]{0,40}\bexperience)/i,
+  // How long a job is, or a paper lasts: "one year position", "3 year substitute licence", but not
+  // "1 year program management experience"
+  /^year\s+(?:contract|diploma|only|position|program(?:me)?|sub|substitute|temp|temporary)\b(?![^.;]{0,40}\bexperience)/i,
+];
+
+/**
+ * As many years as few jobs ask for, and as people are old and companies have been there. These
+ * have to be said to be of experience, or to be asked for.
+ */
+const SO_MANY = 16;
+/** "With over 40 years of experience, Northwind is": the company's own, unless "you have" them. */
+const THE_COMPANYS =
+  /(?:\b(?:almost|combined|more than|nearly|over)|^\W*with)\s+$(?<!\byou\b[^.;]{0,30})/i;
+const OF_EXPERIENCE = /^[^.;]{0,70}\bexperience/i;
+const EXPERIENCE_OF = /\bexperience\b[^.;]{0,20}$/i;
+/** "Minimum 20 years in electrical engineering", or a line that starts with them. */
+const ASKED = /(?:^\W*|\b(?:at least|min\.?|minimum)(?:\s+of)?\s+)$/i;
+const DOING = /^years?\s+(?:as|in|of|[a-z]+ing)\b/i;
+
+/** Whether years so said, between these words, are of experience it asks for. */
+function areAsked(years: number, before: string, after: string): boolean {
+  if (OF_ELSE_BEFORE.some((says) => says.test(before))) return false;
+  if (OF_ELSE_AFTER.some((says) => says.test(after))) return false;
+  if (years < SO_MANY) return true;
+  return (
+    !THE_COMPANYS.test(before) &&
+    (OF_EXPERIENCE.test(after) ||
+      EXPERIENCE_OF.test(before) ||
+      (ASKED.test(before) && DOING.test(after)))
+  );
+}
+
+/** How much of a line is looked at on each side of a number of years: more than any of these take. */
+const NEAR = 100;
+
+/** Each number of years of experience a line asks for: a range's low end. */
+export const yearsSaid = (line: string): Said<number>[] =>
+  [...line.matchAll(YEARS)].flatMap((match) => {
+    const [said, count = '', word = ''] = match;
+    const [from, to] = [match.index, match.index + said.length];
+    const says = NUMBERS[count.toLowerCase()] ?? Number(count);
+    return areAsked(says, line.slice(Math.max(0, from - NEAR), from), line.slice(to, to + NEAR))
+      ? [{ says, from, to: to + word.length }]
+      : [];
+  });
