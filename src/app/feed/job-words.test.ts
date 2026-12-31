@@ -7,6 +7,7 @@ import {
   movingWords,
   needsVisa,
   othersWords,
+  placesWords,
   payShort,
   payWords,
   postedWords,
@@ -24,6 +25,11 @@ describe('a job’s facts, as its detail says them', () => {
     expect(othersWords({ count: 5_058, places: 1_204 })).toBe('1,204 more places');
     expect(othersWords({ count: 3, places: 1 })).toBe('1 more place');
     expect(othersWords({ count: 1, places: 0 })).toBe('2 openings');
+  });
+
+  it('says in how many places it is in all, its own among them', () => {
+    expect(placesWords({ count: 5_058, places: 1_204 }, 'Ystad, Sweden')).toBe('1,205 places');
+    expect(placesWords({ count: 1, places: 1 }, 'Ystad; Kiel')).toBe('3 places');
   });
 
   it('says its pay with the currency plain, a range or one end of one, for its span', () => {

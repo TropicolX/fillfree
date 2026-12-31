@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { VisuallyHidden } from 'react-aria-components';
 import { STRONG_FIT, WEAK_FIT } from '../../jobs/fit/fit';
 import type { Others, RowOf } from '../../job-board/job-list';
 import type { ListedJob, Said } from '../../job-board/listed';
@@ -20,18 +21,18 @@ import { SentAction } from './SentAction';
 import ways from '../../ui/components/row-ways.module.css';
 import styles from './feed.module.css';
 import { DOT } from '../../lib/text';
-import { movingOnRow, othersWords, payShort, postedWords } from './job-words';
+import { movingOnRow, othersWords, payShort, placesWords, postedWords } from './job-words';
 
 /*
  * The feed's jobs as a list (SPEC 4.3): the job's fit against the profile in use, where
  * there's a profile to measure, the job, who and where, each source it's on with a link back to
  * its listing there (as some sources' terms ask), and "New" on those first kept since the person
  * last looked; in how many more places it is, as a job has one row for all of them (DESIGN 7, "One
- * row for a job in many places"); then what it pays and when it was posted, and its ways. Beside an open job, the
- * rows are for picking one, without their ways (DESIGN 7, "Beside an open job"). It's one page of
- * them, their fits worked out as they're drawn (DESIGN 7, "The jobs in pages"). The best of them
- * has a taller card (DESIGN 7, "The best job set as the best job"). What a press changes about them
- * moves (DESIGN 5.4, "The jobs list moves with its search").
+ * row for a job in many places"); then what it pays and when it was posted, and its ways. Beside an
+ * open job, the rows are for picking one, without their ways (DESIGN 7, "Beside an open job"). It's
+ * one page of them, their fits worked out as they're drawn (DESIGN 7, "The jobs in pages"). The best
+ * of them has a taller card (DESIGN 7, "The best job set as the best job"). What a press changes
+ * about them moves (DESIGN 5.4, "The jobs list moves with its search").
  */
 
 const NOWHERE_KNOWN: readonly string[] = [];
@@ -93,7 +94,10 @@ function Moving({
   );
 }
 
-/** In how many more places a row's job is, a link to the list of them, after its own. */
+/**
+ * In how many more places a row's job is, a link to the list of them, after its own; or in how many
+ * in all, its own among them, where the row has no room for that.
+ */
 function OtherPlaces({
   job,
   others,
@@ -105,19 +109,23 @@ function OtherPlaces({
   address: string;
   onOpen: () => void;
 }) {
-  const words = othersWords(others);
+  const afterItsOwn = job.place !== '' && others.places > 0;
   return (
     <span className={styles['morePlaces']}>
-      {job.place !== '' && others.places > 0 ? '\u00a0and\u00a0' : DOT}
+      {afterItsOwn ? <span className={styles['withPlace']}>{'\u00a0and\u00a0'}</span> : DOT}
+      {afterItsOwn && <span className={styles['forPlace']}>{DOT}</span>}
       <a
         href={address}
         className={styles['source']}
-        aria-label={`${words} for ${job.title} at ${job.company}`}
         onClick={(event) => {
           if (opensHere(event)) onOpen();
         }}
       >
-        {words}
+        <span className={afterItsOwn ? styles['withPlace'] : undefined}>{othersWords(others)}</span>
+        {afterItsOwn && (
+          <span className={styles['forPlace']}>{placesWords(others, job.place)}</span>
+        )}
+        <VisuallyHidden elementType="span">{` for ${job.title} at ${job.company}`}</VisuallyHidden>
       </a>
     </span>
   );
@@ -300,7 +308,11 @@ export function FeedList({
                 {(job.company !== '' || job.place !== '') && (
                   <span className={styles['where']}>
                     {job.company !== '' && <span className={styles['company']}>{job.company}</span>}
-                    {job.place !== '' && `${job.company === '' ? '' : DOT}${job.place}`}
+                    {job.place !== '' && (
+                      <span className={others?.places ? styles['withPlace'] : undefined}>
+                        {`${job.company === '' ? '' : DOT}${job.place}`}
+                      </span>
+                    )}
                   </span>
                 )}
                 {others !== undefined && (

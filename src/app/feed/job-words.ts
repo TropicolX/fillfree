@@ -43,6 +43,11 @@ export function othersWords({ count, places }: Others): string {
   return `${figure(places)} more ${places === 1 ? 'place' : 'places'}`;
 }
 
+/** The same with the row's own place among them, for where there's no room to say it: "12 places". */
+export function placesWords({ places }: Others, own: string): string {
+  return `${figure(places + own.split('; ').length)} places`;
+}
+
 /** What a job pays: "SEK 42,000 to SEK 48,000 a month", "From US$120,000 a year". */
 export function payWords({ currency, min, max, per }: Pay): string {
   const span = PER[per];

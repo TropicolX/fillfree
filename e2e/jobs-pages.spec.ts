@@ -98,7 +98,8 @@ test('a job in many places has one row, whose link lists each of them, and back 
   const rows = page.getByRole('list', { name: 'Jobs' }).getByRole('listitem');
   const row = rows.filter({ hasText: 'Night Cook' });
   await expect(row).toHaveCount(1);
-  await expect(row).toContainText(/Kiel, Germany\sand\s2 more places/);
+  // As it's seen: its words for a list beside an open job are there too, hidden.
+  await expect(row).toContainText(/Kiel, Germany\s+and\s2 more places/, { useInnerText: true });
   await row.getByRole('link', { name: /^2 more places/ }).click();
   await expect(rows).toHaveCount(3);
   for (const [at, place] of ['Kiel', 'Fjordvik', 'Pellworth'].entries())

@@ -311,6 +311,11 @@
   flex: none;
 }
 
+/* In how many it is in all, in its place's stead where there's no room for both. */
+.forPlace {
+  display: none;
+}
+
 /* What its posting says of a visa and moving, under who and where: in ink with a check where it
    offers something, as it can be what they're here for. */
 .moving {
@@ -405,6 +410,17 @@
   /* Beside an open job, in the room the rows' ways leave (DESIGN 7, "Beside an open job"). */
   .picking .figures {
     display: flex;
+  }
+}
+
+/* Beside an open job, in windows under about 1550px: the company, then in how many places in all. */
+@container jobs (width < 44rem) {
+  .picking .withPlace {
+    display: none;
+  }
+
+  .picking .forPlace {
+    display: inline;
   }
 }
 

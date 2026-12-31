@@ -1323,8 +1323,11 @@ describe('a job in many places', () => {
     page.getByText(words, { exact: true }).and(page.getByRole('paragraph'));
   const role = () => page.getByRole('textbox', { name: 'Role or company' });
   const others = () => page.getByRole('link', { name: / for Night Cook at Harbour Ferries$/ });
-  /** What a row says of who and where, and the board it's on. */
-  const saying = (at: number) => rows().nth(at).element().querySelector('p + p')?.textContent;
+  /** What a row says of who and where, and the board it's on, as it's seen. */
+  const saying = (at: number) => {
+    const line = rows().nth(at).element().querySelector<HTMLElement>('p + p');
+    return line?.innerText.replaceAll(/\s+/g, ' ').replace(/ for .* at Harbour Ferries/, '');
+  };
 
   beforeEach(() => {
     history.replaceState(null, '', '#/jobs');
@@ -1339,7 +1342,7 @@ describe('a job in many places', () => {
     history.replaceState(null, '', '#/jobs?role=cook&page=1&order=newest');
     show(() => Promise.resolve(some));
     await expect.poll(titles).toEqual(['Night Cook', 'Head Cook']);
-    expect(saying(0)).toMatch(/^Harbour Ferries\s·\sYstad\sand\s3 more places\s·\svia /);
+    expect(saying(0)).toMatch(/^Harbour Ferries · Ystad and 3 more places · via /);
     await expect.element(counted('5 of 6 jobs')).toBeVisible();
 
     await userEvent.click(others());
@@ -1361,9 +1364,9 @@ describe('a job in many places', () => {
 
   it('counts the places of those the search finds', async () => {
     show(() => Promise.resolve([...inThree, job(2, 1, { title: 'Purser' })]));
-    await expect.element(others()).toHaveTextContent('2 more places');
+    await expect.element(others()).toHaveAccessibleName(/^2 more places for /);
     await userEvent.fill(page.getByRole('textbox', { name: 'Where' }), 'Ystad');
-    await expect.element(others()).toHaveTextContent('1 more place');
+    await expect.element(others()).toHaveAccessibleName(/^1 more place for /);
     expect(titles()).toEqual(['Night Cook', 'Purser']);
     // And lists those.
     await userEvent.click(others());
@@ -1381,6 +1384,53 @@ describe('a job in many places', () => {
       await expect.poll(titles).toHaveLength(3);
       expect(location.hash).toBe('#/jobs/j1?role=at+Harbour+Ferries&title=Night+Cook');
       await expect.element(page.getByRole('heading', { name: 'Night Cook' })).toBeVisible();
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
+  it('keeps the company beside an open job, by saying how many places there are in all', async () => {
+    const pay = { currency: 'SEK', min: 42_000, max: 48_000, per: 'month' } as const;
+    const over = { pay, postedAt: Date.now() - 3 * 24 * 3_600_000 };
+    const on = (source: Job['source'], title: string, from: number, count: number) =>
+      Array.from({ length: count }, (_, at) =>
+        cook(from + at, `Pier ${String(at + 1)}, Ystad`, { ...over, source, title }),
+      );
+    const some = [
+      ...[...on('lever', 'Night Cook', 1, 8), ...on('greenhouse', 'Purser', 10, 41)],
+      ...on('work-at-a-startup', 'Diver', 60, 1_205),
+    ];
+    const parts = [{ headings: ['What you bring'], lines: ['Tidal charts'] }];
+    const posting = { from: 'lever|practice/1', stamp: '0'.repeat(64), parts };
+    const read: PostingsOf = (ids) => Promise.resolve(ids.map((jobId) => ({ jobId, ...posting })));
+    const of = () => ({ score: 54, fits: [], gaps: [], words: [] });
+    const fit = { ...NO_FIT, postings: read, fitAgainst: () => Promise.resolve({ of }) };
+    history.replaceState(null, '', '#/jobs/j1?order=newest');
+    const list = page.getByRole('list', { name: 'Jobs' });
+    /** As wide as the list is beside a job and the dashboard's rail, in a window of 1440px or more. */
+    const asWideAs = (window: number) => {
+      (list.element() as HTMLElement).style.width = `${String(window - 845)}px`;
+    };
+    await page.viewport(1_440, 900);
+    try {
+      show(() => Promise.resolve(some), 0, undefined, undefined, undefined, fit);
+      await expect.poll(titles).toEqual(['Night Cook', 'Purser', 'Diver']);
+      asWideAs(1_440);
+      await expect.element(rows().first()).toMatchTextContent(/^Fit 54/);
+      await expect.poll(() => saying(0)).toBe('Harbour Ferries · 8 places · via Lever');
+      const whole = page.getByRole('link', { name: '8 places for Night Cook at Harbour Ferries' });
+      await expect.element(whole).toBeVisible();
+      for (const at of [0, 1, 2]) {
+        const line = rows().nth(at).element().querySelector('p + p');
+        const [who] = [...(line?.children ?? [])].map((each) => each.clientWidth);
+        // Enough of the company to know it by, and all of them on the line, but for the room past
+        // it that a link's ring takes.
+        expect(who, String(at)).toBeGreaterThan(64);
+        expect(line?.scrollWidth, String(at)).toBeLessThanOrEqual((line?.clientWidth ?? 0) + 4);
+      }
+
+      asWideAs(1_728);
+      await expect.poll(() => saying(0)).toMatch(/^Harbour Ferries · Pier 1, Ystad and 7 more/);
     } finally {
       await page.viewport(414, 896);
     }
