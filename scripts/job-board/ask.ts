@@ -121,6 +121,7 @@ const PACES: Readonly<Record<string, Pace>> = {
   'recruiting.paylocity.com': { gap: 400, atOnce: 3 },
   'softgarden.io': { gap: 400, atOnce: 3 },
   'teamtailor.com': { gap: 400, atOnce: 3 },
+  'www.applitrack.com': { gap: 400, atOnce: 3 },
   ...Object.fromEntries(ZOHO_RECRUITS.map((domain) => [domain, { gap: 400, atOnce: 3 }])),
 };
 /** Any other host's, until its own is known. */

@@ -79,6 +79,8 @@ interface Site {
   company?: string;
   /** The employer's own website, where its list says it: it may have more of its jobs (`sites.ts`). */
   website?: string;
+  /** What its system says of it apart from its list, where its jobs need that, and when that was. */
+  about?: About & { readAt: number };
   /** Its jobs, by where each is on the site (`InList`). */
   jobs: Record<string, Kept>;
   /** Whether it has postings that are still to be read. */
@@ -149,6 +151,7 @@ async function sitesNamed(ask: Ask): Promise<string[]> {
   const systems = SYSTEMS.flatMap((system) => (listsAll(system) ? [] : (system.names ?? [])));
   const named = await Promise.all(
     systems.map(async ({ from, sitesIn }) => {
+      if (from === undefined) return [];
       const answer = await ask(from, 'page');
       return answer.kind === 'answered' ? sitesIn(answer.data) : [];
     }),
@@ -224,7 +227,7 @@ interface Listed {
 async function listOf(
   site: string,
   system: System,
-  { together: { lists }, found, ask }: Reading,
+  { together: { lists }, found, ask, now }: Reading,
 ): Promise<Listed | 'gone' | 'agency' | Unread> {
   if (listsAll(system)) {
     const jobs = lists.get(site);
@@ -244,7 +247,7 @@ async function listOf(
     found(system.names?.sitesIn(answer.data) ?? []);
     const whose = system.whoseElse?.(answer.data);
     if (whose !== undefined) return whose;
-    const some = system.readList(answer.data, site);
+    const some = system.readList(answer.data, site, now);
     // Without one of its pages, every job on that would look closed.
     if (some === undefined) return { why: 'a list in another shape', wasTried: true };
     company ??= system.companyOn?.(answer.data);
@@ -263,12 +266,13 @@ async function listOf(
 }
 
 /** What a system says of an employer, where that's to be asked for apart from its jobs. */
-async function aboutIt(site: string, system: System, ask: Ask): Promise<About> {
+async function aboutIt(site: string, system: System, ask: Ask): Promise<About | 'gone' | Unread> {
   const address = listsAll(system) ? undefined : system.aboutAt?.(site);
   if (listsAll(system) || address === undefined) return {};
   const answer = await ask(address, system.aboutIs);
-  const about = answer.kind === 'answered' ? system.readAbout?.(answer.data) : undefined;
-  return about ?? {};
+  if (answer.kind === 'answered') return system.readAbout?.(answer.data) ?? {};
+  const why = answer.kind === 'gone' ? 'what says whose it is, is gone' : answer.why;
+  return { why, wasTried: wasAsked(answer) };
 }
 
 /** What reading a site needs from the run it's part of. */
@@ -282,6 +286,36 @@ interface Reading {
   now: number;
 }
 
+/**
+ * What's known of a site's employer apart from its jobs, asked for where it isn't: what it's called,
+ * or all that its jobs need (`needsAbout`).
+ */
+async function toldOf(
+  site: string,
+  system: System,
+  last: Site,
+  { ask, now }: Reading,
+): Promise<Pick<Site, 'company' | 'about'> | 'gone' | Unread> {
+  const { company, about } = last;
+  const isNeeded = !listsAll(system) && system.needsAbout === true;
+  const isKnown = isNeeded
+    ? about !== undefined && now - about.readAt < POSTING_LASTS
+    : company !== undefined;
+  if (isKnown) return last;
+  const said = await aboutIt(site, system, ask);
+  if (said === 'gone') return said;
+  if ('why' in said) return isNeeded && about === undefined ? said : last;
+  const name = said.company ?? company;
+  return {
+    ...(name !== undefined && { company: name }),
+    ...(isNeeded && { about: { ...said, readAt: now } }),
+  };
+}
+
+/** Where a job is, by its employer: where that is, or near there if it's another company's. */
+const placeBy = (about: About | undefined, company: string | undefined) =>
+  company === undefined || company === about?.company ? about?.at : about?.around;
+
 /** What a site has now, from what it had the last time. Postings that fail go in `postings`. */
 async function readSite(
   site: string,
@@ -293,12 +327,13 @@ async function readSite(
   const list = await listOf(site, system, reading);
   if (list === 'gone' || list === 'agency') return { ...NEW, triedAt: now, [list]: true };
   if ('why' in list) return list;
-  const { jobs: listed, website } = list;
-
-  let company = list.company ?? last.company;
-  if (company === undefined && listed.length > 0) {
-    ({ company } = await aboutIt(site, system, ask));
-  }
+  const { jobs: listed } = list;
+  const told = listed.length === 0 ? last : await toldOf(site, system, last, reading);
+  if (told === 'gone') return { ...NEW, triedAt: now, gone: true };
+  if ('why' in told) return told;
+  const { about } = told;
+  const website = list.website ?? about?.website;
+  let company = list.company ?? told.company;
 
   // Whether a job that isn't among those is new: all of them were read, and not long before this.
   const tellsNew = last.more !== true && now - last.readAt < NEWS_FOR;
@@ -321,11 +356,17 @@ async function readSite(
   const shownBy = ({ page, ...one }: InList, said: string, posted: Posted): Kept => {
     const before = last.jobs[page];
     const theirs = posted.company ?? one.company;
-    company = list.company ?? theirs ?? company;
+    // What its system says of it is its own name, whatever companies the jobs on its list are with.
+    company = list.company ?? about?.company ?? theirs ?? company;
     // A page can stop saying when its job was posted, and some never do.
     const foundNew = before === undefined && tellsNew ? now : undefined;
     const postedAt = posted.listed.postedAt ?? before?.job?.postedAt ?? foundNew;
-    const listed = { ...posted.listed, job: page, ...(postedAt !== undefined && { postedAt }) };
+    const listed = {
+      ...posted.listed,
+      ...placeBy(about, theirs),
+      job: page,
+      ...(postedAt !== undefined && { postedAt }),
+    };
     // Copied out: words cut from a posting keep all of it.
     const job = structuredClone(workedOut(listed, theirs ?? company ?? calledBy(site)));
     return {
@@ -361,6 +402,7 @@ async function readSite(
     jobs,
     ...(company !== undefined && { company }),
     ...(website !== undefined && { website }),
+    ...(about !== undefined && { about }),
     ...(left > 0 && { more: true }),
   };
 }

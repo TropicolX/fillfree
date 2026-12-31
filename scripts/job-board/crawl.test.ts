@@ -5,11 +5,19 @@ import { crawls, employersIn, whoseAre } from './crawl';
 const CRAWL = 'CC-MAIN-2027-09';
 const INDEXES = `https://data.commoncrawl.org/cc-index/collections/${CRAWL}/indexes`;
 
-/** An address's line in the index: the host from the end, the time, then what the crawl saw. */
+/**
+ * An address's line in the index: the host from the end and without its "www.", the time, then what
+ * the crawl saw.
+ */
 function row(url: string, status = '200') {
   const { hostname, pathname, search } = new URL(url);
   const path = decodeURI(pathname).toLowerCase();
-  const key = `${hostname.split('.').reverse().join(',')})${path}${search}`;
+  const host = hostname
+    .replace(/^www\./, '')
+    .split('.')
+    .reverse()
+    .join(',');
+  const key = `${host})${path}${search}`;
   return `${key} 20270301090000 ${JSON.stringify({ url, status, mime: 'text/html' })}`;
 }
 
@@ -199,6 +207,21 @@ describe('employersIn', () => {
       row(`https://recruiting.paylocity.com/recruiting/jobs/All/${id}`),
     ]);
     expect((await employersIn(CRAWL, send)).sites).toEqual([`recruiting.paylocity.com/${id}`]);
+  });
+
+  it('gives those on a host with “www.” by it, however their addresses are written', async () => {
+    const { send } = index([
+      row('http://applitrack.com/Kelpton/OnlineApp/default.aspx'),
+      row('https://www.applitrack.com/kelpwick/onlineapp/jobpostings/view.asp?all=1'),
+      row('https://www.applitrack.com/pellworth-sd/onlineapp/'),
+      row('https://www.applitrack.com/clear.gif'),
+      row('https://a1.applitrack.com/saltmarsh/onlineapp/'),
+    ]);
+    expect((await employersIn(CRAWL, send)).sites).toEqual([
+      'www.applitrack.com/kelpton',
+      'www.applitrack.com/kelpwick',
+      'www.applitrack.com/pellworth-sd',
+    ]);
   });
 
   it('takes nobody by the address of a system that names its own', () => {

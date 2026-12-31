@@ -1,9 +1,11 @@
 import type { Listed } from '../../src/boards/listed';
 import type { Asked } from './ask';
+import { applitrack } from './applitrack';
 import { bamboohr } from './bamboohr';
 import { bySitemap } from './by-sitemap';
 import { careerplug } from './careerplug';
 import { gem } from './gem';
+import { bare } from './hosts';
 import { jazzhr } from './jazzhr';
 import { paylocity } from './paylocity';
 import { pinpoint } from './pinpoint';
@@ -62,17 +64,29 @@ interface Postings {
   postingIs: Gives;
 }
 
+/** Where a job is. */
+type Place = Pick<Listed, 'place' | 'countries'>;
+
 /** What a system says of an employer itself, apart from its jobs. */
 export interface About {
   /** What it's called: its postings can say that too. */
   company?: string | undefined;
+  /** Its own website. */
+  website?: string;
+  /** Where it is, and so its jobs, on a system whose postings don't say. */
+  at?: Place;
+  /** As much of that as goes for the other companies whose jobs it lists: the state, say. */
+  around?: Place;
 }
 
 /** Where a system says that. */
 interface Telling {
   aboutAt: (site: string) => string;
   aboutIs: Gives;
-  readAbout: (data: unknown) => About;
+  /** That, or that the employer has left, whatever its list still has. */
+  readAbout: (data: unknown) => About | 'gone';
+  /** Whether its jobs aren't to be shown without that. Then it's read again as postings are. */
+  needsAbout?: true;
 }
 
 /** A system where each employer has a list of its own jobs, by its site: with their postings or not. */
@@ -84,7 +98,7 @@ export interface ListingEach extends Any, Partial<Postings>, Partial<Telling> {
   /** How many jobs each page of a list has, where it's in pages. */
   aPage?: number;
   /** The jobs in the list of a site's employer: nothing where it's in a shape that isn't known. */
-  readList: (data: unknown, site?: string) => InList[] | undefined;
+  readList: (data: unknown, site?: string, now?: number) => InList[] | undefined;
   /**
    * Whether its lists say enough to show their jobs by. Then every site's list is read before any
    * posting is, so that thousands of them needn't wait for each other's.
@@ -103,10 +117,10 @@ export interface ListingEach extends Any, Partial<Postings>, Partial<Telling> {
   /** The board its jobs are shown on, where a site there isn't its employer's own careers site. */
   board?: 'work-at-a-startup';
   /**
-   * Where its sites are found, in place of the crawls: a page that names some, and what names more
-   * on that and on each of their lists.
+   * What names more of its sites on each of their lists, and on the page that all of them are found
+   * from, where it has one: then the crawls aren't asked for them.
    */
-  names?: { from: string; sitesIn: (data: unknown) => string[] };
+  names?: { from?: string; sitesIn: (data: unknown) => string[] };
 }
 
 /** One that lists every employer's jobs together, in a few files. */
@@ -120,6 +134,7 @@ export type System = ListingEach | ListingAll;
 export const listsAll = (system: System): system is ListingAll => 'lists' in system;
 
 export const SYSTEMS: readonly System[] = [
+  applitrack,
   bamboohr,
   ...bySitemap,
   ...careerplug,
@@ -136,7 +151,9 @@ export function sharedAt(
   host: string,
   path: string,
 ): { system: System; name: string | undefined } | undefined {
-  const system = SYSTEMS.find(({ domain, isOneHost }) => isOneHost === true && domain === host);
+  const system = SYSTEMS.find(
+    ({ domain, isOneHost }) => isOneHost === true && bare(domain) === bare(host),
+  );
   if (system === undefined) return undefined;
   return { system, name: system.nameIn ? system.nameIn(path) : path.split('/')[0] };
 }

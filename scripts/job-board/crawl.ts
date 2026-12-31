@@ -3,6 +3,7 @@ import { postingAt } from '../../src/boards/posting';
 import { Employer } from '../../src/feed/employer-board';
 import { BOARDS_OWN } from '../../src/permissions/hosts';
 import { keyOf, type OnBoard } from './collect';
+import { bare } from './hosts';
 import { listsAll, sharedAt, SYSTEMS } from './systems';
 
 /*
@@ -37,11 +38,11 @@ const BOARDS_AT: readonly string[] = [
   'io,greenhouse,job-boards)/',
 ];
 /** The systems whose employers are found so (`systems.ts`): one that lists or names them needn't be. */
-const FOUND_ON = SYSTEMS.filter((system) => !listsAll(system) && system.names === undefined);
-/** Where theirs are: on a host of each one's own there, or all on one. */
+const FOUND_ON = SYSTEMS.filter((system) => !listsAll(system) && system.names?.from === undefined);
+/** Where theirs are: on a host of each one's own there, or all on one, without its "www.". */
 const SYSTEMS_AT = FOUND_ON.map(
   ({ domain, isOneHost }) =>
-    domain.split('.').reverse().join(',') + (isOneHost === true ? ')/' : ','),
+    bare(domain).split('.').reverse().join(',') + (isOneHost === true ? ')/' : ','),
 );
 /** All of them, in the index's order. */
 export const HOSTS: readonly string[] = [...BOARDS_AT, ...SYSTEMS_AT].sort();
@@ -128,7 +129,7 @@ function siteOf(address: string): string | undefined {
   if (shared !== undefined) {
     const { system, name = '' } = shared;
     const isName = /^[\w-]+$/.test(name) && system.nobodys?.test(name) !== true;
-    return isName && FOUND_ON.includes(system) ? `${hostname}/${name}` : undefined;
+    return isName && FOUND_ON.includes(system) ? `${system.domain}/${name}` : undefined;
   }
   const [name = '', ...rest] = hostname.split('.');
   const isTheirs = FOUND_ON.some(({ domain }) => domain === rest.join('.'));

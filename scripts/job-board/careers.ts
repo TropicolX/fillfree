@@ -28,13 +28,14 @@ import {
 import { KEPT_FOR } from './collect';
 import { whoseAre } from './crawl';
 import { readTowns } from './gazetteer';
+import { bare } from './hosts';
 import { readEntries, writeEntries } from './kept-files';
 import { readTitles } from './known-titles';
 import { isAskedInPart, readLinked, type Linked, type Telling } from './linked-site';
 import { memorySaid } from './memory';
 import { readLinks, writeLinks } from './page-links';
 import { rulesIn, type Rules } from './robots';
-import { bare, isOneEmployers, READ_AS_ANY, readSites } from './sites';
+import { isOneEmployers, READ_AS_ANY, readSites } from './sites';
 import { SYSTEMS } from './systems';
 import { nobodysOn, ownerOf } from './whose-site';
 
@@ -148,7 +149,7 @@ export const keepsOut = (host: string) => isOn(host, LEFT_OUT);
  * read by its own lists.
  */
 export const isLeftOut = (host: string) =>
-  isOn(host, [...LEFT_OUT, ...TRIED_OUT, ...SYSTEMS.map(({ domain }) => domain)]);
+  isOn(host, [...LEFT_OUT, ...TRIED_OUT, ...SYSTEMS.map(({ domain }) => bare(domain))]);
 
 /** What's kept of a site. */
 interface Known extends Site {

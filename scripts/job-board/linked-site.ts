@@ -3,13 +3,13 @@ import { wasAsked, type Answer, type Ask } from './ask';
 import { keptFrom, type Kept, type Unread } from './careers-site';
 import { namedInList } from './company';
 import type { Towns } from './gazetteer';
+import { bare } from './hosts';
 import { jobLinksOn, pagesLinkedOn, type PageOf } from './job-links';
 import { jobOnPage } from './job-page';
 import type { Titles } from './known-titles';
 import { jobInWords } from './page-in-words';
 import type { Rules } from './robots';
 import { jobsAmong, nameIn, shapeOf } from './site-pages';
-import { bare } from './sites';
 import { countryOf, ownerOf } from './whose-site';
 
 /*
