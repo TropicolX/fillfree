@@ -289,7 +289,8 @@ const SOMEBODY = String.raw`(?:[Oo]ne of )?(?:[Mm]y|[Oo]ur|[Tt]he|[Aa]n?|[Aa]not
 const DOES = String.raw`(?! (?:and|or|about|to|for|then)(?!\p{L}))(?= \p{L})`;
 const NAME = String.raw`(?!I(?!\p{L}))\p{Lu}\p{Ll}+`;
 export const SOMEONE_DOES = new RegExp(
-  String.raw`${STARTS}(?:(?:[Ww]e|[Tt]hey|[Hh]e|[Ss]he)(?![\p{L}-])|(?:${SOMEBODY})${DOES}|(?<=\p{L} )${NAME}(?= \p{Ll}+ed(?!\p{L})))`,
+  // "I asked what they’d told him, and listened" goes on being about them.
+  String.raw`(?<![\p{L}-])(?<!(?:what|how|why|whether|which|who) )(?:[Ww]e|[Tt]hey|[Hh]e|[Ss]he)(?![\p{L}-])|${STARTS}(?:(?:${SOMEBODY})${DOES}|(?<=\p{L} )${NAME}(?= \p{Ll}+ed(?!\p{L})))`,
   'u',
 );
 /** Them and somebody else, which is "we": "Sam and I tested it", "me and my mate". */

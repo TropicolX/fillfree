@@ -188,6 +188,7 @@ describe('what a draft made up', () => {
       'I waited, and my manager fixed the ramp.',
       'I waited while the deck crew fixed the ramp.',
       'I waited and Femi fixed the ramp.',
+      'I was glad they fixed the ramp.',
       'Femi and I fixed the ramp.',
       'Me and my mate fixed the ramp.',
       'It broke, so my manager and I fixed the ramp.',
@@ -200,6 +201,7 @@ describe('what a draft made up', () => {
       'I helped the crew and quickly fixed the ramp.',
       'I waited and I fixed the ramp.',
       'My manager was off. I fixed the ramp.',
+      'I asked my mate what they’d seen, and fixed the ramp.',
     ])
       expect(said('I fixed the ramp.', told), told).toEqual([]);
     // Who they are isn't what they did, and "it was fixed" doesn't say who by.
