@@ -14,6 +14,9 @@ describe('the words an answer is kept under', () => {
     expect(kept(field('Salary', 'Work experience'))).toEqual([undefined]);
     expect(kept(field('Salary', '', 'What you earn now'))).toEqual([undefined]);
     expect(kept(field('Start date', 'Education'))).toEqual([undefined]);
+    // Its own words aren't on pay at all, and another form's can be on what they'd like.
+    expect(kept(field('How much?', 'Current salary'))).toEqual([undefined]);
+    expect(kept(field('How much?', 'Desired salary'))).toEqual(['How much?']);
     expect(kept(field('Start date'), field('End date'))).toEqual([undefined, 'End date']);
   });
 

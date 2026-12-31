@@ -18,12 +18,14 @@ const wordsOf = ({ label, group }: Field): string => label || group;
 
 /**
  * Whether a pay or a start is a past job's by what stands around it, where its own words don't
- * say: "Salary" under "Work experience", or a "Start date" with its end after it.
+ * say: "Salary" under "Work experience", "How much?" under "Current salary", or a "Start date"
+ * with its end after it.
  */
 function isPastByItsPlace(field: Field, form: readonly Field[]): boolean {
   const { topic } = classify(field, form);
   const itsWords = { ...field, label: wordsOf(field), group: '', hint: '' };
-  return asksOfThePast(field, topic, form) && !asksOfThePast(itsWords, topic, []);
+  if (!asksOfThePast(field, topic, form)) return false;
+  return classify(itsWords, [itsWords]).topic !== topic || !asksOfThePast(itsWords, topic, []);
 }
 
 /**
