@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { READ_AS_ANY } from './sites';
-import { countryOf, ownerOf } from './whose-site';
+import { countryOf, nobodysOn, ownerOf } from './whose-site';
 
 const page = (site: string, title: string) =>
   `<head><meta property="og:site_name" content="${site}"><title>${title}</title></head>`;
@@ -122,6 +122,9 @@ describe('whose a site is', () => {
     ['trabajo.kelp-line.bizneo.cloud', 'Kelp Line'],
     ['kelpline.careers.ats.bizneo.cloud', 'Kelpline'],
     ['www.careers.kelpline.careers.flair.hr', 'Kelpline'],
+    ['kelpline.recruiting.mindkey-app.com', 'Kelpline'],
+    ['recruiting.kelpline.mindkey-app.com', 'Kelpline'],
+    ['emplois.kelpline.gestmax.fr', 'Kelpline'],
     // A word for jobs is a part of the name where it isn't all of the part, or there's no other.
     ['jobsatsea.varbi.com', 'Jobsatsea'],
     ['jobs.varbi.com', 'Varbi'],
@@ -214,6 +217,60 @@ describe('whose a site is', () => {
       for (const front of [page, `<title>${page}</title>`]) ownerOf('klp.example', front);
     }
     expect(performance.now() - began).toBeLessThan(2000);
+  });
+});
+
+describe('a name that’s nobody’s', () => {
+  it.each([
+    ...['Home', 'index', 'Startseite', 'WELCOME', 'トップページ', 'Blog', 'My Website', 'New site'],
+    ...['Site', 'admin', 'Administrator', 'Demo', 'TEST', ' Test ', 'My Career Site', 'Career'],
+    ...['Career Center', 'Careers Page', 'Career Portal', 'Job', 'Jobs', 'Vacancy', 'Vacancies'],
+    ...['Bewerbung', 'Carrière', 'Carrières et recrutement', 'Karriere', 'Karriereseite'],
+    ...['Karriereportal', 'Recrutement', 'Our team', 'Our Vacancies', 'Vacature', 'Vacatures'],
+    ...[
+      'Werken Bij',
+      '採用情報',
+      '採用サイト',
+      'company',
+      'Company Name',
+      'Your Company',
+      'The company',
+    ],
+    ...['Employer', 'The Employer', 'Human Resources', 'Organisation', 'Organization Name'],
+    ...['Bedrijfsnaam', 'Empresa', 'Entreprise', 'Muster', 'Musterfirma', 'Unternehmen'],
+    '会社名などが入ります。',
+  ])('is one for a page, or to be written over: %s', (name) => {
+    expect(nobodysOn('kelpline.example')(name)).toBe(true);
+  });
+
+  it.each([
+    ...[
+      'Homeharbour',
+      'Test Pilots',
+      'Company of Pilots',
+      'Night Blog',
+      'Jobs at Sea',
+      'Muster Bay',
+    ],
+    ...['Career Harbour', 'Kelpline Vacancies', 'Our Harbour', 'CATS', 'Catsone', 'Site 7'],
+  ])('isn’t one that only has such a word in it, or a system’s elsewhere: %s', (name) => {
+    expect(nobodysOn('kelpline.example')(name)).toBe(false);
+  });
+
+  it('is the name of the system a site is on, or how that begins', () => {
+    for (const [host, ...names] of [
+      ['kelpline.catsone.nl', 'CATS', 'Catsone', 'cats one'],
+      ['kelpline.ninjagig.com', 'Ninja Gig'],
+      ['kelpline-karriere.dvinci-hr.com', 'd.vinci', 'Dvinci Hr'],
+      ['kelpline.careercentre.net.nz', 'Careercentre'],
+      ['www.kelpline.vercel.app', 'Vercel'],
+    ] as const) {
+      for (const name of names) expect(nobodysOn(host)(name)).toBe(true);
+    }
+    // With fewer letters it can be anyone's.
+    for (const name of ['CAT', 'Cats at Sea', 'Kelpline', 'One']) {
+      expect(nobodysOn('kelpline.catsone.nl')(name)).toBe(false);
+    }
   });
 });
 

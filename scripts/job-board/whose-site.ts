@@ -16,9 +16,23 @@ import { READ_AS_ANY } from './sites';
 
 /** What stands between a name and what else is said beside it, or nothing: "Kelpline | Night boats". */
 const APART = /(?:^|\s+)[-–—|·•→]+(?:\s+|$)|[:;]\s+|\s*[｜：]\s*/;
-/** A name no company goes by, which a site can have on its pages for its own. */
-const IS_NOBODY =
-  /^(?:home(?:page)?|bewerbung|careers?|jobs?|karriere|welcome|website|my site|blog|index|oss|start(?:seite)?|ホーム|トップページ)$/i;
+/**
+ * A name no company goes by, which a site can have on its pages for its own, or in its jobs' data: a
+ * word for the page or its jobs, or what was there to be written over.
+ */
+const IS_NOBODY = new RegExp(
+  `^(?:${[
+    'home(?:page)?|index|start(?:seite)?|welcome|ホーム|トップページ',
+    'blog|(?:my |new )?(?:web)?site|oss|admin(?:istrator)?|demo|test',
+    '(?:my )?careers?(?: (?:cent(?:er|re)|page|portal|site))?|jobs?|vacanc(?:ies|y)',
+    'bewerbung|carrières?(?: et recrutement)?|karriere(?:portal|seite)?|recrutement',
+    'our (?:team|vacancies)|vacatures?|werken bij|採用(?:サイト|情報)',
+    '(?:(?:my|our|the|your) )?company(?: name)?|(?:the )?employer|human resources',
+    'organi[sz]ation(?: name)?|bedrijfsnaam|empresa|entreprise|muster(?:firma)?|unternehmen',
+    '会社名などが入ります。',
+  ].join('|')})$`,
+  'i',
+);
 
 /** What a site for a company's jobs has before the name: "Careers at Kelpline". */
 const JOBS_AT =
@@ -37,31 +51,74 @@ const IS_ANY =
   /^(?:aktuelle|all|alle|available|current|explore|find|latest|lediga|new|offene|offres|open|our|search|stellen\p{L}*|vacan\p{L}+|view|welcome)(?!\p{L})/iu;
 /**
  * Systems for careers sites that are each a company's own, by the first name in its address: those
- * read here, and others whose sites the crawls have.
+ * read here, and others whose sites the crawls have. So is a site where anyone can put one up.
  */
 const SYSTEMS = new Set([
   'applicantpool.com',
   'applicantpro.com',
+  'avature.net',
+  'azurewebsites.net',
+  'careercentre.net.nz',
+  'catsone.nl',
   'csod.com',
   'current-vacancies.com',
+  'dvinci-easy.com',
+  'dvinci.de',
   'eightfold.ai',
   'freshteam.com',
+  'gestmax.fr',
+  'github.io',
   'gupy.io',
+  'hiringroom.com',
   'isolvedhire.com',
   'jobsoid.com',
   'keka.com',
+  'mindkey-app.com',
   'mysmarthire.com',
+  'netlify.app',
+  'ninjagig.com',
+  'odoo.com',
+  'onecruiter.com',
+  'qjumpersjobs.co',
   'reachmee.com',
   'recman.page',
+  'recruitmenthub.co.nz',
+  'recruitmenthub.com.au',
+  'sincron.biz',
   'softgarden.io',
+  'subscribe-hr.com',
+  'talentics.app',
   'trakstar.com',
+  'vercel.app',
   'welcomekit.co',
+  'whitecarrot.ai',
   ...READ_AS_ANY,
 ]);
 /** What some put before that name, in one of a few languages: "jobs.kelpline.bizneo.cloud". */
-const FOR_JOBS = /^(?:careers?|empleos?|jobs?|karriere|stellen|trabaj[ao]s?|vacantes?|vagas|www)$/i;
+const FOR_JOBS =
+  /^(?:careers?|emplois?|empleos?|jobs?|karriere|recruiting|stellen|trabaj[ao]s?|vacantes?|vagas|www)$/i;
 /** And with it, in one: "kelpline-karriere.dvinci-hr.com". */
 const WITH_JOBS = /^(?:bewerbung|careers?|jobs?|karriere)-|-(?:careers?|jobs?|karriere|recrute)$/i;
+
+/** An address, as a person reads it, and the domain it's on. */
+function placed(host: string) {
+  // The whole host, as a name that's a number would be read as an address: "3600" as 0.0.14.16.
+  const written = domainToUnicode(host);
+  return { written, on: domainOf(written) ?? { name: host, domain: host } };
+}
+
+/**
+ * Tells the names on a site that are nobody's: a word any site has, or what the system it's on is
+ * called, or how that begins: "CATS" on "kelpline.catsone.nl".
+ */
+export function nobodysOn(host: string): (company: string) => boolean {
+  const { on } = placed(host);
+  const system = SYSTEMS.has(on.domain) ? spelled(on.name) : '';
+  return (company) => {
+    const name = spelled(company);
+    return IS_NOBODY.test(company.trim()) || (name.length >= TELLING && system.startsWith(name));
+  };
+}
 
 /** The longest a name is, in words, where the address hasn't all of it: past that it's a sentence. */
 const MOST_WORDS = 5;
@@ -128,9 +185,7 @@ function writtenOn(front: string, name: string): string | undefined {
  * as words. On a system's domain that's never the system's.
  */
 export function ownerOf(host: string, front: string): string {
-  // The whole host, as a name that's a number would be read as an address: "3600" as 0.0.14.16.
-  const written = domainToUnicode(host);
-  const on = domainOf(written) ?? { name: host, domain: host };
+  const { written, on } = placed(host);
   const system = SYSTEMS.has(on.domain) ? on.name : undefined;
   // Some have a part of the system's own between the two: "kelpline.hire.trakstar.com".
   const first = written
