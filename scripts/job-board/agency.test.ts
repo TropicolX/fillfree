@@ -130,6 +130,8 @@ describe('a front page', () => {
     'Geen detachering, een vaste baan',
     'Direkt bei uns, ohne Personalvermittlung',
     'Sans cabinet de recrutement',
+    'Nous ne sommes pas un cabinet de recrutement',
+    'No somos una agencia de selección de personal',
     'Contratação direta, sem trabalho temporário',
     'Não somos uma empresa de trabalho temporário',
     'Não somos uma agência de recrutamento e seleção',

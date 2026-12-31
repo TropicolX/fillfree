@@ -38,7 +38,6 @@ describe('a site that takes other companies’ jobs', () => {
     'Looking for staff',
     'Staffing request',
     'Personalanfrage',
-    'Zum Kandidatenpool',
     'Kandidatenbörse',
     'Gratis vacature plaatsen',
     'Plaats je vacature',
@@ -127,6 +126,11 @@ describe('a site that takes other companies’ jobs', () => {
     ['Für Unternehmen', 'Für BewerberInnen'],
     ['Für Firmen', 'Für Fachkräfte'],
     ['Für Einrichtungen', 'Für Pflegefachkräfte'],
+    ['Für Unternehmen', 'Zum Kandidatenpool'],
+    ['Für Firmen', 'Kandidatenpool'],
+    ['Für Kunden', 'Kandidatenpool'],
+    ['Arbeitgeber', 'Kandidatenpool'],
+    ['Für Arbeitgeber', 'Kandidatenpool'],
     ['Werkgever', 'Werknemer'],
     ['Opdrachtgevers', 'Kandidaat'],
     ['Voor bedrijven', 'Voor werkzoekenden'],
@@ -179,6 +183,9 @@ describe('a site that takes other companies’ jobs', () => {
     ['Entreprise', 'Espace candidat'],
     ['Für Kunden', 'Bewerber'],
     ['Für Unternehmen', 'Jobsuchende'],
+    // An employer's list of people to write to
+    ['Stellenangebote', 'Zum Kandidatenpool'],
+    ['Unternehmen', 'Kandidatenpool'],
     ['Voor bedrijven', 'Professionals'],
     ['Voor bedrijven', 'Voor professionals'],
     ['Dla firm', 'Kandydata'],
@@ -205,6 +212,7 @@ describe('a site that takes other companies’ jobs', () => {
     '上場企業',
     '法人のお客様へ',
     '求人情報',
+    ...'M&A Ｍ＆Ａ 不動産の 投資'.split(' ').map((what) => `${what}案件を掲載する`),
   ])('asks for none with an employer’s own words in Japanese: %s', (says) => {
     expect(takesJobs(page(says))).toBe(false);
   });

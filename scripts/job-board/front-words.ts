@@ -132,7 +132,8 @@ const JAPANESE = [
   '(?:お?仕事|求人)(?:情報)?(?:探し|検索)なら|お仕事(?:探し|検索)',
   '求人情報なら',
   '(?:バイト|パート)探し',
-  '案件(?:紹介|情報|検索|・求人)',
+  // Not a broker's, whose are companies or property: "M&A案件情報"
+  '(?<!(?:[MＭ][&＆][AＡ]|不動産|投資)の?)案件(?:紹介|情報|検索|・求人)',
   // Not what's sold to them, as "フリーランス向け会計ソフト"
   'フリーランス(?:エンジニア|専門|向けの?(?:案件|求人|お?仕事))',
 ];
@@ -155,7 +156,7 @@ const NO = [
   'не|nie|nem|bukan|לא',
 ].join('|');
 /** What can stand after one: "pas une agence d’intérim", "não somos uma empresa de …". */
-const AN = String.raw`(?:siamo |somos )?(?:d['’]|de |un['’]|(?:an?|ett?|uma|una|une) )?(?:(?:agência|empresa) de )?`;
+const AN = String.raw`(?:siamo |somos )?(?:d['’]|de |un['’]|(?:an?|en|ett?|uma?|un[ae]?) )?(?:(?:ag[eê]ncia|empresa) de )?`;
 /**
  * What says a site isn't one of these: "keine Leiharbeit", "sans intérim", "no temp or crewing",
  * "ikke et vikarbureau".

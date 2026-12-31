@@ -20,7 +20,7 @@ const POSTS = only(
   '(?:i want to )?hire (?:candidates|freelancers|staff|talent)',
   'request staff|looking for staff|staffing request',
   '(?:jetzt )?stellen?(?:angebote?|anzeigen?)? (?:aufgeben|inserieren|schalten)',
-  'personalanfrage|(?:zum )?kandidaten(?:börse|pool)',
+  'personalanfrage|(?:zum )?kandidatenbörse',
   'plaats (?:een |je )?vacature|(?:gratis )?vacature plaatsen',
   // An insurer has a way in for employers too, but of the Dutch sites seen with jobs, none did.
   '(?:voor )?werkgevers|voor opdrachtgevers|personeel aanvragen',
@@ -39,7 +39,8 @@ const POSTS_IN_JAPANESE = new RegExp(
   [
     '採用(?:の?ご)?担当者?(?:様|の?方)',
     '採用(?:のご相談|をお考え|をご検討)',
-    '(?:求人|案件)(?:広告)?(?:の|を)?掲載(?:$|する|について|の|はこちら|希望)',
+    // Not a broker's, whose are companies or property: "M&A案件を掲載する"
+    '(?:求人|(?<!(?:M A|Ｍ Ａ|不動産|投資)の?)案件)(?:広告)?(?:の|を)?掲載(?:$|する|について|の|はこちら|希望)',
     '(?:エンジニア|人材|医師|看護師) ?を ?(?:お探し|お求め|依頼)',
     '求人(?:企業|募集中の企業)様',
   ].join('|'),
@@ -70,6 +71,8 @@ const WAYS_IN = [
     '(?:voor )?(?:opdrachtgevers?|werkgever)',
     '(?:voor )?(?:kandida(?:at|ten)|professionals|werknemers?|werkzoekenden?)',
   ],
+  // An employer has one of its own, of people to write to once a job opens.
+  ['(?:für )?arbeitgeber|für (?:firmen|kunden|unternehmen)', '(?:zum )?kandidatenpool'],
   ['voor bedrijven', 'voor (?:kandidaten|werknemers|werkzoekenden)'],
   [
     '(?:accès |espace |pour les )?(?:employeurs?|recruteurs?)',
