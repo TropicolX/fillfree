@@ -1,5 +1,6 @@
 import type { Markup } from '../../src/boards/description';
 import { inCharacters, plainWords } from '../../src/feed/plain-words';
+import { SAYS_OTHERS } from './front-words';
 import { takesJobs } from './takes-jobs';
 import { isUndisclosed } from './undisclosed';
 
@@ -105,8 +106,14 @@ function saidOf(page: string): string {
 }
 
 /** Whether a site's front page says its jobs are other companies'. */
-export const isForOthers = (page: string): boolean =>
-  SAYS_SO.test(saidOf(page)) || BUILT_FOR_THEM.test(page) || takesJobs(page);
+export function isForOthers(page: string): boolean {
+  const said = saidOf(page);
+  return (
+    [SAYS_SO, SAYS_OTHERS].some((what) => what.test(said)) ||
+    BUILT_FOR_THEM.test(page) ||
+    takesJobs(page)
+  );
+}
 
 /**
  * Who places people (temp agencies too), or lists others' jobs as its own, under a name with no word

@@ -13,35 +13,62 @@ const PRESSED =
 const NO_WORDS = /[^\p{L}'’]+/gu;
 
 const only = (...words: readonly string[]) => new RegExp(`^(?:${words.join('|')})$`, 'iu');
-/** What asks for a company's job. */
+/** What asks for a company's job, or offers it people. */
 const POSTS = only(
-  '(?:advertise|list|post) (?:a|your) (?:free )?(?:job|opening|position|vacancy)(?: (?:for )?free)?',
-  'post jobs',
-  '(?:i want to )?hire talent',
+  '(?:advertise|list|post) (?:a|your) (?:free )?(?:job|opening|position|vacancy)(?: (?:ad|now|(?:for )?free))?',
+  'post jobs?',
+  '(?:i want to )?hire (?:candidates|freelancers|staff|talent)',
+  '(?:find|request) staff|looking for staff|staffing request',
   '(?:jetzt )?stellen?(?:angebote?|anzeigen?)? (?:aufgeben|inserieren|schalten)',
-  'plaats (?:een |je )?vacature|vacature plaatsen',
-  "(?:déposer|publier) une offre(?: d['’]emploi)?",
-  'publicar (?:una )?(?:oferta(?: de (?:empleo|trabajo))?|vacante|vaga)',
+  'personalanfrage|(?:zum )?kandidaten(?:börse|pool)',
+  'plaats (?:een |je )?vacature|(?:gratis )?vacature plaatsen',
+  // An insurer has a way in for employers too, but of the Dutch sites seen with jobs, none did.
+  '(?:voor )?werkgevers|voor opdrachtgevers|personeel aanvragen',
+  "(?:déposer|publier) une (?:annonce|offre(?: d['’]emploi)?)",
+  'publicar (?:una )?(?:empleo|oferta(?: de (?:empleo|trabajo))?|vacante|vaga)',
   'dodaj (?:ofertę|ogłoszenie)(?: pracy)?',
+  '(?:добавить|разместить) вакансию|подать объявление',
+  'pasang (?:iklan|(?:iklan )?lowongan(?: kerja)?)',
 );
 /**
- * The way in for companies. An insurer has one too, for those whose people it insures, with no way
- * in for who's looking beside it.
+ * The same in Japanese, where it's part of what's pressed: "to whoever hires at a company", "list
+ * your job here", "companies looking for people".
  */
-const EMPLOYERS = only(
-  "(?:for |i['’]m an )?employers?",
-  '(?:für )?arbeitgeber(?: ?innen)?',
-  '(?:voor )?werkgevers?',
-  '(?:pour les )?(?:employeurs|recruteurs)',
-  '(?:dla )?pracodawc(?:y|ów)',
+const POSTS_IN_JAPANESE = new RegExp(
+  [
+    '採用(?:の?ご)?担当(?:者|の)?(?:様|の?方)',
+    '採用(?:のご相談|をお考え|をご検討)',
+    '(?:求人|案件)(?:広告)?(?:の|を)?掲載(?:$|する|について|の|はこちら|希望)',
+    '(?:エンジニア|人材|医師|看護師) ?を ?(?:お探し|お求め|依頼)',
+    '求人(?:企業|募集中の企業)様',
+    '企業(?:の)?(?:ご担当者?)?(?:様|の方)(?:へ|はこちら)?$',
+  ].join('|'),
+  'u',
 );
-const SEEKERS = only(
-  "(?:for |i['’]m a )?(?:candidates?|job ?seekers?)",
-  '(?:für )?(?:bewerber(?: ?innen)?|jobsuchende|kandidat(?:en| ?innen))',
-  '(?:voor )?(?:kandidaten|werkzoekenden)',
-  '(?:pour les )?candidats',
-  '(?:dla )?kandydat(?:a|ów)',
-);
+/**
+ * The ways in for companies and for who's looking for work, in one language. A company can have
+ * either by itself: an insurer one for the employers whose people it insures, any one for candidates.
+ */
+const WAYS_IN = [
+  [
+    "(?:(?:for|resources for|i['’]m an) )?(?:healthcare )?employers?|(?:for )?clients",
+    "(?:for |i['’]m a )?(?:candidates?|job ?seekers?|talent)",
+  ],
+  [
+    '(?:für )?arbeitgeber(?: ?innen)?|für (?:einrichtungen|firmen|kunden|unternehmen)',
+    '(?:für )?(?:bewerber(?: ?innen)?|jobsuchende|kandidat(?:en| ?innen))|für (?:pflege)?fachkräfte',
+  ],
+  [
+    'voor bedrijven|(?:voor )?(?:opdrachtgevers?|werkgever)',
+    '(?:voor )?(?:kandida(?:at|ten)|professionals|werknemers?|werkzoekenden?)',
+  ],
+  [
+    '(?:accès |espace |pour les )?(?:employeurs?|entreprises?|recruteurs?)',
+    '(?:accès |espace |pour les )?candidats?',
+  ],
+  ['(?:dla )?(?:firm|pracodawc(?:y|ów))', '(?:dla )?kandydat(?:a|ów)'],
+  ['(?:для )?работодател(?:и|ям|ей)', '(?:для )?соискател(?:и|ям|ей)'],
+].map((words) => words.map((each) => only(each)));
 
 /** Whether a front page asks other companies for their jobs. */
 export function takesJobs(page: string): boolean {
@@ -49,5 +76,7 @@ export function takesJobs(page: string): boolean {
     plainWords(inside).replace(NO_WORDS, ' ').trim(),
   );
   const has = (what: RegExp) => pressed.some((words) => what.test(words));
-  return has(POSTS) || (has(EMPLOYERS) && has(SEEKERS));
+  return (
+    [POSTS, POSTS_IN_JAPANESE].some(has) || WAYS_IN.some((sides) => sides.every((one) => has(one)))
+  );
 }

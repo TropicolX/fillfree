@@ -27,6 +27,34 @@ describe('a site that takes other companies’ jobs', () => {
     'Publicar oferta de empleo',
     'Publicar una vacante',
     'Dodaj ofertę pracy',
+    'Post a job ad',
+    'Post a job now',
+    'Post job',
+    'Hire candidates',
+    'Hire freelancers',
+    'Hire staff',
+    'Find staff',
+    'Request staff',
+    'Looking for staff',
+    'Staffing request',
+    'Personalanfrage',
+    'Zum Kandidatenpool',
+    'Kandidatenbörse',
+    'Gratis vacature plaatsen',
+    'Werkgevers',
+    'Voor werkgevers',
+    'Voor opdrachtgevers',
+    'Personeel aanvragen',
+    'Publier une annonce',
+    'Déposer une annonce',
+    'Publicar empleo',
+    'Publicar vaga',
+    'Разместить вакансию',
+    'Добавить вакансию',
+    'Подать объявление',
+    'Pasang iklan',
+    'Pasang lowongan kerja',
+    'Pasang iklan lowongan',
   ])('asks for one: “%s”', (says) => {
     expect(takesJobs(page('About us', says))).toBe(true);
     expect(isForOthers(page(says))).toBe(true);
@@ -41,6 +69,38 @@ describe('a site that takes other companies’ jobs', () => {
   });
 
   it.each([
+    '採用ご担当者様へ',
+    '採用のご担当者様',
+    '採用担当者の方はこちら',
+    '医師採用担当の方はこちら',
+    '採用のご相談',
+    '採用をお考えの企業様',
+    '採用をご検討の方',
+    '求人掲載',
+    '求人広告の掲載',
+    '求人を掲載する',
+    '求人掲載について',
+    '求人掲載のご案内',
+    '求人掲載はこちら',
+    '案件掲載希望の方',
+    '人材をお探しの企業様',
+    'エンジニアをお探しの企業様',
+    '医師をお探しの方',
+    '看護師をお求めの方',
+    '人材を依頼したい方',
+    '求人企業様へご案内',
+    '求人募集中の企業様へご案内',
+    '企業様へ',
+    '企業の方はこちら',
+    '企業のご担当者様へ',
+    '企業ご担当様',
+  ])('asks for one in Japanese, whatever is beside it: “%s”', (says) => {
+    expect(takesJobs(page('会社概要', says))).toBe(true);
+    expect(takesJobs(page(`海運 ${says}`))).toBe(true);
+    expect(takesJobs(`<p>${says}</p>`)).toBe(false);
+  });
+
+  it.each([
     ['Employers', 'Job Seekers'],
     ['For employers', 'Candidates'],
     ['I’m an employer', 'I’m a jobseeker'],
@@ -50,8 +110,24 @@ describe('a site that takes other companies’ jobs', () => {
     ['ArbeitgeberInnen', 'BewerberInnen'],
     ['Arbeitgeber', 'Kandidat*innen'],
     ['Arbeitgeber', 'KandidatInnen'],
-    ['Werkgevers', 'Werkzoekenden'],
-    ['Voor werkgevers', 'Voor kandidaten'],
+    ['Healthcare employers', 'Candidate'],
+    ['Resources for employers', 'Job seekers'],
+    ['Clients', 'Candidates'],
+    ['For clients', 'Talent'],
+    ['Für Unternehmen', 'Für Bewerber'],
+    ['Für Kunden', 'Für Kandidatinnen'],
+    ['Für Firmen', 'Für Fachkräfte'],
+    ['Für Einrichtungen', 'Für Pflegefachkräfte'],
+    ['Werkgever', 'Werknemer'],
+    ['Opdrachtgevers', 'Kandidaat'],
+    ['Voor bedrijven', 'Voor werkzoekenden'],
+    ['Opdrachtgever', 'Voor professionals'],
+    ['Entreprises', 'Espace candidat'],
+    ['Espace recruteur', 'Candidat'],
+    ['Accès employeurs', 'Pour les candidats'],
+    ['Dla firm', 'Kandydata'],
+    ['Для работодателей', 'Для соискателей'],
+    ['Работодателям', 'Соискателям'],
     ['Recruteurs', 'Candidats'],
     ['Dla pracodawców', 'Dla kandydatów'],
   ])('has a way in for both: “%s” and “%s”', (employers, seekers) => {
@@ -59,6 +135,31 @@ describe('a site that takes other companies’ jobs', () => {
     // An insurer has one for employers, and any company one for who applies.
     expect(takesJobs(page(employers, 'Search jobs', 'Careers'))).toBe(false);
     expect(takesJobs(page(seekers))).toBe(false);
+  });
+
+  it.each([
+    // Each in a language of its own
+    ['Clients', 'Candidats'],
+    ['Entreprises', 'Bewerber'],
+    // Whose ways in these are, nothing tells.
+    ['Unternehmen', 'Bewerber'],
+    ['Bedrijven', 'Professionals'],
+    ['Our clients', 'Candidates'],
+    // A health insurer's
+    ['Für Arbeitgeber', 'Für Arbeitnehmer'],
+  ])('has none for both where it has “%s” and “%s”', (one, other) => {
+    expect(takesJobs(page(one, other))).toBe(false);
+  });
+
+  it.each([
+    '採用情報',
+    '採用担当からのメッセージ',
+    '企業情報',
+    '上場企業',
+    '法人のお客様へ',
+    '求人情報',
+  ])('asks for none with an employer’s own words in Japanese: %s', (says) => {
+    expect(takesJobs(page(says))).toBe(false);
   });
 
   it('is told by a link with a picture in it, and whatever its tag says', () => {
