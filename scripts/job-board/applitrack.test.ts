@@ -119,8 +119,11 @@ describe('a district’s front page on AppliTrack', () => {
     expect(about(page)).toMatchObject({ website: 'https://kelpwick.example/jobs' });
   });
 
-  it('says that the district has left', () => {
+  it('says that the district has left, where that’s all it says', () => {
     expect(about(LEFT)).toBe('gone');
+    expect(about('This link is no longer active.')).toBeUndefined();
+    // A notice of something else, on the page of one that's there
+    expect(about(`${frontOf('Kelpwick')}<p>${LEFT}</p>`)).toMatchObject({ company: 'Kelpwick' });
   });
 
   it('is where its name in any address of its site leads', () => {

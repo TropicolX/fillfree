@@ -69,7 +69,7 @@ const CLIENT_PAGE = /<a href="([^"]*)" id="HrefClientHomePage"/;
 /** The last line of the address, after the street's, which leads to a map. */
 const TOWN = /\bid="contactInfo"[\s\S]*?<li>([^<]*?), *([A-Z]{2})\b[^<]*<\/li>/;
 /** What's all there is where a district has left. Its list stays as it was. */
-const HAS_LEFT = /\bis no longer active\b/;
+const HAS_LEFT = /\bsystem is no longer active\b/;
 
 /** A town as it's written, or as others are where that's all in capitals: "O'Kelp", "St. Mary's". */
 const inLetters = (town: string) =>
@@ -150,9 +150,8 @@ export const applitrack: ListingEach = {
   needsAbout: true,
   readAbout(data) {
     const page = String(data);
-    if (HAS_LEFT.test(page)) return 'gone';
     const company = called(CLIENT_NAME.exec(page)?.[1]);
-    if (company === undefined) return undefined;
+    if (company === undefined) return HAS_LEFT.test(page) ? 'gone' : undefined;
     // Some are written "http://https://…".
     const website = webAddress(CLIENT_PAGE.exec(page)?.[1]?.replace(/^http:\/\/(?=https?:)/, ''));
     return {
