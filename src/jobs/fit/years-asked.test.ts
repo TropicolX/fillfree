@@ -212,7 +212,7 @@ describe('the years of experience a line of a posting asks for', () => {
     'Experience preferred, must be 18 years',
     'You will join a team with over 40 years of experience',
     'You will join a crew with over 40 years of experience',
-    'You will join a company with over 40 years of experience',
+    'You’d join a company with over 40 years of experience',
     'You will join a firm with over 40 years of experience',
     'Must be at least 18 years, 6 months of experience helps',
     'No experience required, must be 18 years',
