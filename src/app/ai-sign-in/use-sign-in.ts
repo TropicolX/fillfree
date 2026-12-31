@@ -57,8 +57,11 @@ export function useSignIn({
   button: RefObject<HTMLButtonElement | null>;
   connections: Pick<Connections, 'list' | 'save'>;
   onConnected: (connection: Connection) => void;
-  /** It ended without connecting: why, or nothing when they stopped it themselves. */
-  onFailed?: (outcome: Outcome | undefined) => void;
+  /**
+   * It ended without connecting: why, or nothing when they stopped it themselves. The try is
+   * still under way till this is done, so what signs in can be replaced without a word between.
+   */
+  onFailed?: (outcome: Outcome | undefined) => Promise<void>;
   say: (words: string) => void;
 }): {
   doing: Doing | undefined;
@@ -99,13 +102,13 @@ export function useSignIn({
         setDoing(undefined);
         onConnected(connection);
       },
-      (error: unknown) => {
+      async (error: unknown) => {
         const outcome = signIn.outcomeOf(error);
+        say(outcome?.words ?? 'Stopped. Nothing was connected.');
+        await onFailed?.(outcome);
         setDoing(undefined);
         setProblem(outcome);
         setTried(true);
-        say(outcome?.words ?? 'Stopped. Nothing was connected.');
-        onFailed?.(outcome);
       },
     );
   };

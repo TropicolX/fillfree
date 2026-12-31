@@ -26,8 +26,8 @@ export function SignInRow({
   makeSignIn: () => SignIn;
   connections: Pick<Connections, 'list' | 'save'>;
   onConnected: (connection: Connection) => void;
-  /** The try ended without connecting, though they may be signed in by then. */
-  onFailed: (outcome: Outcome | undefined) => void;
+  /** The try ended without connecting, though they may be signed in by then all the same. */
+  onFailed: (outcome: Outcome | undefined) => Promise<void>;
   say: (words: string) => void;
 }) {
   const button = useRef<HTMLButtonElement>(null);

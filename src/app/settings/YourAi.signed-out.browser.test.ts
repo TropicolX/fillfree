@@ -195,7 +195,12 @@ describe('a signed-out AI in settings’ “Your AI”', () => {
 
   it('is one that works, saying why, where they’re signed in and then no model answers', async () => {
     const { at, signIn } = led();
-    const { begin } = show([PLAN], undefined, { signedOut: ['chatgpt'], signIn });
+    let read = (): void => undefined;
+    const readAgain = () =>
+      new Promise<void>((resolve) => {
+        read = resolve;
+      });
+    const { begin } = show([PLAN], undefined, { signedOut: ['chatgpt'], signIn, readAgain });
     await userEvent.click(button(CHATGPT));
     begin('chatgpt');
     at.check();
@@ -204,6 +209,12 @@ describe('a signed-out AI in settings’ “Your AI”', () => {
       code: 'E999',
       link: { label: 'Manage usage', href: 'https://example.com/usage' },
     });
+    // It isn't signed out in between, nor says why twice.
+    await settled();
+    await expect
+      .element(rows().first())
+      .toMatchTextContent(/^Your ChatGPT plan Signed in as .* Checking your plan’s models\.$/);
+    read();
     await expect.element(page.getByText('In use')).toBeVisible();
     expect(buttons()).toEqual(['Change', 'Test it', 'Sign out']);
     await expect.element(rows().first()).not.toMatchTextContent(/Signed out/);
@@ -237,7 +248,12 @@ describe('a signed-out AI in settings’ “Your AI”', () => {
 
   it('works with nothing said under it where they press “Stop” just as they’re signed in', async () => {
     const { signIn } = led();
-    const { begin } = show([PLAN], undefined, { signedOut: ['chatgpt'], signIn });
+    const { begin, end } = show([PLAN], undefined, {
+      signIn,
+      test: () => Promise.reject(new ProviderError('auth', 'The session has ended.')),
+    });
+    end('chatgpt');
+    await userEvent.click(button('Test it'));
     await userEvent.click(button(CHATGPT));
     begin('chatgpt');
     await userEvent.click(button('Stop'));
@@ -264,6 +280,16 @@ describe('a signed-out AI in settings’ “Your AI”', () => {
     await expect.element(name('Your ChatGPT plan')).toHaveFocus();
     at.fail({ words: 'OpenAI didn’t answer.' });
     await expect.element(button(CHATGPT)).toHaveFocus();
+  });
+
+  it('says why under it as it is, where the list can’t be read again', async () => {
+    const { at, signIn } = led();
+    const { begin } = show([PLAN], undefined, { signedOut: ['chatgpt'], signIn, reads: 1 });
+    await userEvent.click(button(CHATGPT));
+    begin('chatgpt');
+    at.fail({ words: 'OpenAI didn’t answer.' });
+    await expect.element(button(CHATGPT)).toHaveFocus();
+    await expect.element(rows().first()).toMatchTextContent(/OpenAI didn’t answer\.$/);
   });
 
   it('is as it was once they press “Stop”', async () => {

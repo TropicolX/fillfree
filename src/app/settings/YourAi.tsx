@@ -272,15 +272,15 @@ export function YourAi({
 
   /**
    * A sign-in ended without a model answering. They may be signed in all the same, as where the
-   * plan's usage is used up: then the row is one that works, and says why under it.
+   * plan's usage is used up: then the row is one that works, and says why under it, in place of
+   * what a test said before.
    */
   const unanswered = async ({ id }: Connection, outcome: Outcome | undefined) => {
     const found = await load().catch(() => undefined);
-    if (found?.signedOut.has(id) === true) return;
-    if (outcome !== undefined) {
-      setTested((all) => ({ ...all, [id]: { status: 'failed', failed: outcome } }));
-    }
-    if (found === undefined) return;
+    if (found === undefined || found.signedOut.has(id)) return;
+    setTested(({ [id]: _, ...others }) =>
+      outcome === undefined ? others : { ...others, [id]: { status: 'failed', failed: outcome } },
+    );
     keepFocusOn(id);
     setLoaded(found);
   };
@@ -367,7 +367,7 @@ export function YourAi({
                         keepFocusOn(connected.id);
                         back(connected);
                       }}
-                      onFailed={(outcome) => void unanswered(connection, outcome)}
+                      onFailed={(outcome) => unanswered(connection, outcome)}
                     />
                   ) : (
                     <SignedOutRow
