@@ -220,6 +220,9 @@ describe('the claims some words make beyond theirs', () => {
       // Or a second thing they were, and what they say they are.
       ['built', 'I’m Femi, a rigger who built the ramp.'],
       ['ran', 'I’m a nurse and a mother who ran the rota.'],
+      ['ran', 'I’m currently a student and a mother who ran the rota.'],
+      ['ran', 'I’m Femi from Kelpwick, a nurse who ran the rota.'],
+      ['ran', 'I’m Femi de Pike, a nurse who ran the rota.'],
       ['led', 'I was a deckhand, then a mate who led the crossing.'],
       ['built', 'I grew into a rigger who built ramps.'],
       ['led', 'I took on the role of the mate who led it.'],

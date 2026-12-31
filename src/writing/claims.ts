@@ -56,7 +56,7 @@ const THEY_ARE = String.raw`(?:(?<!\p{L})(?:I|we)(?:['’](?:m|re)|(?:['’](?:v
  * ... or further back, before a second thing they are: "I’m Femi, a designer who built it", but not
  * after how they were: "I was nervous, and a colleague who led it helped".
  */
-const FIRST_THING = String.raw`(?=(?:(?:both|first|once|now|also|still)\s+)?(?:an?|the|my|our|their)\s|[\p{L}’'-]+(?:\s+[\p{L}’'-]+)?,\s+an?\s)`;
+const FIRST_THING = String.raw`(?=(?:(?:both|first|once|now|also|still|\p{L}+ly)\s+){0,2}(?:an?|the|my|our|their)\s|[\p{L}’'-]+(?:\s+[\p{L}’'-]+){0,2},\s+an?\s)`;
 const ALSO_ARE = String.raw`(?<!\p{L})I(?:['’]m|\s+(?:am|was)|(?:['’]ve|\s+have)\s+been)\s+${FIRST_THING}(?:(?!(?:with|by|to|for|of|under|beside|alongside|helped|told|taught|asked)\s)[\p{L}’'-]+,?\s+){0,6}(?:[\p{L}’'-]+,|and|but|then|later)\s+(?=an?\s)`;
 const anybody = (who: string, that: string) =>
   String.raw`(?<!\p{L})(?<!${THEY_ARE})(?<!${ALSO_ARE})${who},?\s+(?:${that})`;
