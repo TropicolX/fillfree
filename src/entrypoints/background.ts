@@ -32,6 +32,7 @@ import { heldNotice, pauseNotice } from '../app/applications/queue-notices';
 import { BankRepository } from '../bank/repository';
 import { feedSources } from '../feed/feed';
 import { refresh } from '../feed/refresh';
+import { comingTeller } from '../job-board/coming';
 import { openedStartupJobs } from '../job-board/opened-startup-jobs';
 import { STARTUP_JOBS_KEY, startupJobsReader } from '../job-board/startup-jobs';
 import { scorer } from '../jobs/fit/score';
@@ -178,6 +179,7 @@ export default defineBackground(() => {
         const against = (await fitNow(new Date()))?.against;
         return (against && scorer(against))?.words ?? new Set();
       },
+      tell: comingTeller().tell,
     }),
   });
   // Startup Jobs' jobs in those countries too, from its feed or with a key of theirs.

@@ -1,4 +1,5 @@
 import { keepJobsByPlace } from '../job-board/kept';
+import type { BoardComing } from '../job-board/coming';
 import { hostedIndex, refreshShelves } from '../job-board/kept-shelves';
 import { deleteBoardsLeft } from '../job-board/list-as-left';
 import { EVERYWHERE, leftOutOf, NOWHERE_SAID, partNamed } from '../job-board/places';
@@ -22,6 +23,7 @@ export const boardFiles =
     places,
     theirs,
     words,
+    tell,
     send,
   }: {
     db: AppDb;
@@ -31,6 +33,8 @@ export const boardFiles =
     theirs: () => Promise<readonly string[]>;
     /** Their profile's words, which say what packs of words to have. */
     words: () => Promise<ReadonlySet<string>>;
+    /** Tells how far they've come, as they do. */
+    tell?: (coming: BoardComing) => void;
     send?: typeof fetch;
   }) =>
   async (): Promise<boolean> => {
@@ -50,5 +54,6 @@ export const boardFiles =
     const countries = first.filter((country) => !out.has(country));
     // Looked at again before each file, as they can turn it off while the rest are to come.
     const isOn = async () => (await places()).length > 0;
-    return refreshShelves(db, hosted, { countries, words: await words(), isOn }, send);
+    const onShare = (share: number) => tell?.({ jobs: hosted.jobs, share });
+    return refreshShelves(db, hosted, { countries, words: await words(), isOn, onShare }, send);
   };
