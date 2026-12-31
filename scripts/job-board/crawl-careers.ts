@@ -9,14 +9,15 @@
 // the titles on the board (`job-links.ts`), from the folder's `titles.json`. Without those, such sites
 // wait. No site is asked for anything here.
 // The archive's pace (`ask.ts`) makes it hours, so a run opens as many as it has time for. The rest
-// wait in the folder's `waiting/` for the next, and what's been found so far is in its
+// wait in the folder's `waiting/` for the next, which `more=true` in GITHUB_OUTPUT says can go on at
+// once: a run that ended for anything else would get no further. What's been found so far is in its
 // "CC-MAIN-2027-09.json" and, for the employers linked to, in its `links/` (`page-links.ts`).
-import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { appendFileSync, existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { addressesOn } from '../../src/boards/on-page';
 import { isForOthers } from './agency';
-import { boardAsker, type Ask } from './ask';
+import { boardAsker, OUT_OF_TIME, type Ask } from './ask';
 import { ARCHIVE, whoseAre } from './crawl';
 import type { PageAt, WithJobs } from './crawl-pages';
 import { jobLinksOn } from './job-links';
@@ -83,8 +84,15 @@ async function hasJobs(
 /** What a list says can be anything, and one that can't be read mustn't stop the others. */
 const broken = (error: unknown): Unread => ({ why: String(error), isForGood: true });
 
-/** Goes through the sites that wait in a folder, and says how it went. */
-export async function findCareers(folder: string, crawl: string, ask: Ask): Promise<string> {
+export interface Went {
+  /** How it went, for the log. */
+  said: string;
+  /** Whether it was its time that ended it, with more to open. */
+  isOutOfTime: boolean;
+}
+
+/** Goes through the sites that wait in a folder. */
+export async function findCareers(folder: string, crawl: string, ask: Ask): Promise<Went> {
   const at = join(folder, `${crawl}.json`);
   const found = existsSync(at)
     ? (JSON.parse(readFileSync(at, 'utf8')) as Sites['sites'])
@@ -143,7 +151,7 @@ export async function findCareers(folder: string, crawl: string, ask: Ask): Prom
   // So that a folder with nothing left to open says so.
   if (waiting.size === 0) rmSync(join(folder, 'waiting'), { recursive: true });
   const { employers, sites } = links.seen();
-  return [
+  const said = [
     `${crawl}: ${String(Object.keys(found).length)} careers sites`,
     `  ${String(all - withList)} of the ${String(all)} sites that waited have pages like a job’s`,
     `  ${String(withList - waiting.size)} of the ${String(withList)} with only a list were looked at`,
@@ -151,6 +159,7 @@ export async function findCareers(folder: string, crawl: string, ask: Ask): Prom
       `${String(sites.length)} on job systems`,
     ...[...reasons].map(([why, many]) => `  ${why}: ${String(many)}`),
   ].join('\n');
+  return { said, isOutOfTime: reasons.has(OUT_OF_TIME) };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -159,5 +168,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     console.error('Which folder, and which crawl? "crawled CC-MAIN-2027-09"');
     process.exit(2);
   }
-  console.log(await findCareers(folder, crawl, boardAsker(fetch, undefined, Date.now() + LONGEST)));
+  const asker = boardAsker(fetch, undefined, Date.now() + LONGEST);
+  const { said, isOutOfTime } = await findCareers(folder, crawl, asker);
+  console.log(said);
+  const output = process.env['GITHUB_OUTPUT'];
+  if (isOutOfTime && output !== undefined) appendFileSync(output, 'more=true\n');
 }

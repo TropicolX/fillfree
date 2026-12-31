@@ -88,7 +88,9 @@ describe('the careers sites in a crawl', () => {
       'https://northwind.example/careers/our-harbour': '',
       'https://northwind.example/careers': NONE,
     });
-    expect((await findCareers(folder, CRAWL, ask)).split('\n')).toEqual(lines(2, [2, 2], [0, 0]));
+    expect((await findCareers(folder, CRAWL, ask)).said.split('\n')).toEqual(
+      lines(2, [2, 2], [0, 0]),
+    );
     // With nothing of how their jobs' pages are written, as none of those was seen.
     expect(found()).toEqual({ 'brightwater.example': [], 'northwind.example': [] });
     expect(asked).toEqual([]);
@@ -106,7 +108,9 @@ describe('the careers sites in a crawl', () => {
       'https://pike.example/jobs': `<title>Pike and Harrow | Staffing</title>${link('/jobs/night-pilot')}`,
       'https://quiet.example/jobs': link('https://tidewater.example/jobs/night-pilot'),
     });
-    expect((await findCareers(folder, CRAWL, ask)).split('\n')).toEqual(lines(2, [0, 5], [5, 5]));
+    expect((await findCareers(folder, CRAWL, ask)).said.split('\n')).toEqual(
+      lines(2, [0, 5], [5, 5]),
+    );
     expect(found()).toEqual({ 'careers.klp.example': [], 'kelpline.example': [] });
     expect(asked).toHaveLength(5);
     expect(left()).toEqual([]);
@@ -172,7 +176,7 @@ describe('the careers sites in a crawl', () => {
       if (within?.bytes?.[0] === 0) return answer;
       return failed(within?.bytes?.[0] === 100 ? GIVEN_UP : OUT_OF_TIME);
     };
-    expect((await findCareers(folder, CRAWL, cutShort)).split('\n')).toEqual([
+    expect((await findCareers(folder, CRAWL, cutShort)).said.split('\n')).toEqual([
       ...lines(1, [0, 4], [1, 4]),
       `  ${GIVEN_UP}: 1`,
       `  ${OUT_OF_TIME}: 2`,
@@ -181,9 +185,26 @@ describe('the careers sites in a crawl', () => {
     expect(left()).toEqual(['kelpline.example', 'northwind.example', 'tidewater.example']);
 
     asked.length = 0;
-    expect(await findCareers(folder, CRAWL, ask)).toContain(lines(4, [0, 3], [3, 3]).join('\n'));
+    expect((await findCareers(folder, CRAWL, ask)).said).toContain(
+      lines(4, [0, 3], [3, 3]).join('\n'),
+    );
     expect(asked.some((page) => page.startsWith('brightwater'))).toBe(false);
     expect(existsSync(join(folder, 'waiting'))).toBe(false);
+  });
+
+  it('can go on at once only where it was the time that ended a run', async () => {
+    const web = { 'https://kelpline.example/careers': PILOT, 'https://klp.example/careers': PILOT };
+    const { ask } = crawled(web);
+    const endedBy = async (by: Ask) => (await findCareers(folder, CRAWL, by)).isOutOfTime;
+    expect(await endedBy(late)).toBe(true);
+    // The archive refuses, and the next run would hear the same.
+    expect(await endedBy(() => Promise.resolve({ kind: 'failed', why: GIVEN_UP }))).toBe(false);
+    rmSync(join(folder, 'titles.json'));
+    expect(await endedBy(late)).toBe(false);
+    expect(left()).toHaveLength(2);
+    writeTitles(folder, { titles: new Set(['purser']), roles: new Set(['pilot']) });
+    expect(await endedBy(ask)).toBe(false);
+    expect(left()).toEqual([]);
   });
 
   it('wait beside those the next file of the index has, and are opened once', async () => {
@@ -219,7 +240,7 @@ describe('the careers sites in a crawl', () => {
       within?.bytes?.[0] === 100
         ? ask(address, what, within)
         : Promise.resolve({ kind: 'answered', data: Object.create(null) as unknown });
-    expect((await findCareers(folder, CRAWL, breaking)).split('\n')).toEqual([
+    expect((await findCareers(folder, CRAWL, breaking)).said.split('\n')).toEqual([
       ...lines(1, [0, 3], [3, 3]),
       '  TypeError: Cannot convert object to primitive value: 2',
     ]);
@@ -253,7 +274,9 @@ describe('the careers sites in a crawl', () => {
       'https://kelpline.example/careers': PILOT,
       'https://northwind.example/jobs/night-pilot': '',
     });
-    expect((await findCareers(folder, CRAWL, ask)).split('\n')).toEqual(lines(1, [1, 2], [0, 1]));
+    expect((await findCareers(folder, CRAWL, ask)).said.split('\n')).toEqual(
+      lines(1, [1, 2], [0, 1]),
+    );
     expect(asked).toEqual([]);
     expect(found()).toEqual({ 'northwind.example': [] });
     expect(left()).toEqual(['kelpline.example']);
@@ -269,7 +292,7 @@ describe('the careers sites in a crawl', () => {
         link('https://www.bamboohr.com/pricing'),
       'https://kelpline.example/careers': `${PILOT}<script>fetch("https:\\/\\/boards-api.greenhouse.io\\/v1\\/boards\\/kelpline\\/jobs")</script>`,
     };
-    expect(await findCareers(folder, CRAWL, crawled(first).ask)).toContain(
+    expect((await findCareers(folder, CRAWL, crawled(first).ask)).said).toContain(
       '  The lists link to 2 employers with a board, and to 1 on job systems',
     );
     const linked = {
