@@ -31,8 +31,8 @@ const OF_ELSE_BEFORE = [
   /(?<!\bof[\s-])\bage[ds]?\b(?:[\s:–-]+(?:at least|between(?: \d{1,2} and)?|from|group|is|limit|minimum|must be|of|over|range|under|[a-z\d]+ (?:weeks?|months?) to)\b)*[\s:–-]*$/i,
   // Within what time, how often or for how long: "in the last 3 years", "every 5 years"
   /\b(?:after|each|every|first|lasts?|limited to|next|older than|(?:in|most|over|the|with-?in|your) (?:past|previous|recent)|period of|up to|with-?in)\s+(?:\(\d*\)?\s*)?$/i,
-  // How long the company has been there
-  /\bfor\s+(?:almost|more than|nearly|over)\s+$(?<!\b(?:applicants?|candidates?|must|you)\b[^.;]{0,60})/i,
+  // How long the company has been there, unless it's said of the applicant, or of nobody
+  /\bfor\s+(?:almost|more than|nearly|over)\s+$(?<!(?:\b(?:applicants?|candidates?|must|someone|you)|^\W*(?:experience|have|having|held))\b[^.;]{0,60})/i,
 ];
 
 /**
@@ -64,7 +64,7 @@ const OF_ELSE_AFTER = [
 const SO_MANY = 16;
 /** "With over 40 years of experience, Northwind is": the company's own, unless "you" have them. */
 const THE_COMPANYS =
-  /(?:\b(?:almost|combined|more than|nearly|over)|^\W*with)\s+$(?<!\b(?:applicants?|candidates?|must|someone|you)\b(?:(?!\b(?:company|crew|firm|team)\b)[^.;]){0,30})/i;
+  /(?:\b(?:almost|combined|more than|nearly|over)|^\W*with)\s+$(?<!\b(?:applicants?|candidates?|must|someone|you)\b(?:(?!\b(?:company|crew|firm|team)\b(?!\s+(?:lead\w*|manager|member|player)\b))[^.;]){0,60})/i;
 /** "Must be at least 18 years" is how old, whatever the line goes on to say. */
 const MUST_BE =
   /(?<!\bexperience\s+)\bmust be\s+(?:(?:a|at least|min\.?|minimum|of|over)\s+){0,3}$/i;

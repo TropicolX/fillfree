@@ -159,15 +159,23 @@ describe('the years of experience a line of a posting asks for', () => {
     ['2 years as a college recruiter', 2],
     ['2 years college recruitment', 2],
     ['3 years of college coaching', 3],
+    ['Held a full driving licence for more than 2 years', 2],
+    ['Experience working in a kitchen for over 2 years', 2],
+    ['• Have worked as a rigger for more than 5 years', 5],
+    ['Having sailed for nearly 5 years', 5],
+    ['Someone who has sailed for over 5 years', 5],
     ['3 years as a college coach', 3],
     ['3 years of university research', 3],
     ['3 years university researcher', 3],
     ['2 years college admissions', 2],
     ['2 years of university lecturing', 2],
     ['2 years university lecturer', 2],
-  ])('are where the work is in a school or on contracts: “%s”', (line, years) => {
-    expect(asked(line)).toEqual([years]);
-  });
+  ])(
+    'are where the work is in a school or on contracts, or said of nobody: “%s”',
+    (line, years) => {
+      expect(asked(line)).toEqual([years]);
+    },
+  );
 
   it('aren’t where the experience is only beside it', () => {
     expect(asked('4 year degree or equivalent experience')).toEqual([]);
@@ -188,6 +196,8 @@ describe('the years of experience a line of a posting asks for', () => {
 
   it.each([
     'With over 40 years of experience, Northwind sails on',
+    'We have sailed for over 10 years',
+    'Northwind has held its licence for over 10 years',
     'A crew with more than 40 years of experience',
     'Nearly 80 years of experience in shipping',
     'Almost 80 years of experience in shipping',
@@ -240,6 +250,12 @@ describe('the years of experience a line of a posting asks for', () => {
     'The applicant has nearly 20 years of experience',
     'You bring over 20 years of experience',
     'Someone with over 20 years of experience',
+    'You are a team leader with over 20 years of experience',
+    'You are a team lead with over 20 years of experience',
+    'You are a team player with over 20 years of experience',
+    'You are a team manager with over 20 years of experience',
+    'You are a team member with over 20 years of experience',
+    'You are an experienced crew leader with more than 20 years of experience',
     'We need someone with more than 20 years of experience',
     'Experience must be at least 20 years',
   ])('are as many as a company has been there where the applicant has them: “%s”', (line) => {
