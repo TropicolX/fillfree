@@ -9,7 +9,7 @@ import { any, curled } from '../made-up-words';
 import { opensLike } from '../openings';
 import { doesNow } from '../still-there';
 import { sentencesOf, tellTalesIn } from '../tell-tales';
-import { endsBadly, type Fact, type Sentence, type Telling, type Version } from './telling';
+import { endsBadly, type Fact, type Telling, type Version } from './telling';
 import { asThey } from './they';
 
 /*
