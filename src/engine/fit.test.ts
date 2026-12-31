@@ -102,6 +102,8 @@ describe('fitting a value to its field', () => {
       [undefined, undefined, undefined, undefined, undefined],
     );
     // Within the page's own limits, as numbers.
+    const pay = field({ kind: 'number', limits: { min: '30000', max: '60000' } });
+    expect([fit(pay, '£45,000')?.kind, fit(pay, '£75,000')?.kind]).toEqual(['text', undefined]);
     const upTo10 = field({ kind: 'number', limits: { min: '0', max: '10' } });
     expect(fit(upTo10, '9')?.kind).toBe('text');
     expect(fit(upTo10, '271')).toBeUndefined();
