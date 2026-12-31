@@ -61,6 +61,7 @@ describe('the claims some words make beyond theirs', () => {
       'We drove to the harbour at dawn.',
       'I told my manager.',
       'Our team leader asked me to help.',
+      'I’d gone over the crossing in my head.',
     ]) {
       expect(claimsIn(plain, THEIRS)).toEqual([]);
     }
@@ -69,6 +70,30 @@ describe('the claims some words make beyond theirs', () => {
     expect(claimsIn('I managed the rota.', THEIRS)).toEqual(['managed']);
     expect(claimsIn('I headed up the night crew.', THEIRS)).toEqual(['headed']);
     expect(claimsIn('I was the night manager.', THEIRS)).toEqual(['manager']);
+  });
+
+  it('names nothing that somebody or something else did', () => {
+    for (const others of [
+      'I was glad it ran on time.',
+      'I liked how the harbour ferry actually ran.',
+      'I helped my manager, who led the crossing.',
+      'I fixed the tannoy that ran all night.',
+      'I looked at what broke, which ran off a battery.',
+      'I like how the skipper runs a crossing.',
+      'I heard they quietly built a second ramp.',
+    ])
+      expect(claimsIn(others, THEIRS), others).toEqual([]);
+    // But what they did to it, what they are, and what they did beside someone, is theirs.
+    expect(claimsIn('It was the crossing I led.', THEIRS)).toEqual(['led']);
+    expect(claimsIn('I was the night lead.', THEIRS)).toEqual(['lead']);
+    expect(claimsIn('I helped the mate and ran the crossing.', THEIRS)).toEqual(['ran']);
+    // And what someone else did is no claim of theirs either.
+    expect(claimsIn('I led the crossing.', 'My manager led it and I helped.')).toEqual(['led']);
+  });
+
+  it('reads “on my own” of theirs as “by myself”', () => {
+    expect(claimsIn('I did the last one by myself.', THEIRS)).toEqual(['by myself']);
+    expect(claimsIn('I did the last one by myself.', 'I did the last one on my own.')).toEqual([]);
   });
 
   it('reads theirs as it reads the words: what claims nothing there is no claim of theirs', () => {

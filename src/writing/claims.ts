@@ -23,9 +23,18 @@ const AIM =
 /** A claim's word as something done: after "I'd" it's "I had", as in "I'd led it before". */
 const DONE = /^(?:\w+ed|led|ran|built|drove|driven|oversaw|overseen)$/i;
 
-/** Someone's title or what's theirs, where "my" or "our" comes before: "my manager", "my own". */
-const BELONGS = /^(?:own|leader|manager|owner|director|founder|supervisor)$/i;
+/** Someone's title or what's theirs, where "my" or "our" comes before: "my manager", "in my head". */
+const BELONGS = /^(?:own|head|leader|manager|owner|director|founder|supervisor)$/i;
 const POSSESSIVE = /\b(?:my|our|their|his|her|its|your)\s+(?:[\w'’-]+\s+)?$/i;
+
+/**
+ * Somebody or something else right before the word, which then does it: "my manager ran it", "the
+ * tannoy that ran all night". Only of a word that's something done, as "the night lead" may be them.
+ */
+const ELSE =
+  /\b(?:(?:it|he|she|they|you|who|which|that)|(?:the|an?|my|our|their|his|her|its|this|that)(?:\s+(?!(?:I|we|and|but|or|so|then)\s)[\p{L}-]+){1,2})\s+(?:\p{L}+ly\s+)?$/iu;
+const DOES =
+  /^(?:runs|leads|manages|owns|heads|directs|builds|creates|launches|designs|drives|oversees|supervises)$/i;
 
 /** A claim's word, then what follows it where it claims nothing: "ran into a storm". */
 const NOT_CLAIMS: readonly (readonly [RegExp, RegExp])[] = [
@@ -40,11 +49,12 @@ const NOT_CLAIMS: readonly (readonly [RegExp, RegExp])[] = [
   [/^(?:drove|drive|drives|driving|driven)$/i, /^\s+(?:to|home|back|off|into)\b/i],
 ];
 
-/** Whether a claim's word, `said` at `at` in `words`, claims nothing: an aim, or a way of saying. */
+/** Whether a claim's word, `said` at `at` in `words`, claims nothing: an aim, someone else's, … */
 function claimsNothing(words: string, said: string, at: number): boolean {
   const before = words.slice(0, at);
   if (AIM.test(before) && !DONE.test(said)) return true;
   if (BELONGS.test(said) && POSSESSIVE.test(before)) return true;
+  if ((DONE.test(said) || DOES.test(said)) && ELSE.test(before)) return true;
   const after = words.slice(at + said.length);
   return NOT_CLAIMS.some(([word, next]) => word.test(said) && next.test(after));
 }
@@ -55,6 +65,9 @@ const claimsBy = (words: string, claim: RegExp) =>
     (one) => !claimsNothing(words, one[0], one.index),
   );
 
+/** Their words, where "on my own" is said as the claim it is: "by myself". */
+const asClaimed = (theirs: string) => theirs.replace(/\bon my own\b/gi, 'by myself');
+
 /**
  * The claims some words make that `theirs` never does, as the words say them: "led". Where the
  * words aim at it ("I'd like to lead") or say something else ("which led to"), it's no claim, in
@@ -62,7 +75,7 @@ const claimsBy = (words: string, claim: RegExp) =>
  */
 export const claimsIn = (words: string, theirs: string): string[] =>
   CLAIMS.flatMap((claim) => {
-    if (claimsBy(theirs, claim).length > 0) return [];
+    if (claimsBy(asClaimed(theirs), claim).length > 0) return [];
     const [found] = claimsBy(words, claim);
     return found === undefined ? [] : [found[0]];
   });
