@@ -286,6 +286,12 @@ describe('the years of experience a line of a posting asks for', () => {
     'Our crew bring 25 years of experience',
     'Our team has 50 years of combined experience',
     'You have 18 years to apply',
+    'You must have 18 years to apply',
+    'Northwind was founded 10 years ago',
+    'We set sail a boat 1 year ago',
+    'We started 8 years ago with one boat',
+    'We have been in business for 10 years',
+    'In operation for 10 years',
   ])('aren’t the applicant’s where the company has them: “%s”', (line) => {
     expect(asked(line)).toEqual([]);
   });
@@ -295,6 +301,10 @@ describe('the years of experience a line of a posting asks for', () => {
     'You have 20+ years in software',
     'You’ve 20 years as a rigger',
     "You've 20 years as a rigger",
+    'Must have 20+ years in construction',
+    'Applicants must have 20+ years leading crews',
+    'Requires 20 years as a rigger',
+    'We require 20 years as a rigger',
     'We need 20 years of experience',
     'Your team has 20 years of experience',
     'We have a post for a rigger with 20 years of experience',

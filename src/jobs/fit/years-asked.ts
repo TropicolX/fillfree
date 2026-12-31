@@ -33,6 +33,7 @@ const OF_ELSE_BEFORE = [
   /\b(?:after|each|every|first|lasts?|limited to|next|older than|(?:in|most|over|the|with-?in|your) (?:past|previous|recent)|period of|up to|with-?in)\s+(?:\(\d*\)?\s*)?$/i,
   // How long the company has been there, unless it's said of the applicant, or of nobody
   /\bfor\s+(?:almost|more than|nearly|over)\s+$(?<!(?:\b(?:applicants?|candidates?|must|someone|you)|^\W*(?:experience|have|having|held))\b[^.;]{0,60})/i,
+  /\bin (?:business|operation) for\s+$/i,
   // How long the company has done it: "We have 30 years of experience in shipping"
   /\b(?:we|our\s+(?:company|crew|firm|team))(?:['’]ve|\s+(?:brings?|has|have))\s+(?:(?:almost|more than|nearly|over)\s+)?$/i,
 ];
@@ -47,6 +48,8 @@ const NOT_ITS_EXPERIENCE = String.raw`(?!\s+(?:administrat\w*|admissions|coach\w
 const OF_ELSE_AFTER = [
   // How old: "18 years of age", "21 years or older", "the 5-12 year age group"
   /^years?[\s-]+(?:of[\s-]+age|age|old|(?:and|or)\s+older)\b/i,
+  // How long since: "founded 10 years ago"
+  /^years?\s+ago\b/i,
   // A course: "4 year college degree", "two years of study"
   new RegExp(
     String.raw`^years?['’]?(?:\s*\([^)]{0,40}\))?\s+(?:of\s+)?(?:formal\s+)?(?:apprenticeship|college|degree|education|high school|higher education|post[- ]?secondary|schooling|student teaching|study|university)\b${NOT_ITS_EXPERIENCE}`,
@@ -76,8 +79,9 @@ const MUST_BE =
 const OF_EXPERIENCE =
   /^years?\b(?!,|\s+to\b)(?:(?!\b(?:have|having|no|with|years?)\b)[^.;\d]){0,70}\bexperience/i;
 const EXPERIENCE_OF = /(?<!\b(?:no|without)\s(?:[a-z]+\s){0,2})\bexperience\b[^.;]{0,20}$/i;
-/** "Minimum 20 years in electrical engineering", "you have 20 years", or a line's own start. */
-const ASKED = /(?:^\W*|\b(?:at least|min\.?|minimum)(?:\s+of)?\s+|\byou(?:['’]ve|\s+have)\s+)$/i;
+/** "Minimum 20 years in electrical engineering", "must have 20 years", or a line's own start. */
+const ASKED =
+  /(?:^\W*|\b(?:at least|min\.?|minimum)(?:\s+of)?\s+|\b(?:requires?|must\s+have|you(?:['’]ve|\s+have))\s+)$/i;
 const DOING = /^years?\s+(?:as|in|of|[a-z]+ing)\b/i;
 
 /** Whether years so said, between these words, are of experience it asks for. */
