@@ -109,12 +109,12 @@ export const isForOthers = (page: string): boolean =>
   SAYS_SO.test(saidOf(page)) || BUILT_FOR_THEM.test(page) || takesJobs(page);
 
 /**
- * Who places people, or lists others' jobs as its own, under a name with no word for it: those with
- * the most sites or jobs, of the ones a crawl of the web saw and runs of the collector read. Not one
- * that only sends out people it employs itself, as a consultancy does.
+ * Who places people (temp agencies too), or lists others' jobs as its own, under a name with no word
+ * for it: those with the most sites or jobs, of the ones a crawl of the web saw and runs of the
+ * collector read. Not a consultancy, whose own people do its work, nor a site people offer their own
+ * lessons or trade on.
  */
 const PLACERS = [
-  '100empleos',
   '300north',
   'abroad jobs',
   'acceler8',
@@ -123,7 +123,6 @@ const PLACERS = [
   'adecco',
   'aditech',
   'aerotek',
-  'akkodis',
   'alligoric',
   'alphaconsult',
   'alpha-engineering kg',
@@ -139,10 +138,8 @@ const PLACERS = [
   'comaen',
   'computerpeople',
   'copello',
-  'crazywhiz',
   'cyberunity',
   'deltaplan consulting',
-  'deutschefachpflege',
   'dexian',
   'einwandern-schweiz',
   'empleos ?disponibles',
@@ -150,7 +147,6 @@ const PLACERS = [
   'express employment',
   'flextra',
   'focus staff',
-  'gharpeshiksha',
   'gi group',
   'greenkey resources',
   'harvey nash',
@@ -167,7 +163,6 @@ const PLACERS = [
   'keepitup',
   'kelly mitchell',
   'kgressources',
-  'matchspace music',
   'matchtech',
   'medamicus',
   'medecho',
@@ -199,7 +194,6 @@ const PLACERS = [
   'rocket match',
   'royal coders',
   'skillfinder',
-  'solve24',
   'staff relief',
   'startup jobs',
   'stellenangebote vertrieb',
@@ -212,8 +206,6 @@ const PLACERS = [
   'techknowledgehub',
   'tecjobz',
   'teksystems',
-  'tharp consulting',
-  'tht jobs',
   'top stack',
   // The system some of them use, where nobody gave it a name
   'tracker-rms',
@@ -229,7 +221,6 @@ const PLACERS = [
   'workzone24',
   'wr vacatures',
   'youngcapital',
-  'ypai',
   'zachary piper',
   'zaddy solutions',
   'zp group',
