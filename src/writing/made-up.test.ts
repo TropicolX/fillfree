@@ -45,7 +45,7 @@ describe('what a draft made up', () => {
       // ... nor what they'd do in the job.
       'I’ll bring the same care to your customers.',
       'I can help your customers.',
-      'I’m excited to help your customers.',
+      'I’m excited to work with passengers.',
       'I’ll be there for years.',
       'I look forward to meeting your team lead.',
       'That’s how I’d treat your regular customers.',
@@ -70,6 +70,7 @@ describe('what a draft made up', () => {
         ['There was a driver who got out.', 'driver'],
         ['A patient waved.', 'A patient'],
         ['I wanted to be sure so a manager looked at it.', 'manager'],
+        ['It was wet, so a manager came and could help.', 'manager'],
       ],
       [
         'he or she',
@@ -233,7 +234,7 @@ describe('what a draft made up', () => {
       expect(said('I fixed the ramp.', told), told).toEqual(['I fixed']);
     expect(said('I built the ramp.', 'We built the ramp.')).toEqual(['I built']);
     // Who they are isn't what they did, and "it was fixed" doesn't say who by.
-    expect(said('I mentored the new ones.', 'My mentor was off.')).toEqual([]);
+    expect(said('I coach the new ones.', 'My coach was off.')).toEqual([]);
     expect(said('I fixed the ramp.', 'I waited and it was fixed.')).toEqual([]);
   });
 
