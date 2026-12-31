@@ -10,37 +10,37 @@ const SOME = String.raw`(?:[\p{L}\d'’-]{1,30} ){0,4}`;
 
 const ENGLISH = [
   'locum tenens',
-  '(?:health ?care|legal|accounting|education|finance|sales|dental|veterinary|maritime|aviation|hospitality|catering) recruit(?:ers|ment)(?! (?:team|process|event|day|campaign|department|cent(?:er|re)|page|portal|site|website))',
+  '(?:accounting|education|health ?care|hospitality|legal|maritime) recruit(?:ers|ment)(?! (?:at|team|process|event|day|campaign|department|cent(?:er|re)|page|portal|site|website))',
   '(?:physicians?|medical) recruiters',
   'travel (?:nurs(?:e|es|ing)|therapy|healthcare) (?:jobs|agency|assignments|positions)',
   '(?:chef|nanny|nannies|nursing|temp|temping|job|teaching|supply|driving|hospitality|maid|labou?r|crewing|tutor|tutoring) agenc(?:y|ies)',
-  '(?:job|nanny|staff|talent|nurse|physician|teacher|overseas|crew|permanent) placements?(?! (?:year|student))',
-  'placement services',
+  '(?:nanny|staff|talent|nurse|physician|teacher|overseas|crew|permanent) placements?(?! (?:year|student))',
   'temp to perm',
-  'contract, permanent',
   'nann(?:y|ies) (?:services|for hire)',
-  // "14,312 jobs in India"
-  String.raw`\d[\d,.]{3,12}\+? (?:active |live |new |open |verified )?jobs (?:across|available|from|in)`,
-  '(?:jobs? portal|job site|jobs? website) (?:connecting|designed|for|in|that)',
+  // "14,312 jobs in India", but not a summer's, nor what a company does for a country
+  String.raw`(?<![\d,.])(?<!(?:creat(?:es?|ing)|support(?:s|ing)?) )(?!20\d\d )\d[\d,.]{3,12}\+? (?:active |live |new |open |verified )?jobs (?:across|available|from|in)`,
+  '(?:jobs? portal|job site|jobs? website) (?:connecting|designed|in)',
   '(?:maritime|free) job portal|(?:#|no\\. ?)1 (?:[a-z]{1,20} ){0,3}jobs? portal',
   'job advertis(?:ement|ing) (?:platform|site|website)',
-  'latest job vacancies',
+  'latest job vacancies(?! (?:at|with) )',
   'latest (?:[a-z]{1,20} )?jobs in india',
   'jobs with (?:leading|top|us) companies',
   'job ?seekers (?:and|with) (?:companies|employers|recruiters)|connects? job ?seekers',
-  `connects? ${SOME}(?:and|with) (?:companies|employers|${SOME}(?:career|job) opportunities)`,
-  'connect qualified',
+  // Not "Connect with us", nor "your skills with"
+  `connects? (?!(?:our|to|with|your) )${SOME}(?:(?:and|with) (?:companies|employers)|with ${SOME}(?:career|job) opportunities)`,
+  'connect qualified (?:cooks|drivers|nurses|people|staff|workers)',
 ];
 
 const GERMAN = [
   '(?<!(?:keine|nicht|ohne|statt) )zeitarbeit',
   'arbeitnehmerüberlassung',
-  'personal(?:service|verleih|leasing|experte|lösung|management)',
+  // A town hall has a "Personalservice" too, for its own people.
+  'personal(?:verleih|leasing|experte|lösung)|personal(?:service|management) (?:gmbh|in )',
   'temporär(?:büro|stellen|arbeit)|temporär und fest',
   'leiharbeit',
   // Not "unsere Jobbörse", an employer's own
   '(?:it-|größte |regionale )jobb(?:ö|oe)rse|jobb(?:ö|oe)rse (?:für|in) ',
-  'jobplattform',
+  'jobplattform für ',
   'stellen(?:markt|portal) für',
   '(?:ärzte?|arzt|jobs?|stellen)-?vermittlung',
   'bringen bewerber',
@@ -50,23 +50,23 @@ const GERMAN = [
 
 const DUTCH = [
   'uitzend(?!ing)',
-  'vacature(?:platform|site|bank)(?! van )',
-  '(?:leukste|mooiste|technische) vacatures (?:in|voor) ',
-  'vacatures? in (?:de )?(?:techniek|bouw|nederland)',
+  'vacature(?:platform|site) voor ',
+  '(?:leukste|mooiste) vacatures (?:in|voor) ',
   'duizenden vacatures',
   'banen en vacatures',
-  '(?:mooie|tijdelijke) opdrachten',
-  'interim (?:&|en|professionals)',
+  'tijdelijke opdrachten',
+  'interim professionals',
   'selectie(?:bureau|kantoor)',
   'rekrutering en selectie',
   'bedrijven en opdrachtgevers',
-  'bemiddel',
+  // An estate agent's or an insurer's is of something else.
+  '(?:arbeids|personeels)bemiddel|bemiddeling van (?:personeel|vakkrachten)',
 ];
 
 const FRENCH = [
   "missions? (?:d['’]|en )?intérim",
   "(?<!par )intérim(?: (?:&|et)|,)|(?:travail|recrutement|spécialiste) (?:en |de l['’])?intérim",
-  "site (?:d['’])?(?:offres? d['’])?emploi (?:dédié|des|du|en|pour|spécialisé)",
+  "site (?:d['’])?(?:offres? d['’])?emploi (?:dédié|spécialisé)",
   'site .{0,12}dédié aux professionnels',
   "les offres d['’]emploi (?:du )?secteur",
   "offres d['’]emploi .{0,20}dans (?:la|toute la) filière",
@@ -75,18 +75,18 @@ const FRENCH = [
 ];
 
 const SPANISH_AND_PORTUGUESE = [
-  'trabajo temporal',
+  // Not "bolsa de trabajo temporal", a town hall's own
+  'empresas? de trabajo temporal',
   'empresas y candidatos|candidatos y empresas',
-  'bolsa de (?:empleo|trabajo) para',
   'vagas de emprego (?:abertas )?em',
-  'portal de empreg',
-  String.raw`\d[\d.]{0,12} ofertas de emp(?:rego|leo) e[mn]`,
+  String.raw`portal de empregos?(?!\p{L}| d[aeo] )`,
+  String.raw`\d[\d.]{3,12} ofertas de emp(?:rego|leo) e[mn]`,
 ];
 
 /** With Ukrainian and Kazakh. */
 const RUSSIAN = [
-  'свежие вакансии',
-  'поиск (?:работы|сотрудников)',
+  'свежие вакансии(?! (?:в )?компании)',
+  'поиска? работы',
   'агрегатор (?:доступных )?вакансий',
   'кадровое агентство',
   'подбор персонала',
@@ -96,20 +96,20 @@ const RUSSIAN = [
 
 const OTHERS = [
   // Danish, Norwegian and Swedish
-  'vikar(?:byrå|bureau|er)',
+  'vikarb(?:ureau|yrå)',
   'rekrutteringsb(?:ureau|yrå)',
   'karriärpartner',
   // Greek, Indonesian and Hindi in Latin letters
-  'αγγελίες εργασίας|εύρεση εργασίας',
-  '(?:info(?:rmasi)?|situs) (?:loker|lowongan)|loker terbaru',
+  'εύρεση εργασίας',
+  'situs (?:loker|lowongan)|info(?:rmasi)? (?:loker|lowongan(?: kerja)?) (?:indonesia|terdekat)',
   'sarkari (?:jobs?|naukri)',
   // Hebrew: a jobs site, a placement company, manpower
-  '(?:אתר|לוח) דרושים',
+  'אתר דרושים(?! של)',
   'חברת השמה',
   '(?:גיוס ו)?השמה (?:ו?גיוס|ל)',
-  'כוח אדם',
+  'חבר(?:ת|ות) כוח אדם',
   // Arabic and Persian: "jobs in Saudi Arabia", "jobs today", "who’s looking for work"
-  'وظائف (?:السعودية|الخليج|اليوم|خالية)',
+  'وظائف (?:السعودية|الخليج|اليوم)',
   'والباحثين عن عمل',
   'کاریابی',
 ];
@@ -119,10 +119,12 @@ const JAPANESE = [
   '人材(?:サービス|マッチング|派遣|紹介)',
   '職業紹介',
   '紹介予定派遣',
-  '派遣(?:会社|求人|社員|情報|・(?:紹介|転職)|の(?:お仕事|求人))|(?:紹介|転職)・派遣',
+  // Not as one of the kinds of work there are: "正社員・派遣社員・パート"
+  '(?<![・、,/／とや])派遣社員(?![・、,/／とや])',
+  '派遣(?:会社|求人|情報|・(?:紹介|転職)|の(?:お仕事|求人))|(?:紹介|転職)・派遣',
   '転職(?:エージェント|サイト|サポート|ナビ|なら|支援)',
   '(?:キャリア|フリーランス|求人)エージェント',
-  '求人・転職|(?:検索|お仕事求人)サイト|求人を?多数',
+  '求人・転職|(?:求人(?:情報)?検索|お仕事求人)サイト|求人を?多数',
   '(?:お?仕事|求人)(?:情報)?(?:探し|検索)なら|お仕事(?:情報|探し|検索)',
   '求人情報なら',
   '(?:バイト|パート)探し',

@@ -18,7 +18,7 @@ const POSTS = only(
   '(?:advertise|list|post) (?:a|your) (?:free )?(?:job|opening|position|vacancy)(?: (?:ad|now|(?:for )?free))?',
   'post jobs?',
   '(?:i want to )?hire (?:candidates|freelancers|staff|talent)',
-  '(?:find|request) staff|looking for staff|staffing request',
+  'request staff|looking for staff|staffing request',
   '(?:jetzt )?stellen?(?:angebote?|anzeigen?)? (?:aufgeben|inserieren|schalten)',
   'personalanfrage|(?:zum )?kandidaten(?:börse|pool)',
   'plaats (?:een |je )?vacature|(?:gratis )?vacature plaatsen',
@@ -41,32 +41,45 @@ const POSTS_IN_JAPANESE = new RegExp(
     '(?:求人|案件)(?:広告)?(?:の|を)?掲載(?:$|する|について|の|はこちら|希望)',
     '(?:エンジニア|人材|医師|看護師) ?を ?(?:お探し|お求め|依頼)',
     '求人(?:企業|募集中の企業)様',
-    '企業(?:の)?(?:ご担当者?)?(?:様|の方)(?:へ|はこちら)?$',
+    // Not the companies it buys from or builds with
+    '(?<!仕入先|協力|取引先|提携|パートナー)企業(?:の)?(?:ご担当者?)?(?:様|の方)(?:へ|はこちら)?$',
   ].join('|'),
   'u',
 );
 /**
  * The ways in for companies and for who's looking for work, in one language. A company can have
  * either by itself: an insurer one for the employers whose people it insures, any one for candidates.
+ * Where the first could be for its customers, as a bank's "Entreprises" beside "Particuliers", both
+ * have to say who they're for.
  */
 const WAYS_IN = [
   [
-    "(?:(?:for|resources for|i['’]m an) )?(?:healthcare )?employers?|(?:for )?clients",
+    "(?:(?:for|resources for|i['’]m an) )?(?:healthcare )?employers?",
     "(?:for |i['’]m a )?(?:candidates?|job ?seekers?|talent)",
   ],
+  // An agency's clients: a firm that shows its own has "Careers" beside them, not "Candidates".
+  ['(?:for )?clients', '(?:for )?candidates?'],
   [
-    '(?:für )?arbeitgeber(?: ?innen)?|für (?:einrichtungen|firmen|kunden|unternehmen)',
+    '(?:für )?arbeitgeber(?: ?innen)?',
     '(?:für )?(?:bewerber(?: ?innen)?|jobsuchende|kandidat(?:en| ?innen))|für (?:pflege)?fachkräfte',
   ],
   [
-    'voor bedrijven|(?:voor )?(?:opdrachtgevers?|werkgever)',
-    '(?:voor )?(?:kandida(?:at|ten)|professionals|werknemers?|werkzoekenden?)',
+    'für (?:einrichtungen|firmen|kunden|unternehmen)',
+    'für (?:bewerber(?: ?innen)?|jobsuchende|kandidat(?:en| ?innen)|(?:pflege)?fachkräfte)',
   ],
   [
-    '(?:accès |espace |pour les )?(?:employeurs?|entreprises?|recruteurs?)',
+    '(?:voor )?(?:opdrachtgevers?|werkgever)',
+    '(?:voor )?(?:kandida(?:at|ten)|professionals|werknemers?|werkzoekenden?)',
+  ],
+  ['voor bedrijven', 'voor (?:kandidaten|werknemers|werkzoekenden)'],
+  [
+    '(?:accès |espace |pour les )?(?:employeurs?|recruteurs?)',
     '(?:accès |espace |pour les )?candidats?',
   ],
-  ['(?:dla )?(?:firm|pracodawc(?:y|ów))', '(?:dla )?kandydat(?:a|ów)'],
+  ['entreprise', 'candidat'],
+  ['(?:accès |espace |pour les )entreprises?', '(?:accès |espace |pour les )candidats?'],
+  ['(?:dla )?pracodawc(?:y|ów)', '(?:dla )?kandydat(?:a|ów)'],
+  ['dla firm', 'dla kandydat(?:a|ów)'],
   ['(?:для )?работодател(?:и|ям|ей)', '(?:для )?соискател(?:и|ям|ей)'],
 ].map((words) => words.map((each) => only(each)));
 
