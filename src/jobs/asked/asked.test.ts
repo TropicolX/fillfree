@@ -352,6 +352,10 @@ describe('what a sentence asks for', () => {
     );
     eachAsks({ role: 'not remote', where: 'Kiel' }, 'not remote in Kiel');
     eachAsks({ role: 'no internships', where: 'Kiel' }, 'no internships in Kiel');
+    for (const except of ['except', 'excepting', 'excluding']) {
+      eachAsks({ role: `cook ${except} senior`, where: 'Kiel' }, `cook ${except} senior in Kiel`);
+    }
+    eachAsks({ role: 'except internships', where: 'Kiel' }, 'anything but internships in Kiel');
     eachAsks({ role: 'non-remote', where: 'Kiel' }, 'non-remote in Kiel');
     for (const [role, ...ways] of [
       ['not internships', 'not {looking for,interested in} internships'],
@@ -409,6 +413,57 @@ describe('what a sentence asks for', () => {
     eachAsks({ role: 'except US', where: 'Anywhere' }, 'anywhere {but,except} the US');
   });
 
+  it('is no visa or move that isn’t needed, whichever is said first', () => {
+    eachAsks(
+      { role: 'cook', where: 'Kiel' },
+      '{visa,permit,work permit,working visa,visa sponsorship,sponsorship,relocation} not {needed,required,necessary}, cook in Kiel',
+      '{H1B,visa,visas} {is not,isn’t,are not,aren’t,isnt,arent} needed, cook in Kiel',
+      'visa {or,nor,and} relocation not needed, cook in Kiel',
+      'cook in Kiel, visa sponsorship is not required',
+    );
+    eachAsks(
+      { role: 'experience not required cook', where: 'Kiel' },
+      'experience not required, cook in Kiel',
+    );
+  });
+
+  it('is a visa somebody helps with, or that an employer sponsors anyone for', () => {
+    eachAsks(
+      { role: 'cook', where: 'Kiel', moving: 'sponsors' },
+      'jobs that help{,s} {,me ,us ,you }with {,a ,an ,my ,the }visa, cook in Kiel',
+      'help{,ing} {to get,getting} a {work permit,visa,H1B}, cook in Kiel',
+      'cook in Kiel with visa help',
+    );
+    eachAsks(
+      { role: 'cook', where: 'Kiel', moving: 'either' },
+      'companies that help with visas and relocation, cook in Kiel',
+    );
+    eachAsks({ role: 'cook', where: 'Kiel' }, 'cook in Kiel, no help with a visa needed');
+    eachAsks(
+      { role: 'nurse', where: 'Kiel', moving: 'sponsors' },
+      '{companies,employers} {that,which,who} {,can ,will ,would }sponsor nurses in Kiel',
+      '{who,companies,employers} sponsor{,s,ing} nurses in Kiel',
+      'employers who will sponsor a nurse in Kiel',
+    );
+    for (const role of ['sponsor relations manager', 'don’t sponsor nurse']) {
+      eachAsks({ role, where: 'Kiel' }, `${role} in Kiel`);
+    }
+  });
+
+  it('is a visa of the job’s, and none they have, where the job is between', () => {
+    eachAsks(
+      { role: 'cook', where: 'Kiel', moving: 'sponsors' },
+      'do you have cook {jobs,job,roles,role,positions,position} with a visa in Kiel',
+    );
+    eachAsks(
+      { role: 'experience', where: 'Kiel', moving: 'sponsors' },
+      'I have experience {for,looking for,seeking} a visa in Kiel',
+    );
+    eachAsks({ where: 'Kiel', moving: 'sponsors' }, 'do you have work with a visa in Kiel');
+    eachAsks({ where: 'Kiel', moving: 'sponsors' }, 'do you have visa {jobs,roles} in Kiel');
+    eachAsks({ role: 'cook', where: 'Kiel' }, 'I have a visa, cook in Kiel');
+  });
+
   it('is only English', () => {
     eachAsks(
       { languages: ['English'] },
@@ -443,6 +498,43 @@ describe('what a sentence asks for', () => {
       ...['{this,last,past} month{,’s}', 'last {2,3,4,two,three,four,few} weeks'],
       ...['last {10,14,30} days', 'this week or this month'],
     );
+  });
+
+  it('is how many hours ago, or within how long', () => {
+    eachAsks(
+      { role: 'cook', where: 'Kiel', posted: 'day' },
+      'cook posted in the {last,past} hour in Kiel',
+      'cook {,posted }within {24 hours,24h,24 hrs,a day,one day,the last day} in Kiel',
+    );
+    eachAsks(
+      { role: 'cook', where: 'Kiel', posted: '3-days' },
+      'cook in the last {48,72} {hours,hrs} in Kiel',
+      'cook within {2 days,a few days,a couple of days,48 hours,72h} in Kiel',
+    );
+    eachAsks(
+      { role: 'cook', where: 'Kiel', posted: 'week' },
+      'cook within {a week,one week,this week,7 days,the past week} in Kiel',
+    );
+    eachAsks(
+      { role: 'cook', where: 'Kiel', posted: 'month' },
+      'cook within {a month,2 weeks,30 days} in Kiel',
+    );
+    // Not when they can start.
+    for (const start of ['start', 'starting', 'join', 'joining', 'available', 'leave']) {
+      expect(asked(`cook in Kiel, ${start} within a month`)?.search.posted).toBeUndefined();
+    }
+  });
+
+  it('is near a place, however far off they’d go', () => {
+    eachAsks(
+      { role: 'cook', where: 'Kiel' },
+      'cook within {10 mile,10 miles,a mile,5km,5 kms,5 kilometre,5 kilometres,5 kilometers} of Kiel',
+      'cook {about,around,up to,less than,under} 30 {minute,minutes,mins,min} from Kiel',
+      'cook within {an hour,2 hours,half an hour’s drive,an hours walk} of Kiel',
+      'cook within a 10 mile {radius,commute} of Kiel',
+      'cook an hour’s train from Kiel',
+    );
+    eachAsks({ role: 'cook 20 hours', where: 'Kiel' }, 'cook 20 hours in Kiel');
   });
 
   it('is the newest first', () => {

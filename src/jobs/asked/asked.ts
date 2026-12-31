@@ -44,7 +44,7 @@ const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 const ENDS = String.raw`(?=\s*(?:$|[\n,;.!?)])| (?:in|at|for|near|from|n?or|and|with|that)(?!\p{L}))`;
 
 /** What a phrase after it isn't asked for: "no internships", "not looking for internships". */
-const NOT_ASKED = String.raw`(?:no|not|non|without|never|cannot|(?:do|does|ca|wo|is|are)n’?t)(?:[ -]+(?:an?|any|the|need|needing|want|offer|require|requiring|looking|interested|open|show|me|work|working|based|willing|able|happy|ready|for|to|be|in|at))*[ -]*`;
+const NOT_ASKED = String.raw`(?:no|not|non|without|never|cannot|except(?:ing)?|excluding|(?:do|does|ca|wo|is|are)n’?t)(?:[ -]+(?:an?|any|the|need|needing|want|offer|require|requiring|looking|interested|open|show|me|work|working|based|willing|able|happy|ready|for|to|be|in|at))*[ -]*`;
 const PAID = phrase(PAY);
 
 /** What starts a sentence, or stands in it, and asks for nothing. */
@@ -53,7 +53,7 @@ const ASKING = phrase(
     'i(?:’d| would) (?:like|love)',
     '(?:show|give|find|get|tell|bring) (?:me|us)|(?:look|search|hunting) for',
     'help (?:me|us)(?! (?:with |to )?(?:my |the )?mov(?:e|ing))',
-    'right now|at the moment|currently|(?:wh(?:at|ere|o)|how)(?:’re)?',
+    'right now|at the moment|currently|(?:wh(?:at|ere|o(?!(?: can| will| would)? sponsor))|how)(?:’re)?',
     '(?:not |don’?t )?(?:willing|able|happy|ready|want|wanting|hoping|planning|looking) to (?:move|relocate)(?! (?:me|us|you)(?!\\p{L}))',
     'i(?:’m| am) (?:moving|relocating)|open to|full[- ]time|permanent',
     `(?:any|a) (?:big |major )?(?:city|town)${ENDS}|(?:big|major) cities|anything|not (?:just|only)`,
@@ -74,10 +74,14 @@ const WHO = phrase(
   ].join('|'),
 );
 
-/** "Anywhere but the US". */
-const BUT = phrase('(?<=anywhere )but');
+/** "Anywhere but the US", "anything but internships". */
+const BUT = phrase('(?<=any(?:where|thing) )but');
 /** "Jobs in it", in small letters. */
 const IN_IT = phrase('(?<=in )it');
+/** How far off a place a job can be, as no job says how far it is: "within 10 miles of Leeds". */
+const NEAR = phrase(
+  '(?:within )?(?:(?:about|around|up to|less than|under) )?(?:\\d+|an?|half an) ?(?:miles?|mi|kms?|kilomet(?:re|er)s?|minutes?|mins?|hours?)(?:’s?)?(?: (?:drive|walk|commute|radius|train))? (?:of|from)',
+);
 
 /** Each way of working, and "remote" by its other names put as that. */
 const HOME =
@@ -208,7 +212,9 @@ const VISA = '(?:(?<!(?:at|for) )visas?|permits?)';
 /** One named by its kind, which no title is. */
 const KIND = String.raw`(?:(?:skilled[- ]worker|tier[- ]?2) visas?|(?:h-?1-?b|(?:eu )?blue cards?|green cards?)(?: visas?)?)`;
 const SPONSOR = 'sponsor(?:s|ed|ing|ships?)?';
-const SPONSORED = String.raw`(?:(?:${KIND}|work(?:ing)? visas?)(?: ${SPONSOR}| holders)?|(?:skilled[- ]worker|tier[- ]?2) ${SPONSOR}|${VISA} (?:sponsor\w*|support|holders)|sponsor(?:ing)? ${VISA}|(?:${VISA}|${SPONSOR})${IS_ASKED})`;
+/** After an employer it's what they do, whoever it's for: "companies that sponsor nurses". */
+const THEY = '(?<=(?:that|which|who|companies|employers)(?: can| will| would)? )';
+const SPONSORED = String.raw`(?:(?:${KIND}|work(?:ing)? visas?)(?: ${SPONSOR}| holders)?|(?:skilled[- ]worker|tier[- ]?2) ${SPONSOR}|${VISA} (?:sponsor\w*|support|holders)|sponsor(?:ing)? ${VISA}|${THEY}sponsor(?:s|ing)?|(?:${VISA}|${SPONSOR})${IS_ASKED})`;
 const SPONSORS = phrase(`${SPONSORED}${IS_THERE}?`);
 const RELOCATE = 'relocat(?:ion|es?|ing)';
 const RELOCATION = String.raw`${RELOCATE}(?: (?:support|packages?|assistance|help|aid|allowance|costs?)|${IS_ASKED})`;
@@ -216,17 +222,27 @@ const RELOCATION = String.raw`${RELOCATE}(?: (?:support|packages?|assistance|hel
 const SPONSOR_IN = phrase(`${VISA}|${SPONSOR}`);
 const RELOCATE_IN = phrase(RELOCATE);
 const UNNEEDED = `(?:${SPONSORED}|${RELOCATION})`;
-/** Who needs none can take any job: "I don't need a visa", "no sponsorship or relocation needed". */
+/** One of them, whatever's after it. */
+const EITHER = `(?:${KIND}|(?:work(?:ing)? )?${VISA}(?: ${SPONSOR})?|${SPONSOR}|${RELOCATE})`;
+/** Who needs none can take any job: "no sponsorship or relocation needed", "a visa isn't needed". */
 const NO_VISA = phrase(
-  `(?<!have )${NOT_ASKED}${UNNEEDED}(?:(?: n?or)? (?:an? |any )?${UNNEEDED})*${IS_THERE}?`,
+  [
+    `(?<!have )${NOT_ASKED}${UNNEEDED}(?:(?: n?or)? (?:an? |any )?${UNNEEDED})*${IS_THERE}?`,
+    `${EITHER}(?: (?:n?or|and) ${EITHER})*(?: is| are)? (?:not|isn’?t|aren’?t) (?:needed|required|necessary)`,
+  ].join('|'),
 );
-/** The few words before one that say which: "a youth mobility visa", but not "an offer and need a visa". */
-const WHICH = String.raw`(?:(?!(?:to|want|(?:need|requir)\p{L}*)(?!\p{L}))[\p{L}-]+ ){0,4}`;
+/** "Help with a visa" is one too, so "help" is no word of a title. */
+const HELP_WITH = phrase(
+  `help(?:s|ing)?(?: me| us| you)?(?: with| to get| getting)?(?: an?| my| the)?(?= (?:${KIND}|(?:work )?(?:visas?|permits?|sponsorship))(?!\\p{L}))|(?<=visas? )help`,
+);
+/** The few words before one that say which: "a youth mobility visa", but not "cook jobs with a visa". */
+const WHICH = String.raw`(?:(?!(?:to|with|for|want|jobs?|roles?|positions?|(?:look|seek)ing|(?:need|requir)\p{L}*)(?!\p{L}))[\p{L}-]+ ){0,4}`;
 const WITH_ONE = String.raw`${WHICH}(?:${KIND}|${VISA})(?! (?:sponsor|support|${OFFICER}))`;
 /** Nor does who has one: "I have a work permit", "I'm a cook with a visa", "I'm a visa holder". */
 const HAS_VISA = phrase(
   [
-    `(?<!(?:that|which|to) )(?:(?:already )?have(?: got)?|hold|i’ve(?: got)?) ${WITH_ONE}`,
+    // Nor "do you have visa jobs".
+    `(?<!(?:that|which|to|you) )(?:(?:already )?have(?: got)?|hold|i’ve(?: got)?) ${WITH_ONE}(?! (?:jobs?|roles?|positions?)(?!\\p{L}))`,
     // Not "I'm looking for a cook job with a visa".
     `(?<=(?:^|[,;.] ?|i(?:’m| am) (?:(?!(?:jobs?|roles?|positions?|work)(?!\\p{L}))[^,;.\\n])*))with (?=an? |my )${WITH_ONE}`,
     `(?<=i(?:’m| am) )${WITH_ONE} holder|(?:${KIND}|${VISA}) holder`,
@@ -258,19 +274,24 @@ const ENGLISH = phrase(
   ].join('|'),
 );
 
-const SINCE = '(?:(?:posted|added|listed|published) )?(?:(?:since|during|over) )?(?:the )?';
+const SINCE = '(?:(?:posted|added|listed|published) )?(?:(?:since|during|over|within) )?(?:the )?';
+/** "Within a week" too, but not when they can start. */
+const LAST =
+  '(?:last|past|(?<!(?:start(?:ing)?|join(?:ing)?|available|leave) )within(?: an?| one)?)';
 /** How far back each phrase looks. Of several in one sentence it's the longest. */
 const POSTED_PHRASES: readonly (readonly [Posted, RegExp])[] = [
-  ['day', phrase(`${SINCE}(?:today|(?:last|past) (?:day|24 ?(?:h|hours?|hrs?)))`)],
+  ['day', phrase(`${SINCE}(?:today|(?:last|past) hour|${LAST} (?:day|24 ?(?:h|hours?|hrs?)))`)],
   [
     '3-days',
-    phrase(`${SINCE}(?:yesterday|(?:last|past) (?:2|3|two|three|few|couple(?: of)?) days)`),
+    phrase(
+      `${SINCE}(?:yesterday|${LAST} (?:(?:2|3|two|three|few|couple(?: of)?) days|(?:48|72) ?(?:h|hours?|hrs?)))`,
+    ),
   ],
-  ['week', phrase(`${SINCE}(?:this|last|past) (?:week|(?:[4-7]|four|five|six|seven) days)`)],
+  ['week', phrase(`${SINCE}(?:this|${LAST}) (?:week|(?:[4-7]|four|five|six|seven) days)`)],
   [
     'month',
     phrase(
-      `${SINCE}(?:this|last|past) (?:month|(?:2|3|4|two|three|four|few) weeks|(?:10|14|30) days)`,
+      `${SINCE}(?:this|${LAST}) (?:month|(?:2|3|4|two|three|four|few) weeks|(?:10|14|30) days)`,
     ),
   ],
 ];
@@ -288,11 +309,11 @@ const OF_STARTUPS = ['Work at a Startup', 'Startup Jobs'];
 /** Words of a sentence and not of a title or a company, but those before a place (`placesIn`). */
 const OF_A_SENTENCE = new Set(
   (
-    'i’m im living but interested looking searching seeking can could would should must please prefer preferred preferably ideally maybe perhaps ' +
+    'im living but interested looking searching seeking can could would should must please prefer preferred preferably ideally maybe perhaps ' +
     'possibly either both too even just still ok okay fine if possible so then this year let lets ' +
     'hold graduated graduating studied studying employed hi hello hey thanks thank asap ' +
-    'a an the any all some my me i we us our they you your that which whose is are am be to with ' +
-    'has have having at on from of for by via as also only there now ' +
+    'a an the any all some my me i we us our they you your that which who whose is are am be to with ' +
+    'has have having got at on from of for by via as also only there now ' +
     'job jobs wanted role roles position positions opening openings vacancy vacancies opportunity ' +
     'opportunities listing listings gig gigs career careers work working offer offers offered ' +
     'offering provide provides providing give gives giving company companies employer employers hiring hire hires ' +
@@ -320,7 +341,10 @@ const LONGEST = 200;
 
 /** Whether a word is one a title or a company could have, by those beside it. */
 function isOfATitle(word: string, before: string, after: string): boolean {
-  if (!/[\p{L}\p{N}&]/u.test(word)) return false;
+  // "I’ll", "we’re" and "there’s", as no title has them.
+  if (!/[\p{L}\p{N}&]/u.test(word) || /^(?:i|we|you|they|it|that|there|here|let)’/i.test(word)) {
+    return false;
+  }
   if (word === 'US' || word === 'IT') return true;
   if (/^it$/i.test(word)) return after !== '' && !IT_DOES.test(after);
   if (/^live$/i.test(word)) return !SAID_TO.test(before);
@@ -370,8 +394,10 @@ export function askedIn(typed: string, { towns, currenciesIn, sources }: Among):
   sentence.left = sentence.left
     .replace(BUT, 'except')
     .replace(IN_IT, 'IT')
+    .replace(NEAR, 'near')
     .replace(NONE_OF_THESE, (these) => these.replace(/,(?: n?or)? /gi, ' or '));
   sentence.takeAll(ASKING);
+  sentence.left = sentence.left.replace(HELP_WITH, '');
   sentence.left = sentence.left.replace(REMOTE, 'remote').replace(WORLD, 'anywhere');
 
   let pay: PayAsked | undefined;
