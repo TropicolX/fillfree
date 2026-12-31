@@ -102,8 +102,14 @@ describe('the habits that give an answer away', () => {
     }
     // A time isn't a colon, a range isn't a dash, and three things done aren't always a list.
     expect(habits(`We left at 6:15 that day. ${plain}`)).toEqual([]);
-    expect(habits(`It was a crew of 4-5 people. ${plain}`)).toEqual([]);
+    for (const range of ['4-5', '4 - 5', '4 – 5'])
+      expect(habits(`It was a crew of ${range} people. ${plain}`), range).toEqual([]);
+    for (const dash of ['It was wet - 5 cars were on it.', 'We had 5 - all of them wet.'])
+      expect(habits(`${dash} ${plain}`), dash).toEqual(['written punctuation']);
     expect(habits(`I salted the ramp and called the deck. ${plain}`)).toEqual([]);
+    // An amount isn't a boast, nor is "better than it was" a twist.
+    expect(habits(`I told more than 40 cars the wrong ramp. ${plain}`)).toEqual([]);
+    expect(habits(`${plain} It was better than it was.`)).toEqual([]);
     // Nothing went wrong, so nothing is an apology.
     expect(habits(`We sold more tickets than the week before. ${plain}`)).toEqual([]);
   });

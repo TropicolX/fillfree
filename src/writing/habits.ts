@@ -64,7 +64,7 @@ const TWIST = any(
   'the only (?:one|thing|person|place|account)',
   'before [^,.;]{2,30} (?:could|even)(?=[,.])',
   '(?:isn’t|wasn’t|aren’t|weren’t) (?:mine|ours|yours|theirs)',
-  '(?:more|fewer|better|less|faster) [^,.;]{0,40}than [^,.;]{1,30} (?:did|was|were|had|could)(?=[,.])',
+  '(?:more|fewer|less)(?! than) [^,.;]{1,40}than [^,.;]{1,30} (?:did|was|were|had|could)(?=[,.])',
   'that (?:didn’t|wasn’t|never|couldn’t)(?: \\p{L}+){0,3}(?=[.!?]?$)',
   'only to (?:find|realise|realize|discover|see)',
 );
@@ -81,7 +81,7 @@ const WENT_WRONG = any(
   'sorry|apolog\\p{L}+|mistakes?|wrong|complain\\p{L}*|didn’t work|broke|broken|forgot|missed',
 );
 const BOAST = any(
-  '(?:more|better|faster|higher|fewer) [^,.;]{0,40}than',
+  '(?:(?:more|fewer)(?! than)|better|faster|higher) [^,.;]{0,40}than',
   '(?:thanked|praised|congratulated|commended) me',
   '(?:were|was) (?:so |really )?impressed',
 );
@@ -117,7 +117,7 @@ const ADVERT = any(
 );
 
 /** What nobody types into a form's box: a colon but not a time's, and a dash but not a range's. */
-const MARKS: readonly RegExp[] = [/—/u, /;/u, /(?<!\d):(?!\d)/u, / [-–] /u];
+const MARKS: readonly RegExp[] = [/—/u, /;/u, /(?<!\d):(?!\d)/u, /(?<!\d) [-–] | [-–] (?!\d)/u];
 
 const wordCount = (text: string) => text.trim().split(/\s+/u).length;
 
