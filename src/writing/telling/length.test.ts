@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import type { Rule } from '../../questions/rules';
+import { lengthFor } from './length';
+
+/* How long an answer runs (SPEC 4.14: "Code sets the length from the question and the box"). */
+
+const words = (count: number) => Array.from({ length: count }, () => 'salt').join(' ');
+const asked = (facts: number, ...rules: readonly Rule[]) => lengthFor([words(facts)], rules);
+
+describe('how long an answer runs', () => {
+  it('is from what they gave: enough to say it with a thought beside it', () => {
+    expect(lengthFor([words(12), words(15), words(18)], [])).toEqual([50, 70]);
+  });
+
+  it('is an answer’s length however little they gave, and what a box gets however much', () => {
+    expect(asked(6)).toEqual([40, 56]);
+    expect(asked(80)).toEqual([90, 120]);
+    // Told at length by them, it keeps more.
+    expect(asked(200)).toEqual([128, 160]);
+  });
+
+  it('is less in a small box, by its characters', () => {
+    const [least, most] = asked(45, { kind: 'most-characters', count: 300 });
+    expect([least, most]).toEqual([36, 45]);
+    expect(asked(45, { kind: 'most-characters', count: 4000 })).toEqual(asked(45));
+  });
+
+  it('keeps under a question’s most and over its fewest, with room to spare', () => {
+    expect(asked(45, { kind: 'most-words', count: 50 })).toEqual([36, 45]);
+    expect(asked(45, { kind: 'fewest-words', count: 150 })).toEqual([156, 195]);
+    const both: Rule[] = [
+      { kind: 'fewest-words', count: 100 },
+      { kind: 'most-words', count: 120 },
+    ];
+    expect(asked(45, ...both)).toEqual([86, 108]);
+  });
+
+  it('is always at least a word, and never more at the least than at the most', () => {
+    for (const count of [1, 5, 20])
+      for (const rule of ['most-words', 'most-characters'] as const) {
+        const [least, most] = asked(45, { kind: rule, count });
+        expect(least).toBeGreaterThan(0);
+        expect(most).toBeGreaterThan(least);
+      }
+  });
+});
