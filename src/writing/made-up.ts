@@ -141,8 +141,10 @@ const ASKED = new RegExp(
 const SMALL_I = /(?<![\p{L}\p{N}.’-])i(?![\p{L}\p{N}-]|\.\p{L})/gu;
 
 /** Done with them: "my mate fixed it with me", not "they agreed with me". */
-const WITH_ME =
-  /(?<!(?:agree|agreed|met|spoke|talked|came|went|sat|was|were|happy|angry|annoyed|pleased) )(?:with|alongside) (?:me|us)(?!\p{L})/u;
+const WITH_ME = new RegExp(
+  String.raw`^(?: \p{L}+ and ${NEXT_DONE}(?!\p{L}))?(?:(?! (?:and|but|so|then) (?:then )?(?:was|were|${NEXT_DONE})(?!\p{L}))[^,;:()–—])* (?<!(?:agree|agreed|met|spoke|talked|came|went|sat|was|were|happy|angry|annoyed|pleased) )(?:with|alongside) (?:me|us)(?!\p{L})`,
+  'u',
+);
 
 /** The words said of "I", of "we" and of anyone else, each by its stem: up to the next one doing something. */
 function saidOf(told: string): Record<'mine' | 'ours' | 'theirs', Set<string>> {
@@ -182,12 +184,22 @@ function toldAsMine(text: string, told: string): string[] {
     // "We agreed it with the client" is who it was agreed with, not who shared the work.
     const isShared =
       read.slice(0, index).endsWith('we and ') ||
-      (partner !== undefined &&
-        !any(String.raw`(?:with|alongside) (?:\p{L}+ ){0,3}${escaped(partner)}`).test(told));
+      (partner !== undefined && !toldWith(told, stem, partner));
     return ours.has(stem) ? !isShared : theirs.has(stem);
   });
   return [...new Set(done.map(([words]) => words))];
 }
+
+/** Whether they told that same doing as "with" somebody: "we agreed it with the client". */
+const toldWith = (told: string, stem: string, partner: string): boolean => {
+  const withThem = any(String.raw`(?:with|alongside) (?:\p{L}+ ){0,3}${escaped(partner)}`);
+  return sentencesOf(told.replace(SMALL_I, 'I'))
+    .flatMap(({ words }) => words.split(NEXT_ONE))
+    .some(
+      (part) =>
+        withThem.test(part) && (part.match(/\p{L}+/gu) ?? []).some((word) => stemOf(word) === stem),
+    );
+};
 
 /** Each length of time a text says, with what accounts for it: its own unit, one or many. */
 const timesIn = (text: string): Group[] =>
