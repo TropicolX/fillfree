@@ -3,7 +3,7 @@ import { placesIn } from '../jobs/asked/places';
 import { townsOf, townsOfEach } from '../jobs/asked/towns';
 import type { BoardJob, EmployerJobs } from './job';
 import { listedFrom } from './listed';
-import { openTable, readTable, tableOf } from './table';
+import { openTable, readTable, TableFile, tableOf } from './table';
 import { joined } from './table-join';
 import { townsInTable } from './table-towns';
 import { sayingIn, wordsIn } from './table-words';
@@ -84,6 +84,17 @@ describe('the towns of a table’s jobs', () => {
     const towns = await townsInTable(both, sayingIn(both, wordsIn(both)));
     expect([...towns.named.keys()].toSorted()).toEqual(['kelpwick', 'uk', 'ystad']);
     expect(townsOf([towns]).isInState('Kelpwick', 'ME')).toBe(false);
+  });
+
+  it('are none by the jobs on a board this copy doesn’t know', async () => {
+    const newer = by('Kelpline', at('Purser', ['Bergen']), at('Ystad Cook', []));
+    const file = tableOf([...HELD, newer]);
+    const employers = file.employers.map((its) =>
+      its?.company === 'Kelpline' ? { ...its, board: 'newest' } : its,
+    );
+    const those = openTable(TableFile.parse({ ...file, employers }));
+    const { isTown } = townsOf([await townsInTable(those, sayingIn(those, wordsIn(those)))]);
+    expect(['Bergen', 'Ystad'].filter((name) => isTown(name))).toEqual(['Ystad']);
   });
 
   it('are told from titles and companies that have the word whole, each job once', async () => {

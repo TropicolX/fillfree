@@ -6,16 +6,22 @@ import { type Saying, WORDS_AT_ONCE } from './table-words';
  * The towns that a table's jobs are in, for the sentences that name one (SPEC 4.3b).
  */
 
-type Places = Pick<BoardTable, 'jobs' | 'length' | 'places' | 'wheres'>;
+type Places = Pick<BoardTable, 'employers' | 'jobs' | 'length' | 'places' | 'wheres'>;
+
+/** Whether a job's employer is on a board this copy knows: no search finds the others. */
+const isKnown = ({ employers, jobs }: Places, at: number) =>
+  employers[jobs.employer[at] ?? 0] !== undefined;
 
 /** The places its jobs are at, as they're written, with how many are there and in which countries. */
-function* placesOf({ jobs, length, places, wheres }: Places): Generator<PlaceSaid> {
+function* placesOf(table: Places): Generator<PlaceSaid> {
+  const { jobs, length, places, wheres } = table;
   const counts = new Uint32Array(places.length);
   // Where the jobs of a place are open, by its place in `wheres` and one more: one for them all, at
   // most places.
   const first = new Uint32Array(places.length);
   const others = new Map<number, Set<number>>();
   for (let at = 0; at < length; at += 1) {
+    if (!isKnown(table, at)) continue;
     const place = jobs.place[at] ?? 0;
     const where = (jobs.where[at] ?? 0) + 1;
     counts[place] = (counts[place] ?? 0) + 1;
@@ -59,6 +65,7 @@ export async function townsInTable(table: Places, saying: Saying): Promise<Towns
     const has = saying(words, true);
     const by = new Uint32Array(2 ** words.length);
     for (let at = 0; at < table.length; at += 1) {
+      if (!isKnown(table, at)) continue;
       const which = has[at] ?? 0;
       by[which] = (by[which] ?? 0) + 1;
     }
