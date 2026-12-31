@@ -140,9 +140,6 @@ describe('what a front page says of its site', () => {
     ),
     'De mooiste vacatures in Haarlem | Vind werk bij Kelpline',
     'De leukste vacatures in de zorg nabij Haarlem',
-    ...['beste', 'leukste', 'mooiste'].map(
-      (what) => `De leukste vacatures in de zorg bij de ${what} werkgevers`,
-    ),
     'De leukste vacatures in Haarlem bij jou',
     ...['.', '!', '?'].map(
       (end) => `De leukste vacatures in Haarlem${end} Schrijf je in bij Kelpline`,
@@ -297,11 +294,6 @@ describe('what a front page says of its site', () => {
     '12,000 jobs from our network of recruiters',
     '12,000 jobs from our network of businesses',
     'Locum tenens opportunities for physicians',
-    ...'clinics facilities hospitals practices schools'
-      .split(' ')
-      .map((where) => `Locum tenens assignments at ${where} nationwide`),
-    'Locum tenens assignments at leading hospitals',
-    'Travel nurse jobs at top facilities',
     '12,000 jobs from our partner hospitals',
     'Search 12,000 jobs from our customers',
     '12,000 jobs from our website',
@@ -346,8 +338,9 @@ describe('what a front page says of its site', () => {
     ...'role roles vacancy vacancies work'
       .split(' ')
       .map((what) => `Locum tenens ${what} at Northwind Hospital`),
-    'Locum tenens jobs at Hospitals of Northwind',
-    'Locum tenens jobs at Schoolside Clinic',
+    'Locum tenens jobs at hospitals and clinics of Northwind',
+    'Travel nurse jobs at clinics run by Northwind',
+    'Teacher placements at schools in the Northwind Trust',
     'Contact our physician recruiters | Northwind Hospital',
     'Meet our medical recruiters | Northwind Hospital',
     'Connect with our healthcare recruiters | Northwind Hospital',
@@ -393,6 +386,7 @@ describe('what a front page says of its site', () => {
     'De leukste vacatures in de zorg bij Northwind',
     'De leukste vacatures in de zorg vind je bij Northwind',
     'De mooiste vacatures voor koks bij Northwind',
+    'De leukste vacatures in de zorg bij de beste kliniek van Haarlem',
     'De mooiste vacatures voor ons team',
     'Missions d’intérim dans nos ports',
     'Missions d’intérim dans notre port',

@@ -59,7 +59,7 @@ const DUTCH = [
   'uitzend(?!ing)',
   `${NOT_OURS}vacature(?:platform|site) voor `,
   // With whose they are after the trade: "in de zorg bij Northwind", but not "bij jou in de buurt"
-  String.raw`(?:leukste|mooiste) vacatures (?:in|voor) (?![^|\n.!?]{0,60}(?<!\p{L})bij (?!(?:jou|leuke|onze|toonaangevende|de (?:beste|leukste|mooiste))(?!\p{L})))`,
+  String.raw`(?:leukste|mooiste) vacatures (?:in|voor) (?![^|\n.!?]{0,60}(?<!\p{L})bij (?!(?:jou|leuke|onze|toonaangevende)(?!\p{L})))`,
   'duizenden vacatures',
   // Not in the guard for them all: an "uitzendbureau bij jou in de buurt" is an agency.
   '(?:banen en vacatures|tijdelijke opdrachten)(?! bij (?!toonaangevende ))',
@@ -189,7 +189,7 @@ const ITS_CLIENTS = [
  * And what it says of its own: "Travel nurse jobs at Northwind Hospital", "5,000 jobs across our
  * stores". Not "at your service".
  */
-const AT_ITS_OWN = String.raw`(?!\p{L}*(?: (?:assignments?|jobs?|opportunit(?:y|ies)|positions?|roles?|vacanc(?:y|ies)|work))?(?: |(?<= ))(?:(?:at|within) (?!your service(?!\p{L})|(?:(?:leading|top) )?(?:clinics|facilities|hospitals|practices|schools)(?!\p{L}| of ))|(?:(?!(?:are|is|ist|sind|zijn|est|sont|es|son|é) )\p{L}{1,12} )?${OUR} (?!${ITS_CLIENTS})))`;
+const AT_ITS_OWN = String.raw`(?!\p{L}*(?: (?:assignments?|jobs?|opportunit(?:y|ies)|positions?|roles?|vacanc(?:y|ies)|work))?(?: |(?<= ))(?:(?:at|within) (?!your service(?!\p{L}))|(?:(?!(?:are|is|ist|sind|zijn|est|sont|es|son|é) )\p{L}{1,12} )?${OUR} (?!${ITS_CLIENTS})))`;
 
 /** What tells, in what a front page says of its site, that its jobs are other companies'. */
 export const SAYS_OTHERS = new RegExp(
