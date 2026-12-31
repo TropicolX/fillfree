@@ -1,8 +1,18 @@
 /*
- * The currencies a question names, by their codes, their names and their signs, as the browser
- * knows them for every currency there is: "in EUR", "Canadian dollars", "(₦)", "R$".
+ * The currencies a question names, by their codes, and by the names and the signs the browser has
+ * for each: "in EUR", "Canadian dollars", "(₦)", "R$".
  */
 
+/** The money in use. A browser's own list can have what's long gone too, as Firefox's does. */
+const CODES = [
+  'AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN BWP',
+  'BYN BZD CAD CDF CHF CLP CNY COP CRC CUC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP',
+  'GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HRK HTG HUF IDR ILS INR IQD IRR ISK JMD JOD JPY KES',
+  'KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR',
+  'MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB',
+  'RWF SAR SBD SCR SDG SEK SGD SHP SLE SLL SOS SRD SSP STN SVC SYP SZL THB TJS TMT TND TOP TRY',
+  'TTD TWD TZS UAH UGX USD UYU UZS VES VND VUV WST XAF XCD XCG XOF XPF YER ZAR ZMW ZWG ZWL',
+].flatMap((codes) => codes.split(' '));
 /** Signs the browser's list lacks: a country's own way to write what others share. */
 const ALSO: Readonly<Record<string, readonly string[]>> = {
   USD: ['US$', 'US $'],
@@ -29,8 +39,8 @@ const IN_SMALL = new Set(
     ' ',
   ),
 );
-/** Last words of money's names that are everyday ones: "a real challenge", "drawing rights". */
-const EVERYDAY = new Set('gold mark marks real reals rights won'.split(' '));
+/** Last words of money's names that are everyday ones: "a real challenge". */
+const EVERYDAY = new Set('gold mark marks real won'.split(' '));
 
 interface Names {
   /** What can be written, and the currencies each can mean: "$" is any dollar. */
@@ -42,7 +52,7 @@ interface Names {
 
 /** One of `words`, and not a part of a longer word. */
 const oneOf = (words: readonly string[]): RegExp => {
-  const each = words.map((word) => word.replace(/[$.]/g, String.raw`\$&`));
+  const each = words.map((word) => word.replace(/[$()*+.?[\\\]^{|}]/g, String.raw`\$&`));
   return new RegExp(
     each
       .map((word) => `${/^\p{L}/u.test(word) ? String.raw`(?<!\p{L})` : ''}${word}`)
@@ -59,7 +69,7 @@ function readNames(): Names {
     to.add(words);
     means.set(words, (means.get(words) ?? new Set()).add(code));
   };
-  for (const code of Intl.supportedValuesOf('currency')) {
+  for (const code of CODES) {
     const as = (currencyDisplay: 'name' | 'symbol' | 'narrowSymbol', amount = 1) =>
       new Intl.NumberFormat('en', {
         ...{ style: 'currency', currency: code, currencyDisplay },

@@ -17,11 +17,14 @@ type Per = SalaryRange['per'] | 'fortnight' | 'week' | 'day';
 const by = (time: string) =>
   String.raw`(?<!(?:\b(?:days|hours|hrs)|\d ?h) ?)(?:\b(?:per|an?|each|every|by the)[ -](?:calendar |working )?(?:${time})\b|\/ ?(?:${time})\b)`;
 const PERIODS: readonly (readonly [Per, RegExp])[] = [
-  ['hour', new RegExp(String.raw`\bhourly\b|${by('hour|hr')}|\/ ?h\b`)],
+  ['hour', new RegExp(String.raw`\bhourly\b|${by('hour|hr')}|\/ ?h\b|\bp\.h\b|[$£€] ?ph\b`)],
   ['day', new RegExp(String.raw`\bdaily\b|\bday rate\b|${by('day|diem')}`)],
-  ['week', new RegExp(String.raw`\bweekly\b|${by('week|wk')}`)],
+  ['week', new RegExp(String.raw`\bweekly\b|${by('week|wk')}|\bp\.w\b|[$£€] ?pw\b`)],
   ['fortnight', new RegExp(String.raw`\bfortnightly\b|\bbi-?weekly\b|${by('fortnight')}`)],
-  ['month', new RegExp(String.raw`\bmonthly\b|${by('month|mth|mo')}|\bpcm\b|(?<!\d )\bp\.m\b`)],
+  [
+    'month',
+    new RegExp(String.raw`\bmonthly\b|${by('month|mth|mo')}|\bpcm\b|(?<!\d )\bp\.m\b|[$£€] ?pm\b`),
+  ],
   ['year', new RegExp(String.raw`\bannual(?:ly)?\b|\byearly\b|${by('annum|year|yr')}|\bp\.a\b`)],
 ];
 /** An hourly rate or else a salary, which is by the month or the year: "salary/hourly rate". */
