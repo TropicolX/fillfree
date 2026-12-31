@@ -119,6 +119,12 @@ describe('the claims some words make beyond theirs', () => {
       'Last year me and my mate built the ramp.',
       'Both me and my mate built it.',
       'Me and Ahmed built it.',
+      'The ramp me and my mate built won a prize.',
+      'What me and my mate built still works.',
+      'It rained and me and my mate built it.',
+      'After me and Sam built it we sold it.',
+      'A ramp built by me and Sam won.',
+      'A small team built it, but the gate was built by me.',
       'Me, my mate and Sam built it.',
       'Me and my two best mates built it.',
     ])
@@ -133,6 +139,8 @@ describe('the claims some words make beyond theirs', () => {
       'Me and my mate watched while Femi led it.',
       'Me and my mate helped when she led it.',
       'Me and Sam helped as my manager led it.',
+      'A small team led by Femi won, and I helped.',
+      'I was helped by a mate and a skipper who led it.',
     ])
       expect(claimsIn('I led the crossing.', others), others).toEqual(['led']);
   });
@@ -205,6 +213,15 @@ describe('the claims some words make beyond theirs', () => {
       ['built', 'As our first hire built the site'],
       ['built', 'While a student built a ramp'],
       ['ran', 'As my own boss ran a stall'],
+      // Or a second thing they were, and what they say they are.
+      ['built', 'I’m Femi, a rigger who built the ramp.'],
+      ['ran', 'I’m a nurse and a mother who ran the rota.'],
+      ['led', 'I was a deckhand, then a mate who led the crossing.'],
+      ['built', 'I grew into a rigger who built ramps.'],
+      ['led', 'I took on the role of the mate who led it.'],
+      // Theirs, by who it says did it.
+      ['led', 'We were a small team led by me.'],
+      ['ran', 'I loved the stall me and Sam ran.'],
       ['built', 'I went solo and as my own boss built a shop.'],
       // A word for how, with a capital as it starts a line.
       ['led', 'Kelp Ferries: Successfully led 5 crossings'],

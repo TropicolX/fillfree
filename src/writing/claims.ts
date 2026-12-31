@@ -51,9 +51,11 @@ const somebody = (who: string, whose = 'the|an?|my|our|their|his|her|another') =
   String.raw`(?:${whose})\s+(?:[\p{L}-]+\s+){0,2}(?:${who})s?`;
 const GROUP = 'team|crew|company';
 /** Them, right before "the manager who led it": "I was", "I’d been", "as", "one of". */
-const THEY_ARE = String.raw`(?:(?<!\p{L})(?:I|we)(?:['’](?:m|re)|(?:['’](?:ve|d))?\s+(?:(?:have|had|also|always|often|ended|up|\p{L}+ly)\s+)*(?:was|were|am|are|been|being|became|become))|(?<!\p{L})(?:being|to\s+be|as|one\s+of|among|made(?:\s+(?:me|us))?|promoted\s+to))\s+(?:(?:also|often|always|still|now|not\s+(?:just|only)|\p{L}+ly)\s+)?`;
+const THEY_ARE = String.raw`(?:(?<!\p{L})(?:I|we)(?:['’](?:m|re)|(?:['’](?:ve|d))?\s+(?:(?:have|had|also|always|often|ended|up|\p{L}+ly)\s+)*(?:was|were|am|are|been|being|became|become))|(?<!\p{L})(?:being|to\s+be|as|one\s+of|among|made(?:\s+(?:me|us))?|promoted\s+to|(?:call|consider|see|made)\s+myself|(?:grew|grown|turned|developed)\s+into|remain(?:ed)?|role\s+of))\s+(?:(?:also|often|always|still|now|once|then|not\s+(?:just|only)|\p{L}+ly)\s+)?`;
+/** ... or further back, before a second thing they are: "I’m Femi, a designer who built it". */
+const ALSO_ARE = String.raw`(?<!\p{L})I(?:['’]m|\s+(?:am|was)|(?:['’]ve|\s+have)\s+been)\s+(?:(?!(?:with|by|to|for|of|under|beside|alongside|helped|told|taught|asked)\s)[\p{L}’'-]+,?\s+){0,6}(?:[\p{L}’'-]+,|and|but|then|later)\s+(?=an?\s)`;
 const anybody = (who: string, that: string) =>
-  String.raw`(?<!\p{L})(?<!${THEY_ARE})${who},?\s+(?:${that})`;
+  String.raw`(?<!\p{L})(?<!${THEY_ARE})(?<!${ALSO_ARE})${who},?\s+(?:${that})`;
 
 /** Somebody by a pronoun, but not what they had done: "I got it built". "Which" is never them. */
 const PRONOUN = String.raw`(?<!\p{L})(?:(?<!(?:gets?|got|getting|had|have|having|with)\s+)(?:it|he|she|they|you)|which)`;
@@ -76,7 +78,9 @@ const NAMED =
 const WE = /(?<!\p{L})we(?:['’](?:ve|d))?\s+(?:(?!I(?:['’]\p{L}+)?\s)[\p{L}’'-]+\s+){0,2}$/iu;
 /** Them beside somebody else, where a clause starts: "me and my mate built it", "me, Sam and Bo". */
 const BESIDE =
-  /(?:^|[^\p{L}\s]\s*|(?<!\p{L})(?:so|then|when|where|while|but|both|\d{4}|(?:last|this|that|one|next)\s+\p{L}+)\s+)(?:I|me|myself)(?:\s+and|,(?:\s+[\p{L}’'-]+){1,3}(?:,(?:\s+[\p{L}’'-]+){1,3})*,?\s+and)\s+(?:(?!(?:but|while|when|as|so|because|then|that|who|which|(?:help|watch|work|plan|start|learn|train)ed)\s)[\p{L}’'-]+\s+){1,5}$/iu;
+  /(?:^|[^\p{L}\s]\s*|(?<!\p{L})(?:so|then|when|where|while|but|both|and|that|what|which|because|as|after|before|since|\d{4}|(?:the|an?|this|that|our|my)\s+[\p{L}-]+|(?:last|this|that|one|next)\s+\p{L}+)\s+)(?:I|me|myself)(?:\s+and|,(?:\s+[\p{L}’'-]+){1,3}(?:,(?:\s+[\p{L}’'-]+){1,3})*,?\s+and)\s+(?:(?!(?:but|while|when|as|so|because|then|that|who|which|(?:help|watch|work|plan|start|learn|train)ed)\s)[\p{L}’'-]+\s+){1,5}$/iu;
+/** Them, by what comes after: "a small team led by me". */
+const BY_THEM = /^\s+(?:\p{L}+ly\s+)?by\s+(?:me|us|myself)(?!\p{L})/iu;
 /** A thing going, where nothing is run and it isn't they who ran: "the ferry actually ran." */
 const RAN = /^ran$/i;
 const THEY_RAN =
@@ -113,10 +117,12 @@ function claimsNothing(words: string, said: string, at: number, isOurs: boolean)
   if (
     (DONE.test(said) || DOES.test(said)) &&
     !BESIDE.test(before) &&
+    !BY_THEM.test(after) &&
     (ELSE.test(before) || NAMED.test(before) || (!isOurs && TEAM.test(before)))
   )
     return true;
-  if (RAN.test(said) && !THEY_RAN.test(before) && GOING.test(after)) return true;
+  if (RAN.test(said) && !BESIDE.test(before) && !THEY_RAN.test(before) && GOING.test(after))
+    return true;
   return NOT_CLAIMS.some(([word, next]) => word.test(said) && next.test(after));
 }
 
