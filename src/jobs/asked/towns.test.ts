@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { jobsIn, jobsInOne } from './made-up';
-import { townsAmong } from './towns';
+import { jobsIn, jobsInOne, townsAmong } from './made-up';
+import { townsOf, townsOfEach } from './towns';
 
 /* A town told from a word of a title, by the listed jobs' places and titles. */
 
@@ -103,5 +103,23 @@ describe('the towns the listed jobs are in', () => {
       expect(isInState('Kelpwick', state), state).toBe(false);
     }
     expect(isInState('Pellworth', 'WA')).toBe(false);
+  });
+
+  it('goes by all of the jobs, wherever each of them is kept', () => {
+    const titled = jobsIn('Kiel', 'Kiel').map((job) => ({ ...job, title: 'Harbour Pilot' }));
+    const { isTown, isTownBegun, countriesOf, isInState } = townsOf([
+      townsOfEach([...jobsIn('Harbour', 'Fjordvik, WA'), ...jobsInOne('GB', 'Kelpwick')]),
+      townsOfEach([...jobsIn('Harbour', 'Harbour', 'Fjordvik, OR'), ...titled]),
+      townsOfEach(jobsInOne('CA', 'Kelpwick', 'Ystad')),
+    ]);
+    // Three jobs there and two titles, of which no one place has more of the first.
+    expect(isTown('Harbour')).toBe(true);
+    expect(isTown('Harbour', 0.5)).toBe(false);
+    expect(isTownBegun('harb')).toBe(true);
+    expect([...countriesOf('Kelpwick')]).toEqual(['GB', 'CA']);
+    expect(['WA', 'OR', 'NY'].filter((state) => isInState('Fjordvik', state))).toEqual([
+      'WA',
+      'OR',
+    ]);
   });
 });

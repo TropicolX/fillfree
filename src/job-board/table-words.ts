@@ -34,19 +34,19 @@ export const WORDS_AT_ONCE = 16;
 /**
  * Says which of a few words each of a table's jobs has one that starts with, by its place: the first
  * is 1, the second 2, the third 4, and so on, added up. So they're all found in one go through the
- * jobs' words, which takes as long for one.
+ * jobs' words, which takes as long for one. With `isWhole`, which of them each has as they are.
  */
-export type Saying = (words: readonly string[]) => ArrayLike<number>;
+export type Saying = (words: readonly string[], isWhole?: boolean) => ArrayLike<number>;
 
 /** The same of a table by itself, from the words its jobs are found by. */
 export const sayingIn =
   ({ jobs }: Pick<TableOf<ArrayLike<number>>, 'jobs'>, words: () => TableWords): Saying =>
-  (some) => {
+  (some, isWhole = false) => {
     const { titles, companies } = words();
     const bitsOf = (word: string) => {
       let bits = 0;
       for (let at = 0; at < some.length; at += 1) {
-        if (word.startsWith(some[at] ?? '')) bits |= 1 << at;
+        if (isWhole ? word === some[at] : word.startsWith(some[at] ?? '')) bits |= 1 << at;
       }
       return bits;
     };

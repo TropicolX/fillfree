@@ -1,5 +1,6 @@
 import type { ListedJob } from '../../job-board/listed';
 import { Job } from '../job';
+import { type Towns, townsOf, townsOfEach } from './towns';
 
 /* Made-up jobs for the tests of what a sentence asks for. */
 
@@ -28,3 +29,6 @@ export const jobsInOne = (country: string, ...places: string[]): ListedJob[] =>
     ...job,
     said: { countries: [country], regions: [], remote: false },
   }));
+
+/** The towns that jobs are in. */
+export const townsAmong = (jobs: readonly ListedJob[]): Towns => townsOf([townsOfEach(jobs)]);

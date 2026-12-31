@@ -124,7 +124,8 @@ export async function boardHere(db: AppDb, before?: BoardHere): Promise<BoardHer
       at,
       table,
       lists: listsOver(table, {
-        saying: (words) => together(written.map((one) => sayingIn(one.table, one.words)(words))),
+        saying: (...asked) =>
+          together(written.map((one) => sayingIn(one.table, one.words)(...asked))),
         levels: () => together(written.map((one) => one.levels())),
         titleNumbers: () => together(written.map((one) => one.titleNumbers())),
       }),
