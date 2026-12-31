@@ -60,6 +60,7 @@ describe('somebody they never called he or she', () => {
       ['She was new and still wasn’t sure.', 'They were new and still weren’t sure.'],
       ['She was new and wasn’t sure where to go.', 'They were new and weren’t sure where to go.'],
       ['She was upset and was about to leave.', 'They were upset and were about to leave.'],
+      ['She was new to the team and was nervous.', 'They were new to the team and were nervous.'],
       // Somebody or something else's verb is left as it is.
       ['She knew the ramp was wet and was old.', 'They knew the ramp was wet and was old.'],
       ['She liked it and it was fine.', 'They liked it and it was fine.'],

@@ -106,6 +106,10 @@ export function wordsOf({ sentences }: Version, isBullets = false): string {
     .join('\n\n');
 }
 
+/** The word that opens a German sentence, before its noun: "Der Regen", "Am Abend", "Mein Chef". */
+const GERMAN_OPENS =
+  /^(?:D(?:er|ie|as|en|em|es)|(?:Ein|Kein|Mein|Unser|Dies|Jed)\p{Ll}*|Im|Am|In|An|Auf|Aus|Bei|Beim|Mit|Nach|Vor|Von|Vom|Zu|Zum|Zur|Für|Ohne|Wegen) /u;
+
 /**
  * Whether they told it in another language than the answer's: its words are then none of theirs,
  * and only what a version says each sentence is from can say what it keeps.
@@ -166,7 +170,8 @@ export function judged(written: Version, telling: Telling): Judged {
     })
       // German writes every noun as a name is written, so only a name of two words is known for one.
       .filter(
-        ({ what, words: said }) => what !== 'a name' || language !== 'de' || said.includes(' '),
+        ({ what, words: said }) =>
+          what !== 'a name' || language !== 'de' || said.replace(GERMAN_OPENS, '').includes(' '),
       )
       // "Two" of "deux" can't be told from one made up, so only a figure can.
       .filter(({ what, words: said }) => what !== 'a number' || isTheirs || /\d/u.test(said))

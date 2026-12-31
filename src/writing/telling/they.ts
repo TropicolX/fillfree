@@ -26,7 +26,7 @@ const VERBS: Readonly<Record<string, string>> = {
 
 /** The next verb of the same one, with nobody else come in between: "she was new and wasn’t sure". */
 const NEXT_VERB =
-  /^((?: (?!(?:and|but|or|so|that|which|who|if|when|where|because|said|was|were|is|are|had|has|the|my|our|an?)(?!\p{L}))[\p{L}’'-]+){0,5} (?:and|but|or) (?:(?:then|also|just|still|really) )?)(was|wasn’t|is|isn’t|has|hasn’t|does|doesn’t)(?!\p{L})/iu;
+  /^((?: (?!(?:and|but|or|so|that|which|who|if|when|where|because|said|was|were|is|are|had|has)(?!\p{L}))[\p{L}’'-]+){0,5} (?:and|but|or) (?:(?:then|also|just|still|really) )?)(was|wasn’t|is|isn’t|has|hasn’t|does|doesn’t)(?!\p{L})/iu;
 
 /** After "she’s", what makes it "has" and not "is": "she’s done it", "she’s already told them". */
 const HAS =
