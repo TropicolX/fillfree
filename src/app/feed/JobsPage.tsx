@@ -388,7 +388,7 @@ export function JobsPage({
   const listedAs = [listed?.jobs, listed?.asOf, listedFor, listed?.inOrder];
   const onThis = listed?.at ?? NO_PAGES;
   const { page, pages, from } = onThis;
-  const found = listed?.found ?? 0;
+  const { found = 0, rowCount = 0 } = listed ?? {};
   const isOfSearch = listed !== undefined && isSet(listed.search);
   // Out of the ones it looks among: every country's, where it says where.
   const among = listed !== undefined && saysWhere(listed.search) ? all.everywhere : all.count;
@@ -762,6 +762,9 @@ export function JobsPage({
   }
   // A job open beside the list stays open as its pages are turned.
   const pageAddress = (to: number) => jobsAddress(search, { open, order: chosen, page: to });
+  // Its places are its title's at its company, with the rest of what the search asks.
+  const placesAddress = ({ title, company }: ListedJob) =>
+    jobsAddress({ ...search, role: `at ${company.trim()}`, title }, { open, order: chosen });
   const detail = (id: string) => (
     <JobDetail
       key={id}
@@ -965,7 +968,7 @@ export function JobsPage({
                 <FeedList
                   rows={onPage}
                   before={from}
-                  count={found}
+                  count={rowCount}
                   theirs={shown.jobs.read.theirs}
                   foundOn={listed.search.foundOn}
                   readAt={shown.jobs.read.readAt}
@@ -973,6 +976,10 @@ export function JobsPage({
                   why={listed.why}
                   fitColumn={fitColumn}
                   addressOf={addressOf}
+                  placesAddress={placesAddress}
+                  onPlaces={() => {
+                    turningTo.current = 1;
+                  }}
                   current={open}
                   picking={beside}
                   focusOn={returning}
@@ -984,7 +991,8 @@ export function JobsPage({
                 />
                 <ListPages
                   at={onThis}
-                  count={found}
+                  count={rowCount}
+                  found={found}
                   addressOf={pageAddress}
                   onTurn={(to) => {
                     turningTo.current = to;

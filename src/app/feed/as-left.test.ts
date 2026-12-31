@@ -53,7 +53,7 @@ const OPENING: Opening = {
   all: ALL,
   page: {
     ...{ at: { page: 1, pages: 1, from: 0, to: 1 }, rows: [{ job, score: 82, isNew: true }] },
-    ...{ found: 3, elsewhere: 6, best: 'pilot', why: WHY },
+    ...{ found: 3, rowCount: 1, elsewhere: 6, best: 'pilot', why: WHY },
   },
   order: 'fit',
 };
@@ -77,7 +77,7 @@ describe('the list as it was left', () => {
     expect(await jobs?.all()).toEqual(ALL);
     expect(await jobs?.page(ASKED)).toEqual({
       ...{ at: OPENING.page.at, rows: [{ job, score: 82, isNew: false }] },
-      ...{ found: 3, elsewhere: 6, best: 'pilot', why: WHY },
+      ...{ found: 3, rowCount: 1, elsewhere: 6, best: 'pilot', why: WHY },
     });
     expect(jobs?.read).toMatchObject({ ...OPENING.known, isAsLeft: true, coming: [], lacks: [] });
     // "Posted" counts back from now, whenever it was left.

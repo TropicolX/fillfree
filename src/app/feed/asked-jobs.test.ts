@@ -13,7 +13,7 @@ import { feedAlone, type EveryJob } from './job-board';
 const job = (id: number, over: Partial<JobInput> & { id?: string; createdAt?: number } = {}): Job =>
   Job.parse({
     ...{ id: `j${String(id)}`, createdAt: 1_000 - id, updatedAt: 0 },
-    ...{ source: 'remote-ok', sourceId: String(id), title: 'Harbour Pilot' },
+    ...{ source: 'remote-ok', sourceId: String(id), title: `Harbour Pilot ${String(id)}` },
     ...{ company: 'Harbour Ferries', place: 'Ystad', listing: 'https://example.com/pilot' },
     ...over,
   });

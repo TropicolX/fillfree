@@ -1,9 +1,11 @@
 import { REGIONS } from '../../bank/standing';
 import type { BoardFacts } from '../../job-board/job';
+import type { Others } from '../../job-board/job-list';
 import type { Said } from '../../job-board/listed';
 import type { Pay, Workplace } from '../../jobs/facts';
 import { couldSponsor } from '../../jobs/search';
 import { range } from '../../lib/text';
+import { figure } from '../../lib/written-in';
 
 /*
  * A job's facts as its row and its detail say them: its pay, when it was posted, how it's worked,
@@ -33,6 +35,12 @@ function amount(value: number, currency: string): string {
     minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
     maximumFractionDigits: 2,
   }).format(value);
+}
+
+/** What else a row's job is: "11 more places", or where they're all in its own, "3 openings". */
+export function othersWords({ count, places }: Others): string {
+  if (places === 0) return `${figure(count + 1)} openings`;
+  return `${figure(places)} more ${places === 1 ? 'place' : 'places'}`;
 }
 
 /** What a job pays: "SEK 42,000 to SEK 48,000 a month", "From US$120,000 a year". */
