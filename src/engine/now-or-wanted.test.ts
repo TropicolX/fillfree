@@ -117,6 +117,7 @@ describe('a question about pay', () => {
 
   it('is read with its group and its hint', () => {
     expect(asksWhatTheyEarn(field('Salary', { group: 'Your current job' }))).toBe(true);
+    expect(asksWhatTheyEarn(field('Salary', { group: 'Your current package' }))).toBe(true);
     for (const group of [
       ...['Work experience', 'Employment history', 'Employment', 'Experience 2'],
       ...['Work experience:', 'Work experience (optional)'],
@@ -174,6 +175,7 @@ describe('a question about a start date', () => {
     for (const group of [
       ...['Employment', 'Work experience', 'Work experience 1', 'EDUCATION ', 'Your current job'],
       ...['My previous role', 'The last company', 'Current employer'],
+      ...['Previous employment', 'Current post'],
       ...['Work experience:', 'Work experience (optional)', 'Work experience #1', 'Education *'],
       ...['Education & training', 'Education and training', 'Past jobs', 'Previous roles'],
       ...['Previous positions', 'Previous posts', 'Previous employers', 'Previous companies'],
