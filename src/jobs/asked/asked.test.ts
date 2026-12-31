@@ -137,9 +137,6 @@ describe('what a sentence asks for', () => {
             [one, other],
             [other, one],
           ] as const) {
-            // "Entry" is a level only before one it leads to, or with its own word.
-            if (second === 'entry' || (first === 'entry' && !/^(?:junior|mid)$/.test(second)))
-              continue;
             const said = `${first}${join}${second} engineer in Kiel`;
             const { role, levels = [] } = asked(said)?.search ?? {};
             expect([role, new Set(levels)], said).toEqual([
