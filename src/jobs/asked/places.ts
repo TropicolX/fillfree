@@ -1,4 +1,5 @@
 import { namesState } from '../../bank/states';
+import { plainWords } from '../../engine/fit';
 import { placeNamed } from '../place-asked';
 import {
   type Around,
@@ -249,6 +250,7 @@ function countPapers(found: readonly Joined[]): void {
  */
 export function placesIn(sentence: string, towns: Towns, isRemoteAWord = false): Placed {
   const tokens = tokensOf(sentence);
+  towns.readAhead(plainWords(sentence));
   const found: Joined[] = [];
   const words: string[] = [];
   const around: Around = { isAfterIn: false, isBeside: false, isAfterOr: false };

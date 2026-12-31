@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { jobsIn, jobsInOne } from './made-up';
+import { jobsIn, jobsInOne, townsAmong } from './made-up';
 import { placesIn } from './places';
-import { townsAmong } from './towns';
 
 /* The places in a sentence, by made-up jobs in a few towns. */
 
