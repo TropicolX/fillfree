@@ -1,3 +1,4 @@
+import { countryName } from '../../bank/standing';
 import type { Workplace } from '../facts';
 import { LEVELS, type JobSearch, type Level, type Moving, type Posted } from '../search';
 import { currencyFor, PAY, payAsked, type PayAsked } from './pay';
@@ -33,18 +34,20 @@ export interface Asked {
   isNamed: boolean;
 }
 
-/** A phrase wherever it's whole words of the sentence. */
+/** A phrase wherever it's whole words of the sentence, or a possessive: "today's jobs". */
 const phrase = (words: string) =>
-  new RegExp(String.raw`(?<![\p{L}\p{N}])(?:${words})(?![\p{L}\p{N}])`, 'giu');
+  new RegExp(String.raw`(?<![\p{L}\p{N}])(?:${words})(?:’s)?(?![\p{L}\p{N}])`, 'giu');
 
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 
 /** Where a phrase ends what's said of the job, so what's after it is no part of a title. */
-const ENDS = String.raw`(?=\s*(?:$|[\n,;.!?)])| (?:in|at|for|near|from|or|and|with|that)(?!\p{L}))`;
+const ENDS = String.raw`(?=\s*(?:$|[\n,;.!?)])| (?:in|at|for|near|from|n?or|and|with|that)(?!\p{L}))`;
 
-/** What a phrase after it isn't asked for: "no internships", "without travel". */
-const NOT_ASKED = String.raw`(?:no|not|non|without|never|(?:do|does|ca|wo|is|are)n’?t)(?:[ -]+(?:an?|any|the|need|needing|want|offer|require|requiring|for|to|be))*[ -]*`;
-const NOT = new RegExp(String.raw`(?<!\p{L})${NOT_ASKED}$`, 'iu');
+/** What a phrase after it isn't asked for: "no internships", "not looking for internships". */
+const NOT_ASKED = String.raw`(?:no|not|non|without|never|(?:do|does|ca|wo|is|are)n’?t)(?:[ -]+(?:an?|any|the|need|needing|want|offer|require|requiring|looking|interested|open|show|me|work|working|for|to|be|in|at))*[ -]*`;
+/** What else a sentence rules out in the same breath: "no junior or senior roles". */
+const OR_THIS = String.raw`(?:(?:(?:new )?grad(?:uate)?s?|intern(?:ship)?s?|placements?|apprenticeships?|entry[- ]level|mid(?:[- ]level)?|juniors?|seniors?|leads?|directors?|hybrid|on-?site)(?: (?:jobs?|roles?|positions?))? n?or (?:an? |any )?)*`;
+const NOT = new RegExp(String.raw`(?<!\p{L})${NOT_ASKED}${OR_THIS}$`, 'iu');
 
 /** A sentence whose phrases are taken out one by one, a line break left where each was. */
 class Sentence {
@@ -84,7 +87,8 @@ const ASKING = phrase(
     '(?:show|give|find|get|tell|bring) (?:me|us)|(?:look|search|hunting) for',
     'help (?:me|us)(?! (?:with |to )?(?:my |the )?mov(?:e|ing))',
     'right now|at the moment|currently|(?:wh(?:at|ere|o)|how)(?:’s|’re)?',
-    '(?:willing|able|happy|ready|open) to (?:move|relocate)|open to|full[- ]time|permanent',
+    '(?:willing|able|happy|ready|open|want|wanting|hoping|planning|looking) to (?:move|relocate)',
+    'i(?:’m| am) (?:moving|relocating)|open to|full[- ]time|permanent',
     `(?:any|a) (?:big |major )?(?:city|town)${ENDS}|(?:big|major) cities|anything|not (?:just|only)`,
     'right to work|if it',
     // "With an Irish passport".
@@ -128,9 +132,9 @@ const ON_A_LADDER = String.raw`(?=(?: \S+){0,3} (?:engineer|developer|programmer
 const LEVEL_PHRASES: readonly { levels: readonly Level[]; words: RegExp; isTitle?: true }[] = [
   {
     levels: ['graduate'],
-    // "New" and "scheme" beside it are words of a sentence, left out with the others.
+    // "Scheme" after it is a word of a sentence, left out with the others.
     words: phrase(
-      '(?:(?:recent|fresh|university|college)[- ])?grad(?:uate)?s?(?: program(?:me)?s?)?|early[- ]careers?|campus (?:hires?|hiring)|freshers?',
+      '(?:(?:new|recent|fresh|university|college)[- ])?grad(?:uate)?s?(?: program(?:me)?s?)?|early[- ]careers?|campus (?:hires?|hiring)|freshers?',
     ),
   },
   { levels: ['graduate', 'junior'], words: phrase('entry[- ]levels?') },
@@ -180,27 +184,39 @@ const LEVEL_PHRASES: readonly { levels: readonly Level[]; words: RegExp; isTitle
 /** What's said of help with a move: "sponsorship available", "relocation is provided". */
 const IS_THERE =
   '(?: (?:is |are )?(?:available|offered|provided|included|needed|required|necessary))';
+/**
+ * What's after one of these words where it's what they ask for, and no part of a title: "visa
+ * officer", "sponsorship sales" and "relocation specialist" are jobs.
+ */
+const IS_ASKED = String.raw`(?:${ENDS}|(?=(?:${IS_THERE}| (?:of|to|an?|my|your|the|is|are|me|please|work permits?|jobs?|roles?|positions?|companies|company|employers?))(?!\p{L})))`;
 /** Visa's a company too: "jobs at Visa". */
-const VISA = '(?<!(?:at|for) )visas?';
-/** Not "sponsorship sales", nor the sponsor of a medical trial. */
-const ITS_SPONSOR = String.raw`sponsor(?:s|ed|ing|ships?)?(?:${ENDS}|(?=(?:${IS_THERE}| (?:of|an?|my|your|the|is|are|me|please|work permits?|jobs?|roles?|positions?|companies|company|employers?))(?!\p{L})))`;
-const SPONSORED = String.raw`(?:(?:skilled[- ]worker|tier[- ]?2) )?(?:(?:${VISA}|permits?(?:${ENDS}|(?= support)))(?: (?:sponsor\w*|support))?|${ITS_SPONSOR})|h-?1-?b|(?:eu )?blue cards?`;
+const VISA = '(?:(?<!(?:at|for) )visas?|permits?)';
+const SPONSORED = String.raw`(?:(?:skilled[- ]worker|tier[- ]?2) )?(?:${VISA} (?:sponsor\w*|support)|(?:${VISA}|sponsor(?:s|ed|ing|ships?)?)${IS_ASKED})|h-?1-?b|(?:eu )?blue cards?`;
 const SPONSORS = phrase(`(?:${SPONSORED})${IS_THERE}?`);
-/** Who needs none can take any job: "I don't need a visa", "no sponsorship needed". */
-const NO_VISA = phrase(`${NOT_ASKED}(?:${SPONSORED}|permits?)${IS_THERE}?`);
+const RELOCATION = String.raw`relocat(?:ion|es?|ing)(?: (?:support|packages?|assistance|help|aid|allowance|costs?)|${IS_ASKED})`;
+const UNNEEDED = `(?:${SPONSORED}|${RELOCATION})`;
+/** Who needs none can take any job: "I don't need a visa", "no sponsorship or relocation needed". */
+const NO_VISA = phrase(
+  `(?<!have )${NOT_ASKED}${UNNEEDED}(?: n?or (?:an? |any )?${UNNEEDED})*${IS_THERE}?`,
+);
+const WITH_ONE = String.raw`(?:an? |my )?(?:valid |current )?(?:work |working |student )?${VISA}(?! (?:sponsor|support))`;
+/** Nor does who has one: "I have a work permit", "I'm a cook with a visa". */
+const HAS_VISA = phrase(
+  `(?<!(?:that|which) )(?:have|hold) ${WITH_ONE}|(?<=(?:^|[,;.\\n] ?|i(?:’m| am) [^,;.\\n]*))with (?=an? |my )${WITH_ONE}`,
+);
+const LACKS_VISA = phrase(`(?:have no|don’?t have) ${WITH_ONE}`);
 const LICENSED = phrase(
   'licen[cs]ed (?:(?:visa )?sponsors?|to sponsor)|(?:could|might|may) sponsor',
 );
 const HELPS = phrase(
   [
-    `(?:help(?:s|ing)? (?:me |us |you )?(?:with |to )?(?:my |the )?)?relocat(?:ion|es?|ing)(?! (?:specialist|consultant|coordinator|manager|advis[eo]r)s?(?!\\p{L}))(?: (?:support|packages?|assistance|help|aid|allowance|costs?))?${IS_THERE}?`,
-    'help(?:s|ing)? (?:me |us |you )?(?:with |to )?(?:my |the )?mov(?:es?|ing)',
-    'moving (?:help|support|costs?|allowance)',
+    'help(?:s|ing)? (?:me |us |you )?(?:with |to )?(?:my |the )?(?:mov(?:es?|ing)|relocat(?:ion|es?|ing))',
+    'moving (?:help|support|costs?|allowance)|relocates? (?:me|us|you)',
   ].join('|'),
 );
-
 /** "I'm moving to Norway" says where, and asks for no help with it. */
-const MOVING_TO = phrase('(?:move|moving) to|(?:move|moving)(?= from )');
+const MOVING_TO = phrase('(?:move|moving|relocate|relocating)(?: to|(?= from ))');
+const RELOCATES = phrase(`${RELOCATION}${IS_THERE}?`);
 
 const LANGUAGE =
   '(?:german|dutch|french|swedish|norwegian|danish|spanish|italian|polish|finnish|portuguese|japanese)';
@@ -318,11 +334,14 @@ export function askedIn(typed: string, { towns, currenciesIn, sources }: Among):
   const isNewest = sentence.takeAll(NEWEST);
   const isEnglish = sentence.take(ENGLISH);
 
-  sentence.takeAll(NO_VISA);
+  for (const unneeded of [NO_VISA, HAS_VISA]) sentence.takeAll(unneeded);
   const isLicensed = sentence.takeAll(LICENSED);
-  const isSponsored = sentence.takeAll(SPONSORS);
-  const isHelped = sentence.takeAll(HELPS);
-  sentence.takeAll(MOVING_TO);
+  const isSponsored = [LACKS_VISA, SPONSORS].filter((words) => sentence.takeAll(words)).length > 0;
+  // "Help relocating to Norway" before "relocating to Norway", and that before "relocating".
+  const [isHelpedMoving, , isRelocated] = [HELPS, MOVING_TO, RELOCATES].map((words) =>
+    sentence.takeAll(words),
+  );
+  const isHelped = isHelpedMoving === true || isRelocated === true;
   const moving: Moving | undefined = isHelped
     ? isSponsored || isLicensed
       ? 'either'
@@ -370,7 +389,7 @@ export function askedIn(typed: string, { towns, currenciesIn, sources }: Among):
     ...(pay !== undefined && {
       pay: {
         atLeast: pay.atLeast,
-        currency: currencyFor(pay.mark, currenciesIn(where)),
+        currency: currencyFor(pay.mark, currenciesIn(where ?? (from && countryName(from)))),
       },
     }),
     ...(foundOn !== undefined && { foundOn }),

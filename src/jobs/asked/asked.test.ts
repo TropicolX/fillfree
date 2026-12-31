@@ -210,9 +210,23 @@ describe('what a sentence asks for', () => {
     // Those that aren't for a visa.
     for (const role of [
       ...['permit clerk', 'sponsorship sales', 'sponsorship manager', 'sponsor dedicated'],
+      ...['visa officer', 'visa consultant', 'visa processing clerk'],
     ]) {
       eachAsks({ role, where: 'Kiel' }, `${role} in Kiel`);
     }
+    // Who has one needs none, and who has none does.
+    eachAsks(
+      { role: 'cook', where: 'Kiel' },
+      ...['I {have,hold} {a ,my ,}{valid ,current ,}{work ,working ,student ,}visa, cook in Kiel'],
+      ...['I have {a,my} work permit, cook in Kiel', 'with {a,my} {visa,permit}, cook in Kiel'],
+      ...['I{’m, am} a cook with a visa, in Kiel', 'in Kiel, with a work permit, cook'],
+    );
+    eachAsks(
+      { role: 'cook', where: 'Kiel', moving: 'sponsors' },
+      ...['I {have no,don’t have a,dont have a} {visa,work permit}, cook in Kiel'],
+      ...['I have a visa {sponsor,support}, cook in Kiel', 'cook jobs in Kiel with a visa'],
+      ...['cook jobs {that,which} have visas in Kiel'],
+    );
     // It's a company's name too, and so is "Co-op".
     eachAsks({ role: 'Visa', where: 'Kiel' }, 'jobs at Visa in Kiel', 'working for Visa in Kiel');
     eachAsks({ role: 'Co-op', where: 'Kiel' }, 'jobs at {,the }Co-op in Kiel');
@@ -222,16 +236,21 @@ describe('what a sentence asks for', () => {
     eachAsks(
       { moving: 'helps' },
       ...['relocat{ion,e,es,ing}', 'moving {help,support,cost,costs,allowance}'],
+      ...['companies that relocate {me,us,you}', 'relocation to a job'],
       ...['relocation {support,package,packages,assistance,help,aid,allowance,cost,costs}'],
       ...['relocation{, package} {,is }provided'],
       ...['help{,s,ing} {,me ,us ,you }{,with ,to }{,my ,the }{move,moves,moving,relocation}'],
+      ...['help {relocate,relocating}'],
     );
     eachAsks(
       { moving: 'either' },
       ...['visa sponsorship and relocation', 'relocation, licensed to sponsor'],
     );
-    eachAsks({ where: 'Norway', moving: 'helps' }, 'help moving to Norway');
-    for (const role of ['specialist', 'consultant', 'coordinator', 'manager', 'advisor']) {
+    eachAsks(
+      { where: 'Norway', moving: 'helps' },
+      ...['help {moving,relocating} to Norway', 'relocation to Norway'],
+    );
+    for (const role of ['specialist', 'consultant', 'coordinator', 'team driver', 'advisor']) {
       eachAsks({ role: `relocation ${role}`, where: 'Kiel' }, `relocation ${role}{,s} in Kiel`);
     }
     // Where they're moving is only where the jobs are.
@@ -240,6 +259,9 @@ describe('what a sentence asks for', () => {
       ...['{move,moving} from Kiel to Norway', 'move to Norway from Kiel', 'I’m in Norway'],
       ...['I’m moving to Norway', 'I want to move to Norway'],
       ...['{willing,able,happy,ready,open} to {move,relocate} to Norway'],
+      ...['{want,wanting,hoping,planning,looking} to {move,relocate}, in Norway'],
+      ...['{relocate,relocating} to Norway', '{relocate,relocating} from Kiel to Norway'],
+      ...['I{’m, am} {moving,relocating}, in Norway'],
     );
   });
 
@@ -254,10 +276,45 @@ describe('what a sentence asks for', () => {
       ...['don{\x27,‘}t need a visa in Kiel'],
       ...['{can,won,isn,aren}’t sponsor in Kiel', 'no H1B in Kiel'],
       ...['no visa {,is }{needed,required,necessary} in Kiel', 'no permits are needed in Kiel'],
+      ...['no visa {or,nor} {,a ,an ,any }{sponsorship,relocation} in Kiel'],
+      ...['I don’t need a visa or sponsorship or relocation in Kiel'],
+      ...['no relocation {,support ,package }needed in Kiel', 'without a visa to work in Kiel'],
     );
     eachAsks({ role: 'not remote', where: 'Kiel' }, 'not remote in Kiel');
     eachAsks({ role: 'no internships', where: 'Kiel' }, 'no internships in Kiel');
     eachAsks({ role: 'non-remote', where: 'Kiel' }, 'non-remote in Kiel');
+    for (const [role, ...ways] of [
+      ['not internships', 'not {looking for,interested in} internships'],
+      ['not open internships', 'not open to internships'],
+      [
+        'don’t internships',
+        'don’t {show me,want,need} {,any }internships',
+        'I don’t want internships',
+      ],
+      ['no grad', 'no new grad roles'],
+      ['not startup', 'not {at,in,for,working at} a startup'],
+      ['don’t office', 'I don’t want to {work,be} in the office'],
+      [
+        'no junior or senior',
+        'no junior {,role ,roles ,job ,jobs ,position ,positions }or {,a ,an ,any }senior',
+      ],
+      ['no junior nor senior', 'no junior nor senior roles'],
+    ] as const) {
+      eachAsks({ role, where: 'Kiel' }, ...ways.map((way) => `${way} in Kiel`));
+    }
+    // Each of two, whichever is said first.
+    for (const other of [
+      ...['new grad', 'grad', 'graduate', 'intern', 'internship', 'placement', 'apprenticeship'],
+      ...['entry-level', 'entry level', 'mid', 'mid-level', 'senior', 'lead', 'director', 'hybrid'],
+      ...['onsite', 'on-site'],
+    ]) {
+      expect(asked(`no ${other} or junior cooks`)?.search.levels, other).toBeUndefined();
+    }
+    // What they have none of isn't a level.
+    eachAsks(
+      { role: 'no experience', levels: ['junior'], where: 'Kiel' },
+      'no experience {,or }junior in Kiel',
+    );
     eachAsks({ role: 'Not US', where: 'Kiel' }, 'Kiel. Not the US');
     eachAsks({ role: 'except US', where: 'Anywhere' }, 'anywhere {but,except} the US');
   });
@@ -289,10 +346,11 @@ describe('what a sentence asks for', () => {
       { posted: 'week' },
       '{this,last,past} week',
       '{last,past} {4,5,6,7,four,five,six,seven} days',
+      '{this,last} week’s jobs',
     );
     eachAsks(
       { posted: 'month' },
-      ...['{this,last,past} month', 'last {2,3,4,two,three,four,few} weeks'],
+      ...['{this,last,past} month{,’s}', 'last {2,3,4,two,three,four,few} weeks'],
       ...['last {10,14,30} days', 'this week or this month'],
     );
   });
@@ -339,6 +397,10 @@ describe('what a sentence asks for', () => {
     eachAsks(
       { where: 'Norway', pay: { atLeast: 600_000, currency: 'NOK' } },
       'paying 600k in Norway',
+    );
+    eachAsks(
+      { work: 'remote', from: 'NO', pay: { atLeast: 600_000, currency: 'NOK' } },
+      'remote from Norway, 600k',
     );
     // Another number is no pay, but one after it can be.
     eachAsks(
