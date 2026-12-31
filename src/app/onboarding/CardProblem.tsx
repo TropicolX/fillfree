@@ -1,16 +1,6 @@
 import { ErrorCode } from '../../errors/Failure';
+import type { Outcome } from '../ai-sign-in/use-sign-in';
 import styles from './ai-step.module.css';
-
-/**
- * Why a card's try didn't connect: its words, quiet when it was the person's own choice, a link
- * where the AI's company has a page for it, and the code where it's an error.
- */
-export interface Outcome {
-  words: string;
-  quiet?: boolean;
-  link?: { label: string; href: string };
-  code?: string;
-}
 
 /**
  * An outcome under the card's button, and its code under it. The card says it aloud as it
