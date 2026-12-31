@@ -7,6 +7,7 @@ import { CAREERS_PAGE_ELSEWHERE } from '../questions/heard-languages';
 import { forTheModel, plan, type Answers, type Step } from './plan';
 import { HEARD_ASKED } from './question-set-languages';
 import { fitWords } from './fit';
+import { mayOpen } from './run';
 
 /* A made-up person applying through a made-up company's form, as an ATS lays one out. */
 
@@ -334,6 +335,28 @@ describe('planning a form', () => {
       'Earliest start date': 'code: In two weeks',
     });
     expect(steps.filter((step) => 'saved' in step)).toEqual([]);
+  });
+
+  it('leaves a start asked with its end to the person, and opens no list for it', () => {
+    const saved = answers({ saved: [{ topic: 'start', choice: 'two-weeks', date: null }] });
+    const list = { kind: 'combobox' } as const;
+    const steps = plan(
+      [
+        field('Start date', { ...list, id: 'then' }),
+        field('End date', { ...list, id: 'left' }),
+        field('Start date', { id: 'next' }),
+        field('Start date', { ...list, id: 'next list' }),
+      ],
+      saved,
+    );
+    expect(steps.map(({ field: { id }, by }) => [id, by])).toEqual([
+      ['then', 'person'],
+      ['left', 'model'],
+      ['next', 'code'],
+      ['next list', 'person'],
+    ]);
+    const opened = steps.filter((step) => mayOpen(step, saved));
+    expect(opened.map(({ field: { id } }) => id)).toEqual(['next list']);
   });
 
   it('gives an assessment to the person, never to a model, a saved or kept answer, the profile or a file', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Field } from '../page/snapshot/fields';
-import { asksWhatTheyEarn, asksWhenAJobBegan } from './now-or-wanted';
+import { asksWhatTheyEarn, asksWhenAJobBegan, hasItsEnd } from './now-or-wanted';
 
 const field = (label: string, more: Partial<Field> = {}): Field => ({
   ...{ id: 'e1', kind: 'text', label, group: '', hint: '', value: '', options: [] },
@@ -82,12 +82,49 @@ describe('a question about pay', () => {
     'Is what you expect more than your current salary?',
     ...['or', 'versus', 'plus'].map((both) => `Expected salary ${both} current salary`),
     ...['.', ':', '?', ';'].map((stop) => `Expected salary${stop} Current salary`),
+    ...['as well as', 'along with', 'together with'].map(
+      (both) => `Your current salary ${both} your expected salary`,
+    ),
+    'Your current salary, so we can match your expected salary',
+    'Your current salary so we can match your expected salary',
+    // Said of a job that's over, or of no job by name.
+    ...['upon leaving', 'at leaving', 'when you left', 'at departure'].map(
+      (then) => `Salary ${then}`,
+    ),
+    'What salary have you earned?',
+    'What salary have you been earning?',
+    'What are you on?',
+    'What is your day rate?',
+    'Your salary',
+    'What is your current salary range?',
+    'Which salary range are you in?',
   ])('asks what they have, or had: %s', (label) => {
     expect(asksWhatTheyEarn(field(label))).toBe(true);
   });
 
   it.each([
     'Salary',
+    'Annual salary (GBP, gross)',
+    'Base salary',
+    'Total compensation package',
+    'Gross yearly pay before tax',
+    'Net wage per annum',
+    'Wages for this position',
+    'Remuneration for the role',
+    'CTC *',
+    'Salary amount in EUR',
+    'Please enter a salary figure',
+    'Please specify the full time salary number',
+    'Salary (required)',
+    'Salary range',
+    'Pay range for this job (optional)',
+    'What are you currently looking to earn?',
+    'What are you currently looking to achieve in pay?',
+    'What compensation are you hoping to achieve in your next role?',
+    'What is your sought compensation?',
+    'What is your requested base salary?',
+    'What is your minimum annual salary request?',
+    'What are your salary requests?',
     'Salary expectations',
     'What is your desired salary?',
     'Expected CTC',
@@ -144,6 +181,23 @@ describe('a question about pay', () => {
     }
   });
 
+  it('is read by its own words where those say it’s what they’d like', () => {
+    for (const group of ['Current and expected salary', 'Your current job', 'What do you earn?']) {
+      expect(asksWhatTheyEarn(field('Expected salary', { group })), group).toBe(false);
+    }
+    const last = field('Salary expectations', { group: 'A few last questions' });
+    expect(asksWhatTheyEarn(last)).toBe(false);
+  });
+
+  it('is read with what its group says of pay, where its own words say nothing of it', () => {
+    const amount = (group: string) => asksWhatTheyEarn(field('Amount', { group }));
+    expect(amount('Salary')).toBe(false);
+    expect(amount('Desired salary')).toBe(false);
+    expect(amount('What is your salary?')).toBe(true);
+    expect(amount('Current salary')).toBe(true);
+    expect(asksWhatTheyEarn(field('Salary', { group: 'Your details' }))).toBe(false);
+  });
+
   it('is read with its group and its hint', () => {
     expect(asksWhatTheyEarn(field('Salary', { group: 'Your current job' }))).toBe(true);
     expect(asksWhatTheyEarn(field('Salary', { group: 'Your current package' }))).toBe(true);
@@ -167,6 +221,55 @@ describe('a question about pay', () => {
     }
     expect(asksWhatTheyEarn(field('Salary', { hint: 'What you earn now' }))).toBe(true);
     expect(asksWhatTheyEarn(field('Expected salary', { hint: 'And your current one' }))).toBe(true);
+  });
+});
+
+describe('a start date asked with its end', () => {
+  const has = (labels: readonly string[], more: readonly Partial<Field>[] = []) => {
+    const form = labels.map((label, i) => field(label, more[i]));
+    return form.map((each) => hasItsEnd(each, form));
+  };
+
+  it('is on a job they had, though nothing else says so', () => {
+    expect(
+      has(['Job title', 'Start Date: (Month/Year)', 'End Date: (Month/Year)', 'Starting pay']),
+    ).toEqual([false, true, false, false]);
+    for (const [start, end] of [
+      ...[['Start date', 'End date *'] as const, ['Starting date', 'Ending date'] as const],
+      ...[['Date started', 'Date ended'] as const, ['Started', 'Ended'] as const],
+      ...[['Start date', 'Finish date'] as const, ['Start date', 'Finishing date'] as const],
+      ...[['Start date', 'Leaving date'] as const, ['Date started', 'Date finished'] as const],
+      ...[['Start date', 'Date left'] as const, ['Start', 'To:'] as const],
+      ...[['Start', 'Until'] as const],
+    ]) {
+      expect(has([start, end]), `${start}, ${end}`).toEqual([true, false]);
+    }
+  });
+
+  it('is told across the parts a date is asked in', () => {
+    expect(has(['Start date month', 'Start date year', 'End date month', 'End date year'])).toEqual(
+      [true, true, false, false],
+    );
+    const parts = ['Start date', 'Start date', 'End date', 'End date'].map((group) => ({ group }));
+    expect(has(['Month', 'Year', 'Month', 'Year'], parts)).toEqual([true, true, false, false]);
+  });
+
+  it('is on the job they’d take where it’s asked alone, or says so', () => {
+    expect(has(['Start date'])).toEqual([false]);
+    expect(has(['Start date', 'Salary', 'Name', 'End date'])).toEqual([false, false, false, false]);
+    expect(has(['End date', 'Start date'])).toEqual([false, false]);
+    for (const label of [
+      ...['Earliest start date', 'Available to start', 'When could you start?', 'Notice period'],
+      'Date available',
+    ]) {
+      expect(has([label, 'End date']), label).toEqual([false, false]);
+    }
+    for (const next of [
+      ...['To what extent do you agree?', 'End-to-end sailing', 'Contract end date'],
+      ...['Until when is your visa valid?', 'Trend dates', 'Date of birth'],
+    ]) {
+      expect(has(['Start date', next]), next).toEqual([false, false]);
+    }
   });
 });
 

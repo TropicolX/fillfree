@@ -6,28 +6,33 @@ import type { Field } from '../page/snapshot/fields';
  * the day they could start when they began the job they have.
  */
 
-const NOW = String.raw`\b(?:current(?:ly)?|present(?:ly)?|existing|at the moment|now|previous(?:ly)?|prior|former(?:ly)?|last|past|(?:most )?recent(?:ly)?|latest)\b`;
+const NOW = String.raw`\b(?:current(?:ly)?|present(?:ly)?|existing|at the moment|now|history|previous(?:ly)?|prior|former(?:ly)?|last|past|(?:most )?recent(?:ly)?|latest)\b`;
 /** Said by the ones who ask, and nothing of the person: "we'd like to know", "we currently pay". */
 const WE_ASK = /\bwe(?:'\p{L}+)?(?: (?:also|are|currently|do|now|only|will|would))* \p{L}+/gu;
 /** Liking to know something isn't liking to earn it. */
-const NOT_TO_KNOW = String.raw`(?! to (?!(?:be|earn|get|have|make|receive)\b))`;
-const WANTED = String.raw`\b(?:expect\w*|desir\w*|require(?:ments?)?|(?:(?:woul|')d (?:you )?like|want\w*|wish\w*|hop(?:e|ing))${NOT_TO_KNOW}|aim\w*|seek\w*|looking for|(?<!\bon[- ])target\w*|asking|accept(?:able|ing)?|ideal|preferred)\b(?! currency)`;
+const NOT_TO_KNOW = String.raw`(?! to (?!(?:achieve|be|earn|get|have|make|receive)\b))`;
+const WANTED = String.raw`\b(?:expect\w*|desir\w*|require(?:ments?)?|(?:(?:woul|')d (?:you )?like|want\w*|wish\w*|hop(?:e|ing))${NOT_TO_KNOW}|aim\w*|seek\w*|sought|request(?:ed|s)?|look(?:ing|out) for|looking to (?:achieve|be|earn|get|have|make|receive)|(?<!\bon[- ])target\w*|asking|accept(?:able|ing)?|ideal|preferred)\b(?! currency)`;
 /** Anything up to a word or a mark that sets two things side by side: "current and expected". */
-const TOGETHER = String.raw`(?:(?!\b(?:and|or|vs|versus|plus|than)\b|[/&,+.;:?(|\n]|\s[-–—]\s).)*?`;
+const TOGETHER = String.raw`(?:(?!\b(?:and|as well as|or|plus|so|than|versus|vs|with)\b|[/&,+.;:?(|\n]|\s[-–—]\s).)*?`;
 
 /** What they'd like, said as of now: "your current salary expectations", "currently looking for". */
 const WANTED_NOW = new RegExp(`${NOW}${TOGETHER}${WANTED}|${WANTED}${TOGETHER}${NOW}`, 'g');
 const SAYS_NOW = new RegExp(NOW);
-/** What they earn, with no word for when: "How much do you earn?", "What are you paid?". */
-const EARNS =
-  /\b(?:do|did) you (?:earn|make|receive|get paid)\b|\b(?:are|were) you (?:earning|making|receiving|paid|being paid|on(?! the\b))\b|\b(?:salary|pay|compensation) (?:history|on leaving)\b|\b(?:final|ending|leaving) (?:salary|pay|compensation)\b(?! (?:expect|require))/;
-/** Theirs, and what they earn unless something says it's what they'd like: "What is your salary?". */
-const WHAT_IS = /\bwhat(?:'s| is| are| was| were) your\b/;
 const LIKED = new RegExp(
   String.raw`${WANTED}|\b(?:anticipated|aspirations?|goals?|minimum|needs?|preferences?)\b`,
 );
 /** Theirs to name for a new job, but in a part on a past one it's what that one paid. */
 const RANGE = /\b(?:bands?|range)\b/;
+const WHAT_IS = /\bwhat(?:'s| is| are) your\b/;
+const PAY = /\b(?:compensation|ctc|income|pay|remuneration|salary|wages?)\b/;
+/** What a question on pay can say and still not say whose it is: "Annual salary (GBP, gross)". */
+const SAYS_NEITHER = new Set(
+  'salary compensation remuneration pay wage wages ctc package annual yearly base basic gross net total full time amount figure number per annum year a the in of for this role position job and or before tax please enter specify state required optional gbp usd eur k'.split(
+    ' ',
+  ),
+);
+const saysNeither = (words: string) =>
+  (words.match(/[\p{L}']+/gu) ?? []).every((word) => SAYS_NEITHER.has(word));
 
 /** The day a job they have, or had, began: "Current job start date", "Current or last role". */
 const THEN = '(?:current|present|previous|prior|former|past|last|(?:most )?recent|latest)';
@@ -73,14 +78,43 @@ function isInPastPart({ group }: Field): boolean {
   return ON_A_JOB.test(heading) || (PAST_PART.test(heading) && !NEW_JOB_TOO.test(heading));
 }
 
-/** Whether a question about pay asks, or asks too, what they earn or have earned. */
+/**
+ * Whether a question about pay asks, or asks too, what they earn or have earned: where it says
+ * neither that nor what they'd like, it does, unless it's no more than "Salary".
+ */
 export function asksWhatTheyEarn(field: Field): boolean {
+  const label = plain(field.label).replace(WE_ASK, ' ');
   const inPastPart = isInPastPart(field);
-  // The "current" of "Your current job" isn't the pay's: "Desired salary" can be asked there.
-  const words = asked(inPastPart ? { ...field, group: '' } : field).replace(WE_ASK, ' ');
-  const isTheirs = inPastPart || (WHAT_IS.test(words) && !RANGE.test(words));
-  if (EARNS.test(words) || (isTheirs && !LIKED.test(words))) return true;
-  return SAYS_NOW.test(words.replace(WANTED_NOW, ' '));
+  // The "current" of a heading isn't the pay's: "Desired salary" can be asked in "Your current job".
+  const isAlone = inPastPart || LIKED.test(label);
+  const words = asked(isAlone ? { ...field, group: '' } : field).replace(WE_ASK, ' ');
+  if (SAYS_NOW.test(words.replace(WANTED_NOW, ' '))) return true;
+  if (LIKED.test(words)) return false;
+  if (inPastPart) return true;
+  const pay = PAY.test(label) ? label : `${label} ${plain(field.group)}`;
+  return !(RANGE.test(pay)
+    ? saysNeither(pay.replace(RANGE, ' ').replace(WHAT_IS, ' '))
+    : saysNeither(pay));
+}
+
+/** When something ended, as a label or its heading says it: "End date (MM/YYYY)", "Date left". */
+const ENDED =
+  /^(?:end(?:ing)?|finish(?:ing)?|leaving) date\b|^date (?:ended|finished|left)\b|^(?:ended|to|until)\W*$/;
+/** How soon a start's end comes after it: "Start month", "Start year", "End month". */
+const SOON_AFTER = 2;
+
+/**
+ * Whether a start date is asked with its end, among a form's fields: that's a job or a course they
+ * had, though nothing else says so. The job they'd take has a start alone.
+ */
+export function hasItsEnd(field: Field, form: readonly Field[]): boolean {
+  const label = plain(field.label);
+  if (LIKED_START.test(label) || COULD_START.test(label)) return false;
+  if (!/\bstart(?:ed|ing)?\b/.test(asked({ ...field, hint: '' }))) return false;
+  const at = form.indexOf(field) + 1;
+  return form
+    .slice(at, at + SOON_AFTER)
+    .some((next) => [next.label, next.group].some((words) => ENDED.test(plain(words).trim())));
 }
 
 /** Whether a question about a start date is on a job they have or had, or on their studies. */
