@@ -210,9 +210,23 @@ const POLITELY =
 
 /** Telling them to answer something of its own: "Walk us through what …", "Describe your role …". */
 const ASKS_ITS_OWN = new RegExp(
-  String.raw`${ASKS.source}(?:\s+(?:us|me|with|through|about))*[\s,:]+(?:(?:what|why|how|which|who|whose)|(?:your|the) (?:role|part|goal|approach|result|outcome|impact))\b`,
+  // Not "when": "Tell us about when a plan fell through." asks for the story.
+  String.raw`${ASKS.source}(?:\s+(?:us|me|with|through|about|briefly|a (?:bit|little)|in (?:detail|your own words)))*[\s,:]+(?:(?:what|why|how|which|who|whose|where|whether|if)|(?:your|the) (?:role|part|goal|approach|actions?|steps|result|outcome|impact))\b`,
   'i',
 );
+
+/** What asks something of its own in another language, with none of its question words. */
+const ITS_OWN_IN: Readonly<Partial<Record<Language, string>>> = {
+  de: '(?:Ihre|deine|eure) (?:Rolle|Aufgabe)',
+  fr: "ce (?:que|qui|qu(?=[’']))|(?:votre|ton) rôle",
+  es: 'lo que|(?:tu|su) (?:papel|rol|función)',
+  nl: '(?:je|jouw|uw) rol',
+  pt: '(?:o )?(?:seu|teu) papel',
+  it: '(?:quello|ciò) che|il (?:tuo|suo) ruolo',
+  sv: 'det (?:du|ni|som)|(?:din|er) roll',
+  no: 'det (?:du|dere|som)|din rolle|rollen din',
+  da: 'det,? (?:du|I|som)|din rolle',
+};
 
 /** Words that join a clause to what's told as often as they ask: "une situation où …", "en gång när …". */
 const WHERE_OR_WHEN = new Set(
@@ -222,15 +236,19 @@ const WHERE_OR_WHEN = new Set(
 /** Whom it says to tell, between the telling and what's asked: "Erzählen Sie uns, wo …". */
 const WHOM = 'sie|uns|mir|nous|moi|nos|me|ons|mij|oss|os|mig|meg';
 
-/** Whether words in another language than English tell them to answer, and only to tell a story. */
-function asksForStoryIn(part: string, asking: AskingIn): boolean {
-  const { tells } = readingOf(asking);
-  if (tells?.test(part) !== true) return false;
+/** Whether a part that tells them to answer, in another language than English, only asks for a story. */
+function asksForStoryIn(
+  part: string,
+  language: Language,
+  asking: AskingIn,
+  tells: RegExp,
+): boolean {
   const said = (words: readonly string[]) => `(?:${words.join('|')})(?!${LETTER})`;
   const anywhere = asking.asks.filter((word) => !WHERE_OR_WHEN.has(word));
+  // Straight after the telling these ask too: "Beschreiben Sie, wo Sie …", "Décrivez ce que …".
+  const straight = `${said(asking.asks)}|(?:(?:de|di|sobre|om|over|von) )?${said([ITS_OWN_IN[language] ?? '(?!)'])}`;
   return !new RegExp(
-    // Straight after the telling, "where" asks too: "Beschreiben Sie, wo Sie …".
-    `(?<!${LETTER})${said(anywhere)}|${tells.source}(?:[ -](?:${WHOM})(?!${LETTER}))*[\\s,:]+${said(asking.asks)}`,
+    `(?<!${LETTER})${said(anywhere)}|${tells.source}(?:[ -](?:${WHOM})(?!${LETTER}))*[\\s,:]+(?:${straight})`,
     'iu',
   ).test(part);
 }
@@ -240,9 +258,12 @@ function asksForStory(asked: string, language: Language): boolean {
   const part = asked.replace(POLITELY, '');
   // "Have you led a crew?" has an answer of its own.
   if (part === asked && asked.includes('?')) return false;
-  if (ASKS.test(part)) return !ASKS_ITS_OWN.test(part);
+  // Its own language first: "describe" tells in Spanish as it does in English.
   const asking = ASKING_IN[language];
-  return asking !== undefined && asksForStoryIn(part, asking);
+  const { tells } = readingOf(asking);
+  if (asking !== undefined && tells?.test(part) === true)
+    return asksForStoryIn(part, language, asking, tells);
+  return ASKS.test(part) && !ASKS_ITS_OWN.test(part);
 }
 
 /**

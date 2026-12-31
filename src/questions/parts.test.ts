@@ -232,6 +232,8 @@ describe('the parts a story answers', () => {
       ['da', 'Beskriv en situation, hvor en plan gik galt.', 'Hvad gjorde du?'],
       ['sv', 'Berätta om en gång när en plan gick fel.', 'Vad gjorde du?'],
       ['it', 'Raccontaci di quando un piano è fallito.', 'Cosa hai fatto?'],
+      ['es', 'Describe una situación en la que fallaste.', '¿Qué hiciste?'],
+      ['de', 'Describe a crossing you led.', 'Was haben Sie getan?'],
     ] as const)
       expect(answered(`${asks} ${first}`, language), asks).toEqual([first]);
   });
@@ -249,6 +251,11 @@ describe('the parts a story answers', () => {
       'Tell us about what you built and why it mattered.',
       'Tell us which project you are proudest of, and why it mattered.',
       'Describe your role in the project. What was the result?',
+      'Describe briefly what you built and why.',
+      'Tell us a bit about what you built and why.',
+      'Tell us where you worked and what you learned.',
+      'Tell us whether you have led a crew. What went well?',
+      'Explain the steps you took, and how it ended.',
     ])
       expect(answered(question), question).toEqual(partsOf(question));
     expect(answered('Beschreiben Sie, was Sie gebaut haben. Warum war es wichtig?', 'de')).toEqual([
@@ -260,6 +267,13 @@ describe('the parts a story answers', () => {
       ['de', 'Erzählen Sie uns, wo Sie gearbeitet haben.', 'Was haben Sie gelernt?'],
       ['de', 'Beschreiben Sie kurz, was Sie gebaut haben.', 'Was haben Sie gelernt?'],
       ['fr', 'Racontez-nous où vous avez travaillé.', 'Pourquoi ?'],
+      ['es', 'Describe cómo lideraste al equipo.', '¿Qué aprendiste?'],
+      // ... with none of its question words.
+      ['fr', 'Décrivez ce que vous avez fait.', 'Pourquoi ?'],
+      ['it', 'Descrivi quello che hai fatto.', 'Perché?'],
+      ['sv', 'Berätta om det du byggde.', 'Varför var det viktigt?'],
+      ['de', 'Beschreiben Sie Ihre Rolle im Projekt.', 'Was war das Ergebnis?'],
+      ['nl', 'Beschrijf je rol in het project.', 'Wat was het resultaat?'],
     ] as const)
       expect(answered(`${asks} ${next}`, language), asks).toEqual([asks, next]);
     expect(answered('1) Ihre Rolle 2) Was haben Sie gelernt?', 'de')).toEqual([
