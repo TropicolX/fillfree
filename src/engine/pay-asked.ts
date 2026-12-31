@@ -12,13 +12,13 @@ type Per = SalaryRange['per'] | 'fortnight' | 'week' | 'day';
 
 /**
  * A time to be paid for, however it's put: "per hour", "an hour", "by the hour", "/hour". Not one
- * to work in: "40 hours per week", "2 days a week".
+ * to work in: "40 hours per week", "37.5h/week", "2 days a week".
  */
 const by = (time: string) =>
-  String.raw`(?<!\b(?:days|hours|hrs) ?)(?:\b(?:per|an?|each|every|by the)[ -](?:calendar |working )?(?:${time})\b|\/ ?(?:${time})\b)`;
+  String.raw`(?<!(?:\b(?:days|hours|hrs)|\d ?h) ?)(?:\b(?:per|an?|each|every|by the)[ -](?:calendar |working )?(?:${time})\b|\/ ?(?:${time})\b)`;
 const PERIODS: readonly (readonly [Per, RegExp])[] = [
-  ['hour', new RegExp(String.raw`\bhourly\b|${by('hour|hr')}|\bp\/h\b`)],
-  ['day', new RegExp(String.raw`\bdaily\b|\bday rate\b|${by('day')}`)],
+  ['hour', new RegExp(String.raw`\bhourly\b|${by('hour|hr')}|\/ ?h\b`)],
+  ['day', new RegExp(String.raw`\bdaily\b|\bday rate\b|${by('day|diem')}`)],
   ['week', new RegExp(String.raw`\bweekly\b|${by('week|wk')}`)],
   ['fortnight', new RegExp(String.raw`\bfortnightly\b|\bbi-?weekly\b|${by('fortnight')}`)],
   ['month', new RegExp(String.raw`\bmonthly\b|${by('month|mth|mo')}|\bpcm\b`)],
@@ -39,7 +39,7 @@ function isByAnother(words: string, per: Per): boolean {
 const TELL = String.raw`you(?: \w+){0,4} (?:advise|confirm|give|include|indicate|let|list|provide|specify|state|tell|share|sharing|telling)\b`;
 /** Asking what they have in mind: "Do you have a desired salary?", not "any objection to the pay". */
 const HAVE = String.raw`you have (?:(?:an?|annual|any|base|desired|expected|minimum|particular|preferred|specific|target) )*(?:compensation|pay|salary)\b`;
-const OPENS = '(?:are|can|could|did|do|does|is|will|would)';
+const OPENS = '(?:are|can|could|did|do|does|has|have|is|was|were|will|would)';
 /** Whom it's asked of, right after that: "and will it suit you", but not "and will consider". */
 const ASKED_OF = '(?:an?|it|our|that|the|these|this|those|we|you|your)';
 /**
@@ -50,8 +50,9 @@ const ASKED_OF = '(?:an?|it|our|that|the|these|this|those|we|you|your)';
 const NOT_FOR_A_RANGE = new RegExp(
   [
     String.raw`(?:(?:^|[.?!:;,()—] *| [-–] )${OPENS}|\b(?:and|but|or) ${OPENS}(?= ${ASKED_OF}\b))\b(?! (?:be\b|not\b|${TELL}|${HAVE}))`,
-    String.raw`\bconfirm (?:it|our|that|the|this|you)\b`,
-    String.raw`\b(?:confirm|indicate|know|say|specify|state|tell (?:me|us)) (?:if|whether)\b`,
+    // All but "confirm your salary expectations".
+    String.raw`\bconfirm (?!(?:desired|expected|salary (?:expectation|requirement)s?|your)\b)`,
+    String.raw`\b(?:advise|indicate|know|say|specify|state|tell (?:me|us)) (?:if|whether)\b`,
     String.raw`^\W*(?:(?:desired|preferred|salary) |(?:in )?(?:what|which) )?currency\b`,
   ].join('|'),
 );
