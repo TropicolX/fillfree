@@ -121,6 +121,8 @@ const HIRER = '(?:manager|partner|coordinator|specialist|advis[eo]r)s?(?!\\p{L})
 const HIRES = String.raw`(?! (?:(?:scheme|program(?:me)?)s? )?(?:(?:recruiter|sourcer)s?(?!\p{L})|talent acquisition|(?:talent|recruit(?:ing|ment)) ${HIRER}))`;
 /** What a ladder's jobs are called, for its rungs that are something else before other words. */
 const ON_A_LADDER = String.raw`(?=(?: \S+){0,3} (?:engineer|developer|programmer|scientist|architect|designer|analyst|consultant|researcher)s?(?!\p{L}))`;
+/** Those "staff" is a rank before, as the level filter has it: a staff analyst is no lead. */
+const HAS_STAFF = String.raw`(?=(?: \S+){0,2} (?:engineer|developer|scientist|designer|architect|researcher)s?(?!\p{L}))`;
 /**
  * Each level by its names. Those of a title ("Senior Designer") are found as they're typed, so
  * alone they ask for nothing more: `isTitle`.
@@ -162,7 +164,7 @@ const LEVEL_PHRASES: readonly { levels: readonly Level[]; words: RegExp; isTitle
   {
     levels: ['senior'],
     words: phrase(
-      String.raw`seniors?${RUNG}(?! (?:living|citizens?|cent(?:er|re)s?|housing)(?!\p{L}))|snr\.?|sr\.?`,
+      String.raw`seniors?${RUNG}(?! (?:living|citizens?|cent(?:er|re)s?|housing|vice)(?!\p{L}))|snr\.?|sr\.?`,
     ),
     isTitle: true,
   },
@@ -170,11 +172,18 @@ const LEVEL_PHRASES: readonly { levels: readonly Level[]; words: RegExp; isTitle
     levels: ['lead'],
     // A school's principal and a staff nurse aren't on one of these ladders.
     words: phrase(
-      String.raw`(?:(?:team|tech(?:nical)?) )?leads?${RUNG}(?! gen)|(?:principal|staff)(?:[- ]level|${ON_A_LADDER})`,
+      String.raw`(?:(?:team|tech(?:nical)?) )?leads?${RUNG}(?! gen)|(?:principal|staff)[- ]level|principal${ON_A_LADDER}|staff${HAS_STAFF}`,
     ),
     isTitle: true,
   },
-  { levels: ['director'], words: phrase(`directors?${RUNG}|head of|vps?`), isTitle: true },
+  {
+    levels: ['director'],
+    // The whole of the rank, so that "senior" before it is no level of its own.
+    words: phrase(
+      `directors?${RUNG}|head of|vps?|(?:(?:senior|executive|assistant) )?vice[- ]presidents?`,
+    ),
+    isTitle: true,
+  },
 ];
 
 /** Whatever level or way of working a sentence can rule out, and those that are one in some places. */

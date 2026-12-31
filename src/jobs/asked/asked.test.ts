@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { askedIn, type Among } from './asked';
+import { levelOf } from '../search';
 import { jobsIn, townsAmong } from './made-up';
 
 /* What a sentence asks for, each part by the ways people say it. */
@@ -104,11 +105,34 @@ describe('what a sentence asks for', () => {
       ...['engineer', 'developer', 'programmer', 'scientist', 'architect', 'designer', 'analyst'],
       ...['consultant', 'researcher', 'ferry engineer', 'ferry port engineer'],
     ]) {
-      eachAsks({ role, where: 'Kiel', levels: ['lead'] }, `{staff,principal} ${role} in Kiel`);
+      eachAsks({ role, where: 'Kiel', levels: ['lead'] }, `principal ${role} in Kiel`);
       eachAsks({ role, where: 'Kiel', levels: ['mid'] }, `mid ${role} in Kiel`);
+      // "Staff" is a rank here where the filter has it as one, or the title typed isn't found.
+      const isRank = levelOf(`staff ${role}`) === 'lead';
+      eachAsks(
+        {
+          role: isRank ? role : `staff ${role}`,
+          where: 'Kiel',
+          ...(isRank && { levels: ['lead'] }),
+        },
+        `staff ${role} in Kiel`,
+      );
     }
+    for (const rank of ['vice president', 'vice-president', 'senior vice president', 'svp of'])
+      expect(levelOf(`${rank} ferries`), rank).toBe('director');
+    eachAsks(
+      { role: 'ferries', where: 'Kiel', levels: ['director'] },
+      '{,senior ,executive ,assistant }{vice president,vice-president} ferries in Kiel',
+    );
     for (const role of [
-      ...['staff cook', 'principal', 'assistant principal', 'principal cook', 'lead generation'],
+      ...[
+        'staff cook',
+        'staff port data platform engineer',
+        'principal',
+        'assistant principal',
+        'principal cook',
+        'lead generation',
+      ],
       ...['mid-ship cook', 'mid cook', 'mid market', 'mid market analyst', 'mid Atlantic cook'],
       ...[
         'senior living',
