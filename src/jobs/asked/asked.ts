@@ -44,48 +44,7 @@ const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 const ENDS = String.raw`(?=\s*(?:$|[\n,;.!?)])| (?:in|at|for|near|from|n?or|and|with|that)(?!\p{L}))`;
 
 /** What a phrase after it isn't asked for: "no internships", "not looking for internships". */
-const NOT_ASKED = String.raw`(?:no|not|non|without|never|cannot|(?:do|does|ca|wo|is|are)n’?t)(?:[ -]+(?:an?|any|the|need|needing|want|offer|require|requiring|looking|interested|open|show|me|work|working|based|for|to|be|in|at))*[ -]*`;
-/** What else a sentence rules out in the same breath: "no junior or senior roles". */
-const THIS = String.raw`(?:(?:new )?grad(?:uate)?s?|intern(?:ship)?s?|placements?|apprenticeships?|entry[- ]level|mid(?:[- ]level)?|juniors?|seniors?|leads?|directors?|hybrid|on-?site)(?: (?:jobs?|roles?|positions?))?`;
-const NOT = new RegExp(String.raw`(?<!\p{L})${NOT_ASKED}(?:${THIS} n?or (?:an? |any )?)*$`, 'iu');
-/**
- * "No senior, lead or director roles": a comma before an "or" is one too, but not in "no
- * internships, junior or mid level cook".
- */
-const NONE_OF_THESE = new RegExp(
-  String.raw`(?<!\p{L})${NOT_ASKED}${THIS}(?:, ${THIS})+,? n?or (?=${THIS}${ENDS})`,
-  'giu',
-);
-
-/** A sentence whose phrases are taken out one by one, a line break left where each was. */
-class Sentence {
-  left: string;
-  constructor(typed: string) {
-    this.left = typed
-      .replace(/['‘]/g, '’')
-      .replace(/["“”\s]+/g, ' ')
-      .trim();
-  }
-
-  /** Takes the first of a phrase out, unless it's one they say they don't ask for. */
-  take(words: RegExp, is: (found: RegExpExecArray) => boolean = () => true): boolean {
-    for (const found of this.left.matchAll(words)) {
-      const before = this.left.slice(0, found.index);
-      if (NOT.test(before) || !is(found)) continue;
-      this.left = `${before}\n${this.left.slice(found.index + found[0].length)}`;
-      return true;
-    }
-    return false;
-  }
-
-  /** Takes every one of a phrase out, and says whether there was any. */
-  takeAll(words: RegExp): boolean {
-    let some = false;
-    while (this.take(words)) some = true;
-    return some;
-  }
-}
-
+const NOT_ASKED = String.raw`(?:no|not|non|without|never|cannot|(?:do|does|ca|wo|is|are)n’?t)(?:[ -]+(?:an?|any|the|need|needing|want|offer|require|requiring|looking|interested|open|show|me|work|working|based|willing|able|happy|ready|for|to|be|in|at))*[ -]*`;
 const PAID = phrase(PAY);
 
 /** What starts a sentence, or stands in it, and asks for nothing. */
@@ -95,7 +54,7 @@ const ASKING = phrase(
     '(?:show|give|find|get|tell|bring) (?:me|us)|(?:look|search|hunting) for',
     'help (?:me|us)(?! (?:with |to )?(?:my |the )?mov(?:e|ing))',
     'right now|at the moment|currently|(?:wh(?:at|ere|o)|how)(?:’re)?',
-    '(?:willing|able|happy|ready|want|wanting|hoping|planning|looking) to (?:move|relocate)(?! (?:me|us|you)(?!\\p{L}))',
+    '(?:not |don’?t )?(?:willing|able|happy|ready|want|wanting|hoping|planning|looking) to (?:move|relocate)(?! (?:me|us|you)(?!\\p{L}))',
     'i(?:’m| am) (?:moving|relocating)|open to|full[- ]time|permanent',
     `(?:any|a) (?:big |major )?(?:city|town)${ENDS}|(?:big|major) cities|anything|not (?:just|only)`,
     'right to work|if it',
@@ -189,20 +148,67 @@ const LEVEL_PHRASES: readonly { levels: readonly Level[]; words: RegExp; isTitle
   { levels: ['director'], words: phrase(`directors?${RUNG}|head of|vps?`), isTitle: true },
 ];
 
+/** Whatever level or way of working a sentence can rule out, and those that are one in some places. */
+const RULED_OUT = [...LEVEL_PHRASES.map(({ words }) => words), HYBRID, ONSITE]
+  .map(({ source }) => source)
+  .join('|');
+/** What else it rules out in the same breath: "no junior or senior roles". */
+const THIS = String.raw`(?:${RULED_OUT}|principal|staff|trainees?|apprentices?)${RUNG}(?: (?:jobs?|roles?|positions?|schemes?|program(?:me)?s?))?`;
+const NOT = new RegExp(String.raw`(?<!\p{L})${NOT_ASKED}(?:${THIS} n?or (?:an? |any )?)*$`, 'iu');
+/**
+ * "No senior, lead or director roles": a comma before an "or" is one too, but not in "no
+ * internships, junior or mid level cook".
+ */
+const NONE_OF_THESE = new RegExp(
+  String.raw`(?<!\p{L})${NOT_ASKED}${THIS}(?:, ${THIS})+,? n?or (?=${THIS}${ENDS})`,
+  'giu',
+);
+
+/** A sentence whose phrases are taken out one by one, a line break left where each was. */
+class Sentence {
+  left: string;
+  constructor(typed: string) {
+    this.left = typed
+      .replace(/['‘]/g, '’')
+      .replace(/["“”\s]+/g, ' ')
+      .trim();
+  }
+
+  /** Takes the first of a phrase out, unless it's one they say they don't ask for. */
+  take(words: RegExp, is: (found: RegExpExecArray) => boolean = () => true): boolean {
+    for (const found of this.left.matchAll(words)) {
+      const before = this.left.slice(0, found.index);
+      if (NOT.test(before) || !is(found)) continue;
+      this.left = `${before}\n${this.left.slice(found.index + found[0].length)}`;
+      return true;
+    }
+    return false;
+  }
+
+  /** Takes every one of a phrase out, and says whether there was any. */
+  takeAll(words: RegExp): boolean {
+    let some = false;
+    while (this.take(words)) some = true;
+    return some;
+  }
+}
+
 /** What's said of help with a move: "sponsorship available", "relocation is provided". */
 const IS_THERE =
   '(?: (?:is |are )?(?:available|offered|provided|included|needed|required|necessary))';
+/** Whose job is another's visa or move. */
+const OFFICER = String.raw`(?:officer|manager|coordinator|consultant|advis[eo]r|specialist|clerk|administrator|process(?:ing|or))s?(?!\p{L})`;
 /**
  * What's after one of these words where it's what they ask for, and no part of a title: "visa
  * officer", "sponsorship and events manager" and "permit to work coordinator" are jobs.
  */
-const IS_ASKED = String.raw`(?! (?:to work|and \p{L}+) (?:officer|manager|coordinator|consultant|advis[eo]r|specialist|clerk|administrator)s?(?!\p{L}))(?:${ENDS}|(?=(?:${IS_THERE}| (?:of|to|an?|my|your|the|is|are|me|please|work permits?|jobs?|roles?|positions?|companies|company|employers?))(?!\p{L})))`;
+const IS_ASKED = String.raw`(?! (?:to work|and \p{L}+) ${OFFICER})(?:${ENDS}|(?=(?:${IS_THERE}| (?:of|to|an?|my|your|the|is|are|me|please|work permits?|jobs?|roles?|positions?|companies|company|employers?))(?!\p{L})))`;
 /** Visa's a company too: "jobs at Visa". */
 const VISA = '(?:(?<!(?:at|for) )visas?|permits?)';
 /** One named by its kind, which no title is. */
 const KIND = String.raw`(?:(?:skilled[- ]worker|tier[- ]?2) visas?|(?:h-?1-?b|(?:eu )?blue cards?|green cards?)(?: visas?)?)`;
 const SPONSOR = 'sponsor(?:s|ed|ing|ships?)?';
-const SPONSORED = String.raw`(?:(?:${KIND}|work(?:ing)? visas?)(?: ${SPONSOR})?|(?:skilled[- ]worker|tier[- ]?2) ${SPONSOR}|${VISA} (?:sponsor\w*|support)|(?:${VISA}|${SPONSOR})${IS_ASKED})`;
+const SPONSORED = String.raw`(?:(?:${KIND}|work(?:ing)? visas?)(?: ${SPONSOR}| holders)?|(?:skilled[- ]worker|tier[- ]?2) ${SPONSOR}|${VISA} (?:sponsor\w*|support|holders)|sponsor(?:s|ing)? ${VISA}|(?:${VISA}|${SPONSOR})${IS_ASKED})`;
 const SPONSORS = phrase(`${SPONSORED}${IS_THERE}?`);
 const RELOCATE = 'relocat(?:ion|es?|ing)';
 const RELOCATION = String.raw`${RELOCATE}(?: (?:support|packages?|assistance|help|aid|allowance|costs?)|${IS_ASKED})`;
@@ -212,18 +218,23 @@ const RELOCATE_IN = phrase(RELOCATE);
 const UNNEEDED = `(?:${SPONSORED}|${RELOCATION})`;
 /** Who needs none can take any job: "I don't need a visa", "no sponsorship or relocation needed". */
 const NO_VISA = phrase(
-  `(?<!have )${NOT_ASKED}${UNNEEDED}(?: n?or (?:an? |any )?${UNNEEDED})*${IS_THERE}?`,
+  `(?<!have )${NOT_ASKED}${UNNEEDED}(?:(?: n?or)? (?:an? |any )?${UNNEEDED})*${IS_THERE}?`,
 );
-const WITH_ONE = String.raw`(?:an? |my )?(?:valid |current )?(?:${KIND}|(?:(?!no )\p{L}+ )?(?:work |working )?${VISA})(?! (?:sponsor|support))`;
-/** Nor does who has one: "I have a work permit", "I'm a cook with a visa". */
+/** The few words before one that say which: "a youth mobility visa", but not "an offer and need a visa". */
+const WHICH = String.raw`(?:(?!(?:to|want|(?:need|requir)\p{L}*)(?!\p{L}))[\p{L}-]+ ){0,4}`;
+const WITH_ONE = String.raw`${WHICH}(?:${KIND}|${VISA})(?! (?:sponsor|support|${OFFICER}))`;
+/** Nor does who has one: "I have a work permit", "I'm a cook with a visa", "I'm a visa holder". */
 const HAS_VISA = phrase(
   [
-    `(?<!(?:that|which) )(?:(?:already )?have(?: got)?|hold|i’ve(?: got)?) ${WITH_ONE}`,
+    `(?<!(?:that|which|to) )(?:(?:already )?have(?: got)?|hold|i’ve(?: got)?) ${WITH_ONE}`,
     // Not "I'm looking for a cook job with a visa".
-    `(?<=(?:^|[,;.\\n] ?|i(?:’m| am) (?:(?!(?:jobs?|roles?|positions?|work)(?!\\p{L}))[^,;.\\n])*))with (?=an? |my )${WITH_ONE}`,
+    `(?<=(?:^|[,;.] ?|i(?:’m| am) (?:(?!(?:jobs?|roles?|positions?|work)(?!\\p{L}))[^,;.\\n])*))with (?=an? |my )${WITH_ONE}`,
+    `(?<=i(?:’m| am) )${WITH_ONE} holder|(?:an? )?(?:${KIND}|(?:work |working )?${VISA}) holder`,
   ].join('|'),
 );
-const LACKS_VISA = phrase(`(?:have no|don’?t have|haven’?t(?: got)?) ${WITH_ONE}`);
+const LACKS_VISA = phrase(
+  `(?:have no|(?:do not|don’?t)(?: currently| yet)? have|have(?: not|n’?t)(?: got)?) ${WITH_ONE}`,
+);
 const LICENSED = phrase(
   'licen[cs]ed (?:(?:visa )?sponsors?|to sponsor)|(?:could|might|may) sponsor',
 );
@@ -285,7 +296,7 @@ const OF_A_SENTENCE = new Set(
     'job jobs wanted role roles position positions opening openings vacancy vacancies opportunity ' +
     'opportunities listing listings gig gigs career careers work working offer offers offered ' +
     'offering provide provides providing give gives giving company companies employer employers hiring hire hires ' +
-    'based available posted new show find get want need will do level levels scheme schemes ' +
+    'based available posted new show find get want need needing require requires requiring will do level levels scheme schemes ' +
     'starting best top good great timezone timezones eligible authorized ' +
     'authorised accept accepts accepting candidates'
   ).split(' '),
@@ -370,11 +381,11 @@ export function askedIn(typed: string, { towns, currenciesIn, sources }: Among):
   const isNewest = sentence.takeAll(NEWEST);
   const isEnglish = sentence.take(ENGLISH);
 
-  for (const unneeded of [NO_VISA, HAS_VISA]) sentence.takeAll(unneeded);
+  // "I don't currently have a visa" before "have a visa".
+  const [, isWithout] = [NO_VISA, LACKS_VISA, HAS_VISA].map((words) => sentence.takeAll(words));
   const isLicensed = sentence.takeAll(LICENSED);
   const isSponsored =
-    [LACKS_VISA, SPONSORS].filter((words) => sentence.takeAll(words)).length > 0 ||
-    sentence.take(SPONSOR_IN, isBeforePlace);
+    sentence.takeAll(SPONSORS) || isWithout === true || sentence.take(SPONSOR_IN, isBeforePlace);
   // "Help relocating to Norway" before "relocating to Norway", and that before "relocating".
   const [isHelpedMoving, , isRelocated] = [HELPS, MOVING_TO, RELOCATES].map((words) =>
     sentence.takeAll(words),

@@ -227,6 +227,7 @@ describe('what a sentence asks for', () => {
         `relocation and travel ${job} in Kiel`,
       );
     }
+    eachAsks({ role: 'visa processing', where: 'Kiel' }, 'I have visa processing jobs in Kiel');
     // Who has one needs none, and who has none does.
     eachAsks(
       { role: 'cook', where: 'Kiel' },
@@ -238,11 +239,21 @@ describe('what a sentence asks for', () => {
       ...['I have {an H1B,an H-1B visa,a blue card,an EU blue card,a green card}, cook in Kiel'],
       ...['I have a {skilled worker,skilled-worker,tier 2,tier2} visa, cook in Kiel'],
       ...['I’m a cook with {an H1B,a blue card}, in Kiel'],
+      ...['I have a {youth mobility,post-study work,working holiday} visa, cook in Kiel'],
+      ...['I’m a {green card,H1B visa,visa,UK work permit} holder, cook in Kiel'],
+      ...['{,an }H1B holder, cook in Kiel', '{,a }{work ,working ,}visa holder, cook in Kiel'],
     );
     eachAsks(
       { role: 'cook', where: 'Kiel', moving: 'sponsors' },
       ...['I {have no,don’t have a,dont have a,haven’t a,haven’t got a} visa, cook in Kiel'],
       ...['I {have no,don’t have a} {work permit,blue card,H1B}, cook in Kiel'],
+      ...['I {do not,don’t}{, currently, yet} have a visa, cook in Kiel'],
+      ...['I have not {,got }a visa, cook in Kiel'],
+      // Nor do they have one that they say they need.
+      ...['I have {,to }{to get,to have} a visa, cook in Kiel'],
+      ...['I have an offer and {need,want,require} a visa, cook in Kiel'],
+      ...['I have an offer {needing,requiring} a visa, cook in Kiel'],
+      ...['cook jobs in Kiel for {H1B,work visa} holders'],
       ...['I have {,a }visa {sponsor,sponsorship,support}, cook in Kiel'],
       ...['I’m a cook with a visa {sponsorship,support} need, in Kiel'],
       ...[
@@ -309,6 +320,7 @@ describe('what a sentence asks for', () => {
       ...['I’m moving to Norway', 'I want to move to Norway'],
       ...['{willing,able,happy,ready,open} to {move,relocate} to Norway'],
       ...['{want,wanting,hoping,planning,looking} to {move,relocate}, in Norway'],
+      ...['I’m not {willing,able} to {move,relocate}, in Norway', 'don’t want to move, in Norway'],
       ...['{relocate,relocating} to Norway', '{relocate,relocating} from Kiel to Norway'],
       ...['I{’m, am} {moving,relocating}, in Norway'],
     );
@@ -327,6 +339,7 @@ describe('what a sentence asks for', () => {
       ...['no visa {,is }{needed,required,necessary} in Kiel', 'no permits are needed in Kiel'],
       ...['no visa {or,nor} {,a ,an ,any }{sponsorship,relocation} in Kiel'],
       ...['I don’t need a visa or sponsorship or relocation in Kiel'],
+      ...['companies {not willing to,that can’t,that don’t} sponsor {,a }visa{,s} in Kiel'],
       ...['no relocation {,support ,package }needed in Kiel', 'without a visa to work in Kiel'],
     );
     eachAsks({ role: 'not remote', where: 'Kiel' }, 'not remote in Kiel');
@@ -356,6 +369,9 @@ describe('what a sentence asks for', () => {
       ],
       ['no junior or senior or lead or hybrid', 'no junior, senior, lead or hybrid jobs'],
       ['cannot onsite', 'I cannot work onsite', 'cannot be onsite'],
+      ...(['able', 'willing', 'happy', 'ready'] as const).map(
+        (is) => [`not ${is} onsite`, `not ${is} to work onsite`] as const,
+      ),
       ['not office', 'not based in the office'],
     ] as const) {
       eachAsks({ role, where: 'Kiel' }, ...ways.map((way) => `${way} in Kiel`));
@@ -364,7 +380,10 @@ describe('what a sentence asks for', () => {
     for (const other of [
       ...['new grad', 'grad', 'graduate', 'intern', 'internship', 'placement', 'apprenticeship'],
       ...['entry-level', 'entry level', 'mid', 'mid-level', 'senior', 'lead', 'director', 'hybrid'],
-      ...['onsite', 'on-site'],
+      ...['onsite', 'on-site', 'in-office', 'principal', 'staff', 'head of', 'vp', 'co-op'],
+      ...['trainee', 'trainees', 'apprentice', 'apprentices', 'working student', 'traineeship'],
+      ...['graduate scheme', 'graduate schemes', 'graduate program', 'graduate programme'],
+      ...['lead program', 'lead programme', 'lead programmes', 'principal level'],
     ]) {
       expect(asked(`no ${other} or junior cooks`)?.search.levels, other).toBeUndefined();
     }
