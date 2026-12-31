@@ -11,8 +11,8 @@ const CHECKOUT =
 const TURNED_DOWN =
   'I once emailed 400 customers a discount code that didn’t work. I’d tested it on my own account, which turned out to be the only one it worked on. I told my manager before support could, sent a working code within the hour, and added a two-line apology that got more replies than the offer did. Now I test everything from an account that isn’t mine.';
 
-const habits = (answer: string, theirs?: string) =>
-  habitsIn(answer, theirs).map(({ habit }) => habit);
+const habits = (answer: string, theirs = '') =>
+  habitsIn(answer, { theirs }).map(({ habit }) => habit);
 
 describe('the habits that give an answer away', () => {
   it('are none in the two answers a person approved', () => {
@@ -143,6 +143,50 @@ describe('the habits that give an answer away', () => {
     expect(habits('The gate broke. They thanked me and it taught me to look down.', told)).toEqual(
       [],
     );
+  });
+
+  it('are the AI’s beside theirs, as only a phrase they said is passed over', () => {
+    const plain = 'So I put salt down and let the cars off.';
+    // Whether in one sentence, further on, or by another sign in the last line.
+    expect(
+      habitsIn(`I took ownership of the ramp. ${plain} The stakeholders were dry.`, {
+        theirs: 'I took ownership',
+      }),
+    ).toEqual([{ habit: 'words of an advert', words: 'stakeholders' }]);
+    expect(
+      habitsIn(`${plain} It was worth it, and it was the only ramp that wasn’t mine.`, {
+        theirs: 'it was worth it',
+      }),
+    ).toEqual([{ habit: 'a neat last line', words: 'that wasn’t mine' }]);
+    const twists =
+      'The mate was the only person there. I asked him, which turned out to be wrong. It was dry.';
+    expect(habits(twists)).toEqual(['a twist in every sentence']);
+    expect(habits(twists, 'He was the only person there, so I asked him')).toEqual([]);
+  });
+
+  it('are a mark they don’t use themselves, whatever else has the same sign in it', () => {
+    const dash = 'The ramp was wet - all of it.';
+    const colon = 'There was one thing to do: salt it.';
+    expect(habits(dash, 'I was there part-time')).toEqual(['written punctuation']);
+    expect(habits(colon, 'We left at 6:15')).toEqual(['written punctuation']);
+    expect(habits(dash, 'It was wet - really wet')).toEqual([]);
+    expect(habits(colon, 'One thing: salt')).toEqual([]);
+    expect(habits(`${dash} ${colon}`, 'It was wet - really wet')).toEqual(['written punctuation']);
+  });
+
+  it('are its marks and its lengths alone in another language', () => {
+    const french = 'J’ai amélioré la communication de l’équipe avec un impact.';
+    expect(habits(french)).toEqual(['words of an advert']);
+    expect(habitsIn(french, { isEnglish: false })).toEqual([]);
+    expect(habitsIn(`${french} C’était simple ; on parlait.`, { isEnglish: false })).toEqual([
+      { habit: 'written punctuation', words: ';' },
+    ]);
+  });
+
+  it('are found however its apostrophes are typed', () => {
+    const answer = 'The code didn’t work. The next one got more replies than the offer.';
+    expect(habits(answer)).toEqual(['a boast in an apology']);
+    expect(habits(answer.replaceAll('’', '\x27'))).toEqual(['a boast in an apology']);
   });
 
   it('are nothing in no answer', () => {

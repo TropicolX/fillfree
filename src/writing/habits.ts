@@ -116,6 +116,9 @@ const ADVERT = any(
   'leverag\\p{L}+|navigat\\p{L}+|prioriti[sz]\\p{L}+|efficien\\p{L}+|impact(?:s|ful)?|valuable|crucial',
 );
 
+/** What nobody types into a form's box: a colon but not a time's, and a dash but not a range's. */
+const MARKS: readonly RegExp[] = [/—/u, /;/u, /(?<!\d):(?!\d)/u, / [-–] /u];
+
 const wordCount = (text: string) => text.trim().split(/\s+/u).length;
 
 /** Whether the lengths run so close that nobody typed them: four words between any two. */
@@ -125,41 +128,66 @@ const allOneLength = (lengths: readonly number[]): boolean =>
 /** The words as compared: one kind of apostrophe, as an AI's answer and a person's may differ. */
 const curled = (text: string) => text.replace(/['‘]/gu, '’');
 
-/**
- * The habits an answer shows, each once, with the words that show it. `theirs` is what the person
- * gave for it: a turn of phrase, a lesson or a boast in their own words is theirs to keep.
- */
-export function habitsIn(answer: string, theirs = ''): HabitFound[] {
-  const sentences = sentencesOf(curled(answer)).map(({ words }) => words);
-  const [first = ''] = sentences;
-  const last = sentences.at(-1) ?? '';
-  const said = curled(theirs).toLowerCase();
-  const isTheirs = (words: string) => said.includes(words.trim().toLowerCase());
+export interface HabitsOf {
+  /** What the person gave for it: a turn, a lesson or a boast in their own words is theirs. */
+  theirs?: string;
+  /** Whether it's in English, whose phrases these are. */
+  isEnglish?: boolean;
+}
+
+/** The habits an answer shows, each once, with the words that show it. */
+export function habitsIn(
+  answer: string,
+  { theirs = '', isEnglish = true }: HabitsOf = {},
+): HabitFound[] {
+  const text = curled(answer);
+  const sentences = sentencesOf(text).map(({ words }) => words);
+  const said = curled(theirs);
   const found: HabitFound[] = [];
   const add = (habit: Habit, words: string | undefined) => {
-    if (words !== undefined && !isTheirs(words)) found.push({ habit, words: words.trim() });
+    if (words !== undefined) found.push({ habit, words: words.trim() });
   };
-  const firstOf = (pattern: RegExp) =>
-    sentences.map((words) => pattern.exec(words)?.[0]).find((words) => words !== undefined);
+  if (isEnglish) habitsOfPhrase(text, sentences, said.toLowerCase(), add);
+  // A mark is theirs where they use it as one: "part-time" has no dash, nor "6:15" a colon.
+  const marks = MARKS.filter((mark) => !mark.test(said));
+  add(
+    'written punctuation',
+    marks.map((mark) => mark.exec(text)?.[0]).find((mark) => mark !== undefined),
+  );
+  if (allOneLength(sentences.map(wordCount))) add('sentences all one length', '');
+  return found;
+}
 
-  add('an opening made to impress', OPENING.exec(first)?.[0]);
-  const twists = sentences.flatMap((words) => TWIST.exec(words)?.[0] ?? []);
+/** Those of English: a phrase that's in what they said is passed over for the next one. */
+function habitsOfPhrase(
+  text: string,
+  sentences: readonly string[],
+  said: string,
+  add: (habit: Habit, words: string | undefined) => void,
+): void {
+  const inOne = (pattern: RegExp, words: string) =>
+    [...words.matchAll(new RegExp(pattern.source, `${pattern.flags}g`))]
+      .map(([phrase]) => phrase)
+      .find((phrase) => !said.includes(phrase.trim().toLowerCase()));
+  const inEach = (pattern: RegExp) =>
+    sentences.map((words) => inOne(pattern, words)).filter((words) => words !== undefined);
+  const inAny = (pattern: RegExp) => inEach(pattern)[0];
+
+  add('an opening made to impress', inOne(OPENING, sentences[0] ?? ''));
+  const twists = inEach(TWIST);
   if (twists.length >= 2 && twists.length * 2 >= sentences.length) {
     add('a twist in every sentence', twists.join(' / '));
   }
-  add('three matched actions', firstOf(THREE));
-  if (WENT_WRONG.test(answer)) add('a boast in an apology', firstOf(BOAST));
+  add('three matched actions', inAny(THREE));
+  if (WENT_WRONG.test(text)) add('a boast in an apology', inAny(BOAST));
+  const last = sentences.at(-1) ?? '';
   add(
     'a neat last line',
-    (CLOSER.exec(last) ?? (sentences.length > 1 ? TWIST.exec(last) : null))?.[0],
+    inOne(CLOSER, last) ?? (sentences.length > 1 ? inOne(TWIST, last) : undefined),
   );
-  add('a lesson', firstOf(LESSON));
-  add('not this but that', firstOf(NOT_THIS));
-  add('words of an advert', firstOf(ADVERT));
-  add('written punctuation', firstOf(/—|;|(?<!\d):(?!\d)| [-–] /u));
-  if (allOneLength(sentences.map(wordCount)))
-    found.push({ habit: 'sentences all one length', words: '' });
-  return found;
+  add('a lesson', inAny(LESSON));
+  add('not this but that', inAny(NOT_THIS));
+  add('words of an advert', inAny(ADVERT));
 }
 
 /** What an answer's habits cost it, for choosing between versions. */
