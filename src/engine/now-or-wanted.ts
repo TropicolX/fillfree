@@ -25,7 +25,7 @@ const LIKED = new RegExp(
 /** Pay, or having it: "What do you earn?", "How much are you paid?", "What are you on?" */
 const PAY =
   /\b(?:compensation|ctc|earn\w*|mak(?:e|ing)|paid|pay|receiv\w*|remuneration|salary|wages?)\b|\byou on\b/;
-const YOURS = /\byou(?:r|'re)?\b/;
+const YOURS = /\byour?\b/;
 /** Theirs to name for a new job, but in a part on a past one it's what that one paid. */
 const RANGE = /\b(?:bands?|range)\b/;
 const WHAT_IS = /\bwhat(?:'s| is| are) your\b/;
@@ -96,7 +96,7 @@ export function asksWhatTheyEarn(field: Field): boolean {
   const inPastPart = isInPastPart(field);
   const isLiked = LIKED.test(label.replace(WE_ASK, ' '));
   // The "current" of a heading isn't the pay's: "Desired salary" can be asked in "Your current job".
-  const words = asked(inPastPart || isLiked ? { ...field, group: '' } : field);
+  const words = asked(isLiked ? { ...field, group: '' } : field);
   if (SAYS_NOW.test(words.replace(WE_ASK, ' ').replace(WANTED_NOW, ' '))) return true;
   if (isLiked) return false;
   if (inPastPart || (PAY.test(label) && !saysNeither(label))) return true;
@@ -109,10 +109,13 @@ export function asksWhatTheyEarn(field: Field): boolean {
 
 /** When something ended, as a label or its heading says it: "End date (MM/YYYY)", "Date left". */
 const ENDED =
-  /^(?:end(?:ing)?|finish(?:ing)?|leaving) date\b|\bdate (?:ended|finished|left)\b|^(?:ended|to|until)\W*$/;
-const STARTED = /\bstart(?:ed|ing)?\b/;
+  /^(?:end(?:ing)?|finish(?:ing)?|leaving) date\b|\bdate (?:ended|finished|left)\b|^(?:end(?:ed)?|finish(?:ed)?|to|until)\W*$/;
 /** How soon a start's end comes after it, as "I currently work here" can stand between them. */
 const SOON_AFTER = 2;
+
+const asksItsEnd = ({ label, group }: Field) =>
+  [label, group].some((words) => ENDED.test(plain(words).trim()));
+const asksItsStart = (field: Field) => /\bstart(?:ed|ing)?\b/.test(asked({ ...field, hint: '' }));
 
 /**
  * Whether a start date is asked with its end, among a form's fields: that's a job or a course they
@@ -121,14 +124,11 @@ const SOON_AFTER = 2;
 export function hasItsEnd(field: Field, form: readonly Field[]): boolean {
   const label = plain(field.label);
   if (LIKED_START.test(label) || COULD_START.test(label)) return false;
-  if (!STARTED.test(asked({ ...field, hint: '' }))) return false;
-  const after = form.slice(form.indexOf(field) + 1);
-  // The rest of the same start isn't counted: its day, its month and its year.
-  const at = after.findIndex((each) => !STARTED.test(asked({ ...each, hint: '' })));
-  if (at === -1) return false;
-  return after
-    .slice(at, at + SOON_AFTER)
-    .some((next) => [next.label, next.group].some((words) => ENDED.test(plain(words).trim())));
+  if (!asksItsStart(field)) return false;
+  // The start's own parts aren't counted: its day, its month and its year.
+  const from = form.slice(form.indexOf(field));
+  const at = from.findIndex((next) => asksItsEnd(next) || !asksItsStart(next));
+  return at !== -1 && from.slice(at, at + SOON_AFTER).some(asksItsEnd);
 }
 
 /** Whether a question about a start date is on a job they have or had, or on their studies. */

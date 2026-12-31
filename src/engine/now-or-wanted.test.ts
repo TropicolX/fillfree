@@ -58,6 +58,7 @@ describe('a question about pay', () => {
     // Words of wanting that aren't of the pay.
     'Current salary (required)',
     'Your salary (required)',
+    'We’d like your salary',
     'Required: your current salary',
     'Required current salary',
     'Current salary required',
@@ -222,6 +223,8 @@ describe('a question about pay', () => {
 
   it('is read with what its group says of pay, where its own words say nothing of it', () => {
     const amount = (group: string) => asksWhatTheyEarn(field('Amount', { group }));
+    expect(asksWhatTheyEarn(field('How much?', { group: 'Desired salary' }))).toBe(false);
+    expect(amount('Leaving package')).toBe(true);
     expect(amount('Salary')).toBe(false);
     expect(amount('Desired salary')).toBe(false);
     expect(amount('What is your salary?')).toBe(true);
@@ -262,7 +265,8 @@ describe('a question about pay', () => {
       ...['What do you earn?', 'How much are you paid?', 'What is your salary?'],
       ...['How much do you earn?', 'What are you on?', 'What you make', 'What you’re making'],
       ...['What you receive', 'Your compensation', 'Your wages', 'Your remuneration', 'Your CTC'],
-      'Your pay',
+      ...['Your pay', 'What you’ve been earning', 'What you’re receiving'],
+      'We’d like your salary for our records',
     ]) {
       expect(asksWhatTheyEarn(field('Salary', { group: asked })), asked).toBe(true);
       expect(asksWhatTheyEarn(field('Salary', { hint: asked })), asked).toBe(true);
@@ -292,7 +296,8 @@ describe('a start date asked with its end', () => {
       ...[['Start date', 'Finish date'] as const, ['Start date', 'Finishing date'] as const],
       ...[['Start date', 'Leaving date'] as const, ['Date started', 'Date finished'] as const],
       ...[['Start date', 'Date left'] as const, ['Start', 'To:'] as const],
-      ...[['Start', 'Until'] as const],
+      ...[['Start', 'Until'] as const, ['Start', 'End'] as const, ['Start', 'Finish'] as const],
+      ...[['Started', 'Finished'] as const],
     ]) {
       expect(has([start, end]), `${start}, ${end}`).toEqual([true, false]);
     }
@@ -304,6 +309,9 @@ describe('a start date asked with its end', () => {
     );
     const parts = ['Start date', 'Start date', 'End date', 'End date'].map((group) => ({ group }));
     expect(has(['Month', 'Year', 'Month', 'Year'], parts)).toEqual([true, true, false, false]);
+    const both = { group: 'Start and end dates' };
+    // The end is a past job's as well, where its heading makes it a question on a start.
+    expect(has(['Start', 'End'], [both, both])).toEqual([true, true]);
     const three = ['Start date', 'End date'].flatMap((group) => [{ group }, { group }, { group }]);
     expect(has(['Month', 'Day', 'Year', 'Month', 'Day', 'Year'], three)).toEqual([
       ...[true, true, true],
