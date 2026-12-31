@@ -766,7 +766,7 @@ describe('the logos of a folder’s employers', () => {
     expect(found.get('greenhouse:harbour')).toEqual({ triedAt: NOW });
     expect(found.get('greenhouse:northwind')).toMatchObject({
       triedAt: NOW,
-      logo: { rank: 5, from: LOGO },
+      logo: { rank: 5, from: LOGO, company: 'Northwind Freight' },
     });
     expect(await colourOf(found.get('greenhouse:northwind')?.logo?.image)).toBe('red');
   });

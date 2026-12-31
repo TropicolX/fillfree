@@ -241,17 +241,32 @@ describe('the packs of a folder’s logos', () => {
     expect(shown('Studio Nord', `careers:${list}`)).toBeUndefined();
   });
 
-  it('take the one of a site that districts share for the district it’s named for alone', () => {
-    const [shared, own] = ['www.applitrack.com/kelpwick', 'www.applitrack.com/kelpton'];
-    found(
-      ['careers', shared, 'Kelpwick Schools', 2, 'A'],
-      ['careers', shared, 'Pellworth Schools', 1, 'A'],
-      ['careers', own, 'Harbourside Schools', 1, 'B'],
-    );
-    const its = (company: string) => shown(company, 'careers:www.applitrack.com');
-    expect(its('Kelpwick Schools')).toBe('A');
-    expect(its('Pellworth Schools')).toBeUndefined();
-    expect(its('Harbourside Schools')).toBe('B');
+  describe('take the one of a site that districts share', () => {
+    const HOST = 'www.applitrack.com';
+    /** Which of those with jobs on one site show the logo that was found for the first name. */
+    const haveIt = (owner: string, ...hiring: string[]) => {
+      const site = `${HOST}/kelpwick`;
+      found(...hiring.map((name): On => ['careers', site, name, 1]));
+      const logo = { image: 'A', rank: 5, from: 'https://kelpwick.example/icon.png' };
+      const kept = { triedAt: NOW, logo: { ...logo, company: owner } };
+      writeEntries(join(folder, 'logos', 'found'), [[`careers:${site}`, kept]]);
+      return hiring.filter((name) => shown(name, `careers:${HOST}`) === 'A');
+    };
+    const [OWNER, OTHER] = ['Kelpwick Schools', 'Pellworth Schools'];
+
+    it('for the one it was found for alone', () => {
+      expect(haveIt(OWNER, OWNER)).toEqual([OWNER]);
+      expect(haveIt(OWNER, OTHER, OWNER)).toEqual([OWNER]);
+      expect(haveIt(OWNER, OWNER, 'Kelpwick Catholic Schools')).toEqual([OWNER]);
+    });
+
+    it('for nobody once that one has no jobs', () => {
+      expect(haveIt(OWNER, OTHER)).toEqual([]);
+    });
+
+    it('for its owner, whatever the site’s address is', () => {
+      expect(haveIt(OTHER, OWNER, OTHER)).toEqual([OTHER]);
+    });
   });
 
   describe('leave out a picture', () => {
