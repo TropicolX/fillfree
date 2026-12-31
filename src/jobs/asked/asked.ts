@@ -214,7 +214,7 @@ const UNNEEDED = `(?:${SPONSORED}|${RELOCATION})`;
 const NO_VISA = phrase(
   `(?<!have )${NOT_ASKED}${UNNEEDED}(?: n?or (?:an? |any )?${UNNEEDED})*${IS_THERE}?`,
 );
-const WITH_ONE = String.raw`(?:an? |my )?(?:valid |current )?(?:${KIND}|(?:(?!(?:no|sponsor\w*) )\p{L}+ )?(?:work |working )?${VISA})(?! (?:sponsor|support))`;
+const WITH_ONE = String.raw`(?:an? |my )?(?:valid |current )?(?:${KIND}|(?:(?!no )\p{L}+ )?(?:work |working )?${VISA})(?! (?:sponsor|support))`;
 /** Nor does who has one: "I have a work permit", "I'm a cook with a visa". */
 const HAS_VISA = phrase(
   [

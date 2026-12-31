@@ -245,6 +245,7 @@ describe('what a sentence asks for', () => {
       ...['I {have no,don’t have a,dont have a,haven’t a,haven’t got a} visa, cook in Kiel'],
       ...['I {have no,don’t have a} {work permit,blue card,H1B}, cook in Kiel'],
       ...['I have {,a }visa {sponsor,sponsorship,support}, cook in Kiel'],
+      ...['I’m a cook with a visa {sponsorship,support} need, in Kiel'],
       ...[
         'cook jobs in Kiel with a visa',
         'I’m looking for a cook {job,role,position} in Kiel with a visa',
