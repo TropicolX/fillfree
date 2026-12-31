@@ -100,6 +100,19 @@ describe('what a sentence asks for', () => {
     }
   });
 
+  it('is the level the filter gives the title that’s typed, so that title is found', () => {
+    for (const rank of [
+      ...['senior', 'sr.', 'lead', 'staff', 'principal', 'senior principal', 'senior staff'],
+      ...['junior', 'intern', 'head of', 'director', 'vp', 'senior vp', 'senior vice president'],
+      ...['associate', 'chief', 'trainee', 'apprentice'],
+    ])
+      for (const job of ['engineer', 'data analyst', 'product manager', 'consultant', 'cook']) {
+        const levels = asked(`${rank} ${job} in Kiel`)?.search.levels;
+        const title = `${rank} ${job}`;
+        expect(levels ?? [levelOf(title)], title).toContain(levelOf(title));
+      }
+  });
+
   it('is a level only of the titles that have it', () => {
     for (const role of [
       ...['engineer', 'developer', 'programmer', 'scientist', 'architect', 'designer', 'analyst'],
@@ -122,7 +135,7 @@ describe('what a sentence asks for', () => {
       expect(levelOf(`${rank} ferries`), rank).toBe('director');
     eachAsks(
       { role: 'ferries', where: 'Kiel', levels: ['director'] },
-      '{,senior ,executive ,assistant }{vice president,vice-president} ferries in Kiel',
+      '{,senior ,sr. ,snr ,executive ,assistant }{vice president,vice-president,vp} ferries in Kiel',
     );
     for (const role of [
       ...[

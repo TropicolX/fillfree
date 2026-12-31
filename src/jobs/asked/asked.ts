@@ -164,7 +164,7 @@ const LEVEL_PHRASES: readonly { levels: readonly Level[]; words: RegExp; isTitle
   {
     levels: ['senior'],
     words: phrase(
-      String.raw`seniors?${RUNG}(?! (?:living|citizens?|cent(?:er|re)s?|housing|vice)(?!\p{L}))|snr\.?|sr\.?`,
+      String.raw`(?:seniors?|snr|sr)(?!${RUNG}\.? (?:(?:living|citizens?|cent(?:er|re)s?|housing|vice|vps?)(?!\p{L})|principal(?!${ON_A_LADDER})))(?:${RUNG}|\.?)`,
     ),
     isTitle: true,
   },
@@ -180,7 +180,7 @@ const LEVEL_PHRASES: readonly { levels: readonly Level[]; words: RegExp; isTitle
     levels: ['director'],
     // The whole of the rank, so that "senior" before it is no level of its own.
     words: phrase(
-      `directors?${RUNG}|head of|vps?|(?:(?:senior|executive|assistant) )?vice[- ]presidents?`,
+      String.raw`directors?${RUNG}|head of|(?:(?:senior(?:[- ]level)?|snr\.?|sr\.?|executive|assistant) )?(?:vps?|vice[- ]presidents?)`,
     ),
     isTitle: true,
   },
