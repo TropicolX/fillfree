@@ -8,10 +8,10 @@ import {
   type Connections,
 } from '../connections';
 import { toProviderError, type ProviderError, type ProviderErrorKind } from '../errors';
+import { theirsFirst } from '../their-model';
 import type { ChatGptAccount } from './account';
 import { SignInError } from './authorize';
 import type { Identity } from './id-token';
-import { theirsFirst } from '../their-model';
 
 /** The connection signing in with ChatGPT makes. Signing in again replaces it. */
 export const CHATGPT_CONNECTION_ID = 'chatgpt';
@@ -39,8 +39,9 @@ export interface ChatGptConnectOptions {
 /**
  * Connecting the person's ChatGPT plan, start to finish (SPEC 2.3, provider 1): signs in on
  * OpenAI's page in a tab, then makes the connection with the plan's models in OpenAI's own order,
- * trying each with one small request until one answers, and saves it. The model they had is tried
- * first where they've signed in before, and it can be changed later in settings. Call it straight from the click: the sign-in asks for OpenAI's sites first.
+ * trying each with one small request until one answers, and saves it. Where they've signed in
+ * before, the model they had is tried first. It can be changed later in settings. Call it straight
+ * from the click: the sign-in asks for OpenAI's sites first.
  */
 export function connectChatGpt(
   account: Pick<ChatGptAccount, 'signIn' | 'accessToken'>,

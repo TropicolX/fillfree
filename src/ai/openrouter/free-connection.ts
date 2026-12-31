@@ -8,9 +8,9 @@ import {
 } from '../connections';
 import { toProviderError, type ProviderError, type ProviderErrorKind } from '../errors';
 import { freeOpenRouterModels } from '../models';
+import { theirsFirst } from '../their-model';
 import { connectOpenRouter, type ConnectBrowser, type ConnectOptions } from './connect';
 import { OpenRouterSignInError } from './sign-in';
-import { theirsFirst } from '../their-model';
 
 // Kept with the connection's model, so the AI layer can name it without importing this module.
 export { FREE_CONNECTION_ID } from '../connection';
@@ -49,8 +49,9 @@ export function connectFreeOpenRouter(
 
 /**
  * Makes the connection for an OpenRouter key: takes the account's free models in OpenRouter's
- * order, the one they had first where they've signed in before, tries them one at a time with a small request until one answers, and saves that
- * connection with the key. A free model that's busy, gone or broken gives way to the next, up to
+ * order, tries them one at a time with a small request until one answers, and saves that
+ * connection with the key. Where they've signed in before, the model they had is tried first. A
+ * free model that's busy, gone or broken gives way to the next, up to
  * three; a refused key or a used-up day stops at once, since no other free model would help.
  */
 export async function freeConnection(
