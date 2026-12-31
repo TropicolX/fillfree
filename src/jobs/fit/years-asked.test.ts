@@ -61,6 +61,7 @@ describe('the years of experience a line of a posting asks for', () => {
     expect(asked('Aged care: 2 years')).toEqual([2]);
     expect(asked('Age is no matter. 2 years at sea')).toEqual([2]);
     expect(asked('Any age; 2 years at sea')).toEqual([2]);
+    expect(asked('Must be 21 years of age – 2 years at sea')).toEqual([2]);
     expect(asked('Must be of legal age and have 2 years at sea')).toEqual([2]);
     expect(asked('Experience with children of all ages, 3 years')).toEqual([3]);
     expect(asked('Experience with school-age children, minimum 2 years')).toEqual([2]);
@@ -135,6 +136,8 @@ describe('the years of experience a line of a posting asks for', () => {
   it('aren’t where the experience is only beside it', () => {
     expect(asked('4 year degree or equivalent experience')).toEqual([]);
     expect(asked('4 year degree plus experience')).toEqual([]);
+    expect(asked('4 year degree and experience')).toEqual([]);
+    expect(asked('4 year degree with experience')).toEqual([]);
     expect(asked('4 year degree, experience at sea')).toEqual([]);
     expect(asked('(4 year degree) experience at sea')).toEqual([]);
     expect(asked('1 year diploma or equivalent experience')).toEqual([]);
@@ -156,6 +159,8 @@ describe('the years of experience a line of a posting asks for', () => {
     'Must be at least 21 years',
     'We value experience. Be 21 years',
     'Must be at least 18 years, no experience needed',
+    'Must be at least 18 years; experience helps',
+    'Must be at least 18 years with 6 months of experience',
     'Must be at least 18 years and years of experience help',
     'Must be at least 18 years and above',
     '€ 14.01 an hour for 20 years',
@@ -168,6 +173,7 @@ describe('the years of experience a line of a posting asks for', () => {
   it('are how old someone is beside the experience asked for', () => {
     expect(asked('Must be at least 18 years with 2 years of experience')).toEqual([2]);
     expect(asked('Must be at least 18 years and have 1 year of experience')).toEqual([1]);
+    expect(asked('Must be at least 18 years and have one year of experience')).toEqual([1]);
   });
 
   it('are told in no more time on a long line', () => {

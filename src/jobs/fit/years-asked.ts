@@ -35,16 +35,26 @@ const OF_ELSE_BEFORE = [
   /\bfor\s+(?:almost|more than|nearly|over)\s+$(?<!\byou\b[^.;]{0,60})/i,
 ];
 
+/**
+ * Unless it's experience of it: "2 years of university teaching experience". In "4 year degree or
+ * equivalent experience" that's only beside it.
+ */
+const NOT_ITS_EXPERIENCE = String.raw`(?!(?:(?!\b(?:and|or|plus|with)\b)[^.;,)\d]){0,40}\bexperience)`;
+
 /** What comes after one, from "years" on. */
 const OF_ELSE_AFTER = [
   // How old: "18 years of age", "21 years or older", "the 5-12 year age group"
   /^years?[\s-]+(?:of[\s-]+age|age|old|(?:and|or)\s+older)\b/i,
-  // A course: "4 year college degree", "two years of study", but not "2 years of university teaching
-  // experience".
-  /^years?(?:\s*\([^)]{0,40}\))?\s+(?:of\s+)?(?:apprenticeship|college|degree|high school|higher education|post[- ]?secondary|student teaching|study|university)\b(?!(?:(?!\b(?:and|or|plus|with)\b)[^.;,)\d]){0,40}\bexperience)/i,
-  // How long a job is, or a paper lasts: "one year position", "3 year substitute licence", but not
-  // "1 year program management experience"
-  /^year\s+(?:contract|diploma|only|position|program(?:me)?|sub|substitute|temp|temporary)\b(?!(?:(?!\b(?:and|or|plus|with)\b)[^.;,)\d]){0,40}\bexperience)/i,
+  // A course: "4 year college degree", "two years of study"
+  new RegExp(
+    String.raw`^years?(?:\s*\([^)]{0,40}\))?\s+(?:of\s+)?(?:apprenticeship|college|degree|high school|higher education|post[- ]?secondary|student teaching|study|university)\b${NOT_ITS_EXPERIENCE}`,
+    'i',
+  ),
+  // How long a job is, or a paper lasts: "one year position", "3 year substitute licence"
+  new RegExp(
+    String.raw`^year\s+(?:contract|diploma|only|position|program(?:me)?|sub|substitute|temp|temporary)\b${NOT_ITS_EXPERIENCE}`,
+    'i',
+  ),
 ];
 
 /**
