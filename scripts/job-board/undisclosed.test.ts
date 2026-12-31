@@ -57,6 +57,7 @@ describe('a company’s name', () => {
     '某海運会社',
     '大手企業',
     '大手海運会社',
+    '大手通信会社',
   ])('isn’t told by “%s”', (name) => {
     expect(isUndisclosed(name)).toBe(true);
   });
@@ -83,6 +84,8 @@ describe('a company’s name', () => {
     '大手町海運',
     '大手前海運',
     '大手門海運',
+    '大手筋海運',
+    '大手通り海運',
     '株式会社大手海運',
     '',
   ])('is told by “%s”', (name) => {

@@ -34,10 +34,15 @@ const IS_ALL = String.raw`(?=\s*(?:[^\p{L}\s]|$))`;
 
 /**
  * In Japanese the words can be anywhere: "a hospital in Ystad <not public>". One with 大手 ("a major")
- * or 某 ("a certain") first says what kind of company it is, but for the towns and schools whose
- * names start with 大手町, 大手前 and 大手門.
+ * or 某 ("a certain") first says what kind of company it is, but where it's a place's: 大手町, 大手前,
+ * 大手門, 大手筋 and 大手通り. A major 通信 ("telecoms") company has only the first letter of that last.
  */
-const IN_JAPANESE = ['非公開', '公開していません', '限定公開', '^(?:匿名|某|大手(?![前町門]))'];
+const IN_JAPANESE = [
+  '非公開',
+  '公開していません',
+  '限定公開',
+  '^(?:匿名|某|大手(?![前町門筋]|通り))',
+];
 
 const UNDISCLOSED = new RegExp(
   [
