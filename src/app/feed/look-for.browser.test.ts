@@ -1,5 +1,5 @@
 import Dexie from 'dexie';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { JobsRepository } from '../../jobs/jobs-repository';
 import { AppDb } from '../../storage/db';
 import { SettingsRepository } from '../../storage/settings';
@@ -198,9 +198,15 @@ describe('a company looked for by its name', () => {
     const found = await lookFor(send, 0);
     if (found.is !== 'added') throw new Error('It wasn’t found.');
     await expect.poll(() => asked).toBe(6);
+    const letGo = vi.spyOn(db.postings, 'bulkDelete');
+    onTestFinished(() => {
+      letGo.mockRestore();
+    });
     await found.undo();
+    expect(letGo).toHaveBeenCalledTimes(1);
     late.resolve(undefined);
-    await new Promise((settle) => setTimeout(settle, 200));
+    // Those on their way are kept as they come, and let go of again once they all have.
+    await expect.poll(() => letGo.mock.calls.length).toBe(2);
     expect(asked).toBe(6);
     expect(await db.jobs.count()).toBe(0);
     expect(await db.postings.count()).toBe(0);
