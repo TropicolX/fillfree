@@ -17,7 +17,7 @@ describe('a question about pay', () => {
     'Please state your present remuneration',
     'Existing salary package',
     'What salary are you on now?',
-    'What is your salary at the moment?',
+    'Salary at the moment',
     'What is your salary right now?',
     'What are you currently earning?',
     'How much do you earn?',
@@ -129,7 +129,7 @@ describe('a question about a start date', () => {
     'Start date: your current employer',
     'Start date - current role',
     'Start date of current or most recent job',
-    'Previous and current role start date',
+    'Start date of previous and current role',
     ...['present', 'prior', 'former', 'recent', 'latest'].map((then) => `${then} job start date`),
   ])('is on a job they have, or had: %s', (label) => {
     expect(asksWhenAJobBegan(field(label))).toBe(true);
