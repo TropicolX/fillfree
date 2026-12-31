@@ -135,6 +135,11 @@ describe('the language an answer is written in', () => {
     expect(languageOf('Ho lavorato su un progetto su Kajplan.')).toBeUndefined();
   });
 
+  it('tells no other language than English from one word said twice', () => {
+    expect(languageOf('They had come in late, so I asked them to come back.')).not.toBe('it');
+    expect(languageOf('Would you relocate if you could?')).toBe('en');
+  });
+
   it('says nothing from too few words to tell', () => {
     expect(languageOf('Portfolio')).toBeUndefined();
     expect(languageOf('LinkedIn URL')).toBeUndefined();
