@@ -78,7 +78,8 @@ function keepJobs(page: Page, count: number) {
               updatedAt: at + 1,
               source,
               sourceId,
-              title: `${TITLES[at % TITLES.length] ?? ''}${at % 3 === 0 ? ' II' : ''}`,
+              // By a title of its own, as the list has one row for a company's with the same.
+              title: `${TITLES[at % TITLES.length] ?? ''}${at % 3 === 0 ? ' II' : ''} ${String(at)}`,
               company: COMPANIES[at % COMPANIES.length] ?? '',
               place: PLACES[at % PLACES.length] ?? '',
               listing: `https://example.com/${source}/${String(at)}`,

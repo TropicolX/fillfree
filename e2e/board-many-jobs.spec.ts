@@ -1,4 +1,4 @@
-import { hostBoard, madeUp } from './board-files';
+import { hostBoard, madeUp, titledApart } from './board-files';
 import { CALENDARS, fillDashboard } from './dashboard-content';
 import { expect, test } from './fixtures';
 import { putSetting } from './onboarding-steps';
@@ -25,7 +25,7 @@ const ANSWERED_WITHIN = 200;
 const KEYS = ['keydown', 'keyup', FOUND];
 const PRESSES = ['pointerdown', 'pointerup', 'click', FOUND];
 
-const JOBS = [
+const JOBS = titledApart([
   ...madeUp(24_000, 'Austin, TX', { countries: ['US'] }),
   ...madeUp(8_000, 'London, UK', { countries: ['GB'] }),
   ...madeUp(6_000, 'Bengaluru', { countries: ['IN'] }),
@@ -33,7 +33,7 @@ const JOBS = [
   ...madeUp(4_000, 'Malmö, Sweden', { countries: ['SE'] }),
   ...madeUp(2_000, 'Remote, Europe', { regions: ['europe'] }),
   ...madeUp(1_000, 'Remote', {}),
-];
+]);
 
 test.use({ grantedSites: [`${CALENDARS}/*`] });
 
