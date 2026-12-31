@@ -123,11 +123,11 @@ export async function boardHere(db: AppDb, before?: BoardHere): Promise<BoardHer
       of,
       at,
       table,
-      lists: listsOver(
-        table,
-        (word) => together(written.map((one) => sayingIn(one.table, one.words)(word))),
-        () => together(written.map((one) => one.levels())),
-      ),
+      lists: listsOver(table, {
+        saying: (word) => together(written.map((one) => sayingIn(one.table, one.words)(word))),
+        levels: () => together(written.map((one) => one.levels())),
+        titleNumbers: () => together(written.map((one) => one.titleNumbers())),
+      }),
       shelves: shelvesAmong(Object.fromEntries(shelves)),
       inPart: new Set(
         shelves.flatMap(([name, { without }]) => (without === undefined ? [] : [name])),

@@ -141,6 +141,13 @@ const rowOf = (job: ListedJob) => {
 };
 const sameCompany = (one: ListedJob, other: ListedJob) =>
   one.company.trim().toLowerCase() === other.company.trim().toLowerCase();
+/** The jobs without those that are one before them in another place. */
+const eachOnce = (jobs: readonly ListedJob[]) =>
+  jobs.filter((job, at) => {
+    const isIt = (one: ListedJob) =>
+      sameCompany(one, job) && one.title.toLowerCase() === job.title.toLowerCase();
+    return jobs.findIndex(isIt) === at;
+  });
 const BEST_FIRST = ALL.toSorted((one, other) => (scoreOf(other) ?? -1) - (scoreOf(one) ?? -1));
 
 const SEARCHES: JobSearch[] = [
@@ -502,14 +509,19 @@ describe('the list over the board’s table', () => {
     expect(less.page(asked({ search: { role: 'pike and harrow' } })).company).toBeUndefined();
   });
 
-  it('finds the other jobs at a company, by its name in any case, the newest first', () => {
+  it('finds the other jobs at a company, by its name in any case, each once, the newest first', () => {
     const northwind = ALL.filter(({ company }) => /^northwind freight ?$/i.test(company));
     expect(new Set(northwind.map(({ company }) => company)).size).toBe(3);
     for (const job of [northwind[0], northwind.find(({ id }) => id === 'mine 2')]) {
       if (job === undefined) throw new Error('There are some at Northwind Freight');
       const others = northwind.filter((each) => each !== job);
       const found = list.atCompanyOf(job, 4);
-      expect(found).toEqual({ jobs: others.slice(0, 4), count: others.length });
+      expect(found).toEqual({ jobs: eachOnce(others).slice(0, 4), count: others.length });
+      expect(eachOnce(others).slice(0, 4)).not.toEqual(others.slice(0, 4));
+      // One in many places is there by its newest, with all of them counted.
+      const { jobs, count } = list.atCompanyOf(job, 99);
+      expect(jobs).toEqual(eachOnce(others));
+      expect(count).toBeGreaterThan(5 * jobs.length);
     }
     expect(list.atCompanyOf({ id: 'gone', company: 'Kelpline' }, 9).count).toBe(4);
     expect(list.atCompanyOf({ id: 'gone', company: 'Kelpline Ltd.' }, 9).count).toBe(4);
@@ -536,7 +548,7 @@ describe('a list of some of a table’s jobs', () => {
     const [first] = some;
     if (first === undefined) throw new Error('There are some in Sweden');
     const others = some.filter((job) => job !== first && sameCompany(job, first));
-    expect(list.atCompanyOf(first, 99).jobs).toEqual(others);
+    expect(list.atCompanyOf(first, 99).jobs).toEqual(eachOnce(others));
   });
 
   describe('with others in places they don’t look in', () => {
@@ -569,7 +581,7 @@ describe('a list of some of a table’s jobs', () => {
       const first = theirs.find(({ company }) => /northwind/i.test(company));
       if (first === undefined) throw new Error('There are some at Northwind Freight');
       const others = theirs.filter((job) => job !== first && sameCompany(job, first));
-      expect(list.atCompanyOf(first, 99).jobs).toEqual(others);
+      expect(list.atCompanyOf(first, 99).jobs).toEqual(eachOnce(others));
       for (const search of [{}, { role: 'purser' }, { work: 'remote' }, { where: 'remote' }]) {
         const its = found(search as JobSearch).filter(isTheirs);
         const page = list.page(asked({ search: search as JobSearch, size: 500 }));
@@ -688,6 +700,12 @@ describe('a list before all of it is known', () => {
 });
 
 describe('lists over one table', () => {
+  it('go by the numbers of its titles that they’re given', () => {
+    const few = Uint32Array.from({ length: TABLE.length }, (_, at) => at % 2);
+    const list = listsOver(TABLE, { titleNumbers: () => few })({ ...OF, kept: [] });
+    expect(list.atCompanyOf({ id: 'gone', company: 'Pike and Harrow' }, 9).jobs).toHaveLength(2);
+  });
+
   it('read it once for them all', () => {
     const jobAt = vi.fn(TABLE.jobAt);
     const lists = listsOver({ ...TABLE, jobAt });

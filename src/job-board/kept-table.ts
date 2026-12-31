@@ -5,6 +5,7 @@ import { once } from '../lib/once';
 import { FiledEmployers, NumberColumn, TableFile } from './table';
 import type { TitledTable } from './table-fit';
 import { saidByTitles } from './table-levels';
+import { titleNumbers } from './table-same';
 import { wordsIn, wordsOfEach } from './table-words';
 
 /*
@@ -14,10 +15,11 @@ import { wordsIn, wordsOfEach } from './table-words';
  */
 
 /**
- * The form below, the words that `titleWords` and `plainWords` find, and what `saidByTitles` does.
- * When any of them changes this gets the next number, and the tables that are here are kept again.
+ * The form below, the words that `titleWords` and `plainWords` find, and what `saidByTitles` and
+ * `titleNumbers` do. When any of them changes this gets the next number, and the tables that are
+ * here are kept again.
  */
-export const FORM = 4;
+export const FORM = 5;
 
 const Packed = z.union([
   z.instanceof(Uint8Array),
@@ -42,6 +44,8 @@ export const KeptTable = z.object({
   words: z.object({ titles: Words, companies: Words }).optional(),
   /** What the titles say of the jobs' levels, which one in the forms before 4 hasn't. */
   levels: z.instanceof(Uint8Array).optional(),
+  /** The titles' numbers, which tell those that are the same: not in the forms before 5. */
+  titleNumbers: z.instanceof(Uint32Array).optional(),
 });
 export type KeptTable = z.infer<typeof KeptTable>;
 
@@ -78,12 +82,13 @@ const Companies = z.array(
 function readOf(
   titles: readonly string[],
   employers: unknown,
-): Pick<KeptTable, 'titles' | 'words' | 'levels'> {
+): Pick<KeptTable, 'titles' | 'words' | 'levels' | 'titleNumbers'> {
   const words = wordsOfEach(titles, Companies.parse(employers));
   return {
     titles: keptWords(manyTitles(titles)),
     words: { titles: keptWords(words.titles), companies: keptWords(words.companies) },
     levels: saidByTitles(titles),
+    titleNumbers: titleNumbers(titles),
   };
 }
 
@@ -109,12 +114,13 @@ const listsIn = ({ lists }: KeptTable) => JSON.parse(read(lists)) as Lists;
 
 /** Reads a kept table. One that isn't whole is an error. */
 export function readKept(kept: KeptTable): TitledTable {
-  const { job, title, numbers, titles, words, levels } = kept;
+  const { job, title, numbers, titles, words, levels, titleNumbers: told } = kept;
   const [names, theirs] = [textsIn(job), textsIn(title)];
   const { length } = names;
   const its = listsIn(kept);
   const each = [
-    ...[theirs, titles.counts, words?.titles.counts ?? theirs, levels ?? theirs],
+    ...[theirs, titles.counts, words?.titles.counts ?? theirs],
+    ...[levels ?? theirs, told ?? theirs],
     ...Object.values(numbers),
   ];
   const companies = words?.companies.counts ?? its.employers;
@@ -135,6 +141,7 @@ export function readKept(kept: KeptTable): TitledTable {
         ? wordsIn(table)
         : once(() => ({ titles: readWords(words.titles), companies: readWords(words.companies) })),
     levels: once(() => levels ?? saidByTitles(theirs)),
+    titleNumbers: once(() => told ?? titleNumbers(theirs)),
   };
 }
 

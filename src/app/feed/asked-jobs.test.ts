@@ -93,7 +93,8 @@ describe('the jobs read into the page', () => {
     expect(await idsOf(here, { page: 2 })).toEqual(['j4']);
     expect(await here.jobAt('j2')).toEqual({ job: job(2), isNew: true });
     expect(await here.jobAt('j9')).toBeUndefined();
-    expect(await here.atCompanyOf(job(1), 2)).toEqual({ jobs: jobs(2, 3), count: 3 });
+    // The others are one job, in as many places.
+    expect(await here.atCompanyOf(job(1), 2)).toEqual({ jobs: jobs(2), count: 3 });
   });
 
   it('count “Posted” back from when they were read', async () => {
