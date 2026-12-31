@@ -22,7 +22,7 @@ describe('whether a saved range answers a question on the pay they’d like', ()
     'Desired salary per year',
     'What do you hope to earn a year?',
     'Expected salary (per annum)',
-    'Desired salary/yr',
+    ...['Desired salary/yr', 'Expected salary p.a.'],
     'Desired hourly rate or annual salary',
     'What is your desired salary/hourly rate?',
     'What is your desired hourly or salary range?',
@@ -32,6 +32,20 @@ describe('whether a saved range answers a question on the pay they’d like', ()
     'Expected pay in pounds',
     'Salary expectations, in GBP or EUR',
     'Do you have a desired salary? If so, please share it.',
+    ...['Do you have any salary expectations?', 'Do you have a target pay range?'],
+    ...['Could you share your salary expectations?', 'Can you please provide your salary range?'],
+    ...['Would you be able to tell us your desired salary?', 'Are you able to state your range?'],
+    'What is your minimum acceptable salary?',
+    'What is the minimum salary you would accept?',
+    'What’s your preferred salary? We aim to be fair and will consider your experience.',
+    'What is your desired salary, and in what currency?',
+    'Desired salary (please say which currency)',
+    ...['A salary that’s a real step up: how much?', 'What would you like to have earned or won?'],
+    ...[
+      'Please mark your desired salary here',
+      'Desired salary, Gold level',
+      'Desired salary, band L',
+    ],
     'What’s your preferred range, in the currency of the role?',
   ])('a year’s in pounds: %s', (label) => {
     expect(takes(label)).toBe(true);
@@ -40,18 +54,20 @@ describe('whether a saved range answers a question on the pay they’d like', ()
   it.each([
     'Desired hourly rate',
     'What would you like to earn per hour?',
-    'Expected pay, an hour',
-    'Desired rate/hr',
+    ...['Expected pay, an hour', 'Expected pay by the hour', 'Expected pay for each hour'],
+    ...['Desired rate/hr', 'Desired rate (p/h)', 'Desired per-hour rate'],
     'Desired day rate',
     'Expected daily pay',
-    'Expected pay per day',
+    ...['Expected pay per day', 'Desired rate per working day'],
     'Desired rate/day',
     'Expected weekly pay',
     'Expected pay a week',
-    'Desired pay/week',
+    ...['Desired pay/week', 'Desired pay/wk'],
+    ...['Expected pay per fortnight', 'Fortnightly pay hoped for', 'Biweekly pay hoped for'],
     'Gross monthly salary expectations',
     'Expected salary per month',
-    'Expected salary/month',
+    ...['Expected salary/month', 'Expected salary/mo', 'Expected salary/mth'],
+    ...['Expected salary per calendar month', 'Expected salary (pcm)'],
     'Monthly salary or hourly rate',
     'Hourly salary expectations',
   ])('not a year’s, by another time: %s', (label) => {
@@ -61,8 +77,9 @@ describe('whether a saved range answers a question on the pay they’d like', ()
   it('a month’s or an hour’s, asked by the month or the hour', () => {
     const [monthly, hourly] = [range('GBP', 'month'), range('GBP', 'hour')];
     expect(takes('Gross monthly salary expectations', monthly)).toBe(true);
-    const yearly = ['Desired annual salary', 'Yearly pay hoped for', 'Expected salary per annum'];
-    for (const label of [...yearly, 'Expected pay a year', 'Desired pay/yr']) {
+    const yearly = ['Desired annual salary', 'Yearly pay hoped for', 'Expected salary p.a.'];
+    const each = ['Expected salary per annum', 'Expected pay a year', 'Desired pay/yr'];
+    for (const label of [...yearly, ...each]) {
       expect(takes(label, monthly)).toBe(false);
     }
     expect(takes('Desired salary or hourly rate', monthly)).toBe(true);
@@ -76,7 +93,10 @@ describe('whether a saved range answers a question on the pay they’d like', ()
     ...['Desired salary ($)', 'Expected salary, in US dollars', 'Expected salary (USD)'],
     ...['Expected CTC in rupees', 'Expected pay in Swiss francs', 'Expected pay in rand'],
     ...['Expected pay in yen', 'Expected pay in kronor', 'Expected pay in lei'],
-    ...['Expected pay in złoty', 'Expected pay in TL'],
+    ...['Expected pay in zlotys', 'Expected pay (zł)', 'Expected pay in TL'],
+    ...['Expected salary (₦)', 'Expected salary in Naira', 'Expected salary (₪)'],
+    ...['Expected salary (₩)', 'Expected salary in dirhams', 'Expected salary in pesos'],
+    ...['Expected salary in usd', 'Expected salary (Rs)', 'Expected salary (RM)'],
   ])('not pounds, in another currency: %s', (label) => {
     expect(takes(label)).toBe(false);
   });
@@ -105,8 +125,30 @@ describe('whether a saved range answers a question on the pay they’d like', ()
     }
     expect(takes('Desired salary: $90,000 CAD', range('CAD'))).toBe(true);
     expect(takes('Desired salary: $90,000 CAD', range('USD'))).toBe(false);
-    // Three capital letters that aren't money.
+    // Three capital letters that aren't money, and a part of a word.
     expect(takes('Desired salary (OTE)')).toBe(true);
+    for (const label of ['Desired salary at EUROPA', 'Desired salary (FARM)']) {
+      expect(takes(label)).toBe(true);
+    }
+  });
+
+  it.each([
+    ['US dollars', 'USD', 'CAD'],
+    ['US$', 'USD', 'CAD'],
+    ['Canadian dollars', 'CAD', 'USD'],
+    ['C$', 'CAD', 'USD'],
+    ['CA$', 'CAD', 'USD'],
+    ['A$', 'AUD', 'USD'],
+    ['AU$', 'AUD', 'USD'],
+    ['S$', 'SGD', 'USD'],
+    ['R$', 'BRL', 'USD'],
+    ['Egyptian pounds', 'EGP', 'GBP'],
+    ['Mexican pesos', 'MXN', 'PHP'],
+    ['Rs', 'INR', 'GBP'],
+    ['RMB', 'CNY', 'USD'],
+  ])('one country’s own way to say it: %s', (words, currency, other) => {
+    expect(takes(`Expected salary (${words})`, range(currency))).toBe(true);
+    expect(takes(`Expected salary (${words})`, range(other))).toBe(false);
   });
 
   it.each([
@@ -118,7 +160,13 @@ describe('whether a saved range answers a question on the pay they’d like', ()
     'Does this pay fit what you’d like to earn?',
     'Does our salary meet your expectations?',
     'Is a salary of £50,000 acceptable?',
-    'Currency of your salary expectations',
+    'Are you comfortable with the salary range for this role?',
+    'Would a salary of £50,000 be acceptable?',
+    'Can you accept a salary of £50,000?',
+    'Will our salary range work for you?',
+    'We pay £50,000 a year and would you take that?',
+    'Our range is £50,000 to £60,000. Do you have any concerns about the salary?',
+    ...['Currency of your salary expectations', 'Preferred currency', 'Salary currency'],
     'In which currency would you like to be paid?',
   ])('not whether another range suits them, or a currency: %s', (label) => {
     expect(takes(label)).toBe(false);
@@ -128,7 +176,7 @@ describe('whether a saved range answers a question on the pay they’d like', ()
     const saved = range('GBP');
     expect(takes('Salary expectations', saved, { hint: 'USD, monthly' })).toBe(false);
     expect(takes('Salary expectations', saved, { group: 'Hourly rate' })).toBe(false);
-    const hint = 'We ask to see whether our pay and your hopes are aligned.';
+    const hint = 'Why do we ask? Do our pay and your hopes match?';
     expect(takes('Salary expectations', saved, { hint })).toBe(true);
   });
 });

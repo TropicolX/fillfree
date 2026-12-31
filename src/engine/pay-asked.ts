@@ -1,5 +1,6 @@
 import type { SalaryRange } from '../bank/standing';
 import type { Field } from '../page/snapshot/fields';
+import { namesAnotherCurrency } from './currency-named';
 
 /*
  * Whether a saved salary range answers a question about the pay they'd like, in the question's own
@@ -7,15 +8,18 @@ import type { Field } from '../page/snapshot/fields';
  * another one suits them. Where in doubt it doesn't, and the person is asked.
  */
 
-type Per = SalaryRange['per'] | 'week' | 'day';
+type Per = SalaryRange['per'] | 'fortnight' | 'week' | 'day';
 
-/** What each time to be paid for is called: "hourly", "per hour", "an hour", "/hr". */
+/** A time to be paid for, however it's put: "per hour", "an hour", "by the hour", "/hour". */
+const by = (time: string) =>
+  String.raw`\b(?:per|an?|each|every|by the)[ -](?:calendar |working )?(?:${time})\b|\/ ?(?:${time})\b`;
 const PERIODS: readonly (readonly [Per, RegExp])[] = [
-  ['hour', /\bhourly\b|\b(?:per|an|each) (?:hour|hr)\b|\/ ?(?:hour|hr)\b/],
-  ['day', /\bdaily\b|\bday rate\b|\b(?:per|a|each) day\b|\/ ?day\b/],
-  ['week', /\bweekly\b|\b(?:per|a|each) week\b|\/ ?(?:week|wk)\b/],
-  ['month', /\bmonthly\b|\b(?:per|a|each) month\b|\/ ?month\b/],
-  ['year', /\bannual(?:ly)?\b|\byearly\b|\b(?:per|a|each) year\b|\bper annum\b|\/ ?(?:year|yr)\b/],
+  ['hour', new RegExp(String.raw`\bhourly\b|${by('hour|hr')}|\bp\/h\b`)],
+  ['day', new RegExp(String.raw`\bdaily\b|\bday rate\b|${by('day')}`)],
+  ['week', new RegExp(String.raw`\bweekly\b|${by('week|wk')}`)],
+  ['fortnight', new RegExp(String.raw`\bfortnightly\b|\bbi-?weekly\b|${by('fortnight')}`)],
+  ['month', new RegExp(String.raw`\bmonthly\b|${by('month|mth|mo')}|\bpcm\b`)],
+  ['year', new RegExp(String.raw`\bannual(?:ly)?\b|\byearly\b|${by('annum|year|yr')}|\bp\.a\b`)],
 ];
 /** An hourly rate or else a salary, which is by the month or the year: "salary/hourly rate". */
 const OR_SALARY =
@@ -28,43 +32,22 @@ function isByAnother(words: string, per: Per): boolean {
   return !(named.every((period) => period === 'hour') && OR_SALARY.test(words));
 }
 
-const CODES = new Set(Intl.supportedValuesOf('currency'));
-/** The currencies a question names in words or by a sign, by what each is written with. */
-const SIGNS: readonly (readonly [string, RegExp])[] = [
-  ['$', /\$|\bdollars?\b/],
-  ['€', /€|\beuros?\b/],
-  ['£', /£|\bpounds?\b|\bsterling\b/],
-  ['₹', /₹|\brupees?\b/],
-  ['¥', /¥|\byen\b/],
-  ['CHF', /\bfrancs?\b/],
-  ['R', /\brand\b/],
-  ['kr', /\bkron(?:a|er|or)\b/],
-  ['lei', /\blei\b/],
-  ['₺', /₺|\blira\b|\btl\b/],
-  ['zł', /\bz[lł]oty(?:ch)?\b/],
-];
-const signOf = (currency: string): string | undefined =>
-  new Intl.NumberFormat('en', { style: 'currency', currency, currencyDisplay: 'narrowSymbol' })
-    .formatToParts(0)
-    .find(({ type }) => type === 'currency')?.value;
-
+/** Asking to be told, politely: "Could you share …", "Would you be able to tell us …". */
+const TELL = String.raw`you(?: \w+){0,4} (?:give|includ|indicat|let|list|provid|shar|specify|state|tell)`;
+/** Asking what they have in mind: "Do you have a desired salary?" */
+const HAVE = String.raw`you have (?:an?|any) (?:\w+ )?(?:compensation|pay|salary)`;
+const OPENS = '(?:are|can|could|did|do|does|is|will|would)';
+/** Whom it's asked of, right after that: "and will it suit you", but not "and will consider". */
+const ASKED_OF = '(?:an?|it|our|that|the|these|this|those|we|you|your)';
 /**
- * Whether the question names a currency, and it isn't the range's: by its code first, as "$93,000
- * CAD" is, then by its sign, which more than one can share.
+ * A question for a yes or a no, by how it or a part of it opens: "Does our range suit you?", "…,
+ * and does it fall within the posted one?" Or one on the currency alone.
  */
-function isInAnother(asked: string, currency: string): boolean {
-  const codes = (asked.match(/\b[A-Z]{3}\b/g) ?? []).filter((code) => CODES.has(code));
-  if (codes.length > 0) return !codes.includes(currency);
-  const words = asked.toLowerCase();
-  const signs = SIGNS.filter(([, says]) => says.test(words)).map(([sign]) => sign);
-  return signs.length > 0 && !signs.includes(signOf(currency) ?? '');
-}
-
-/** Asked whether another range suits them, or in which currency they'd be paid. */
 const NOT_FOR_A_RANGE = new RegExp(
   [
-    String.raw`\b(?:do(?:es)?|is|are|confirm (?:if|that|whether))\b[^.?!]*\b(?:acceptable|align(?:s|ed)?|falls?|fits?|in line|match(?:es)?|meets?|within)\b`,
-    String.raw`^\W*(?:preferred )?currency\b|\b(?:what|which) currency\b`,
+    String.raw`(?:(?:^|[.?!:;,)] *)${OPENS}|\b(?:and|but|or) ${OPENS}(?= ${ASKED_OF}\b))\b(?! (?:${TELL}|${HAVE}))`,
+    String.raw`\bconfirm (?:if|that|whether)\b`,
+    String.raw`^\W*(?:(?:desired|preferred|salary) |(?:in )?(?:what|which) )?currency\b`,
   ].join('|'),
 );
 
@@ -73,7 +56,7 @@ export function takesRange({ label, group, hint }: Field, { currency, per }: Sal
   const asked = [label, group, hint].filter(Boolean).join('. ');
   return !(
     isByAnother(asked.toLowerCase(), per) ||
-    isInAnother(asked, currency) ||
+    namesAnotherCurrency(asked, currency) ||
     // Its own words alone: a hint can say what their answer is weighed against.
     NOT_FOR_A_RANGE.test(label.toLowerCase())
   );
