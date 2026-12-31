@@ -21,7 +21,7 @@ const NAME = String.raw`(?<![\p{L}\p{N}'’-])${WORD}(?: (?:(?:de|da|van|von|bin
  * Words for who someone is to them: "manager", "client", "skipper", and family, as an answer on a
  * gap or on caring for someone names them ("my dad, Femi").
  */
-const ROLE_WORDS =
+export const ROLE_WORDS =
   'manager|boss|supervisor|lead|head|director|skipper|captain|mate|chef|editor|client|' +
   'customer|patient|student|pupil|colleague|co-worker|coworker|teammate|mentor|mentee|' +
   'intern|apprentice|trainee|report|starter|hire|engineer|designer|developer|analyst|nurse|' +
