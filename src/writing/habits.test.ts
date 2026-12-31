@@ -1,0 +1,165 @@
+import { describe, expect, it } from 'vitest';
+import { habitsCost, habitsIn, readsAsMachine, TOO_MUCH, type Habit } from './habits';
+
+/* The habits of an AI's answer (SPEC 4.14), on answers judged by a person and on made-up ones. */
+
+/** Two answers that read as a person's, and one with nearly the same facts that "sounds like AI". */
+const DISCOUNT_CODE =
+  'At my last job I sent a discount email to about 400 customers and the code didn’t work. I had tested it, but only on my own account, and I didn’t realise staff accounts were set up differently. We started getting complaints maybe 20 minutes later. I told my manager and we got a new code out that same morning with a short apology. It wasn’t a huge deal in the end but I felt terrible about it. Now I always get someone else to try the code before anything goes out.';
+const CHECKOUT =
+  'My teammate wanted to rewrite our checkout page and I didn’t, because we had a release in two weeks and I thought we’d break something. We went back and forth on the PR for about two days. Eventually I just called him, and it turned out he was mostly worried about one part that kept causing bugs. So we fixed that part and left the rest until after the release. We did do the rewrite later, and he was right that it needed it.';
+const TURNED_DOWN =
+  'I once emailed 400 customers a discount code that didn’t work. I’d tested it on my own account, which turned out to be the only one it worked on. I told my manager before support could, sent a working code within the hour, and added a two-line apology that got more replies than the offer did. Now I test everything from an account that isn’t mine.';
+
+const habits = (answer: string, theirs?: string) =>
+  habitsIn(answer, theirs).map(({ habit }) => habit);
+
+describe('the habits that give an answer away', () => {
+  it('are none in the two answers a person approved', () => {
+    expect(habitsIn(DISCOUNT_CODE)).toEqual([]);
+    expect(habitsIn(CHECKOUT)).toEqual([]);
+  });
+
+  it('are too many in the one they turned down, each with the words that show it', () => {
+    const found = habitsIn(TURNED_DOWN);
+    expect(found).toEqual([
+      { habit: 'an opening made to impress', words: 'I once' },
+      {
+        habit: 'a twist in every sentence',
+        words: 'that didn’t work / which turned out to be / before support could / isn’t mine',
+      },
+      {
+        habit: 'three matched actions',
+        words:
+          'I told my manager before support could, sent a working code within the hour, and added',
+      },
+      { habit: 'a boast in an apology', words: 'more replies than' },
+      { habit: 'a neat last line', words: 'isn’t mine' },
+    ]);
+    expect(readsAsMachine(found)).toBe(true);
+    // As an AI may write it, with straight apostrophes.
+    expect(habitsIn(TURNED_DOWN.replaceAll('’', '\x27'))).toEqual(found);
+  });
+
+  it('are each found where they are, and only there', () => {
+    const plain = 'We had a late ferry in and the ramp was wet, so I put salt down first.';
+    const cases: readonly [Habit, ...string[]][] = [
+      [
+        'an opening made to impress',
+        `I once ran a ramp alone. ${plain}`,
+        `Picture a wet ramp at six. ${plain}`,
+        `It all started with a wet ramp. ${plain}`,
+        `The thing I liked most was the ramp. ${plain}`,
+      ],
+      [
+        'three matched actions',
+        `I checked the ramp, put salt down, and called the deck. ${plain} That was it for the morning.`,
+        `We just told the mate, moved the cars and then cleaned the ramp. ${plain}`,
+      ],
+      [
+        'a boast in an apology',
+        `The gate was broken and I said sorry on the tannoy, and it got more smiles than the free coffee. ${plain}`,
+        `I forgot the gate and the captain thanked me for owning up to it that day. ${plain}`,
+        `I got the time wrong but they were really impressed by the note I left for them. ${plain}`,
+      ],
+      [
+        'a neat last line',
+        `${plain} That’s why I check the ramp.`,
+        `${plain} Looking back, I’m glad.`,
+        `${plain} It’s stuck with me.`,
+        `${plain} I’d still do it the same way.`,
+        `${plain} Since then the ramp has been dry.`,
+      ],
+      [
+        'a lesson',
+        `That taught me to look down. ${plain}`,
+        `I learned that ramps get wet. ${plain}`,
+        `I realised how important salt is. ${plain}`,
+      ],
+      [
+        'not this but that',
+        `It wasn’t about the ramp, it was about the crew. ${plain}`,
+        `Not just the ramp but the deck was wet. ${plain}`,
+        `I put salt down instead of just waiting for it to dry. ${plain}`,
+      ],
+      [
+        'words of an advert',
+        `I took ownership of the ramp. ${plain}`,
+        `I kept the stakeholders in the loop. ${plain}`,
+        `It was an efficient way to dry it. ${plain}`,
+      ],
+      [
+        'written punctuation',
+        `The ramp was wet; the cars were waiting. ${plain}`,
+        `There was one thing to do: salt it. ${plain}`,
+        `The ramp — all of it — was wet. ${plain}`,
+        `The ramp was wet - all of it. ${plain}`,
+      ],
+    ];
+    expect(habits(plain)).toEqual([]);
+    for (const [habit, ...answers] of cases) {
+      for (const answer of answers) expect(habits(answer), answer).toEqual([habit]);
+    }
+    // A time isn't a colon, a range isn't a dash, and three things done aren't always a list.
+    expect(habits(`We left at 6:15 that day. ${plain}`)).toEqual([]);
+    expect(habits(`It was a crew of 4-5 people. ${plain}`)).toEqual([]);
+    expect(habits(`I salted the ramp and called the deck. ${plain}`)).toEqual([]);
+    // Nothing went wrong, so nothing is an apology.
+    expect(habits(`We sold more tickets than the week before. ${plain}`)).toEqual([]);
+  });
+
+  it('are a twist in half the sentences or more, never in one alone', () => {
+    const one = 'The ramp was wet and I called the only person who had salt.';
+    const two = 'I asked the mate, which turned out to be the wrong call.';
+    const plain = 'So we waited for an hour. Then we put it down together and let the cars off.';
+    expect(habits(`${one} ${plain}`)).toEqual([]);
+    // One of two sentences is half, and one turn is still only one.
+    expect(habits(`${one} So we waited for about an hour.`)).toEqual([]);
+    // Nor is an answer's one sentence its last line.
+    expect(habits(one)).toEqual([]);
+    expect(habits(`So we waited for about an hour. ${one}`)).toEqual(['a neat last line']);
+    expect(habits(`${one} ${two} ${plain}`)).toEqual(['a twist in every sentence']);
+    expect(habits(`${one} ${two} ${plain} The boat left at ten, and I went home.`)).toEqual([]);
+  });
+
+  it('are sentences all one length, where there are four or more', () => {
+    const even = [
+      'The ramp was wet when I got there.',
+      'I went to find some salt for it.',
+      'The mate had some in the store.',
+      'We put it down before the cars came.',
+    ];
+    expect(habits(even.join(' '))).toEqual(['sentences all one length']);
+    expect(habits(even.slice(0, 3).join(' '))).toEqual([]);
+    expect(habits(`${even.slice(0, 3).join(' ')} It dried.`)).toEqual([]);
+  });
+
+  it('aren’t anything they said themselves', () => {
+    const told = 'It taught me to look down, and they thanked me when the gate broke.';
+    expect(habits(`The gate broke. They thanked me and it taught me to look down.`)).toEqual([
+      'a boast in an apology',
+      'a lesson',
+    ]);
+    expect(habits('The gate broke. They thanked me and it taught me to look down.', told)).toEqual(
+      [],
+    );
+  });
+
+  it('are nothing in no answer', () => {
+    expect(habitsIn('')).toEqual([]);
+  });
+});
+
+describe('whether an answer reads as a machine’s', () => {
+  it('is what its habits cost together, as one alone is something people do', () => {
+    expect(readsAsMachine([])).toBe(false);
+    expect(readsAsMachine(habitsIn('I once ran a ramp alone.'))).toBe(false);
+    const two = habitsIn('I once ran a ramp alone. That’s why I check it.');
+    expect(two.map(({ habit }) => habit)).toEqual([
+      'an opening made to impress',
+      'a neat last line',
+    ]);
+    expect(habitsCost(two)).toBe(TOO_MUCH);
+    expect(readsAsMachine(two)).toBe(true);
+  });
+});
