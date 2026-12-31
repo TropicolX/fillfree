@@ -552,6 +552,8 @@ describe('what a sentence asks for', () => {
       'cook with {,a }certificate of sponsorship in Kiel',
       'companies that help with sponsorship, cook in Kiel',
     );
+    // Nobody’s on this one: it's on-call work.
+    expect(asked('on call cook visa in Kiel')?.search.moving).toBe('sponsors');
     eachAsks(
       { role: 'cook', where: 'Kiel', moving: 'either' },
       'companies that help with visas and relocation, cook in Kiel',
