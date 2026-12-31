@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { partsLeftOut, partsOf } from './parts';
+import { partsLeftOut, partsOf, partsOfStory } from './parts';
 
 /**
  * Questions as forms word them, each with its parts. All in my own words.
@@ -203,6 +203,46 @@ describe('checking a draft covers every part', () => {
   it('counts a part answered with only marks as left out', () => {
     expect(partsLeftOut(['Why us', 'What would you bring?'], ['The tide charts.', ' - '])).toEqual([
       1,
+    ]);
+  });
+});
+
+describe('the parts a story answers', () => {
+  const answered = (question: string, language?: 'de' | 'es') =>
+    partsOfStory(partsOf(question, language), language);
+
+  it('are what’s asked of it, and not that one is told', () => {
+    for (const asks of [
+      'Tell us about a time a plan fell through.',
+      'Describe a crossing you led.',
+      'Please give an example of a mistake.',
+      'Share something you built.',
+    ])
+      expect(answered(`${asks} What did you do, and how did it end?`), asks).toEqual([
+        'What did you do',
+        'How did it end?',
+      ]);
+    expect(answered('Beschreiben Sie eine Panne. Was haben Sie getan?', 'de')).toEqual([
+      'Was haben Sie getan?',
+    ]);
+  });
+
+  it('are all of them where the first asks something of its own', () => {
+    for (const question of [
+      'What did you learn and how did you apply it?',
+      'Tell us what you built, how it worked, and why it mattered.',
+      'Have you led a crew? What went well?',
+    ])
+      expect(answered(question), question).toEqual(partsOf(question));
+    expect(answered('Beschreiben Sie, was Sie gebaut haben. Warum war es wichtig?', 'de')).toEqual([
+      'Beschreiben Sie, was Sie gebaut haben.',
+      'Warum war es wichtig?',
+    ]);
+  });
+
+  it('are the one there is where that’s all it asks', () => {
+    expect(answered('Tell us about a time a plan fell through.')).toEqual([
+      'Tell us about a time a plan fell through.',
     ]);
   });
 });

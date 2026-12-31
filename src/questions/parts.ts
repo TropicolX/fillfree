@@ -204,6 +204,28 @@ function tidy(part: string): string {
   return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
 }
 
+/** A part that asks for a story and nothing of it yet: "Tell us about a time …", "Describe a project …". */
+function asksForStory(part: string, language: Language): boolean {
+  const { tells } = readingOf(ASKING_IN[language]);
+  if (part.includes('?')) return false;
+  if (ASKS.test(part)) return !ASKS_FROM_START.test(part);
+  const asks = ASKING_IN[language]?.asks ?? [];
+  return (
+    tells?.test(part) === true &&
+    !new RegExp(`(?<!${LETTER})(?:${asks.join('|')})(?!${LETTER})`, 'iu').test(part)
+  );
+}
+
+/**
+ * The parts a story answers one at a time: all of them but a first that only asks for the story
+ * ("Tell us about a time a plan fell through. What did you do, and how did it end?"), as telling it
+ * is what answers that.
+ */
+export function partsOfStory(parts: readonly string[], language: Language = 'en'): string[] {
+  const [first = '', ...rest] = parts;
+  return rest.length > 0 && asksForStory(first, language) ? rest : [...parts];
+}
+
 /**
  * The parts a draft leaves out, by their place in the question: a draft is written a part at a
  * time, and a part with nothing written for it isn't covered.
