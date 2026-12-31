@@ -55,6 +55,9 @@ const DAY = 24 * 60 * 60;
 /** Words as an address takes them: spaces run together, and no quotes of their own. */
 const tidy = (words: string) => words.replace(/["“”]/g, ' ').replace(/\s+/g, ' ').trim();
 
+/** The job's words, with all of its title where that's asked for. */
+const roleTyped = ({ title = '', role = '' }: JobSearch) => tidy(`${title} ${role}`);
+
 /** Whether a place is every country, with nothing beside it: "All countries". */
 const isAll = ({ every, countries, parts, towns = [], words }: PlaceAsked) =>
   every === true && countries.length + parts.length + towns.length + words.length === 0;
@@ -85,7 +88,7 @@ export function countryOfProfile({ contact: { location, phone } }: Profile): str
  * the same way.
  */
 export function takesWords(search: JobSearch): boolean {
-  return tidy(search.role ?? '') !== '' || whereTyped(search) !== '';
+  return roleTyped(search) !== '' || whereTyped(search) !== '';
 }
 
 /**
@@ -97,11 +100,11 @@ export function otherBoards(
   { country }: { country?: string } = {},
 ): OtherBoards {
   // "At" a company is this page's own way to say it: a board has the words before it and the name.
-  // One with an "and" after it is a name's own, "AT & Tide".
+  // One with an "and" after it is a name's own, "AT & Tide", and one in a job's title the title's.
   const typed = tidy(search.role ?? '');
   const [, words = typed, company = ''] =
     /^(.*?)(?:^|\s)at\s(?!(?:&|\+|and)\s)(.+)$/iu.exec(typed) ?? [];
-  const roles = [words, company].filter((each) => each !== '');
+  const roles = [tidy(search.title ?? ''), words, company].filter((each) => each !== '');
   const role = roles.join(' ');
   const whereWords = whereTyped(search);
   // "remote" in "Where" is a way of working, as the search reads it, and the rest the place.

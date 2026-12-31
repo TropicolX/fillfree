@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { shortCountryName } from '../../bank/standing';
 import { Workplace } from '../../jobs/facts';
 import type { AllOf } from '../../job-board/job-list';
@@ -82,6 +83,7 @@ export function JobFilters({
   home,
   speaks = NONE_KNOWN,
   onChange,
+  onTitleGone,
 }: {
   search: JobSearch;
   /** What there is among every job, for what the filters offer. */
@@ -91,7 +93,16 @@ export function JobFilters({
   /** The languages they could work in, where their profile says. */
   speaks?: readonly string[] | undefined;
   onChange: (search: JobSearch) => void;
+  /** Says the title they took off has gone, with the pill that had the focus. */
+  onTitleGone: () => void;
 }) {
+  const isTitleOff = useRef(false);
+  // Once it's gone, as its list keeps the focus while it's open.
+  useEffect(() => {
+    if (!isTitleOff.current || search.title !== undefined) return;
+    isTitleOff.current = false;
+    onTitleGone();
+  }, [search.title, onTitleGone]);
   // A part set to nothing is unset: the search and its address read it so.
   const set = (part: Partial<JobSearch>) => {
     onChange({ ...search, ...part });
@@ -113,6 +124,19 @@ export function JobFilters({
   }));
   return (
     <div role="group" aria-label="Filters" className={styles['filters']}>
+      {/* Set by a link to each place of one job (DESIGN 7, "One row for a job in many places"). */}
+      {search.title !== undefined && (
+        <FilterPill
+          name="Title"
+          any="Any title"
+          options={[{ id: search.title, label: `“${search.title}”` }]}
+          value={search.title}
+          onChange={(title) => {
+            isTitleOff.current = title === undefined;
+            set({ title });
+          }}
+        />
+      )}
       <FilterPill
         name="Way of working"
         any="Any way of working"

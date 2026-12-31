@@ -28,10 +28,10 @@ export const SavedSearch = z.object({
   id: z.string().min(1).max(64),
   name: z.string().min(1).max(LONGEST_NAME),
   /**
-   * The search as its address writes it: "role=designer&work=remote". Its three kinds of words are
+   * The search as its address writes it: "role=designer&work=remote". Its four kinds of words are
    * cut to 200 each as they're read, and a word's character is at most 9 written, so it fits.
    */
-  query: z.string().max(6_000),
+  query: z.string().max(8_000),
 });
 export type SavedSearch = z.infer<typeof SavedSearch>;
 
@@ -93,6 +93,7 @@ const POSTED_WORDS: Record<Posted, string> = {
 export function nameFor(search: JobSearch): string {
   const pay = payWords(search);
   const parts = [
+    search.title === undefined ? undefined : `“${search.title}”`,
     search.role?.trim(),
     search.where?.trim(),
     search.from === undefined

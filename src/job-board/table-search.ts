@@ -1,4 +1,5 @@
 import { checksOf, roleWords, type AskedSearch, type Checks, type Level } from '../jobs/search';
+import { sameTitle } from '../jobs/same-title';
 import { once } from '../lib/once';
 import { listedFrom, type ListedJob } from './listed';
 import type { BoardTable } from './table';
@@ -20,8 +21,10 @@ interface Kinds {
   one: readonly ListedJob[];
 }
 
+/** What a filter reads that many jobs say the same: not their titles. */
+type Thing = Exclude<keyof Checks, 'role' | 'title'>;
 /** What a filter reads of a job: any two with the same are found by it alike. */
-type Reads = Record<Exclude<keyof Checks, 'role'>, (at: number) => number | string>;
+type Reads = Record<Thing, (at: number) => number | string>;
 
 const readsOf = (
   { jobs, employers, isLicensedAt, wheres, length, onOthers }: BoardTable,
@@ -72,7 +75,7 @@ export interface TableSearch {
   /** 1 for each of the table's jobs that a search finds, by its place there, and 0 for the rest. */
   find: (search: AskedSearch, now: number) => Uint8Array;
   /** The kinds there are, by one thing a filter reads, among the jobs with 1 at their place. */
-  kindsAmong: (thing: Exclude<keyof Checks, 'role'>, among: Uint8Array) => OfItsKind[];
+  kindsAmong: (thing: Thing, among: Uint8Array) => OfItsKind[];
 }
 
 /**
@@ -92,9 +95,9 @@ export function searchTable(
   );
 
   // Each worked out once, for the first search that asks.
-  const kinds: Partial<Record<keyof Reads, Kinds>> = {};
-  const kindsBy = (thing: keyof Reads): Kinds => (kinds[thing] ??= sorted(thing));
-  const sorted = (thing: keyof Reads): Kinds => {
+  const kinds: Partial<Record<Thing, Kinds>> = {};
+  const kindsBy = (thing: Thing): Kinds => (kinds[thing] ??= sorted(thing));
+  const sorted = (thing: Thing): Kinds => {
     const readIt = reads[thing];
     const places = new Map<number | string, number>();
     const of = new Uint32Array(length);
@@ -119,13 +122,19 @@ export function searchTable(
       const has = saying(word);
       for (let at = 0; at < length; at += 1) found[at] = (found[at] ?? 0) & (has[at] ?? 0);
     }
-    const { role: _, ...checks } = checksOf(search, now);
+    const { role: _, title, ...checks } = checksOf(search, now);
     for (const [name, isRight] of Object.entries(checks)) {
-      const thing = name as keyof Reads;
+      const thing = name as Thing;
       const { of, one } = kindsBy(thing);
       const right = Uint8Array.from(one, (job) => Number(isRight(job)));
       for (let at = 0; at < length; at += 1)
         found[at] = (found[at] ?? 0) & (right[of[at] ?? 0] ?? 0);
+    }
+    // Last, as it's asked of each job there still is.
+    if (title !== undefined && search.title !== undefined) {
+      const asked = sameTitle(search.title);
+      for (let at = 0; at < length; at += 1)
+        if (found[at] === 1 && sameTitle(jobs.title[at] ?? '') !== asked) found[at] = 0;
     }
     return found;
   };

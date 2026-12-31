@@ -51,6 +51,9 @@ describe('a saved search’s name', () => {
       'Intern, new graduate, helps with moving',
     );
     expect(nameFor({ foundOn: 'Greenhouse', posted: 'day' })).toBe('Past day, on Greenhouse');
+    expect(nameFor({ title: 'Night Cook', role: 'at Kelpline', where: 'Ystad' })).toBe(
+      '“Night Cook”, at Kelpline, Ystad',
+    );
   });
 
   it('is cut to fit after a whole word', () => {
@@ -105,10 +108,11 @@ describe('saving a search', () => {
   });
 
   it('keeps a search of the longest words, written out', async () => {
-    // Each of these is cut to 200 as it's read, and "ö" is written "%C3%B6", 6 characters.
-    const long = 'ö'.repeat(500);
+    // Each of these is cut to 200 as it's read, and "航" is written "%E8%88%AA", 9 characters.
+    const long = '航'.repeat(500);
     const saved = await saveSearch(settings, 'Long', {
       role: long,
+      title: long,
       where: long,
       foundOn: long,
       work: 'remote',
