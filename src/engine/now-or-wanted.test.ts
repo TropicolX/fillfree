@@ -93,6 +93,8 @@ describe('a question about pay', () => {
     'What salary would you accept now?',
     'What is your salary expectation?',
     'What is your salary range?',
+    'What are your pay bands?',
+    'What is your pay band?',
     'What are your salary goals?',
     'What are your salary needs?',
     'What is your salary preference?',
@@ -129,7 +131,10 @@ describe('a question about pay', () => {
       ]) {
         expect(asksWhatTheyEarn(field(label, { group })), `${group}: ${label}`).toBe(true);
       }
-      for (const label of ['Salary expectations', 'Desired salary', 'Salary goal']) {
+      for (const label of [
+        ...['Salary expectations', 'Desired salary', 'Salary goal'],
+        ...['Salary preferences', 'Salary aspiration'],
+      ]) {
         expect(asksWhatTheyEarn(field(label, { group })), `${group}: ${label}`).toBe(false);
       }
     }
