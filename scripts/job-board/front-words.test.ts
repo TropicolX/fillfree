@@ -591,6 +591,7 @@ describe('what a front page says of its site', () => {
     '12,000 jobs across our network of 300 company-owned restaurants',
     '12,000 jobs across our network of 40 customer contact centres',
     '12,000 jobs across our network of client-led studios',
+    '12,000 jobs across our network of customersupport centres',
     '12,000 jobs in our customer service centres',
     '12,000 jobs in our customer care team',
     '12,000 jobs in our customer contact centres',
