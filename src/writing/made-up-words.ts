@@ -238,9 +238,11 @@ const NEXT = 'I|we|he|she|they|it|my|our|the|an?|another|some(?:one|body)|every(
 /** What was done, as the next word after "and": "I was worried and rang them", not "and tired". */
 export const NEXT_DONE = String.raw`(?:\p{L}+ly |also |just )?(?!(?:annoy|stress|tir|embarrass|frustrat|reliev|worri|scar|pleas|asham|confus|surpris|rush|pressur|bother|interest|excit|need)ed(?!\p{L}))(?:\p{L}+ed|rang|sent|wrote|met|sat|made|took|went|came|told|gave|had|got|stayed|spoke|read|ran|built|drew|led|put|taught)`;
 const LIKELY = '(?:would|could|might|should|wouldn’t|couldn’t|’d)';
-/** A thought goes on until the next thing that happened, or a mark. */
+/** A comma in a list of single words: "customers, drivers and suppliers", not "worried, rang and emailed". */
+const LISTED = String.raw`,(?= (?!(?:${NEXT}|${NEXT_DONE})(?!\p{L}))(?:\p{L}+(?:, \p{L}+)*,? )?(?:and|or) (?!${NEXT_DONE}(?!\p{L}))\p{L}+[.,;!?])`;
+/** A thought goes on until the next thing that happened, or a mark that isn't inside a list. */
 const thought = (starts: string, ends: string) =>
-  String.raw`(?:${starts})(?!\p{L})(?:(?! ${ends}(?:so|and|but|then|because) (?:then )?(?:(?:${NEXT})(?!\p{L})(?!(?:(?: \p{L}+){0,2} |)${LIKELY})|${NEXT_DONE}(?!\p{L})))(?! - )[^.,;:!?()–—\n])*`;
+  String.raw`(?:${starts})(?!\p{L})(?:(?! ${ends}(?:so|and|but|then|because) (?:then )?(?:(?:${NEXT})(?!\p{L})(?!(?:(?: \p{L}+){0,2} |)${LIKELY})|${NEXT_DONE}(?!\p{L})))(?! - )(?:[^.,;:!?()–—\n]|${LISTED}))*`;
 /** What they'd do in the job, but not "I’ll never forget when they praised me", which says it was so. */
 const WOULD_DO = String.raw`(?:(?:’ll| will| can)(?!(?:’t)?(?: (?:\p{L}+ly|always|still|never))* (?:(?:forget|remember)(?! to)|recall|say(?! (?:no|yes|sorry|hello|thank\p{L}*|so|if|when)(?!\p{L}))|(?:show|see|tell you) (?:that|how))(?!\p{L}))| look forward)`;
 /** Glad or proud that it did happen: "I was proud that my manager praised me", "I’m glad I stayed". */
@@ -258,7 +260,7 @@ export const THOUGHTS = new RegExp(
       '',
     ),
     thought(
-      String.raw`(?:I|we)(?:${HOW} (?:felt|feel|like|love|enjoy|w(?:as|ere) (?:worried|afraid|scared|nervous|proud|glad))|(?:’m|’re| am| are) (?:worried|afraid|proud|glad))`,
+      String.raw`(?:I|we)(?:${HOW} (?:felt|feel|like|love|enjoy|care about|w(?:as|ere) (?:worried|afraid|scared|nervous|proud|glad))|(?:’m|’re| am| are) (?:worried|afraid|proud|glad))`,
       String.raw`(?:when|after|once|while|as soon as|until)(?!\p{L})|(?<=(?:glad|proud) )(?:to (?:say|have(?! (?:you|an?|the|my|your)(?!\p{L})))|(?:of )?having)(?!\p{L})|${THAT_IT_DID}| `,
     ),
     thought(

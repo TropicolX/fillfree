@@ -41,6 +41,9 @@ describe('what a draft made up', () => {
       'I thought it was my fault and a customer would be angry.',
       'I was patient with them.',
       'I love working with customers.',
+      'I care about customers.',
+      'I’d love to help customers, drivers and suppliers.',
+      'I like working with guests, children and parents, and I listen.',
       'I was worried the passengers were cold.',
       // ... nor what they'd do in the job.
       'I’ll bring the same care to your customers.',
@@ -93,6 +96,8 @@ describe('what a draft made up', () => {
         ['I have emailed them.', 'emailed'],
         // After what they thought or felt, and what they did about it.
         ['I was worried and rang the office.', 'rang'],
+        ['I was worried, rang, and left.', 'rang'],
+        ['I was worried, tired, and rang.', 'rang'],
         ['It was wet, so I emailed them and could relax.', 'emailed'],
         ['I emailed the office.', 'emailed'],
         ['I sent the office a message.', 'sent the office a message'],
@@ -263,6 +268,13 @@ describe('what a draft made up', () => {
       'The crew helped me fix the ramp.',
     ])
       expect(said('I fixed the ramp.', told), told).toEqual([]);
+    // "Put" and "read" are the same asked for as done.
+    for (const told of [
+      'My manager asked me to clear the ramp and put salt down, so I did.',
+      'They wanted me to clear up and then put salt down, so I did.',
+    ])
+      expect(said('I put salt down.', told), told).toEqual([]);
+    expect(said('I put salt down.', 'They asked for help and put salt down.')).toEqual(['I put']);
     for (const told of [
       'We had to fix the ramp.',
       'We were fixing the ramp.',
