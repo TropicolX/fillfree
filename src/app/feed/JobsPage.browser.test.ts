@@ -1365,6 +1365,25 @@ describe('a job in many places', () => {
     await userEvent.fill(page.getByRole('textbox', { name: 'Where' }), 'Ystad');
     await expect.element(others()).toHaveTextContent('1 more place');
     expect(titles()).toEqual(['Night Cook', 'Purser']);
+    // And lists those.
+    await userEvent.click(others());
+    await expect.poll(titles).toEqual(['Night Cook', 'Night Cook']);
+    await expect.element(page.getByRole('textbox', { name: 'Where' })).toHaveValue('Ystad');
+  });
+
+  it('lists them beside a job that’s open, which stays', async () => {
+    await page.viewport(1500, 900);
+    try {
+      show(() => Promise.resolve([...inThree, job(2, 1, { title: 'Purser' })]));
+      await userEvent.click(page.getByRole('link', { name: 'Night Cook', exact: true }));
+      await expect.poll(() => location.hash).toBe('#/jobs/j1');
+      await userEvent.click(others());
+      await expect.poll(titles).toHaveLength(3);
+      expect(location.hash).toBe('#/jobs/j1?role=at+Harbour+Ferries&title=Night+Cook');
+      await expect.element(page.getByRole('heading', { name: 'Night Cook' })).toBeVisible();
+    } finally {
+      await page.viewport(414, 896);
+    }
   });
 
   it('says how many openings there are where they’re all in one place, and more places after none', async () => {
