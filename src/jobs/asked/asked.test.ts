@@ -92,12 +92,23 @@ describe('what a sentence asks for', () => {
       ['mid', '{mid-level,mid level,middle-level,mid-career,mid career}'],
       ['senior', '{senior,seniors,senior-level,senior level,sr,sr.,snr,snr.}'],
       ['lead', '{lead,leads,lead-level,team lead,tech lead,technical lead}'],
+      ['lead', '{senior lead,senior team lead,sr. tech lead}'],
       ['lead', '{staff,principal}{-, }level'],
       ['director', '{director,directors,director-level,senior director,head of,heads of,vp,vps}'],
       ['intern', 'intern'],
     ] as const) {
       eachAsks({ role: 'cook', where: 'Kiel', levels: [level] }, `${said} cook in Kiel`);
     }
+  });
+
+  it('is one level where a rank has two words with others between them', () => {
+    expect(asked('senior account director in Kiel')?.search).toMatchObject({
+      role: 'senior account',
+      levels: ['director'],
+    });
+    expect(asked('no senior team lead roles, cook in Kiel')?.search.levels).toBeUndefined();
+    expect(asked('senior or lead cook in Kiel')?.search.levels).toEqual(['senior', 'lead']);
+    expect(asked('senior lead generation specialist in Kiel')?.search.levels).toEqual(['senior']);
   });
 
   it('is the level the filter gives the title that’s typed, so that title is found', () => {

@@ -187,7 +187,7 @@ const LEVEL_PHRASES: readonly { levels: readonly Level[]; words: RegExp; isTitle
   {
     levels: ['senior'],
     words: phrase(
-      String.raw`(?:seniors?|snr|sr)(?!${RUNG}\.? (?:(?:living|citizens?|cent(?:er|re)s?|housing|vice|vps?|directors?)(?!\p{L})|principal(?!${ON_A_LADDER})|distinguished(?!\p{L})))(?:${RUNG}|\.?)`,
+      String.raw`(?:seniors?|snr|sr)(?!${RUNG}\.? (?:(?:living|citizens?|cent(?:er|re)s?|housing|vice|vps?|directors?)(?!\p{L})|principal(?!${ON_A_LADDER})|distinguished(?!\p{L})|(?:(?!(?:n?or|and|to|in|at|for|with)(?!\p{L}))[\p{L}-]+ ){1,2}directors?(?!\p{L})|(?:(?:team|tech(?:nical)?) )?leads?(?![ -]gen|\p{L})))(?:${RUNG}|\.?)`,
     ),
     isTitle: true,
   },
@@ -195,7 +195,7 @@ const LEVEL_PHRASES: readonly { levels: readonly Level[]; words: RegExp; isTitle
     levels: ['lead'],
     // A school's principal and a staff nurse aren't on one of these ladders.
     words: phrase(
-      String.raw`(?:(?:team|tech(?:nical)?) )?(?:lead${RUNG}(?![ -]gen)|leads(?![ -](?:gen|coordinator|manager|specialist|executive)))|(?:principal|staff|distinguished)[- ]level|principal${ON_A_LADDER}|staff${HAS_STAFF}`,
+      String.raw`(?:(?:senior${RUNG}|snr\.?|sr\.?) )?(?:(?:team|tech(?:nical)?) )?(?:lead${RUNG}(?![ -]gen)|leads(?![ -](?:gen|coordinator|manager|specialist|executive)))|(?:principal|staff|distinguished)[- ]level|principal${ON_A_LADDER}|staff${HAS_STAFF}`,
     ),
     isTitle: true,
   },
