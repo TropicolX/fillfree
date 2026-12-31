@@ -23,6 +23,24 @@ describe('a page’s text', () => {
     expect(textIn(newer(`${head}ö`), 'text/html')).toBe(`${head}Ã¶`);
   });
 
+  it('is in those its mark says, whatever its answer and its own head do', () => {
+    const [head, type] = ['<meta charset="windows-1252">', 'text/plain; charset=iso-8859-1'];
+    expect(textIn(Uint8Array.of(0xef, 0xbb, 0xbf, ...newer(head + PAGE)), type)).toBe(head + PAGE);
+    const wide = Array.from('Köche', (letter) => [letter.charCodeAt(0), 0]);
+    expect(textIn(Uint8Array.of(0xff, 0xfe, ...wide.flat()), type)).toBe('Köche');
+    const turned = wide.map((pair) => pair.toReversed());
+    expect(textIn(Uint8Array.of(0xfe, 0xff, ...turned.flat()), type)).toBe('Köche');
+    // A page that only starts with a letter of one has none.
+    expect(textIn(older('ïö'), type)).toBe('ïö');
+  });
+
+  it.each(['<?xml version="1.0" encoding="utf-16"?>', '<meta charset="UTF-16LE">'])(
+    'isn’t in the wide ones its head says, as that couldn’t be read if it were: %s',
+    (head) => {
+      expect(textIn(newer(head + PAGE), 'text/xml')).toBe(head + PAGE);
+    },
+  );
+
   it('is in Japanese ones too', () => {
     const page = Uint8Array.of(0x8b, 0x81, 0x90, 0x6c);
     expect(textIn(page, 'text/html; charset=Shift_JIS')).toBe('求人');
