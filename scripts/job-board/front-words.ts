@@ -59,7 +59,7 @@ const DUTCH = [
   'uitzend(?!ing)',
   `${NOT_OURS}vacature(?:platform|site) voor `,
   // With whose they are after the trade: "in de zorg bij Northwind", but not "bij jou in de buurt"
-  String.raw`(?:leukste|mooiste) vacatures (?:in|voor) (?![^|\n]{0,60}(?<!\p{L})bij (?!(?:jou|leuke|onze|toonaangevende) ))`,
+  String.raw`(?:leukste|mooiste) vacatures (?:in|voor) (?![^|\n.!?]{0,60}(?<!\p{L})bij (?!(?:jou|leuke|onze|toonaangevende|de (?:beste|leukste|mooiste))(?!\p{L})))`,
   'duizenden vacatures',
   // Not in the guard for them all: an "uitzendbureau bij jou in de buurt" is an agency.
   '(?:banen en vacatures|tijdelijke opdrachten)(?! bij (?!toonaangevende ))',
@@ -156,7 +156,7 @@ const SPACED = [
 
 /** "No" and "without", by language. In Portuguese "no" is "in the". */
 const NO = [
-  String.raw`no(?! (?:portal|recrutamento|trabalho) )|never|not|without|(?:do|does)n['’]t`,
+  String.raw`no(?! (?:portal|recrutamento|trabalho) )|never|not|without|(?:are|do|does|is|wo)n['’]t`,
   'keine?n?|nicht|ohne|statt|geen|niet|zonder',
   'ej|ikke|inget|inte|uden|utan|uten',
   'jamais|pas|sans|nunca|sin|não|sem|non|senza',
@@ -182,14 +182,14 @@ const LOOKS_AFTER = String.raw`(?!\p{L}*[ -]?(?:care|contact|dienst|service|supp
  */
 const ITS_CLIENTS = [
   String.raw`(?:(?!services? )[\p{L}-]{1,30} )?(?:auftraggeber|client|customer|klant|kund|opdrachtgever|parceir|partenaire|partner|заказчик|клиент|партн)${LOOKS_AFTER}`,
-  String.raw`network(?!\p{L}| of (?!(?:(?!and )[\p{L}\d,.+-]{1,30} ){0,3}(?:businesses|client|compan|customer|employer|partner|recruiter)))`,
+  String.raw`network(?!\p{L}| of (?!(?:(?!(?:and|serving|with) )[\p{L}\d,.+-]{1,30} ){0,3}(?:(?:businesses|clients|companies|customers|employers|recruiters)(?!\p{L})|partner)))`,
   String.raw`(?:database|(?:web)?site)(?!\p{L})`,
 ].join('|');
 /**
  * And what it says of its own: "Travel nurse jobs at Northwind Hospital", "5,000 jobs across our
  * stores". Not "at your service".
  */
-const AT_ITS_OWN = String.raw`(?!\p{L}*(?: (?:assignments?|jobs?|opportunit(?:y|ies)|positions?|roles?|vacanc(?:y|ies)|work))?(?: |(?<= ))(?:(?:at|within) (?!your service(?!\p{L}))|(?:(?!(?:are|is|ist|sind|zijn|est|sont|es|son|é) )\p{L}{1,12} )?${OUR} (?!${ITS_CLIENTS})))`;
+const AT_ITS_OWN = String.raw`(?!\p{L}*(?: (?:assignments?|jobs?|opportunit(?:y|ies)|positions?|roles?|vacanc(?:y|ies)|work))?(?: |(?<= ))(?:(?:at|within) (?!your service(?!\p{L})|(?:(?:leading|top) )?(?:clinics|facilities|hospitals|practices|schools)(?!\p{L}| of ))|(?:(?!(?:are|is|ist|sind|zijn|est|sont|es|son|é) )\p{L}{1,12} )?${OUR} (?!${ITS_CLIENTS})))`;
 
 /** What tells, in what a front page says of its site, that its jobs are other companies'. */
 export const SAYS_OTHERS = new RegExp(

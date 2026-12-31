@@ -140,6 +140,13 @@ describe('what a front page says of its site', () => {
     ),
     'De mooiste vacatures in Haarlem | Vind werk bij Kelpline',
     'De leukste vacatures in de zorg nabij Haarlem',
+    ...['beste', 'leukste', 'mooiste'].map(
+      (what) => `De leukste vacatures in de zorg bij de ${what} werkgevers`,
+    ),
+    'De leukste vacatures in Haarlem bij jou',
+    ...['.', '!', '?'].map(
+      (end) => `De leukste vacatures in Haarlem${end} Schrijf je in bij Kelpline`,
+    ),
     'De mooiste vacatures voor koks',
     'Duizenden vacatures',
     'Banen en vacatures',
@@ -290,6 +297,11 @@ describe('what a front page says of its site', () => {
     '12,000 jobs from our network of recruiters',
     '12,000 jobs from our network of businesses',
     'Locum tenens opportunities for physicians',
+    ...'clinics facilities hospitals practices schools'
+      .split(' ')
+      .map((where) => `Locum tenens assignments at ${where} nationwide`),
+    'Locum tenens assignments at leading hospitals',
+    'Travel nurse jobs at top facilities',
     '12,000 jobs from our partner hospitals',
     'Search 12,000 jobs from our customers',
     '12,000 jobs from our website',
@@ -334,6 +346,8 @@ describe('what a front page says of its site', () => {
     ...'role roles vacancy vacancies work'
       .split(' ')
       .map((what) => `Locum tenens ${what} at Northwind Hospital`),
+    'Locum tenens jobs at Hospitals of Northwind',
+    'Locum tenens jobs at Schoolside Clinic',
     'Contact our physician recruiters | Northwind Hospital',
     'Meet our medical recruiters | Northwind Hospital',
     'Connect with our healthcare recruiters | Northwind Hospital',
@@ -468,6 +482,9 @@ describe('what a front page says of its site', () => {
     'Not with a nursing agency',
     'We don’t use nursing agencies',
     'Northwind doesn\x27t use nursing agencies',
+    'Northwind isn’t a nursing agency',
+    'We aren’t a nursing agency',
+    'We won’t use nursing agencies',
     'Wir arbeiten nicht mit Zeitarbeitsfirmen',
     'Wij werken niet met uitzendbureaus',
     'Des postes fixes, jamais avec une mission d’intérim',
@@ -569,6 +586,11 @@ describe('what a front page says of its site', () => {
     '12,000 jobs across our hospital network',
     'Explore 12,000 jobs across our network of hospitals and clinics',
     'Explore 12,000 jobs across our network of hospitals and partner clinics',
+    '12,000 jobs across our network of hospitals with partner clinics',
+    '12,000 jobs across our network of stores serving customers',
+    '12,000 jobs across our network of 300 company-owned restaurants',
+    '12,000 jobs across our network of 40 customer contact centres',
+    '12,000 jobs across our network of client-led studios',
     '12,000 jobs in our customer service centres',
     '12,000 jobs in our customer care team',
     '12,000 jobs in our customer contact centres',
