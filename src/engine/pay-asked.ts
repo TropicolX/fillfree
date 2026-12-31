@@ -21,7 +21,7 @@ const PERIODS: readonly (readonly [Per, RegExp])[] = [
   ['day', new RegExp(String.raw`\bdaily\b|\bday rate\b|${by('day|diem')}`)],
   ['week', new RegExp(String.raw`\bweekly\b|${by('week|wk')}`)],
   ['fortnight', new RegExp(String.raw`\bfortnightly\b|\bbi-?weekly\b|${by('fortnight')}`)],
-  ['month', new RegExp(String.raw`\bmonthly\b|${by('month|mth|mo')}|\bpcm\b`)],
+  ['month', new RegExp(String.raw`\bmonthly\b|${by('month|mth|mo')}|\bpcm\b|(?<!\d )\bp\.m\b`)],
   ['year', new RegExp(String.raw`\bannual(?:ly)?\b|\byearly\b|${by('annum|year|yr')}|\bp\.a\b`)],
 ];
 /** An hourly rate or else a salary, which is by the month or the year: "salary/hourly rate". */
@@ -51,7 +51,7 @@ const NOT_FOR_A_RANGE = new RegExp(
   [
     String.raw`(?:(?:^|[.?!:;,()—] *| [-–] )${OPENS}|\b(?:and|but|or) ${OPENS}(?= ${ASKED_OF}\b))\b(?! (?:be\b|not\b|${TELL}|${HAVE}))`,
     // All but "confirm your salary expectations".
-    String.raw`\bconfirm (?!(?:desired|expected|salary (?:expectation|requirement)s?|your)\b)`,
+    String.raw`\bconfirm (?!(?:desired|expected|what|your|(?:(?:annual|base|minimum|target) )?salary (?:expectation|requirement)s?)\b)`,
     String.raw`\b(?:advise|indicate|know|say|specify|state|tell (?:me|us)) (?:if|whether)\b`,
     String.raw`^\W*(?:(?:desired|preferred|salary) |(?:in )?(?:what|which) )?currency\b`,
   ].join('|'),
