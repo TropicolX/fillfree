@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 /** What a page waits for from the job board: on its way, or couldn't be had. */
 export type BoardFiles = 'coming' | 'failed';
@@ -11,14 +11,22 @@ export type BoardFiles = 'coming' | 'failed';
 export function useBoardFiles(
   ask: (() => Promise<boolean>) | undefined,
   without: string,
+  /** Told once what was asked for has come, or couldn't be had. */
+  onAnswer?: () => void,
 ): { files: BoardFiles | undefined; again: () => void } {
   const [failed, setFailed] = useState<string>();
   const [tries, setTries] = useState(0);
+  const answered = useRef(onAnswer);
+  useEffect(() => {
+    answered.current = onAnswer;
+  }, [onAnswer]);
   useEffect(() => {
     if (ask === undefined || without === '') return undefined;
     let live = true;
     void ask().then((came) => {
-      if (live && !came) setFailed(without);
+      if (!live) return;
+      if (!came) setFailed(without);
+      answered.current?.();
     });
     return () => {
       live = false;

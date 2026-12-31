@@ -88,7 +88,7 @@ async function show(
   week?: Week,
   since?: SinceWords,
   countries?: ReactNode,
-  isScoring?: boolean,
+  isCounting?: boolean,
 ) {
   const scores = fit && new FitScores(fit.of, postingsOf(kept));
   await scores?.askAll(jobs);
@@ -102,7 +102,7 @@ async function show(
         all,
         fit,
         tally: all.tally,
-        isScoring,
+        isCounting,
         resumeVisit: 'https://setup.example/#/resume',
         week,
         since,
@@ -158,35 +158,19 @@ describe('the Jobs page’s head', () => {
       );
   });
 
-  it('says how many are scored so far, while the scores of some are to come', async () => {
-    const showSoFar = (kept: Record<string, string>, countries?: string) =>
-      show([job(1), job(2), job(3)], kept, fitOf(), undefined, undefined, countries, true);
-    await showSoFar({ j1: 'Tidal modelling', j2: 'Sonar mapping' });
-    await expect
-      .element(head())
-      .toHaveTextContent(
-        'Jobs1 fits you well.Of the 2 jobs from 1 board scored so far, each out of 100 for your ' +
-          'profile.',
-      );
-    root?.unmount();
-    await showSoFar({ j1: 'Tidal modelling' }, 'Norway');
-    await expect
-      .element(head())
-      .toHaveTextContent(
-        'Jobs1 fits you well.Of the 1 job scored so far, in Norway, and from your feed, out of 100 ' +
-          'for your profile.',
-      );
-    root?.unmount();
-    await showSoFar({ j1: 'Sonar mapping', j2: 'Sonar charts' });
-    await expect
-      .element(head())
-      .toMatchTextContent(/None of the 2 scored so far fits your profile well yet\.$/);
-    root?.unmount();
-    // Nothing's different once every one there is has its score.
-    await showSoFar({ j1: 'Tidal modelling', j2: 'Sonar mapping', j3: 'Sonar charts' });
-    await expect
-      .element(head())
-      .toMatchTextContent(/Of 3 jobs from 1 board, each scored out of 100 for your profile\./);
+  it('holds its number’s place while some of what it’s of is to come', async () => {
+    await show(
+      [job(1), job(2)],
+      { j1: 'Tidal modelling' },
+      fitOf(),
+      undefined,
+      undefined,
+      'Norway',
+      true,
+    );
+    await expect.element(page.getByRole('heading', { level: 1 })).toHaveTextContent('Jobs');
+    await expect.element(head()).toHaveTextContent('JobsIn Norway, and from your feed.');
+    await expect.element(head().getByRole('search', { name: 'Jobs' })).toBeInTheDocument();
   });
 
   it('says what was found where none fits well yet, and where to add employers in their field', async () => {

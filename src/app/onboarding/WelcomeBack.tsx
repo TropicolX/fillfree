@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { countryName } from '../../bank/standing';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
-import type { BoardComing } from '../../job-board/coming';
+import { type BoardComing, openJobsOf } from '../../job-board/coming';
 import { OTHERS, SEVERAL } from '../../job-board/shelves';
 import { DOT } from '../../lib/text';
 import { figure } from '../../lib/written-in';
@@ -14,7 +14,7 @@ import { useEnterToContinue } from './enter';
 import { FieldWall, type WallField } from './FieldWall';
 import type { Restored } from './restore';
 import rows from './so-far.module.css';
-import { useEased } from './use-eased';
+import { useEased } from '../use-eased';
 import { broughtBack } from './welcome-back-words';
 import own from './welcome-back.module.css';
 import styles from './welcome.module.css';
@@ -103,14 +103,6 @@ function fieldsOf(
   ];
 }
 
-/** How many jobs the board has, once that's known, and how much of them is here, 0 to 1. */
-function countOf(told: BoardComing | undefined): { all: number | undefined; share: number } {
-  if (told === undefined) return { all: undefined, share: 0 };
-  const all = told.shelves.reduce((sum, { jobs }) => sum + jobs, 0);
-  const here = told.shelves.reduce((sum, { jobs, share }) => sum + jobs * share, 0);
-  return { all, share: all === 0 ? 0 : here / all };
-}
-
 /**
  * What the welcome turns into once a backup is restored (DESIGN 7, "Welcome back"): a form as wide
  * as the page, filled in as things come, what was in the backup first and then the job board's
@@ -145,7 +137,7 @@ export function WelcomeBack({
   const { name, mustReconnect } = back;
   const isHere = coming?.status === 'here';
   const hasFailed = coming?.status === 'failed';
-  const { all, share } = countOf(coming?.told);
+  const { all, share } = openJobsOf(coming?.told);
   const filled = useEased(isHere ? 1 : share);
   const isWaiting = coming !== undefined && !hasFailed && !(isHere && filled === 1);
   const isLate = useIsLate(isWaiting, late);

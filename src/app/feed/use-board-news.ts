@@ -2,20 +2,12 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { samePlaces } from './board-places';
 import type { AskedJobs, ReadOf } from './asked-jobs';
 import { sameAt, type BoardNow, type JobBoard } from './job-board';
-import type { ReadAs } from './read-jobs';
 
 /** The board's place where the page has none: nothing to read. */
 export const NO_BOARD = { subscribe: () => () => undefined, value: () => undefined };
 
-/**
- * Whether there's more to show than there is: they've chosen other countries since, or another of
- * the shelves that were still to come has.
- */
-const isBehind = ({ places, lacks, here }: ReadOf, now: BoardNow) =>
-  !samePlaces(places, now.places) || (lacks?.length !== 0 && now.here !== here);
-
 /** Whether some of the board's jobs are listed without their fits yet, in any country. */
-const lacksSome = (read: ReadOf | undefined) =>
+export const lacksSome = (read: ReadOf | undefined) =>
   read?.lacksFits === true || read?.lacksFitsElsewhere === true;
 
 /**
@@ -27,32 +19,28 @@ const lacksSome = (read: ReadOf | undefined) =>
 export function useBoardNews(
   board: JobBoard | undefined,
   shown: AskedJobs | undefined,
-  /** Whether there's none to list, among the ones it's a list of. */
-  isEmpty: boolean,
-  show: (as?: Pick<ReadAs, 'lastly'>) => Promise<void>,
+  {
+    isEmpty,
+    holds,
+  }: {
+    /** Whether there's none to list, among the ones it's a list of. */
+    isEmpty: boolean;
+    /** Whether what's listed stays until all that's on its way is here. */
+    holds: boolean;
+  },
+  show: () => Promise<void>,
 ): void {
   const live = board?.now ?? NO_BOARD;
   const now = useSyncExternalStore(live.subscribe, live.value);
-  const lacksFits = lacksSome(shown?.read);
-  useEffect(() => {
-    if (board === undefined || !lacksFits) return;
-    let live = true;
-    // The words of their profile have changed since the last refresh. Once it's been asked for them,
-    // there's nothing more to wait for, whether or not they came.
-    void board.ask().then(() => {
-      if (live) void show({ lastly: true });
-    });
-    return () => {
-      live = false;
-    };
-  }, [board, lacksFits, show]);
   /** What the board was as jobs without their fits were shown. */
   const without = useRef<BoardNow>(undefined);
   /** What it was as it was last read again: where that failed, it isn't until something changes. */
   const readAt = useRef<BoardNow>(undefined);
   useEffect(() => {
     if (board === undefined || shown === undefined || now === undefined) return;
-    if (isBehind(shown.read, now)) {
+    const { places, coming, lacks, here, at } = shown.read;
+    const hasMore = !holds && lacks?.length !== 0 && now.here !== here;
+    if (hasMore || !samePlaces(places, now.places)) {
       if (readAt.current !== now) {
         readAt.current = now;
         void show();
@@ -60,13 +48,13 @@ export function useBoardNews(
       return;
     }
     // One of theirs that hasn't come isn't looked for until another has.
-    if (shown.read.coming.length > 0) return;
+    if (coming.length > 0) return;
     const was = without.current;
     without.current = lacksSome(shown.read) ? now : undefined;
     if (without.current !== undefined) {
-      if (was !== undefined && was !== now) void show();
+      if (!holds && was !== undefined && was !== now) void show();
       return;
     }
-    if (isEmpty && !sameAt(now.at, shown.read.at)) void show();
-  }, [board, shown, isEmpty, now, show]);
+    if (isEmpty && !sameAt(now.at, at)) void show();
+  }, [board, shown, isEmpty, holds, now, show]);
 }

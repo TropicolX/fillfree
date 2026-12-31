@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { timeOf } from '../../ui/components/moment';
+import { timeOf } from '../ui/components/moment';
 
 const lessMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 

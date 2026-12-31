@@ -8,6 +8,7 @@ import type { FitInUse, Tally } from './fit-scores';
 import { noneWellWords } from './head-words';
 import { jobsCount } from './jobs-count';
 import type { SinceWords } from './since-words';
+import { type JobsComing, useComingHead } from './use-coming-head';
 import type { Week } from './use-week';
 import { figure } from '../../lib/written-in';
 import styles from './jobs-head.module.css';
@@ -42,7 +43,9 @@ export function JobsHead({
   all,
   fit,
   tally,
-  isScoring = false,
+  coming,
+  isCounting = false,
+  isByFit = false,
   resumeVisit,
   week,
   since,
@@ -55,8 +58,12 @@ export function JobsHead({
   fit?: FitInUse | undefined;
   /** How many of them have a fit and fit well, once it can be said. */
   tally?: Tally | undefined;
-  /** Whether the fits of some are still to come, so those are of the ones there are so far. */
-  isScoring?: boolean | undefined;
+  /** The jobs as they come, where they're still to: their count is said until they're here. */
+  coming?: JobsComing | undefined;
+  /** Whether something of what's chosen is still to come, so how many there are isn't known. */
+  isCounting?: boolean;
+  /** Whether they're listed by how well they fit, the best first. */
+  isByFit?: boolean;
   /** Setup's resume step, where there's no profile to measure against. */
   resumeVisit: string;
   /** The week's sent applications and the goal, once both are read. */
@@ -68,22 +75,24 @@ export function JobsHead({
   /** The page's search. */
   children?: ReactNode;
 }) {
+  const soFar = useComingHead(coming, isByFit);
   // Where they're from: the countries chosen, and the feed where it has some the board doesn't; with
-  // none chosen, how many boards.
+  // none chosen, how many boards. By its key it's one thing in every sentence, so the countries'
+  // button keeps the focus as what's said around it changes.
   const { count, boards, hasKept: feedToo } = all;
   // Its stop or comma is given with it, as the countries' button can't be parted from it.
   const fromWords = (start: 'From' | 'from', stop: '.' | ',' | '') =>
     countries === undefined ? (
       `${start} ${boards === 1 ? '1 board' : `${figure(boards)} boards`}${stop}`
     ) : (
-      <>
+      <Fragment key="from">
         {start === 'From' ? 'In ' : 'in '}
         <span className={styles['stopped']}>
           {countries}
           {feedToo ? ',' : stop}
         </span>
         {feedToo && ` and from your feed${stop}`}
-      </>
+      </Fragment>
     );
   const yours = fit?.named === undefined ? 'your profile' : `your ${fit.named} profile`;
   const progress: HeadProgress | undefined = week && {
@@ -99,6 +108,11 @@ export function JobsHead({
     </>
   );
 
+  if (soFar !== undefined || isCounting) {
+    const chosen = countries && <>{fromWords('From', '.')}</>;
+    const words = soFar ?? { counting: true, sentence: chosen };
+    return <PageHead title="Jobs" {...words} progress={progress} search={children} band />;
+  }
   if (count === 0) {
     // Those there are are all in countries they don't look in, or theirs are still on their way.
     return (
@@ -135,8 +149,9 @@ export function JobsHead({
       />
     );
   }
-  if (tally === undefined)
+  if (tally === undefined) {
     return <PageHead title="Jobs" counting progress={progress} search={children} band />;
+  }
   const { scored, strong } = tally;
   if (strong === 0) {
     // What was found goes on the line, and why none is on the highlighter in the sentence.
@@ -146,8 +161,8 @@ export function JobsHead({
         line={found}
         sentence={
           <>
-            {fromWords('From', '.')} {noneWellWords(count, scored, yours, { isScoring })}
-            {scored > 0 && !isScoring && (
+            {fromWords('From', '.')} {noneWellWords(count, scored, yours)}
+            {scored > 0 && (
               <>
                 {' Add employers in your field under Job feed in '}
                 <a href={CHANGE_FEED}>Settings</a>.
@@ -170,7 +185,7 @@ export function JobsHead({
   );
   const every = scored === count;
   // Beside the jobs, where what follows them is long.
-  const readable = every ? '' : isScoring ? ' scored so far' : ' with a posting to read';
+  const readable = every ? '' : ' with a posting to read';
   const long = countries !== undefined && feedToo;
   const after = long ? '' : readable;
   const sentence = (
@@ -179,7 +194,7 @@ export function JobsHead({
       {long && readable !== '' ? `${readable}, ` : ' '}
       {fromWords('from', after === '' ? ',' : '')}
       {after !== '' && `${after},`}
-      {` ${scored === 1 ? '' : 'each '}${isScoring && !every ? '' : 'scored '}out of 100 for ${yours}.`}
+      {` ${scored === 1 ? '' : 'each '}scored out of 100 for ${yours}.`}
     </>
   );
   return (

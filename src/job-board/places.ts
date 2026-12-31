@@ -104,6 +104,18 @@ export function placesFor(chosen: readonly string[]): string[] {
   return [...chosen, ...wider, 'anywhere' satisfies Region];
 }
 
+/**
+ * The countries whose jobs come first, and are listed first: of every country's, the ones they can
+ * work in (`theirs`), the EU's one by one, less any left out; else the ones they chose.
+ */
+export function firstToCome(chosen: readonly string[], theirs: readonly string[]): string[] {
+  const out = new Set(leftOutOf(chosen));
+  const first = chosen.includes(EVERYWHERE)
+    ? theirs.flatMap((one) => (one === 'EU' ? [...TAKES_IN.EU] : [one]))
+    : chosen;
+  return first.filter((place) => place !== NOWHERE_SAID && !out.has(place));
+}
+
 /** How many jobs the board has in all, and in each place, one in several counted in each. */
 export interface JobsByPlace {
   jobs: number;

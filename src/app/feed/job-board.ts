@@ -5,6 +5,7 @@ import { postingOnSystem } from '../../boards/job-systems';
 import { postingAt } from '../../boards/posting';
 import { askStartupJob } from '../../boards/startup-jobs';
 import { workAtAStartupMarkup } from '../../boards/work-at-a-startup';
+import type { BoardComing } from '../../job-board/coming';
 import { jobsByPlace } from '../../job-board/kept';
 import { shelvesAmong, shelvesHere } from '../../job-board/kept-shelves';
 import type { ListedJob } from '../../job-board/listed';
@@ -122,6 +123,8 @@ export interface JobBoard {
    * packs of their profile's words, or the counts alone: whether all of it came.
    */
   ask: (only?: 'counts') => Promise<boolean>;
+  /** How far the files have come, as the background tells it: nothing until it does. */
+  coming: Pick<Live<BoardComing | undefined>, 'subscribe' | 'value'>;
   /** They've looked at the board as it was written at a moment. */
   seen: (at: BoardAt) => void;
   /**
@@ -147,12 +150,15 @@ export function jobBoard(
   settings: Pick<SettingsRepository, 'get' | 'set'>,
   {
     ask,
+    coming,
     startupJobsKey,
     everySite,
     send = fetch,
   }: {
     /** Asks the background for the files, or the counts alone. */
     ask: (only?: 'counts') => Promise<boolean>;
+    /** What it tells of them as they come. */
+    coming: JobBoard['coming'];
     /** Their key for Startup Jobs, where they've given one. */
     startupJobsKey: () => Promise<string | undefined>;
     /** Every site, to read a posting on an employer's own: whether it's allowed, and asking for it. */
@@ -218,6 +224,7 @@ export function jobBoard(
       return { places, counts, here, at: { files: shelves?.at ?? 0, startupJobs } };
     }, undefined),
     choose: (places) => settings.set('boardPlaces', [...places]),
+    coming,
     ask: (only) =>
       ask(only).catch((error: unknown) => {
         logger.warn('Jobs: the background wasn’t asked for the job board', error);

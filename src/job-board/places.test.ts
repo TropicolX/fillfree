@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COUNTRY_CODES, REGIONS } from '../bank/standing';
-import { everywhereBut, isLeftOut, leftOutOf, placesFor } from './places';
+import { everywhereBut, firstToCome, isLeftOut, leftOutOf, placesFor } from './places';
 
 describe('the places whose files come with the countries chosen', () => {
   it.each([
@@ -33,6 +33,24 @@ describe('the places whose files come with the countries chosen', () => {
     for (const code of ['DE', 'IN', 'JP', 'NG', 'MX', 'ZA', 'IL', 'UA', 'TR', 'SG']) {
       expect(without).not.toContain(code);
     }
+  });
+});
+
+describe('the countries whose jobs come first', () => {
+  it.each([
+    ['where they can work, of every country', ['everywhere'], ['SE', 'US'], ['SE', 'US']],
+    ['less any left out', everywhereBut(['SE', 'unsaid']), ['SE', 'US'], ['US']],
+    ['the ones chosen', ['DE', 'unsaid', 'FR'], ['SE'], ['DE', 'FR']],
+    ['none', ['everywhere'], [], []],
+  ])('are %s', (_, chosen, theirs, first) => {
+    expect(firstToCome(chosen, theirs)).toEqual(first);
+  });
+
+  it('are the EU’s one by one, less any left out', () => {
+    const first = firstToCome(everywhereBut(['SE']), ['EU', 'GB']);
+    expect(first).toHaveLength(30);
+    expect(first).toEqual(expect.arrayContaining(['DE', 'NO', 'GB']));
+    expect(first).not.toContain('SE');
   });
 });
 

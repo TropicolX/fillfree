@@ -7,11 +7,15 @@ import { useBoardFiles } from './use-board-files';
 /* What a page says while the job board's files are on their way, or can't be had. */
 
 function Waits({ ask, without }: { ask: () => Promise<boolean>; without: string }) {
-  const { files, again } = useBoardFiles(ask, without);
+  const { files, again } = useBoardFiles(ask, without, () => {
+    told.push(without);
+  });
   return createElement('button', { onClick: again }, files ?? 'all here');
 }
 
 let root: Root;
+/** What it was without each time it told of an answer. */
+let told: string[];
 /** Each time the files were asked for, to answer. */
 let answers: ((came: boolean) => void)[];
 const ask = () =>
@@ -20,6 +24,7 @@ const ask = () =>
   });
 beforeEach(() => {
   answers = [];
+  told = [];
   const host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -42,8 +47,10 @@ it('waits for what isn’t here, says where it can’t be had, and asks again', 
   show('SE');
   await says('coming');
   await expect.poll(() => answers.length).toBe(1);
+  expect(told).toEqual([]);
   answers[0]?.(false);
   await says('failed');
+  expect(told).toEqual(['SE']);
   await page.getByRole('button').click();
   await says('coming');
   await expect.poll(() => answers.length).toBe(2);
@@ -51,6 +58,7 @@ it('waits for what isn’t here, says where it can’t be had, and asks again', 
   answers[1]?.(true);
   await new Promise((resolve) => setTimeout(resolve, 50));
   await says('coming');
+  expect(told).toEqual(['SE', 'SE']);
   show('');
   await says('all here');
 });
