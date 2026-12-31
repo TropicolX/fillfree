@@ -194,11 +194,23 @@ describe('a version', () => {
     expect(why(german('im Regen'), { facts, language: 'de' })).toEqual([]);
     expect(why(german('bei Femi Pike'), { facts, language: 'de' })).toEqual(['a name']);
     // Both words have a capital where a sentence opens.
-    for (const opens of ['Der Regen war stark.', 'Am Abend war es ruhig.', 'Mein Chef war froh.']) {
+    const opening = (opens: string) => {
       const { sentences } = german('im Regen');
       const version = { sentences: [...sentences, say(opens)] };
-      expect(why(version, { facts, language: 'de' }), opens).toEqual([]);
-    }
+      return why(version, { facts, language: 'de' });
+    };
+    for (const opens of [
+      'Der Regen war stark.',
+      'Am Abend war es ruhig.',
+      'Mein Chef war froh.',
+      'Zwei Kollegen waren da.',
+      'Viele Autos waren da.',
+      'Letzte Woche war es ruhig.',
+      'Seit Wochen war es ruhig.',
+      'Wenn Autos kommen, ist es laut.',
+    ])
+      expect(opening(opens), opens).toEqual([]);
+    expect(opening('Femi Pike war froh.')).toEqual(['a name']);
   });
 
   it('is no gap where the brackets are their own', () => {

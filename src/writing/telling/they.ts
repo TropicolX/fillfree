@@ -45,7 +45,7 @@ const OBJECT_AFTER: readonly (readonly [before: RegExp, after: RegExp])[] = [
   ],
   [
     /(?<!\p{L})(?:saw|heard|watched|noticed|found|caught|left|kept)\s+$/iu,
-    /^\s+\p{L}{2,}ing(?!\p{L})/iu,
+    /^\s+(?!(?:booking|meeting|training|building|parking|morning|evening|wedding|earring|handwriting|clothing|painting|drawing|filing)s?(?!\p{L}))\p{L}{2,}ing(?!\p{L})/iu,
   ],
   [/(?<!\p{L})(?:sent|took|drove|walked|brought)\s+$/iu, /^\s+home(?!\p{L})/iu],
   [

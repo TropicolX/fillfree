@@ -108,7 +108,7 @@ export function wordsOf({ sentences }: Version, isBullets = false): string {
 
 /** The word that opens a German sentence, before its noun: "Der Regen", "Am Abend", "Mein Chef". */
 const GERMAN_OPENS =
-  /^(?:D(?:er|ie|as|en|em|es)|(?:Ein|Kein|Mein|Unser|Dies|Jed)\p{Ll}*|Im|Am|In|An|Auf|Aus|Bei|Beim|Mit|Nach|Vor|Von|Vom|Zu|Zum|Zur|Für|Ohne|Wegen) /u;
+  /^(?:D(?:er|ie|as|en|em|es)|(?:Ein|Kein|Mein|Unser|Dies|Jed|Sein|Ihr|Viel|Wenig|All|Beid|Mehrer|Manch|Ander|Letzt|Nächst)\p{Ll}*|Zwei|Drei|Vier|Fünf|Um|Gegen|Trotz|Unter|Über|Durch|Seit|Während|Bis|Wenn|Weil|Als|Dass|Ob|Da|Damit|Und|Aber|Im|Am|In|An|Auf|Aus|Bei|Beim|Mit|Nach|Vor|Von|Vom|Zu|Zum|Zur|Für|Ohne|Wegen) /u;
 
 /**
  * Whether they told it in another language than the answer's: its words are then none of theirs,

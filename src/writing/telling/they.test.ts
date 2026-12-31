@@ -52,6 +52,10 @@ describe('somebody they never called he or she', () => {
         'I sat them next to me and thanked them afterwards.',
       ],
       ['I liked her training.', 'I liked their training.'],
+      [
+        'I found her booking, and left her meeting early.',
+        'I found their booking, and left their meeting early.',
+      ],
       ['I gave her both lists, and gave her time.', 'I gave them both lists, and gave them time.'],
       [
         'I liked her feedback, and gave her feedback.',
