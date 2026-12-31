@@ -5,11 +5,16 @@ import { z } from 'zod';
  * of fillfree's pages waits for them (DESIGN 7, "Welcome back").
  */
 
+const Share = z.number().min(0).max(1);
 const BoardComing = z.object({
   /** How many jobs there are in all. */
   jobs: z.number(),
   /** How much of what's needed for them is here, 0 to 1. */
-  share: z.number().min(0).max(1),
+  share: Share,
+  /** How much of each shelf's jobs is. */
+  shelves: z.array(z.object({ shelf: z.string(), jobs: z.number(), share: Share })),
+  /** And how much of what says how well they fit. */
+  fit: Share,
 });
 export type BoardComing = z.infer<typeof BoardComing>;
 
@@ -17,17 +22,28 @@ const CHANNEL = 'board-coming';
 /** The least time between two that are told, in milliseconds: it's drawn as moving all the same. */
 const APART = 100;
 
-/** Tells whichever page listens, as often as is worth telling. */
-export function comingTeller(now: () => number = Date.now) {
+/**
+ * Tells whichever page listens, as often as is worth telling: the last of what comes in between is
+ * told once it's time, as nothing may come after it for a while.
+ */
+export function comingTeller() {
   const channel = new BroadcastChannel(CHANNEL);
-  let toldAt = -Infinity;
+  let last: BoardComing | undefined;
+  let waiting: ReturnType<typeof setTimeout> | undefined;
+  const say = () => {
+    waiting = undefined;
+    if (last === undefined) return;
+    channel.postMessage(last);
+    last = undefined;
+    waiting = setTimeout(say, APART);
+  };
   return {
     tell: (coming: BoardComing) => {
-      if (now() - toldAt < APART && coming.share < 1) return;
-      toldAt = now();
-      channel.postMessage(coming);
+      last = coming;
+      if (waiting === undefined) say();
     },
     close: () => {
+      clearTimeout(waiting);
       channel.close();
     },
   };
