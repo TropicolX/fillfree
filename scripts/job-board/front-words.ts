@@ -13,8 +13,8 @@ const ENGLISH = [
   '(?:accounting|education|health ?care|hospitality|legal|maritime) recruit(?:ers|ment)(?! (?:at|team|process|event|day|campaign|department|cent(?:er|re)|page|portal|site|website))',
   '(?:physicians?|medical) recruiters',
   'travel (?:nurs(?:e|es|ing)|therapy|healthcare) (?:jobs|agency|assignments|positions)',
-  '(?:chef|nanny|nannies|nursing|temp|temping|job|teaching|supply|driving|hospitality|maid|labou?r|crewing|tutor|tutoring) agenc(?:y|ies)',
-  '(?:nanny|staff|talent|nurse|physician|teacher|overseas|crew|permanent) placements?(?! (?:year|student))',
+  '(?:chef|nanny|nannies|nursing|temp|temping|job|teaching|driving|hospitality|maid|labou?r|crewing|tutor|tutoring) agenc(?:y|ies)',
+  '(?<!student )(?:nanny|staff|talent|nurse|physician|teacher|overseas|crew|permanent) placements?(?! (?:year|student))',
   'temp to perm',
   'nann(?:y|ies) (?:services|for hire)',
   // "14,312 jobs in India", but not a summer's, nor what a company does for a country
@@ -22,14 +22,14 @@ const ENGLISH = [
   '(?:jobs? portal|jobs? website) (?:connecting|designed|in)',
   '(?:maritime|free) job portal|(?:#|no\\. ?)1 (?:[a-z]{1,20} ){0,3}jobs? portal',
   'job advertis(?:ement|ing) (?:platform|site|website)',
-  'latest job vacancies(?! (?:at|with) )',
+  'latest job vacancies(?! with )',
   'latest (?:[a-z]{1,20} )?jobs in india',
   'jobs with (?:leading|top|us) companies',
   'job ?seekers (?:and|with) (?:companies|employers|recruiters)|connects? job ?seekers',
   // Not investors, nor brokers, which is what a product does
   `connects? ${SOME}(?:applicants|graduates|nurses|professionals|teachers|workers) (?:and|with) (?:companies|employers)`,
   // Not "Connect with us", nor "your skills with"
-  `connects? (?!(?:our|to|with|your) )${SOME}with ${SOME}(?:career|job) opportunities(?! (?:at|with|within) )`,
+  `connects? (?!(?:our|to|with|your) )${SOME}with ${SOME}(?:career|job) opportunities(?! with(?:in)? )`,
   'connect qualified (?:cooks|drivers|nurses|people|staff|workers)',
 ];
 
@@ -47,7 +47,7 @@ const GERMAN = [
   '(?:ärzte?|arzt|jobs?|stellen)-?vermittlung',
   'bringen bewerber',
   'verbinden (?:bewerber|fachkräfte|talente)',
-  'jobs für fachkräfte',
+  'jobs für fachkräfte(?!,| bei | und )',
 ];
 
 const DUTCH = [
@@ -69,7 +69,8 @@ const FRENCH = [
   "missions? (?:d['’]|en )?intérim",
   "(?<!par )intérim(?: (?:&|et)|,)|(?:travail|recrutement|spécialiste) (?:en |de l['’])?intérim",
   "site (?:d['’])?(?:offres? d['’])?emploi (?:dédié|spécialisé)",
-  'site .{0,12}dédié aux professionnels',
+  // A drug maker's is for those of health
+  'site .{0,12}dédié aux professionnels(?! de (?:la )?santé)',
   "les offres d['’]emploi (?:du )?secteur",
   "offres d['’]emploi .{0,20}dans (?:la|toute la) filière",
   'conseil en acquisition de talents',
@@ -123,11 +124,11 @@ const JAPANESE = [
   '紹介予定派遣',
   // Not as one of the kinds of work there are: "正社員・派遣社員・パート"
   '(?<![・、,/／とや])派遣社員(?![・、,/／とや])',
-  '派遣(?:会社|求人|情報|・(?:紹介|転職)|の(?:お仕事|求人))|(?:紹介|転職)・派遣',
+  '派遣(?:会社|求人|情報|なら|・(?:紹介|転職)|の(?:お仕事|求人))|(?:求人|紹介|転職)・派遣',
   '転職(?:エージェント|サイト|サポート|ナビ|なら|支援)',
   '(?:キャリア|フリーランス|求人)エージェント',
   '求人・転職|(?:求人(?:情報)?検索|お仕事求人)サイト|求人を?多数',
-  '(?:お?仕事|求人)(?:情報)?(?:探し|検索)なら|お仕事(?:情報|探し|検索)',
+  '(?:お?仕事|求人)(?:情報)?(?:探し|検索)なら|お仕事(?:探し|検索)',
   '求人情報なら',
   '(?:バイト|パート)探し',
   '案件(?:紹介|情報|検索|・求人)',
@@ -148,8 +149,11 @@ const SPACED = [
 /** What an employer says its jobs aren't: "keine Leiharbeit", "sans intérim", "no temp or crewing". */
 export const NOT = String.raw`(?<!(?<!\p{L})(?:geen|keine?n?|nicht|no|not(?: an?)?|ohne|pas|sans|sin|statt|without) (?:d['’]|de )?(?:[\p{L}-]{1,30}(?:/| (?:en|ni|o|oder|of|or|ou|und) ))?)`;
 
+/** And what it says of its own: "Travel nurse jobs at Northwind Hospital". Not "at your service". */
+const AT_ITS_OWN = String.raw`(?!\p{L}*(?: (?:jobs?|positions?|roles?))? at (?!your ))`;
+
 /** What tells, in what a front page says of its site, that its jobs are other companies'. */
 export const SAYS_OTHERS = new RegExp(
-  String.raw`(?<!\p{L})${NOT}(?:${SPACED.join('|')})|${JAPANESE.join('|')}`,
+  String.raw`(?<!\p{L})${NOT}(?:${SPACED.join('|')})${AT_ITS_OWN}|${JAPANESE.join('|')}`,
   'iu',
 );

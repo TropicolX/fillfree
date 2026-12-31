@@ -46,16 +46,14 @@ describe('a site that takes other companies’ jobs', () => {
     'Voor werkgevers',
     'Voor opdrachtgevers',
     'Personeel aanvragen',
-    'Publier une annonce',
-    'Déposer une annonce',
+    'Publier une annonce d’emploi',
+    'Déposer une annonce d’emploi',
     'Publicar empleo',
     'Publicar oferta de trabajo',
     'Dodaj ogłoszenie',
     'Publicar vaga',
     'Разместить вакансию',
     'Добавить вакансию',
-    'Подать объявление',
-    'Pasang iklan',
     'Pasang lowongan kerja',
     'Pasang iklan lowongan',
   ])('asks for one: “%s”', (says) => {
@@ -187,6 +185,14 @@ describe('a site that takes other companies’ jobs', () => {
     // A university's list of who works there, and its links for each it's for
     ['Find staff', 'Search jobs'],
     ['在学生の方へ', '企業の方へ'],
+    ['受験生の方へ', '企業の採用担当者の方へ'],
+    ['在学生', '企業・採用ご担当者様へ'],
+    ['卒業生の方へ', '求人掲載について'],
+    // An ad for anything
+    ['Voitures', 'Déposer une annonce'],
+    ['Immobilier', 'Publier une annonce'],
+    ['Новости', 'Подать объявление'],
+    ['Berita', 'Pasang iklan'],
     ['採用情報', '法人・企業の方へ'],
   ])('has none for both where it has “%s” and “%s”', (one, other) => {
     expect(takesJobs(page(one, other))).toBe(false);

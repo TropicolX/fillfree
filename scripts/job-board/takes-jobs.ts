@@ -24,15 +24,16 @@ const POSTS = only(
   'plaats (?:een |je )?vacature|(?:gratis )?vacature plaatsen',
   // An insurer has a way in for employers too, but of the Dutch sites seen with jobs, none did.
   '(?:voor )?werkgevers|voor opdrachtgevers|personeel aanvragen',
-  "(?:déposer|publier) une (?:annonce|offre(?: d['’]emploi)?)",
+  // An ad alone can be for a car, and is what a newspaper sells.
+  "(?:déposer|publier) une (?:annonce d['’]emploi|offre(?: d['’]emploi)?)",
   'publicar (?:una )?(?:empleo|oferta(?: de (?:empleo|trabajo))?|vacante|vaga)',
   'dodaj (?:ofertę|ogłoszenie)(?: pracy)?',
-  '(?:добавить|разместить) вакансию|подать объявление',
-  'pasang (?:iklan|(?:iklan )?lowongan(?: kerja)?)',
+  '(?:добавить|разместить) вакансию',
+  'pasang (?:iklan )?lowongan(?: kerja)?',
 );
 /**
  * The same in Japanese, where it's part of what's pressed: "to whoever hires at a company", "list
- * your job here", "companies looking for people".
+ * your job here", "companies looking for people". A university has these for who hires its graduates.
  */
 const POSTS_IN_JAPANESE = new RegExp(
   [
@@ -89,6 +90,9 @@ const WAYS_IN_JAPANESE = [
   /(?:仕事|求人)を(?:お)?探|求職者|(?:スタッフ|派遣)登録/u,
 ];
 
+/** A university's ways in for who's to be its student, is one, or was. */
+const FOR_STUDENTS = /受験生|在学生|卒業生/u;
+
 /** Whether a front page asks other companies for their jobs. */
 export function takesJobs(page: string): boolean {
   const pressed = [...seenOf(page).matchAll(PRESSED)].map(([, , inside = '']) =>
@@ -96,7 +100,8 @@ export function takesJobs(page: string): boolean {
   );
   const has = (what: RegExp) => pressed.some((words) => what.test(words));
   return (
-    [POSTS, POSTS_IN_JAPANESE].some(has) ||
+    has(POSTS) ||
+    (has(POSTS_IN_JAPANESE) && !has(FOR_STUDENTS)) ||
     [...WAYS_IN, WAYS_IN_JAPANESE].some((sides) => sides.every((one) => has(one)))
   );
 }
