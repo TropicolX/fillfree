@@ -271,6 +271,8 @@ export const THOUGHTS = new RegExp(
       String.raw`so (?:that )?(?:(?!(?:and|but|then) )\p{L}+ ){1,4}(?:would|could|wouldn’t|couldn’t)`,
       '',
     ),
+    // What they'd do if it came up: "if a customer was upset, I’d listen".
+    String.raw`(?<!(?:ask|asked|asking|see|check|checked|know|wonder|wondered) )if [^.,;:!?()–—\n]+,? (?=(?:then )?(?:I|we)${WOULD_DO})`,
   ].join('|')})`,
   'giu',
 );
@@ -293,8 +295,10 @@ export const DOING = new RegExp(
   'gu',
 );
 
+/** When or where it was, before who did it: "that night my manager fixed it". */
+const OPENS = String.raw`(?:[Tt]hat|[Tt]his|[Ll]ast|[Oo]ne|[Oo]n|[Ii]n|[Aa]t|[Dd]uring|[Yy]esterday|[Ll]ater|[Ee]ventually|[Oo]nce|[Ff]irst|[Ff]inally)(?: (?!(?:I|we|they|he|she|it|and|or)(?!\p{L}))[\p{L}\p{N}’]+){0,3}`;
 /** Someone other than them, or them with others, where a clause starts: "and my manager fixed it". */
-const STARTS = String.raw`(?<=^|[.,;:!?–—\n]\s*|(?<!\p{L})(?:[Aa]nd|[Bb]ut|[Ss]o|[Tt]hen|[Bb]ecause|[Ww]hile|[Ww]hen|[Aa]s|that|where|[Aa]fter|[Bb]efore|[Uu]ntil|[Ii]f) )`;
+const STARTS = String.raw`(?<=^|[.,;:!?–—\n]\s*|(?<!\p{L})(?:[Aa]nd|[Bb]ut|[Ss]o|[Tt]hen|[Bb]ecause|[Ww]hile|[Ww]hen|[Aa]s|that|where|[Aa]fter|[Bb]efore|[Uu]ntil|[Ii]f) |(?:^|[.,;:!?–—\n]\s*|(?<!\p{L})(?:[Aa]nd|[Bb]ut|[Ss]o) )${OPENS} )`;
 const SOMEBODY = String.raw`(?:[Oo]ne of )?(?:[Mm]y|[Oo]ur|[Tt]he|[Aa]n?|[Aa]nother|[Hh]is|[Hh]er|[Tt]heir) (?:\p{L}+ ){0,2}?(?:${ROLE_WORDS}|${BOSS}|${COLLEAGUES}|${CUSTOMERS}|${CHILDREN}|team|crew|staff|company|others)s?`;
 /** Not the last of some they told: "I asked the crew and my manager about it". */
 const DOES = String.raw`(?! (?:and|or|about|to|for|then)(?!\p{L}))(?= \p{L})`;
@@ -308,6 +312,12 @@ export const SOMEONE_DOES = new RegExp(
 export const WITH_SOMEONE = new RegExp(
   String.raw`${STARTS}(?:(?:${SOMEBODY}|${NAME}) and (?:I|me|myself)|(?:[Mm]e|[Mm]yself) and (?:${SOMEBODY}|${NAME}))(?= \p{L})`,
   'gu',
+);
+
+/** Who they did it with, later in the clause: "with my manager", not "with my manager watching". */
+export const ALONGSIDE = new RegExp(
+  String.raw`^[^.,;:!?()–—\n]* (?:with|alongside) (?:${SOMEBODY}|${NAME}|them|him|her)(?![\p{L}’]| \p{L}+ing(?!\p{L}))`,
+  'u',
 );
 
 /** Someone who has what a company makes, or likes it: "a big fan", "customers". */

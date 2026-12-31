@@ -4,6 +4,7 @@ import { claimsOf } from './claims';
 import { namesBeyond } from './given';
 import { shareOf, stemOf } from './kept';
 import {
+  ALONGSIDE,
   any,
   curled,
   DONE,
@@ -139,10 +140,11 @@ const ASKED = new RegExp(
 /** "I" as many type it, but not "i.e.". */
 const SMALL_I = /(?<![\p{L}\p{N}.’-])i(?![\p{L}\p{N}-]|\.\p{L})/gu;
 
-/** The words said of "I" and of anyone else, each by its stem: up to the next one doing something. */
-function saidOf(told: string): { mine: Set<string>; others: Set<string> } {
+/** The words said of "I", of "we" and of anyone else, each by its stem: up to the next one doing something. */
+function saidOf(told: string): Record<'mine' | 'ours' | 'theirs', Set<string>> {
   const mine = new Set<string>();
-  const others = new Set<string>();
+  const ours = new Set<string>();
+  const theirs = new Set<string>();
   const someone = new RegExp(`^(?:${SOMEONE_DOES.source})`, 'u');
   for (const { words } of sentencesOf(told.replace(SMALL_I, 'I').replace(WITH_SOMEONE, 'we')))
     words.split(NEXT_ONE).forEach((part, at) => {
@@ -150,21 +152,28 @@ function saidOf(told: string): { mine: Set<string>; others: Set<string> } {
       // Only the first part can start with nobody, as every other starts where somebody does.
       if ((who === undefined && at === 0) || who?.toLowerCase() === 'it') return;
       const rest = part.slice(who?.length ?? 0);
+      const isOurs = who?.toLowerCase() === 'we';
       // "We asked them to stay" is still something they did together: the asking.
-      const asking = (asked: string) =>
-        who?.toLowerCase() === 'we' ? (/^\p{L}+/u.exec(asked)?.[0] ?? ' ') : ' ';
+      const asking = (asked: string) => (isOurs ? (/^\p{L}+/u.exec(asked)?.[0] ?? ' ') : ' ');
       const said = (who === 'I' ? rest : rest.replace(ASKED, asking)).match(/\p{L}+/gu) ?? [];
-      for (const word of said) (who === 'I' ? mine : others).add(stemOf(word));
+      for (const word of said) (who === 'I' ? mine : isOurs ? ours : theirs).add(stemOf(word));
     });
-  return { mine, others };
+  return { mine, ours, theirs };
 }
 
-/** What they did with others, or others did, told as theirs alone: "I tested it" of "we tested it". */
+/**
+ * What they did with others, or others did, told as theirs: "I tested it" of "we tested it". Said
+ * as shared ("my manager and I tested it"), it's no bigger than that, but is than "they tested it".
+ */
 function toldAsMine(text: string, told: string): string[] {
-  const { mine, others } = saidOf(told);
-  const done = [...text.replace(WITH_SOMEONE, 'we').matchAll(DOING)].filter(([, verb = '']) => {
+  const { mine, ours, theirs } = saidOf(told);
+  const read = text.replace(WITH_SOMEONE, 'we and I');
+  const done = [...read.matchAll(DOING)].filter(({ 0: words, 1: verb = '', index }) => {
     const stem = stemOf(verb);
-    return others.has(stem) && !mine.has(stem);
+    if (mine.has(stem)) return false;
+    const isShared =
+      read.slice(0, index).endsWith('we and ') || ALONGSIDE.test(read.slice(index + words.length));
+    return ours.has(stem) ? !isShared : theirs.has(stem);
   });
   return [...new Set(done.map(([words]) => words))];
 }

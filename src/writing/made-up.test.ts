@@ -56,6 +56,8 @@ describe('what a draft made up', () => {
       'I would treat customers the same way.',
       'I’d apologise to the customer.',
       'I’d be there for years.',
+      'If a passenger phoned, I’d apologise.',
+      'If my manager was away, I’d tell the crew.',
       'I’m proud to have you as customers.',
       'I’ll make sure it’s tested before we ship it.',
       'I want everything tested before we sail.',
@@ -188,6 +190,7 @@ describe('what a draft made up', () => {
       'I’ll admit my manager praised me.',
       'I can tell you my manager praised me.',
       'I’d told my manager, who praised me.',
+      'If I was ever late, my manager praised me.',
       'I felt proud: my manager praised me.',
       'I felt proud (my manager praised me).',
       'I was nervous – my manager came down and praised me.',
@@ -254,6 +257,9 @@ describe('what a draft made up', () => {
       'Femi and I fixed the ramp.',
       'Me and my mate fixed the ramp.',
       'It broke, so my manager and I fixed the ramp.',
+      'That night my manager fixed the ramp.',
+      'On Friday the crew fixed the ramp.',
+      'Last year my manager and I fixed the ramp.',
     ])
       expect(said('I fixed the ramp.', told), told).toEqual(['I fixed']);
     // Somebody they told, asked or helped did nothing.
@@ -266,6 +272,8 @@ describe('what a draft made up', () => {
       'I asked my mate what they’d seen, and fixed the ramp.',
       // ... however they type it.
       'my manager was off so i fixed the ramp.',
+      'On Friday I told my manager and I fixed the ramp.',
+      'In front of the crew I fixed the ramp.',
     ])
       expect(said('I fixed the ramp.', told), told).toEqual([]);
     // Asked for, or needed, is no doing of anyone else's.
@@ -300,7 +308,19 @@ describe('what a draft made up', () => {
       'My manager and I fixed the ramp.',
       'We fixed the ramp, me and my manager.',
     ])
-      expect(said('My manager and I fixed the ramp.', told), told).toEqual([]);
+      for (const shared of [
+        'My manager and I fixed the ramp.',
+        'At work my manager and I fixed the ramp.',
+        'I fixed the ramp with my manager.',
+      ])
+        expect(said(shared, told), `${told} ${shared}`).toEqual([]);
+    // ... but not where only somebody else did it, nor with somebody only there.
+    expect(said('My manager and I fixed the ramp.', 'My manager fixed the ramp.')).toEqual([
+      'I fixed',
+    ]);
+    expect(
+      said('I fixed the ramp with my manager watching.', 'We fixed the ramp. My manager was in.'),
+    ).toEqual(['I fixed']);
     expect(said('I worked with my crew on it.', 'We worked on it as a crew.')).toEqual([]);
     expect(said('I worked late.', 'My manager worked late.')).toEqual(['I worked']);
     expect(said('I said why.', 'They said no. I told them why.')).toEqual([]);
