@@ -2,6 +2,7 @@ import { answerWords, type Standing } from '../bank/standing';
 import type { Field } from '../page/snapshot/fields';
 import { askedInAnotherLanguage, type NeverGuessed } from './classify';
 import { askedIn, fit, fitYesNo, OPTION_KINDS, optionSaying, type Fit } from './fit';
+import { takesRange } from './pay-asked';
 import { isSelfIdAnswered, selfIdCouldTake, selfIdFit, selfIdWords } from './self-id';
 import { workRightsAnswer } from './work-rights';
 
@@ -64,11 +65,12 @@ function startFit(field: Field, answer: StartAnswer, today: Date): Fit | undefin
 
 /**
  * A salary range fitted: in a text field, in the words it was saved with ("£45,000 to £55,000 a
- * year"). A single number or a list of bands is the person's to choose from their range, and
- * "decide per job" is theirs each time.
+ * year"). A single number or a list of bands is the person's to choose from their range, as is pay
+ * asked by the hour or in dollars where the range is neither (`takesRange`), and "decide per job"
+ * is theirs each time.
  */
 function salaryFit(field: Field, answer: SalaryAnswer): Fit | undefined {
-  if (answer.choice !== 'range') return undefined;
+  if (answer.range === null || !takesRange(field, answer.range)) return undefined;
   return ['text', 'longText', 'editable'].includes(field.kind)
     ? fit(field, answerWords(answer))
     : undefined;
