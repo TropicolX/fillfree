@@ -218,6 +218,11 @@ describe('what a sentence asks for', () => {
       'remote from {,anywhere }{in,around,across,all over} the world',
     );
     // Part of a job's own name.
+    eachAsks({ role: 'remote-pilot', where: 'Kiel' }, 'remote pilot{,s} in Kiel');
+    eachAsks(
+      { role: 'remote-sensing scientist', where: 'Kiel', work: 'hybrid' },
+      'hybrid remote sensing scientist in Kiel',
+    );
     for (const role of ['remote sensing scientist', 'remote pilot']) {
       expect(asked(`${role} in Kiel`)?.search.work, role).toBeUndefined();
       expect(asked(`${role} in Kiel`)?.search.role, role).toBe(role.replace(' ', '-'));
@@ -289,6 +294,7 @@ describe('what a sentence asks for', () => {
       { role: 'cook', where: 'Kiel' },
       ...['I {have,hold} {a ,my ,}{valid ,current ,}{work ,working ,student ,}visa, cook in Kiel'],
       ...['{I’m,I am} {,here ,currently }on a {student,graduate,spouse} visa, cook in Kiel'],
+      ...['I’m a cook on a student visa in Kiel', 'Currently on a student visa, cook in Kiel'],
       ...['I have {a,my} work permit, cook in Kiel', 'with {a,my} {visa,permit}, cook in Kiel'],
       ...['I{’m, am} a cook with a visa, in Kiel', 'in Kiel, with a work permit, cook'],
       ...['I have {a German,a German work,a residence,an open working} permit, cook in Kiel'],
@@ -395,6 +401,7 @@ describe('what a sentence asks for', () => {
       ...['don{\x27,‘}t need a visa in Kiel'],
       ...['{can,won,isn,aren}’t sponsor in Kiel', 'cannot sponsor in Kiel', 'no H1B in Kiel'],
       ...['no visa {,is }{needed,required,necessary} in Kiel', 'no permits are needed in Kiel'],
+      ...['no certificate{,s} of sponsorship needed in Kiel'],
       ...['no visa {or,nor} {,a ,an ,any }{sponsorship,relocation} in Kiel'],
       ...['I don’t need a visa or sponsorship or relocation in Kiel'],
       ...['companies {not willing to,that can’t,that don’t} sponsor {,a }visa{,s} in Kiel'],
@@ -542,6 +549,7 @@ describe('what a sentence asks for', () => {
       'jobs that help{,s} {,me ,us ,you }with {,a ,an ,my ,the }visa, cook in Kiel',
       'help{,ing} {to get,getting} a {work permit,visa,H1B}, cook in Kiel',
       'cook in Kiel with visa help',
+      'cook with {,a }certificate of sponsorship in Kiel',
       'companies that help with sponsorship, cook in Kiel',
     );
     eachAsks(
@@ -692,6 +700,10 @@ describe('what a sentence asks for', () => {
     eachAsks(
       { role: 'commissioning start-up clerk', where: 'Kiel' },
       'commissioning {,and ,& }start-up clerk in Kiel',
+    );
+    eachAsks(
+      { role: 'startup commissioning clerk', where: 'Kiel' },
+      'startup {and,&} commissioning clerk in Kiel',
     );
     // A trial's, or a factory's.
     for (const role of [

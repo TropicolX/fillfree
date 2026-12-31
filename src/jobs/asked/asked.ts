@@ -103,7 +103,7 @@ const HOME =
   '(?:fully|full|100%|completely)[- ]remote|remote(?:ly|[- ]first|[- ]only|[- ]friendly)(?: work(?:ing)?)?|from home|home[- ]?based|(?<!the )home[- ]?office|wfh';
 const REMOTE = phrase(HOME);
 /** Jobs that aren't done from home: a drone's pilot is at the site. */
-const REMOTE_JOB = phrase('remote (sensing|pilots?)');
+const REMOTE_JOB = phrase('remote (sensing|pilot)s?');
 const WORLD = phrase('(?:anywhere )?(?:in|around|across|all over) the world');
 /** A cloud and a car can be one too. */
 const HYBRID = phrase(
@@ -238,7 +238,7 @@ const IS_ASKED = String.raw`(?! (?:to work|and \p{L}+) ${OFFICER})(?:${ENDS}|(?=
 /** Visa's a company too: "jobs at Visa". */
 const VISA = '(?:(?<!(?:at|for) )visas?|permits?)';
 /** One named by its kind, which no title is. */
-const KIND = String.raw`(?:(?:skilled[- ]worker|tier[- ]?2) visas?|(?:h-?1-?b|(?:eu )?blue cards?|green cards?)(?: visas?)?)`;
+const KIND = String.raw`(?:(?:skilled[- ]worker|tier[- ]?2) visas?|(?:h-?1-?b|(?:eu )?blue cards?|green cards?)(?: visas?)?|certificates? of sponsorship)`;
 const SPONSOR = 'sponsor(?:s|ed|ing|ships?)?';
 /** After an employer it's what they do, whoever it's for: "companies that sponsor nurses". */
 const THEY = '(?<=(?:that|which|who|companies|employers)(?: can| will| would)? )';
@@ -274,7 +274,7 @@ const HAS_VISA = phrase(
     // Not "I'm looking for a cook job with a visa".
     `(?<=(?:^|[,;.] ?|i(?:’m| am) (?:(?!(?:jobs?|roles?|positions?|work)(?!\\p{L}))[^,;.\\n])*))with (?=an? |my )${WITH_ONE}`,
     // "I'm on a student visa", but not "jobs on a skilled worker visa".
-    `(?<=i(?:’m| am)\\s+)(?:here )?on ${WITH_ONE}`,
+    `(?<=(?:^|i(?:’m| am)(?!\\p{L})(?:(?!(?:jobs?|roles?|positions?|work)(?!\\p{L}))[^,;.])*)\\s*)(?:here )?on (?=an? |my |${KIND})${WITH_ONE}`,
     `(?<=i(?:’m| am) )${WITH_ONE} holder|(?:${KIND}|${VISA}) holder`,
   ].join('|'),
 );
@@ -330,7 +330,7 @@ const NEWEST = phrase(
 
 /** Not "study start up", which is a part of a trial, nor a plant's. */
 const STARTUPS = phrase(
-  '(?:early[- ]stage |seed |yc |series [a-d] )?(?<!(?:site|study|trial|commissioning(?: and| &)?) )(?:start-?ups?|start ups)|(?<=(?:^|(?:\\ba|\\bat|\\bfor) ))start up',
+  '(?:early[- ]stage |seed |yc |series [a-d] )?(?<!(?:site|study|trial|commissioning(?: and| &)?) )(?:start-?ups?|start ups)(?! (?:and|&) commissioning)|(?<=(?:^|(?:\\ba|\\bat|\\bfor) ))start up',
 );
 /** The boards of startups' jobs, whichever there is first. */
 const OF_STARTUPS = ['Work at a Startup', 'Startup Jobs'];
@@ -478,7 +478,7 @@ export function askedIn(typed: string, { towns, currenciesIn, sources }: Among):
       ['onsite', ONSITE],
     ] as const
   ).filter(([, words]) => sentence.left.match(words));
-  const isRemoteToo = /(?<!\p{L})remote(?!\p{L})/iu.test(sentence.left);
+  const isRemoteToo = /(?<!\p{L})remote(?!\p{L}|-(?:sensing|pilot))/iu.test(sentence.left);
   const [way] = ways;
   let work: Workplace | undefined;
   if (way !== undefined && ways.length === 1 && !isRemoteToo && sentence.take(way[1])) [work] = way;
