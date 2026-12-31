@@ -84,7 +84,10 @@ describe('the claims some words make beyond theirs', () => {
       'I like how Kelpline runs its ramps.',
       'I heard they quietly built a second ramp.',
       'I worked with a skipper who built the ramp.',
-      'I like how at the harbour my manager led it.',
+      'I was the assistant to the skipper who led it.',
+      'I was a deckhand with a crew that ran it.',
+      'I heard my manager had also led it.',
+      'I helped, and Femi quietly led it.',
       'As the skipper had led it, I helped.',
       'After my supervisor’s call she’d quietly built it.',
       'I saw it was the skipper who led it.',
@@ -154,7 +157,20 @@ describe('the claims some words make beyond theirs', () => {
       ['ran', 'I joined in 2020 and before that ran the night crossing.'],
       ['ran', 'I helped the mate and alongside that ran the rota.'],
       ['built', 'I helped the mate and on top of that built the ramp.'],
+      ['led', 'As a volunteer led weekly tours'],
+      ['ran', 'As a deckhand ran the rota'],
+      ['led', 'Reporting to the skipper led a crew of five'],
+      ['built', 'With the help of my team built it'],
+      ['led', 'I started small and as a volunteer led weekly tours.'],
+      ['ran', 'I helped, and during Covid ran the food bank.'],
+      ['led', 'At University of Saltmarsh led the debate club'],
+      ['ran', 'At the Harbour Trust ran the stall'],
+      ['managed', 'As Treasurer managed the budget'],
+      ['led', 'I was one of the deckhands who led it.'],
+      ['led', 'I’d ended up being the mate who led it.'],
       ['head', 'I was their head of sales.'],
+      ['head', 'I was hired as their head of sales.'],
+      ['head', 'They made me our first head of sales.'],
     ] as const) {
       expect(
         claimsIn(said, THEIRS).map((one) => one.toLowerCase()),
@@ -171,11 +187,20 @@ describe('the claims some words make beyond theirs', () => {
       'I was on the small crew that built the ramp.',
     ]) {
       expect(claimsIn('We built the ramp.', ours), ours).toEqual([]);
-      expect(claimsIn('We quickly built the ramp.', ours), ours).toEqual([]);
+      for (const we of ['We quickly', 'We then', 'We’ve', 'We have also'])
+        expect(claimsIn(`${we} built the ramp.`, ours), `${we}, ${ours}`).toEqual([]);
       expect(claimsIn('I built the ramp.', ours), ours).toEqual(['built']);
       expect(claimsIn('We built the ramp, and I built the gate.', ours), ours).toEqual(['built']);
     }
     expect(claimsIn('We built the ramp.', 'My manager built the ramp.')).toEqual(['built']);
+    // What claims nothing of the team claims nothing for "we" either.
+    for (const [claim, plain] of [
+      ['managed', 'Our team managed to finish on time.'],
+      ['managed', 'Our team manager asked me to help.'],
+      ['led', 'Our team leader asked me to help.'],
+      ['ran', 'Our crew ran into a storm.'],
+    ] as const)
+      expect(claimsIn(`We ${claim} the crossing.`, plain), plain).toEqual([claim]);
   });
 
   it('reads “on my own” of theirs as “by myself”', () => {
