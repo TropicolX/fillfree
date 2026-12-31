@@ -50,10 +50,11 @@ const PAST_PART = new RegExp(
 const ON_A_JOB = new RegExp(String.raw`\b${JOB}\b`);
 /** What says a heading is on the new job too: "Availability and experience", "Employment type". */
 const NEW_JOB_TOO =
-  /\b(?:application|availability|compensation|expectations?|notice|pay|preferences?|salary|terms|types?|you'd)\b/;
-/** In such a part, still the job they'd take: "When could you start?", "Desired start date". */
-const COULD_START =
-  /\b(?:able|availab\w*|can|could|desired|earliest|ideal|like|notice|preferred|proposed|soon\w*|target)\b/;
+  /\b(?:application|availability|available for|compensation|desired|eligibility|expectations?|future|notice|pay|preferences?|salary|sought|terms|types?|you'd)\b/;
+/** The start they'd like, whatever's said beside it: "Earliest start date after your degree". */
+const LIKED_START = /\b(?:desired|earliest|ideal|preferred|proposed|soonest|target)\b/;
+/** In a part on a past job, still on the one they'd take: "When could you start?". */
+const COULD_START = /\b(?:able|availab\w*|can|could|like|notice|soon)\b/;
 
 const plain = (words: string) => words.toLowerCase().replaceAll('’', "'");
 const asked = ({ label, group, hint }: Field) =>
@@ -75,7 +76,9 @@ export function asksWhatTheyEarn(field: Field): boolean {
 }
 
 /** Whether a question about a start date is on a job they have or had, or on their studies. */
-export const asksWhenAJobBegan = (field: Field): boolean =>
-  isInPastPart(field)
-    ? !COULD_START.test(plain(field.label))
-    : JOB_BEGAN.test(asked({ ...field, group: '' }));
+export function asksWhenAJobBegan(field: Field): boolean {
+  const label = plain(field.label);
+  if (LIKED_START.test(label)) return false;
+  if (isInPastPart(field)) return !COULD_START.test(label);
+  return JOB_BEGAN.test(asked({ ...field, group: '' }));
+}

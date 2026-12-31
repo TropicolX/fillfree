@@ -260,6 +260,8 @@ describe('a question about a start date', () => {
       ...['Availability and experience', 'Experience, availability', 'Notice and experience'],
       ...['Preferences and experience', 'Experience: your preference', 'Internship', 'Employer'],
       ...['Current postal address', 'Ballast roles'],
+      ...['Employment desired', 'Desired employment', 'Available for employment'],
+      ...['Future employment', 'Employment sought', 'Employment eligibility'],
       ...['Career', 'Application for employment', 'Employment application', 'Types of employment'],
     ]) {
       expect(asksWhenAJobBegan(field('Start date (MM/YYYY)', { group })), group).toBe(false);
@@ -277,6 +279,9 @@ describe('a question about a start date', () => {
     'Start date for this position',
     'Start date (new job)',
     'Start date for the job',
+    ...['Desired', 'Earliest', 'Ideal', 'Preferred', 'Proposed', 'Soonest', 'Target'].map(
+      (when) => `${when} start date (after completing your degree)`,
+    ),
   ])('is on the job they’d take: %s', (label) => {
     expect(asksWhenAJobBegan(field(label))).toBe(false);
   });
