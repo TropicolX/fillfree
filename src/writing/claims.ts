@@ -52,8 +52,12 @@ const somebody = (who: string, whose = 'the|an?|my|our|their|his|her|another') =
 const GROUP = 'team|crew|company';
 /** Them, right before "the manager who led it": "I was", "I’d been", "as", "one of". */
 const THEY_ARE = String.raw`(?:(?<!\p{L})(?:I|we)(?:['’](?:m|re)|(?:['’](?:ve|d))?\s+(?:(?:have|had|also|always|often|ended|up|\p{L}+ly)\s+)*(?:was|were|am|are|been|being|became|become))|(?<!\p{L})(?:being|to\s+be|as|one\s+of|among|made(?:\s+(?:me|us))?|promoted\s+to|(?:call|consider|see|made)\s+myself|(?:grew|grown|turned|developed)\s+into|remain(?:ed)?|role\s+of))\s+(?:(?:also|often|always|still|now|once|then|not\s+(?:just|only)|\p{L}+ly)\s+)?`;
-/** ... or further back, before a second thing they are: "I’m Femi, a designer who built it". */
-const ALSO_ARE = String.raw`(?<!\p{L})I(?:['’]m|\s+(?:am|was)|(?:['’]ve|\s+have)\s+been)\s+(?:(?!(?:with|by|to|for|of|under|beside|alongside|helped|told|taught|asked)\s)[\p{L}’'-]+,?\s+){0,6}(?:[\p{L}’'-]+,|and|but|then|later)\s+(?=an?\s)`;
+/**
+ * ... or further back, before a second thing they are: "I’m Femi, a designer who built it", but not
+ * after how they were: "I was nervous, and a colleague who led it helped".
+ */
+const FIRST_THING = String.raw`(?=(?:(?:both|first|once|now|also|still)\s+)?(?:an?|the|my|our|their)\s|[\p{L}’'-]+(?:\s+[\p{L}’'-]+)?,\s+an?\s)`;
+const ALSO_ARE = String.raw`(?<!\p{L})I(?:['’]m|\s+(?:am|was)|(?:['’]ve|\s+have)\s+been)\s+${FIRST_THING}(?:(?!(?:with|by|to|for|of|under|beside|alongside|helped|told|taught|asked)\s)[\p{L}’'-]+,?\s+){0,6}(?:[\p{L}’'-]+,|and|but|then|later)\s+(?=an?\s)`;
 const anybody = (who: string, that: string) =>
   String.raw`(?<!\p{L})(?<!${THEY_ARE})(?<!${ALSO_ARE})${who},?\s+(?:${that})`;
 

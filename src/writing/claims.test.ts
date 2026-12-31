@@ -141,6 +141,10 @@ describe('the claims some words make beyond theirs', () => {
       'Me and Sam helped as my manager led it.',
       'A small team led by Femi won, and I helped.',
       'I was helped by a mate and a skipper who led it.',
+      // How they were first, and not what.
+      'I was nervous, and a colleague who led the crossing helped me.',
+      'I was new and a mate who led the crossing showed me.',
+      'I was off sick and a colleague who led the crossing covered for me.',
     ])
       expect(claimsIn('I led the crossing.', others), others).toEqual(['led']);
   });
