@@ -147,14 +147,28 @@ const SPACED = [
   ...OTHERS,
 ];
 
-/** What an employer says its jobs aren't: "keine Leiharbeit", "sans intérim", "no temp or crewing". */
-export const NOT = String.raw`(?<!(?<!\p{L})(?:geen|keine?n?|nicht|no|not(?: an?)?|ohne|pas|sans|sin|statt|without) (?:d['’]|de )?(?:[\p{L}-]{1,30}(?:/| (?:en|ni|o|oder|of|or|ou|und) ))?)`;
+/** "No" and "without", by language. In Portuguese "no" is "in the". */
+const NO = [
+  'no(?! (?:portal|recrutamento|trabalho) )|not|without',
+  'keine?n?|nicht|ohne|statt|geen|ej|ikke|inget|inte|utan',
+  'pas|sans|sin|não|sem|non|senza',
+  'не|nie|nem|bukan|לא',
+].join('|');
+/** What can stand after one: "pas une agence d’intérim", "não somos uma empresa de …". */
+const AN = String.raw`(?:siamo |somos )?(?:d['’]|de |un['’]|(?:an?|ett?|uma|una|une) )?(?:(?:agência|empresa) de )?`;
+/**
+ * What says a site isn't one of these: "keine Leiharbeit", "sans intérim", "no temp or crewing",
+ * "ikke et vikarbureau".
+ */
+export const NOT = String.raw`(?<!(?<!\p{L})(?:${NO}) ${AN}(?:[\p{L}-]{1,30}(?:/| (?:en|ni|o|oder|of|or|ou|und) ))?)`;
+/** In Japanese that comes after it: "人材派遣会社ではありません". */
+const NOT_IN_JAPANESE = '(?!(?:会社)?(?:では|じゃ)(?:ありません|な[いく]))';
 
 /** And what it says of its own: "Travel nurse jobs at Northwind Hospital". Not "at your service". */
 const AT_ITS_OWN = String.raw`(?!\p{L}*(?: (?:jobs?|positions?|roles?))? at (?!your service(?!\p{L})))`;
 
 /** What tells, in what a front page says of its site, that its jobs are other companies'. */
 export const SAYS_OTHERS = new RegExp(
-  String.raw`(?<!\p{L})${NOT}(?:${SPACED.join('|')})${AT_ITS_OWN}|${JAPANESE.join('|')}`,
+  String.raw`(?<!\p{L})${NOT}(?:${SPACED.join('|')})${AT_ITS_OWN}|(?:${JAPANESE.join('|')})${NOT_IN_JAPANESE}`,
   'iu',
 );
