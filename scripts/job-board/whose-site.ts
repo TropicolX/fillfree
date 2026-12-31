@@ -18,11 +18,11 @@ import { READ_AS_ANY } from './sites';
 const APART = /(?:^|\s+)[-–—|·•→]+(?:\s+|$)|[:;]\s+|\s*[｜：]\s*/;
 /** A name no company goes by, which a site can have on its pages for its own. */
 const IS_NOBODY =
-  /^(?:home(?:page)?|careers?|jobs?|welcome|website|my site|blog|index|oss|start(?:seite)?|ホーム|トップページ)$/i;
+  /^(?:home(?:page)?|bewerbung|careers?|jobs?|karriere|welcome|website|my site|blog|index|oss|start(?:seite)?|ホーム|トップページ)$/i;
 
 /** What a site for a company's jobs has before the name: "Careers at Kelpline". */
 const JOBS_AT =
-  /^.*\b(?:careers?|empleos?|jobb|jobs?|karriere|opportunities|stellen(?:angebote)?|vacancies)\s+(?:@|at|bei|en|hos|with)\s+(?:the\s+)?/i;
+  /^.*\b(?:careers?|empleos?|jobb|jobs?|karriere|opportunities|stellen(?:angebote)?|vacancies)\s+(?:@|at|bei|en|hos|with)\s+(?:(?:the|dem|den|der)\s+)?/i;
 /** And after it: "Kelpline Career Site". */
 const ITS_JOBS =
   /\s+(?:career (?:opportunities|site)|jobs|karriere(?:portal)?|recruitment|vacatures)$/i;
@@ -147,14 +147,16 @@ export function ownerOf(host: string, front: string): string {
   const calledFor = (address: string) =>
     either.find((one) => isCalled(address, one)) ??
     either.find((one) => isShort(one) && isNamedFor(address, one));
+  const asWritten = () => writtenOn(front, whole) ?? writtenOn(front, name);
   const whose = system === undefined ? undefined : whoseJobs(said);
   return (
     calledFor(whole) ??
     calledFor(name) ??
     site.find((one) => title.includes(one)) ??
+    // One with few letters can stand for many names.
+    (spelled(name).length < TELLING ? undefined : asWritten()) ??
     (whose === undefined || isSystems(whose) ? undefined : whose) ??
-    writtenOn(front, whole) ??
-    writtenOn(front, name) ??
+    asWritten() ??
     shownName(name)
   );
 }
