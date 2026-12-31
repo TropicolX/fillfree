@@ -8,6 +8,7 @@ import { readTable, tableOf } from './table';
 import { withTitles } from './table-fit';
 import { joined } from './table-join';
 import { saidByTitles } from './table-levels';
+import { titleNumbers } from './table-same';
 
 const NORTHWIND = { board: 'ashby' as const, name: 'northwind', company: 'Northwind Freight' };
 const jobOf = (title: string, over: Partial<BoardJob> = {}): BoardJob => ({
@@ -35,14 +36,14 @@ const listed = (its: ManyWords) => ({
   ...{ ...its, counts: Array.from(its.counts), places: Array.from(its.places) },
 });
 /** A table with its columns of numbers in plain lists, to compare. */
-const plainOf = ({ table, titles, words, levels }: ReturnType<typeof readKept>) => ({
+const plainOf = ({ table, titles, words, levels, titleNumbers }: ReturnType<typeof readKept>) => ({
   ...{ ...table, version: undefined },
   jobs: Object.fromEntries(
     Object.entries(table.jobs).map(([name, its]) => [name, Array.from<unknown>(its)]),
   ),
   titles: listed(titles),
   words: { titles: listed(words().titles), companies: listed(words().companies) },
-  levels: Array.from(levels()),
+  ...{ levels: Array.from(levels()), titleNumbers: Array.from(titleNumbers()) },
 });
 
 describe('a table as it’s kept in the browser', () => {
@@ -53,8 +54,8 @@ describe('a table as it’s kept in the browser', () => {
     expect(readKept(kept).titles.words).toEqual(['harbour', 'pilot', 'night', 'cook']);
     expect(KeptTable.parse(kept)).toEqual(kept);
     const spoilt = keptTable({ ...table, jobs: { ...table.jobs, title: ['Diver', 'Cook', ''] } });
-    const { titles: main, words, levels } = spoilt;
-    expect(keptAgain({ ...kept, titles: main, words, levels })).toEqual(kept);
+    const { titles: main, words, levels, titleNumbers: told } = spoilt;
+    expect(keptAgain({ ...kept, titles: main, words, levels, titleNumbers: told })).toEqual(kept);
     const { titles, companies } = readKept(kept).words();
     expect(titles.words).toEqual([...['senior', 'harbour', 'pilot', 'fohrhafen', 'night', 'cook']]);
     expect(companies.words).toEqual(['northwind', 'freight']);
@@ -62,9 +63,10 @@ describe('a table as it’s kept in the browser', () => {
 
   it('is read in the forms before this one, and kept again in this', () => {
     const kept = keptTable(tableOf(HELD));
-    const { levels: _, ...before } = kept;
-    const { words: __, ...first } = before;
-    for (const older of [before, first]) {
+    const { titleNumbers: _, ...fourth } = kept;
+    const { levels: __, ...third } = fourth;
+    const { words: ___, ...first } = third;
+    for (const older of [fourth, third, first]) {
       expect(KeptTable.parse(older)).toEqual(older);
       expect(plainOf(readKept(older))).toEqual(plainOf(readKept(kept)));
       expect(keptAgain(older)).toEqual(kept);
@@ -77,6 +79,15 @@ describe('a table as it’s kept in the browser', () => {
       saidByTitles(HELD.flatMap(({ jobs }) => jobs).map((one) => one.title)),
     );
     expect([...readKept({ ...kept, levels: Uint8Array.of(1, 2, 3) }).levels()]).toEqual([1, 2, 3]);
+  });
+
+  it('keeps its titles’ numbers, and doesn’t read those from them again', () => {
+    const kept = keptTable(tableOf(HELD));
+    expect(kept.titleNumbers).toEqual(
+      titleNumbers(HELD.flatMap(({ jobs }) => jobs).map((one) => one.title)),
+    );
+    const told = Uint32Array.of(1, 2, 3);
+    expect(readKept({ ...kept, titleNumbers: told }).titleNumbers()).toEqual(told);
   });
 
   it('has each column in the fewest bytes that its highest number takes', () => {
@@ -136,6 +147,7 @@ describe('a table as it’s kept in the browser', () => {
     const titles = { ...kept.titles, counts: one.titles.counts };
     expect(() => readKept({ ...kept, titles })).toThrow(short);
     expect(() => readKept({ ...kept, levels: new Uint8Array(2) })).toThrow(short);
+    expect(() => readKept({ ...kept, titleNumbers: new Uint32Array(2) })).toThrow(short);
     for (const words of [
       { ...kept.words, titles: one.words?.titles },
       { ...kept.words, companies: { ...one.words?.companies, counts: new Uint8Array(2) } },
@@ -144,7 +156,7 @@ describe('a table as it’s kept in the browser', () => {
     }
   });
 
-  it('gets the next number when the words found in a title change, or what it says of a level', () => {
+  it('gets the next number when the words found in a title change, its number or what it says of a level', () => {
     const everyWord = {
       'Senior Harbour Pilots': ['senior', 'harbour', 'pilots'],
       'Löper II (C++), Føroyar': ['loper', 'ii', 'c', 'foroyar'],
@@ -169,7 +181,8 @@ describe('a table as it’s kept in the browser', () => {
     };
     const now = Object.fromEntries(Object.keys(found).map((title) => [title, titleWords(title)]));
     // They're kept as they were found, so where `found` has to change `FORM` does too.
-    expect({ FORM, found: now }).toEqual({ FORM: 4, found });
+    expect({ FORM, found: now }).toEqual({ FORM: 5, found });
+    expect([...titleNumbers(['Night Cook', 'Løper 🚢'])]).toEqual([3_608_643_383, 3_476_327_063]);
     // The numbers that what they say of a level is kept as.
     const levels = {
       ...{ 'Night Cook': 0, 'Purser Intern': 1, 'New Grad Pilot': 2, 'Junior Cook': 3 },

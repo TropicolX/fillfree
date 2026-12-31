@@ -21,6 +21,7 @@ import { isOnBoard, listedFrom, type ListedJob } from './listed';
 import { STARTUP_JOBS } from './startup-jobs';
 import { type BoardTable, HOUR } from './table';
 import { AWAY, placesOf, THERE } from './table-kept';
+import { type OneJob, oneJobIn, oneJobWith, titleNumbers, type TitlesOf } from './table-same';
 import { type OfItsKind, searchTable, type TableSearch } from './table-search';
 import type { Saying } from './table-words';
 
@@ -161,7 +162,10 @@ export interface JobList {
   page: (asked: PageAsked) => PageOf;
   /** A job by its address: its id, or one of the listings it's kept as. */
   jobAt: (address: string) => RowOf | undefined;
-  /** The newest few of the other jobs at a job's company, and how many there are. */
+  /**
+   * The newest few of the other jobs at a job's company, each once however many places it's in, and
+   * how many there are in all of those.
+   */
   atCompanyOf: (job: Pick<Job, 'id' | 'company'>, few: number) => { jobs: Job[]; count: number };
 }
 
@@ -204,22 +208,41 @@ function newestOrder(listed: Uint8Array, hourOf: (at: number) => number): Uint32
 const fitOrder = (places: Uint32Array, fits: Uint8Array): Uint32Array =>
   byHighest(places, (at) => fits[at] ?? 0, 255);
 
-/**
- * Makes lists over a table, as often as what's kept or seen changes: it's read for them once. Its
- * words are too, where whoever has them doesn't give what they say of its jobs (`saying`).
- */
-export function listsOver(
-  table: BoardTable,
-  saying?: Saying,
-  levels?: () => ArrayLike<number>,
-): (of: ListOf) => JobList {
-  const search = searchTable(table, saying, levels);
-  return (of) => jobList(table, search, of);
+/** What whoever has a table can know of its jobs' texts, which are read for it otherwise. */
+export interface TextsRead {
+  /** What its words say of its jobs. */
+  saying?: Saying;
+  /** What its titles say of its jobs' levels, and the titles' numbers (`titleNumbers`). */
+  levels?: () => ArrayLike<number>;
+  titleNumbers?: () => ArrayLike<number>;
+}
+
+/** What's read of a table once, for all of the lists over it. */
+interface TableRead extends TableSearch {
+  /** The company of each of its employers, as it's asked for. */
+  companies: () => readonly string[];
+  /** Which of its jobs are one job in many places, and what tells that. */
+  oneJob: () => TitlesOf & { theirs: OneJob };
+}
+
+/** Makes lists over a table, as often as what's kept or seen changes: it's read for them once. */
+export function listsOver(table: BoardTable, read: TextsRead = {}): (of: ListOf) => JobList {
+  const { employers, jobs } = table;
+  const companies = once(() => employers.map((employer) => companyAsked(employer?.company ?? '')));
+  const its: TableRead = {
+    ...{ ...searchTable(table, read.saying, read.levels), companies },
+    oneJob: once(() => {
+      const titles = read.titleNumbers?.() ?? titleNumbers(jobs.title);
+      const of = { employer: jobs.employer, companies: companies(), titles };
+      return { ...of, theirs: oneJobIn(of) };
+    }),
+  };
+  return (of) => jobList(table, its, of);
 }
 
 function jobList(
   table: BoardTable,
-  { find, kindsAmong }: TableSearch,
+  { find, kindsAmong, companies, oneJob }: TableRead,
   { kept, same, away = [], there, unlisted = [], look, fits }: ListOf,
 ): JobList {
   const mine = [...kept, ...away].toSorted((one, other) => other.createdAt - one.createdAt);
@@ -242,8 +265,6 @@ function jobList(
   const outside = new Set(away);
   for (const [at, job] of mine.entries()) if (outside.has(job)) whereIs[at] = AWAY;
 
-  /** The company of each of the table's employers, as it's asked for. */
-  const companies = once(() => employers.map((employer) => companyAsked(employer?.company ?? '')));
   const named = once(
     () => new Set([...companies(), ...mine.map(({ company }) => companyAsked(company))]),
   );
@@ -372,6 +393,21 @@ function jobList(
   // With none elsewhere, theirs is every one.
   const everyOne =
     others === 0 ? theirs : ordersOf(() => lookFor({ where: ALL_COUNTRIES }, 0).found);
+
+  const theSame = once(() => oneJobWith(mine, oneJob()));
+  /** The first few of some places whose jobs aren't one job in many. */
+  const eachOnce = (places: Uint32Array, few: number): number[] => {
+    const { of } = theSame();
+    const seen = new Set<number>();
+    const first: number[] = [];
+    for (const at of places) {
+      if (first.length === few) break;
+      const one = of[at] ?? 0;
+      if (!seen.has(one)) first.push(at);
+      seen.add(one);
+    }
+    return first;
+  };
 
   const jobIn = (at: number): ListedJob | undefined => {
     const filed = at < first ? undefined : table.jobAt(at - first);
@@ -502,7 +538,7 @@ function jobList(
       const isIts = isAtCompany(name);
       const its = theirs.newest().filter((at) => name !== '' && at !== itself && isIts(at));
       return {
-        jobs: [...its.subarray(0, few)].flatMap((at) => jobIn(at) ?? []),
+        jobs: eachOnce(its, few).flatMap((at) => jobIn(at) ?? []),
         count: its.length,
       };
     },
