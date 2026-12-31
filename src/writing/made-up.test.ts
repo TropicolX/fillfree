@@ -58,6 +58,9 @@ describe('what a draft made up', () => {
       'I’d be there for years.',
       'If a passenger phoned, I’d apologise.',
       'If my manager was away, I’d tell the crew.',
+      'If a customer was rude, I’d stay calm.',
+      'I’ll listen and put customers first.',
+      'I want to cut queues and set customers at ease.',
       'I’m proud to have you as customers.',
       'I’ll make sure it’s tested before we ship it.',
       'I want everything tested before we sail.',
@@ -295,6 +298,7 @@ describe('what a draft made up', () => {
       'They wanted me to clear up and then put salt down, so I did.',
     ])
       expect(said('I put salt down.', told), told).toEqual([]);
+    expect(said('I set it up.', 'They told me to come early and set it up.')).toEqual([]);
     expect(said('I put salt down.', 'They asked for help and put salt down.')).toEqual(['I put']);
     for (const told of [
       'We had to fix the ramp.',
@@ -317,6 +321,19 @@ describe('what a draft made up', () => {
         'I fixed the ramp with my manager.',
       ])
         expect(said(shared, told), `${told} ${shared}`).toEqual([]);
+    expect(said('I fixed the ramp with my mate.', 'My mate fixed the ramp with me.')).toEqual([]);
+    expect(said('I fixed the ramp.', 'My mate fixed the ramp with me.')).toEqual(['I fixed']);
+    // "With" isn't always who shared it.
+    for (const [mine, told] of [
+      ['I resolved it with the client.', 'We resolved it with the client.'],
+      ['I resolved it and then spoke with my manager.', 'We resolved it. I spoke with my manager.'],
+      ['I resolved it with my mate.', 'My mate resolved it and agreed with me.'],
+      [
+        'I resolved it while Femi sat with my manager.',
+        'We resolved it. Femi and my manager waited.',
+      ],
+    ] as const)
+      expect(said(mine, told), told).toEqual(['I resolved']);
     // ... but not where only somebody else did it, nor with somebody only there.
     expect(said('My manager and I fixed the ramp.', 'My manager fixed the ramp.')).toEqual([
       'I fixed',
