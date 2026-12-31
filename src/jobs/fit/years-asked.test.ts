@@ -214,6 +214,7 @@ describe('the years of experience a line of a posting asks for', () => {
     'Candidates with over 20 years of experience',
     'A candidate with over 20 years of experience',
     'Applicants must have more than 20 years of experience',
+    'Applicants with more than 20 years of experience',
     'The applicant has nearly 20 years of experience',
     'You bring over 20 years of experience',
   ])('are as many as a company has been there where the applicant has them: “%s”', (line) => {
