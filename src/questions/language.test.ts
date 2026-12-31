@@ -13,6 +13,8 @@ const SET: readonly (readonly [question: string, language: Language])[] = [
   ['Varför vill du arbeta hos oss och vad kan du bidra med?', 'sv'],
   ['Hvorfor vil du jobbe hos oss, og hva kan du bidra med?', 'no'],
   ['Hvorfor vil du arbejde hos os, og hvad kan du bidrage med?', 'da'],
+  // Two of its everyday words are enough, where they're two different ones.
+  ['Come gestisci le priorità per rispettare le scadenze?', 'it'],
 ];
 
 /**

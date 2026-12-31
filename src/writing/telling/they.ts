@@ -34,14 +34,18 @@ const HAS =
 
 /** What comes after "her" where it's the person and not what's theirs: "I asked her what", "told her." */
 const OBJECT =
-  /^(?:\s*$|\s*[^\s\p{L}]|\s+(?:what|when|where|why|how|who|if|whether|that|to|about|for|with|and|but|or|so|because|as|at|in|on|up|out|off|over|through|by|from|before|after|again|back|a|an|the|exactly|instead|aside|outside|inside|alone|around|down|which|without|between|every|each|both|several|nobody|someone|myself|honestly|really|during|once|twice|yesterday|today|there|first(?=\s*(?:$|[^\s\p{L}]))|directly|straight|not|than|then|while|until|since|it|this|some|more|later|too|i|we|they|you|he|she|my|mine|our|ours|your|his|everything|something|nothing|anything|all|another|any|nicely|quickly|quietly|politely|privately|separately|personally|immediately)(?!\p{L}))/iu;
+  /^(?:\s*$|\s*[^\s\p{L}]|\s+(?:what|when|where|why|how|who|if|whether|that|to|about|for|with|and|but|or|so|because|as|at|in|on|up|out|off|over|through|by|from|before|after|again|back|a|an|the|exactly|instead|next to|near|never|no|yes|please|afterwards|these|those|everybody|everyone|aside|outside|inside|alone|around|down|which|without|between|every|each|both|several|nobody|someone|myself|honestly|really|during|once|twice|yesterday|today|there|first(?=\s*(?:$|[^\s\p{L}]))|directly|straight|not|than|then|while|until|since|it|this|some|more|later|too|i|we|they|you|he|she|my|mine|our|ours|your|his|everything|something|nothing|anything|all|another|any|nicely|quickly|quietly|politely|privately|separately|personally|immediately)(?!\p{L}))/iu;
 
 /** ... and where it takes the word before as well: "let her know", "helped her find", "gave her two". */
 const OBJECT_AFTER: readonly (readonly [before: RegExp, after: RegExp])[] = [
   [/(?<!\p{L})(?:let|lets|letting)\s+$/iu, /^\s+\p{L}/u],
   [
     /(?<!\p{L})(?:help(?:ed|ing)?|made|make|making|had|saw|watched|heard)\s+$/iu,
-    /^\s+(?:know|find|get|do|see|feel|understand|finish|carry|fix|set|write|go|move|make|start|learn|pick|sort|look|read|run|open|close|check|try|wait|late|happy|angry)(?!\p{L})/iu,
+    /^\s+(?:know|find|get|do|see|feel|understand|finish|carry|fix|set|write|go|move|make|start|learn|pick|sort|look|read|run|open|close|check|try|wait|say|unload|laugh|late|happy|angry)(?!\p{L})/iu,
+  ],
+  [
+    /(?<!\p{L})(?:saw|heard|watched|noticed|found|caught|left|kept)\s+$/iu,
+    /^\s+\p{L}{2,}ing(?!\p{L})/iu,
   ],
   [/(?<!\p{L})(?:sent|took|drove|walked|brought)\s+$/iu, /^\s+home(?!\p{L})/iu],
   [
