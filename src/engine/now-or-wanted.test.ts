@@ -43,6 +43,8 @@ describe('a question about pay', () => {
     'Desired salary - current salary',
     'Expected salary vs current salary',
     'Is what you expect more than your current salary?',
+    ...['or', 'versus', 'plus'].map((both) => `Expected salary ${both} current salary`),
+    ...['.', ':', '?', ';'].map((stop) => `Expected salary${stop} Current salary`),
   ])('asks what they have, or had: %s', (label) => {
     expect(asksWhatTheyEarn(field(label))).toBe(true);
   });
@@ -60,6 +62,13 @@ describe('a question about pay', () => {
     'What is your current minimum salary requirement?',
     'What are you hoping to earn?',
     'What would you like to be paid?',
+    'What are your current salary expectations? What would you accept now?',
+    ...['desired', 'wanted', 'targeted', 'ideal', 'preferred', 'accepted'].map(
+      (liked) => `Current ${liked} salary`,
+    ),
+    ...['would like', 'wish for', 'hope for', 'aim for', 'are asking'].map(
+      (like) => `What salary do you currently say you ${like}?`,
+    ),
   ])('asks what they’d like: %s', (label) => {
     expect(asksWhatTheyEarn(field(label))).toBe(false);
   });
@@ -79,6 +88,8 @@ describe('a question about a start date', () => {
     'Start date of your current position',
     'Starting date at the last company',
     'Start date in most recent role',
+    'Current job starting date',
+    ...['present', 'prior', 'former', 'recent', 'latest'].map((then) => `${then} job start date`),
   ])('is on a job they have, or had: %s', (label) => {
     expect(asksWhenAJobBegan(field(label))).toBe(true);
   });

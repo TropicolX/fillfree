@@ -6,7 +6,7 @@ import type { Field } from '../page/snapshot/fields';
  * the day they could start when they began the job they have.
  */
 
-const NOW = String.raw`\b(?:current(?:ly)?|present(?:ly)?|existing|at the moment|right now|now|previous(?:ly)?|prior|former(?:ly)?|last|past|(?:most )?recent(?:ly)?|latest)\b`;
+const NOW = String.raw`\b(?:current(?:ly)?|present(?:ly)?|existing|at the moment|now|previous(?:ly)?|prior|former(?:ly)?|last|past|(?:most )?recent(?:ly)?|latest)\b`;
 const WANTED = String.raw`\b(?:expect\w*|desir\w*|requir\w*|want\w*|(?:woul|')d like|wish\w*|hop(?:e|ing)|aim\w*|seek\w*|looking for|target\w*|ask(?:ing)?|accept\w*|ideal\w*|preferred)\b`;
 /** Anything up to a word or a mark that sets two things side by side: "current and expected". */
 const TOGETHER = String.raw`(?:(?!\b(?:and|or|vs|versus|plus|than)\b|[/&,+.;:?\n]|\s[-–—]\s).)*?`;
