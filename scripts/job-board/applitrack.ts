@@ -5,7 +5,7 @@ import { postingOf } from '../../src/boards/listed';
 import { plainWords } from '../../src/feed/plain-words';
 import { factsOf, momentOf } from '../../src/jobs/facts';
 import { webAddress } from './leads';
-import type { About, InList, ListingEach } from './systems';
+import type { About, InList, ListingEach, Telling } from './systems';
 
 /*
  * A school district's jobs on AppliTrack (Frontline Recruiting and Hiring), all on one page with
@@ -63,7 +63,7 @@ function placed(page: string): Pick<About, 'at' | 'around'> {
   };
 }
 
-export const applitrack: ListingEach = {
+export const applitrack: ListingEach & Telling = {
   domain: APPLITRACK,
   isOneHost: true,
   nameIn: (path) => NAME.exec(path)?.[1]?.toLowerCase(),

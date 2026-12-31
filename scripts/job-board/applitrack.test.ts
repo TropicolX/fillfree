@@ -82,7 +82,7 @@ describe('a posting on AppliTrack', () => {
 });
 
 describe('a district’s front page on AppliTrack', () => {
-  const about = (page: string) => applitrack.readAbout?.(page);
+  const about = (page: string) => applitrack.readAbout(page);
 
   it('says what it’s called, where it is, and its website', () => {
     expect(
@@ -131,7 +131,7 @@ describe('a district’s front page on AppliTrack', () => {
     expect(applitrack.nameIn?.('kelpwick/onlineapp')).toBe('kelpwick');
     expect(applitrack.nameIn?.('addthis/widget.js')).toBeUndefined();
     expect(applitrack.nameIn?.('kelpwick/onlineapplicant')).toBeUndefined();
-    expect(applitrack.aboutAt?.(SITE)).toBe(`https://${SITE}/onlineapp/default.aspx`);
+    expect(applitrack.aboutAt(SITE)).toBe(`https://${SITE}/onlineapp/default.aspx`);
     expect(applitrack.listAt(SITE, 1)).toBe(
       `https://${SITE}/onlineapp/jobpostings/Output.asp?all=1&embed=1`,
     );

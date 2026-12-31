@@ -5,6 +5,7 @@ import { dataOnPage } from '../../src/boards/work-at-a-startup';
 import type { BoardEmployer } from '../../src/job-board/job';
 import { domainOf } from '../../src/research/site';
 import { CAREERPLUGS, ZOHO_RECRUITS } from '../../src/boards/job-systems';
+import { applitrack } from './applitrack';
 import { dataOn } from './job-page';
 import { webAddress } from './leads';
 import { isCalled, isNamedFor } from './logo-whose';
@@ -197,6 +198,14 @@ const onPaylocity = (came: unknown) => {
   return { logo: saidIn(page, 'LogoUrl'), site: saidIn(page, 'LogoHref') };
 };
 
+/** The website is its owner's: a site several districts have between them is one's of them. */
+const onAppliTrack =
+  ({ company }: On) =>
+  (came: unknown) => {
+    const about = applitrack.readAbout(came);
+    return { site: about !== 'gone' && about?.company === company ? about.website : undefined };
+  };
+
 /** What a job's page says of whose it is, in its data for search engines. */
 function whoseJob(page: unknown): { logo?: string | undefined; site?: string | undefined } {
   const data = dataOn(String(page)).join('\n');
@@ -259,6 +268,7 @@ export function pageOf(on: On, job?: string): Page | undefined {
       if (ZOHO_RECRUITS.includes(system)) return page(`https://${name}/careers`, onZohoRecruit);
       if (system === 'gupy.io') return page(`https://${name}/`, onGupy);
       if (system === paylocity.domain) return page(paylocity.listAt(name, 1), onPaylocity);
+      if (system === applitrack.domain) return page(applitrack.aboutAt(name), onAppliTrack(on));
       const isByJob = BY_JOB.includes(system) && job !== undefined;
       return isByJob ? page(`https://${name}/${job}`, whoseJob) : undefined;
     }

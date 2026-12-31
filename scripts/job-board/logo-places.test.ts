@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { frontOf, LEFT, OFFLINE } from './applitrack.fixture';
 import { domainFor, iconsOn, logoOn, pageOf, placesOn, type Places } from './logo-places';
 
 type On = Parameters<typeof pageOf>[0];
@@ -95,6 +96,12 @@ describe('an employer’s page on its board', () => {
     ],
     ['Gem', on('careers', 'jobs.gem.com/northwind'), 'https://jobs.gem.com/northwind', 'lead'],
     ['Paylocity', PAYLOCITYS, `https://recruiting.paylocity.com/recruiting/jobs/All/${ID}`, 'lead'],
+    [
+      'AppliTrack',
+      on('careers', 'www.applitrack.com/kelpwick'),
+      'https://www.applitrack.com/kelpwick/onlineapp/default.aspx',
+      'lead',
+    ],
     [
       'Work at a Startup',
       on('work-at-a-startup', 'northwind-2'),
@@ -325,6 +332,15 @@ describe('what an employer’s page has of it', () => {
     expect(placesFrom(PAYLOCITYS, page({ LogoUrl: at, LogoHref: null }))).toEqual({ logo });
     expect(placesFrom(PAYLOCITYS, page({ LogoUrl: '', LogoHref: site }))).toEqual({ site });
     expect(placesFrom(PAYLOCITYS, '<div class="badjob"></div>')).toEqual({});
+  });
+
+  it('is the website of whichever district a site on AppliTrack belongs to', () => {
+    const its = (company: string) => on('careers', 'www.applitrack.com/kelpwick', company);
+    const [front, site] = [frontOf('Kelpwick Schools'), 'http://www.kelpwick.example/'];
+    expect(placesFrom(its('Kelpwick Schools'), front)).toEqual({ site });
+    expect(placesFrom(its('Pellworth Schools'), front)).toEqual({});
+    expect(placesFrom(its('Kelpwick Schools'), LEFT)).toEqual({});
+    expect(placesFrom(its('Kelpwick Schools'), OFFLINE)).toEqual({});
   });
 
   it('is what a job’s data says of whose it is, on the systems where that says it', () => {
