@@ -20,7 +20,8 @@ import { Value } from '../../ui/components/OneForYou';
 import { Progress, type StepState } from '../../ui/components/Progress';
 import { Whole } from '../../ui/components/Whole';
 import styles from './ai-step.module.css';
-import { CardProblem, type Outcome } from './CardProblem';
+import type { Outcome } from '../ai-sign-in/use-sign-in';
+import { CardProblem } from './CardProblem';
 import { MoreInfo } from './MoreInfo';
 
 type Status = Availability | 'unsupported' | 'checking';
