@@ -36,7 +36,7 @@ import { readLinks, writeLinks } from './page-links';
 import { rulesIn, type Rules } from './robots';
 import { bare, isOneEmployers, READ_AS_ANY, readSites } from './sites';
 import { SYSTEMS } from './systems';
-import { ownerOf } from './whose-site';
+import { nobodysOn, ownerOf } from './whose-site';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -61,7 +61,7 @@ const OTHERS_FOR = 90 * DAY;
  * Raised by one where a front page tells more than it did of whose the site's jobs are: each is
  * looked at again then.
  */
-export const LOOK = 1;
+export const LOOK = 2;
 
 /** How many jobs it takes to tell whose they are, where there are pages still to read. */
 const ENOUGH_TO_TELL = 10;
@@ -433,13 +433,21 @@ type Kept = Site['jobs'][string];
 const IS_CODE = /^[a-z][a-z\d]*(?:P\d)?$|^\d+$/;
 /** The name of a job's page on one of those: "job/Ystad-Cook/2027/", or "…/2027-en_GB". */
 const IS_SAPS_JOB = /(?:^|\/)job\/[^/]+\/\d+(?:-[a-z]{2}_[A-Z]{2})?\/?$/;
-/** A site's jobs under their companies' names, by what it's known by. */
-const namedOn = (known: string, site: Known): Kept[] =>
-  Object.entries({ ...site.jobs, ...site.linked?.jobs }).map(([page, one]) =>
-    IS_CODE.test(one.company) && IS_SAPS_JOB.test(page)
-      ? { ...one, company: site.goesBy ?? ownerOf(site.host ?? known, '') }
-      : one,
+/**
+ * A site's jobs under their companies' names, by what it's known by: whose the site is, for a job
+ * that has a code there, or a name that's nobody's.
+ */
+function namedOn(known: string, site: Known): Kept[] {
+  const host = site.host ?? known;
+  const isNobodys = nobodysOn(host);
+  const isCode = ([page, { company }]: [string, Kept]) =>
+    IS_CODE.test(company) && IS_SAPS_JOB.test(page);
+  const { goesBy } = site;
+  const its = goesBy === undefined || isNobodys(goesBy) ? ownerOf(host, '') : goesBy;
+  return Object.entries({ ...site.jobs, ...site.linked?.jobs }).map((each) =>
+    isCode(each) || isNobodys(each[1].company) ? { ...each[1], company: its } : each[1],
   );
+}
 /** What tells a job from another one on some other site: whose it is, what, and where. */
 const toldBy = ({ company, job: { title, places, countries } }: Kept) =>
   JSON.stringify([matchOf({ company, title }), places, countries]);
