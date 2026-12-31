@@ -1,8 +1,7 @@
 import { PROVIDERS } from '../../ai/providers';
-import { route } from '../../ai/router';
 import type { Task } from '../../ai/run-task';
 import type { UsageApplication } from '../../ai/usage-log';
-import type { YourAis } from '../../ai/your-ai';
+import { routeAmong, type YourAis } from '../../ai/your-ai';
 import type { PostingPart } from '../../boards/description';
 import { postingName } from '../../research/hooks';
 import {
@@ -49,8 +48,7 @@ export function webSearchService({
         posting: address,
         ...(domain === undefined ? {} : { domain }),
       };
-      const { connected, defaultId, spent } = await ais();
-      const routed = route(companySearchTask(company).needs, connected, defaultId, spent);
+      const routed = routeAmong(companySearchTask(company).needs, await ais());
       if (!routed.ok) return undefined;
       const { ref, capabilities } = routed.provider;
       companies.set(address, { company, board: read.company });

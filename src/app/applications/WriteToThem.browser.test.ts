@@ -329,6 +329,18 @@ describe('writing to someone on an application (SPEC 4.10)', () => {
     expect(page.getByRole('button', { name: /Write it/ }).elements()).toHaveLength(0);
 
     await userEvent.click(page.getByRole('button', { name: 'Cancel' }));
+    here.now = { why: 'signed-out' };
+    await opened();
+    await expect
+      .element(
+        page.getByText(
+          'Your AI is signed out. Connect it again and it can write them a note, in your voice.',
+        ),
+      )
+      .toBeVisible();
+    await expect.element(page.getByRole('link', { name: 'Connect your AI again' })).toBeVisible();
+
+    await userEvent.click(page.getByRole('button', { name: 'Cancel' }));
     here.now = { nothing: true };
     await opened();
     await expect

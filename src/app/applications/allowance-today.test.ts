@@ -28,7 +28,7 @@ function today(list: Connection[], applications: ApplicationUsage[]) {
   const asked: number[] = [];
   const sources = {
     connections: {
-      list: () => Promise.resolve(list),
+      connected: () => Promise.resolve(list),
       spent: () => Promise.resolve({}),
       limits: () => Promise.resolve({ home: 250 }),
     },

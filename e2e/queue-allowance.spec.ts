@@ -9,6 +9,7 @@ import { setUp } from './agent-setup';
 import { putSetting, storedSetting } from './onboarding-steps';
 import { lineUpOnly, test } from './queue-steps';
 import { clearStore, putRecord } from './storage';
+import { connectAis } from './your-ais';
 
 /*
  * What's left of today's free allowance, beside "Start applying" (SPEC 4.9's "Show what's left"):
@@ -120,7 +121,7 @@ test('with one whose limit isn’t known, it shows today’s count and says so, 
   await clearStore(page, 'fillfree', 'usage');
   await workedOn(page, 'https://jobs.lever.co/harbour/1', 10);
   // Only a Gemini key, which hasn't refused yet: its limit isn't known.
-  await putSetting(page, 'aiConnections', [
+  await connectAis(page, [
     {
       id: 'gemini',
       kind: 'gemini',

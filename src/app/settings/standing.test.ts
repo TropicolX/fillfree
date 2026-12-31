@@ -1,8 +1,9 @@
 import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Connection } from '../../ai/connection';
+import { keyName, type Connection } from '../../ai/connection';
 import { Connections, DEFAULT_CAPABILITIES } from '../../ai/connections';
+import { SecretStore } from '../../secrets/secret-store';
 import { AppDb } from '../../storage/db';
 import { SettingsRepository } from '../../storage/settings';
 import type { TotalsSwitch } from '../../totals/switch';
@@ -12,6 +13,7 @@ import { standingOf, type Standing } from './standing';
 /* How each part of Settings stands, over a database of its own. */
 
 const opened: AppDb[] = [];
+const kept: SecretStore[] = [];
 const stops: (() => void)[] = [];
 afterEach(async () => {
   for (const stop of stops.splice(0)) stop();
@@ -19,6 +21,7 @@ afterEach(async () => {
     db.close();
     await Dexie.delete(db.name);
   }
+  for (const secrets of kept.splice(0)) await secrets.deleteAll();
 });
 
 const KEY: Connection = {
@@ -32,10 +35,9 @@ function standing(totals: Partial<TotalsSwitch> = {}) {
   const db = new AppDb(crypto.randomUUID());
   opened.push(db);
   const settings = new SettingsRepository(db);
-  const connections = new Connections(settings, {
-    set: () => Promise.resolve(),
-    delete: () => Promise.resolve(),
-  });
+  const secrets = new SecretStore(crypto.randomUUID());
+  kept.push(secrets);
+  const connections = new Connections(settings, secrets);
   const stands = standingOf({
     connections,
     settings,
@@ -45,7 +47,7 @@ function standing(totals: Partial<TotalsSwitch> = {}) {
       ...totals,
     },
   });
-  return { stands, settings, connections };
+  return { stands, settings, connections, secrets };
 }
 
 /** Follows one of them, as its tile does, and what it says now. */
@@ -68,11 +70,11 @@ describe('how each part of Settings stands', () => {
     // Not read yet, so nothing's said, and nothing's said wrongly.
     expect([ai(), mode(), jobs(), totals()]).toEqual([undefined, undefined, undefined, undefined]);
     await vi.waitFor(() => {
-      expect([ai(), mode(), totals()]).toEqual([null, 'review-before-submit', true]);
+      expect([ai(), mode(), totals()]).toEqual([{ is: 'none' }, 'review-before-submit', true]);
       expect(jobs()).toEqual({ places: ['everywhere'], employers: 0 });
     });
 
-    await connections.save(KEY);
+    await connections.save(KEY, 'key-for-a-test-not-real');
     await settings.set('agentMode', 'auto-submit');
     await settings.set('boardPlaces', []);
     await settings.set('feedEmployers', [
@@ -81,11 +83,29 @@ describe('how each part of Settings stands', () => {
     await settings.set('totalsOn', false);
     await vi.waitFor(() => {
       expect([ai(), mode(), jobs(), totals()]).toEqual([
-        'Your OpenAI key',
+        { is: 'in-use', name: 'Your OpenAI key' },
         'auto-submit',
         { places: [], employers: 1 },
         false,
       ]);
+    });
+  });
+
+  it('says theirs is signed out where a backup came back without its key, till it’s pasted', async () => {
+    const { stands, connections, secrets } = standing();
+    const ai = follow(stands, 'ai');
+    await connections.save(KEY, 'key-for-a-test-not-real');
+    await vi.waitFor(() => {
+      expect(ai()).toEqual({ is: 'in-use', name: 'Your OpenAI key' });
+    });
+    // Gone from its own store, with nothing in settings changed, as an ended session is.
+    await secrets.delete(keyName(KEY.id));
+    await vi.waitFor(() => {
+      expect(ai()).toEqual({ is: 'signed-out' });
+    });
+    await connections.setKey(KEY.id, 'key-for-a-test-not-real');
+    await vi.waitFor(() => {
+      expect(ai()).toEqual({ is: 'in-use', name: 'Your OpenAI key' });
     });
   });
 

@@ -4,6 +4,8 @@ import { KEY_PROVIDERS } from '../src/app/onboarding/key-providers';
 import { expect, test } from './fixtures';
 import { storedSetting } from './onboarding-steps';
 import { part } from './settings-parts';
+import { clearStore } from './storage';
+import { connectAis } from './your-ais';
 
 /* Settings' "Your data" (SPEC 4.13 and 2.5), in the built extension. */
 
@@ -127,4 +129,57 @@ test('“Restore a backup” asks first, then puts back what the backup holds, a
   await page.reload();
   await expect(section.getByRole('button', { name: 'Choose a backup' })).toBeVisible();
   await expect(section.getByText('Restored the backup made on')).toHaveCount(0);
+});
+
+test('a restored backup’s AI is said to be signed out, till its key is pasted again', async ({
+  page,
+  extensionId,
+}) => {
+  await page.route('https://openrouter.ai/**', (route: Route) =>
+    route.fulfill({
+      json: {
+        model: 'heron/lark-70b',
+        choices: [{ message: { content: 'ready' }, finish_reason: 'stop' }],
+      },
+    }),
+  );
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/privacy`);
+  await connectAis(page, [
+    {
+      id: 'openrouter',
+      kind: 'openrouter',
+      model: 'heron/lark-70b',
+      capabilities: { strong: true, structured: true, streaming: true, contextTokens: 131072 },
+    },
+  ]);
+  await page.reload();
+  const tile = part(page, 'Your AI');
+  await expect(tile).toHaveAccessibleName('Your AI Your OpenRouter key');
+  const data = page.getByRole('region', { name: 'Your data' });
+  const downloading = page.waitForEvent('download');
+  await data.getByRole('button', { name: 'Download a backup' }).click();
+  const backup = await (await downloading).path();
+
+  // On another computer, as it were: the backup, without the key it never had.
+  await clearStore(page, 'fillfree-secrets', 'secrets');
+  const picking = page.waitForEvent('filechooser');
+  await data.getByRole('button', { name: 'Choose a backup' }).click();
+  await (await picking).setFiles(backup);
+  await page.getByRole('button', { name: 'Replace everything' }).click();
+  await expect(data.getByText('Restored the backup made on')).toContainText(
+    'Your AI is signed out, as a backup has no key or sign-in in it.',
+  );
+  await expect(tile).toHaveAccessibleName('Your AI Signed out Next');
+
+  await data.getByRole('link', { name: 'Connect it again' }).click();
+  const row = page.getByRole('region', { name: 'Your AI' }).getByRole('listitem');
+  await expect(row).toContainText('Signed out');
+  await expect(row).not.toContainText('In use');
+  await row.getByRole('button', { name: 'Paste its key' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Paste its key' });
+  await dialog.getByLabel('Key', { exact: true }).fill(KEY);
+  await dialog.getByRole('button', { name: 'Test and keep it' }).click();
+  await expect(row).toContainText('In use');
+  await expect(row.getByText('Your OpenRouter key')).toBeFocused();
+  await expect(tile).toHaveAccessibleName('Your AI Your OpenRouter key');
 });

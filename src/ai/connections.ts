@@ -1,13 +1,14 @@
 import { invariant } from '../lib/invariant';
+import { logger } from '../lib/logger';
 import type { SecretStore } from '../secrets/secret-store';
 import type { SettingsRepository } from '../storage/settings';
 import { chromeAi, type LanguageModelApi } from './adapters/chrome-ai';
 import { gemini } from './adapters/gemini';
 import { openAi } from './adapters/openai';
 import { openAiCompatible } from './adapters/openai-compatible';
-import type { ChatGptAccount } from './chatgpt/account';
+import { type ChatGptAccount, isSignedIn } from './chatgpt/account';
 import { chatGptProvider } from './chatgpt/provider';
-import { FREE_CONNECTION_ID, keyName, type Connection } from './connection';
+import { FREE_CONNECTION_ID, KEY_KEPT, keyName, type Connection } from './connection';
 import { ProviderError } from './errors';
 import { failuresLogged } from './failures-logged';
 import { freeOpenRouterModels, type FreeModel } from './models';
@@ -159,20 +160,51 @@ async function build(connection: Connection, deps: ProviderDeps): Promise<Provid
   }
 }
 
+/** A connection saying whether it was given a key, where its kind may go without one. */
+const withKey = ({ keyed: _, ...connection }: Connection, key: string | undefined): Connection =>
+  KEY_KEPT[connection.kind] === 'maybe' && key !== undefined
+    ? { ...connection, keyed: true }
+    : connection;
+
 /** The person's connections, kept in settings, with their keys in the secret store. */
 export class Connections {
   constructor(
     private readonly settings: Pick<SettingsRepository, 'get' | 'set' | 'update'>,
-    private readonly secrets: Pick<SecretStore, 'set' | 'delete'>,
+    private readonly secrets: Pick<SecretStore, 'get' | 'set' | 'delete'>,
   ) {}
 
+  /** Every one the person set up, signed out or not. */
   list(): Promise<Connection[]> {
     return this.settings.get('aiConnections');
   }
 
-  /** The one fillfree uses unless a task needs another: the person's choice, or else the first. */
+  /**
+   * The ones that can be used: a connection is signed out while its key or its sign-in isn't here,
+   * as after a restore, since a backup has neither, or once OpenAI has ended the session.
+   */
+  async connected(): Promise<Connection[]> {
+    const all = await this.list();
+    const here = await Promise.all(all.map((connection) => this.hasKey(connection)));
+    return all.filter((_, index) => here[index]);
+  }
+
+  private async hasKey({ id, kind, keyed }: Connection): Promise<boolean> {
+    try {
+      if (kind === 'chatgpt') return await isSignedIn(this.secrets);
+      if (KEY_KEPT[kind] !== 'always' && keyed !== true) return true;
+      return Boolean(await this.secrets.get(keyName(id)));
+    } catch (error) {
+      logger.warn('Whether an AI’s key is here couldn’t be read, so it’s left out', error);
+      return false;
+    }
+  }
+
+  /**
+   * The one fillfree uses unless a task needs another: the person's choice, or else the first, of
+   * the ones that can be used.
+   */
   async default(): Promise<Connection | undefined> {
-    const [all, id] = await Promise.all([this.list(), this.settings.get('defaultConnection')]);
+    const [all, id] = await Promise.all([this.connected(), this.settings.get('defaultConnection')]);
     return all.find((connection) => connection.id === id) ?? all[0];
   }
 
@@ -219,8 +251,13 @@ export class Connections {
   async save(connection: Connection, key?: string): Promise<void> {
     const name = keyName(connection.id);
     await (key === undefined ? this.secrets.delete(name) : this.secrets.set(name, key));
-    const others = (await this.list()).filter(({ id }) => id !== connection.id);
-    await this.settings.set('aiConnections', [...others, connection]);
+    const kept = withKey(connection, key);
+    // In its own place where it's there already, so the first connection stays the first.
+    await this.settings.update('aiConnections', (all) =>
+      all.some(({ id }) => id === kept.id)
+        ? all.map((each) => (each.id === kept.id ? kept : each))
+        : [...all, kept],
+    );
     await this.unspend(connection.id);
   }
 
@@ -253,6 +290,9 @@ export class Connections {
     }
     const name = keyName(id);
     await (key === undefined ? this.secrets.delete(name) : this.secrets.set(name, key));
+    await this.settings.update('aiConnections', (all) =>
+      all.map((each) => (each.id === id ? withKey(each, key) : each)),
+    );
     await this.unspend(id);
   }
 

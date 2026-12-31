@@ -1,7 +1,7 @@
 import type { Provider, SearchRequest, StructuredRequest } from './provider';
-import { route, type Needs, type Route } from './router';
+import type { Needs, Route } from './router';
 import { usedUpUntil } from './spent';
-import type { YourAis } from './your-ai';
+import { routeAmong, type YourAis } from './your-ai';
 
 /** Told as the work moves: the AI it moved to, the one whose allowance is used up, and until when. */
 export type Moved = (to: Provider, from: Provider, until: number) => void;
@@ -16,7 +16,7 @@ export type Moved = (to: Provider, from: Provider, until: number) => void;
  * been read already.
  */
 export function movingOn(needs: Needs, ais: YourAis, moved?: Moved, now = Date.now): Route {
-  const first = route(needs, ais.connected, ais.defaultId, ais.spent, now());
+  const first = routeAmong(needs, ais, now());
   if (!first.ok) return first;
   let current = first.provider;
   let spent = ais.spent;
@@ -34,7 +34,7 @@ export function movingOn(needs: Needs, ais: YourAis, moved?: Moved, now = Date.n
         const until = usedUpUntil(error);
         if (until === undefined) throw error;
         spent = { ...spent, [asked.id]: until };
-        const next = route(needs, ais.connected, ais.defaultId, spent, now());
+        const next = routeAmong(needs, { ...ais, spent }, now());
         if (!next.ok || tried.has(next.provider.id)) throw error;
         tried.add(next.provider.id);
         current = next.provider;

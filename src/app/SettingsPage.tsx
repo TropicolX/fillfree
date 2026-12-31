@@ -104,6 +104,7 @@ export function SettingsPage({
   const focus = new URLSearchParams(useQuery()).get('focus');
   const part = settingsPartOf(useOpen());
   const way = useWay(part);
+  const ai = useSyncExternalStore(standing.ai.subscribe, standing.ai.value);
   const sections: Readonly<Record<SettingsPart, ReactNode>> = {
     ai: (
       <>
@@ -144,7 +145,7 @@ export function SettingsPage({
       <>
         <Sites sites={sites} connections={connections} />
         <MicrophoneSetting microphone={microphone} opened={opensAt === 'microphone'} />
-        <YourData {...data} />
+        <YourData {...data} isAiSignedOut={ai?.is === 'signed-out'} />
         <AnonymousTotals {...totals} />
       </>
     ),

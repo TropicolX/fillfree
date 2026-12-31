@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PROVIDER_KINDS } from './providers';
+import { PROVIDER_KINDS, type ProviderKind } from './providers';
 
 /*
  * One AI the person connected (SPEC 2.3), as settings keep it. Its API key, when it has one, is in
@@ -35,6 +35,11 @@ export const ConnectionSchema = z.object({
   /** For local servers, OpenRouter and other OpenAI-compatible endpoints. */
   baseUrl: z.url().optional(),
   capabilities: CapabilitiesSchema,
+  /**
+   * Whether it was given a key, for a server that may ask for none: the key isn't in a backup, so
+   * this is what says one is missing.
+   */
+  keyed: z.boolean().optional(),
 });
 export type Connection = z.infer<typeof ConnectionSchema>;
 
@@ -48,6 +53,20 @@ export const ConnectionListSchema = z.array(z.unknown()).transform((entries) =>
     return parsed.success ? [parsed.data] : [];
   }),
 );
+
+/** Whether a kind's connections send a key: the person's own, one a server may ask for, or none. */
+export const KEY_KEPT: Readonly<Record<ProviderKind, 'always' | 'maybe' | 'never'>> = {
+  chatgpt: 'never',
+  gemini: 'always',
+  'chrome-ai': 'never',
+  ollama: 'never',
+  'lm-studio': 'never',
+  local: 'maybe',
+  openai: 'always',
+  anthropic: 'always',
+  openrouter: 'always',
+  compatible: 'maybe',
+};
 
 /** Where a connection's API key is kept in the secret store. */
 export const keyName = (id: string): string => `provider:${id}:api-key`;

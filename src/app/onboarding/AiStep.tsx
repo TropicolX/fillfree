@@ -156,7 +156,7 @@ export function AiStep({
   });
   useEffect(() => {
     let shown = true;
-    connections.list().then(
+    connections.connected().then(
       (found) => {
         if (!shown) return;
         setList(found);

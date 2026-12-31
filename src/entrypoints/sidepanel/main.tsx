@@ -251,7 +251,7 @@ async function start() {
         entries: await sources.bank.list(),
         notAsked: await settings.get('notAskedKinds'),
         // With no AI of theirs, nothing hears the story, and the card has no check.
-        canHear: (await connections.list()).length > 0,
+        canHear: (await connections.connected()).length > 0,
         // Read with the bank before each draft, so a change in Settings reaches the next one.
         chosen: await settings.get('voiceChosen'),
         polish: await settings.get('writingPolish'),
@@ -372,7 +372,7 @@ async function start() {
     // The company's own site the posting links to, for the why card to read at a press (SPEC 4.14
     // with 2.7): only with an AI of theirs to read it with, and only the pages `siteOf` picks.
     site: siteService({
-      hasAi: async () => (await connections.list()).length > 0,
+      hasAi: async () => (await connections.connected()).length > 0,
       posting: postingFor,
       access,
       ask: (task, application) =>

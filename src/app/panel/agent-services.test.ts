@@ -33,6 +33,7 @@ function servicesFor(list: Connection[], broken: string[] = [], chosen?: string,
     tabId: TAB,
     connections: {
       list: () => Promise.resolve(list),
+      connected: () => Promise.resolve(list),
       default: () => Promise.resolve(list.find(({ id }) => id === chosen)),
       spent: () => Promise.resolve(spent),
       spend: () => Promise.resolve(),
@@ -245,6 +246,7 @@ describe('the usage log the run keeps', () => {
       connections: {
         ...deps.connections,
         list: () => Promise.resolve([connection('google', true)]),
+        connected: () => Promise.resolve([connection('google', true)]),
       },
       build: (each) =>
         Promise.resolve(
@@ -543,6 +545,7 @@ describe('what the run asks the person’s AI before the model’s turn', () => 
       connections: {
         ...deps.connections,
         list: () => Promise.resolve([connection('google', true)]),
+        connected: () => Promise.resolve([connection('google', true)]),
       },
       build: () => Promise.resolve(provider),
       companyAt: (address) =>
@@ -598,6 +601,7 @@ describe('what the run asks the person’s AI before the model’s turn', () => 
       connections: {
         ...deps.connections,
         list: () => Promise.resolve([connection('google', true)]),
+        connected: () => Promise.resolve([connection('google', true)]),
       },
       build: () => Promise.resolve(provider),
       drive: (driving) => {

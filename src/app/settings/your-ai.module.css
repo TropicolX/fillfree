@@ -42,9 +42,28 @@
   margin-inline-end: var(--space-4);
 }
 
+/* A signed-out one's name, and that it is, beside it for as long as there's room. */
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  align-items: center;
+}
+
 .name {
   color: var(--panel-text);
   font: var(--type-body-strong);
+}
+
+/* "Signed out", the mark of what's to be done, as "Next" is on the part's tile. */
+.signedOut {
+  flex: none;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-highlight-title);
+  background: var(--highlighter);
+  color: var(--on-highlighter);
+  font: var(--type-label);
+  line-height: var(--count-height);
 }
 
 .model {

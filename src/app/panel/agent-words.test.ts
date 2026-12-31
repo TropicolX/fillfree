@@ -73,6 +73,7 @@ const EVERY: AgentState[] = [
   ended({ why: 'paused', pause: { why: 'assessment', found: [TIMED] } }),
   ended({ why: 'paused', pause: { why: 'assessment', found: [TIMED, RECORDED] } }),
   { is: 'no-ai', why: 'none-connected' },
+  { is: 'no-ai', why: 'signed-out' },
   { is: 'no-ai', why: 'needs-stronger' },
   { is: 'no-ai', why: 'needs-structured' },
   { is: 'no-ai', why: 'all-spent' },

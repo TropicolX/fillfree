@@ -87,7 +87,7 @@ const DocumentsPage = lazy(() =>
 
 /** What the dashboard's pages work with. */
 export interface PageServices {
-  connections: Pick<Connections, 'list' | 'default' | 'makeDefault'>;
+  connections: Pick<Connections, 'list' | 'connected' | 'default' | 'makeDefault'>;
   /** Asks a connection one small question, as settings' "Test it" does. */
   test: (connection: Connection, signal: AbortSignal) => Promise<void>;
   /**

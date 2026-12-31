@@ -4,10 +4,12 @@ import { A4, LETTER, type Page } from '../../documents/pages';
 import {
   againLandedWords,
   againPriceWords,
+  connectWords,
   letterFileNameOf,
   letterSetOf,
   letterTitleOf,
   startFromWords,
+  withoutAiWords,
   wordCountOf,
   wordsAfter,
 } from './letter-words';
@@ -44,6 +46,17 @@ describe('what writing a cover letter’s paragraph again says', () => {
 
   it('names the paragraph that came, for a screen reader', () => {
     expect(againLandedWords(1)).toBe('Paragraph 2 is written again.');
+  });
+});
+
+describe('why none of their AIs can write a letter', () => {
+  it('says a signed-out one is to be connected again, and what to press for each', () => {
+    expect(withoutAiWords('signed-out')).toBe(
+      'Your AI is signed out. Connect it again and it can write your letter, in your voice.',
+    );
+    expect(
+      (['none-connected', 'signed-out', 'needs-stronger'] as const).map((why) => connectWords(why)),
+    ).toEqual(['Connect an AI', 'Connect your AI again', 'Connect another AI']);
   });
 });
 

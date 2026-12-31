@@ -13,9 +13,11 @@ import { connectionName } from './connection-name';
  * leaves the rest, and undefined until it is.
  */
 
+/** The AI fillfree uses, by name; or that every one of theirs is signed out, or there's none. */
+export type AiStanding = { is: 'in-use'; name: string } | { is: 'signed-out' } | { is: 'none' };
+
 export interface Standing {
-  /** The name of the AI fillfree uses; null where none is connected. */
-  readonly ai: Live<string | null | undefined>;
+  readonly ai: Live<AiStanding | undefined>;
   /** How far fillfree goes with an application. */
   readonly mode: Live<Mode | undefined>;
   /** The places whose jobs they see on the job board, and how many employers' boards the feed reads. */
@@ -53,13 +55,14 @@ export const standingOf = ({
   settings,
   totals,
 }: {
-  connections: Pick<Connections, 'default'>;
+  connections: Pick<Connections, 'list' | 'default'>;
   settings: Pick<SettingsRepository, 'get'>;
   totals: TotalsSwitch;
 }): Standing => ({
   ai: live(async () => {
-    const used = await connections.default();
-    return used === undefined ? null : connectionName(used);
+    const [all, used] = await Promise.all([connections.list(), connections.default()]);
+    if (used !== undefined) return { is: 'in-use', name: connectionName(used) };
+    return { is: all.length > 0 ? 'signed-out' : 'none' };
   }, undefined),
   mode: live(() => settings.get('agentMode'), undefined),
   jobs: live(async () => {

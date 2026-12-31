@@ -1,13 +1,14 @@
 import type { Page, Route } from '@playwright/test';
+import type { Connection } from '../src/ai/connection';
 import { API_SITES } from '../src/ai/sites';
 import { clockTime } from '../src/app/clock';
 import { OPENROUTER_SITES } from '../src/ai/openrouter/connect';
 import { FREE_CONNECTION_ID } from '../src/ai/openrouter/free-connection';
 import { expect } from './fixtures';
 import { idsOn, IN_OSLO, QUESTION, setUp, test } from './agent-setup';
-import { putSetting, storedSetting } from './onboarding-steps';
+import { storedSetting } from './onboarding-steps';
 import { answerBoards, GREENHOUSE, panelBeside, runStatus, siteSaw } from './sites';
-import { putRecord } from './storage';
+import { connectAis } from './your-ais';
 
 /*
  * Several free AIs (SPEC 2.3): with OpenRouter's free models, a Gemini key and a paid
@@ -19,24 +20,16 @@ import { putRecord } from './storage';
 
 test.use({ grantedSites: [...OPENROUTER_SITES, API_SITES.gemini, API_SITES.openai] });
 
-/** Made up, and in no real key's shape. */
-const KEY = 'stand-in-key-not-a-real-one';
 const STRONG = { strong: true, structured: true, streaming: true, contextTokens: 128_000 };
 
 /** The Gemini key and the OpenAI key, connected beside the free OpenRouter one, with their keys. */
 async function connectMore(page: Page) {
-  const made = (await storedSetting(page, 'aiConnections')) as object[];
-  await putSetting(page, 'aiConnections', [
+  const made = (await storedSetting(page, 'aiConnections')) as Connection[];
+  await connectAis(page, [
     ...made,
     { id: 'gemini', kind: 'gemini', model: 'gemini-stand-in', capabilities: STRONG },
     { id: 'openai', kind: 'openai', model: 'gpt-sol', capabilities: STRONG },
   ]);
-  for (const id of ['gemini', 'openai']) {
-    await putRecord(page, 'fillfree-secrets', 'secrets', {
-      name: `provider:${id}:api-key`,
-      value: KEY,
-    });
-  }
 }
 
 /**

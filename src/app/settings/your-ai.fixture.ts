@@ -40,13 +40,14 @@ const MODELS: OfferedModel[] = [
 ];
 
 /**
- * The section, over `connected` with `chosen` in use, the store it switches (its reads failing
+ * The section, over `theirs` with `chosen` in use, the store it switches (its reads failing
  * after `reads`, a switch failing where `switching` throws), `test` for "Test it", `changeKey` for
  * "Change key", and how "Remove" goes: `removal` says whether OpenAI confirmed a sign-out, or
- * throws. What was asked to be removed is in the list it gives back.
+ * throws. What was asked to be removed is in the list it gives back. The ones in `signedOut` have
+ * no key or sign-in here, till a key is kept for them; `end` takes another's away.
  */
 export function show(
-  connected: Connection[],
+  theirs: Connection[],
   chosen?: string,
   {
     reads = Infinity,
@@ -56,7 +57,9 @@ export function show(
     removal = () => true,
     changeKey = () => Promise.resolve(),
     models = () => Promise.resolve(MODELS),
+    signedOut = [],
   }: {
+    signedOut?: readonly string[];
     reads?: number;
     switching?: () => void;
     test?: Test;
@@ -65,18 +68,21 @@ export function show(
     changeKey?: KeyChange['changeKey'];
     models?: ModelChange['models'];
   } = {},
-): { removed: Connection[]; asked: { toConnect: number } } {
-  let all = connected;
+): { removed: Connection[]; asked: { toConnect: number }; end: (id: string) => void } {
+  let all = theirs;
   let inUse = chosen;
   let left = reads;
   const removed: Connection[] = [];
   const asked = { toConnect: 0 };
+  const out = new Set(signedOut);
+  const connected = () => all.filter(({ id }) => !out.has(id));
   const connections = {
     list: () => {
       left -= 1;
       return left < 0 ? Promise.reject(new Error('IndexedDB closed')) : Promise.resolve(all);
     },
-    default: () => Promise.resolve(all.find(({ id }) => id === inUse) ?? all[0]),
+    connected: () => Promise.resolve(connected()),
+    default: () => Promise.resolve(connected().find(({ id }) => id === inUse) ?? connected()[0]),
     makeDefault: (id: string) =>
       Promise.resolve().then(() => {
         switching();
@@ -101,7 +107,10 @@ export function show(
         connections,
         test,
         remove,
-        changeKey,
+        changeKey: async (...asking: Parameters<KeyChange['changeKey']>) => {
+          await changeKey(...asking);
+          out.delete(asking[0].id);
+        },
         models,
         change: (changing: Connection, model: OfferedModel) => {
           const kept = { ...changing, model: model.id };
@@ -115,5 +124,5 @@ export function show(
       }),
     );
   });
-  return { removed, asked };
+  return { removed, asked, end: (id) => out.add(id) };
 }

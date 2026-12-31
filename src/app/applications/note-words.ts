@@ -18,6 +18,8 @@ export function noteWithoutAi(why: NoRoute): string {
   switch (why) {
     case 'none-connected':
       return 'With an AI connected, fillfree writes them a short note from this job, in your voice.';
+    case 'signed-out':
+      return 'Your AI is signed out. Connect it again and it can write them a note, in your voice.';
     case 'needs-stronger':
       return 'Your AI is for small tasks. A stronger one could write them a note, in your voice.';
     case 'needs-structured':

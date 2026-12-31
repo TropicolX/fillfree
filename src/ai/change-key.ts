@@ -1,27 +1,13 @@
-import { keyName, type Connection } from './connection';
+import { KEY_KEPT, keyName, type Connection } from './connection';
 import { providerFor, testConnection, type Connections, type ProviderDeps } from './connections';
 import { ProviderError } from './errors';
 import { FREE_CONNECTION_ID } from './openrouter/free-connection';
-import { PROVIDERS, type ProviderKind } from './providers';
+import { PROVIDERS } from './providers';
 
 /*
  * Giving a connection a new key, as settings does: when a provider refuses a key,
  * its message tells the person to paste it again in settings.
  */
-
-/** Whether a kind's connections send a key: the person's own, one a server may ask for, or none. */
-export const KEY_KEPT: Readonly<Record<ProviderKind, 'always' | 'maybe' | 'never'>> = {
-  chatgpt: 'never',
-  gemini: 'always',
-  'chrome-ai': 'never',
-  ollama: 'never',
-  'lm-studio': 'never',
-  local: 'maybe',
-  openai: 'always',
-  anthropic: 'always',
-  openrouter: 'always',
-  compatible: 'maybe',
-};
 
 /**
  * Whether the person can paste a key for this connection: always for their own key, maybe for a

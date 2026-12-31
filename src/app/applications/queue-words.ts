@@ -108,7 +108,7 @@ function pausedWords(
         : `It has ${named(found)}, which ${found.length === 1 ? 'is' : 'are'} yours to do.`;
     }
     case 'no-ai':
-      return 'Connect an AI first. fillfree answers the open questions with it.';
+      return 'Connect your AI first. fillfree answers the open questions with it.';
     case 'asks-no-ai': {
       // As the agent's card says it, with the employer's own words (SPEC 2.4); the row asks.
       const said = noAi === undefined ? '' : ` ${quoted(noAi.said)}`;

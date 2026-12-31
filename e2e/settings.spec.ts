@@ -5,6 +5,7 @@ import { part } from './settings-parts';
 import { answerBoards } from './sites';
 import { splitAtHyphens } from '../src/ui/components/whole.fixture';
 import { putRecord, readStore } from './storage';
+import { connectAis } from './your-ais';
 
 // Ollama's site, allowed as the person allows it when they connect it: settings asks the browser
 // for a connection's site each time it asks the connection anything (SPEC 2.7), and with the
@@ -528,7 +529,7 @@ test('“Your AI” lists what’s connected, the one in use marked, and switche
   extensionId,
 }) => {
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
-  await putSetting(page, 'aiConnections', [
+  await connectAis(page, [
     {
       id: 'openrouter-free',
       kind: 'openrouter',
@@ -565,7 +566,7 @@ test('“Remove” asks first, then forgets the connection, and what’s left is
   extensionId,
 }) => {
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
-  await putSetting(page, 'aiConnections', [
+  await connectAis(page, [
     {
       id: 'gemini',
       kind: 'gemini',
@@ -631,7 +632,7 @@ test('“Connect another AI” opens setup’s AI step, which leads back to sett
   await expect(page).toHaveURL(/\/dashboard\.html#\/settings$/);
 
   // With one connected, the link is under the list, and the step's way on is the way back.
-  await putSetting(page, 'aiConnections', [
+  await connectAis(page, [
     {
       id: 'ollama',
       kind: 'ollama',
@@ -672,7 +673,7 @@ test('“Test it” asks the AI one small question and says how it went, in word
       : route.abort('connectionrefused'),
   );
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
-  await putSetting(page, 'aiConnections', [
+  await connectAis(page, [
     {
       id: 'ollama',
       kind: 'ollama',
@@ -722,7 +723,7 @@ test('with a provider’s site taken away in the browser, “Test it” asks for
     };
   });
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
-  await putSetting(page, 'aiConnections', [
+  await connectAis(page, [
     {
       id: 'ollama',
       kind: 'ollama',

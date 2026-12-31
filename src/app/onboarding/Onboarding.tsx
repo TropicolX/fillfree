@@ -40,7 +40,6 @@ import { PracticeStep } from './PracticeStep';
 import type { WhyDraft, WhyRequest } from './why-draft';
 import type { Restored } from './restore';
 import { type Back, type JobsComing, WelcomeBack } from './WelcomeBack';
-import { hasToReconnect } from './welcome-back-words';
 import { firstNameOf, type SetRecord, YouAreSet } from './YouAreSet';
 import type { BankRepository } from '../../bank/repository';
 import { PROVIDER_KINDS } from '../../ai/providers';
@@ -427,7 +426,7 @@ export function Onboarding({
   );
   useEffect(() => {
     let open = true;
-    connections.list().then(
+    connections.connected().then(
       (found) => {
         if (open) setAiConnected(found.length > 0);
       },
@@ -600,9 +599,10 @@ export function Onboarding({
         onRestore={async (file) => {
           const restored = await restore(file);
           // Whose they are is a nicety: what came back is said without it.
-          const [profile, connected, places] = await Promise.all([
+          const [profile, ais, connected, places] = await Promise.all([
             profileInUse({ settings, profiles }).catch(() => undefined),
             connections.list().catch(() => []),
+            connections.connected().catch(() => []),
             placesSeen(settings).catch(() => [EVERYWHERE]),
           ]);
           if (places.length > 0) waitForJobs();
@@ -611,7 +611,7 @@ export function Onboarding({
           setBack({
             name: firstNameOf(profile?.contact.fullName ?? ''),
             restored,
-            mustReconnect: hasToReconnect(connected),
+            mustReconnect: ais.length > connected.length,
           });
         }}
         setup={
