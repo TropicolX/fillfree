@@ -346,14 +346,21 @@ describe('planning a form', () => {
         field('End date', { ...list, id: 'left' }),
         field('Start date', { id: 'next' }),
         field('Start date', { ...list, id: 'next list' }),
+        field('Full name'),
+        field('Started', { id: 'said otherwise' }),
+        field('Ended', { id: 'its end' }),
       ],
       saved,
     );
-    expect(steps.map(({ field: { id }, by }) => [id, by])).toEqual([
+    expect(
+      steps.filter(({ topic }) => topic !== 'full-name').map(({ field: { id }, by }) => [id, by]),
+    ).toEqual([
       ['then', 'person'],
       ['left', 'model'],
       ['next', 'code'],
       ['next list', 'person'],
+      ['said otherwise', 'model'],
+      ['its end', 'model'],
     ]);
     const opened = steps.filter((step) => mayOpen(step, saved));
     expect(opened.map(({ field: { id } }) => id)).toEqual(['next list']);

@@ -24,10 +24,10 @@ const LIKED = new RegExp(
 /** Theirs to name for a new job, but in a part on a past one it's what that one paid. */
 const RANGE = /\b(?:bands?|range)\b/;
 const WHAT_IS = /\bwhat(?:'s| is| are) your\b/;
-const PAY = /\b(?:compensation|ctc|income|pay|remuneration|salary|wages?)\b/;
+const PAY = /\b(?:compensation|ctc|pay|remuneration|salary|wages?)\b/;
 /** What a question on pay can say and still not say whose it is: "Annual salary (GBP, gross)". */
 const SAYS_NEITHER = new Set(
-  'salary compensation remuneration pay wage wages ctc package annual yearly base basic gross net total full time amount figure number per annum year a the in of for this role position job and or before tax please enter specify state required optional gbp usd eur k'.split(
+  'salary compensation remuneration pay wage wages ctc package amount figure annual yearly per annum year base basic gross net total before tax full time a the and or in for this role position job please enter specify state required optional gbp usd eur'.split(
     ' ',
   ),
 );
@@ -83,7 +83,7 @@ function isInPastPart({ group }: Field): boolean {
  * neither that nor what they'd like, it does, unless it's no more than "Salary".
  */
 export function asksWhatTheyEarn(field: Field): boolean {
-  const label = plain(field.label).replace(WE_ASK, ' ');
+  const label = plain(field.label);
   const inPastPart = isInPastPart(field);
   // The "current" of a heading isn't the pay's: "Desired salary" can be asked in "Your current job".
   const isAlone = inPastPart || LIKED.test(label);
@@ -99,7 +99,7 @@ export function asksWhatTheyEarn(field: Field): boolean {
 
 /** When something ended, as a label or its heading says it: "End date (MM/YYYY)", "Date left". */
 const ENDED =
-  /^(?:end(?:ing)?|finish(?:ing)?|leaving) date\b|^date (?:ended|finished|left)\b|^(?:ended|to|until)\W*$/;
+  /^(?:end(?:ing)?|finish(?:ing)?|leaving) date\b|\bdate (?:ended|finished|left)\b|^(?:ended|to|until)\W*$/;
 /** How soon a start's end comes after it: "Start month", "Start year", "End month". */
 const SOON_AFTER = 2;
 

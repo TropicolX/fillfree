@@ -82,6 +82,13 @@ describe('a question about pay', () => {
     'Is what you expect more than your current salary?',
     ...['or', 'versus', 'plus'].map((both) => `Expected salary ${both} current salary`),
     ...['.', ':', '?', ';'].map((stop) => `Expected salary${stop} Current salary`),
+    ...['present', 'existing', 'previous', 'prior', 'former', 'last', 'past'].map(
+      (then) => `Expected salary and ${then} salary`,
+    ),
+    ...['recent', 'most recent', 'latest'].map((then) => `Expected salary and ${then} salary`),
+    'Salary history and expectations',
+    'Expected salary and salary at the moment',
+    'Expected salary and salary now',
     ...['as well as', 'along with', 'together with'].map(
       (both) => `Your current salary ${both} your expected salary`,
     ),
@@ -105,18 +112,22 @@ describe('a question about pay', () => {
   it.each([
     'Salary',
     'Annual salary (GBP, gross)',
-    'Base salary',
+    'Base or basic salary',
     'Total compensation package',
     'Gross yearly pay before tax',
     'Net wage per annum',
     'Wages for this position',
     'Remuneration for the role',
+    'Pay and package for this job',
     'CTC *',
-    'Salary amount in EUR',
-    'Please enter a salary figure',
-    'Please specify the full time salary number',
+    'Salary amount in EUR per year',
+    'Please enter a salary figure in USD',
+    'Please specify the full time salary',
+    'Please state a salary',
     'Salary (required)',
     'Salary range',
+    'What’s your salary range?',
+    'What salary would you like to have?',
     'Pay range for this job (optional)',
     'What are you currently looking to earn?',
     'What are you currently looking to achieve in pay?',
@@ -195,7 +206,12 @@ describe('a question about pay', () => {
     expect(amount('Desired salary')).toBe(false);
     expect(amount('What is your salary?')).toBe(true);
     expect(amount('Current salary')).toBe(true);
-    expect(asksWhatTheyEarn(field('Salary', { group: 'Your details' }))).toBe(false);
+    for (const pay of [
+      ...['Salary', 'Compensation', 'Remuneration', 'Pay', 'Wage', 'Wages', 'CTC'],
+    ]) {
+      const asks = asksWhatTheyEarn(field(pay, { group: 'Your details' }));
+      expect(asks, pay).toBe(false);
+    }
   });
 
   it('is read with its group and its hint', () => {
@@ -219,6 +235,8 @@ describe('a question about pay', () => {
         expect(asksWhatTheyEarn(field(label, { group })), `${group}: ${label}`).toBe(false);
       }
     }
+    const past = field('Salary', { group: 'Employment history (minimum 3 years)' });
+    expect(asksWhatTheyEarn(past)).toBe(true);
     expect(asksWhatTheyEarn(field('Salary', { hint: 'What you earn now' }))).toBe(true);
     expect(asksWhatTheyEarn(field('Expected salary', { hint: 'And your current one' }))).toBe(true);
   });
