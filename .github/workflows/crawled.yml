@@ -2,9 +2,9 @@
 # main to read. A crawl comes out about once a month, and each has sites that the others don't. Its index
 # is gone through once (`scripts/job-board/crawl-index.ts`), the newest crawl's first. Then the lists of
 # the sites that the newest has nothing else of are opened at the archive's pace (`crawl-careers.ts`),
-# which takes days: each run goes on from the last. By hand it does so with any crawl there is
-# (`gh workflow run crawled.yml -f crawl=CC-MAIN-2027-09`), and goes through its index again where that's
-# looked at in another way by now (`-f anew=true`).
+# which takes days: each run goes on from the last, and starts the next where it ran out of time. By hand
+# it does one run of any crawl there is (`gh workflow run crawled.yml -f crawl=CC-MAIN-2027-09`), and
+# goes through its index again where that's looked at in another way by now (`-f anew=true`).
 #
 # What a run has found so far is an artifact by the crawl's name, `crawled-…`, and `waiting-…` beside it
 # has the sites that are left, where some are.
@@ -12,8 +12,8 @@ name: Crawled
 
 on:
   schedule:
-    # Not on the hour, when GitHub has the most to start. A run opens lists for five hours, so there's
-    # nearly always one while a crawl has some left.
+    # Not on the hour, when GitHub has the most to start. While a crawl has lists left each run starts the
+    # next (`again`): these are for a crawl that's new, or after a run that got nowhere.
     - cron: '53 */5 * * *'
   workflow_dispatch:
     inputs:
@@ -49,7 +49,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      # None where main has everything from the newest ones, and it wasn't asked for by hand.
+      # None where main has everything from the newest ones, and none was asked for by its name.
       crawl: ${{ steps.due.outputs.crawl }}
       # Whether its lists are to be opened too: only the newest one's.
       lists: ${{ steps.due.outputs.lists }}
@@ -62,6 +62,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           CRAWL: ${{ inputs.crawl }}
+          ASKED: ${{ inputs.crawl }}
           ANEW: ${{ inputs.anew }}
         run: |
           last() {
@@ -85,7 +86,7 @@ jobs:
             left=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$from/artifacts?name=waiting-$CRAWL" \
               --jq '.artifacts | length')
             if [ "$left" != 0 ] || [ "$ANEW" = true ]; then echo "from=$from" >> "$GITHUB_OUTPUT"
-            elif [ "$GITHUB_EVENT_NAME" = schedule ]; then exit 0; fi
+            elif [ -z "$ASKED" ]; then exit 0; fi
           fi
           echo "crawl=$CRAWL" >> "$GITHUB_OUTPUT"
 
@@ -133,6 +134,9 @@ jobs:
     if: ${{ !cancelled() && !failure() && needs.due.outputs.crawl != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 330
+    outputs:
+      # Whether it ran out of time, with some lists left.
+      more: ${{ steps.open.outputs.more }}
     env:
       CRAWL: ${{ needs.due.outputs.crawl }}
     steps:
@@ -188,3 +192,25 @@ jobs:
           if-no-files-found: error
           overwrite: true
           retention-days: 90
+
+  # The schedule's runs come many hours apart. One that ended before its five hours were up starts none:
+  # where the archive refuses, or there are no titles, the next would get no further.
+  again:
+    name: Start the next run
+    needs: open
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.open.result == 'success'
+      && needs.open.outputs.more == 'true' && inputs.crawl == '' }}
+    permissions:
+      actions: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # One that's waiting is the next. Were there another beside it, each would start one of its own.
+      - run: |
+          waiting=$(gh run list -R "$GITHUB_REPOSITORY" --workflow crawled.yml --status pending \
+            --json databaseId --jq length)
+          if [ "$waiting" -gt 0 ]; then echo "::notice::One is waiting already."; exit 0; fi
+          gh workflow run crawled.yml -R "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
