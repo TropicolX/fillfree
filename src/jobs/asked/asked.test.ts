@@ -104,7 +104,7 @@ describe('what a sentence asks for', () => {
     for (const rank of [
       ...['senior', 'sr.', 'lead', 'staff', 'principal', 'senior principal', 'senior staff'],
       ...['junior', 'intern', 'head of', 'director', 'vp', 'senior vp', 'senior vice president'],
-      ...['associate', 'chief', 'trainee', 'apprentice'],
+      ...['associate', 'chief', 'trainee', 'apprentice', 'senior distinguished'],
     ])
       for (const job of ['engineer', 'data analyst', 'product manager', 'consultant', 'cook']) {
         const levels = asked(`${rank} ${job} in Kiel`)?.search.levels;
@@ -159,6 +159,14 @@ describe('what a sentence asks for', () => {
     ]) {
       eachAsks({ role, where: 'Kiel' }, `${role} in Kiel`);
     }
+    // Sales leads are nobody's rank, and "principal" is one beside another, whatever the job.
+    for (const role of ['leads coordinator', 'leads manager'])
+      eachAsks({ role, where: 'Kiel' }, `${role} in Kiel`);
+    for (const said of ['senior or principal', 'senior/principal', 'principal or senior'])
+      expect(asked(`${said} product manager in Kiel`)?.search, said).toEqual({
+        ...{ role: 'product manager', where: 'Kiel' },
+        levels: expect.arrayContaining(['senior', 'lead']) as string[],
+      });
     // Whoever runs a scheme isn't on it.
     const runs =
       '{coordinator,manager,adviser,advisor,officer,assessor,recruiter,tutor,trainer}{,s}';

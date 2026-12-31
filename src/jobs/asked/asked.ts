@@ -123,6 +123,8 @@ const HIRES = String.raw`(?! (?:(?:scheme|program(?:me)?)s? )?(?:(?:recruiter|so
 const ON_A_LADDER = String.raw`(?=(?: \S+){0,3} (?:engineer|developer|programmer|scientist|architect|designer|analyst|consultant|researcher)s?(?!\p{L}))`;
 /** Those "staff" is a rank before, as the level filter has it: a staff analyst is no lead. */
 const HAS_STAFF = String.raw`(?=(?: \S+){0,2} (?:engineer|developer|scientist|designer|architect|researcher)s?(?!\p{L}))`;
+/** "Senior or principal product manager": beside another level it's one too, whatever the job. */
+const BESIDE_A_LEVEL = String.raw`(?:(?<=\n ?(?:,|,? ?(?:or|and|&|/)) ?)(?:principal|distinguished)|(?<!(?:vice|assistant|deputy) )(?:principal|distinguished)(?= ?(?:,|,? ?(?:or|and|&|/)) ?(?:\n|(?:lead|director|vp|vice president)s?(?!\p{L}))))`;
 /**
  * Each level by its names. Those of a title ("Senior Designer") are found as they're typed, so
  * alone they ask for nothing more: `isTitle`.
@@ -164,7 +166,7 @@ const LEVEL_PHRASES: readonly { levels: readonly Level[]; words: RegExp; isTitle
   {
     levels: ['senior'],
     words: phrase(
-      String.raw`(?:seniors?|snr|sr)(?!${RUNG}\.? (?:(?:living|citizens?|cent(?:er|re)s?|housing|vice|vps?)(?!\p{L})|principal(?!${ON_A_LADDER})))(?:${RUNG}|\.?)`,
+      String.raw`(?:seniors?|snr|sr)(?!${RUNG}\.? (?:(?:living|citizens?|cent(?:er|re)s?|housing|vice|vps?)(?!\p{L})|principal(?!${ON_A_LADDER})|distinguished(?!\p{L})))(?:${RUNG}|\.?)`,
     ),
     isTitle: true,
   },
@@ -172,7 +174,7 @@ const LEVEL_PHRASES: readonly { levels: readonly Level[]; words: RegExp; isTitle
     levels: ['lead'],
     // A school's principal and a staff nurse aren't on one of these ladders.
     words: phrase(
-      String.raw`(?:(?:team|tech(?:nical)?) )?leads?${RUNG}(?! gen)|(?:principal|staff)[- ]level|principal${ON_A_LADDER}|staff${HAS_STAFF}`,
+      String.raw`(?:(?:team|tech(?:nical)?) )?(?:lead${RUNG}(?! gen)|leads(?! (?:gen|coordinator|manager|specialist|executive)))|(?:principal|staff)[- ]level|${BESIDE_A_LEVEL}|principal${ON_A_LADDER}|staff${HAS_STAFF}`,
     ),
     isTitle: true,
   },
