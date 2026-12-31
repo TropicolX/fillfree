@@ -287,11 +287,12 @@ describe('planning a form', () => {
     });
   });
 
-  it('says the range they saved where a salary is asked as one number, or in bands', () => {
+  it('says the range they saved where a salary is asked as one number, in bands or by the hour', () => {
     const asked = [
       field('Salary expectations'),
       field('Expected salary', { kind: 'number' }),
       field('Salary band', { kind: 'select', options: options('£40k–£50k', '£50k–£60k') }),
+      field('Desired hourly rate'),
       field('Gender', { kind: 'number' }),
     ];
     const range = { currency: 'GBP', min: 45_000, max: 55_000, per: 'year' as const };
@@ -301,10 +302,10 @@ describe('planning a form', () => {
       );
     const said = '£45,000 to £55,000 a year';
     expect(savedIn({ topic: 'salary', choice: 'range', range })).toEqual([
-      ...['code', said, said, undefined],
+      ...['code', said, said, said, undefined],
     ]);
     expect(savedIn({ topic: 'salary', choice: 'per-job', range: null })).toEqual([
-      ...[undefined, undefined, undefined, undefined],
+      ...[undefined, undefined, undefined, undefined, undefined],
     ]);
   });
 
