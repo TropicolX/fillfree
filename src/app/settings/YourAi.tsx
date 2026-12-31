@@ -9,12 +9,13 @@ import { Button } from '../../ui/components/Button';
 import { useGlide } from '../../ui/components/Glide';
 import { Dialog, OverlayActions } from '../../ui/components/Overlay';
 import { keptWhole } from '../../ui/components/Whole';
-import type { SignIn } from '../ai-sign-in/use-sign-in';
+import type { Outcome, SignIn } from '../ai-sign-in/use-sign-in';
 import { ChangeKey, type KeyChange } from './ChangeKey';
 import { ChangeModel, type ModelChange } from './ChangeModel';
 import { connectionName, connectionNameInSentence } from './connection-name';
-import { failureWords, type Failed } from './failure-words';
+import { failureWords } from './failure-words';
 import { removalWords } from './removal-words';
+import { RowOutcome } from './RowOutcome';
 import { SettingsSection } from './SettingsSection';
 import { SignedOutRow } from './SignedOutRow';
 import { SignInRow } from './SignInRow';
@@ -37,7 +38,9 @@ type Loaded = Shown | 'failed' | undefined;
 
 /** How a connection's test went: under way, answered after `ms`, or failed, said in words. */
 type Tested =
-  { status: 'testing' } | { status: 'answered'; ms: number } | { status: 'failed'; failed: Failed };
+  | { status: 'testing' }
+  | { status: 'answered'; ms: number }
+  | { status: 'failed'; failed: Outcome };
 
 /** "It answered in under a second.", "It answered in 1.2 seconds." */
 export const answeredIn = (ms: number): string =>
@@ -140,6 +143,11 @@ export function YourAi({
     names.current.get(focusOn.current)?.focus();
     focusOn.current = undefined;
   }, [shown]);
+  /** Before a row is another: the keyboard stays on it, unless it's somewhere else by now. */
+  const keepFocusOn = useCallback((id: string) => {
+    const row = names.current.get(id)?.closest('li');
+    if (row?.contains(document.activeElement) === true) focusOn.current = id;
+  }, []);
   const check = async (connection: Connection) => {
     const name = connectionName(connection);
     const controller = new AbortController();
@@ -161,8 +169,7 @@ export function YourAi({
       // The test may be what found its session over, and its row says so from here on.
       const found = await load().catch(() => undefined);
       if (found?.signedOut.has(connection.id) !== true) return;
-      const row = names.current.get(connection.id)?.closest('li');
-      if (row?.contains(document.activeElement) === true) focusOn.current = connection.id;
+      keepFocusOn(connection.id);
       setLoaded(found);
     } finally {
       running.current.delete(controller);
@@ -263,6 +270,21 @@ export function YourAi({
     }));
   };
 
+  /**
+   * A sign-in ended without a model answering. They may be signed in all the same, as where the
+   * plan's usage is used up: then the row is one that works, and says why under it.
+   */
+  const unanswered = async ({ id }: Connection, outcome: Outcome | undefined) => {
+    const found = await load().catch(() => undefined);
+    if (found?.signedOut.has(id) === true) return;
+    if (outcome !== undefined) {
+      setTested((all) => ({ ...all, [id]: { status: 'failed', failed: outcome } }));
+    }
+    if (found === undefined) return;
+    keepFocusOn(id);
+    setLoaded(found);
+  };
+
   const use = async (connection: Connection) => {
     setUnswitched(undefined);
     try {
@@ -342,13 +364,10 @@ export function YourAi({
                       connections={connections}
                       say={setSaid}
                       onConnected={(connected) => {
-                        // The keyboard stays on its row, unless they've left it meanwhile.
-                        const at = names.current.get(connected.id)?.closest('li');
-                        if (at?.contains(document.activeElement) === true) {
-                          focusOn.current = connected.id;
-                        }
+                        keepFocusOn(connected.id);
                         back(connected);
                       }}
+                      onFailed={(outcome) => void unanswered(connection, outcome)}
                     />
                   ) : (
                     <SignedOutRow
@@ -468,22 +487,14 @@ export function YourAi({
                       )}
                     </span>
                     {/* Under the row, across it, so an error's words have the room to be read. */}
-                    {result !== undefined && (
-                      <div className={styles['result']} data-status={result.status}>
-                        {result.status === 'testing' ? (
-                          'Testing…'
-                        ) : result.status === 'answered' ? (
-                          answeredIn(result.ms)
-                        ) : (
-                          <>
-                            <p className={styles['resultWords']}>{result.failed.words}</p>
-                            {result.failed.code !== undefined && (
-                              <ErrorCode error={{ code: result.failed.code }} step="settings" />
-                            )}
-                          </>
-                        )}
-                      </div>
-                    )}
+                    {result !== undefined &&
+                      (result.status === 'failed' ? (
+                        <RowOutcome outcome={result.failed} />
+                      ) : (
+                        <div className={styles['result']} data-status={result.status}>
+                          {result.status === 'testing' ? 'Testing…' : answeredIn(result.ms)}
+                        </div>
+                      ))}
                     {unswitched === connection.id && (
                       <div className={styles['result']} data-status="failed">
                         <Failure

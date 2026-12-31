@@ -1,13 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Connection } from '../../ai/connection';
 import type { Connections } from '../../ai/connections';
-import { ErrorCode } from '../../errors/Failure';
 import { Button } from '../../ui/components/Button';
 import { ChatGptButton } from '../../ui/components/ChatGptButton';
-import { OutcomeWords } from '../ai-sign-in/OutcomeWords';
-import { useSignIn, type SignIn } from '../ai-sign-in/use-sign-in';
+import { useSignIn, type Outcome, type SignIn } from '../ai-sign-in/use-sign-in';
+import { RowOutcome } from './RowOutcome';
 import { SignedOutRow, type SignedOutRowProps } from './SignedOutRow';
-import styles from './your-ai.module.css';
 
 /**
  * The row of a signed-out connection that's signed in to on its company's page: the sign-in's
@@ -19,6 +17,7 @@ export function SignInRow({
   makeSignIn,
   connections,
   onConnected,
+  onFailed,
   say,
   ...row
 }: SignedOutRowProps & {
@@ -27,6 +26,8 @@ export function SignInRow({
   makeSignIn: () => SignIn;
   connections: Pick<Connections, 'list' | 'save'>;
   onConnected: (connection: Connection) => void;
+  /** The try ended without connecting, though they may be signed in by then. */
+  onFailed: (outcome: Outcome | undefined) => void;
   say: (words: string) => void;
 }) {
   const button = useRef<HTMLButtonElement>(null);
@@ -34,7 +35,7 @@ export function SignInRow({
   // Connected, till the list is read again and the row is one that works.
   const [isBack, setBack] = useState(false);
   const { doing, problem, start, stop } = useSignIn({
-    ...{ makeSignIn, button, connections, say },
+    ...{ makeSignIn, button, connections, onFailed, say },
     onConnected: (connection) => {
       setBack(true);
       onConnected(connection);
@@ -59,21 +60,7 @@ export function SignInRow({
       }
       isSigningIn={isUnderWay}
       isSignedIn={canStop === false || isBack}
-      under={
-        problem !== undefined && (
-          <div
-            className={styles['result']}
-            data-status={problem.quiet === true ? undefined : 'failed'}
-          >
-            <p className={styles['resultWords']}>
-              <OutcomeWords outcome={problem} />
-            </p>
-            {problem.code !== undefined && (
-              <ErrorCode error={{ code: problem.code }} step="settings" />
-            )}
-          </div>
-        )
-      }
+      under={problem !== undefined && <RowOutcome outcome={problem} />}
     >
       {canStop === true && (
         <Button variant="link" ref={stopButton} aria-describedby={row.nameId} onPress={stop}>

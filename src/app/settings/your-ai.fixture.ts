@@ -45,8 +45,8 @@ const MODELS: OfferedModel[] = [
  * after `reads`, each after the first waiting for `readAgain`, a switch failing where `switching` throws), `test` for "Test it", `changeKey` for
  * "Change key", and how "Remove" goes: `removal` says whether OpenAI confirmed a sign-out, or
  * throws. What was asked to be removed is in the list it gives back. The ones in `signedOut` have
- * no key or sign-in here, till a key is kept for them or `signIn` has saved them; `end` takes
- * another's away.
+ * no key or sign-in here, till a key is kept for them or `signIn` has saved them; `begin` signs
+ * one in without that, and `end` takes another's away.
  */
 export function show(
   theirs: Connection[],
@@ -78,7 +78,12 @@ export function show(
     changeKey?: KeyChange['changeKey'];
     models?: ModelChange['models'];
   } = {},
-): { removed: Connection[]; asked: { toConnect: number }; end: (id: string) => void } {
+): {
+  removed: Connection[];
+  asked: { toConnect: number };
+  begin: (id: string) => void;
+  end: (id: string) => void;
+} {
   let all = theirs;
   let inUse = chosen;
   let left = reads;
@@ -144,5 +149,5 @@ export function show(
       }),
     );
   });
-  return { removed, asked, end: (id) => out.add(id) };
+  return { removed, asked, begin: (id) => out.delete(id), end: (id) => out.add(id) };
 }

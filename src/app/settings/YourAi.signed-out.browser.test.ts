@@ -193,6 +193,79 @@ describe('a signed-out AI in settings’ “Your AI”', () => {
     await expect.element(page.getByText(/^Code E999/)).not.toBeInTheDocument();
   });
 
+  it('is one that works, saying why, where they’re signed in and then no model answers', async () => {
+    const { at, signIn } = led();
+    const { begin } = show([PLAN], undefined, { signedOut: ['chatgpt'], signIn });
+    await userEvent.click(button(CHATGPT));
+    begin('chatgpt');
+    at.check();
+    at.fail({
+      words: 'You’ve reached your ChatGPT usage limit.',
+      code: 'E999',
+      link: { label: 'Manage usage', href: 'https://example.com/usage' },
+    });
+    await expect.element(page.getByText('In use')).toBeVisible();
+    expect(buttons()).toEqual(['Change', 'Test it', 'Sign out']);
+    await expect.element(rows().first()).not.toMatchTextContent(/Signed out/);
+    const why = page.getByRole('paragraph').filter({ hasText: 'reached your ChatGPT usage limit' });
+    await expect.element(why).toMatchTextContent(/limit\. Manage usage$/);
+    await expect.element(page.getByRole('link', { name: 'Manage usage' })).toBeVisible();
+    await expect.element(page.getByText(/^Code E999/)).toBeVisible();
+    await expect.element(name('Your ChatGPT plan')).toHaveFocus();
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('You’ve reached your ChatGPT usage limit.');
+  });
+
+  it('says why no model answered though its row had turned meanwhile', async () => {
+    const { at, signIn } = led();
+    const { begin } = show([PLAN, GEMINI, OLLAMA], 'gemini', { signedOut: ['chatgpt'], signIn });
+    await userEvent.click(button(CHATGPT));
+    begin('chatgpt');
+    at.check();
+    await userEvent.click(button('Use this one', rows().nth(2)));
+    await expect.element(button('Test it')).toBeVisible();
+    at.fail({ words: 'OpenAI didn’t answer.' });
+    await expect
+      .element(page.getByRole('paragraph').filter({ hasText: 'OpenAI didn’t answer.' }).first())
+      .toBeVisible();
+    await expect.element(rows().first()).toMatchTextContent(/OpenAI didn’t answer\.$/);
+    // The keyboard is on the one they chose, and stays.
+    await settled();
+    await expect.element(name('Ollama')).toHaveFocus();
+  });
+
+  it('works with nothing said under it where they press “Stop” just as they’re signed in', async () => {
+    const { signIn } = led();
+    const { begin } = show([PLAN], undefined, { signedOut: ['chatgpt'], signIn });
+    await userEvent.click(button(CHATGPT));
+    begin('chatgpt');
+    await userEvent.click(button('Stop'));
+    await expect
+      .element(rows().first())
+      .toMatchTextContent(/^Your ChatGPT planThe model gpt-sol ChangeTest itSign outIn use$/);
+  });
+
+  it('leaves the keyboard where they’ve gone as a try fails', async () => {
+    const { at, signIn } = led();
+    show([PLAN, OLLAMA], 'ollama', { signedOut: ['chatgpt'], signIn });
+    await userEvent.click(button(CHATGPT));
+    await expect.element(button('Stop')).toHaveFocus();
+    const elsewhere = button('Test it', rows().nth(1));
+    elsewhere.element().focus();
+    at.fail({ words: 'OpenAI didn’t answer.' });
+    await expect.element(button(CHATGPT)).toBeVisible();
+    await settled();
+    await expect.element(elsewhere).toHaveFocus();
+
+    // And comes back to the button from its row's name, where it waited for the models.
+    await userEvent.click(button(CHATGPT));
+    at.check();
+    await expect.element(name('Your ChatGPT plan')).toHaveFocus();
+    at.fail({ words: 'OpenAI didn’t answer.' });
+    await expect.element(button(CHATGPT)).toHaveFocus();
+  });
+
   it('is as it was once they press “Stop”', async () => {
     const { signIn } = led();
     show([PLAN], undefined, { signedOut: ['chatgpt'], signIn });

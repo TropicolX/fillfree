@@ -46,13 +46,19 @@ export function useSignIn({
   button,
   connections,
   onConnected,
+  onFailed,
   say,
 }: {
   makeSignIn: () => SignIn;
-  /** The button that starts it: it comes back with focus after a try that didn't connect. */
+  /**
+   * The button that starts it: it comes back with focus after a try that didn't connect, unless
+   * they've gone elsewhere meanwhile.
+   */
   button: RefObject<HTMLButtonElement | null>;
   connections: Pick<Connections, 'list' | 'save'>;
   onConnected: (connection: Connection) => void;
+  /** It ended without connecting: why, or nothing when they stopped it themselves. */
+  onFailed?: (outcome: Outcome | undefined) => void;
   say: (words: string) => void;
 }): {
   doing: Doing | undefined;
@@ -67,7 +73,11 @@ export function useSignIn({
   const [tried, setTried] = useState(false);
   const running = useRef<AbortController>(undefined);
   useEffect(() => {
-    if (tried && doing === undefined) button.current?.focus();
+    if (!tried || doing !== undefined) return;
+    // What they pressed is gone, so focus is nowhere, or on what its row passed it on to.
+    const at = document.activeElement;
+    const isHere = at === document.body || button.current?.closest('li')?.contains(at) === true;
+    if (isHere) button.current?.focus();
   }, [tried, doing, button]);
 
   const start = () => {
@@ -95,6 +105,7 @@ export function useSignIn({
         setProblem(outcome);
         setTried(true);
         say(outcome?.words ?? 'Stopped. Nothing was connected.');
+        onFailed?.(outcome);
       },
     );
   };
