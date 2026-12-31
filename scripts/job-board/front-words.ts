@@ -23,7 +23,7 @@ const ENGLISH = [
   String.raw`\d[\d,.]{3,12}\+? (?:active |live |new |open |verified )?jobs (?:across|available|from|in)`,
   '(?:jobs? portal|job site|jobs? website) (?:connecting|designed|for|in|that)',
   '(?:maritime|free) job portal|(?:#|no\\. ?)1 (?:[a-z]{1,20} ){0,3}jobs? portal',
-  '(?:free )?job advertis(?:ement|ing) (?:platform|site|website)',
+  'job advertis(?:ement|ing) (?:platform|site|website)',
   'latest job vacancies',
   'latest (?:[a-z]{1,20} )?jobs in india',
   'jobs with (?:leading|top|us) companies',
@@ -39,19 +39,18 @@ const GERMAN = [
   'temporär(?:büro|stellen|arbeit)|temporär und fest',
   'leiharbeit',
   // Not "unsere Jobbörse", an employer's own
-  '(?:it-|größte |regionale )jobb(?:ö|oe)rse|(?:die )?jobb(?:ö|oe)rse (?:für|in) ',
+  '(?:it-|größte |regionale )jobb(?:ö|oe)rse|jobb(?:ö|oe)rse (?:für|in) ',
   'jobplattform',
   'stellen(?:markt|portal) für',
   '(?:ärzte?|arzt|jobs?|stellen)-?vermittlung',
   'bringen bewerber',
   'verbinden (?:bewerber|fachkräfte|talente)',
   'jobs für fachkräfte',
-  'headhunter',
 ];
 
 const DUTCH = [
   'uitzend(?!ing)',
-  'vacature(?:platform|site|bank)(?! (?:van|voor) )',
+  'vacature(?:platform|site|bank)(?! van )',
   '(?:leukste|mooiste|technische) vacatures (?:in|voor) ',
   'vacatures? in (?:de )?(?:techniek|bouw|nederland)',
   'duizenden vacatures',
