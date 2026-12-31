@@ -178,6 +178,11 @@ describe('a question about a start date', () => {
     }
   });
 
+  it('is on a past job there whatever its hint says', () => {
+    const box = field('Start date', { group: 'Work experience', hint: 'You can give a month' });
+    expect(asksWhenAJobBegan(box)).toBe(true);
+  });
+
   it('is on the job they’d take where it says so in such a part', () => {
     for (const label of [
       ...['When could you start?', 'When can you start?', 'When are you able to start?'],
