@@ -234,21 +234,19 @@ export interface TextsRead {
 
 /** What's read of a table once, for all of the lists over it. */
 interface TableRead extends TableSearch {
-  /** The company of each of its employers, as it's asked for. */
-  companies: () => readonly string[];
   /** Which of its jobs are one job in many places, and what tells that. */
   oneJob: () => TitlesOf & { theirs: OneJob };
 }
 
 /** Makes lists over a table, as often as what's kept or seen changes: it's read for them once. */
 export function listsOver(table: BoardTable, read: TextsRead = {}): (of: ListOf) => JobList {
-  const { employers, jobs } = table;
-  const companies = once(() => employers.map((employer) => companyAsked(employer?.company ?? '')));
+  const { jobs } = table;
+  const search = searchTable(table, read.saying, read.levels);
   const its: TableRead = {
-    ...{ ...searchTable(table, read.saying, read.levels), companies },
+    ...search,
     oneJob: once(() => {
       const titles = read.titleNumbers?.() ?? titleNumbers(jobs.title);
-      const of = { employer: jobs.employer, companies: companies(), titles };
+      const of = { employer: jobs.employer, companies: search.companies(), titles };
       return { ...of, theirs: oneJobIn(of) };
     }),
   };
