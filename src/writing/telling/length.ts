@@ -41,11 +41,13 @@ export function lengthFor(facts: readonly string[], rules: readonly Rule[]): Len
   const longest = given > 90 ? LONGEST_TOLD : LONGEST;
   let most = Math.min(longest, Math.max(SHORTEST * 1.4, toFive(given * MOST)));
   let least = Math.min(most * 0.8, Math.max(SHORTEST, toFive(given * LEAST)));
-  let fewest = 0;
+  let fewestWords = 0;
+  let fewestSentences = 0;
   for (const rule of rules) {
-    if (rule.kind === 'fewest-words') fewest = Math.max(fewest, rule.count);
-    if (rule.kind === 'fewest-sentences') fewest = Math.max(fewest, rule.count * SENTENCE);
+    if (rule.kind === 'fewest-words') fewestWords = Math.max(fewestWords, rule.count);
+    if (rule.kind === 'fewest-sentences') fewestSentences = Math.max(fewestSentences, rule.count);
   }
+  const fewest = Math.max(fewestWords, fewestSentences * SENTENCE);
   if (fewest > 0) {
     least = Math.max(least, fewest * 1.05);
     most = Math.max(most, fewest * 1.3);
@@ -55,7 +57,10 @@ export function lengthFor(facts: readonly string[], rules: readonly Rule[]): Len
     if (rule.kind === 'most-characters') {
       most = Math.min(most, under(rule.count / LETTERS, fewest));
     }
-    if (rule.kind === 'most-sentences') most = Math.min(most, rule.count * LONG_SENTENCE);
+    // How long a sentence runs is a guess, and the fewest words asked for isn't.
+    if (rule.kind === 'most-sentences') {
+      most = Math.min(most, Math.max(rule.count * LONG_SENTENCE, fewestWords * 1.1));
+    }
   }
   const asked = Math.min(least, most * 0.8);
   return [

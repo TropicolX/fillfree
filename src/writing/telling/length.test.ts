@@ -51,6 +51,20 @@ describe('how long an answer runs', () => {
     expect(asked(200, { kind: 'most-sentences', count: 2 })).toEqual([40, 50]);
     expect(asked(45, { kind: 'most-sentences', count: 5 })).toEqual(asked(45));
     expect(asked(45, { kind: 'fewest-sentences', count: 10 })).toEqual([124, 156]);
+    // But no fewer words than were asked for, as a sentence can run a little longer.
+    for (const [sentences, words, length] of [
+      [4, 100, [100, 110]],
+      [2, 50, [50, 55]],
+      [3, 100, [100, 110]],
+      [5, 100, [100, 125]],
+    ] as const)
+      expect(
+        asked(
+          45,
+          { kind: 'fewest-words', count: words },
+          { kind: 'most-sentences', count: sentences },
+        ),
+      ).toEqual(length);
   });
 
   it('is always at least a word, and never more at the least than at the most', () => {
