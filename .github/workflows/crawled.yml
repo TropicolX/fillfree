@@ -2,9 +2,9 @@
 # main to read. A crawl comes out about once a month, and each has sites that the others don't. Its index
 # is gone through once (`scripts/job-board/crawl-index.ts`), the newest crawl's first. Then the lists of
 # the sites that the newest has nothing else of are opened at the archive's pace (`crawl-careers.ts`),
-# which takes days: each run goes on from the last. By hand it does so with any crawl there is
-# (`gh workflow run crawled.yml -f crawl=CC-MAIN-2027-09`), and goes through its index again where that's
-# looked at in another way by now (`-f anew=true`).
+# which takes days: each run goes on from the last, and starts the next while some are left. By hand it
+# does so with any crawl there is (`gh workflow run crawled.yml -f crawl=CC-MAIN-2027-09`), and goes
+# through its index again where that's looked at in another way by now (`-f anew=true`).
 #
 # What a run has found so far is an artifact by the crawl's name, `crawled-…`, and `waiting-…` beside it
 # has the sites that are left, where some are.
@@ -12,8 +12,9 @@ name: Crawled
 
 on:
   schedule:
-    # Not on the hour, when GitHub has the most to start. A run opens lists for five hours, so there's
-    # nearly always one while a crawl has some left.
+    # Not on the hour, when GitHub has the most to start. A run opens lists for five hours. While a crawl
+    # has some left each run starts the next (`again`), and this one is for a crawl that's new, or where
+    # a run failed.
     - cron: '53 */5 * * *'
   workflow_dispatch:
     inputs:
@@ -133,6 +134,9 @@ jobs:
     if: ${{ !cancelled() && !failure() && needs.due.outputs.crawl != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 330
+    outputs:
+      # Whether some of its sites are still to be opened.
+      left: ${{ steps.left.outputs.artifact-id != '' }}
     env:
       CRAWL: ${{ needs.due.outputs.crawl }}
     steps:
@@ -188,3 +192,28 @@ jobs:
           if-no-files-found: error
           overwrite: true
           retention-days: 90
+
+  # The schedule's runs come up to nine hours apart. The environment has a wait timer, so that runs with
+  # nothing to do, for whatever reason, can't follow each other all day.
+  again:
+    name: Start the next run
+    needs: open
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.open.result == 'success'
+      && needs.open.outputs.left == 'true' }}
+    environment:
+      name: next-crawled-run
+      deployment: false
+    permissions:
+      actions: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # One that's waiting is the next. Were there another beside it, each would start one of its own.
+      - run: |
+          waiting=$(gh run list -R "$GITHUB_REPOSITORY" --workflow crawled.yml --status pending \
+            --json databaseId --jq length)
+          if [ "$waiting" -gt 0 ]; then echo "::notice::One is waiting already."; exit 0; fi
+          gh workflow run crawled.yml -R "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
