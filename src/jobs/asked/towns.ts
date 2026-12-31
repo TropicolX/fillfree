@@ -30,7 +30,7 @@ export interface PlaceSaid {
   place: string;
   jobs: number;
   /** The countries of those that are in one. */
-  countries: Iterable<string>;
+  countries: readonly string[];
 }
 
 /** A town. */
@@ -58,8 +58,8 @@ const TOWNS_TOO = /^\s*(?:new york|washington)\s*$/i;
 const PLACES = /[;|/]|\s(?:or|and)\s/i;
 const NAMES = /[,()]|\s[-–—]\s/;
 
-/** The towns that jobs' places name. */
-export function townsNamed(places: Iterable<PlaceSaid>): TownsNamed {
+/** The towns that jobs' places name, as those are read one after another. */
+export function townReader(): { named: TownsNamed; read: (place: PlaceSaid) => void } {
   const towns = new Map<string, Town>();
   // Most names are written one way wherever they are, and finding one is far quicker than reading it.
   const asWritten = new Map<string, Town>();
@@ -68,7 +68,8 @@ export function townsNamed(places: Iterable<PlaceSaid>): TownsNamed {
     if (known !== undefined) return known;
     const read = plain(name);
     const town = towns.get(read) ?? { jobs: 0, countries: '', states: '' };
-    towns.set(read, town);
+    // Between two commas there can be nothing.
+    if (read !== '') towns.set(read, town);
     asWritten.set(name, town);
     return town;
   };
@@ -80,22 +81,20 @@ export function townsNamed(places: Iterable<PlaceSaid>): TownsNamed {
     states.set(name, read);
     return read;
   };
-  for (const { place, jobs, countries } of places) {
-    const inOne = [...countries];
+  const read = ({ place, jobs, countries }: PlaceSaid) => {
     for (const one of place.split(PLACES)) {
       const names = one.split(NAMES);
       for (const [at, name] of names.entries()) {
         const town = townOf(name);
         town.jobs += jobs;
-        for (const country of inOne) town.countries = withCode(town.countries, country);
+        for (const country of countries) town.countries = withCode(town.countries, country);
         for (const state of statesIn(names[at + 1] ?? '')) {
           town.states = withCode(town.states, state);
         }
       }
     }
-  }
-  towns.delete('');
-  return towns;
+  };
+  return { named: towns, read };
 }
 
 /** The towns of some jobs, and the titles and companies a town is told from. */
@@ -108,15 +107,17 @@ export interface TownsHere {
 }
 
 /** The towns of a few jobs, read one by one. */
-export const townsOfEach = (jobs: readonly ListedJob[]): TownsHere => ({
-  named: townsNamed(
-    jobs.map(({ place, said: { countries = [] } = {} }) => ({
-      ...{ place, jobs: 1, countries: countries.length === 1 ? countries : [] },
-    })),
-  ),
-  saying: (words) =>
-    jobs.filter((job) => words.every((word) => roleWordsOf(job).includes(word))).length,
-});
+export function townsOfEach(jobs: readonly ListedJob[]): TownsHere {
+  const { named, read } = townReader();
+  for (const { place, said: { countries = [] } = {} } of jobs) {
+    read({ place, jobs: 1, countries: countries.length === 1 ? countries : [] });
+  }
+  const isSaidOf = (job: ListedJob, word: string) => roleWordsOf(job).includes(word);
+  return {
+    named,
+    saying: (words) => jobs.filter((job) => words.every((word) => isSaidOf(job, word))).length,
+  };
+}
 
 /** The towns that jobs are in, wherever each of them is kept. */
 export function townsOf(some: readonly TownsHere[]): Towns {

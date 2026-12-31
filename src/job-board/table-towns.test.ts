@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { placesIn } from '../jobs/asked/places';
 import { townsOf, townsOfEach } from '../jobs/asked/towns';
 import type { BoardJob, EmployerJobs } from './job';
 import { listedFrom } from './listed';
-import { openTable, tableOf } from './table';
+import { openTable, readTable, tableOf } from './table';
+import { joined } from './table-join';
 import { townsInTable } from './table-towns';
 import { sayingIn, wordsIn } from './table-words';
 
@@ -43,9 +44,13 @@ const NAMES = [
   ...['Kiel Germany', ''],
 ];
 
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 describe('the towns of a table’s jobs', () => {
-  it('are those of the same jobs one by one', () => {
-    const its = townsOf([townsInTable(table, saying)]);
+  it('are those of the same jobs one by one', async () => {
+    const its = townsOf([await townsInTable(table, saying)]);
     const listed = Array.from({ length: table.length }, (_, at) => table.jobAt(at))
       .filter((job) => job !== undefined)
       .map(listedFrom);
@@ -59,15 +64,30 @@ describe('the towns of a table’s jobs', () => {
     }
   });
 
-  it('have every country said of a place’s jobs, but not of a job in several', () => {
-    const { countriesOf } = townsOf([townsInTable(table, saying)]);
+  it('have every country said of a place’s jobs, but not of a job in several', async () => {
+    const { countriesOf } = townsOf([await townsInTable(table, saying)]);
     expect([...countriesOf('Kiel')]).toEqual(['DE', 'DK']);
     expect([...countriesOf('Ystad')]).toEqual([]);
     expect([...countriesOf('Harbour')]).toEqual(['CA']);
   });
 
-  it('are told from titles and companies that have the word whole, each job once', () => {
-    const { isTown } = townsOf([townsInTable(table, saying)]);
+  it('are none that only jobs that are gone were in', async () => {
+    const was = tableOf([
+      by('Northwind Freight', at('Purser', ['Kelpwick, ME']), at('Purser', ['Ystad'])),
+    ]);
+    const both = readTable(
+      joined([
+        { table: was, gone: [0] },
+        { table: tableOf([by('Harbour Ferries', at('Diver', ['Kelpwick, UK']))]), gone: [] },
+      ]).table,
+    );
+    const towns = await townsInTable(both, sayingIn(both, wordsIn(both)));
+    expect([...towns.named.keys()].toSorted()).toEqual(['kelpwick', 'uk', 'ystad']);
+    expect(townsOf([towns]).isInState('Kelpwick', 'ME')).toBe(false);
+  });
+
+  it('are told from titles and companies that have the word whole, each job once', async () => {
+    const { isTown } = townsOf([await townsInTable(table, saying)]);
     // Two jobs there, and four with it in their title or their company, of which one has both.
     expect(isTown('Harbour', 2)).toBe(false);
     expect(isTown('Harbour', 2.1)).toBe(true);
@@ -76,17 +96,17 @@ describe('the towns of a table’s jobs', () => {
   });
 
   /** The towns, and the words each look at the table's jobs was for. */
-  const looks = () => {
+  const looks = async () => {
     const asked: string[] = [];
-    const towns = townsInTable(table, (words, isWhole) => {
+    const towns = await townsInTable(table, (words, isWhole) => {
       asked.push(words.join(' '));
       return saying(words, isWhole);
     });
     return { towns, asked };
   };
 
-  it('take one look for each name asked about, however often it’s asked', () => {
-    const { towns, asked } = looks();
+  it('take one look for each name asked about, however often it’s asked', async () => {
+    const { towns, asked } = await looks();
     for (const word of ['Harbour', 'Kiel', 'Harbour', 'Purser']) {
       townsOf([towns]).isTown(word);
       townsOf([towns]).isTown(word, 9);
@@ -95,15 +115,15 @@ describe('the towns of a table’s jobs', () => {
     expect(asked).toEqual(['harbour', 'kiel']);
   });
 
-  it('take one look for all of a sentence’s words, of those that name a town', () => {
-    const { towns, asked } = looks();
+  it('take one look for all of a sentence’s words, of those that name a town', async () => {
+    const { towns, asked } = await looks();
     const { isTown, readAhead } = townsOf([towns]);
     readAhead(['night', 'harbour', 'kiel', 'or', 'bath', 'kiel']);
     expect(asked).toEqual(['harbour kiel bath']);
     // As many as each has by itself: a job with two of them counts for both.
     for (const name of ['Kiel', 'Bath', 'Harbour']) {
       for (const trust of [0.5, 1, 2, 2.1]) {
-        const alone = townsOf([townsInTable(table, saying)]).isTown(name, trust);
+        const alone = townsOf([await townsInTable(table, saying)]).isTown(name, trust);
         expect(isTown(name, trust), `${name} ${String(trust)}`).toBe(alone);
       }
     }
@@ -112,14 +132,24 @@ describe('the towns of a table’s jobs', () => {
     expect(asked).toEqual(['harbour kiel bath', 'ystad']);
   });
 
-  it('take one look for the places in a sentence', () => {
-    const { towns, asked } = looks();
+  it('take one look for the places in a sentence', async () => {
+    const { towns, asked } = await looks();
     const { where, words } = placesIn('night harbour pilot in Kiel or Bath', townsOf([towns]));
     expect([where, ...words]).toEqual(['Kiel or Bath', 'night', 'harbour', 'pilot']);
     expect(asked).toEqual(['harbour kiel bath']);
   });
 
-  it('look for no more words at once than there are bits for', () => {
+  it('are read a little at a time, so whatever else is asked for gets its turn', async () => {
+    let now = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => (now += 5));
+    const done: string[] = [];
+    const reading = townsInTable(table, saying).then(() => done.push('towns'));
+    setTimeout(() => done.push('another'));
+    await reading;
+    expect(done).toEqual(['another', 'towns']);
+  });
+
+  it('look for no more words at once than there are bits for', async () => {
     const names = Array.from(
       { length: 20 },
       (_, which) => `tide${String.fromCharCode(97 + which)}`,
@@ -127,7 +157,9 @@ describe('the towns of a table’s jobs', () => {
     const many = openTable(
       tableOf([by('Northwind Freight', ...names.map((name) => at(`${name} harbourside`, [name])))]),
     );
-    const { isTown, readAhead } = townsOf([townsInTable(many, sayingIn(many, wordsIn(many)))]);
+    const { isTown, readAhead } = townsOf([
+      await townsInTable(many, sayingIn(many, wordsIn(many))),
+    ]);
     readAhead(names);
     expect(names.map((name) => [isTown(name), isTown(name, 1.1)])).toEqual(
       names.map(() => [false, true]),

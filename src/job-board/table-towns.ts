@@ -1,4 +1,4 @@
-import { type PlaceSaid, type TownsHere, townsNamed } from '../jobs/asked/towns';
+import { type PlaceSaid, townReader, type TownsHere } from '../jobs/asked/towns';
 import type { BoardTable } from './table';
 import { type Saying, WORDS_AT_ONCE } from './table-words';
 
@@ -9,7 +9,7 @@ import { type Saying, WORDS_AT_ONCE } from './table-words';
 type Places = Pick<BoardTable, 'jobs' | 'length' | 'places' | 'wheres'>;
 
 /** The places its jobs are at, as they're written, with how many are there and in which countries. */
-function placesOf({ jobs, length, places, wheres }: Places): PlaceSaid[] {
+function* placesOf({ jobs, length, places, wheres }: Places): Generator<PlaceSaid> {
   const counts = new Uint32Array(places.length);
   // Where the jobs of a place are open, by its place in `wheres` and one more: one for them all, at
   // most places.
@@ -26,16 +26,34 @@ function placesOf({ jobs, length, places, wheres }: Places): PlaceSaid[] {
     const [codes = ''] = wheres[where - 1] ?? [];
     return codes === '' || codes.includes(' ') ? [] : [codes];
   };
-  return places.map((place, at) => ({
-    place: typeof place === 'string' ? place : place.join('; '),
-    jobs: counts[at] ?? 0,
-    countries: [first[at] ?? 0, ...(others.get(at) ?? [])].flatMap(countryOf),
-  }));
+  for (const [at, place] of places.entries()) {
+    const there = counts[at] ?? 0;
+    // A joined table has the places of the jobs that are gone too.
+    if (there === 0) continue;
+    yield {
+      place: typeof place === 'string' ? place : place.join('; '),
+      jobs: there,
+      countries: [first[at] ?? 0, ...(others.get(at) ?? [])].flatMap(countryOf),
+    };
+  }
 }
 
-/** The towns its jobs are in, for whoever has the table to keep: reading them all takes a while. */
-export function townsInTable(table: Places, saying: Saying): TownsHere {
-  const named = townsNamed(placesOf(table));
+/** How long it reads places before whatever else is asked for gets its turn, in milliseconds. */
+const A_WHILE = 8;
+
+/**
+ * The towns its jobs are in, for whoever has the table to keep: reading them all takes a second or
+ * more where there are millions, so it's done a little at a time.
+ */
+export async function townsInTable(table: Places, saying: Saying): Promise<TownsHere> {
+  const { named, read } = townReader();
+  let since = performance.now();
+  for (const place of placesOf(table)) {
+    read(place);
+    if (performance.now() - since < A_WHILE) continue;
+    await new Promise((resolve) => setTimeout(resolve));
+    since = performance.now();
+  }
   /** How many jobs have which of a few words, by what `saying` says of them: a look at every job. */
   const countBy = (words: readonly string[]): Uint32Array => {
     const has = saying(words, true);
