@@ -1,5 +1,5 @@
 import { numbersIn } from '../questions/facts';
-import { figuresGiven, toldIn } from './given';
+import { figuresGiven, namesBeyond, toldIn } from './given';
 import { hasGeneralSums, hasUnconfirmed, withoutPointingBack, withoutSizes } from './figures';
 import { partsLeftOut } from '../questions/parts';
 import { brokenBy, isBulleted, wordsIn, type Broken } from '../questions/rules';
@@ -13,7 +13,6 @@ import {
   type Versions,
 } from './write';
 import { claiming } from './claims';
-import { namesIn } from './people';
 import { leftAsNow } from './still-there';
 import { theirsIn, withoutTellTales, type Ask } from './rewrite';
 
@@ -266,31 +265,9 @@ function gapsIn(words: string, answering: Answering): string[] {
   return [...words.matchAll(BRACKETED)].map(([gap]) => gap).filter((gap) => !given.includes(gap));
 }
 
-/** A name as its own word or words in a text, wherever it is: "Lagos", not "Lagosian". */
-const mentions = (name: string, flags = 'gu') =>
-  new RegExp(
-    String.raw`(?<![\p{L}\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\p{L}\p{N}])`,
-    flags,
-  );
-
-/** Whether a mention at `at` starts a sentence: nothing before it but a sentence's end. */
-const startsSentence = (text: string, at: number) =>
-  /(?:^|[.!?]["”’)]?\s+)$/u.test(text.slice(0, at));
-
-/**
- * The names a tone's draft gives that their answer and the question don't (`namesIn`): a place, an
- * employer or a person added. A word alone with a capital only where a sentence starts is no name
- * to it, as "Afterwards" starts one and names nothing.
- */
-function namesAdded(draft: string, answering: Answering): string[] {
-  const given = [answering.entry.words, theirsIn(answering), answering.question].join('\n');
-  return namesIn(draft).filter(
-    (name) =>
-      !mentions(name, 'iu').test(given) &&
-      (name.includes(' ') ||
-        [...draft.matchAll(mentions(name))].some(({ index }) => !startsSentence(draft, index))),
-  );
-}
+/** The names a tone's draft gives that their answer and the question don't. */
+const namesAdded = (draft: string, answering: Answering): string[] =>
+  namesBeyond(draft, [answering.entry.words, theirsIn(answering), answering.question].join('\n'));
 
 /**
  * Why a draft in a tone isn't taken, where it isn't (SPEC 2.4: "uses only what the person says"):

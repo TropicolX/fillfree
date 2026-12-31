@@ -1,4 +1,5 @@
 import { numbersIn } from '../questions/facts';
+import { namesIn } from './people';
 import type { Answering } from './write';
 
 /*
@@ -36,3 +37,27 @@ export function toldOf({ facts, words }: Answering['entry']): string {
 /** What they told, and what they said for each part of the question. */
 export const toldIn = ({ entry, theirParts = [] }: Answering): string =>
   [toldOf(entry), ...theirParts.map(({ words }) => words)].join('\n');
+
+/** A name as its own word or words in a text, wherever it is: "Lagos", not "Lagosian". */
+const mentions = (name: string, flags = 'gu') =>
+  new RegExp(
+    String.raw`(?<![\p{L}\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\p{L}\p{N}])`,
+    flags,
+  );
+
+/** Whether a mention at `at` starts a sentence: nothing before it but a sentence's end. */
+const startsSentence = (text: string, at: number) =>
+  /(?:^|[.!?]["”’)]?\s+)$/u.test(text.slice(0, at));
+
+/**
+ * The names a draft gives that `given` doesn't (`namesIn`): a place, an employer or a person added.
+ * A word alone with a capital only where a sentence starts is no name to it, as "Afterwards" starts
+ * one and names nothing.
+ */
+export const namesBeyond = (draft: string, given: string): string[] =>
+  namesIn(draft).filter(
+    (name) =>
+      !mentions(name, 'iu').test(given) &&
+      (name.includes(' ') ||
+        [...draft.matchAll(mentions(name))].some(({ index }) => !startsSentence(draft, index))),
+  );
