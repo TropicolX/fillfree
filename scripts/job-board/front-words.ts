@@ -173,13 +173,13 @@ const NOT_IN_JAPANESE = '(?!(?:会社)?(?:では|じゃ)(?:ありません|な[�
 
 /** Whose what's said is, in any of the languages: "our hospitals", "nos agences". */
 const OUR = String.raw`(?:our|unser(?:e[mnrs]?)?|ons|onze|nos|notre|noss[ao]s?|nuestr[ao]s?|наш\p{L}*)`;
-/** Whom an agency calls its own as well: "jobs from our clients". */
-const ITS_CLIENTS = String.raw`(?:client|customer|network|partner|klant|kund|opdrachtgever|partenaire|parceir|клиент|партн)`;
+/** What an agency or a job board calls its own as well: "jobs from our clients", "on our site". */
+const ITS_CLIENTS = String.raw`(?:(?:[\p{L}-]{1,30} )?(?:auftraggeber|client|customer|klant|kund|opdrachtgever|parceir|partenaire|partner|заказчик|клиент|партн)|(?:database|network|(?:web)?site)(?!\p{L}))`;
 /**
  * And what it says of its own: "Travel nurse jobs at Northwind Hospital", "5,000 jobs across our
  * stores". Not "at your service".
  */
-const AT_ITS_OWN = String.raw`(?!\p{L}*(?: (?:jobs?|positions?|roles?))?(?: |(?<= ))(?:(?:at|within) (?!your service(?!\p{L}))|(?:\p{L}{1,12} )?${OUR} (?!${ITS_CLIENTS})))`;
+const AT_ITS_OWN = String.raw`(?!\p{L}*(?: (?:jobs?|positions?|roles?))?(?: |(?<= ))(?:(?:at|within) (?!your service(?!\p{L}))|(?:(?!(?:are|is|ist|sind|zijn|est|sont|es|son|é) )\p{L}{1,12} )?${OUR} (?!${ITS_CLIENTS})))`;
 
 /** What tells, in what a front page says of its site, that its jobs are other companies'. */
 export const SAYS_OTHERS = new RegExp(

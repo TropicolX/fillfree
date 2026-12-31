@@ -254,6 +254,34 @@ describe('what a front page says of its site', () => {
     ...'エンジニア 専門 向け案件 向けの求人 向け仕事 向けお仕事'
       .split(' ')
       .map((what) => `フリーランス${what}`),
+    // What it says is its own is its trade, or the clients and the site it has.
+    'Locum tenens is our specialty',
+    'Nurse placements are our passion',
+    'Zeitarbeit ist unsere Leidenschaft',
+    'Zeitarbeit und Leiharbeit sind unsere Stärke',
+    'Temporärstellen sind unsere Stärke',
+    'Empresa de trabajo temporal es nuestro oficio',
+    'Empresas de trabajo temporal son nuestro oficio',
+    'Portal de empregos é nossa paixão',
+    'Uitzendwerk is ons vak',
+    'Uitzendkrachten zijn onze trots',
+    'Le travail en intérim est notre métier',
+    'Les missions d’intérim sont notre métier',
+    'Подбор персонала – наша работа',
+    '12,000 jobs from our trusted clients',
+    '12,000 jobs from our partners',
+    '12,000 jobs available on our site',
+    '12,000 jobs in our database',
+    '12,000 jobs across our network',
+    'Search 12,000 jobs from our customers',
+    '12,000 jobs from our website',
+    'Zeitarbeit bei unseren namhaften Kunden',
+    'Zeitarbeit für unsere Auftraggeber',
+    'Uitzendwerk bij onze klanten',
+    'Uitzendwerk bij onze opdrachtgevers',
+    'Missions en intérim chez nos partenaires',
+    'Подбор персонала для наших заказчиков',
+    'Подбор персонала для наших клиентов',
   ])('is that its jobs are other companies’: %s', (title) => {
     expect(isForOthers(titled(title))).toBe(true);
   });
@@ -501,6 +529,9 @@ describe('what a front page says of its site', () => {
     ...'M&A Ｍ＆Ａ 不動産 投資'.split(' ').map((what) => `${what}案件情報`),
     'M&amp;Aの案件検索',
     'フリーランス向けの保険',
+    '12,000 jobs across our hospital network',
+    '12,000 jobs across our sites',
+    '12,000 jobs available at our networks',
     '海運の求人情報を掲載',
     '海運の仕事紹介',
   ])('is an employer’s own words: %s', (title) => {
