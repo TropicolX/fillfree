@@ -150,9 +150,12 @@ describe('the habits that give an answer away', () => {
     // Whether in one sentence, further on, or by another sign in the last line.
     expect(
       habitsIn(`I took ownership of the ramp. ${plain} The stakeholders were dry.`, {
-        theirs: 'I took ownership',
+        theirs: 'Ownership of the ramp',
       }),
     ).toEqual([{ habit: 'words of an advert', words: 'stakeholders' }]);
+    expect(
+      habitsIn(`I took ownership and it was crucial. ${plain}`, { theirs: 'I took ownership' }),
+    ).toEqual([{ habit: 'words of an advert', words: 'crucial' }]);
     expect(
       habitsIn(`${plain} It was worth it, and it was the only ramp that wasn’t mine.`, {
         theirs: 'it was worth it',
@@ -187,6 +190,9 @@ describe('the habits that give an answer away', () => {
     const answer = 'The code didn’t work. The next one got more replies than the offer.';
     expect(habits(answer)).toEqual(['a boast in an apology']);
     expect(habits(answer.replaceAll('’', '\x27'))).toEqual(['a boast in an apology']);
+    const last = 'So we waited for an hour. It’s stuck with me, and that’s why I check.';
+    expect(habits(last)).toEqual(['a neat last line']);
+    expect(habits(last, 'It stuck with me and that\x27s why I check')).toEqual([]);
   });
 
   it('are nothing in no answer', () => {
