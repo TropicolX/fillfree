@@ -1,6 +1,6 @@
 import type { Markup } from '../../src/boards/description';
 import { inCharacters, plainWords } from '../../src/feed/plain-words';
-import { SAYS_OTHERS } from './front-words';
+import { NOT, SAYS_OTHERS } from './front-words';
 import { takesJobs } from './takes-jobs';
 import { isUndisclosed } from './undisclosed';
 
@@ -81,8 +81,9 @@ const FIELDS =
 const RECRUITS = `(?:${FIELDS})[ -](?:recruit(?:ment|ing)|rekrutierung)(?![ -](?:pro[cz]ess|software|platt?form|team|event|campaign|tool|system|website|marketing))`;
 const RECRUITS_IN = String.raw`recruit(?:ment|ing) in (?:der )?(?:ai|it|tech)(?!\p{L})`;
 
-const anyOf = (words: readonly string[]) => new RegExp(`(?<!\\p{L})(?:${words.join('|')})`, 'iu');
-const SAYS_SO = anyOf([...AGENCY, RECRUITS, RECRUITS_IN, '(?<!not a )job ?board']);
+const anyOf = (words: readonly string[], notAfter = '') =>
+  new RegExp(`(?<!\\p{L})${notAfter}(?:${words.join('|')})`, 'iu');
+const SAYS_SO = anyOf([...AGENCY, RECRUITS, RECRUITS_IN, 'job ?board'], NOT);
 
 /** What only agencies' sites are built with, by what their pages have from it. */
 const BUILT_FOR_THEM =

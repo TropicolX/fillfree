@@ -26,8 +26,10 @@ const ENGLISH = [
   'latest (?:[a-z]{1,20} )?jobs in india',
   'jobs with (?:leading|top|us) companies',
   'job ?seekers (?:and|with) (?:companies|employers|recruiters)|connects? job ?seekers',
+  // Not investors, nor brokers, which is what a product does
+  `connects? ${SOME}(?:applicants|graduates|nurses|professionals|teachers|workers) (?:and|with) (?:companies|employers)`,
   // Not "Connect with us", nor "your skills with"
-  `connects? (?!(?:our|to|with|your) )${SOME}(?:(?:and|with) (?:companies|employers)|with ${SOME}(?:career|job) opportunities)`,
+  `connects? (?!(?:our|to|with|your) )${SOME}with ${SOME}(?:career|job) opportunities(?! (?:at|with|within) )`,
   'connect qualified (?:cooks|drivers|nurses|people|staff|workers)',
 ];
 
@@ -143,8 +145,8 @@ const SPACED = [
   ...OTHERS,
 ];
 
-/** What an employer says its jobs aren't: "keine Leiharbeit", "sans intérim". */
-const NOT = String.raw`(?<!(?<!\p{L})(?:geen|keine?n?|nicht|no|not(?: an?)?|ohne|pas|sans|sin|statt|without) (?:d['’])?(?:\p{L}{1,30} (?:oder|und) )?)`;
+/** What an employer says its jobs aren't: "keine Leiharbeit", "sans intérim", "no temp or crewing". */
+export const NOT = String.raw`(?<!(?<!\p{L})(?:geen|keine?n?|nicht|no|not(?: an?)?|ohne|pas|sans|sin|statt|without) (?:d['’]|de )?(?:[\p{L}-]{1,30}(?:/| (?:en|ni|o|oder|of|or|ou|und) ))?)`;
 
 /** What tells, in what a front page says of its site, that its jobs are other companies'. */
 export const SAYS_OTHERS = new RegExp(
