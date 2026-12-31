@@ -17,10 +17,20 @@ const SHORTEST = 40;
 const LONGEST = 120;
 /** ... or, where they told it at length themselves. */
 const LONGEST_TOLD = 160;
+/** The words in a sentence: a plain one's, and at the most, before it runs on. */
+const SENTENCE = 12;
+const LONG_SENTENCE = 25;
 /** A word with the space after it, in characters, a little over what everyday words come to. */
 const LETTERS = 6;
 
 const toFive = (words: number) => Math.round(words / 5) * 5;
+
+/**
+ * A little under a limit, as an AI counts badly; but not under the middle of a range, so "100 to
+ * 120 words" leaves some to land in.
+ */
+const under = (limit: number, fewest: number) =>
+  Math.max(limit * 0.9, fewest < limit ? (fewest + limit) / 2 : 0);
 
 /**
  * The length for an answer from some facts, within what the question and its box ask: under a most,
@@ -32,16 +42,20 @@ export function lengthFor(facts: readonly string[], rules: readonly Rule[]): Len
   let most = Math.min(longest, Math.max(SHORTEST * 1.4, toFive(given * MOST)));
   let least = Math.min(most * 0.8, Math.max(SHORTEST, toFive(given * LEAST)));
   let fewest = 0;
-  for (const rule of rules) if (rule.kind === 'fewest-words') fewest = Math.max(fewest, rule.count);
+  for (const rule of rules) {
+    if (rule.kind === 'fewest-words') fewest = Math.max(fewest, rule.count);
+    if (rule.kind === 'fewest-sentences') fewest = Math.max(fewest, rule.count * SENTENCE);
+  }
   if (fewest > 0) {
     least = Math.max(least, fewest * 1.05);
     most = Math.max(most, fewest * 1.3);
   }
   for (const rule of rules) {
-    // Never under the middle of a range, so "100 to 120 words" leaves some to land in.
-    if (rule.kind === 'most-words')
-      most = Math.min(most, Math.max(rule.count * 0.9, (fewest + rule.count) / 2));
-    if (rule.kind === 'most-characters') most = Math.min(most, (rule.count * 0.9) / LETTERS);
+    if (rule.kind === 'most-words') most = Math.min(most, under(rule.count, fewest));
+    if (rule.kind === 'most-characters') {
+      most = Math.min(most, under(rule.count / LETTERS, fewest));
+    }
+    if (rule.kind === 'most-sentences') most = Math.min(most, rule.count * LONG_SENTENCE);
   }
   const asked = Math.min(least, most * 0.8);
   return [

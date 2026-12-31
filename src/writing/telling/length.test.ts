@@ -39,6 +39,18 @@ describe('how long an answer runs', () => {
       { kind: 'most-characters', count: 300 },
     ];
     expect(asked(45, ...small)).toEqual([36, 45]);
+    // One that only just fits them gets no less than was asked for.
+    const [fewest] = both;
+    expect(asked(45, ...(fewest ? [fewest] : []), { kind: 'most-characters', count: 640 })).toEqual(
+      [100, 103],
+    );
+  });
+
+  it('is what a number of sentences holds', () => {
+    expect(asked(45, { kind: 'most-sentences', count: 1 })).toEqual([20, 25]);
+    expect(asked(200, { kind: 'most-sentences', count: 2 })).toEqual([40, 50]);
+    expect(asked(45, { kind: 'most-sentences', count: 5 })).toEqual(asked(45));
+    expect(asked(45, { kind: 'fewest-sentences', count: 10 })).toEqual([124, 156]);
   });
 
   it('is always at least a word, and never more at the least than at the most', () => {

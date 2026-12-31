@@ -79,7 +79,7 @@ export const SHAPES: Readonly<Record<StoryKind, readonly Shape[]>> = {
     {
       id: 'what it did',
       steps: [
-        step('what went wrong and who it was a nuisance for', 'started'),
+        step('what went wrong and why it mattered', 'started'),
         step('what you did first and why that', 'did'),
         step('how it ended', 'ended'),
       ],
@@ -160,11 +160,11 @@ export const SHAPES: Readonly<Record<StoryKind, readonly Shape[]>> = {
       ],
     },
     {
-      id: 'what was let go',
+      id: 'what had to be right',
       steps: [
         step('what was due and what was in the way', 'started'),
         step('what you did', 'did'),
-        step('what you were not happy about leaving'),
+        step('what you thought mattered most to get right'),
         step('how it ended', 'ended'),
       ],
     },
