@@ -17,7 +17,8 @@ describe('the examples an AI is shown', () => {
     for (const { words, about, themes } of EXAMPLES) {
       expect(habitsIn(words), words).toEqual([]);
       expect(themes).not.toEqual([]);
-      for (const one of about) expect(words.toLowerCase()).toContain(one.toLowerCase());
+      for (const one of about)
+        expect(words.toLowerCase()).toContain([one].flat()[0]?.toLowerCase());
     }
   });
 
@@ -30,16 +31,19 @@ describe('the examples an AI is shown', () => {
           expect(echoesIn(answer, { examples, given: GIVEN }), answer).not.toEqual([]);
         }
       }
-      for (const one of about)
-        for (const said of [one, `${one}s`, one.toUpperCase()])
+      for (const ways of about.map((one) => [one].flat()))
+        for (const said of ways.flatMap((one) => [one, `${one}s`, one.toUpperCase()]))
           expect(echoesIn(`I salted the ${said} ramp.`, { examples, given: GIVEN }), said).toEqual([
-            one,
+            ways[0],
           ]);
     }
     for (const [said, one] of [
       ['I sent apologies to the crew.', 'apology'],
       ['I discounted the salt.', 'discount'],
       ['I put a PR in.', 'PR'],
+      ['I apologised to them.', 'apology'],
+      ['It went to 400 people.', '400'],
+      ['Calls came 20 minutes later.', '20 minute'],
     ] as const) {
       expect(echoesIn(said, { examples, given: GIVEN }), said).toEqual([one]);
       // And in any form they gave it, it's theirs.
@@ -60,6 +64,13 @@ describe('the examples an AI is shown', () => {
     const given = 'I wanted to rewrite our checkout page.';
     const said = (answer: string) => echoesIn(answer, { examples, given });
     expect(said('We wanted to rewrite our checkout page and more.')).toEqual([]);
+    // Words that only join a sentence up are nobody's, so they don't split a phrase that's copied.
+    expect(
+      echoesIn('It broke, and we got a new code.', {
+        examples,
+        given: 'The shop shut and we got a taxi home.',
+      }),
+    ).toEqual(['and we got a new code']);
     // The rest of a phrase that's partly theirs is still held to it.
     expect(
       said('We wanted to rewrite our checkout page and I didn’t, because we had a release.'),
@@ -87,6 +98,16 @@ describe('another answer', () => {
     expect(said('I put salt down so I shut the gate first.')).toEqual(['so i shut the gate first']);
     expect(said('So I shut the gate first.', 'It was icy, so I shut the gate first.')).toEqual([]);
     expect(said('It was icy so I shut the gate first.', 'I shut the gate first.')).toEqual([]);
+  });
+
+  it('is echoed by a long phrase with words in it that any story has', () => {
+    const both = 'I told him straight it was a bad idea then';
+    expect(
+      echoesIn(`${both}, so I left.`, {
+        answers: [`${both} and shut it.`],
+        given: 'It was a busy shift.',
+      }),
+    ).toEqual([both.toLowerCase()]);
   });
 
   it('isn’t by the question said back', () => {

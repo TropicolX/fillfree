@@ -10,8 +10,11 @@ export interface Example {
   /** The kinds of story it shows. */
   themes: readonly StoryTheme[];
   words: string;
-  /** What it's about, in words another story seldom needs: "discount", and "discounts" with it. */
-  about: readonly string[];
+  /**
+   * What it's about, in words another story seldom needs: "discount", and "discounts" with it. One
+   * that's said in more than one way has each: "apology" and "apologise".
+   */
+  about: readonly (string | readonly [string, ...string[]])[];
 }
 
 export const EXAMPLES: readonly Example[] = [
@@ -19,7 +22,14 @@ export const EXAMPLES: readonly Example[] = [
     themes: ['mistake', 'learning'],
     words:
       'At my last job I sent a discount email to about 400 customers and the code didn’t work. I had tested it, but only on my own account, and I didn’t realise staff accounts were set up differently. We started getting complaints maybe 20 minutes later. I told my manager and we got a new code out that same morning with a short apology. It wasn’t a huge deal in the end but I felt terrible about it. Now I always get someone else to try the code before anything goes out.',
-    about: ['discount', 'staff account', 'my own account', 'apology', '400 customer'],
+    about: [
+      'discount',
+      'staff account',
+      'my own account',
+      ['apology', 'apologise', 'apologize'],
+      '400',
+      '20 minute',
+    ],
   },
   {
     themes: ['disagreement', 'lead'],

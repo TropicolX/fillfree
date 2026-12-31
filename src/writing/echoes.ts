@@ -59,10 +59,12 @@ function besides(run: readonly string[], theirs: ReadonlySet<string>): string[][
 export function echoesIn(answer: string, beside: Beside): string[] {
   const { examples = [], answers = [], given, asked = '' } = beside;
   const words = wordsOf(answer);
-  const theirs = new Set([
-    ...writtenRuns(wordsOf(given), THEIRS),
-    ...runsOf(saidBack(asked), THEIRS),
-  ]);
+  // Not one that only joins a sentence up ("it was a"), which nearly anything they write has.
+  const theirs = new Set(
+    [...writtenRuns(wordsOf(given), THEIRS), ...runsOf(saidBack(asked), THEIRS)].filter(
+      (run) => stemsOf(run).size > 0,
+    ),
+  );
   const shared = (other: string, fewest: number) =>
     commonRuns(words, wordsOf(other), fewest)
       .flatMap((run) => besides(run, theirs))
@@ -72,11 +74,13 @@ export function echoesIn(answer: string, beside: Beside): string[] {
   const said = stemmed(answer);
   const known = stemmed(`${given}\n${asked}`);
   // "PRs" is too short for its ending to come off.
-  const has = (text: string, one: string) =>
-    [one, `${one}s`].some((form) => text.includes(stemmed(form)));
+  const has = (text: string, ways: readonly string[]) =>
+    ways.some((one) => [one, `${one}s`].some((form) => text.includes(stemmed(form))));
   const about = examples
     .flatMap((example) => example.about)
-    .filter((one) => has(said, one) && !has(known, one));
+    .map((one) => [one].flat())
+    .filter((ways) => has(said, ways) && !has(known, ways))
+    .flatMap(([one]) => one ?? []);
   return [
     ...new Set([
       ...examples.flatMap((example) => shared(example.words, OF_AN_EXAMPLE)),

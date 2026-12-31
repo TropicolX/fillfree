@@ -37,9 +37,16 @@ describe('the words that carry a fact', () => {
       ['discount', 'discounts', 'discounted', 'discount’s'],
       ['quick', 'quickly'],
       ['install', 'installs', 'installed'],
+      ['agree', 'agrees', 'agreed', 'agreeing'],
+      ['disagree', 'disagreed'],
+      ['succeed', 'succeeds', 'succeeded', 'succeeding'],
+      ['speed', 'speeds', 'speeding'],
+      ['need', 'needs', 'needed', 'needing'],
+      ['customer', 'customers', 'customers’', 'customer’'],
     ])
       expect(new Set(forms.map(stemOf)).size, forms.join(' ')).toBe(1);
-    const others = ['led', 'lies', 'red', 'ring', 'string', 'bed', 'bus', 'early', 'ear', 'used'];
+    const others =
+      'led lies red ring string bed bus early ear used need feed seed fee see sea bee'.split(' ');
     expect(new Set(others.map(stemOf)).size).toBe(others.length);
   });
 });
@@ -51,6 +58,7 @@ describe('how much of a fact a draft has', () => {
     expect(shareOf(fact, 'I was salting the ramps, so I’d miss the breaks.')).toBe(1);
     expect(shareOf(fact, 'I put salt on the ramp.')).toBe(0.5);
     expect(shareOf(fact, 'The ferry was late.')).toBe(0);
+    expect(shareOf('the crews’ ‘wet’ ramp', 'It was wet, and the crews used the ramp.')).toBe(1);
   });
 
   it('is all of one that says nothing to keep', () => {

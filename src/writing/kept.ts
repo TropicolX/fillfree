@@ -18,11 +18,12 @@ const JOINING = new Set(
   ).split(' '),
 );
 
-/** A word as it's compared: one kind of apostrophe, and no "’s", "’re" or "n’t" on its end. */
+/** A word as it's compared: one kind of apostrophe, and none on its end, nor "’s", "’re" or "n’t". */
 const bare = (word: string) =>
   word
     .toLowerCase()
     .replace(/['‘]/gu, '’')
+    .replace(/’+$/u, '')
     .replace(/(?:n’t|’(?:s|re|ve|ll|d|m))$/u, '');
 
 /** An ending taken off a word, where a word of three letters or more is left. */
@@ -38,9 +39,11 @@ const without = (word: string, ending: RegExp, instead = '') => {
  */
 export function stemOf(word: string): string {
   const one = without(without(bare(word), /ies$/u, 'y'), /(?<![su])s$/u);
-  const done = without(without(without(one, /ied$/u, 'y'), /(?:ed|ing)$/u), /(?<=\p{L}{4})ly$/u);
-  return without(done, /e$/u)
-    .replace(/(\p{L})\1$/u, '$1')
+  // The "ed" of "disagreed" is its "ee" and a "d", and that of "succeed" is its own.
+  const past = without(without(one, /ied$/u, 'y'), /(?:(?<!e)ed|(?<=eed)(?:ed|ing)|(?<!eed)ing)$/u);
+  const done = without(past, /(?<=\p{L}{4})ly$/u).replace(/(?<=\p{L}{2})eed$/u, 'ee');
+  return without(done, /(?<!e)e$/u)
+    .replace(/([^\P{L}e])\1$/u, '$1')
     .replace(/y$/u, 'i');
 }
 
