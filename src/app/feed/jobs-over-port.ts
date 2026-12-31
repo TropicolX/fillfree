@@ -66,6 +66,7 @@ class JobsThere implements AskedJobs {
   readonly jobAt;
   readonly atCompanyOf;
   readonly othersOf;
+  readonly ready;
   readonly become;
 
   constructor(
@@ -80,6 +81,7 @@ class JobsThere implements AskedJobs {
     this.jobAt = asker('jobAt');
     this.atCompanyOf = asker('atCompanyOf');
     this.othersOf = asker('othersOf');
+    this.ready = asker('ready');
     this.become = asker('become');
   }
 
@@ -230,6 +232,8 @@ function answerTo(jobs: AskedJobs, ask: Ask): Promise<unknown> {
       return jobs.atCompanyOf(...ask.with);
     case 'othersOf':
       return jobs.othersOf(...ask.with);
+    case 'ready':
+      return jobs.ready(...ask.with);
     case 'become':
       return jobs.become(...ask.with);
   }

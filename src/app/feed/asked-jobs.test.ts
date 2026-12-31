@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { listsOver, type PageAsked } from '../../job-board/job-list';
+import { type JobList, listsOver, type PageAsked } from '../../job-board/job-list';
 import type { ListedJob } from '../../job-board/listed';
 import { openTable, tableOf } from '../../job-board/table';
 import { Job, type JobInput } from '../../jobs/job';
@@ -529,6 +529,28 @@ describe('the jobs read into the page', () => {
         ...[row(on(1), 95), row('j9', 90), ...theirs],
       ]);
       expect((await here.all()).tally).toEqual({ scored: 5, strong: 2 });
+    });
+
+    it('are made ready for a search after whatever’s asked meanwhile', async () => {
+      const said: string[] = [];
+      const lists: TableHere['lists'] = (of) => {
+        const list = over.lists(of);
+        const page: JobList['page'] = (asked) => {
+          said.push('asked');
+          return list.page(asked);
+        };
+        const ready: JobList['ready'] = (by) => {
+          said.push(by);
+          list.ready(by);
+        };
+        return { ...list, page, ready };
+      };
+      const here = new JobsHere(every(jobs(5)), { ...READ, over: { ...over, lists } });
+      const readied = here.ready('role');
+      expect((await here.page(asked({ search: { role: 'cook' } }))).found).toBe(1);
+      expect(said).toEqual(['asked']);
+      await readied;
+      expect(said).toEqual(['asked', 'role']);
     });
 
     it('leave out what’s elsewhere, and what’s gone, but for its address', async () => {

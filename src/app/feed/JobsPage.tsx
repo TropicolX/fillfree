@@ -55,6 +55,7 @@ import { useBoardNews } from './use-board-news';
 import { useEmptyBoard } from './use-empty-board';
 import { useKeptAsLeft } from './use-as-left';
 import { type AllowSite, useLookFor } from './use-look-for';
+import { useReached } from './use-reached';
 import type { LookFor } from './look-for';
 import { companyTyped, lookWords, roleAt } from './look-for-words';
 import { LookForThem } from './LookForThem';
@@ -604,6 +605,8 @@ export function JobsPage({
     };
   }, [readEvery, asLeft, seenAt, fitAgainst, homeCountry, cameSince]);
 
+  const onReach = useReached(asks);
+
   // Every job's fit, for the head's count, after the rows on screen have asked for theirs.
   useEffect(() => {
     const gone = new AbortController();
@@ -895,6 +898,7 @@ export function JobsPage({
           }
           search={search}
           onChange={setSearch}
+          onReach={onReach}
         />
       </JobsHead>
       <PageBody>
@@ -923,6 +927,7 @@ export function JobsPage({
               home={shown.country}
               speaks={shown.fit?.speaks}
               onChange={setSearch}
+              onReach={onReach}
               onTitleGone={toFirstField}
             />
             <div className={styles['countLine']}>

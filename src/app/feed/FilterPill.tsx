@@ -34,6 +34,7 @@ export function FilterPill<T extends string>({
   note,
   value,
   onChange,
+  onOpen,
 }: {
   name: string;
   /** The choice that unsets it: "Any level". */
@@ -43,6 +44,7 @@ export function FilterPill<T extends string>({
   note?: string | undefined;
   value: T | undefined;
   onChange: (value: T | undefined) => void;
+  onOpen?: () => void;
 }) {
   const items = [{ id: ANY, label: any }, ...options];
   const chosen = options.find(({ id }) => id === value);
@@ -52,6 +54,9 @@ export function FilterPill<T extends string>({
       value={chosen === undefined ? ANY : chosen.id}
       onChange={(key) => {
         onChange(options.find(({ id }) => id === key)?.id);
+      }}
+      onOpenChange={(isOpen) => {
+        if (isOpen) onOpen?.();
       }}
       className={styles['filter']}
     >
@@ -78,6 +83,7 @@ export function FilterPicks<T extends string>({
   options,
   values,
   onChange,
+  onOpen,
 }: {
   name: string;
   /** The choice that unsets it: "Any level". */
@@ -88,6 +94,7 @@ export function FilterPicks<T extends string>({
   values: readonly T[] | undefined;
   /** What's ticked now, in the options' order; nothing where none is. */
   onChange: (values: readonly T[] | undefined) => void;
+  onOpen?: () => void;
 }) {
   const chosen = options.filter(({ id }) => values?.includes(id));
   const none = chosen.length === 0;
@@ -101,6 +108,9 @@ export function FilterPicks<T extends string>({
         const ticked =
           !none && keys.includes(ANY) ? [] : options.filter(({ id }) => keys.includes(id));
         onChange(ticked.length === 0 ? undefined : ticked.map(({ id }) => id));
+      }}
+      onOpenChange={(isOpen) => {
+        if (isOpen) onOpen?.();
       }}
       className={styles['filter']}
     >

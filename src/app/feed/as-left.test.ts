@@ -156,6 +156,7 @@ describe('the list as it was left', () => {
     const now = {
       ...{ page: answers('page'), jobAt: answers('jobAt'), become: answers('become') },
       ...{ atCompanyOf: answers('atCompanyOf'), othersOf: answers('othersOf') },
+      ready: answers('ready'),
     } as unknown as AskedJobs;
     const jobs = await leftIn().read(FIT, Promise.resolve(now));
     const others = [
@@ -172,11 +173,14 @@ describe('the list as it was left', () => {
     await jobs?.become('diver', job);
     expect(await jobs?.atCompanyOf(job, 3)).toBe('atCompanyOf');
     expect(await jobs?.othersOf('diver')).toBe('othersOf');
+    // They're the ones to be ready, as they take its place.
+    await jobs?.ready('role');
     expect(asked).toEqual([
       ['jobAt', 'diver'],
       ['become', 'diver', job],
       ['atCompanyOf', job, 3],
       ['othersOf', 'diver'],
+      ['ready', 'role'],
     ]);
   });
 

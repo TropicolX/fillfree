@@ -20,15 +20,21 @@ export function PayFilter({
   search,
   currencies,
   onChange,
+  onOpen,
 }: {
   search: JobSearch;
   /** The currencies the jobs that show pay are paid in, the commonest first. */
   currencies: readonly string[];
   onChange: (part: PayPart) => void;
+  onOpen: () => void;
 }) {
   const said = payWords(search);
   return (
-    <DialogTrigger>
+    <DialogTrigger
+      onOpenChange={(isOpen) => {
+        if (isOpen) onOpen();
+      }}
+    >
       <AriaButton className={styles['pill']} data-set={said !== undefined || undefined}>
         <span className={styles['pillWords']}>{said ?? 'Pay'}</span>
         <Chevron />

@@ -5,7 +5,7 @@ import { openTable, tableOf } from '../../job-board/table';
 import { fitter } from '../../jobs/fit/fit';
 import { Job } from '../../jobs/job';
 import { Profile } from '../../profiles/profile';
-import type { AskedJobs } from './asked-jobs';
+import { type AskedJobs, JobsHere } from './asked-jobs';
 import type { FitInUse } from './fit-scores';
 import { feedAlone } from './job-board';
 import { answerJobs, jobsOver } from './jobs-over-port';
@@ -100,6 +100,12 @@ describe('jobs in another thread', () => {
     expect(await answers(other)).toEqual(await answers(one));
     expect((await answers(other)).others).toEqual({ count: 1, places: 1, inAll: 2 });
     expect((await other.page(asked)).rows).toHaveLength(4);
+    const ready = vi.spyOn(JobsHere.prototype, 'ready');
+    onTestFinished(() => {
+      ready.mockRestore();
+    });
+    await other.ready('where');
+    expect(ready.mock.calls).toEqual([['where']]);
 
     // With a profile to measure against, too.
     const fitted = await reads({ since: 998, fit });
