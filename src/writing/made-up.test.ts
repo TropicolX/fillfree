@@ -185,6 +185,7 @@ describe('what a draft made up', () => {
       ['I was glad it went smoothly.', 'smoothly'],
       ['I was glad everyone was impressed.', 'impressed'],
       ['I’m proud that bookings doubled.', 'doubled'],
+      ['I’m proud that crossings went smoothly.', 'smoothly'],
       ['I was glad people were impressed.', 'impressed'],
       ['I can honestly say it was a success.', 'success'],
       ['I can show that bookings doubled.', 'doubled'],
