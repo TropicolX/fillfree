@@ -123,6 +123,12 @@ describe('the careers sites of a folder', () => {
     expect((await read({}, ['kelpwick.hh.kz', 'rabota.by', 'hh.md'])).hosts).toEqual([]);
   });
 
+  it('are none at a site builder’s own address, where templates have made-up jobs', async () => {
+    const drafts = ['ai', 'app', 'media', 'website'].map((end) => `northwind.framer.${end}`);
+    const { hosts } = await read({}, [...drafts, 'northwind.webflow.io', 'www.framer.com']);
+    expect(hosts).toEqual(['www.framer.com']);
+  });
+
   it('are none on a job system whose sites are read by its own lists', async () => {
     const web = { ...WEB, ...hiring('northwind.applytojob.com') };
     // Gem has all of its employers' on one host.
