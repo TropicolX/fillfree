@@ -60,7 +60,6 @@ export function SignInRow({
       isSigningIn={isUnderWay}
       isSignedIn={canStop === false || isBack}
       under={
-        !isUnderWay &&
         problem !== undefined && (
           <div
             className={styles['result']}

@@ -42,7 +42,7 @@ const MODELS: OfferedModel[] = [
 
 /**
  * The section, over `theirs` with `chosen` in use, the store it switches (its reads failing
- * after `reads`, a switch failing where `switching` throws), `test` for "Test it", `changeKey` for
+ * after `reads`, each after the first waiting for `readAgain`, a switch failing where `switching` throws), `test` for "Test it", `changeKey` for
  * "Change key", and how "Remove" goes: `removal` says whether OpenAI confirmed a sign-out, or
  * throws. What was asked to be removed is in the list it gives back. The ones in `signedOut` have
  * no key or sign-in here, till a key is kept for them or `signIn` has saved them; `end` takes
@@ -53,6 +53,7 @@ export function show(
   chosen?: string,
   {
     reads = Infinity,
+    readAgain = () => Promise.resolve(),
     switching = () => undefined,
     test = () => Promise.resolve(),
     limit,
@@ -69,6 +70,7 @@ export function show(
     signIn?: SignIn;
     signedOut?: readonly string[];
     reads?: number;
+    readAgain?: () => Promise<void>;
     switching?: () => void;
     test?: Test;
     limit?: number;
@@ -80,6 +82,7 @@ export function show(
   let all = theirs;
   let inUse = chosen;
   let left = reads;
+  let wasRead = false;
   const removed: Connection[] = [];
   const asked = { toConnect: 0 };
   const out = new Set(signedOut);
@@ -87,7 +90,10 @@ export function show(
   const connections = {
     list: () => {
       left -= 1;
-      return left < 0 ? Promise.reject(new Error('IndexedDB closed')) : Promise.resolve(all);
+      if (left < 0) return Promise.reject(new Error('IndexedDB closed'));
+      const isAgain = wasRead;
+      wasRead = true;
+      return isAgain ? readAgain().then(() => all) : Promise.resolve(all);
     },
     connected: () => Promise.resolve(connected()),
     default: () => Promise.resolve(connected().find(({ id }) => id === inUse) ?? connected()[0]),

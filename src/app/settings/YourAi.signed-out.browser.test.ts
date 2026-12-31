@@ -91,6 +91,7 @@ describe('a signed-out AI in settings’ “Your AI”', () => {
       .element(rows().first())
       .toMatchTextContent(/^Your ChatGPT plan Signed outFinish signing in on OpenAI’s page\.Stop$/);
     await expect.element(button('Stop')).toHaveFocus();
+    await expect.element(button('Stop')).toHaveAccessibleDescription('Your ChatGPT plan');
     expect(height()).toBe(before);
     await expect
       .element(page.getByRole('status'))
@@ -116,6 +117,34 @@ describe('a signed-out AI in settings’ “Your AI”', () => {
       .toHaveTextContent('Your ChatGPT plan is connected again.');
     await expect.element(name('Your ChatGPT plan')).toHaveFocus();
     expect(asked.toConnect).toBe(0);
+  });
+
+  it('doesn’t ask to sign in once more while the list is read again', async () => {
+    const { at, signIn } = led();
+    let read = (): void => undefined;
+    const readAgain = () =>
+      new Promise<void>((resolve) => {
+        read = resolve;
+      });
+    show([PLAN], undefined, { signedOut: ['chatgpt'], signIn, readAgain });
+    await userEvent.click(button(CHATGPT));
+    at.check();
+    await at.finish(PLAN);
+    await expect
+      .element(rows().first())
+      .toMatchTextContent(/^Your ChatGPT plan Connected again\.$/);
+    expect(buttons()).toEqual([]);
+    read();
+    await expect.element(page.getByText('In use')).toBeVisible();
+  });
+
+  it('is in use though the list can’t be read again, where nothing else was', async () => {
+    const { at, signIn } = led();
+    show([PLAN], undefined, { signedOut: ['chatgpt'], signIn, reads: 1 });
+    await userEvent.click(button(CHATGPT));
+    await expect.element(button('Stop')).toHaveFocus();
+    await at.finish(PLAN);
+    await expect.element(page.getByText('In use')).toBeVisible();
   });
 
   it('leaves the keyboard where they’ve gone meanwhile', async () => {
