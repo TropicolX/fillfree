@@ -132,11 +132,12 @@ const LEVEL_WORDS: readonly (readonly [Exclude<Level, 'mid'>, RegExp])[] = [
   // "College" and "university" alone are in the names of towns and employers.
   [
     'graduate',
-    /\b(grads?|graduates?|early careers?|early talent|campus|college program|20\d\d (start|intake))\b/,
+    /\b(grads?|graduates?|early careers?|early talent|campus|college program|freshers?|20\d\d (start|intake))\b/,
   ],
+  // Whoever runs an apprenticeship, or teaches on one, isn't on it.
   [
     'junior',
-    /\b(junior|jr|entry level|apprentice|trainee|(engineer|developer|programmer|scientist) (i|1)|associate( \w+){0,3} (engineer|developer|programmer))\b/,
+    /\b(junior|jr|entry level|apprentices?|trainees?|(apprentice|trainee)ships?(?!( (scheme|program(me)?)s?)? (coordinator|manager|advis[eo]r|officer|assessor|recruiter|tutor|trainer))|(engineer|developer|programmer|scientist) (i|1)|associate( \w+){0,3} (engineer|developer|programmer))\b/,
   ],
 ];
 

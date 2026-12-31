@@ -19,7 +19,7 @@ import { wordsIn, wordsOfEach } from './table-words';
  * `titleNumbers` do. When any of them changes this gets the next number, and the tables that are
  * here are kept again.
  */
-export const FORM = 5;
+export const FORM = 6;
 
 const Packed = z.union([
   z.instanceof(Uint8Array),
