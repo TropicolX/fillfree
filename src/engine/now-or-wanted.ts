@@ -78,4 +78,4 @@ export function asksWhatTheyEarn(field: Field): boolean {
 export const asksWhenAJobBegan = (field: Field): boolean =>
   isInPastPart(field)
     ? !COULD_START.test(plain(field.label))
-    : [asked({ ...field, group: '' }), plain(field.group)].some((words) => JOB_BEGAN.test(words));
+    : JOB_BEGAN.test(asked({ ...field, group: '' }));

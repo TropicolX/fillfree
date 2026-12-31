@@ -23,6 +23,8 @@ describe('a question about pay', () => {
     'How much do you earn?',
     'What salary are you on?',
     'What salary were you on?',
+    'How much are you making?',
+    'What were you being paid?',
     'How much do you get paid?',
     'How much did you get paid?',
     ...['Final salary', 'Final pay', 'Final compensation', 'Ending salary'],
@@ -180,6 +182,8 @@ describe('a question about a start date', () => {
     'Start date of your degree',
     'Start date of current or most recent job',
     'Start date of previous and current role',
+    'Start date of current/last job',
+    'Start date of current employment',
     ...['present', 'prior', 'former', 'recent', 'latest'].map((then) => `${then} job start date`),
   ])('is on a job they have, or had: %s', (label) => {
     expect(asksWhenAJobBegan(field(label))).toBe(true);
@@ -216,6 +220,7 @@ describe('a question about a start date', () => {
       ...['Education and certifications', 'Work experience and skills', 'Experience, 2 of 3'],
       ...['Current job and notice period', 'Details of your current job', 'License 1 (licenses)'],
       ...['Tell us about your current job', 'About your previous employer', 'Certification 2'],
+      ...['Work history', 'Licences'],
     ]) {
       for (const label of ['Start date (MM/YYYY)', 'Start date (required)', 'Started', 'Start *']) {
         expect(asksWhenAJobBegan(field(label, { group })), `${group}: ${label}`).toBe(true);
@@ -254,6 +259,7 @@ describe('a question about a start date', () => {
       ...['', 'Education and availability', 'Education & availability', 'Employment  type'],
       ...['Availability and experience', 'Experience, availability', 'Notice and experience'],
       ...['Preferences and experience', 'Experience: your preference', 'Internship', 'Employer'],
+      ...['Current postal address', 'Ballast roles'],
       ...['Career', 'Application for employment', 'Employment application', 'Types of employment'],
     ]) {
       expect(asksWhenAJobBegan(field('Start date (MM/YYYY)', { group })), group).toBe(false);
