@@ -1,4 +1,4 @@
-import { HE_OR_SHE } from '../made-up-words';
+import { curled, HE_OR_SHE } from '../made-up-words';
 
 /*
  * Somebody they never called he or she (SPEC 2.4: never invent facts about them, nor about anyone
@@ -24,13 +24,17 @@ const VERBS: Readonly<Record<string, string>> = {
   'doesn’t': 'don’t',
 };
 
+/** The next verb of the same one, with nobody else come in between: "she was new and wasn’t sure". */
+const NEXT_VERB =
+  /^((?: (?!(?:and|but|or|so|that|which|who|if|when|where|because|said|was|were|is|are|had|has|the|my|our|an?)(?!\p{L}))[\p{L}’'-]+){0,5} (?:and|but|or) (?:(?:then|also|just|still|really) )?)(was|wasn’t|is|isn’t|has|hasn’t|does|doesn’t)(?!\p{L})/iu;
+
 /** After "she’s", what makes it "has" and not "is": "she’s done it", "she’s already told them". */
 const HAS =
   /^\s+(?:(?:just|already|never|always|only|also) )?(?:\p{L}{2,}ed|been|done|got|gone|had|made|said|told|seen|given|taken|written|found|left|lost|come|become|put|set|kept|sent)(?!\p{L})/iu;
 
 /** What comes after "her" where it's the person and not what's theirs: "I asked her what", "told her." */
 const OBJECT =
-  /^(?:\s*$|\s*[^\s\p{L}]|\s+(?:what|when|where|why|how|who|if|whether|that|to|about|for|with|and|but|or|so|because|as|at|in|on|up|out|off|over|through|by|from|before|after|again|back|a|an|the|exactly|instead|first|directly|straight|not|than|then|while|until|since|it|this|some|more|later|too|i|we|they|you|he|she|my|mine|our|ours|your|his|everything|something|nothing|anything|all|another|any|nicely|quickly|quietly|politely|privately|separately|personally|immediately)(?!\p{L}))/iu;
+  /^(?:\s*$|\s*[^\s\p{L}]|\s+(?:what|when|where|why|how|who|if|whether|that|to|about|for|with|and|but|or|so|because|as|at|in|on|up|out|off|over|through|by|from|before|after|again|back|a|an|the|exactly|instead|around|down|which|during|once|twice|yesterday|today|there|first(?=\s*(?:$|[^\s\p{L}]))|directly|straight|not|than|then|while|until|since|it|this|some|more|later|too|i|we|they|you|he|she|my|mine|our|ours|your|his|everything|something|nothing|anything|all|another|any|nicely|quickly|quietly|politely|privately|separately|personally|immediately)(?!\p{L}))/iu;
 
 /** ... and where it takes the word before as well: "let her know", "helped her find", "gave her two". */
 const OBJECT_AFTER: readonly (readonly [before: RegExp, after: RegExp])[] = [
@@ -39,6 +43,7 @@ const OBJECT_AFTER: readonly (readonly [before: RegExp, after: RegExp])[] = [
     /(?<!\p{L})(?:help(?:ed|ing)?|made|make|making|had|saw|watched|heard)\s+$/iu,
     /^\s+(?:know|find|get|do|see|feel|understand|finish|carry|fix|set|write|go|move|make|start|learn|pick|sort|look|read|run|open|close|check|try|wait|late|happy|angry)(?!\p{L})/iu,
   ],
+  [/(?<!\p{L})(?:sent|took|drove|walked|brought)\s+$/iu, /^\s+home(?!\p{L})/iu],
   [
     /(?<!\p{L})(?:gave|give|giving|sent|told|showed|offered|paid|lent)\s+$/iu,
     /^\s+(?:one|two|three|four|five|six|ten|half|\d+)(?!\p{L})/iu,
@@ -61,9 +66,11 @@ const like = (said: string, word: string): string =>
   /^\p{Lu}/u.test(said) ? word.charAt(0).toUpperCase() + word.slice(1) : word;
 
 /** Some English with "they" for a he or a she that `told`, everything they gave, never says. */
-export function asThey(text: string, told: string): string {
+export function asThey(written: string, told: string): string {
+  // Their AI may type either apostrophe: "she's" and "she’s".
+  const text = curled(written);
   const [he, she] = HE_OR_SHE.map(([said, from = said]) => said.test(text) && !from.test(told));
-  if (he !== true && she !== true) return text;
+  if (he !== true && she !== true) return written;
   const subject = [he === true ? 'he' : '', she === true ? 'she' : ''].filter(Boolean).join('|');
   const doing = new RegExp(
     String.raw`(?<!\p{L})(${subject})(?!\p{L})(?:(’s)(?!\p{L})|( (?:${HOW} )?)(${WORD}))?`,
@@ -89,12 +96,23 @@ export function asThey(text: string, told: string): string {
         : between === undefined || verb === undefined
           ? ''
           : `${between}${VERBS[verb.toLowerCase()] ?? plain(verb)}`;
-    return `${words.slice(0, found.index)}${like(who, 'they')}${does}${words.slice(found.index + whole.length)}`;
+    const rest = words
+      .slice(found.index + whole.length)
+      .replace(
+        NEXT_VERB,
+        (_, and: string, next: string) => `${and}${VERBS[next.toLowerCase()] ?? next}`,
+      );
+    return `${words.slice(0, found.index)}${like(who, 'they')}${does}${rest}`;
   }, inTurn);
   const others: (readonly [RegExp, string])[] = [
     ...(he === true
       ? ([
           [/(?<!\p{L})him(?!\p{L})/giu, 'them'],
+          // "It was his." is "theirs", as "hers" is.
+          [
+            /(?<!\p{L})his(?=\s*(?:$|[^\s\p{L}\p{N}]|(?:and|but|or|so|not|too)(?!\p{L})))/giu,
+            'theirs',
+          ],
           [/(?<!\p{L})his(?!\p{L})/giu, 'their'],
           [/(?<!\p{L})himself(?!\p{L})/giu, 'themselves'],
         ] as const)

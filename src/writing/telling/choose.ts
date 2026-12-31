@@ -1,3 +1,4 @@
+import { languageOf } from '../../questions/language';
 import { brokenBy, wordsIn } from '../../questions/rules';
 import { opensStock } from '../as-a-letter';
 import { echoesIn } from '../echoes';
@@ -106,15 +107,25 @@ export function wordsOf({ sentences }: Version, isBullets = false): string {
 }
 
 /**
+ * Whether they told it in another language than the answer's: its words are then none of theirs,
+ * and only what a version says each sentence is from can say what it keeps.
+ */
+const isTranslated = ({ facts, language }: Telling): boolean => {
+  const its = languageOf(facts.map(({ text }) => text).join('\n'));
+  return its !== undefined && its !== language;
+};
+
+/**
  * The facts a version leaves out: one no sentence says it's from, or that has next to none of its
  * words there; unless most of its words are in the answer, as an AI can count wrong.
  */
-const leftOut = ({ sentences }: Version, words: string, facts: readonly Fact[]): Fact[] =>
-  facts.filter(({ text, tells }, at) => {
+const leftOut = ({ sentences }: Version, words: string, telling: Telling): Fact[] =>
+  telling.facts.filter(({ text, tells }, at) => {
+    const cited = sentences.some(({ from }) => from.includes(at + 1));
+    if (isTranslated(telling)) return !cited;
     const share = shareOf(text, words);
     // What they told at length is never all told again.
     if (tells === 'said') return share < 0.15;
-    const cited = sentences.some(({ from }) => from.includes(at + 1));
     return cited ? share < 0.1 : share < 0.5;
   });
 
@@ -135,7 +146,8 @@ export function judged(written: Version, telling: Telling): Judged {
   const { where, also = [], unsent } = telling;
   const told = facts.map(({ text }) => text).join('\n');
   const isEnglish = language === 'en';
-  const version = isEnglish ? withThey(written, told) : written;
+  const isTheirs = !isTranslated(telling);
+  const version = isEnglish && isTheirs ? withThey(written, told) : written;
   const isBullets = rules.some(({ kind }) => kind === 'bullets');
   const words = wordsOf(version, isBullets);
   const known = [question, resume ?? '', job?.title ?? '', where ?? '', ...also].join('\n');
@@ -146,16 +158,30 @@ export function judged(written: Version, telling: Telling): Judged {
     ...madeUpIn(words, {
       told,
       known,
-      isEnglish,
+      // Their words and the answer's are held together only where they're one language's.
+      isEnglish: isEnglish && isTheirs,
       ending: facts.find(({ tells }) => tells === 'ended')?.text ?? '',
       company: job?.company ?? '',
       sums: theirs,
-    }).map(({ what, words: said }) => ({ why: what, words: said })),
-    ...echoesIn(words, { examples, answers: beside, given: told, asked: question }).map((said) => ({
+    })
+      // German writes every noun as a name is written, so only a name of two words is known for one.
+      .filter(
+        ({ what, words: said }) => what !== 'a name' || language !== 'de' || said.includes(' '),
+      )
+      // "Two" of "deux" can't be told from one made up, so only a figure can.
+      .filter(({ what, words: said }) => what !== 'a number' || isTheirs || /\d/u.test(said))
+      .map(({ what, words: said }) => ({ why: what, words: said })),
+    // Where it was is said in each answer about it.
+    ...echoesIn(words, {
+      examples,
+      answers: where === undefined ? beside : beside.map((one) => one.replaceAll(where, '. ')),
+      given: told,
+      asked: question,
+    }).map((said) => ({
       why: 'an echo' as const,
       words: said,
     })),
-    ...leftOut(version, words, facts).map(({ text }) => ({
+    ...leftOut(version, words, telling).map(({ text }) => ({
       why: 'a fact left out' as const,
       words: text,
     })),
@@ -169,14 +195,15 @@ export function judged(written: Version, telling: Telling): Judged {
       .map(([gap]) => gap)
       .filter((gap) => !`${theirs}\n${question}`.includes(gap))
       .map((gap) => ({ why: 'a gap' as const, words: gap })),
-    ...(unsent?.hasLeft === true ? sentencesOf(words) : [])
+    ...(isEnglish && unsent?.hasLeft === true ? sentencesOf(words) : [])
       .filter((sentence) => doesNow(sentence.words))
       .map((sentence) => ({ why: 'a job left, told as now' as const, words: sentence.words })),
   ];
   const turnDown = (why: Refused, said: string) => refused.push({ why, words: said });
   if (words === '') turnDown('nothing', '');
   if (opensStock(words)) turnDown('a letter', words);
-  if (/^\s*[-*•]\s/mu.test(words) && !isBullets) turnDown('a list', words);
+  if (!isBullets && version.sentences.some(({ text }) => /^\s*[-*•]\s/mu.test(text)))
+    turnDown('a list', words);
   if (readsAsMachine(habits)) {
     turnDown('an AI’s habits', habits.map(({ habit }) => habit).join(', '));
   }
@@ -213,7 +240,8 @@ function costOf({ sentences }: Version, words: string, telling: Telling): number
     (isToldByThem && last?.added.trim() !== '' ? 1.5 : 0) +
     (wordsIn(last?.text ?? '').length <= 6 ? 1.5 : 0) +
     0.1 * over -
-    6 * shareOf(told, words)
+    // In another language none of their words are kept, however well it's told.
+    (isTranslated(telling) ? 0 : 6 * shareOf(told, words))
   );
 }
 

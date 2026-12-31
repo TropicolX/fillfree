@@ -146,6 +146,42 @@ describe('a version', () => {
     expect(why(some, { facts: [{ tells: 'did', text: said }] })).toEqual(['a fact left out']);
   });
 
+  it('is held to the facts it says it’s from where they told it in another language', () => {
+    const french: Version = {
+      sentences: [
+        say('Il n’y avait personne pour ouvrir la rampe du ferry de nuit.', [1]),
+        say('J’ai demandé à l’équipe de jour qui pouvait rester et on a échangé des pauses.', [2]),
+        say('Il est parti en retard et des passagers étaient agacés.', [3]),
+      ],
+    };
+    expect(why(french, { language: 'fr' })).toEqual([]);
+    expect(why({ sentences: french.sentences.slice(0, 2) }, { language: 'fr' })).toEqual([
+      'a fact left out',
+    ]);
+    // And told in French for an English form.
+    const facts = french.sentences.map(({ text }, at) => ({
+      tells: (['started', 'did', 'ended'] as const)[at] ?? ('did' as const),
+      text,
+    }));
+    expect(why(GOOD, { facts })).toEqual([]);
+    expect(why(withMore('There were 40 cars waiting.'), { facts })).toEqual(['a number']);
+  });
+
+  it('may say a German noun that isn’t theirs, and no name that isn’t', () => {
+    const facts = [
+      { tells: 'did' as const, text: 'Ich habe die Rampe geöffnet und die Autos sind gefahren.' },
+    ];
+    const german = (more: string): Version => ({
+      sentences: [
+        say(
+          `Ich habe die Rampe geöffnet, weil ich niemanden ${more} stehen lassen wollte, und die Autos sind gefahren.`,
+        ),
+      ],
+    });
+    expect(why(german('im Regen'), { facts, language: 'de' })).toEqual([]);
+    expect(why(german('bei Femi Pike'), { facts, language: 'de' })).toEqual(['a name']);
+  });
+
   it('is no gap where the brackets are their own', () => {
     const signed = withMore('The gate said [closed] on it.');
     expect(why(signed)).toEqual(['a gap']);
@@ -173,6 +209,8 @@ describe('a version', () => {
     expect(why(GOOD, { rules: [{ kind: 'most-words', count: 20 }] })).toEqual(['a rule broken']);
     expect(why({ sentences: [] })).toContain('nothing');
     expect(why({ sentences: [say('- The ferry had nobody down.'), DID, END] })).toContain('a list');
+    const later = { ...END, text: `- ${END.text}` };
+    expect(why({ sentences: [START, DID, later] })).toEqual(['a list']);
     expect(why({ sentences: [say('Dear hiring manager,'), START, DID, END] })).toContain(
       'a letter',
     );
@@ -184,12 +222,31 @@ describe('a version', () => {
       'a job left, told as now',
     );
     expect(why(now, { unsent: { theirs: '', hasLeft: false } })).toEqual([]);
+    // In another language there's nothing to tell it by.
+    const dutch = 'De ploeg bleef en we hebben twee pauzes geruild voor de boot.';
+    expect(
+      why(
+        { sentences: [say(dutch)] },
+        {
+          language: 'nl',
+          facts: [{ tells: 'did', text: dutch }],
+          unsent: { theirs: '', hasLeft: true },
+        },
+      ),
+    ).toEqual([]);
   });
 
   it('may name where it was, and say what the request itself told of it', () => {
     const named = withMore('It was at Kelp Ferries.');
     expect(why(named)).toContain('a name');
     expect(why(named, { where: 'Kelp Ferries' })).toEqual([]);
+    // As each answer about it does.
+    const beside = ['For the crew at Kelp Ferries I kept the log.'];
+    const same = withMore('It was for the crew at Kelp Ferries.');
+    expect(why(same, { where: 'Kelp Ferries', beside })).toEqual([]);
+    expect(why(same, { where: 'Harbour Ferries', beside, resume: 'Kelp Ferries' })).toEqual([
+      'an echo',
+    ]);
   });
 
   it('leaves a part nothing answers for them to add, but not most of the question', () => {

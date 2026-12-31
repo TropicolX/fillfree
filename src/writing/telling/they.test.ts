@@ -36,6 +36,23 @@ describe('somebody they never called he or she', () => {
         'I gave them two days. I liked their two lists.',
       ],
       ['I saw her open the gate by her open door.', 'I saw them open the gate by their open door.'],
+      [
+        'It was her first week and I asked her first.',
+        'It was their first week and I asked them first.',
+      ],
+      ['I showed her around.', 'I showed them around.'],
+      ['I asked her yesterday, and sat her down.', 'I asked them yesterday, and sat them down.'],
+      ['I sent her home. I liked her home.', 'I sent them home. I liked their home.'],
+      [
+        'The mistake was his, not mine. It was his.',
+        'The mistake was theirs, not mine. It was theirs.',
+      ],
+      ['She was new and wasn’t sure where to go.', 'They were new and weren’t sure where to go.'],
+      ['She was upset and was about to leave.', 'They were upset and were about to leave.'],
+      // Somebody or something else's verb is left as it is.
+      ['She knew the ramp was wet and was old.', 'They knew the ramp was wet and was old.'],
+      ['She liked it and it was fine.', 'They liked it and it was fine.'],
+      ['She\x27s fine and she wasn\x27t sure.', 'They’re fine and they weren’t sure.'],
       ['I helped her team with it.', 'I helped their team with it.'],
       ['I told her everything, quietly.', 'I told them everything, quietly.'],
       ['I was annoyed and so was she.', 'I was annoyed and so were they.'],
