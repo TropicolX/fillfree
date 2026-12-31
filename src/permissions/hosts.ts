@@ -54,6 +54,7 @@ const JOB_SYSTEMS = [
     pattern: 'https://recruiting.paylocity.com/*',
     use: 'Postings on Paylocity, as you open a job',
   },
+  { pattern: 'https://www.applitrack.com/*', use: 'Postings on AppliTrack, as you open a job' },
 ] as const;
 
 /** Applying: autofill, Ask AI, the agent and spotting a finished application (SPEC 4.7 to 4.11). */

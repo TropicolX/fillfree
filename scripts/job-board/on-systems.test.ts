@@ -1043,7 +1043,11 @@ describe('reading a system whose jobs need what it says of their employer', () =
   const front = frontOf('Kelpwick School District');
 
   it('has its jobs where their employer is, and asks for that once', async () => {
-    const jobs = { 1: { title: 'Night Cook' }, 2: { title: 'Diver' }, 4: { closes: '2/1/2027' } };
+    const jobs = {
+      1: { title: 'Night&nbspCook' },
+      2: { title: 'Diver' },
+      4: { closes: '2/1/2027' },
+    };
     const { ask, asked } = there({ [KELPWICK]: { jobs, front } });
     await readSystems(folder, ask, NOW);
     expect(asked).toEqual(['kelpwick', 'kelpwick front']);

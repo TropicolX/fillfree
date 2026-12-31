@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { jobIn, markupOf } from '../page/posting/data-on-page';
+import { APPLITRACK, jobAsked, postingAsked } from './applitrack';
 import type { Markup } from './description';
 import { ask, askPage, POSTING_WAIT } from './lookup';
 
@@ -84,6 +85,15 @@ const Gem = z.array(z.object({ absolute_url: z.string(), content: z.string() }))
 const Zoho = z.object({ data: z.tuple([z.object({ Job_Description: z.string() })]) });
 
 const SYSTEMS: readonly System[] = [
+  {
+    domains: [APPLITRACK],
+    // A job's page there is empty until a script of its own has asked for the job.
+    at: jobAsked,
+    read: async (address, send) => {
+      const page = await askPage(address, send, POSTING_WAIT);
+      return page === undefined ? undefined : postingAsked(page);
+    },
+  },
   // JazzHR's pages have their data for some 90 days alone.
   { domains: ['applytojob.com'], read: onPage(partAt('#job-description')) },
   {
