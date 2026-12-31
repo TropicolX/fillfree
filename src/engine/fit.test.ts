@@ -98,7 +98,19 @@ describe('fitting a value to its field', () => {
     expect(['45,000', '£45,000', '$ 1,045,000.50', '25.50 '].map(amount)).toEqual([
       ...['45000', '45000', '1045000.50', '25.50'],
     ]);
-    const notOne = ['£45,000 to £55,000', '45,00', '45k', '£45,000 a year', '45,0000', '€45.000'];
+    expect(['₹12,00,000', '1,20,00,000', 'US$45,000', 'SEK 45,000'].map(amount)).toEqual([
+      ...['1200000', '12000000', '45000', '45000'],
+    ]);
+    const notOne = [
+      '£45,000 to £55,000',
+      '45,00',
+      '45k',
+      '£45,000 a year',
+      '45,0000',
+      '€45.000',
+      '12,00',
+      'Sek 45',
+    ];
     expect(notOne.filter((said) => amount(said) !== undefined)).toEqual([]);
     // Within the page's own limits, as numbers.
     const pay = field({ kind: 'number', limits: { min: '30000', max: '60000' } });

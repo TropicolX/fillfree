@@ -5,31 +5,45 @@
  * and come back as a number, and is read as a number field from then on.
  */
 
-/** A number by itself, as a page may write one: "52,000", "€52.000,50", "-5", "25.5". */
-const NUMBER = /^(\p{Sc}\s?)?-?(\d{1,3}([.,'’\s]\d{3})+|\d+)([.,]\d+)?(\s?\p{Sc})?$/u;
+/** Money's own mark beside a number: "£", "US$", "SEK". */
+const MONEY = String.raw`(?:[A-Z]{0,3}\p{Sc}|[A-Z]{3})`;
+/** One amount, as a person or a page may write it: "52,000", "€52.000,50", "₹12,00,000". */
+const AMOUNT = new RegExp(
+  String.raw`^(?:${MONEY}\s?)?-?(?:\d{1,3}(?:[.,'’\s]\d{3})+|\d{1,2}(?:,\d{2})+,\d{3}|\d+)(?:[.,]\d+)?(?:\s?${MONEY})?$`,
+  'u',
+);
 
 /** Its value, the last mark being the decimal's where one or two figures follow it. */
-function valueOf(number: string): number {
+function valueOf(amount: string): number {
   const [, whole = '', cents = '0'] =
-    /^(.*?)(?:[.,](\d{1,2}))?$/u.exec(number.replace(/[\p{Sc}\s-]/gu, '')) ?? [];
+    /^(.*?)(?:[.,](\d{1,2}))?$/u.exec(amount.replace(/[^\d.,]/g, '')) ?? [];
   return Number(`${whole.replace(/\D/g, '')}.${cents}`);
 }
 
-/** Words, or amounts of money or a number with a mark in it: more than figures in a row say. */
-const SAYS_MORE = /[\p{L}\p{Sc}]|\d[.,]\d/u;
-
-/** A phone as it's written: from its code or a bracket, or in three groups or more with dots. */
-const PHONE = /^(?:[+(][\d\s().-]+|\d{2,4}(?:\.\d{2,4}){2,})$/;
+/** Two amounts and a dash: one set apart, or a hyphen between two with marks. No phone's zero. */
+const RANGE =
+  /^[1-9][\d.,]*(?:\s?[–—]\s?|\s-\s)[1-9][\d.,]*$|^[1-9]\d*[.,]\d[\d.,]*-[1-9]\d*[.,]\d[\d.,]*$/;
+/** Anything but figures and the marks an amount has. */
+const NOT_FIGURES = /[^\p{Sc}\d.,'’\s]/u;
 const figures = (text: string) => text.replace(/\D/g, '');
+
+/** Whether all that's left of what was given is a number, its figures run together, or marks. */
+const isNumberOf = (given: string, kept: string) =>
+  AMOUNT.test(kept) || (!NOT_FIGURES.test(kept) && figures(given).startsWith(figures(kept)));
 
 /**
  * Whether a page kept only a number of what was put in its box, which said something else: words,
- * two amounts, or another number. A phone's own shape, or a mark of money left out, isn't that.
+ * two amounts, or another amount. Figures with marks that are neither, as in a phone, a date or an
+ * ID, are the page's to write its own way.
  */
 export function keptOnlyANumber(given: string, kept: string): boolean {
-  if (!NUMBER.test(kept.trim()) || !SAYS_MORE.test(given)) return false;
-  if (PHONE.test(given.trim()) && figures(given) === figures(kept)) return false;
-  return !NUMBER.test(given.trim()) || valueOf(given) !== valueOf(kept);
+  const [said, left] = [given.trim(), kept.trim()];
+  if (AMOUNT.test(said)) {
+    return /[^\d\s-]/.test(said) && AMOUNT.test(left) && valueOf(said) !== valueOf(left);
+  }
+  return (
+    left !== said && (/\p{L}|\p{Sc}/u.test(said) || RANGE.test(said)) && isNumberOf(said, left)
+  );
 }
 
 const known = new WeakSet<Element>();
