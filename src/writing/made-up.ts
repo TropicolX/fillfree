@@ -86,21 +86,22 @@ export function madeUpIn(answer: string, given: Given): MadeUp[] {
   ];
   if (!isEnglish) return found;
   const happened = text.replace(THOUGHTS, ' ');
+  // An opinion claims nothing, unless it's of what they did: "I believe I led it well".
+  const claimed = text.replace(THOUGHTS, (thought) =>
+    DOES_THEMSELVES.test(thought) ? thought : ' ',
+  );
   const hold = (what: MadeUpKind, words: string, groups: readonly Group[]) => {
     for (const [said, from = said] of groups) {
       const one = said.exec(words)?.[0];
       if (one !== undefined && !from.test(told)) found.push({ what, words: one });
     }
   };
-  hold('a person', happened, PEOPLE);
+  // The company's own people are nobody in the story: "how I’d treat your customers".
+  hold('a person', happened.replace(/(?<!\p{L})your (?:\p{L}+ )?\p{L}+/giu, ' '), PEOPLE);
   hold('he or she', text, HE_OR_SHE);
-  hold('something done', happened, DONE);
+  hold('something done', claimed, DONE);
   hold('a length of time', happened, timesIn(happened));
   hold('a result', happened, RESULTS);
-  // An opinion claims nothing, unless it's of what they did: "I believe I led it well".
-  const claimed = text.replace(THOUGHTS, (thought) =>
-    DOES_THEMSELVES.test(thought) ? thought : ' ',
-  );
   for (const { words } of sentencesOf(claimed)) {
     for (const claim of claimsOf(words, told)) found.push({ what: 'a bigger part', words: claim });
   }
@@ -127,6 +128,11 @@ const NEXT_ONE = new RegExp(
   'u',
 );
 
+/** A word that says it was done, whatever its verb; another only says so as it's written: "built". */
+const PAST = /(?:ed|ing)$/iu;
+const HAD_TO = /(?<!\p{L})had to (\p{L}+)/giu;
+const asWritten = (word: string) => `=${word.toLowerCase()}`;
+
 /** The words said of "I" and of anyone else, each by its stem: up to the next one doing something. */
 function saidOf(told: string): { mine: Set<string>; others: Set<string> } {
   const mine = new Set<string>();
@@ -138,7 +144,11 @@ function saidOf(told: string): { mine: Set<string>; others: Set<string> } {
       // Only the first part can start with nobody, as every other starts where somebody does.
       if ((who === undefined && at === 0) || who?.toLowerCase() === 'it') return;
       const said = part.slice(who?.length ?? 0).match(/\p{L}+/gu) ?? [];
-      for (const word of said) (who === 'I' ? mine : others).add(stemOf(word));
+      if (who === 'I') for (const word of said) mine.add(stemOf(word));
+      // "They asked me to fix it" isn't them having fixed it, and "we had to test it" is.
+      else for (const word of said) others.add(PAST.test(word) ? stemOf(word) : asWritten(word));
+      for (const [, verb = ''] of who === 'I' ? [] : part.matchAll(HAD_TO))
+        others.add(stemOf(verb));
     });
   return { mine, others };
 }
@@ -148,7 +158,7 @@ function toldAsMine(text: string, told: string): string[] {
   const { mine, others } = saidOf(told);
   const done = [...text.matchAll(DOING)].filter(([, verb = '']) => {
     const stem = stemOf(verb);
-    return others.has(stem) && !mine.has(stem);
+    return (others.has(stem) || others.has(asWritten(verb))) && !mine.has(stem);
   });
   return [...new Set(done.map(([words]) => words))];
 }
