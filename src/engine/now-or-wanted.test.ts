@@ -120,12 +120,16 @@ describe('a question about pay', () => {
     expect(asksWhatTheyEarn(field('Salary', { group: 'Your current package' }))).toBe(true);
     for (const group of [
       ...['Work experience', 'Employment history', 'Employment', 'Experience 2'],
-      ...['Work experience:', 'Work experience (optional)'],
+      ...['Work experience:', 'Work experience (optional)', 'Work experience details'],
+      ...['Your current job', 'Current employment', 'Previous employment'],
     ]) {
-      for (const label of ['Salary', 'Starting salary', 'Ending salary', 'Final salary']) {
+      for (const label of [
+        ...['Salary', 'Starting salary', 'Ending salary', 'Final salary', 'Salary range'],
+        ...['Pay band', 'Current salary', 'Current and expected salary'],
+      ]) {
         expect(asksWhatTheyEarn(field(label, { group })), `${group}: ${label}`).toBe(true);
       }
-      for (const label of ['Salary expectations', 'Expected salary', 'Salary range']) {
+      for (const label of ['Salary expectations', 'Desired salary', 'Salary goal']) {
         expect(asksWhatTheyEarn(field(label, { group })), `${group}: ${label}`).toBe(false);
       }
     }
@@ -180,6 +184,8 @@ describe('a question about a start date', () => {
       ...['Education & training', 'Education and training', 'Past jobs', 'Previous roles'],
       ...['Previous positions', 'Previous posts', 'Previous employers', 'Previous companies'],
       ...['Schools', 'Colleges', 'Universities', 'Degrees', 'Courses'],
+      ...['Work experience details', 'Education detail', 'Educational background'],
+      ...['Current employer information', 'Previous employer info', 'Employment background'],
     ]) {
       for (const label of ['Start date (MM/YYYY)', 'Start date (required)', 'Started', 'Start *']) {
         expect(asksWhenAJobBegan(field(label, { group })), `${group}: ${label}`).toBe(true);

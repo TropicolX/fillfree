@@ -24,8 +24,10 @@ const EARNS =
 /** Theirs, and what they earn unless something says it's what they'd like: "What is your salary?". */
 const WHAT_IS = /\bwhat(?:'s| is| are| was| were) your\b/;
 const LIKED = new RegExp(
-  String.raw`${WANTED}|\b(?:anticipated|aspirations?|bands?|goals?|minimum|needs?|preferences?|range)\b`,
+  String.raw`${WANTED}|\b(?:anticipated|aspirations?|goals?|minimum|needs?|preferences?)\b`,
 );
+/** Theirs to name for a new job, but in a part on a past one it's what that one paid. */
+const RANGE = /\b(?:bands?|range)\b/;
 
 /** The day a job they have, or had, began: "Current job start date", "Current or last role". */
 const THEN = '(?:current|present|previous|prior|former|past|last|(?:most )?recent|latest)';
@@ -43,10 +45,10 @@ const JOB_BEGAN = new RegExp(
 
 /**
  * A part's own heading, for whatever it asks, with no word of something else after it: "Employment
- * history", "Work experience (optional)", but not "Employment type".
+ * details", "Work experience (optional)", but not "Employment type".
  */
 const PAST_PART = new RegExp(
-  String.raw`^(?:(?:your|my|the) )?(?:${PAST}|${JOB}|employment)(?: (?:and|&) training)?(?! *[\p{L}&])`,
+  String.raw`^(?:(?:your|my|the) )?(?:${PAST}|${JOB}|employment|educational)(?: (?:and|&) training)?(?: (?:background|details?|info(?:rmation)?))?(?! *[\p{L}&])`,
   'u',
 );
 /** In such a part, still the job they'd take: "When could you start?", "Desired start date". */
@@ -60,8 +62,10 @@ const isInPastPart = ({ group }: Field) => PAST_PART.test(plain(group));
 
 /** Whether a question about pay asks, or asks too, what they earn or have earned. */
 export function asksWhatTheyEarn(field: Field): boolean {
-  const words = asked(field).replace(WE_ASK, ' ');
-  const isTheirs = WHAT_IS.test(words) || isInPastPart(field);
+  const inPastPart = isInPastPart(field);
+  // The "current" of "Your current job" isn't the pay's: "Desired salary" can be asked there.
+  const words = asked(inPastPart ? { ...field, group: '' } : field).replace(WE_ASK, ' ');
+  const isTheirs = inPastPart || (WHAT_IS.test(words) && !RANGE.test(words));
   if (EARNS.test(words) || (isTheirs && !LIKED.test(words))) return true;
   return SAYS_NOW.test(words.replace(WANTED_NOW, ' '));
 }
