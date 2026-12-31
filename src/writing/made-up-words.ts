@@ -245,13 +245,19 @@ export const NOT_ALL_WELL = any(
 /** Who else could start the next thing that happened: "so a colleague tested it". */
 const NEXT = 'I|we|he|she|they|it|my|our|the|an?|another|some(?:one|body)|every(?:one|body)';
 /** What was done, as the next word after "and": "I was worried and rang them", not "and tired". */
-export const NEXT_DONE = String.raw`(?:\p{L}+ly |also |just )?(?!(?:annoy|stress|tir|embarrass|frustrat|reliev|worri|scar|pleas|asham|confus|surpris|rush|pressur|bother|interest|excit|need)ed(?!\p{L}))(?:\p{L}+ed|rang|sent|wrote|met|sat|made|took|went|came|told|gave|had|got|stayed|spoke|read|ran|built|drew|led|put|taught)`;
+export const NEXT_DONE = String.raw`(?:\p{L}+ly |also |just )?(?!(?:annoy|stress|tir|embarrass|frustrat|reliev|worri|scar|pleas|asham|confus|surpris|rush|pressur|bother|interest|excit|need)ed(?!\p{L}))(?:\p{L}+ed|rang|sent|wrote|met|sat|made|took|went|came|told|gave|had|got|stayed|spoke|read|ran|built|drew|led|put|taught|found|chose|sold|bought|brought|paid|kept|won|began|caught|held|cut|set|left)`;
 const LIKELY = '(?:would|could|might|should|wouldn’t|couldn’t|’d)';
-/** A thought goes on until the next thing that happened, or a mark. */
+/** A comma in a list of single words: "customers, drivers and suppliers", not "worried, rang and emailed". */
+const LISTED = String.raw`,(?= (?!(?:${NEXT}|${NEXT_DONE})(?!\p{L}))(?:\p{L}+(?:, \p{L}+)*,? )?(?:and|or) \p{L}+[.,;!?])`;
+/** A thought goes on until the next thing that happened, or a mark that isn't inside a list. */
 const thought = (starts: string, ends: string) =>
-  String.raw`(?:${starts})(?!\p{L})(?:(?! ${ends}(?:so|and|but|then|because) (?:then )?(?:(?:${NEXT})(?!\p{L})(?!(?:(?: \p{L}+){0,2} |)${LIKELY})|${NEXT_DONE}(?!\p{L})))(?! - )[^.,;:!?()–—\n])*`;
-/** What they'd do in the job, but not "I’ll never forget when they praised me", which says it was so. */
-const WOULD_DO = String.raw`(?:(?:’ll| will| can)(?!(?:’t)?(?: (?:\p{L}+ly|always|still|never))* (?:(?:forget|remember)(?! to)|recall|say(?! (?:no|yes|sorry|hello|thank\p{L}*|so|if|when)(?!\p{L}))|(?:show|see|tell you) (?:that|how))(?!\p{L}))| look forward)`;
+  String.raw`(?:${starts})(?!\p{L})(?:(?! ${ends}(?:so|and|but|then|because) (?:then )?(?:(?:${NEXT})(?!\p{L})(?!(?:(?: \p{L}+){0,2} |)${LIKELY})|${NEXT_DONE}(?!\p{L})))(?! - )(?:[^.,;:!?()–—\n]|${LISTED}))*`;
+/** What they'd do, by a verb that can't be the past: "I’d treat", not "I’d told" nor "I’d put". */
+const BY_WOULD = String.raw` would(?!(?:n’t| not)? have(?!\p{L}))|’d(?= (?:(?:also|always|never|still|just) )?(?:be|bring|treat|help|make|take|keep|give|ask|tell|call|phone|listen|apologi[sz]e|work|do|get|go|start|try|use|look|show|offer|talk|speak|check|explain|thank)(?!\p{L}))`;
+/** What says it was so, after "will" or "can": "I’ll admit they praised me", "I can still picture it". */
+const SAYS_SO = String.raw`(?:(?:forget|remember)(?! to)|recall|admit|add that|tell you(?! (?:if|when|so)(?!\p{L}))|(?<=still )(?:see|hear|picture)|say(?! (?:no|yes|sorry|hello|thank\p{L}*|so|if|when)(?!\p{L}))|(?:show|see) (?:that|how))(?!\p{L})`;
+/** What they'd do in the job, but not "I’ll never forget when they praised me". */
+const WOULD_DO = String.raw`(?:(?:’ll| will| can|${BY_WOULD})(?!(?:n?’t)?(?: (?:\p{L}+ly|always|still|never))* ${SAYS_SO})| look forward)`;
 /** Glad or proud that it did happen: "I was proud that my manager praised me", "I’m glad I stayed". */
 const THAT_IT_DID = String.raw`(?<=(?:glad|proud|like|love|enjoy) )(?:of )?(?:that |how )?(?:I|we|he|she|they|it|(?:some|every)(?:one|body)|(?<=(?:that|how) )\p{L}+|(?:my|our|the|an?)(?: \p{L}+){1,3}?|(?:customers|people|bookings|sales)) (?:(?:was|were|had|\p{L}+ly) )*(?:was|were|${NEXT_DONE})(?!\p{L})`;
 const HOW = '(?: (?:just|only|really|also|still|always))?';
@@ -267,13 +273,15 @@ export const THOUGHTS = new RegExp(
       '',
     ),
     thought(
-      String.raw`(?:I|we)(?:${HOW} (?:felt|feel|like|love|enjoy|w(?:as|ere) (?:worried|afraid|scared|nervous|proud|glad))|(?:’m|’re| am| are) (?:worried|afraid|proud|glad))`,
+      String.raw`(?:I|we)(?:${HOW} (?:felt|feel|like|love|enjoy|care about|w(?:as|ere) (?:worried|afraid|scared|nervous|proud|glad))|(?:’m|’re| am| are) (?:worried|afraid|proud|glad))`,
       String.raw`(?:when|after|once|while|as soon as|until)(?!\p{L})|(?<=(?:glad|proud) )(?:to (?:say|have(?! (?:you|an?|the|my|your)(?!\p{L})))|(?:of )?having)(?!\p{L})|${THAT_IT_DID}| `,
     ),
     thought(
       String.raw`so (?:that )?(?:(?!(?:and|but|then) )\p{L}+ ){1,4}(?:would|could|wouldn’t|couldn’t)`,
       '',
     ),
+    // What they'd do if it came up: "if a customer was upset, I’d listen".
+    String.raw`(?<!(?:ask|asked|asking|see|check|checked|know|wonder|wondered) )if [^.,;:!?()–—\n]+,? (?=(?:then )?(?:I|we)${WOULD_DO})`,
   ].join('|')})`,
   'giu',
 );
@@ -285,7 +293,8 @@ const NO_DOING = [
   'see|saw|hear|heard|mean|meant|expect|expected|prefer|preferred|trust|trusted|agree|agreed',
   'enjoy|enjoyed|learn|learned|learnt|believe|believed|understand|understood|appreciate|appreciated',
   'realised|realized|noticed|remember|remembered|guess|guessed|figured|worried|minded|cared',
-  'struggled|wait|waited|stay|stayed|stood|sat|come|came|arrived|leave|left',
+  // ... nor what they said, which makes their part no bigger.
+  'say|said|struggled|wait|waited|stay|stayed|stood|sat|come|came|arrived|leave|left',
   'not|never|and|or|to|of|in|on|at',
 ].join('|');
 
@@ -295,8 +304,10 @@ export const DOING = new RegExp(
   'gu',
 );
 
+/** When or where it was, before who did it: "that night my manager fixed it". */
+const OPENS = String.raw`(?:[Tt]hat|[Tt]his|[Ll]ast|[Oo]ne|[Oo]n|[Ii]n|[Aa]t|[Dd]uring|[Yy]esterday|[Ll]ater|[Ee]ventually|[Oo]nce|[Ff]irst|[Ff]inally)(?: (?!(?:I|we|they|he|she|it|and|or)(?!\p{L}))[\p{L}\p{N}’]+){0,3}`;
 /** Someone other than them, or them with others, where a clause starts: "and my manager fixed it". */
-const STARTS = String.raw`(?<=^|[.,;:!?–—\n]\s*|(?<!\p{L})(?:[Aa]nd|[Bb]ut|[Ss]o|[Tt]hen|[Bb]ecause|[Ww]hile|[Ww]hen|[Aa]s|that|where|[Aa]fter|[Bb]efore|[Uu]ntil|[Ii]f) )`;
+const STARTS = String.raw`(?<=^|[.,;:!?–—\n]\s*|(?<!\p{L})(?:[Aa]nd|[Bb]ut|[Ss]o|[Tt]hen|[Bb]ecause|[Ww]hile|[Ww]hen|[Aa]s|that|where|[Aa]fter|[Bb]efore|[Uu]ntil|[Ii]f) |(?:^|[.,;:!?–—\n]\s*|(?<!\p{L})(?:[Aa]nd|[Bb]ut|[Ss]o) )${OPENS} )`;
 const SOMEBODY = String.raw`(?:[Oo]ne of )?(?:[Mm]y|[Oo]ur|[Tt]he|[Aa]n?|[Aa]nother|[Hh]is|[Hh]er|[Tt]heir) (?:\p{L}+ ){0,2}?(?:${ROLE_WORDS}|${BOSS}|${COLLEAGUES}|${CUSTOMERS}|${CHILDREN}|team|crew|staff|company|others)s?`;
 /** Not the last of some they told: "I asked the crew and my manager about it". */
 const DOES = String.raw`(?! (?:and|or|about|to|for|then)(?!\p{L}))(?= \p{L})`;
@@ -310,6 +321,12 @@ export const SOMEONE_DOES = new RegExp(
 export const WITH_SOMEONE = new RegExp(
   String.raw`${STARTS}(?:(?:${SOMEBODY}|${NAME}) and (?:I|me|myself)|(?:[Mm]e|[Mm]yself) and (?:${SOMEBODY}|${NAME}))(?= \p{L})`,
   'gu',
+);
+
+/** Who they did it with, later in the clause: "with my manager", not "with my manager watching". */
+export const ALONGSIDE = new RegExp(
+  String.raw`^[^.,;:!?()–—\n]* (?:with|alongside) (?:${SOMEBODY}|${NAME}|them|him|her)(?![\p{L}’]| \p{L}+ing(?!\p{L}))`,
+  'u',
 );
 
 /** Someone who has what a company makes, or likes it: "a big fan", "customers". */
