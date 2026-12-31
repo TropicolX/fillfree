@@ -88,7 +88,9 @@ describe('the claims some words make beyond theirs', () => {
       'I was a deckhand with a crew that ran it.',
       'I heard my manager had also led it.',
       'I helped, and Femi quietly led it.',
-      'As the skipper had led it, I helped.',
+      'As my skipper had led it, I helped.',
+      'I heard another company built it.',
+      'I heard their team had led it.',
       'After my supervisor’s call she’d quietly built it.',
       'I saw it was the skipper who led it.',
     ])
@@ -110,7 +112,15 @@ describe('the claims some words make beyond theirs', () => {
     expect(claimsIn('I was ill. Then ran the crossing.', THEIRS)).toEqual(['ran']);
     expect(claimsIn('I helped the mate and ran the crossing.', THEIRS)).toEqual(['ran']);
     // Beside somebody, where a clause starts, they did it too: in theirs as in a draft.
-    for (const both of ['Me and my mate built the ramp.', 'It was wet, so me and Sam built it.'])
+    for (const both of [
+      'Me and my mate built the ramp.',
+      'It was wet, so me and Sam built it.',
+      'Myself and a colleague built the ramp.',
+      'Last year me and my mate built the ramp.',
+      'Both me and my mate built it.',
+      'Me, my mate and Sam built it.',
+      'Me and my two best mates built it.',
+    ])
       expect(claimsIn('I built the ramp.', both), both).toEqual([]);
     expect(claimsIn('I and my mate built the ramp.', THEIRS)).toEqual(['built']);
     expect(claimsIn('I built it.', 'She helped me and the skipper built it.')).toEqual(['built']);
@@ -171,6 +181,27 @@ describe('the claims some words make beyond theirs', () => {
       ['head', 'I was their head of sales.'],
       ['head', 'I was hired as their head of sales.'],
       ['head', 'They made me our first head of sales.'],
+      ['head', 'I was their head chef.'],
+      ['head', 'I was hired as their head teacher.'],
+      // What they did next, after "then".
+      ['built', 'I planned it then built it.'],
+      ['ran', 'I tried it once then ran the rota.'],
+      ['led', 'I helped the mate and the skipper then led the crossing.'],
+      ['built', 'I learned Rigging and Splicing then built a ramp.'],
+      ['ran', 'I was the one who ran and promoted the tours.'],
+      ['ran', 'At Kelpline ran and stocked the stall'],
+      ['ran', 'For two years ran and staffed the stall'],
+      // As what they were.
+      ['built', 'As the only rigger built the ramp'],
+      ['built', 'As the first designer built the site'],
+      ['built', 'As our first hire built the site'],
+      ['built', 'While a student built a ramp'],
+      ['built', 'I was still the mate who built it.'],
+      ['built', 'I was not just the mate who built it.'],
+      ['built', 'I was among the deckhands who built it.'],
+      ['ran', 'I was promoted to the mate who ran the rota.'],
+      ['ran', 'They made me the mate who ran it, and I loved it.'],
+      ['built', 'Getting it built took me a week.'],
     ] as const) {
       expect(
         claimsIn(said, THEIRS).map((one) => one.toLowerCase()),
@@ -192,7 +223,13 @@ describe('the claims some words make beyond theirs', () => {
       expect(claimsIn('I built the ramp.', ours), ours).toEqual(['built']);
       expect(claimsIn('We built the ramp, and I built the gate.', ours), ours).toEqual(['built']);
     }
-    expect(claimsIn('We built the ramp.', 'My manager built the ramp.')).toEqual(['built']);
+    for (const others of ['My manager', 'Another company', 'Their team', 'His crew'])
+      expect(claimsIn('We built the ramp.', `${others} built the ramp.`), others).toEqual([
+        'built',
+      ]);
+    // "I" past "we" is them alone.
+    for (const alone of ['When we started I built it.', 'While we sailed I built it.'])
+      expect(claimsIn(alone, 'Our team built it.'), alone).toEqual(['built']);
     // What claims nothing of the team claims nothing for "we" either.
     for (const [claim, plain] of [
       ['managed', 'Our team managed to finish on time.'],
