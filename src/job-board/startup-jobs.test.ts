@@ -393,7 +393,7 @@ describe('Startup Jobs with a key', () => {
       put('SE', [one(1)]);
       await readAfter(HOUR);
       pages.set('SE', answer);
-      // All deleted, and a backup restored, which leaves their key and what they chose.
+      // What was read is deleted meanwhile, their key and what they chose left as they are.
       on.set('SE', async () => {
         await db.startupJobs.clear();
         await db.board.clear();

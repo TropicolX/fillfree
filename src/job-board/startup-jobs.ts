@@ -225,7 +225,7 @@ export function startupJobsReader({
   /** The places as they are now, as they're asked for: another's may be by the time an answer's here. */
   const wanted = async () => askedFor(await seen());
 
-  /** Whether it stands as this last wrote it: not once all's been deleted, or a backup restored. */
+  /** Whether it stands as this last wrote it: not once all's been deleted. */
   const isMine = async () =>
     JSON.stringify(await db.board.get(STARTUP_JOBS)) === JSON.stringify(mine);
 
