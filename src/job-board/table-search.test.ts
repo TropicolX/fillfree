@@ -14,6 +14,7 @@ import { listedFrom, type ListedJob } from './listed';
 import { openTable, TableFile, tableOf } from './table';
 import { saidByTitles } from './table-levels';
 import { searchTable } from './table-search';
+import { sayingIn, wordsIn } from './table-words';
 
 const NOW = Date.parse('2027-03-01T12:00:00Z');
 const daysAgo = (days: number) => NOW - days * 24 * 60 * 60 * 1000;
@@ -175,6 +176,48 @@ describe('searching a table of the board’s jobs', () => {
     for (let tried = 0; tried < 200; tried += 1) {
       const search: AskedSearch = Object.assign({}, pick(alone), pick(alone), pick(alone));
       expect([...find(search, NOW)], JSON.stringify(search)).toEqual(asList(search));
+    }
+  });
+
+  it('looks for a search’s words all in one go, or for as many at once as it can', () => {
+    const words = Array.from(
+      { length: 33 },
+      (_, at) => `${String.fromCharCode(97 + (at % 26))}quay${at < 26 ? 's' : 'x'}`,
+    );
+    // Every word, and then each time without one of them.
+    const titles = [words, ...words.map((_, at) => words.toSpliced(at, 1))];
+    const its = openTable(
+      tableOf([
+        {
+          employer: { board: 'ashby', name: 'northwind', company: 'Northwind Freight' },
+          jobs: titles.map((title, at) => ({
+            ...{ job: String(at), title: title.join(' '), places: [], countries: [], regions: [] },
+            remote: false,
+          })),
+        },
+      ]),
+    );
+    const saying = vi.fn(sayingIn(its, wordsIn(its)));
+    const { find: findHere } = searchTable(its, saying);
+    const found = (some: readonly string[]) => {
+      saying.mockClear();
+      const theirs = [...findHere({ role: some.join(' ') }, NOW)];
+      return {
+        titles: titles.filter((_, at) => theirs[at] === 1),
+        looks: saying.mock.calls.length,
+      };
+    };
+    const having = (some: readonly string[]) =>
+      titles.filter((title) => some.every((word) => title.includes(word)));
+    for (const [count, looks] of [
+      [2, 1],
+      [16, 1],
+      [17, 2],
+      [32, 2],
+      [33, 3],
+    ] as const) {
+      const some = words.slice(0, count);
+      expect(found(some)).toEqual({ titles: having(some), looks });
     }
   });
 

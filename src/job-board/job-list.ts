@@ -6,6 +6,7 @@ import {
   type AskFor,
   currenciesAmong,
   finder,
+  isSet,
   type JobSearch,
   type LanguagesOf,
   type Moving,
@@ -392,8 +393,13 @@ function jobList(
     return { name: its?.company.trim() ?? '', count, isMixed, ...(foundAt && { foundAt }) };
   };
   /** How many jobs a search's words find by themselves, where there are words and that's few. */
-  const foundAlone = ({ role = '' }: JobSearch, now: number): number | undefined => {
+  const foundAlone = (
+    { role = '', ...others }: JobSearch,
+    withOthers: number,
+    now: number,
+  ): number | undefined => {
     if (companyAsked(role) === '') return undefined;
+    if (!isSet(others)) return withOthers;
     const { found, elsewhere } = lookFor({ role }, now);
     const count = countIn(found) + elsewhere;
     return count <= FEW ? count : undefined;
@@ -593,7 +599,7 @@ function jobList(
       const company = companyIn(search, isFound);
       // Most find more than a few by themselves, and need no second look.
       const mayBeFew = company === undefined && its + elsewhere <= FEW;
-      const alone = mayBeFew ? foundAlone(search, now) : undefined;
+      const alone = mayBeFew ? foundAlone(search, its + elsewhere, now) : undefined;
       const found = {
         ...{ at: on, found: its, rowCount, elsewhere },
         ...(company && { company }),
