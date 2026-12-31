@@ -697,10 +697,23 @@ describe('a list of some of a table’s jobs', () => {
       }
       expect(list.page(asked({ search: { role: 'zebra' } })).elsewhere).toBe(0);
       // What else a job is counts only those they look for, as its row does.
-      const abroad = ALL.find((job) => !isTheirs(job) && theirs.some((one) => isOneJob(one, job)));
-      if (abroad === undefined) throw new Error('One of theirs is abroad too');
-      const here = theirs.filter((one) => isOneJob(one, abroad));
-      expect(list.othersOf(abroad.id)?.count).toBe(here.length);
+      const abroad = ALL.filter((job) => !isTheirs(job));
+      const placesOf = (...jobs: ListedJob[]) =>
+        new Set(jobs.flatMap(({ place }) => place.split('; ').filter(Boolean)));
+      const hereToo = abroad.flatMap((job) => {
+        const here = theirs.filter((one) => isOneJob(one, job));
+        return here.length === 0 ? [] : [{ job, here }];
+      });
+      const elsewhere = hereToo.filter(({ job, here }) =>
+        placesOf(job).isDisjointFrom(placesOf(...here)),
+      );
+      expect(elsewhere.length).toBeGreaterThan(0);
+      for (const { job, here } of hereToo) {
+        const inAll = placesOf(job, ...here).size;
+        const others = { count: here.length, places: inAll - placesOf(job).size, inAll };
+        expect(list.othersOf(job.id), job.id).toEqual(others);
+      }
+      const [{ here } = { here: [] }] = hereToo;
       expect(list.othersOf(here[0]?.id ?? '')?.count ?? 0).toBe(here.length - 1);
       // A company's are counted wherever they are.
       const pike = ALL.filter(({ company }) => company === 'Pike and Harrow');

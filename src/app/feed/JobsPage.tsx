@@ -525,6 +525,11 @@ export function JobsPage({
   // that back turns to is where the browser had it.
   const over = useRef<HTMLDivElement>(null);
   const turningTo = useRef<number>(undefined);
+  const toFirst = (first: string) => {
+    // Never down to it, from the end of a page short enough to show it already.
+    if ((over.current?.getBoundingClientRect().top ?? 0) < 0) over.current?.scrollIntoView();
+    setReturning(first);
+  };
   useLayoutEffect(() => {
     const first = onPage?.[0]?.job.id;
     // Where there are none it's over: the first of another search isn't the one it was for.
@@ -532,9 +537,7 @@ export function JobsPage({
     // Jobs just kept are listed once their fits are worked out, so there can be some and none here.
     if (first === undefined || turningTo.current !== page) return;
     turningTo.current = undefined;
-    // Never down to it, from the end of a page short enough to show it already.
-    if ((over.current?.getBoundingClientRect().top ?? 0) < 0) over.current?.scrollIntoView();
-    setReturning(first);
+    toFirst(first);
   }, [page, onPage, found]);
 
   // Every job, and that they've been seen as they were read, not after: one kept in between is still
@@ -775,6 +778,15 @@ export function JobsPage({
   const onPlaces = () => {
     turningTo.current = 1;
   };
+  const placesFromPage = (job: ListedJob) =>
+    jobsAddress(placesOf(job), { open: beside ? open : undefined, order: chosen });
+  const onPlacesFromPage = () => {
+    const [first] = onPage ?? [];
+    const isListed = openJob !== undefined && placesFromPage(openJob) === location.hash;
+    // Where they're the ones listed already, no page turns.
+    if (!isListed) onPlaces();
+    else if (first !== undefined) toFirst(first.job.id);
+  };
   const detail = (id: string) => (
     <JobDetail
       key={id}
@@ -800,10 +812,8 @@ export function JobsPage({
       learned={boardRead ? sent.size > 0 : undefined}
       queueing={queueing}
       others={othersOfIt}
-      placesAddress={(job) =>
-        jobsAddress(placesOf(job), { open: beside ? open : undefined, order: chosen })
-      }
-      onPlaces={beside ? onPlaces : undefined}
+      placesAddress={placesFromPage}
+      onPlaces={beside ? onPlacesFromPage : undefined}
       addressOf={addressOf}
     />
   );

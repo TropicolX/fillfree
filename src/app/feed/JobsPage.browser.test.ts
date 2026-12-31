@@ -1436,9 +1436,16 @@ describe('a job in many places', () => {
       await userEvent.click(onItsPage());
       await expect.poll(titles).toEqual(['Night Cook', 'Night Cook', 'Night Cook']);
       expect(location.hash).toBe('#/jobs/j1?role=at+Harbour+Ferries&title=Night+Cook');
-      await expect
-        .element(page.getByRole('link', { name: 'Night Cook', exact: true }).first())
-        .toHaveFocus();
+      const first = page.getByRole('link', { name: 'Night Cook', exact: true }).first();
+      await expect.element(first).toHaveFocus();
+
+      // Pressed again it's to the first of them again, at once and never later.
+      await userEvent.click(onItsPage());
+      await expect.element(first).toHaveFocus();
+      await userEvent.fill(page.getByRole('textbox', { name: 'Where' }), 'Haarlem');
+      await expect.poll(titles).toEqual(['Night Cook']);
+      await new Promise((settle) => setTimeout(settle, 200));
+      await expect.element(page.getByRole('textbox', { name: 'Where' })).toHaveFocus();
     } finally {
       await page.viewport(414, 896);
     }
