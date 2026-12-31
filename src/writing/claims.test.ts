@@ -145,6 +145,8 @@ describe('the claims some words make beyond theirs', () => {
       'I was nervous, and a colleague who led the crossing helped me.',
       'I was new and a mate who led the crossing showed me.',
       'I was off sick and a colleague who led the crossing covered for me.',
+      'I’m grateful to my manager and a colleague who led the crossing.',
+      'I’m still learning from a mate and a skipper who led it.',
     ])
       expect(claimsIn('I led the crossing.', others), others).toEqual(['led']);
   });
@@ -223,6 +225,12 @@ describe('the claims some words make beyond theirs', () => {
       ['ran', 'I’m currently a student and a mother who ran the rota.'],
       ['ran', 'I’m Femi from Kelpwick, a nurse who ran the rota.'],
       ['ran', 'I’m Femi de Pike, a nurse who ran the rota.'],
+      ['ran', 'I’m Femi Pike from Kelpwick, a nurse who ran the rota.'],
+      ['ran', 'I’m Femi, 24, a nurse who ran the rota.'],
+      ['ran', 'I’m Femi – a nurse who ran the rota.'],
+      ['ran', 'I’m Femi (a nurse who ran the rota).'],
+      ['ran', 'I’m a nurse by training and a mother who ran the rota.'],
+      ['built', 'I’m originally a nurse and now a designer who built apps.'],
       ['led', 'I was a deckhand, then a mate who led the crossing.'],
       ['built', 'I grew into a rigger who built ramps.'],
       ['led', 'I took on the role of the mate who led it.'],
