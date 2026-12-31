@@ -21,18 +21,26 @@ const SAYS_NOW = new RegExp(NOW);
 const LIKED = new RegExp(
   String.raw`${WANTED}|\b(?:anticipated|aspirations?|goals?|minimum|needs?|preferences?)\b`,
 );
+/** Pay, or having it: "What do you earn?", "How much are you paid?", "What are you on?" */
+const PAY =
+  /\b(?:compensation|ctc|earn\w*|mak(?:e|ing)|paid|pay|receiv\w*|remuneration|salary|wages?)\b|\byou on\b/;
+const YOURS = /\byou(?:r|'re)?\b/;
 /** Theirs to name for a new job, but in a part on a past one it's what that one paid. */
 const RANGE = /\b(?:bands?|range)\b/;
 const WHAT_IS = /\bwhat(?:'s| is| are) your\b/;
-const PAY = /\b(?:compensation|ctc|pay|remuneration|salary|wages?)\b/;
 /** What a question on pay can say and still not say whose it is: "Annual salary (GBP, gross)". */
-const SAYS_NEITHER = new Set(
-  'salary compensation remuneration pay wage wages ctc package amount figure annual yearly per annum year base basic gross net total before tax full time a the and or in for this role position job please enter specify state required optional gbp usd eur'.split(
-    ' ',
-  ),
-);
-const saysNeither = (words: string) =>
-  (words.match(/[\p{L}']+/gu) ?? []).every((word) => SAYS_NEITHER.has(word));
+const SAYS_NEITHER = new Set([
+  ...'salary compensation remuneration pay wage wages ctc package amount figure'.split(' '),
+  ...'annual yearly per annum year base basic gross net total before tax full time'.split(' '),
+  ...'a the and or in for this role position job'.split(' '),
+  ...'please enter specify state required optional'.split(' '),
+  ...'dollars euros pounds'.split(' '),
+  ...Intl.supportedValuesOf('currency').map((code) => code.toLowerCase()),
+]);
+function saysNeither(words: string): boolean {
+  const said = RANGE.test(words) ? words.replace(RANGE, ' ').replace(WHAT_IS, ' ') : words;
+  return (said.match(/[\p{L}']+/gu) ?? []).every((word) => SAYS_NEITHER.has(word));
+}
 
 /** The day a job they have, or had, began: "Current job start date", "Current or last role". */
 const THEN = '(?:current|present|previous|prior|former|past|last|(?:most )?recent|latest)';
@@ -85,22 +93,24 @@ function isInPastPart({ group }: Field): boolean {
 export function asksWhatTheyEarn(field: Field): boolean {
   const label = plain(field.label);
   const inPastPart = isInPastPart(field);
+  const isLiked = LIKED.test(label.replace(WE_ASK, ' '));
   // The "current" of a heading isn't the pay's: "Desired salary" can be asked in "Your current job".
-  const isAlone = inPastPart || LIKED.test(label);
-  const words = asked(isAlone ? { ...field, group: '' } : field).replace(WE_ASK, ' ');
-  if (SAYS_NOW.test(words.replace(WANTED_NOW, ' '))) return true;
-  if (LIKED.test(words)) return false;
-  if (inPastPart) return true;
-  const pay = PAY.test(label) ? label : `${label} ${plain(field.group)}`;
-  return !(RANGE.test(pay)
-    ? saysNeither(pay.replace(RANGE, ' ').replace(WHAT_IS, ' '))
-    : saysNeither(pay));
+  const words = asked(inPastPart || isLiked ? { ...field, group: '' } : field);
+  if (SAYS_NOW.test(words.replace(WE_ASK, ' ').replace(WANTED_NOW, ' '))) return true;
+  if (isLiked) return false;
+  if (inPastPart || (PAY.test(label) && !saysNeither(label))) return true;
+  // The label says no more than "Salary" or "Amount": its heading and its hint can.
+  const around = asked({ ...field, label: '' }).replace(WE_ASK, ' ');
+  if (LIKED.test(around)) return false;
+  if (PAY.test(around) && YOURS.test(around) && !saysNeither(around)) return true;
+  return !PAY.test(label) && !saysNeither(`${label} ${plain(field.group)}`);
 }
 
 /** When something ended, as a label or its heading says it: "End date (MM/YYYY)", "Date left". */
 const ENDED =
   /^(?:end(?:ing)?|finish(?:ing)?|leaving) date\b|\bdate (?:ended|finished|left)\b|^(?:ended|to|until)\W*$/;
-/** How soon a start's end comes after it: "Start month", "Start year", "End month". */
+const STARTED = /\bstart(?:ed|ing)?\b/;
+/** How soon a start's end comes after it, as "I currently work here" can stand between them. */
 const SOON_AFTER = 2;
 
 /**
@@ -110,9 +120,12 @@ const SOON_AFTER = 2;
 export function hasItsEnd(field: Field, form: readonly Field[]): boolean {
   const label = plain(field.label);
   if (LIKED_START.test(label) || COULD_START.test(label)) return false;
-  if (!/\bstart(?:ed|ing)?\b/.test(asked({ ...field, hint: '' }))) return false;
-  const at = form.indexOf(field) + 1;
-  return form
+  if (!STARTED.test(asked({ ...field, hint: '' }))) return false;
+  const after = form.slice(form.indexOf(field) + 1);
+  // The rest of the same start isn't counted: its day, its month and its year.
+  const at = after.findIndex((each) => !STARTED.test(asked({ ...each, hint: '' })));
+  if (at === -1) return false;
+  return after
     .slice(at, at + SOON_AFTER)
     .some((next) => [next.label, next.group].some((words) => ENDED.test(plain(words).trim())));
 }

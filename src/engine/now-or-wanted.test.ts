@@ -200,6 +200,21 @@ describe('a question about pay', () => {
     expect(asksWhatTheyEarn(last)).toBe(false);
   });
 
+  it('goes to the person where it asks what they earn, whatever stands beside it', () => {
+    const earns = 'How much do you earn?';
+    expect(asksWhatTheyEarn(field(earns, { hint: 'Minimum 3 characters' }))).toBe(true);
+    expect(asksWhatTheyEarn(field(earns, { group: 'Your preferences' }))).toBe(true);
+  });
+
+  it('can name any currency', () => {
+    for (const label of [
+      ...['Salary (CAD)', 'Salary in AUD', 'Annual salary (CHF)', 'Annual salary (INR)'],
+      ...['Salary in dollars', 'Salary in euros', 'Salary in pounds'],
+    ]) {
+      expect(asksWhatTheyEarn(field(label)), label).toBe(false);
+    }
+  });
+
   it('is read with what its group says of pay, where its own words say nothing of it', () => {
     const amount = (group: string) => asksWhatTheyEarn(field('Amount', { group }));
     expect(amount('Salary')).toBe(false);
@@ -238,6 +253,18 @@ describe('a question about pay', () => {
     const past = field('Salary', { group: 'Work experience (minimum 3 years)' });
     expect(asksWhatTheyEarn(past)).toBe(true);
     expect(asksWhatTheyEarn(field('Salary', { hint: 'What you earn now' }))).toBe(true);
+    for (const asked of [
+      ...['What do you earn?', 'How much are you paid?', 'What is your salary?'],
+      ...['How much do you earn?', 'What are you on?', 'What you make', 'What you’re making'],
+      ...['What you receive', 'Your compensation', 'Your wages', 'Your remuneration', 'Your CTC'],
+      'Your pay',
+    ]) {
+      expect(asksWhatTheyEarn(field('Salary', { group: asked })), asked).toBe(true);
+      expect(asksWhatTheyEarn(field('Salary', { hint: asked })), asked).toBe(true);
+    }
+    for (const said of ['What is your salary range?', 'Paid monthly', 'As a number, if you can']) {
+      expect(asksWhatTheyEarn(field('Salary', { hint: said })), said).toBe(false);
+    }
     expect(asksWhatTheyEarn(field('Expected salary', { hint: 'And your current one' }))).toBe(true);
   });
 });
@@ -270,6 +297,14 @@ describe('a start date asked with its end', () => {
     );
     const parts = ['Start date', 'Start date', 'End date', 'End date'].map((group) => ({ group }));
     expect(has(['Month', 'Year', 'Month', 'Year'], parts)).toEqual([true, true, false, false]);
+    const three = ['Start date', 'End date'].flatMap((group) => [{ group }, { group }, { group }]);
+    expect(has(['Month', 'Day', 'Year', 'Month', 'Day', 'Year'], three)).toEqual([
+      ...[true, true, true],
+      ...[false, false, false],
+    ]);
+    expect(
+      has(['Start date month', 'Start date year', 'I currently work here', 'End date month']),
+    ).toEqual([true, true, false, false]);
   });
 
   it('is on the job they’d take where it’s asked alone, or says so', () => {
