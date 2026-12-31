@@ -83,6 +83,8 @@ describe('the claims some words make beyond theirs', () => {
       'I like how the skipper runs a crossing.',
       'I like how Kelpline runs its ramps.',
       'I heard they quietly built a second ramp.',
+      'I worked with a skipper who built the ramp.',
+      'I like how at the harbour my manager led it.',
     ])
       expect(claimsIn(others, THEIRS), others).toEqual([]);
     // But what they did to it, what they are, and what they did beside someone, is theirs.
@@ -111,7 +113,7 @@ describe('the claims some words make beyond theirs', () => {
       expect(claimsIn('I led the crossing.', others), others).toEqual(['led']);
   });
 
-  it('takes only somebody for who did it, not when it was or what it was done to', () => {
+  it('takes only somebody for who did it, not when it was, how, or what it was done to', () => {
     for (const [claim, said] of [
       ['ran', 'I started as a deckhand and within a year ran the night crossing.'],
       ['led', 'I started on the ropes and by the end led the crossing.'],
@@ -122,6 +124,16 @@ describe('the claims some words make beyond theirs', () => {
       ['built', 'I’m proud the ramp was built by me.'],
       ['designs', 'I drew up the ramp designs.'],
       ['runs', 'I handled the night runs.'],
+      ['built', 'I got it built in a week.'],
+      ['ran', 'I helped the mate and after that ran the night crossing.'],
+      ['built', 'I trained in Kelpwick and with my team built the ramp.'],
+      ['ran', 'I trained at Kelp Ferries and at Kelpline ran the rota.'],
+      ['ran', 'I planned and ran all the crossings.'],
+      ['ran', 'I also ran all the night crossings.'],
+      ['ran', 'I set up and ran at least ten crossings.'],
+      ['built', 'As someone who built the rota, I know the crossing.'],
+      ['led', 'As the person who led the crossing, I know it.'],
+      ['built', 'I know it was me that built it.'],
       ['built', 'We as a team built the ramp.'],
       ['built', 'We as a small crew built the ramp.'],
     ] as const) {
