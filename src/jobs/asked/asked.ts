@@ -208,7 +208,7 @@ const VISA = '(?:(?<!(?:at|for) )visas?|permits?)';
 /** One named by its kind, which no title is. */
 const KIND = String.raw`(?:(?:skilled[- ]worker|tier[- ]?2) visas?|(?:h-?1-?b|(?:eu )?blue cards?|green cards?)(?: visas?)?)`;
 const SPONSOR = 'sponsor(?:s|ed|ing|ships?)?';
-const SPONSORED = String.raw`(?:(?:${KIND}|work(?:ing)? visas?)(?: ${SPONSOR}| holders)?|(?:skilled[- ]worker|tier[- ]?2) ${SPONSOR}|${VISA} (?:sponsor\w*|support|holders)|sponsor(?:s|ing)? ${VISA}|(?:${VISA}|${SPONSOR})${IS_ASKED})`;
+const SPONSORED = String.raw`(?:(?:${KIND}|work(?:ing)? visas?)(?: ${SPONSOR}| holders)?|(?:skilled[- ]worker|tier[- ]?2) ${SPONSOR}|${VISA} (?:sponsor\w*|support|holders)|sponsor(?:ing)? ${VISA}|(?:${VISA}|${SPONSOR})${IS_ASKED})`;
 const SPONSORS = phrase(`${SPONSORED}${IS_THERE}?`);
 const RELOCATE = 'relocat(?:ion|es?|ing)';
 const RELOCATION = String.raw`${RELOCATE}(?: (?:support|packages?|assistance|help|aid|allowance|costs?)|${IS_ASKED})`;
@@ -229,7 +229,7 @@ const HAS_VISA = phrase(
     `(?<!(?:that|which|to) )(?:(?:already )?have(?: got)?|hold|i’ve(?: got)?) ${WITH_ONE}`,
     // Not "I'm looking for a cook job with a visa".
     `(?<=(?:^|[,;.] ?|i(?:’m| am) (?:(?!(?:jobs?|roles?|positions?|work)(?!\\p{L}))[^,;.\\n])*))with (?=an? |my )${WITH_ONE}`,
-    `(?<=i(?:’m| am) )${WITH_ONE} holder|(?:an? )?(?:${KIND}|(?:work |working )?${VISA}) holder`,
+    `(?<=i(?:’m| am) )${WITH_ONE} holder|(?:${KIND}|${VISA}) holder`,
   ].join('|'),
 );
 const LACKS_VISA = phrase(

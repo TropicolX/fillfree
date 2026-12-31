@@ -227,7 +227,9 @@ describe('what a sentence asks for', () => {
         `relocation and travel ${job} in Kiel`,
       );
     }
-    eachAsks({ role: 'visa processing', where: 'Kiel' }, 'I have visa processing jobs in Kiel');
+    for (const job of ['processing', 'processor']) {
+      eachAsks({ role: `visa ${job}`, where: 'Kiel' }, `I have visa ${job} jobs in Kiel`);
+    }
     // Who has one needs none, and who has none does.
     eachAsks(
       { role: 'cook', where: 'Kiel' },
@@ -240,7 +242,7 @@ describe('what a sentence asks for', () => {
       ...['I have a {skilled worker,skilled-worker,tier 2,tier2} visa, cook in Kiel'],
       ...['I’m a cook with {an H1B,a blue card}, in Kiel'],
       ...['I have a {youth mobility,post-study work,working holiday} visa, cook in Kiel'],
-      ...['I’m a {green card,H1B visa,visa,UK work permit} holder, cook in Kiel'],
+      ...['I{’m, am} a {green card,H1B visa,visa,UK work permit} holder, cook in Kiel'],
       ...['{,an }H1B holder, cook in Kiel', '{,a }{work ,working ,}visa holder, cook in Kiel'],
     );
     eachAsks(
@@ -251,9 +253,9 @@ describe('what a sentence asks for', () => {
       ...['I have not {,got }a visa, cook in Kiel'],
       // Nor do they have one that they say they need.
       ...['I have {,to }{to get,to have} a visa, cook in Kiel'],
-      ...['I have an offer and {need,want,require} a visa, cook in Kiel'],
+      ...['I have offers and {need,want,require} a visa, cook in Kiel'],
       ...['I have an offer {needing,requiring} a visa, cook in Kiel'],
-      ...['cook jobs in Kiel for {H1B,work visa} holders'],
+      ...['cook jobs in Kiel for {H1B,work visa} holders', 'cook jobs, visa holders in Kiel'],
       ...['I have {,a }visa {sponsor,sponsorship,support}, cook in Kiel'],
       ...['I’m a cook with a visa {sponsorship,support} need, in Kiel'],
       ...[
@@ -340,6 +342,7 @@ describe('what a sentence asks for', () => {
       ...['no visa {or,nor} {,a ,an ,any }{sponsorship,relocation} in Kiel'],
       ...['I don’t need a visa or sponsorship or relocation in Kiel'],
       ...['companies {not willing to,that can’t,that don’t} sponsor {,a }visa{,s} in Kiel'],
+      ...['companies not sponsoring {,a }visa{,s} in Kiel'],
       ...['no relocation {,support ,package }needed in Kiel', 'without a visa to work in Kiel'],
     );
     eachAsks({ role: 'not remote', where: 'Kiel' }, 'not remote in Kiel');
