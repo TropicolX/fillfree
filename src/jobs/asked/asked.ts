@@ -395,7 +395,13 @@ const IT_DOES =
 const SAID_TO = /^(?:i|to|and|now)$/i;
 /** Several of someone, by their title's word: "bus drivers", "nurses", "accountants". */
 const MANY =
-  /^(\p{L}*(?:[eo]r|ist|ian|yst|ant)|agent|aide|architect|associate|chef|clerk|cook|guard|maid|mechanic|nurse|pilot|student|vet|coach)(?:(?<=coach)e)?s$/iu;
+  /^(\p{L}*(?:[eo]r|ist|ian|yst|ant)|agent|aide|apprentice|architect|associate|chef|clerk|cook|executive|guard|intern|maid|mechanic|nurse|operative|paralegal|pilot|rep|representative|student|trainee|vet|coach)(?:(?<=coach)e)?s$/iu;
+/** ... where the word changes at its end: "secretaries", "midwives". */
+const oneOf = (word: string): string =>
+  word
+    .replace(MANY, '$1')
+    .replace(/^(secretar|nann)ies$/i, '$1y')
+    .replace(/^(midwi)ves$/i, '$1fe');
 /** What a title has in full. */
 const SOFTWARE_ENGINEER = /^(?:swe|sde)s?$/i;
 
@@ -427,7 +433,7 @@ function roleIn(words: readonly string[]): string {
   while (JOINS.test(said.at(-1) ?? '')) said.pop();
   const its = said
     .filter((word) => !/^(?:and|&)$/i.test(word))
-    .map((word) => word.replace(MANY, '$1').replace(SOFTWARE_ENGINEER, 'software engineer'));
+    .map((word) => oneOf(word).replace(SOFTWARE_ENGINEER, 'software engineer'));
   // "Platform engineering" is a platform engineer's.
   const last = its.pop()?.replace(/^engineering$/i, 'engineer');
   return last === undefined ? '' : [...its, last].join(' ');

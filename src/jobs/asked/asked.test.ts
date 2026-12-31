@@ -984,6 +984,13 @@ describe('the words left of a sentence', () => {
     expect(left('company drivers')).toBe('company driver');
     expect(left('work coaches')).toBe('work coach');
     expect(left('football coaches')).toBe('football coach');
+    for (const role of [
+      ...['sales executive', 'warehouse operative', 'customer service representative'],
+      ...['sales rep', 'paralegal', 'apprentice', 'trainee'],
+    ])
+      expect(left(`${role}s`), role).toBe(role);
+    expect(left('medical secretaries')).toBe('medical secretary');
+    expect(left('midwives')).toBe('midwife');
     expect(left('careers advisers')).toBe('career adviser');
     expect(left('career in the company')).toBeUndefined();
   });
