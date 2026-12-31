@@ -236,13 +236,13 @@ export const NOT_ALL_WELL = any(
 /** Who else could start the next thing that happened: "so a colleague tested it". */
 const NEXT = 'I|we|he|she|they|it|my|our|the|an?|another|some(?:one|body)|every(?:one|body)';
 /** What was done, as the next word after "and": "I was worried and rang them", not "and tired". */
-const NEXT_DONE = String.raw`(?:\p{L}+ly |also |just )?(?!(?:annoy|stress|tir|embarrass|frustrat|reliev|worri|scar|pleas|asham|confus|surpris|rush|pressur|bother|interest|excit|need)ed(?!\p{L}))(?:\p{L}+ed|rang|sent|wrote|met|sat|made|took|went|came|told|gave|had|got|stayed|spoke|read|ran|built|drew|put|taught)`;
+export const NEXT_DONE = String.raw`(?:\p{L}+ly |also |just )?(?!(?:annoy|stress|tir|embarrass|frustrat|reliev|worri|scar|pleas|asham|confus|surpris|rush|pressur|bother|interest|excit|need)ed(?!\p{L}))(?:\p{L}+ed|rang|sent|wrote|met|sat|made|took|went|came|told|gave|had|got|stayed|spoke|read|ran|built|drew|led|put|taught)`;
 const LIKELY = '(?:would|could|might|should|wouldn’t|couldn’t|’d)';
 /** A thought goes on until the next thing that happened, or a mark. */
 const thought = (starts: string, ends: string) =>
-  String.raw`(?:${starts})(?!\p{L})(?:(?! ${ends}(?:so|and|but|then|because) (?:then )?(?:(?:${NEXT})(?!\p{L})(?!(?:(?: \p{L}+){0,2} |)${LIKELY})|${NEXT_DONE}(?!\p{L})))[^.,;!?])*`;
+  String.raw`(?:${starts})(?!\p{L})(?:(?! ${ends}(?:so|and|but|then|because) (?:then )?(?:(?:${NEXT})(?!\p{L})(?!(?:(?: \p{L}+){0,2} |)${LIKELY})|${NEXT_DONE}(?!\p{L})))(?! - )[^.,;:!?()–—\n])*`;
 /** What they'd do in the job, but not "I’ll never forget when they praised me", which says it was so. */
-const WOULD_DO = String.raw`(?:(?:’ll| will| can)(?!(?:’t)?(?: (?:\p{L}+ly|always|still|never))* (?:forget|remember(?! to)|recall|say|(?:show|see|tell you) (?:that|how))(?!\p{L}))| look forward)`;
+const WOULD_DO = String.raw`(?:(?:’ll| will| can)(?!(?:’t)?(?: (?:\p{L}+ly|always|still|never))* (?:(?:forget|remember)(?! to)|recall|say(?! (?:no|yes|sorry|hello|thank\p{L}*|so|if|when)(?!\p{L}))|(?:show|see|tell you) (?:that|how))(?!\p{L}))| look forward)`;
 /** Glad or proud that it did happen: "I was proud that my manager praised me", "I’m glad I stayed". */
 const THAT_IT_DID = String.raw`(?<=(?:glad|proud|like|love|enjoy) )(?:of )?(?:that |how )?(?:I|we|he|she|they|it|(?:some|every)(?:one|body)|(?<=(?:that|how) )\p{L}+|(?:my|our|the|an?)(?: \p{L}+){1,3}?|(?:customers|people|bookings|sales)) (?:(?:was|were|had|\p{L}+ly) )*(?:was|were|${NEXT_DONE})(?!\p{L})`;
 const HOW = '(?: (?:just|only|really|also|still|always))?';
@@ -259,7 +259,7 @@ export const THOUGHTS = new RegExp(
     ),
     thought(
       String.raw`(?:I|we)(?:${HOW} (?:felt|feel|like|love|enjoy|w(?:as|ere) (?:worried|afraid|scared|nervous|proud|glad))|(?:’m|’re| am| are) (?:worried|afraid|proud|glad))`,
-      String.raw`(?:when|after|once|while|as soon as|until)(?!\p{L})|${THAT_IT_DID}| `,
+      String.raw`(?:when|after|once|while|as soon as|until)(?!\p{L})|(?<=(?:glad|proud) )(?:to (?:say|have(?! (?:you|an?|the|my|your)(?!\p{L})))|(?:of )?having)(?!\p{L})|${THAT_IT_DID}| `,
     ),
     thought(
       String.raw`so (?:that )?(?:(?!(?:and|but|then) )\p{L}+ ){1,4}(?:would|could|wouldn’t|couldn’t)`,

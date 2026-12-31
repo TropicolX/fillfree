@@ -48,6 +48,9 @@ describe('what a draft made up', () => {
       'I’m excited to work with passengers.',
       'I’ll be there for years.',
       'I look forward to meeting your team lead.',
+      'I’ll never forget to thank a customer.',
+      'I’ll never say no to a customer.',
+      'I’m proud to have you as customers.',
       'I’ll make sure it’s tested before we ship it.',
       'I want everything tested before we sail.',
       'I thought somebody phoned before we docked.',
@@ -172,6 +175,11 @@ describe('what a draft made up', () => {
       'I’ll never forget when my manager praised me.',
       'I’ll always remember how my manager praised me.',
       'I can’t forget that my manager praised me.',
+      'I felt proud: my manager praised me.',
+      'I felt proud (my manager praised me).',
+      'I was nervous – my manager came down and praised me.',
+      'I was nervous - my manager praised me.',
+      'I’m proud to have been praised by my manager.',
     ])
       expect(madeUp(added), added).toEqual(['a person: manager', 'a result: praised']);
     // What they thought of what they did is still a claim that they did it.
@@ -179,7 +187,12 @@ describe('what a draft made up', () => {
     expect(madeUp('I believe I phoned the office.')).toEqual(['something done: phoned']);
     expect(madeUp('I feel I tested it well.')).toEqual(['something done: tested']);
     expect(madeUp('I’m glad I stayed late.')).toEqual(['something done: stayed late']);
-    expect(madeUp('I’m proud of how I trained the crew.')).toEqual(['something done: trained']);
+    for (const added of [
+      'I’m proud of how I trained the crew.',
+      'I’m proud to have trained the crew.',
+      'I’m proud of having trained the crew.',
+    ])
+      expect(madeUp(added), added).toEqual(['something done: trained']);
     for (const [added, words] of [
       ['I love that they were impressed.', 'impressed'],
       ['I was glad it went smoothly.', 'smoothly'],
@@ -188,6 +201,7 @@ describe('what a draft made up', () => {
       ['I’m proud that crossings went smoothly.', 'smoothly'],
       ['I was glad people were impressed.', 'impressed'],
       ['I can honestly say it was a success.', 'success'],
+      ['I’m glad to say it was a success.', 'success'],
       ['I can show that bookings doubled.', 'doubled'],
     ] as const)
       expect(madeUp(added), added).toEqual([`a result: ${words}`]);
@@ -258,6 +272,9 @@ describe('what a draft made up', () => {
     ])
       expect(said('I fixed the ramp.', told), told).toEqual(['I fixed']);
     expect(said('I built the ramp.', 'We built the ramp.')).toEqual(['I built']);
+    expect(said('I built it.', 'They asked for wood and built it.')).toEqual(['I built']);
+    expect(said('I asked them to stay.', 'We asked them to stay.')).toEqual(['I asked']);
+    expect(said('I asked them to stay.', 'They asked me to stay.')).toEqual([]);
     // Who they are isn't what they did, and "it was fixed" doesn't say who by.
     expect(said('I coach the new ones.', 'My coach was off.')).toEqual([]);
     expect(said('I fixed the ramp.', 'I waited and it was fixed.')).toEqual([]);

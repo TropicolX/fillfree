@@ -9,6 +9,7 @@ import {
   DONE,
   DOING,
   HE_OR_SHE,
+  NEXT_DONE,
   NOT_ALL_WELL,
   PEOPLE,
   RESULTS,
@@ -127,8 +128,10 @@ const NEXT_ONE = new RegExp(
 );
 
 /** What somebody asked for, needed or let them do, up to what was then done: it's no doing of theirs. */
-const ASKED =
-  /(?<!\p{L})(?:(?:ask|tell|told|want|need)\p{L}*|(?:let|help\p{L}*|got|had|made) (?:me|us)(?!\p{L}))(?:(?! (?:and|but|then|so) \p{L}+ed(?!\p{L}))[^,;.])*/giu;
+const ASKED = new RegExp(
+  String.raw`(?<!\p{L})(?:(?:ask|tell|told|want|need)\p{L}*|(?:let|help\p{L}*|got|had|made) (?:me|us)(?!\p{L}))(?:(?! (?:and|but|then|so) (?:then )?${NEXT_DONE}(?!\p{L}))[^,;.])*`,
+  'giu',
+);
 
 /** The words said of "I" and of anyone else, each by its stem: up to the next one doing something. */
 function saidOf(told: string): { mine: Set<string>; others: Set<string> } {
@@ -141,7 +144,10 @@ function saidOf(told: string): { mine: Set<string>; others: Set<string> } {
       // Only the first part can start with nobody, as every other starts where somebody does.
       if ((who === undefined && at === 0) || who?.toLowerCase() === 'it') return;
       const rest = part.slice(who?.length ?? 0);
-      const said = (who === 'I' ? rest : rest.replace(ASKED, ' ')).match(/\p{L}+/gu) ?? [];
+      // "We asked them to stay" is still something they did together: the asking.
+      const asking = (asked: string) =>
+        who?.toLowerCase() === 'we' ? (/^\p{L}+/u.exec(asked)?.[0] ?? ' ') : ' ';
+      const said = (who === 'I' ? rest : rest.replace(ASKED, asking)).match(/\p{L}+/gu) ?? [];
       for (const word of said) (who === 'I' ? mine : others).add(stemOf(word));
     });
   return { mine, others };
