@@ -55,6 +55,9 @@ describe('another answer', () => {
       "i didn't want anybody going over on the",
     ]);
     expect(said('I didn’t want anybody hurt, so I shut it.')).toEqual([]);
+    // Five in a row are enough, and four aren't.
+    expect(said('It was a wet ramp, so I left.')).toEqual([]);
+    expect(said('It was the wet ramp so I left.')).toEqual(['the wet ramp so i']);
     // Once, however often it's there.
     expect(said('So I shut the gate first. I told you, so I shut the gate first.')).toEqual([
       'so i shut the gate first',

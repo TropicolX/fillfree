@@ -11,7 +11,7 @@ describe('the words that carry a fact', () => {
       'ramp',
       'dry',
     ]);
-    expect([...stemsOf('It\x27s 40 of us')]).toEqual(['40']);
+    expect([...stemsOf('It\x27s 40 of us, and we didn\x27t salt it')]).toEqual(['40', 'salt']);
     expect([...stemsOf('')]).toEqual([]);
   });
 });
