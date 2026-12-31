@@ -101,6 +101,14 @@ describe('what a sentence asks for', () => {
     }
   });
 
+  it('is none that’s ruled out with a word between, and leaves no “recently” behind', () => {
+    for (const said of ['no unpaid internships', 'no more internships'])
+      expect(asked(`${said}, cook in Kiel`)?.search.levels, said).toBeUndefined();
+    expect(asked('no small startups, cook in Kiel')?.search.foundOn).toBeUndefined();
+    expect(asked('paid internships in Kiel')?.search.levels).toEqual(['intern']);
+    expect(asked('recently graduated cook in Kiel')?.search.role).toBe('cook');
+  });
+
   it('is one level where a rank has two words with others between them', () => {
     expect(asked('senior account director in Kiel')?.search).toMatchObject({
       role: 'senior account',

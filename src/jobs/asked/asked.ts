@@ -45,7 +45,7 @@ const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 const ENDS = String.raw`(?=\s*(?:$|[\n,;.!?)])| (?:in|at|for|near|from|n?or|and|with|that)(?!\p{L}))`;
 
 /** What a phrase after it isn't asked for: "no internships", "not looking for internships". */
-const NOT_ASKED = String.raw`(?:no|not|non|without|never|cannot|nothing|avoid(?:ing)?|except(?:ing)?|excluding|other than|apart from|(?:do|does|ca|wo|is|are)n’?t)(?:[ -]+(?:an?|any|the|need|needing|want|offer|require|requiring|looking|interested|open|show|me|work|working|based|willing|able|happy|ready|too|very|overly|for|to|be|in|at))*[ -]*`;
+const NOT_ASKED = String.raw`(?:no|not|non|without|never|cannot|nothing|avoid(?:ing)?|except(?:ing)?|excluding|other than|apart from|(?:do|does|ca|wo|is|are)n’?t)(?:[ -]+(?:an?|any|the|need|needing|want|offer|require|requiring|looking|interested|open|show|me|work|working|based|willing|able|happy|ready|too|very|overly|for|to|be|in|at|more|other|paid|unpaid|small))*[ -]*`;
 const PAID = phrase(PAY);
 
 /** What starts a sentence, or stands in it, and asks for nothing. */
@@ -380,7 +380,7 @@ const OF_A_SENTENCE = new Set(
     'job jobs wanted role roles position positions opening openings vacancy vacancies opportunity ' +
     'opportunities listing listings gig gigs career careers work working offer offers offered ' +
     'offering provide provides providing give gives giving company companies employer employers hiring hire hires ' +
-    'based available posted new recent show find get want need needing require requires requiring will do level levels scheme schemes ' +
+    'based available posted new recent recently show find get want need needing require requires requiring will do level levels scheme schemes ' +
     'starting best top good great timezone timezones eligible authorized ' +
     'authorised accept accepts accepting candidates'
   ).split(' '),
