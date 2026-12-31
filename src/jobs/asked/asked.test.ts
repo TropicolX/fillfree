@@ -214,17 +214,42 @@ describe('what a sentence asks for', () => {
     ]) {
       eachAsks({ role, where: 'Kiel' }, `${role} in Kiel`);
     }
+    for (const job of [
+      ...['officer', 'manager', 'coordinator', 'consultant', 'adviser', 'advisor', 'specialist'],
+      ...['clerk', 'administrator'],
+    ]) {
+      eachAsks({ role: `permit ${job}`, where: 'Kiel' }, `permit to work ${job}{,s} in Kiel`);
+      eachAsks(
+        { role: `visa immigration ${job}`, where: 'Kiel' },
+        `visa and immigration ${job} in Kiel`,
+      );
+      eachAsks(
+        { role: `relocation travel ${job}`, where: 'Kiel' },
+        `relocation and travel ${job} in Kiel`,
+      );
+    }
     // Who has one needs none, and who has none does.
     eachAsks(
       { role: 'cook', where: 'Kiel' },
       ...['I {have,hold} {a ,my ,}{valid ,current ,}{work ,working ,student ,}visa, cook in Kiel'],
       ...['I have {a,my} work permit, cook in Kiel', 'with {a,my} {visa,permit}, cook in Kiel'],
       ...['I{’m, am} a cook with a visa, in Kiel', 'in Kiel, with a work permit, cook'],
+      ...['I have {a German,a German work,a residence,an open working} permit, cook in Kiel'],
+      ...['I{ have, already have, have got, hold,’ve,’ve got} a visa, cook in Kiel'],
+      ...['I have {an H1B,an H-1B visa,a blue card,an EU blue card,a green card}, cook in Kiel'],
+      ...['I have a {skilled worker,skilled-worker,tier 2,tier2} visa, cook in Kiel'],
+      ...['I’m a cook with {an H1B,a blue card}, in Kiel'],
     );
     eachAsks(
       { role: 'cook', where: 'Kiel', moving: 'sponsors' },
-      ...['I {have no,don’t have a,dont have a} {visa,work permit}, cook in Kiel'],
-      ...['I have a visa {sponsor,support}, cook in Kiel', 'cook jobs in Kiel with a visa'],
+      ...['I {have no,don’t have a,dont have a,haven’t a,haven’t got a} visa, cook in Kiel'],
+      ...['I {have no,don’t have a} {work permit,blue card,H1B}, cook in Kiel'],
+      ...['I have {,a }visa {sponsor,sponsorship,support}, cook in Kiel'],
+      ...[
+        'cook jobs in Kiel with a visa',
+        'I’m looking for a cook {job,role,position} in Kiel with a visa',
+      ],
+      ...['I{’m, am} interested in cook {jobs,roles,positions,work} in Kiel with a visa'],
       ...['cook jobs {that,which} have visas in Kiel'],
     );
     // It's a company's name too, and so is "Co-op".
@@ -232,11 +257,35 @@ describe('what a sentence asks for', () => {
     eachAsks({ role: 'Co-op', where: 'Kiel' }, 'jobs at {,the }Co-op in Kiel');
   });
 
+  it('is one named by its kind before anything, and any other before a place', () => {
+    const kinds = '{skilled worker,skilled-worker,tier 2,tier2,work,working} visa{,s}';
+    const others = '{H1B,H-1B,blue card,EU blue card,green card}{, visa, visas}';
+    eachAsks(
+      { role: 'cook', where: 'Kiel', moving: 'sponsors' },
+      ...[`${kinds} cook in Kiel`, `${others} cook in Kiel`, `cook {in ,}Kiel ${others}`],
+      ...['cook {visa,visas,permit,permits} Kiel', 'cook {with ,}{sponsorship,sponsored} Kiel'],
+      ...['work visa sponsorship cook in Kiel', 'H1B sponsorship cook in Kiel'],
+    );
+    eachAsks(
+      { role: 'cook', where: 'Kiel', moving: 'helps' },
+      'cook {relocation,relocating,relocates} Kiel',
+    );
+    eachAsks({ role: 'cook', where: 'New York', moving: 'sponsors' }, 'cook visa New York');
+    eachAsks(
+      { role: 'cook', where: 'Bosnia and Herzegovina', moving: 'helps' },
+      'cook relocation Bosnia and Herzegovina',
+    );
+    // There's a place after it, but not right after.
+    eachAsks({ role: 'visa officer', where: 'Kiel' }, 'visa officer Kiel');
+    eachAsks({ role: 'relocation officer', where: 'Kiel' }, 'relocation officer Kiel');
+  });
+
   it('is help with moving, or with either', () => {
     eachAsks(
       { moving: 'helps' },
       ...['relocat{ion,e,es,ing}', 'moving {help,support,cost,costs,allowance}'],
-      ...['companies that relocate {me,us,you}', 'relocation to a job'],
+      ...['companies that relocate{,s} {me,us,you}', 'relocation to a job'],
+      ...['companies {,willing to ,able to ,happy to ,ready to }relocate {me,us,you}'],
       ...['relocation {support,package,packages,assistance,help,aid,allowance,cost,costs}'],
       ...['relocation{, package} {,is }provided'],
       ...['help{,s,ing} {,me ,us ,you }{,with ,to }{,my ,the }{move,moves,moving,relocation}'],
@@ -274,7 +323,7 @@ describe('what a sentence asks for', () => {
       ...['{don,doesn}’t {need,want,require,offer} a visa in Kiel', 'dont need a visa in Kiel'],
       // However the apostrophe is typed.
       ...['don{\x27,‘}t need a visa in Kiel'],
-      ...['{can,won,isn,aren}’t sponsor in Kiel', 'no H1B in Kiel'],
+      ...['{can,won,isn,aren}’t sponsor in Kiel', 'cannot sponsor in Kiel', 'no H1B in Kiel'],
       ...['no visa {,is }{needed,required,necessary} in Kiel', 'no permits are needed in Kiel'],
       ...['no visa {or,nor} {,a ,an ,any }{sponsorship,relocation} in Kiel'],
       ...['I don’t need a visa or sponsorship or relocation in Kiel'],
@@ -299,6 +348,15 @@ describe('what a sentence asks for', () => {
         'no junior {,role ,roles ,job ,jobs ,position ,positions }or {,a ,an ,any }senior',
       ],
       ['no junior nor senior', 'no junior nor senior roles'],
+      [
+        'no junior or senior or lead',
+        'no junior, senior or lead{, role, roles, jobs, positions}',
+        'no junior, senior, or lead roles',
+        'no junior roles, senior roles or lead roles',
+      ],
+      ['no junior or senior or lead or hybrid', 'no junior, senior, lead or hybrid jobs'],
+      ['cannot onsite', 'I cannot work onsite', 'cannot be onsite'],
+      ['not office', 'not based in the office'],
     ] as const) {
       eachAsks({ role, where: 'Kiel' }, ...ways.map((way) => `${way} in Kiel`));
     }
@@ -310,6 +368,11 @@ describe('what a sentence asks for', () => {
     ]) {
       expect(asked(`no ${other} or junior cooks`)?.search.levels, other).toBeUndefined();
     }
+    // Those after it are what they're after.
+    eachAsks(
+      { role: 'no internships or cook', levels: ['junior', 'mid'], where: 'Kiel' },
+      'no internships, junior or mid level cook in Kiel',
+    );
     // What they have none of isn't a level.
     eachAsks(
       { role: 'no experience', levels: ['junior'], where: 'Kiel' },
