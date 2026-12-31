@@ -100,7 +100,7 @@ test('asks for one number where a box can’t take the range they saved, and lea
 }) => {
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
   await giveResume(page);
-  const range = { currency: 'GBP', min: 45000, max: 55000, per: 'year' };
+  const range = { currency: 'GBP', min: 45000, max: 55000, per: 'year' as const };
   await saveAnswers(page, [], [{ topic: 'salary', choice: 'range', range }]);
   const { panel, job } = await panelBeside(context, extensionId, WORKABLE);
   // Its box for a number is a plain one whose script keeps only the figures of what's typed.
@@ -119,6 +119,9 @@ test('asks for one number where a box can’t take the range they saved, and lea
 
   const card = cardIn(panel);
   await expect(card.getByRole('heading')).toHaveText('What are your salary expectations?');
+  await expect(card).toContainText(
+    'You saved £45,000 to £55,000 a year. This one’s yours to choose.',
+  );
   await expect(pay).toHaveValue('');
   await card.getByRole('textbox').fill('£48,000');
   await card.getByRole('textbox').press('Enter');

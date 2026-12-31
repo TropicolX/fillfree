@@ -74,6 +74,12 @@ function salaryFit(field: Field, answer: SalaryAnswer): Fit | undefined {
     : undefined;
 }
 
+/** The salary range they saved, in words: none where they decide it per job, or saved nothing. */
+export function savedRange(saved: readonly Standing[]): string | undefined {
+  const answer = saved.find((each) => each.topic === 'salary');
+  return answer?.choice === 'range' ? answerWords(answer) : undefined;
+}
+
 /** Which saved answer a never-guessed topic is answered by, where one is, self-ID's aside. */
 const topicOf: Partial<Record<NeverGuessed, Standing['topic']>> = {
   relocation: 'moving',
