@@ -28,8 +28,12 @@ const FEWEST = 5;
 const askedRuns = (asked: string, names: readonly string[]) =>
   runsOf(saidBack(asked, names), FEWEST);
 
-/** The longest runs of `FEWEST` words or more two lists of words both have, each where it ends. */
-function commonRuns(first: readonly string[], second: readonly string[]): string[][] {
+/** The longest runs of `fewest` words or more two lists of words both have, each where it ends. */
+export function commonRuns(
+  first: readonly string[],
+  second: readonly string[],
+  fewest: number,
+): string[][] {
   const runs: string[][] = [];
   // How many words in a row end at each place in both, one row of the table at a time.
   let above = new Array<number>(second.length + 1).fill(0);
@@ -40,7 +44,7 @@ function commonRuns(first: readonly string[], second: readonly string[]): string
       const long = (above[to - 1] ?? 0) + 1;
       row[to] = long;
       const ends = at === first.length || to === second.length || first[at] !== second[to];
-      if (long >= FEWEST && ends) runs.push(first.slice(at - long, at));
+      if (long >= fewest && ends) runs.push(first.slice(at - long, at));
     }
     above = row;
   }
@@ -58,7 +62,7 @@ function sharedRuns(one: Said, other: Said, names: readonly string[]): string[] 
   const bothGave = new Set(
     [...writtenRuns(wordsOf(other.theirs, names), FEWEST)].filter((run) => theirs.has(run)),
   );
-  return commonRuns(wordsOf(one.words, names), wordsOf(other.words, names))
+  return commonRuns(wordsOf(one.words, names), wordsOf(other.words, names), FEWEST)
     .filter((run) =>
       [...writtenRuns(run, FEWEST)].some((five) => !asked.has(five) && !bothGave.has(five)),
     )

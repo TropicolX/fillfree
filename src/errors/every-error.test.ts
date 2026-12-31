@@ -199,6 +199,7 @@ const NOT_ERRORS = new Map([
 const NEVER_SAID = new Map([
   ['src/entrypoints/gallery/main.tsx', 'the component gallery, for tests and screenshots only'],
   ['src/questions/made-up-people.ts', 'made-up people’s stories and answers, for practice'],
+  ['src/writing/examples.ts', 'answers their AI is shown, to learn how one is told'],
   ['src/writing/figures.ts', 'what their AI is told of the figures they didn’t confirm'],
   ['src/writing/from-taps.ts', 'what their AI is told of an answer from what they tapped'],
   ['src/writing/habits.ts', 'phrases looked for in an answer their AI wrote'],
