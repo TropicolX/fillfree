@@ -71,9 +71,17 @@ const FEWEST_IN_PARAGRAPH = 45;
 
 /**
  * The answer's words, its parts in order. A part long enough stands as a paragraph of its own, and a
- * short one goes on with the next, as somebody telling a story tells it.
+ * short one goes on with the next, as somebody telling a story tells it. Bullet points, where the
+ * form asks for them, have a line each.
  */
-export function wordsOf({ sentences }: Version): string {
+export function wordsOf({ sentences }: Version, isBullets = false): string {
+  if (isBullets) {
+    return sentences
+      .map(({ text }) => text.trim().replace(/^[-*•]\s*/u, ''))
+      .filter((text) => text !== '')
+      .map((text) => `- ${text}`)
+      .join('\n');
+  }
   const partOf = ({ part = 1 }: Sentence) => part;
   const parts = [...new Set(sentences.map(partOf))]
     .sort((one, other) => one - other)
@@ -128,7 +136,8 @@ export function judged(written: Version, telling: Telling): Judged {
   const told = facts.map(({ text }) => text).join('\n');
   const isEnglish = language === 'en';
   const version = isEnglish ? withThey(written, told) : written;
-  const words = wordsOf(version);
+  const isBullets = rules.some(({ kind }) => kind === 'bullets');
+  const words = wordsOf(version, isBullets);
   const known = [question, resume ?? '', job?.title ?? '', where ?? '', ...also].join('\n');
   const theirs = unsent?.theirs ?? told;
   const habits = habitsIn(words, { theirs: told, isEnglish });
@@ -167,8 +176,7 @@ export function judged(written: Version, telling: Telling): Judged {
   const turnDown = (why: Refused, said: string) => refused.push({ why, words: said });
   if (words === '') turnDown('nothing', '');
   if (opensStock(words)) turnDown('a letter', words);
-  if (/^\s*[-*•]\s/mu.test(words) && !rules.some(({ kind }) => kind === 'bullets'))
-    turnDown('a list', words);
+  if (/^\s*[-*•]\s/mu.test(words) && !isBullets) turnDown('a list', words);
   if (readsAsMachine(habits)) {
     turnDown('an AI’s habits', habits.map(({ habit }) => habit).join(', '));
   }

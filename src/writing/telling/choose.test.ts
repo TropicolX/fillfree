@@ -61,6 +61,21 @@ describe('an answer’s words', () => {
     expect(
       wordsOf({ sentences: parts.map((text, at) => say(text, [1], '', at + 1)) }).split('\n\n'),
     ).toEqual([parts[0], `${parts[1] ?? ''} ${parts[2] ?? ''}`]);
+    // A short one at the start goes on with the next as well.
+    const [short, first, second] = ['It broke.', long('First'), long('Second')];
+    expect(
+      wordsOf({
+        sentences: [short, first, second].map((text, at) => say(text, [1], '', at + 1)),
+      }).split('\n\n'),
+    ).toEqual([`${short} ${first}`, second]);
+  });
+
+  it('are bullet points where the form asks for them, each a line', () => {
+    const sentences = [say('- It broke.'), say(' '), say('I asked who could stay.')];
+    expect(wordsOf({ sentences }, true)).toBe('- It broke.\n- I asked who could stay.');
+    const { words, refused } = judged(GOOD, { ...TELLING, rules: [{ kind: 'bullets' }] });
+    expect(words.split('\n')).toHaveLength(3);
+    expect(refused).toEqual([]);
   });
 });
 
@@ -117,6 +132,41 @@ describe('a version', () => {
         sentences: [say('The night ferry had nobody to open the ramp down there.', []), DID, END],
       }),
     ).toEqual([]);
+  });
+
+  it('may tell only some of what they told at length themselves', () => {
+    const said =
+      'The night ferry had nobody down to open the ramp, so I asked who could stay. The old crane was stuck by the far shed, the tannoy hummed, a lorry had reversed into the yellow bollards and the gulls were loud.';
+    const some: Version = {
+      sentences: [
+        say('The night ferry had nobody down to open the ramp, so I asked who could stay.', []),
+      ],
+    };
+    expect(why(some, { facts: [{ tells: 'said', text: said }] })).toEqual([]);
+    expect(why(some, { facts: [{ tells: 'did', text: said }] })).toEqual(['a fact left out']);
+  });
+
+  it('is no gap where the brackets are their own', () => {
+    const signed = withMore('The gate said [closed] on it.');
+    expect(why(signed)).toEqual(['a gap']);
+    expect(why(signed, { unsent: { theirs: 'It said [closed] on it.' } })).toEqual([]);
+  });
+
+  it('is turned down where it’s told the way an AI tells everything', () => {
+    const machine: Version = {
+      sentences: [
+        say('I once had a night ferry with nobody down to open the ramp.', [1]),
+        say(
+          'I asked the day crew who could stay, swapped two of the breaks, and added an apology that got more replies than the crossing did.',
+          [2],
+        ),
+        say(
+          'It sailed an hour late, some passengers were annoyed, and now I open every ramp from a deck that isn’t mine.',
+          [3],
+        ),
+      ],
+    };
+    expect(why(machine)).toContain('an AI’s habits');
   });
 
   it('is turned down where it breaks a rule of the question’s, or is no answer', () => {
@@ -206,6 +256,68 @@ describe('the one that’s taken', () => {
       sentences: GOOD.sentences.map((sentence) => ({ ...sentence, added: 'a thought' })),
     };
     expect(judged(every, TELLING).cost).toBeGreaterThan(judged(GOOD, TELLING).cost);
+  });
+
+  it('costs more for each thing that makes a worse answer', () => {
+    const cost = (version: Version, telling: Partial<Telling> = {}) =>
+      judged(version, { ...TELLING, ...telling }).cost;
+    const instead = (last: Sentence): Version => ({ sentences: [START, DID, last] });
+    const parts = ['What went wrong', 'What did you do', 'What did you learn?'];
+    const inParts = (...of: number[]): Version => ({
+      sentences: GOOD.sentences.map((sentence, at) => ({ ...sentence, part: of[at] ?? 1 })),
+    });
+    const cases: readonly [what: string, better: number, worse: number, by: number][] = [
+      ['a part left', cost(inParts(1, 2, 3), { parts }), cost(inParts(1, 2, 2), { parts }), 2],
+      [
+        'anybody’s words',
+        cost(withMore('I moved the cones.')),
+        cost(withMore('I moved a few things.')),
+        0.9,
+      ],
+      [
+        'a doubt of themselves',
+        cost(withMore('I was sure of it, I think.')),
+        cost(withMore('I wasn’t confident, I think.')),
+        2.5,
+      ],
+      [
+        'a bad ending nobody owns',
+        cost(
+          instead(
+            say(`${END.text.slice(0, -1)}, which was fair enough.`, [3], 'which was fair enough'),
+          ),
+        ),
+        cost(
+          instead(say(`${END.text.slice(0, -1)}, which was a shame.`, [3], 'which was a shame')),
+        ),
+        1.4,
+      ],
+      [
+        'a short last line',
+        cost(GOOD),
+        cost({ sentences: [...GOOD.sentences, say('It sailed an hour late.', [3])] }),
+        1.4,
+      ],
+      ['too many words', cost(GOOD, { length: [40, 90] }), cost(GOOD, { length: [10, 20] }), 2],
+      ['too few', cost(GOOD, { length: [40, 90] }), cost(GOOD, { length: [90, 120] }), 2],
+    ];
+    for (const [what, better, worse, by] of cases)
+      expect(worse - better, what).toBeGreaterThanOrEqual(by);
+  });
+
+  it('is as they told it where they told it themselves, with no thought put in', () => {
+    const facts = [{ tells: 'said' as const, text: `${START.text} ${DID.text} ${END.text}` }];
+    const cost = (version: Version, telling: Partial<Telling> = {}) =>
+      judged(version, { ...TELLING, ...telling }).cost;
+    const plain: Version = { sentences: [START, { ...DID, added: '' }, END] };
+    expect(cost(plain, { facts })).toBe(cost(GOOD, { facts }));
+    expect(cost(plain)).toBeGreaterThan(cost(GOOD));
+    // A thought to end on is what they made of it, which they'd have said.
+    const ends: Version = {
+      sentences: [START, { ...DID, added: '' }, { ...END, added: 'annoyed' }],
+    };
+    expect(cost(ends, { facts })).toBeGreaterThan(cost(plain, { facts }));
+    expect(cost(ends)).toBeLessThan(cost(plain));
   });
 
   it('says where it was, past its first words', () => {
