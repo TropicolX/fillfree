@@ -25,9 +25,9 @@ export const LANGUAGE_NAMES: Readonly<Record<Language, string>> = {
  * a question, a posting or an answer is in from a sentence, with no model asked. A word two of
  * them both use all the time is on both lists, so it counts for neither over the other: "en" is
  * Spanish's and French's as much as Dutch's and the Nordic languages', "je" French's as much as
- * Dutch's, "at" Norwegian's as much as Danish's, "was" English's and "su" Italian's. An
- * answer is told in the first person, so "ich" and "wir" count for German, and Norwegian's "seg"
- * and Danish's "sig" tell the two apart.
+ * Dutch's, "at" Norwegian's as much as Danish's, "was" English's and "su" Italian's, and English
+ * has Dutch's "met" and Italian's "come" and "per". An answer is told in the first person, so
+ * "ich", "wir" and "my" count, and Norwegian's "seg" and Danish's "sig" tell the two apart.
  */
 export const COMMON: Readonly<Record<Language, readonly string[]>> = {
   en: [
@@ -44,6 +44,13 @@ export const COMMON: Readonly<Record<Language, readonly string[]>> = {
     'are',
     'for',
     'was',
+    'my',
+    'that',
+    'they',
+    'were',
+    'come',
+    'met',
+    'per',
   ],
   de: [
     'und',

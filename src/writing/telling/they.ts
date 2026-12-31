@@ -34,7 +34,7 @@ const HAS =
 
 /** What comes after "her" where it's the person and not what's theirs: "I asked her what", "told her." */
 const OBJECT =
-  /^(?:\s*$|\s*[^\s\p{L}]|\s+(?:what|when|where|why|how|who|if|whether|that|to|about|for|with|and|but|or|so|because|as|at|in|on|up|out|off|over|through|by|from|before|after|again|back|a|an|the|exactly|instead|around|down|which|during|once|twice|yesterday|today|there|first(?=\s*(?:$|[^\s\p{L}]))|directly|straight|not|than|then|while|until|since|it|this|some|more|later|too|i|we|they|you|he|she|my|mine|our|ours|your|his|everything|something|nothing|anything|all|another|any|nicely|quickly|quietly|politely|privately|separately|personally|immediately)(?!\p{L}))/iu;
+  /^(?:\s*$|\s*[^\s\p{L}]|\s+(?:what|when|where|why|how|who|if|whether|that|to|about|for|with|and|but|or|so|because|as|at|in|on|up|out|off|over|through|by|from|before|after|again|back|a|an|the|exactly|instead|aside|outside|inside|alone|around|down|which|without|between|every|each|both|several|nobody|someone|myself|honestly|really|during|once|twice|yesterday|today|there|first(?=\s*(?:$|[^\s\p{L}]))|directly|straight|not|than|then|while|until|since|it|this|some|more|later|too|i|we|they|you|he|she|my|mine|our|ours|your|his|everything|something|nothing|anything|all|another|any|nicely|quickly|quietly|politely|privately|separately|personally|immediately)(?!\p{L}))/iu;
 
 /** ... and where it takes the word before as well: "let her know", "helped her find", "gave her two". */
 const OBJECT_AFTER: readonly (readonly [before: RegExp, after: RegExp])[] = [
@@ -46,7 +46,7 @@ const OBJECT_AFTER: readonly (readonly [before: RegExp, after: RegExp])[] = [
   [/(?<!\p{L})(?:sent|took|drove|walked|brought)\s+$/iu, /^\s+home(?!\p{L})/iu],
   [
     /(?<!\p{L})(?:gave|give|giving|sent|told|showed|offered|paid|lent)\s+$/iu,
-    /^\s+(?:one|two|three|four|five|six|ten|half|\d+)(?!\p{L})/iu,
+    /^\s+(?:one|two|three|four|five|six|ten|half|\d+|time|space|room|feedback|credit|notice|advice)(?!\p{L})/iu,
   ],
 ];
 const isObject = (before: string, after: string): boolean =>
@@ -70,7 +70,7 @@ export function asThey(written: string, told: string): string {
   // Their AI may type either apostrophe: "she's" and "she’s".
   const text = curled(written);
   const [he, she] = HE_OR_SHE.map(([said, from = said]) => said.test(text) && !from.test(told));
-  if (he !== true && she !== true) return written;
+  if (he !== true && she !== true) return text;
   const subject = [he === true ? 'he' : '', she === true ? 'she' : ''].filter(Boolean).join('|');
   const doing = new RegExp(
     String.raw`(?<!\p{L})(${subject})(?!\p{L})(?:(’s)(?!\p{L})|( (?:${HOW} )?)(${WORD}))?`,

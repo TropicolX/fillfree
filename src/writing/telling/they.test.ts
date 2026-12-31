@@ -41,6 +41,15 @@ describe('somebody they never called he or she', () => {
         'It was their first week and I asked them first.',
       ],
       ['I showed her around.', 'I showed them around.'],
+      ['I took her aside, and left her alone.', 'I took them aside, and left them alone.'],
+      ['I sat with her every day.', 'I sat with them every day.'],
+      ['I gave her both lists, and gave her time.', 'I gave them both lists, and gave them time.'],
+      [
+        'I liked her feedback, and gave her feedback.',
+        'I liked their feedback, and gave them feedback.',
+      ],
+      // One kind of apostrophe, whether there's a he in it or not, so what's in both still matches.
+      ['It wasn\x27t late.', 'It wasn’t late.'],
       ['I asked her yesterday, and sat her down.', 'I asked them yesterday, and sat them down.'],
       ['I sent her home. I liked her home.', 'I sent them home. I liked their home.'],
       [

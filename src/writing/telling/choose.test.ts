@@ -167,6 +167,19 @@ describe('a version', () => {
     expect(why(withMore('There were 40 cars waiting.'), { facts })).toEqual(['a number']);
   });
 
+  it('is held to their words where a few of them are another language’s too', () => {
+    const facts = [
+      'two customers had come in late',
+      'asked a colleague to come over',
+      'we met them',
+    ];
+    const { refused } = judged(withMore('I rang my manager, who praised me.'), {
+      ...TELLING,
+      facts: facts.map((text) => ({ tells: 'did', text })),
+    });
+    expect(refused.map((one) => one.words)).toContain('manager');
+  });
+
   it('may say a German noun that isn’t theirs, and no name that isn’t', () => {
     const facts = [
       { tells: 'did' as const, text: 'Ich habe die Rampe geöffnet und die Autos sind gefahren.' },
