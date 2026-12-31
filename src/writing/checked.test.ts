@@ -3,7 +3,8 @@ import { ProviderError } from '../ai/errors';
 import { runTask, type Task } from '../ai/run-task';
 import { scriptedProvider, type ScriptStep } from '../ai/scripted-provider';
 import { BankEntry } from '../bank/entry';
-import { checkedAnswer, opensStock, writeAnswer, writeTwo } from './checked';
+import { opensStock } from './as-a-letter';
+import { checkedAnswer, writeAnswer, writeTwo } from './checked';
 import { UNCONFIRMED } from './figures';
 import { typedOnCard, type Answering, type Told } from './write';
 
