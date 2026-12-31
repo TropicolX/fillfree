@@ -13,9 +13,11 @@ import {
   PEOPLE,
   RESULTS,
   SAME_TIME,
+  SOMEONE_DOES,
   THOUGHTS,
   TIME,
   USED,
+  WITH_SOMEONE,
   type Group,
 } from './made-up-words';
 import { sentencesOf } from './tell-tales';
@@ -71,7 +73,7 @@ export function madeUpIn(answer: string, given: Given): MadeUp[] {
   const { known = '', company = '', isEnglish = true, sums = '' } = given;
   const text = curled(answer);
   const told = curled(given.told);
-  const all = [told, curled(known), company].join('\n');
+  const all = [told, curled(known), curled(company)].join('\n');
   const numbers = numbersIn(all);
   // Said some other way: "twice", "both of them", "a second table".
   if (TWO.test(all)) numbers.add('2');
@@ -95,7 +97,11 @@ export function madeUpIn(answer: string, given: Given): MadeUp[] {
   hold('something done', happened, DONE);
   hold('a length of time', happened, timesIn(happened));
   hold('a result', happened, RESULTS);
-  for (const { words } of sentencesOf(text)) {
+  // An opinion claims nothing, unless it's of what they did: "I believe I led it well".
+  const claimed = text.replace(THOUGHTS, (thought) =>
+    DOES_THEMSELVES.test(thought) ? thought : ' ',
+  );
+  for (const { words } of sentencesOf(claimed)) {
     for (const claim of claimsOf(words, told)) found.push({ what: 'a bigger part', words: claim });
   }
   for (const words of toldAsMine(text, told)) found.push({ what: 'a bigger part', words });
@@ -106,30 +112,40 @@ export function madeUpIn(answer: string, given: Given): MadeUp[] {
   return found;
 }
 
+/** Them again, inside what they thought. */
+const DOES_THEMSELVES = /(?<=\p{L}.* )(?:I|we)(?!\p{L})/iu;
+
 /** What a unit of time can come from: "every month" from "a monthly review". */
 const saysUnit = (unit: string): string[] => [
   `${unit}s?`,
   ...(unit === 'day' ? ['daily'] : unit === 'year' ? ['annual(?:ly)?', 'yearly'] : [`${unit}ly`]),
 ];
 
-/** The words said of "I", or of anyone else, each by its stem: up to the next one doing something. */
-function saidOf(who: 'I' | 'we|they|he|she', text: string): Set<string> {
-  const starts = new RegExp(`^(?:${who})(?!\\p{L})`, 'iu');
-  const stems = sentencesOf(text).flatMap(({ words }) =>
-    words
-      .split(
-        /(?<!\p{L})(?=(?:I|[Ww]e|[Tt]hey|[Hh]e|[Ss]he|[Ii]t(?= (?:was|is|had|got)))(?![\p{L}-]))/u,
-      )
-      .filter((part) => starts.test(part))
-      .flatMap((part) => (part.match(/\p{L}+/gu) ?? []).slice(1).map(stemOf)),
-  );
-  return new Set(stems);
+/** Where the next one to do something comes in: "I", or anyone else. */
+const NEXT_ONE = new RegExp(
+  String.raw`(?<!\p{L})(?=(?:I|[Ii]t(?= (?:was|is|had|got)))(?![\p{L}-]))|(?=${SOMEONE_DOES.source})`,
+  'u',
+);
+
+/** The words said of "I" and of anyone else, each by its stem: up to the next one doing something. */
+function saidOf(told: string): { mine: Set<string>; others: Set<string> } {
+  const mine = new Set<string>();
+  const others = new Set<string>();
+  const someone = new RegExp(`^(?:${SOMEONE_DOES.source})`, 'u');
+  for (const { words } of sentencesOf(told.replace(WITH_SOMEONE, 'we')))
+    words.split(NEXT_ONE).forEach((part, at) => {
+      const [who] = /^(?:I|[Ii]t)(?!\p{L})/u.exec(part) ?? someone.exec(part) ?? [];
+      // Only the first part can start with nobody, as every other starts where somebody does.
+      if ((who === undefined && at === 0) || who?.toLowerCase() === 'it') return;
+      const said = part.slice(who?.length ?? 0).match(/\p{L}+/gu) ?? [];
+      for (const word of said) (who === 'I' ? mine : others).add(stemOf(word));
+    });
+  return { mine, others };
 }
 
 /** What they did with others, or others did, told as theirs alone: "I tested it" of "we tested it". */
 function toldAsMine(text: string, told: string): string[] {
-  const others = saidOf('we|they|he|she', told);
-  const mine = saidOf('I', told);
+  const { mine, others } = saidOf(told);
   const done = [...text.matchAll(DOING)].filter(([, verb = '']) => {
     const stem = stemOf(verb);
     return others.has(stem) && !mine.has(stem);
@@ -162,7 +178,10 @@ function betterEnding(text: string, ending: string): string | undefined {
 function usedTheirs(text: string, told: string, company: string): string | undefined {
   const theirs = company === '' ? /your \p{L}+/iu : any(escaped(company), String.raw`your \p{L}+`);
   const saying = (words: string) =>
-    [...words.matchAll(USED)].map(([used]) => used).find((used) => theirs.test(used));
+    [...words.matchAll(USED)].find(([, after = '']) =>
+      // Right after it: "I used salt, which your posting asks for" is no claim of theirs.
+      theirs.test((/^(?: [\p{L}\p{N}’&-]+){0,4}/u.exec(after) ?? [''])[0]),
+    )?.[0];
   return saying(told) === undefined ? saying(text) : undefined;
 }
 
