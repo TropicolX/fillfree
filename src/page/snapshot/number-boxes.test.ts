@@ -28,6 +28,8 @@ describe('a number a page kept of what was put in its box', () => {
     ['3 to 5 years', '35'],
     ['2 months', '2'],
     ['around 45k', '45'],
+    ['ABC123456', '123456'],
+    ['123456ABC', '123456'],
     ['In two weeks. Or three.', '..'],
     ['£25.50', '2550'],
     ['25.50', '2550'],

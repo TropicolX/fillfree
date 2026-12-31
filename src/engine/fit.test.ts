@@ -110,6 +110,7 @@ describe('fitting a value to its field', () => {
       '€45.000',
       '12,00',
       'Sek 45',
+      'ABC123',
     ];
     expect(notOne.filter((said) => amount(said) !== undefined)).toEqual([]);
     // Within the page's own limits, as numbers.

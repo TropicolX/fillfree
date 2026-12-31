@@ -5,11 +5,12 @@
  * and come back as a number, and is read as a number field from then on.
  */
 
-/** Money's own mark beside a number: "£", "US$", "SEK". */
-const MONEY = String.raw`(?:[A-Z]{0,3}\p{Sc}|[A-Z]{3})`;
+/** Money's own mark before an amount, "£", "US$", "SEK ", and after one. An ID's letters aren't. */
+const BEFORE = String.raw`(?:[A-Z]{0,3}\p{Sc}\s?|[A-Z]{3}\s)`;
+const AFTER = String.raw`(?:\s?\p{Sc}|\s[A-Z]{3})`;
 /** One amount, as a person or a page may write it: "52,000", "€52.000,50", "₹12,00,000". */
 const AMOUNT = new RegExp(
-  String.raw`^(?:${MONEY}\s?)?-?(?:\d{1,3}(?:[.,'’\s]\d{3})+|\d{1,2}(?:,\d{2})+,\d{3}|\d+)(?:[.,]\d+)?(?:\s?${MONEY})?$`,
+  String.raw`^${BEFORE}?-?(?:\d{1,3}(?:[.,'’\s]\d{3})+|\d{1,2}(?:,\d{2})+,\d{3}|\d+)(?:[.,]\d+)?${AFTER}?$`,
   'u',
 );
 
