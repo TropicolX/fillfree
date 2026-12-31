@@ -84,8 +84,6 @@ export interface ApplicationActions {
   onWriteDraft: (id: string) => void;
   /** "Use another story": the draft from the next story, with this one's box as they left it. */
   onSwapDraft: (id: string, words: string) => void;
-  /** "Use this one" under the first or the second of a question's two versions. */
-  onPickVersion: (id: string, at: 0 | 1) => void;
   /** "Not quite me" on a question's draft their AI wrote, with the one reason they gave. */
   onNotQuite: (id: string, reason: NotQuite) => void;
   /** "Make it brief and positive" on a delicate question's card, with their words in its box. */

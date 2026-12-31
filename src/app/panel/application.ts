@@ -129,7 +129,6 @@ export function createApplication({
   webSearch,
   noAi,
   write,
-  two,
   changes,
   reasons,
   records,
@@ -243,7 +242,6 @@ export function createApplication({
     site,
     webSearch,
     write,
-    two,
   });
   const { search, searchSchool } = searching(desk);
   const { open, settle } = opening(desk, searchSchool);
@@ -258,7 +256,6 @@ export function createApplication({
   // an entry made private since is never sent, and a change in Settings reaches the next draft.
   const draft = drafting(desk, () => story.asking(), {
     write: ai.write,
-    two: ai.two,
     changes,
     reasons,
     records,
@@ -1002,8 +999,6 @@ export function createApplication({
     tone: draft.tone,
     /** "Use another story" on a question's card, with what's in its box as they left it. */
     swapDraft: draft.swap,
-    /** "Use this one" under one of a card's two versions: the first (0) or the second (1). */
-    pickVersion: draft.pick,
     /** "Not quite me" on a draft their AI wrote, with the one reason they gave. */
     notQuite: draft.notQuite,
     /** The tap card's answer: into the form, then kept on the how-I-work shelf. */

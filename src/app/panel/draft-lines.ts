@@ -24,7 +24,6 @@ export function draftLine({ state, from, swap, notQuite }: Draft): string {
     return story ? 'Writing it from your story…' : 'Writing it from what you told me…';
   }
   if (state === 'written') return 'Your AI wrote this. Change anything before you fill it in.';
-  if (state === 'two') return 'Which sounds more like you?';
   if (resumed) return 'The line from your resume is in the box. Change it, or fill it in as it is.';
   return story
     ? 'Your story is in the box. Change it, or fill it in as it is.'

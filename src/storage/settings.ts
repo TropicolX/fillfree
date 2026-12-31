@@ -201,11 +201,6 @@ const SETTINGS = {
   /** How much fillfree changes their words in an answer (SPEC 4.14): "Polish it" until they say. */
   writingPolish: { schema: z.enum(POLISHES), fallback: POLISHES[0] },
   /**
-   * How many questions' cards have shown two versions to pick from (DESIGN 6, "Two versions, the
-   * first three times"): from three on, every draft is one.
-   */
-  twoVersionsShown: { schema: z.number().int().min(0), fallback: 0 },
-  /**
    * What the person chose where an employer asks them not to use AI (SPEC 2.4), by company as
    * `companyKey` reads its name: to write their answers themselves, or to use their AI anyway.
    */

@@ -5,7 +5,7 @@ import { kindFromWording } from '../../questions/kinds';
 import type { Asking } from '../../questions/missing';
 import { examplesFor } from '../../writing/draft-change';
 import { taughtBy, type NotQuite, type Rewritten } from '../../writing/not-quite';
-import { voiceLines, type VoiceChoice } from '../../writing/voice';
+import { voiceLines } from '../../writing/voice';
 import type { Checked } from '../../writing/checked';
 import { isFromResume } from '../../writing/from-resume';
 import { isFromTaps } from '../../writing/from-taps';
@@ -20,7 +20,6 @@ import type { Card } from './cards';
 import type { Desk } from './desk';
 import {
   applicationAt,
-  betweenOf,
   changeOf,
   coveredBesides,
   entriesFor,
@@ -28,16 +27,13 @@ import {
   type KindOf,
   notesOf,
   ownWords,
-  pickedOf,
   placeOf,
   shows,
   storiesOf,
   storyEach,
   takenFrom,
-  versionsOf,
-  type Between,
 } from './drafts';
-import type { Draft, PanelServices, Version } from './seen';
+import type { Draft, PanelServices } from './seen';
 import type { StoryAsking } from './telling';
 import { voicing } from './voice-now';
 
@@ -93,14 +89,6 @@ interface Held {
    * told for it on its story card, and each their AI has written there, as for "Not quite me".
    */
   answers: Set<string>;
-  /**
-   * Where the card has shown two versions to pick from (DESIGN 6, "Two versions…"): the trait they
-   * differ in and its ends, in the order shown, so a story swapped to before a pick is written the
-   * same way and the card is counted once.
-   */
-  between?: Between;
-  /** The end they picked: from then on, the card has one draft a story. */
-  picked?: VoiceChoice;
   application: UsageApplication | undefined;
   /** Lets the request go, while one is on its way. */
   stop?: AbortController;
@@ -122,14 +110,13 @@ interface Held {
  */
 export function drafting(
   desk: Pick<Desk, 'seen' | 'show' | 'held' | 'lookNow'>,
-  read: () => Promise<Pick<StoryAsking, 'entries' | 'chosen' | 'polish' | 'twoShown'> | undefined>,
+  read: () => Promise<Pick<StoryAsking, 'entries' | 'chosen' | 'polish'> | undefined>,
   {
     write,
-    two,
     changes,
     reasons,
     records,
-  }: Pick<PanelServices, 'write' | 'two' | 'changes' | 'reasons' | 'records'>,
+  }: Pick<PanelServices, 'write' | 'changes' | 'reasons' | 'records'>,
 ) {
   const held = new Map<string, Held>();
   // The stories and notes their AI said don't answer a question, by where it was asked (SPEC
@@ -149,60 +136,29 @@ export function drafting(
     write !== undefined &&
     looks.get(JSON.stringify([one.tabId, one.title]))?.canWrite === true;
 
-  /**
-   * The draft a story gives a question: as they left it, where they swapped from it, or new. One of
-   * two left before they picked on the card is the version at the end they picked.
-   */
+  /** The draft a story gives a question: as they left it, where they swapped from it, or new. */
   const draftOf = (one: Held, story: Told): Draft => {
     const left = one.left.get(story.id);
     return {
-      ...(left === undefined ? fresh(one.draft.id, story, writes(one)) : pickedOf(one, left)),
+      ...(left ?? fresh(one.draft.id, story, writes(one))),
       id: one.draft.id,
     };
   };
 
   /**
-   * What their AI writes for a draft, as code takes it: one draft, or two versions to pick from
-   * where the card asks; none where the request fails or code takes nothing.
+   * What their AI writes for a draft, as code takes it: none where the request fails or code takes
+   * nothing.
    */
   const written = async (
     one: Held,
     answering: Answering,
-    between: Between | undefined,
     asked: { signal: AbortSignal; application?: UsageApplication },
   ): Promise<Draft | typeof NOT_AN_ANSWER | undefined> => {
-    if (between !== undefined && two !== undefined) {
-      const pair = await two.write(answering, versionsOf(between), asked).catch(() => undefined);
-      if (pair?.every(notAnAnswer) === true) return NOT_AN_ANSWER;
-      return pair === undefined ? undefined : twoOf(one, between, pair);
-    }
     const checked = await write?.(answering, asked).catch(() => undefined);
     if (checked !== undefined && notAnAnswer(checked)) return NOT_AN_ANSWER;
     return checked?.ok === true
       ? { ...one.draft, state: 'written', words: checked.words, broken: checked.broken }
       : undefined;
-  };
-
-  /**
-   * The draft two versions give, as code took them: both to pick from, with the card counted the
-   * first time it shows two; the one, where code took only one, as there's no choice; or none.
-   */
-  const twoOf = (
-    one: Held,
-    between: Between,
-    [first, second]: readonly [Checked, Checked],
-  ): Draft | undefined => {
-    const taken: Version[] = [];
-    if (first.ok) taken.push({ words: first.words, broken: first.broken, end: between.ends[0] });
-    if (second.ok) taken.push({ words: second.words, broken: second.broken, end: between.ends[1] });
-    const [taken1, taken2] = taken;
-    if (taken1 === undefined) return undefined;
-    if (taken2 === undefined) {
-      return { ...one.draft, state: 'written', words: taken1.words, broken: taken1.broken };
-    }
-    if (one.between === undefined) two?.shown().catch(() => undefined);
-    one.between = between;
-    return { ...one.draft, state: 'two', words: '', broken: [], two: [taken1, taken2] };
   };
 
   /** The drafts held on the other questions of an application, where `one` is. */
@@ -561,13 +517,7 @@ export function drafting(
               ...(one.answers.has(entry.id) ? { answersIt: true } : {}),
               ...fromProfile(looks.get(JSON.stringify([one.tabId, one.title]))),
             };
-      // A draft written again for "Not quite me" is never two versions, nor one they pressed for.
-      const between =
-        !sends || asking === undefined || again !== undefined || pressed
-          ? undefined
-          : betweenOf(two !== undefined, one, found, now, asking);
-      // Where two versions differ in a trait, its line leaves how they write: the two say it.
-      const voice = voiceLines(found, now?.chosen, between?.trait);
+      const voice = voiceLines(found, now?.chosen);
       const asked = {
         signal: stop.signal,
         ...(one.application === undefined ? {} : { application: one.application }),
@@ -575,9 +525,7 @@ export function drafting(
       const answering =
         asking === undefined ? undefined : { ...asking, ...(voice.length === 0 ? {} : { voice }) };
       const came =
-        sends && answering !== undefined
-          ? await written(one, answering, between, asked)
-          : undefined;
+        sends && answering !== undefined ? await written(one, answering, asked) : undefined;
       // A card stopped meanwhile has its own words after it, whatever came back: a rewrite let go
       // is mended rather than given up.
       const wrote = stop.signal.aborted ? undefined : came;
@@ -710,27 +658,6 @@ export function drafting(
         ],
         oneTaps: seen.oneTaps.filter(({ id }) => id !== card.id),
       });
-    },
-
-    /**
-     * "Use this one" under one of a card's two versions (DESIGN 6, "Two versions…"): it's the draft,
-     * as any written one is, and the end it's at is kept as their choice of its trait. What it
-     * taught is said once that's kept, on the draft it was picked on; where it can't be kept, the
-     * draft is still theirs. From then on, the card has one draft a story.
-     */
-    pick: (id: string, at: 0 | 1): void => {
-      const one = shown(id);
-      const version = one?.draft.state === 'two' ? one.draft.two?.[at] : undefined;
-      if (one === undefined || version === undefined) return;
-      one.picked = version.end;
-      const story = one.entry.id;
-      change(one, pickedOf(one, one.draft));
-      two?.pick(version.end).then(
-        () => {
-          if (one.entry.id === story) change(one, { ...one.draft, learned: version.end });
-        },
-        () => undefined,
-      );
     },
 
     /**

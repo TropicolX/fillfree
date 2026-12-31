@@ -1,7 +1,7 @@
 import type { BrowserContext, Locator, Page, Route } from '@playwright/test';
 import { connectAnthropic, message } from './anthropic-stand-in';
 import { expect } from './fixtures';
-import { giveResume, putSetting } from './onboarding-steps';
+import { giveResume } from './onboarding-steps';
 import { cardIn, runStatus, skipTo } from './sites';
 
 /*
@@ -23,8 +23,6 @@ export async function withTheirAi(context: BrowserContext, page: Page, extension
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
   await giveResume(page, 'alex-rivera.pdf');
   await connectAnthropic(page, extensionId);
-  // Past the first three cards that show two versions to pick from: the story's draft is one.
-  await putSetting(page, 'twoVersionsShown', 3);
 }
 
 /**

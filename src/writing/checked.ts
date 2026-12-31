@@ -3,15 +3,7 @@ import { figuresGiven, namesBeyond, toldIn } from './given';
 import { hasGeneralSums, hasUnconfirmed, withoutPointingBack, withoutSizes } from './figures';
 import { partsLeftOut } from '../questions/parts';
 import { brokenBy, isBulleted, wordsIn, type Broken } from '../questions/rules';
-import {
-  askedOf,
-  sentOf,
-  writeTask,
-  writeTwoTask,
-  type Answering,
-  type ModelAnswer,
-  type Versions,
-} from './write';
+import { askedOf, sentOf, writeTask, type Answering, type ModelAnswer } from './write';
 import { claiming } from './claims';
 import { withoutLetter } from './as-a-letter';
 import { leftAsNow } from './still-there';
@@ -179,26 +171,4 @@ export async function writeAnswer(answering: Answering, ask: Ask): Promise<Check
     return undefined;
   }
   return toldPlainly(checked, sent, ask);
-}
-
-/**
- * Two versions from the person's AI (DESIGN 6, "Two versions, the first three times"), in the
- * order asked for, each checked as a draft is and without its tell-tales; nothing where the
- * request to write them fails.
- */
-export async function writeTwo(
-  answering: Answering,
-  versions: Versions,
-  ask: Ask,
-): Promise<readonly [Checked, Checked] | undefined> {
-  const sent = sentOf(answering);
-  let both: readonly [Checked, Checked];
-  try {
-    const { first, second, fits } = await ask(writeTwoTask(answering, versions));
-    if (fits === false) return [NOT_AN_ANSWER, NOT_AN_ANSWER];
-    both = [checkedAnswer(first, sent), checkedAnswer(second, sent)];
-  } catch {
-    return undefined;
-  }
-  return Promise.all([toldPlainly(both[0], sent, ask), toldPlainly(both[1], sent, ask)]);
 }

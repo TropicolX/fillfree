@@ -3,7 +3,7 @@ import { API_SITES } from '../src/ai/sites';
 import { writeIn } from '../src/questions/language';
 import { connectAnthropic, message } from './anthropic-stand-in';
 import { expect, test } from './fixtures';
-import { giveResume, putSetting } from './onboarding-steps';
+import { giveResume } from './onboarding-steps';
 import {
   answerBoards,
   cardIn,
@@ -96,8 +96,6 @@ test('answers a question too short to tell its language in its posting’s, from
   await giveResume(page, 'alex-rivera.pdf');
   await connectAnthropic(page, extensionId);
   await putRecord(page, 'fillfree', 'bank', NOTE);
-  // Past the first three cards that show two versions to pick from (DESIGN 6): each draft is one.
-  await putSetting(page, 'twoVersionsShown', 3);
   await answerBoards(context, { [BOARD_JOB]: { content: POSTING } });
 
   const { panel } = await panelBeside(context, extensionId, GREENHOUSE_GERMAN);

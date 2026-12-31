@@ -6,11 +6,10 @@ import { SETTLE_STEP, type FormPage } from '../../engine/run';
 import { MessageError } from '../../messaging/protocol';
 import type { Field } from '../../page/snapshot/fields';
 import { Profile } from '../../profiles/profile';
-import type { Checked } from '../../writing/checked';
 import { createApplication, type PanelServices, type Seen } from './application';
 import type { World } from './panel-world';
 import { recordsOf } from './records-world';
-import { reasonsOf, twoOf } from './voice-world';
+import { reasonsOf } from './voice-world';
 
 /*
  * The stand-ins the side panel's tests share: a made-up person beside a made-up employer's
@@ -54,13 +53,6 @@ export const FORM = (): Field[] => [
 
 export const TITLE = 'Harbour Pilot at Practice Studio';
 export const AT = new Date(2026, 10, 30, 14, 2);
-
-/** A version as their AI writes it here: the deckhand's handover, and how it was asked to sound. */
-export const versionOf = (line: string): Checked => ({
-  ok: true,
-  words: `I ran the handover. (${line})`,
-  broken: [],
-});
 
 /**
  * The panel beside a tab holding `fields`, with stand-ins for everything it's given: the page is
@@ -176,10 +168,6 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
     writings: [],
     writingsHeld: null,
     writtenLate: false,
-    twoShown: 3,
-    twoWritten: (versions) => [versionOf(versions[0]), versionOf(versions[1])],
-    twoWritings: [],
-    versionPicks: [],
     cannotPick: false,
     reasonsHeld: null,
     changes: [],
@@ -403,7 +391,6 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
               canHear: world.heard !== undefined,
               chosen: world.chosen,
               polish: world.polish,
-              twoShown: world.twoShown,
             }),
       keep: (story, id) => {
         if (world.cannotKeepStory)
@@ -481,7 +468,6 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
         ? Promise.resolve(answer())
         : new Promise<void>((go) => held.push(go)).then(answer);
     },
-    two: twoOf(world),
     reasons: reasonsOf(world),
     records: recordsOf(world),
     // As the store: kept newest first with an ID and when, dropped by ID, read by profile.

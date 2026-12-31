@@ -3,7 +3,7 @@ import { ProviderError } from '../ai/errors';
 import { runTask, type Task } from '../ai/run-task';
 import { scriptedProvider, type ScriptStep } from '../ai/scripted-provider';
 import { BankEntry } from '../bank/entry';
-import { checkedAnswer, writeAnswer, writeTwo } from './checked';
+import { checkedAnswer, writeAnswer } from './checked';
 import { openingOf, openingsFor } from './openings';
 import type { Answering, Told } from './write';
 
@@ -199,29 +199,6 @@ describe('a draft without its tell-tales', () => {
     expect(await writeAnswer(answering({ taps: ['I thrive on night shifts'] }), wrote.ask)).toEqual(
       { ok: true, words: `${FIRST} At night I thrive.`, broken: [] },
     );
-  });
-
-  it('rewrites each of two versions that trips, and sends nothing for one that doesn’t', async () => {
-    const tripping = `${FIRST} Every crossing sailed on time!`;
-    const clean = `${FIRST} ${LAST}`;
-    for (const [first, second] of [
-      [tripping, clean],
-      [clean, tripping],
-    ]) {
-      const wrote = theirAi([
-        { value: { first: { parts: [first] }, second: { parts: [second] } } },
-        { value: { sentences: ['Every crossing sailed on time.'] } },
-      ]);
-      const told = (words = '') => ({
-        ok: true,
-        words: words === tripping ? `${FIRST} Every crossing sailed on time.` : words,
-        broken: [],
-      });
-      expect(
-        await writeTwo(answering(), ['Uses contractions.', 'Writes words out in full.'], wrote.ask),
-      ).toEqual([told(first), told(second)]);
-      expect(wrote.provider.requests).toHaveLength(2);
-    }
   });
 });
 

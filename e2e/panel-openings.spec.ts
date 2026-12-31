@@ -2,7 +2,7 @@ import type { BrowserContext, Page, Route } from '@playwright/test';
 import { API_SITES } from '../src/ai/sites';
 import { connectAnthropic, message } from './anthropic-stand-in';
 import { expect, test } from './fixtures';
-import { giveResume, putSetting } from './onboarding-steps';
+import { giveResume } from './onboarding-steps';
 import {
   cardIn,
   GREENHOUSE_LEAD,
@@ -119,8 +119,6 @@ test('opens the same question differently at another application, from what the 
   await giveResume(page, 'alex-rivera.pdf');
   await connectAnthropic(page, extensionId);
   await putRecord(page, 'fillfree', 'bank', STORY);
-  // Past the first three cards that show two versions to pick from (DESIGN 6): each draft is one.
-  await putSetting(page, 'twoVersionsShown', 3);
 
   // One application: the draft from their story, filled in as written, kept in its record.
   const first = await atTheLead(context, extensionId, [GREENHOUSE_STORIES, LED], [FIRST]);
