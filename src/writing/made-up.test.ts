@@ -48,6 +48,9 @@ describe('what a draft made up', () => {
       'I’m excited to work with passengers.',
       'I’ll be there for years.',
       'I look forward to meeting your team lead.',
+      'I’ll make sure it’s tested before we ship it.',
+      'I want everything tested before we sail.',
+      'I thought somebody phoned before we docked.',
       'That’s how I’d treat your regular customers.',
     ])
       expect(madeUp(added), added).toEqual([]);
@@ -165,6 +168,10 @@ describe('what a draft made up', () => {
       'I was proud that my manager praised me.',
       'I was glad my manager praised me.',
       'I like how my manager really praised me.',
+      'I was proud that my very quiet manager praised me.',
+      'I’ll never forget when my manager praised me.',
+      'I’ll always remember how my manager praised me.',
+      'I can’t forget that my manager praised me.',
     ])
       expect(madeUp(added), added).toEqual(['a person: manager', 'a result: praised']);
     // What they thought of what they did is still a claim that they did it.
@@ -173,7 +180,16 @@ describe('what a draft made up', () => {
     expect(madeUp('I feel I tested it well.')).toEqual(['something done: tested']);
     expect(madeUp('I’m glad I stayed late.')).toEqual(['something done: stayed late']);
     expect(madeUp('I’m proud of how I trained the crew.')).toEqual(['something done: trained']);
-    expect(madeUp('I love that they were impressed.')).toEqual(['a result: impressed']);
+    for (const [added, words] of [
+      ['I love that they were impressed.', 'impressed'],
+      ['I was glad it went smoothly.', 'smoothly'],
+      ['I was glad everyone was impressed.', 'impressed'],
+      ['I’m proud that bookings doubled.', 'doubled'],
+      ['I was glad people were impressed.', 'impressed'],
+      ['I can honestly say it was a success.', 'success'],
+      ['I can show that bookings doubled.', 'doubled'],
+    ] as const)
+      expect(madeUp(added), added).toEqual([`a result: ${words}`]);
   });
 
   it('is no result where it says there wasn’t one', () => {
@@ -228,9 +244,17 @@ describe('what a draft made up', () => {
       'My boss told me to fix the ramp. I did it that night.',
       'We needed someone to fix the ramp, so I did.',
       'They needed a fix for the ramp.',
+      'My manager asked me to get the ramp fixed and I did.',
+      'The crew helped me fix the ramp.',
     ])
       expect(said('I fixed the ramp.', told), told).toEqual([]);
-    for (const told of ['We had to fix the ramp.', 'We were fixing the ramp.'])
+    for (const told of [
+      'We had to fix the ramp.',
+      'We were fixing the ramp.',
+      'We did fix the ramp.',
+      'My mate fixes the ramp.',
+      'They asked for salt and fixed the ramp.',
+    ])
       expect(said('I fixed the ramp.', told), told).toEqual(['I fixed']);
     expect(said('I built the ramp.', 'We built the ramp.')).toEqual(['I built']);
     // Who they are isn't what they did, and "it was fixed" doesn't say who by.

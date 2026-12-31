@@ -241,8 +241,10 @@ const LIKELY = '(?:would|could|might|should|wouldn’t|couldn’t|’d)';
 /** A thought goes on until the next thing that happened, or a mark. */
 const thought = (starts: string, ends: string) =>
   String.raw`(?:${starts})(?!\p{L})(?:(?! ${ends}(?:so|and|but|then|because) (?:then )?(?:(?:${NEXT})(?!\p{L})(?!(?:(?: \p{L}+){0,2} |)${LIKELY})|${NEXT_DONE}(?!\p{L})))[^.,;!?])*`;
+/** What they'd do in the job, but not "I’ll never forget when they praised me", which says it was so. */
+const WOULD_DO = String.raw`(?:(?:’ll| will| can)(?!(?:’t)?(?: (?:\p{L}+ly|always|still|never))* (?:forget|remember(?! to)|recall|say|(?:show|see|tell you) (?:that|how))(?!\p{L}))| look forward)`;
 /** Glad or proud that it did happen: "I was proud that my manager praised me", "I’m glad I stayed". */
-const THAT_IT_DID = String.raw`(?<=(?:glad|proud|like|love|enjoy) )(?:of )?(?:that |how )?(?:I|we|he|she|they|(?:my|our|the|an?) \p{L}+) (?:(?:was|were|had|\p{L}+ly) )*(?:was|were|${NEXT_DONE})(?!\p{L})`;
+const THAT_IT_DID = String.raw`(?<=(?:glad|proud|like|love|enjoy) )(?:of )?(?:that |how )?(?:I|we|he|she|they|it|(?:some|every)(?:one|body)|(?<=(?:that|how) )\p{L}+|(?:my|our|the|an?)(?: \p{L}+){1,3}?|(?:customers|people|bookings|sales)) (?:(?:was|were|had|\p{L}+ly) )*(?:was|were|${NEXT_DONE})(?!\p{L})`;
 const HOW = '(?: (?:just|only|really|also|still|always))?';
 
 /**
@@ -252,7 +254,7 @@ const HOW = '(?: (?:just|only|really|also|still|always))?';
 export const THOUGHTS = new RegExp(
   String.raw`(?<!\p{L})(?:${[
     thought(
-      String.raw`(?:I|we)(?:${HOW} (?:thought|think|figured?|guess(?:ed)?|supposed?|assumed?|reckon(?:ed)?|believed?|hoped?|want(?:ed)?|(?:didn’t|don’t) (?:want|think))|(?:’d|${HOW} would)${HOW} (?:like|love|rather|prefer|want|hate)|(?:’m| am) (?:keen|looking|hoping|excited|interested)|(?:’ll| will| can| look forward))`,
+      String.raw`(?:I|we)(?:${HOW} (?:thought|think|figured?|guess(?:ed)?|supposed?|assumed?|reckon(?:ed)?|believed?|hoped?|want(?:ed)?|(?:didn’t|don’t) (?:want|think))|(?:’d|${HOW} would)${HOW} (?:like|love|rather|prefer|want|hate)|(?:’m| am) (?:keen|looking|hoping|excited|interested)|${WOULD_DO})`,
       '',
     ),
     thought(
