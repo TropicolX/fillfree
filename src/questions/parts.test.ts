@@ -258,9 +258,14 @@ describe('the parts a story answers', () => {
     for (const [language, asks, next] of [
       ['de', 'Beschreiben Sie, wo Sie gearbeitet haben.', 'Was haben Sie gelernt?'],
       ['de', 'Erzählen Sie uns, wo Sie gearbeitet haben.', 'Was haben Sie gelernt?'],
+      ['de', 'Beschreiben Sie kurz, was Sie gebaut haben.', 'Was haben Sie gelernt?'],
       ['fr', 'Racontez-nous où vous avez travaillé.', 'Pourquoi ?'],
     ] as const)
       expect(answered(`${asks} ${next}`, language), asks).toEqual([asks, next]);
+    expect(answered('1) Ihre Rolle 2) Was haben Sie gelernt?', 'de')).toEqual([
+      'Ihre Rolle',
+      'Was haben Sie gelernt?',
+    ]);
   });
 
   it('are the one there is where that’s all it asks', () => {
