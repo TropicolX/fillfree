@@ -18,14 +18,19 @@ describe('the words of many texts', () => {
     expect(places).toHaveLength(from);
   });
 
-  it('say which texts have one of some', () => {
+  it('say which texts have which of some, by the bits of each word', () => {
     const many = manyWords(TEXTS, spaced);
-    const having = (isOne: (word: string) => boolean) => [...textsWith(many, isOne)];
-    expect(having((word) => word === 'night')).toEqual([1, 0, 1, 0, 0]);
-    expect(having((word) => word.length === 4)).toEqual([0, 0, 0, 1, 1]);
-    expect(having((word) => /^(?:watch|cook)$/.test(word))).toEqual([0, 0, 1, 1, 1]);
-    expect(having(() => true)).toEqual([1, 0, 1, 1, 1]);
-    expect(having(() => false)).toEqual([0, 0, 0, 0, 0]);
-    expect([...textsWith(manyWords([], spaced), () => true)]).toEqual([]);
+    const having = (bitsOf: (word: string) => number) => [...textsWith(many, bitsOf)];
+    expect(having((word) => (word === 'night' ? 1 : 0))).toEqual([1, 0, 1, 0, 0]);
+    expect(having((word) => (word === 'night' ? 1 : word === 'purser' ? 2 : 0))).toEqual(
+      // Both of them in two of the texts, the one before the other in each its own way.
+      [3, 0, 3, 0, 0],
+    );
+    // A word's bits can be several, and the highest there is.
+    expect(having((word) => (word === 'cook' ? 5 : word === 'of' ? 2 ** 15 : 0))).toEqual([
+      ...[0, 0, 2 ** 15, 5, 5],
+    ]);
+    expect(having(() => 0)).toEqual([0, 0, 0, 0, 0]);
+    expect([...textsWith(manyWords([], spaced), () => 1)]).toEqual([]);
   });
 });

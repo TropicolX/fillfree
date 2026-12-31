@@ -22,6 +22,7 @@ import {
 import { isOnBoard, listedFrom, type ListedJob } from './listed';
 import { HOUR, openTable, TableFile, tableOf } from './table';
 import { AWAY, keptBeside, THERE } from './table-kept';
+import { sayingIn, wordsIn } from './table-words';
 
 const NOW = Date.parse('2027-03-01T12:00:00Z');
 const hoursAgo = (hours: number) => NOW - hours * HOUR;
@@ -662,6 +663,8 @@ describe('the list over the board’s table', () => {
     expect(alone({ role: 'lamplighter', where: 'Kiel' }, more)).toBeUndefined();
     expect(alone({ role: 'lamplighter' }, { away: [inKiel] })).toBeUndefined();
     expect(alone({ role: 'lamplighter', where: 'Kiel' }, { away: [inKiel] })).toBeUndefined();
+    // One elsewhere is one of them.
+    expect(alone({ role: 'lamplighter' }, { kept: few.slice(1), away: [inKiel] })).toBe(25);
     // With no words, or a company's name that has jobs.
     for (const search of [{}, { role: ' ! ' }, { where: 'Nowhere at all' }]) {
       expect(alone(search)).toBeUndefined();
@@ -670,6 +673,19 @@ describe('the list over the board’s table', () => {
     expect(alone({ role: 'fjordvik' }, one)).toBeUndefined();
     expect(alone({ role: 'fjordvik', where: 'Kiel' }, one)).toBeUndefined();
     expect(alone({ role: 'lamplighter at fjordvik' }, one)).toBeUndefined();
+  });
+
+  it('looks for a search’s words once more only where it asks for something else too', () => {
+    const saying = vi.fn(sayingIn(TABLE, wordsIn(TABLE)));
+    const { page } = listsOver(TABLE, { saying })(OF);
+    const looks = (search: JobSearch) => {
+      saying.mockClear();
+      expect(page(asked({ search })).alone).toBe(0);
+      return saying.mock.calls.length;
+    };
+    expect(looks({ role: 'nothing like it' })).toBe(1);
+    expect(looks({ role: 'nothing like it', where: ' ' })).toBe(1);
+    expect(looks({ role: 'nothing like it', where: 'Kiel' })).toBe(2);
   });
 
   it('names no company it only has gone jobs of', () => {

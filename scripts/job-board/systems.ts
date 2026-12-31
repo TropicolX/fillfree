@@ -80,7 +80,7 @@ export interface About {
 }
 
 /** Where a system says that. */
-interface Telling {
+export interface Telling {
   aboutAt: (site: string) => string;
   aboutIs: Gives;
   /**

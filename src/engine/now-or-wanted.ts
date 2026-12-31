@@ -1,3 +1,4 @@
+import { CURRENCY_CODES } from '../bank/currencies';
 import type { Field } from '../page/snapshot/fields';
 import type { Topic } from './classify';
 
@@ -37,7 +38,7 @@ const SAYS_NEITHER = new Set([
   ...'a the and or in for this role position job'.split(' '),
   ...'please enter specify state required optional'.split(' '),
   ...'dollars euros pounds'.split(' '),
-  ...Intl.supportedValuesOf('currency').map((code) => code.toLowerCase()),
+  ...CURRENCY_CODES.map((code) => code.toLowerCase()),
 ]);
 function saysNeither(words: string): boolean {
   const said = RANGE.test(words) ? words.replace(RANGE, ' ').replace(WHAT_IS, ' ') : words;

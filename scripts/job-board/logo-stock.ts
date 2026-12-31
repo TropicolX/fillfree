@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { companyAsked } from '../../src/jobs/company-asked';
 import { domainOf } from '../../src/research/site';
+import { applitrack } from './applitrack';
 import { hiringKey, type Hiring } from './hiring';
 import { writeWhole } from './kept-files';
 import { isNamedFor } from './logo-whose';
@@ -59,14 +60,18 @@ function isStock(its: readonly WithLogo[]): boolean {
 /**
  * Whose the logo is of an employer's companies: the only one there, as on every board, or of those on
  * one careers site, any it's named for, and with one of them the few others of what's then a group.
- * The rest are on a site that lists other companies' jobs.
+ * The rest are on a site that lists other companies' jobs. Districts share a site on AppliTrack, and
+ * are no group: the logo is from its owner's website, so it's the one's it was found for.
  */
-function onTheirOwn(its: readonly Hiring[]): readonly Hiring[] {
+function onTheirOwn(its: readonly Hiring[], logo: Logo): readonly Hiring[] {
   const site = its[0]?.goesBy ?? '';
   // On a job system's domain, what's before it says whose it is.
-  const name = systemOf(site) === undefined ? (domainOf(site)?.name ?? '') : nameOn(site);
+  const system = systemOf(site);
+  if (system === applitrack) return its.filter(({ employer }) => employer.company === logo.company);
+  const name = system === undefined ? (domainOf(site)?.name ?? '') : nameOn(site);
   const namedFor = its.filter(({ employer }) => isNamedFor(name, employer.company));
-  const isTheirs = its.length === 1 || (its.length <= FEW && namedFor.length > 0);
+  const isGroup = its.length <= FEW && namedFor.length > 0;
+  const isTheirs = its.length === 1 || isGroup;
   return isTheirs ? its : namedFor;
 }
 
@@ -125,7 +130,7 @@ export class StockPictures {
   #byPicture(hiring: readonly Hiring[], logoOf: (key: string) => Logo | undefined) {
     const all = [...Map.groupBy(hiring, hiringKey)].flatMap(([key, its]): WithLogo[] => {
       const logo = logoOf(key);
-      return logo === undefined ? [] : onTheirOwn(its).map((one) => ({ ...one, logo }));
+      return logo === undefined ? [] : onTheirOwn(its, logo).map((one) => ({ ...one, logo }));
     });
     return Map.groupBy(all, ({ logo }) => logo.image);
   }

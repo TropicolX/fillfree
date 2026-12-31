@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { CURRENCY_CODES, currencyName } from '../../bank/currencies';
 import type { SalaryRange } from '../../bank/standing';
 import { Button } from '../../ui/components/Button';
 import { ComboBox } from '../../ui/components/ComboBox';
@@ -53,14 +54,11 @@ export function StartDate({ onSave }: { onSave: (date: string) => void }) {
   );
 }
 
-/** Every currency the browser knows, by its name: "Nigerian Naira (NGN)". */
-const CURRENCIES = (() => {
-  const names = new Intl.DisplayNames(['en'], { type: 'currency' });
-  return Intl.supportedValuesOf('currency').map((code) => ({
-    id: code,
-    label: `${names.of(code) ?? code} (${code})`,
-  }));
-})();
+/** Every currency in use, by its name: "Nigerian Naira (NGN)". */
+const CURRENCIES = CURRENCY_CODES.map((code) => ({
+  id: code,
+  label: `${currencyName(code)} (${code})`,
+}));
 
 const PERIODS = [
   { id: 'year', title: 'Year' },

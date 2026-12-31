@@ -75,8 +75,11 @@ function found(...all: On[]) {
     ([, host]) => host,
   );
   const kept = [...sites].map(([host, its]) => {
+    // On a host that many share, a page's address starts with whose it is.
+    const [, whose] = host.split('/');
+    const start = whose === undefined ? '' : `${whose}/onlineapp/`;
     const pages = its.flatMap(([, , company, count]) =>
-      jobs(count, host, `${company.replaceAll(' ', '-')}-`).map(
+      jobs(count, host, `${start}${company.replaceAll(' ', '-')}-`).map(
         (job) => [job.job, { said: '', company, readAt: NOW, job }] as const,
       ),
     );
@@ -236,6 +239,34 @@ describe('the packs of a folder’s logos', () => {
     expect(shown('Northwind Freight', `careers:${group}`)).toBe('A');
     expect(shown('Kelpline', `careers:${group}`)).toBe('A');
     expect(shown('Studio Nord', `careers:${list}`)).toBeUndefined();
+  });
+
+  describe('take the one of a site that districts share', () => {
+    const HOST = 'www.applitrack.com';
+    /** Which of those with jobs on one site show the logo that was found for the first name. */
+    const haveIt = (owner: string, ...hiring: string[]) => {
+      const site = `${HOST}/kelpwick`;
+      found(...hiring.map((name): On => ['careers', site, name, 1]));
+      const logo = { image: 'A', rank: 5, from: 'https://kelpwick.example/icon.png' };
+      const kept = { triedAt: NOW, logo: { ...logo, company: owner } };
+      writeEntries(join(folder, 'logos', 'found'), [[`careers:${site}`, kept]]);
+      return hiring.filter((name) => shown(name, `careers:${HOST}`) === 'A');
+    };
+    const [OWNER, OTHER] = ['Kelpwick Schools', 'Pellworth Schools'];
+
+    it('for the one it was found for alone', () => {
+      expect(haveIt(OWNER, OWNER)).toEqual([OWNER]);
+      expect(haveIt(OWNER, OTHER, OWNER)).toEqual([OWNER]);
+      expect(haveIt(OWNER, OWNER, 'Kelpwick Catholic Schools')).toEqual([OWNER]);
+    });
+
+    it('for nobody once that one has no jobs', () => {
+      expect(haveIt(OWNER, OTHER)).toEqual([]);
+    });
+
+    it('for its owner, whatever the site’s address is', () => {
+      expect(haveIt(OTHER, OWNER, OTHER)).toEqual([OTHER]);
+    });
   });
 
   describe('leave out a picture', () => {

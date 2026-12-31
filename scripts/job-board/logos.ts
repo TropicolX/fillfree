@@ -68,6 +68,8 @@ export interface Logo {
   rank: number;
   /** Where that was. */
   from: string;
+  /** The company it was looked for as: one logo is kept for all of a site's. */
+  company?: string;
 }
 /** What came of looking for an employer's logo. */
 interface Found {
@@ -222,7 +224,9 @@ class Search {
       const logo = came && (await drawLogo(came.data as Buffer));
       if (logo === undefined || logo.rank < least || logo.rank <= this.#rank) continue;
       const image = logo.webp.toString('base64');
-      if (!this.#stock.has(image)) this.best = { image, rank: logo.rank, from: address };
+      if (this.#stock.has(image)) continue;
+      const { company } = this.#employer;
+      this.best = { image, rank: logo.rank, from: address, company };
     }
   }
 
