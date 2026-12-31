@@ -325,6 +325,10 @@ describe('what a draft made up', () => {
       ['I resolved it with the client.', 'We resolved it with the client.'],
       ['I resolved it and then spoke with my manager.', 'We resolved it. I spoke with my manager.'],
       ['I resolved it with my mate.', 'My mate resolved it and agreed with me.'],
+      [
+        'I resolved it while Femi sat with my manager.',
+        'We resolved it. Femi and my manager waited.',
+      ],
     ] as const)
       expect(said(mine, told), told).toEqual(['I resolved']);
     // ... but not where only somebody else did it, nor with somebody only there.
