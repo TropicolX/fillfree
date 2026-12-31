@@ -57,6 +57,12 @@ const QUIET_FOR = 6 * DAY;
 /** And one whose jobs are other companies': it may have changed, but hardly ever does. */
 const OTHERS_FOR = 90 * DAY;
 
+/**
+ * Raised by one where a front page tells more than it did of whose the site's jobs are: each is
+ * looked at again then.
+ */
+export const LOOK = 1;
+
 /** How many jobs it takes to tell whose they are, where there are pages still to read. */
 const ENOUGH_TO_TELL = 10;
 
@@ -146,6 +152,8 @@ interface Known extends Site {
   whose?: 'others';
   /** What the company goes by on its front page, once that's been looked at. */
   goesBy?: string;
+  /** Which `LOOK` its front page was last looked at in. */
+  look?: number;
   /** What it has by its own links, where its lists have no job. */
   linked?: Linked;
 }
@@ -267,7 +275,10 @@ async function readEither(
   return { ...withLinks(its, linked), ...(canGoOn && { more: true }) };
 }
 
-/** What a site has now, if its jobs are its own: its front page is looked at first, but only once. */
+/**
+ * What a site has now, if its jobs are its own: its front page is looked at first, but only where that
+ * wasn't yet, or it would tell more now.
+ */
 async function readOwn(
   site: string,
   rules: Guide,
@@ -277,15 +288,20 @@ async function readOwn(
   now: number,
 ): Promise<Known | Unread> {
   const others: Known = { ...NEW, readAt: now, triedAt: now, whose: 'others' };
-  let { goesBy } = last;
+  let { goesBy, look } = last;
   let front: Answer | undefined;
-  if (goesBy === undefined && rules.mayAsk(`${site}/`)) {
+  if (look !== LOOK && rules.mayAsk(`${site}/`)) {
     front = await ask(`${site}/`, 'page', { gap: rules.gap });
     if (front.kind === 'failed' && front.why === OUT_OF_TIME) return front;
     const page = front.kind === 'answered' ? String(front.data) : '';
     if (isForOthers(page)) return others;
-    // Copied out: words cut from a page keep all of it.
-    if (front.kind !== 'failed') goesBy = structuredClone(ownerOf(new URL(site).host, page));
+    if (front.kind !== 'failed') {
+      look = LOOK;
+      // One that's gone says nothing better. Copied out: words cut from a page keep all of it.
+      if (page !== '' || goesBy === undefined) {
+        goesBy = structuredClone(ownerOf(new URL(site).host, page));
+      }
+    }
   }
   /** Its links are read from there on. */
   const askOnce: Ask = (address, ...how) =>
@@ -295,7 +311,7 @@ async function readOwn(
   // A site of many lists has some left after every run, so only pages left unread put this off.
   const canTell = came.unasked !== true || jobsOf(came).length >= ENOUGH_TO_TELL;
   if (canTell && areOthers(came)) return others;
-  return { ...came, ...(goesBy !== undefined && { goesBy }) };
+  return { ...came, ...(goesBy !== undefined && { goesBy }), ...(look !== undefined && { look }) };
 }
 
 /** Reads the careers sites of a folder that are due, or a share of them, and says how it went. */
