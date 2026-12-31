@@ -32,4 +32,11 @@ describe('the words an answer is kept under', () => {
     ]);
     expect(kept(field('Name'), field('Name', 'A friend'))).toEqual([undefined, undefined]);
   });
+
+  it('are none in a numbered job, which takes no other question’s place', () => {
+    expect(kept(field('Location', 'Work experience 1'), field('Location'))).toEqual([
+      undefined,
+      'Location',
+    ]);
+  });
 });

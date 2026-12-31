@@ -74,13 +74,8 @@ function salaryFit(field: Field, answer: SalaryAnswer): Fit | undefined {
     : undefined;
 }
 
-/**
- * The salary range they saved, in words, for a field that asks for one and can't take it: none
- * where they decide it per job, or saved nothing, nor in another language, where it can't be told
- * whether it's what they earn that's asked.
- */
-export function savedRange(field: Field, saved: readonly Standing[]): string | undefined {
-  if (askedInAnotherLanguage(field)) return undefined;
+/** The salary range they saved, in words: none where they decide it per job, or saved nothing. */
+export function savedRange(saved: readonly Standing[]): string | undefined {
   const answer = saved.find((each) => each.topic === 'salary');
   return answer?.choice === 'range' ? answerWords(answer) : undefined;
 }
