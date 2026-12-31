@@ -60,7 +60,7 @@ const ASKING = phrase(
     '(?:not |don’?t )?(?:willing|able|happy|ready|want|wanting|hoping|planning|looking) to (?:move|relocate)(?! (?:me|us|you)(?!\\p{L}))',
     'i(?:’m| am) (?:moving|relocating)|open to|full[- ]time|permanent',
     `(?:any|a) (?:big |major )?(?:city|town)${ENDS}|(?:big|major) cities|anything|not (?:just|only)`,
-    'right to work|if it',
+    String.raw`right to work|if it(?: pays well)?|(?:well|high(?:ly|est)?|best)[- ]pa(?:id|ying)|pays? well|paid(?= (?:(?:summer|winter|spring|industrial|student) )?(?:internships?|interns?|placements?|apprenticeships?|co-?ops?)(?!\p{L}))`,
     // "With an Irish passport".
     String.raw`\p{L}+(?:ish|an|ese|ch) (?:passport(?: holder)?|citizen(?:ship)?)`,
   ].join('|'),

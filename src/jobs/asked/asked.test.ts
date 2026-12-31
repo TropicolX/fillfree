@@ -105,7 +105,10 @@ describe('what a sentence asks for', () => {
     for (const said of ['no unpaid internships', 'no more internships'])
       expect(asked(`${said}, cook in Kiel`)?.search.levels, said).toBeUndefined();
     expect(asked('no small startups, cook in Kiel')?.search.foundOn).toBeUndefined();
-    expect(asked('paid internships in Kiel')?.search.levels).toEqual(['intern']);
+    expect(asked('paid internships in Kiel')?.search).toEqual({
+      where: 'Kiel',
+      levels: ['intern'],
+    });
     expect(asked('recently graduated cook in Kiel')?.search.role).toBe('cook');
   });
 
@@ -1046,6 +1049,9 @@ describe('the words left of a sentence', () => {
       expect(left(`cook, it ${does}`), does).not.toMatch(/\bit\b/);
     }
     expect(left('cook, if it sponsors a visa')).toBe('cook');
+    for (const said of ['well paid cook', 'highly-paid cook', 'cook, if it pays well'])
+      expect(left(said), said).toBe('cook');
+    expect(left('paid media manager')).toBe('paid media manager');
   });
 
   it('are as a title has them: one engineer, not several', () => {
