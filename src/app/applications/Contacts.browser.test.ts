@@ -11,6 +11,7 @@ import { setLogSink, type LogLevel } from '../../lib/logger';
 import type { Contact } from '../../tracker/record';
 import type { Taken } from '../../tracker/records-repository';
 import { Toasts } from '../../ui/components/Toast';
+import { saidOnceUndone } from '../../ui/components/undone.fixture';
 import type { ApplicationChanges } from './application-changes';
 import { Contacts } from './Contacts';
 import type { WritingToThem } from './writing-to-them';
@@ -581,6 +582,14 @@ describe('an application’s contacts', () => {
       message: 'Applications: a contact couldn’t be deleted',
       cause: 'The disk is full.',
     });
+  });
+
+  it('says nothing is back where the application has gone meanwhile', async () => {
+    show({ contacts: [ADA, BEN], giveBack: () => () => Promise.resolve(false) });
+
+    await pick('Ben Hale', 'Delete');
+    expect(await saidOnceUndone()).toBe('');
+    await expect.element(page.getByText('Ben Hale')).not.toBeInTheDocument();
   });
 
   it('says so in a toast where Undo can’t give a contact back, its Undo trying again', async () => {

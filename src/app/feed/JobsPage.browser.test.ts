@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { commands, page, userEvent, type Locator } from 'vitest/browser';
 import { seen, tapped } from '../../ui/components/row-ways.fixture';
+import { saidOnceUndone } from '../../ui/components/undone.fixture';
 import { Job, SAVED_FROM_PAGE } from '../../jobs/job';
 import { QueueItem } from '../../queue/item';
 import '../../ui/tokens.css';
@@ -1943,6 +1944,21 @@ describe('the Jobs page’s saved searches', () => {
       .element(page.getByText('Another search has its name now, so this one stays removed.'))
       .toBeVisible();
     expect(store.list().map(({ name }) => name)).toEqual(['Remote', 'hybrid']);
+  });
+
+  it('says nothing is back where they’ve saved that search again meanwhile', async () => {
+    const store = savedOf([
+      saved('a', 'Remote', 'where=remote'),
+      saved('b', 'Hybrid', 'work=hybrid'),
+    ]);
+    show(three, 10, undefined, undefined, store.searches);
+
+    await userEvent.click(yours().getByRole('button', { name: 'Remove Hybrid' }));
+    await expect.element(page.getByText('Search removed.')).toBeVisible();
+    await store.searches.save('Both days', { work: 'hybrid' });
+
+    expect(await saidOnceUndone()).toBe('');
+    expect(store.list().map(({ name }) => name)).toEqual(['Remote', 'Both days']);
   });
 
   it('goes with the last one removed, and leaves the person in the first field', async () => {

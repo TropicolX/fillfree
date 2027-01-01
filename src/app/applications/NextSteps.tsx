@@ -335,7 +335,7 @@ export function NextSteps({
       if (back.item.doneAt !== undefined) setOpen(true);
       try {
         // False where the application is gone, as the page then reads, or has the step again.
-        await changes.giveBack(back);
+        if (!(await changes.giveBack(back))) return false;
       } catch (error) {
         logger.error('Applications: a deleted next step couldn’t be put back', error);
         follow.current = undefined;

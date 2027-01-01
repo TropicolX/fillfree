@@ -878,14 +878,15 @@ function Asking({
                 // Inert while the draft is written in, so a press here is the card's, finishing the
                 // writing: only disabled, the button would have it by the time it's let go.
                 // Its words and its name change with what it does, and once an answer is written it's
-                // another button: one press more never fills in what they haven't read.
+                // another button: one press more never fills in what they haven't read. Words they
+                // typed instead are filled in under it too, so what's under way says which it is.
                 <Button
                   key={writes ? 'write' : 'fill'}
                   variant="primary"
                   type="submit"
                   isDisabled={busy && !going && !taps.writing}
                   isPending={going || taps.writing}
-                  working={writes ? 'Writing it' : 'Filling'}
+                  working={taps.writing ? 'Writing it' : 'Filling'}
                   inert={landingNow}
                 >
                   {writes ? 'Write it' : 'Fill it in'}

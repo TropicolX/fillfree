@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { showToast, Toasts } from './Toast';
+import { saidOnceUndone } from './undone.fixture';
 import { splitAtHyphens } from './whole.fixture';
 
 /* fillfree's toasts, said where they show (DESIGN.md section 6). */
@@ -211,11 +212,24 @@ describe('an undo', () => {
 
   it('isn’t said where it couldn’t be done, and the toast goes all the same', async () => {
     besidePage();
-    showToast({ text: 'Story deleted.', undo: () => Promise.reject(new Error('Full.')) });
+    showToast({
+      text: 'Story deleted.',
+      undo: () => Promise.reject<undefined>(new Error('Full.')),
+    });
     await undoIt();
     await expect.poll(up('Story deleted.')).toBe(false);
     await new Promise((done) => setTimeout(done, 200));
     expect(up('Undone.')()).toBe(false);
+  });
+
+  it('isn’t said where nothing was undone after all, as where what it’s for has gone', async () => {
+    besidePage();
+    showToast({
+      text: 'Story deleted.',
+      undo: () => Promise.resolve(false as const),
+      back: 'It’s back.',
+    });
+    expect(await saidOnceUndone()).toBe('');
   });
 
   it('brings back nothing said before it: a toast takes the last one’s place for good', async () => {

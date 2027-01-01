@@ -25,9 +25,10 @@ export interface ToastMessage {
   /**
    * Undoes what happened, when it can be undone. The toast closes once it's done: what it focuses
    * then keeps focus, since the region has nothing to hand back once focus has left it. What's said
-   * then is `back`, unless the undo says something of its own, as where it couldn't be done.
+   * then is `back`, unless the undo says something of its own, as where it couldn't be done. False
+   * where nothing was undone, and it only closes.
    */
-  undo?: () => void | Promise<void>;
+  undo?: (() => void | Promise<void>) | (() => Promise<false | undefined>);
   /** Once it's undone: "It’s back.", where something had been taken away. */
   back?: string;
 }
@@ -70,8 +71,9 @@ export function showToast(message: ToastMessage): void {
 /** Undoes what a toast is about, closes it, and says that's done, if nothing else has been said. */
 async function undoing({ key, content }: { key: string; content: Queued }) {
   const showing = () => queue.visibleToasts[0]?.key;
+  let isUndone: boolean;
   try {
-    await content.undo?.();
+    isUndone = (await content.undo?.()) !== false;
   } catch {
     // Said by whatever undoes it, where it's said at all.
     queue.close(key);
@@ -79,7 +81,7 @@ async function undoing({ key, content }: { key: string; content: Queued }) {
   }
   const said = showing() === key;
   queue.close(key);
-  if (!said) return;
+  if (!said || !isUndone) return;
   // Once it has closed and given the focus back: one that takes a focused toast's place takes its
   // focus too, and would stay for as long as it had it.
   backSoon = setTimeout(() => {
