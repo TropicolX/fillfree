@@ -139,6 +139,12 @@ describe('what a draft made up', () => {
         ['It was the weekend.', 'weekend'],
         ['It dried overnight.', 'overnight'],
         ['It took one week.', 'week'],
+        ['One week later it was dry.', 'week'],
+        ['One month in, it was dry.', 'month'],
+        ['One week and it was dry.', 'week'],
+        ['One year went by.', 'year'],
+        ['One week. That was all.', 'week'],
+        ['It took one week the first time.', 'week'],
         ['It took one hour to clear.', 'hour'],
       ],
       [
@@ -783,6 +789,9 @@ describe('what a draft made up', () => {
   it('is nothing in a day that’s only a way of saying when', () => {
     for (const added of [
       'One day it’ll be covered.',
+      'One week it rained.',
+      'One week, the ramp was wet.',
+      '- One month it rained.',
       'These days it’s fenced off.',
       'That day I put salt down.',
       'I like the day-to-day work.',

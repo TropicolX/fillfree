@@ -4,7 +4,7 @@ import { opensStock } from '../as-a-letter';
 import { echoesIn } from '../echoes';
 import { habitsCost, habitsIn, readsAsMachine } from '../habits';
 import { shareOf, wordsBeyond } from '../kept';
-import { madeUpIn, type MadeUpKind } from '../made-up';
+import { isSureIn, madeUpIn, type MadeUpKind } from '../made-up';
 import { any, curled } from '../made-up-words';
 import { opensLike } from '../openings';
 import { doesNow } from '../still-there';
@@ -110,10 +110,6 @@ export function wordsOf({ sentences }: Version, isBullets = false): string {
   return starts.map((from, at) => joined(told.slice(from, starts[at + 1]))).join('\n\n');
 }
 
-/** The word that opens a German sentence, before its noun: "Der Regen", "Am Abend", "Mein Chef". */
-const GERMAN_OPENS =
-  /^(?:D(?:er|ie|as|en|em|es)|(?:Ein|Kein|Mein|Unser|Eur|Euer|Dies|Jed|Jen|Sein|Ihr|Viel|Wenig|All|Beid|Mehrer|Manch|Ander|Letzt|Nächst|Welch|Solch|Erst|Zweit|Neu|Gut|Groß|Klein)(?:e[mnrs]?|ige[mnrs]?)?|Zwei|Drei|Vier|Fünf|Sechs|Sieben|Acht|Neun|Zehn|Etwas|Um|Gegen|Trotz|Unter|Über|Durch|Seit|Während|Bis|Ab|Pro|Laut|Statt|Hinter|Neben|Zwischen|Innerhalb|Außerhalb|Wenn|Weil|Als|Dass|Ob|Da|Damit|Bevor|Nachdem|Obwohl|Sobald|Solange|Falls|Und|Aber|Oder|Denn|Doch|Nur|Auch|Sogar|Im|Ins|Am|Ans|In|An|Auf|Aus|Bei|Beim|Mit|Nach|Vor|Von|Vom|Zu|Zum|Zur|Für|Ohne|Wegen) /u;
-
 /**
  * Whether they told it in another language than the answer's: its words are then none of theirs,
  * and only what a version says each sentence is from can say what it keeps.
@@ -204,13 +200,7 @@ export function judged(written: Version, telling: Telling): Judged {
       company: job?.company ?? '',
       sums: theirs,
     })
-      // German writes every noun as a name is written, so only a name of two words is known for one.
-      .filter(
-        ({ what, words: said }) =>
-          what !== 'a name' || language !== 'de' || said.replace(GERMAN_OPENS, '').includes(' '),
-      )
-      // "Two" of "deux" can't be told from one made up, so only a figure can.
-      .filter(({ what, words: said }) => what !== 'a number' || isTheirs || /\d/u.test(said))
+      .filter((one) => isSureIn(language, one, isTheirs))
       .map(({ what, words: said }) => ({ why: what, words: said })),
     // Where it was is said in each answer about it.
     ...echoesIn(words, {

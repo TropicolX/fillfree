@@ -124,7 +124,8 @@ const SOMEONE = [
 const NOT_NAMES = new Set(
   (
     'I January February March April May June July August September October November December ' +
-    'Monday Tuesday Wednesday Thursday Friday Saturday Sunday The This That These Those It He ' +
+    'Monday Tuesday Wednesday Thursday Friday Saturday Sunday ' +
+    'Mondays Tuesdays Wednesdays Thursdays Fridays Saturdays Sundays The This That These Those It He ' +
     'She They We You My Our Their His Her Its Your Everyone Everybody Someone Somebody Nobody ' +
     'Anyone Each Both All Most Some Many Few One Another Every No Not Then When Where Why How ' +
     'What Who Which There Here Now Today Yesterday Tomorrow Last Next After Before Once If So But ' +
