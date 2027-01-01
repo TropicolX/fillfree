@@ -3,6 +3,7 @@ import { BankEntry } from '../../bank/entry';
 import type { Field } from '../../page/snapshot/fields';
 import { aheadOf } from './ahead';
 import { application, field, panel, settled, TITLE } from './application-world';
+import type { World } from './panel-world';
 
 /*
  * A draft written before its card comes (SPEC 4.14), on a made-up deckhand's form: one of their
@@ -14,6 +15,7 @@ const NOTICE = field('e2', 'What is your notice period?', { required: true });
 const DISAGREED = field('e4', 'Tell us about a time you disagreed with a teammate.', WORDS);
 const ADAPTED = field('e5', 'Tell us about a time you had to adapt quickly.', WORDS);
 const SURPRISED = field('e6', 'Tell us about a time you surprised yourself.', WORDS);
+const PRIORITISE = field('e7', 'How do you prioritise when everything is urgent?', WORDS);
 
 const story = (id: string, createdAt: number, label: string) =>
   BankEntry.parse({
@@ -32,14 +34,25 @@ const BANK = [
   story('story-7', 2, 'Swapped the ferry rota'),
 ];
 
+const HABIT = BankEntry.parse({
+  id: 'habit-1',
+  createdAt: 4,
+  updatedAt: 4,
+  shelf: 'how-i-work',
+  profileId: null,
+  words: 'I list everything, then ask what matters most.',
+  questionKinds: ['how-you-work'],
+});
+
 /** The panel beside a form of these questions, looked at once, with an AI and two stories. */
-async function beside(...fields: Field[]) {
-  const all = [field('e1', 'First name'), ...fields];
+async function beside(fields: Field[], setUp?: (world: World) => void) {
+  const all = [field('e1', 'First name'), ...fields.map((each) => ({ ...each }))];
   const made = panel(all);
   made.world.beside = { is: 'application', tabId: 7, frame: 'board', title: TITLE, fields: all };
   made.world.bank = [...BANK];
   made.world.hasAi = true;
   made.world.storiesInBank = true;
+  setUp?.(made.world);
   made.app.start();
   await settled();
   const now = () => application(made.app.seen());
@@ -54,7 +67,7 @@ async function beside(...fields: Field[]) {
 
 describe('the draft written ahead of its card', () => {
   it('is the first as the form is read, then the next after each card', async () => {
-    const made = await beside(NOTICE, DISAGREED, ADAPTED, SURPRISED);
+    const made = await beside([NOTICE, DISAGREED, ADAPTED, SURPRISED]);
     expect(made.now().story?.id).toBe('e4');
     for (const card of [undefined, 'e2', 'e4']) expect(made.ahead(card)).toBe('e5');
 
@@ -67,7 +80,7 @@ describe('the draft written ahead of its card', () => {
   });
 
   it('waits for the draft being written, and for the one of the card that’s up', async () => {
-    const made = await beside(ADAPTED, SURPRISED);
+    const made = await beside([ADAPTED, SURPRISED]);
     expect(made.ahead('e5')).toBeUndefined();
     const writing = made.app.writeDraft('e5');
     expect(made.stateOf('e5')).toBe('writing');
@@ -77,7 +90,7 @@ describe('the draft written ahead of its card', () => {
   });
 
   it('is none for a question set aside, or one an earlier form’s answer is offered on', async () => {
-    const made = await beside(ADAPTED, SURPRISED);
+    const made = await beside([ADAPTED, SURPRISED]);
     expect(aheadOf({ ...made.now(), aside: ['e5'] }, undefined)).toBe('e6');
     made.world.earlier = [[ADAPTED.label, 'I swapped the shifts.', 'Kelpline']];
     made.world.changed();
@@ -87,7 +100,7 @@ describe('the draft written ahead of its card', () => {
   });
 
   it('is asked for once more on its card, and not before, where nothing came', async () => {
-    const made = await beside(NOTICE, ADAPTED, SURPRISED);
+    const made = await beside([NOTICE, ADAPTED, SURPRISED]);
     made.world.written = 'fails';
     await made.app.writeDraft('e5', true);
     expect(made.stateOf('e5')).toBe('waiting');
@@ -101,7 +114,7 @@ describe('the draft written ahead of its card', () => {
   });
 
   it('is their own words where nothing came on its card either, or its card was skipped', async () => {
-    const made = await beside(NOTICE, ADAPTED, SURPRISED);
+    const made = await beside([NOTICE, ADAPTED, SURPRISED]);
     made.world.written = 'fails';
     await made.app.writeDraft('e5', true);
     await made.app.writeDraft('e5');
@@ -117,7 +130,7 @@ describe('the draft written ahead of its card', () => {
   });
 
   it('is there after a run that was filling the form as it came', async () => {
-    const made = await beside(NOTICE, ADAPTED);
+    const made = await beside([NOTICE, ADAPTED]);
     const page = Promise.withResolvers<undefined>();
     made.world.fillHeld = page.promise;
     const run = made.app.fill();
@@ -134,7 +147,7 @@ describe('the draft written ahead of its card', () => {
   });
 
   it('is none after a run where its story was deleted as it came', async () => {
-    const made = await beside(NOTICE, ADAPTED);
+    const made = await beside([NOTICE, ADAPTED]);
     const page = Promise.withResolvers<undefined>();
     made.world.fillHeld = page.promise;
     const run = made.app.fill();
@@ -150,11 +163,11 @@ describe('the draft written ahead of its card', () => {
   });
 
   it('that no story of theirs answers leaves what they did there, and its card asks for one', async () => {
-    const made = await beside(
+    const made = await beside([
       NOTICE,
       field('e3', 'When can you start?', { required: true }),
       ADAPTED,
-    );
+    ]);
     await made.app.fill();
     made.app.skip('e2');
     expect(made.now()).toMatchObject({ run: { state: 'filled' }, aside: ['e2'], story: null });
@@ -172,7 +185,7 @@ describe('the draft written ahead of its card', () => {
   });
 
   it('that no story answers, said while a run is on, has its card ask once it’s over', async () => {
-    const made = await beside(NOTICE, ADAPTED);
+    const made = await beside([NOTICE, ADAPTED]);
     const page = Promise.withResolvers<undefined>();
     made.world.fillHeld = page.promise;
     const run = made.app.fill();
@@ -185,5 +198,80 @@ describe('the draft written ahead of its card', () => {
     page.resolve(undefined);
     await run;
     expect(made.now()).toMatchObject({ run: { state: 'filled' }, story: { id: 'e5' } });
+  });
+
+  it('waits while their AI matches the next question to an earlier answer', async () => {
+    const earlier = 'When did you last change your plans?';
+    for (const { says, then } of [
+      { says: { [ADAPTED.label]: earlier }, then: 'e6' },
+      { says: {}, then: 'e5' },
+    ]) {
+      const made = await beside([ADAPTED, SURPRISED], (world) => {
+        world.earlier = [[earlier, 'I swapped the shifts.', 'Kelpline']];
+        world.matches = says;
+        world.matchesHeld = [];
+      });
+      expect(made.stateOf('e5')).toBe('waiting');
+      expect(made.ahead()).toBeUndefined();
+      for (const go of made.world.matchesHeld ?? []) go();
+      await settled();
+      expect(made.ahead()).toBe(then);
+    }
+  });
+
+  it('passes over a question whose tap card is open, and not one whose is closed', async () => {
+    const made = await beside([NOTICE, PRIORITISE, ADAPTED]);
+    expect(made.now().tap).toMatchObject({ id: 'e7', closed: false });
+    made.world.bank = [...BANK, HABIT];
+    made.world.changed();
+    await settled();
+    expect(made.stateOf('e7')).toBe('waiting');
+    expect(made.ahead('e2')).toBe('e5');
+
+    const { tap } = made.now();
+    expect(aheadOf({ ...made.now(), tap: tap && { ...tap, closed: true } }, 'e2')).toBe('e7');
+  });
+
+  it('that a story doesn’t answer leaves the card that’s up as it is, and gives the story on', async () => {
+    const optional = { ...SURPRISED, required: false };
+    for (const { up, drafted } of [
+      { up: [], drafted: [] },
+      { up: [NOTICE], drafted: ['e6'] },
+    ]) {
+      const made = await beside([...up, optional, ADAPTED], (world) => {
+        world.bank = [story('story-3', 1, 'Had to adapt the rota quickly')];
+      });
+      expect(made.now().drafts.map(({ id }) => id)).toEqual(['e5']);
+      await made.app.fill();
+      made.world.written = { ok: false, why: 'not an answer to it' };
+      await made.app.writeDraft('e5', true);
+      await settled();
+      expect(made.now().drafts.map(({ id }) => id)).toEqual(drafted);
+      expect(made.now().story?.id).toBe('e5');
+
+      // Nor does a later look, as the page changes, put one in the box they may be typing in.
+      made.world.changed();
+      await settled();
+      expect(made.now().drafts.map(({ id }) => id)).toEqual(drafted);
+    }
+  });
+
+  it('that no story answers, said while they change an answer, has its card ask after', async () => {
+    for (const over of ['kept', 'changed']) {
+      const made = await beside([NOTICE, field('e3', 'When can you start?', WORDS), ADAPTED]);
+      await made.app.fill();
+      await made.app.answer('e2', 'Two weeks');
+      made.app.change();
+      made.world.written = { ok: false, why: 'not an answer to it' };
+      await made.app.writeDraft('e5');
+      await made.app.writeDraft('e5');
+      await settled();
+      expect(made.now()).toMatchObject({ changing: { was: 'Two weeks' }, story: null, drafts: [] });
+
+      if (over === 'kept') made.app.keep();
+      else await made.app.answer('e2', 'Three weeks');
+      await settled();
+      expect(made.now()).toMatchObject({ changing: null, story: { id: 'e5' } });
+    }
   });
 });

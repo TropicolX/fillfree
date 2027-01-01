@@ -218,6 +218,7 @@ describe('the story each question of an application has (no story twice)', () =>
       () => Promise.resolve(undefined),
       {},
       () => undefined,
+      () => undefined,
     );
     const notFor = (kindOf?: KindOf) =>
       draft.notFor(

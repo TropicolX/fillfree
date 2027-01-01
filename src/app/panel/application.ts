@@ -77,7 +77,7 @@ type Aside = Pick<Applying, 'aside' | 'skipped'>;
 /** What a look deals on an application's cards. */
 type Dealt = Pick<
   Applying,
-  'kept' | 'story' | 'tap' | 'tellable' | 'ownTaps' | 'drafts' | 'oneTaps'
+  'kept' | 'story' | 'tap' | 'tellable' | 'ownTaps' | 'drafts' | 'oneTaps' | 'matching'
 >;
 
 /**
@@ -179,8 +179,16 @@ export function createApplication({
   const show = (next: Seen) => {
     // With what came for its capture card and its drafts meanwhile, which what waited on the page
     // didn't see.
+    const wasChanging = seen.is === 'application' && seen.changing !== null;
     seen = draft.latest(story.latest(tap.latest(heldIn(next))));
     for (const listener of listeners) listener();
+    // What their AI said while an answer was being changed waited for its end.
+    if (wasChanging && seen.is === 'application' && seen.changing === null) {
+      const { tabId, title } = seen;
+      void whenFree(() => {
+        dealNews({ tabId, title });
+      });
+    }
   };
   // The latest look is the only one that counts: an older one that answers late is dropped.
   let looks = 0;
@@ -262,6 +270,7 @@ export function createApplication({
     (where) => {
       late(where);
     },
+    (tabId, title) => cardShown(tabId, title),
   );
   const oneTap = oneTapping(desk, ai.stories, draft);
   /**
@@ -637,7 +646,13 @@ export function createApplication({
             ...[captures.story?.id, captures.tap?.id].filter((id) => id !== undefined),
           ],
         );
-        return { kept: keptShown(offered, read), ...captures, drafts, oneTaps };
+        return {
+          kept: keptShown(offered, read),
+          ...captures,
+          drafts,
+          oneTaps,
+          matching: like.matching,
+        };
       };
       const like = likes.look(where, steps, earlier, asking?.canHear === true);
       // What the cards are dealt from that their AI may say more of later: what it matched, what
@@ -751,9 +766,16 @@ export function createApplication({
       });
       return;
     }
-    // Not under a card they've gone back to change.
-    if (seen.changing !== null) return;
-    // Its cards as the look dealt them, made again with what's come: none where nothing has.
+    dealNews(where);
+  }
+
+  /**
+   * An application's cards as the look dealt them, made again with what's come since: nothing
+   * where nothing has. Not under a card they've gone back to change, as that's over (`show`).
+   */
+  function dealNews(where: { tabId: number; title: string }): void {
+    if (seen.is !== 'application' || seen.changing !== null) return;
+    if (seen.tabId !== where.tabId || seen.title !== where.title) return;
     const again = dealAgain?.(where);
     if (again !== undefined) show({ ...seen, ...again });
   }

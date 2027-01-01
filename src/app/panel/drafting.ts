@@ -113,7 +113,7 @@ interface Held {
  * The drafts on the questions' own cards in the side panel, and writing them. `read` reads the
  * answer bank as it is now, with their choices of how fillfree writes as them, or nothing where
  * it can't be read. `deal` has an application's cards dealt again, where none of theirs answers a
- * question of it.
+ * question of it, and `cardUp` is the question whose card the panel shows there, by its field's ID.
  */
 export function drafting(
   desk: Pick<Desk, 'seen' | 'show' | 'held'>,
@@ -125,10 +125,11 @@ export function drafting(
     records,
   }: Pick<PanelServices, 'write' | 'changes' | 'reasons' | 'records'>,
   deal: (where: { tabId: number; title: string }) => void,
+  cardUp: (tabId: number, title: string) => string | undefined,
 ) {
   const held = new Map<string, Held>();
   // The stories and notes their AI said don't answer a question, by where it was asked (SPEC
-  // 4.14's fit check): none is tried there again.
+  // 4.14's fit check), and the stories kept off it (`keepOff`): none is tried there again.
   const refused = new Map<string, Set<string>>();
   const refusedAt = (tabId: number, title: string) => (question: string) => [
     ...(refused.get(placeOf(tabId, title, question)) ?? []),
@@ -252,6 +253,17 @@ export function drafting(
   };
 
   /**
+   * Keeps a story another question had from the one whose card is up, where that has no draft:
+   * they may be typing in its box, which a draft would lock and then fill.
+   */
+  const keepOff = ({ tabId, title, entry }: Held) => {
+    const card = cardUp(tabId, title);
+    const at = card === undefined ? undefined : byCard.get(placeOf(tabId, title, card));
+    if (at === undefined || held.has(at) || entry.shelf !== 'stories') return;
+    refused.set(at, (refused.get(at) ?? new Set<string>()).add(entry.id));
+  };
+
+  /**
    * After their AI says a question's story or note doesn't answer it (SPEC 4.14's fit check): the
    * next that may, written as the card shows it, up to `MOST_TRIED` said not to on a question.
    * Past that, back to a story the question already has a draft from, as they left it. With
@@ -262,6 +274,7 @@ export function drafting(
     const at = placeOf(one.tabId, one.title, one.question);
     const tried = refused.get(at) ?? new Set<string>();
     refused.set(at, tried.add(one.entry.id));
+    keepOff(one);
     const nextNote = () =>
       one.notes.find((note) => !tried.has(note.id) && shows(draftOf(one, note)));
     const next = tried.size < MOST_TRIED ? (nextOf(one) ?? nextNote()) : leftOn(one);
