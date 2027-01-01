@@ -181,6 +181,7 @@ function Run({
     sentByHand,
     typedOffer,
     sends,
+    onWriteDraft,
   } = actions;
   const heading = useId();
   const forYou = useId();
@@ -270,7 +271,6 @@ function Run({
   const [dealt, setDealt] = useState(false);
   const cardId = card?.id;
   // The next card's draft is written while this one's being answered, so it's there as it comes.
-  const { onWriteDraft } = actions;
   const ahead = aheadOf(seen, cardId);
   useEffect(() => {
     if (ahead !== undefined) onWriteDraft(ahead, true);
