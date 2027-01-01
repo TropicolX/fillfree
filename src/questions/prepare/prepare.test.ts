@@ -223,9 +223,10 @@ describe('a question’s first step, while the second is still being written', (
     expect(given).toHaveLength(1);
     expect(all).toEqual({ kind: 'how-you-work', steps: [FIRST, SCENE] });
 
-    // Its own first isn't one to offer, and what follows it still is.
+    // Its own first isn't one to offer, and what follows it still is, and no more than that.
     const refused = { ...STEP, prompt: 'x'.repeat(400) };
-    const partly = theirAi([cut('overloaded'), { value: { ...MODEL, steps: [refused, SCENE] } }]);
+    const steps = [refused, SCENE, again];
+    const partly = theirAi([cut('overloaded'), { value: { ...MODEL, steps } }]);
     expect(await prepareQuestion(QUESTION, partly.ask, {}, () => undefined)).toEqual({
       kind: 'how-you-work',
       steps: [FIRST, SCENE],
