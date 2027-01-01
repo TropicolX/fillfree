@@ -93,7 +93,7 @@ describe('asking only what’s missing', () => {
     await asked(FULL);
     await expect.element(page.getByText(DRAFTED)).toBeVisible();
     await expect.element(box()).toHaveValue(WRITTEN);
-    await expect.element(page.getByText('Which comes to mind?')).not.toBeInTheDocument();
+    await expect.element(page.getByText('What was it about?')).not.toBeInTheDocument();
     await expect.element(page.getByText('Where was it?')).not.toBeInTheDocument();
   });
 
@@ -116,7 +116,7 @@ describe('asking only what’s missing', () => {
 
   it('opens the capture card for its kind where the bank has nothing', async () => {
     await asked([]);
-    await expect.element(page.getByText('Which comes to mind?')).toBeVisible();
+    await expect.element(page.getByText('What was it about?')).toBeVisible();
     await expect.element(page.getByText('Where was it?')).not.toBeInTheDocument();
     await expect.element(page.getByText(DRAFTED)).not.toBeInTheDocument();
   });

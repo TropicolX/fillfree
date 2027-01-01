@@ -64,8 +64,8 @@ describe('one new capture an application', () => {
 
     // The first gets the story card.
     await expect.element(heading(DISAGREED)).toBeVisible();
-    await expect.element(page.getByText('Which comes to mind?')).toBeVisible();
-    for (let step = 1; step <= 3; step += 1) await userEvent.click(button('Skip'));
+    await expect.element(page.getByText('What was it about?')).toBeVisible();
+    await userEvent.click(button('Skip'));
     await expect.element(box(DISAGREED)).toBeVisible();
     await userEvent.click(button('Skip'));
 
@@ -85,18 +85,14 @@ describe('one new capture an application', () => {
       each.hasAi = true;
       each.storiesInBank = true;
     });
-    // No moment picked and no place, and what they tell says nothing of their part.
-    await userEvent.click(button('Skip'));
-    await userEvent.click(button('Skip'));
+    // What they say has nothing of what they did, nor how it ended, and it's all they want to say.
     await userEvent.fill(
-      page.getByLabelText('Tell me what happened, like you’d tell a friend.'),
+      page.getByRole('textbox', { name: 'What was it about? In your own words' }),
       told,
     );
     await userEvent.click(button('Next'));
-    await expect.element(page.getByLabelText('What was your part?')).toBeVisible();
-    await userEvent.click(button('Skip'));
-    await expect.element(page.getByLabelText('How did it end?')).toBeVisible();
-    await userEvent.click(button('Skip'));
+    await expect.element(page.getByText('What did you do?')).toBeVisible();
+    await userEvent.click(button('That’s the whole story'));
 
     await expect
       .element(page.getByText('Your AI wrote this. Change anything before you fill it in.'))
@@ -119,7 +115,7 @@ describe('one new capture an application', () => {
     });
     await expect.element(heading(DISAGREED)).toBeVisible();
     await expect.element(box(DISAGREED)).toHaveValue('');
-    await expect.element(page.getByText('Which comes to mind?')).not.toBeInTheDocument();
+    await expect.element(page.getByText('What was it about?')).not.toBeInTheDocument();
     // Still theirs to ask for.
     await expect.element(button('Tell a story')).toBeVisible();
   });

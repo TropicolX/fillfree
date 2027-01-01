@@ -204,8 +204,8 @@ describe('a story that doesn’t answer the question', () => {
   it('is never asked of the story told for the question on its card', async () => {
     const made = await looked([]);
     expect(application(made.app.seen()).story).toMatchObject({ id: 'e5' });
-    await made.app.keepStory({ words: 'The crossing was cancelled, so I rebuilt the rota.' });
-    await made.app.closeStory();
+    const words = 'The crossing was cancelled, so I rebuilt the rota.';
+    await made.app.tellStory({ started: { words, by: 'them' }, did: null, ended: null }, undefined);
     await made.app.writeDraft('e5');
 
     expect(made.world.writings.map(({ answering }) => answering.answersIt)).toEqual([true]);

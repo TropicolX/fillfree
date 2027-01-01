@@ -73,7 +73,7 @@ describe('a capture card asked for on a question’s card', () => {
 
     await userEvent.click(page.getByRole('button', { name: 'Tell a new story' }));
 
-    await expect.element(page.getByText('Which comes to mind?')).toBeVisible();
+    await expect.element(page.getByText('What was it about?')).toBeVisible();
     await expect.element(page.getByRole('heading', { level: 2, name: DISAGREED })).toHaveFocus();
   });
 

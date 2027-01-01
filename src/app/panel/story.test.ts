@@ -42,6 +42,18 @@ describe('where a story could have happened', () => {
     expect(whereOf('nowhere')).toBeUndefined();
   });
 
+  it('is taken to be at the latest job, or at school where there’s none', () => {
+    expect(wheresFrom(profile).first).toBe('job:Harbour Ferries');
+    const student = Profile.parse({
+      ...profile,
+      experience: [],
+      education: [{ id: 's1', institution: 'Harbour College' }],
+    });
+    const { first, whereOf } = wheresFrom(student);
+    expect(whereOf(first ?? '')).toEqual({ kind: 'school', name: 'School' });
+    expect(wheresFrom(Profile.parse({ ...profile, experience: [] })).first).toBeUndefined();
+  });
+
   it('offers only the places that aren’t a job where there’s no resume', () => {
     expect(wheresFrom(undefined).choices).toHaveLength(4);
   });
@@ -209,11 +221,14 @@ describe('what a story told by tapping keeps', () => {
     });
   });
 
-  it('is named by the first step they gave, and is nowhere where they didn’t say', () => {
+  it('is named by how the first step they gave starts, and is nowhere where they didn’t say', () => {
     expect(tappedFields({ ...steps, started: null }, {})).toMatchObject({
-      label: 'I asked Femi to salt it, as Bo Lind was away',
+      label: 'I asked Femi to salt it',
       where: null,
     });
+    // A tap is short, and named whole.
+    const words = 'Somebody was away, and I looked after their part';
+    expect(tappedFields({ ...steps, started: { words, by: 'tap' } }, {}).label).toBe(words);
     // Nor is where it was anybody, wherever that is.
     const told = {
       words: 'We told Kelp Kitchen to send salt, and Femi said yes',

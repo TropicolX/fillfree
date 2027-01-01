@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { BankEntry } from '../../bank/entry';
+import { BankEntry, type Steps } from '../../bank/entry';
 import type { Field } from '../../page/snapshot/fields';
 import { application, field, panel, settled } from './application-world';
 import { cardNow } from './cards';
+import { nothingYet } from './three-taps';
 
 /*
  * A capture card the person asks for on a question's own card (DESIGN 6, "Other ways to
@@ -42,6 +43,13 @@ async function filled(
   return made;
 }
 
+/** A story in their own words, all of it in what was going on. */
+const said = (words: string): Steps => ({
+  started: { words, by: 'them' },
+  did: null,
+  ended: null,
+});
+
 const open = (id: string, question: string, required = true) =>
   field(id, question, { kind: 'longText', required });
 
@@ -78,7 +86,7 @@ describe('a capture card asked for on a question’s card', () => {
       told: '',
     });
     // Left with nothing told, the question's card has the draft it had.
-    await app.closeStory();
+    app.skipStory();
     expect(application(app.seen()).story).toMatchObject({ id: 'e5', closed: true, told: '' });
     expect(application(app.seen()).drafts.find(({ id }) => id === 'e5')).toEqual(draft);
     expect(world.stories).toEqual([]);
@@ -105,12 +113,19 @@ describe('a capture card asked for on a question’s card', () => {
 
   it('tells a new story, leaving the one told there before as it was kept', async () => {
     const { app, world } = await filled([field('e1', 'First name'), open('e5', DISAGREED)]);
-    await app.keepStory({ words: TOLD });
-    await app.closeStory();
+    await app.tellStory(said(TOLD), undefined);
 
     await app.tell('e5');
+    const begun = {
+      telling: nothingYet(DISAGREED),
+      typed: { started: 'Two of' },
+      place: undefined,
+    };
+    app.holdStory(begun);
+    await app.tell('e5');
+    expect(application(app.seen()).story?.begun()).toBeUndefined();
     expect(application(app.seen()).story).toMatchObject({ id: 'e5', closed: false, told: '' });
-    await app.keepStory({ words: AGAIN });
+    await app.tellStory(said(AGAIN), undefined);
 
     expect(world.stories.map(([story, id]) => [story.words, id])).toEqual([
       [TOLD, undefined],

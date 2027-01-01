@@ -31,7 +31,6 @@ function services() {
   const ai = {
     asking: vi.fn(() => Promise.resolve(asking)),
     keep: vi.fn(() => Promise.resolve({ id: 'story-1' })),
-    hear: vi.fn(() => Promise.resolve(['They kept the ferry running.'])),
     views: vi.fn(() => Promise.resolve(['The crew comes first.'])),
     ways: vi.fn(() => Promise.resolve(WAYS)),
     sort: vi.fn(() => Promise.resolve(SORTED)),
@@ -45,7 +44,7 @@ function services() {
   };
   const hold = { now: true };
   const held = holding(() => hold.now, {
-    stories: { asking: ai.asking, keep: ai.keep, hear: ai.hear },
+    stories: { asking: ai.asking, keep: ai.keep },
     views: ai.views,
     ways: ai.ways,
     sort: ai.sort,
@@ -62,7 +61,6 @@ function services() {
 async function everyOne(held: AiServices) {
   return {
     canHear: (await held.stories?.asking())?.canHear,
-    heard: await held.stories?.hear?.('I ran the night ferry.', [], APPLICATION),
     views: await held.views?.('What matters most at sea?', APPLICATION),
     ways: await held.ways?.('How do you prioritise at sea?', APPLICATION),
     sorted: await held.sort?.('What will the crew learn from you?', APPLICATION),
@@ -81,7 +79,6 @@ describe('holding their AI (SPEC 2.4)', () => {
 
     expect(await everyOne(held)).toEqual({
       canHear: false,
-      heard: [],
       views: [],
       ways: { does: [], uses: [] },
       sorted: 'held',
@@ -93,7 +90,6 @@ describe('holding their AI (SPEC 2.4)', () => {
       written: undefined,
     });
     for (const service of [
-      ai.hear,
       ai.views,
       ai.ways,
       ai.sort,
@@ -126,7 +122,6 @@ describe('holding their AI (SPEC 2.4)', () => {
     hold.now = false;
     expect(await everyOne(held)).toEqual({
       canHear: true,
-      heard: ['They kept the ferry running.'],
       views: ['The crew comes first.'],
       ways: WAYS,
       sorted: SORTED,
@@ -138,7 +133,6 @@ describe('holding their AI (SPEC 2.4)', () => {
       written: CHECKED,
     });
     for (const service of [
-      ai.hear,
       ai.views,
       ai.ways,
       ai.sort,

@@ -26,7 +26,6 @@ import { chatGptAccount } from '../../ai/chatgpt/browser-account';
 import { Connections, forWork, providerFor } from '../../ai/connections';
 import { UsageLog } from '../../ai/usage-log';
 import { runOnYourAi, yourAis } from '../../ai/your-ai';
-import { hearStory } from '../../questions/facts';
 import { matchKept } from '../../questions/match-kept';
 import { sortQuestion } from '../../questions/sort';
 import { viewsFor } from '../../questions/views';
@@ -88,9 +87,8 @@ import { whereIsJob } from '../../boards/where';
 import { writeAnswer } from '../../writing/checked';
 import { openingsFor } from '../../writing/openings';
 import { inTurn } from '../../writing/telling/in-turn';
-import { namedOn } from '../../writing/people';
 
-/** How long a capture card waits for the person's AI (to hear a story, or suggest views), in ms. */
+/** How long a capture card waits for the person's AI (to suggest views, say), in ms. */
 const HEARING_TAKES_AT_MOST = 20_000;
 /**
  * How long each request of the why card's web search waits for their AI, in ms: its searches and
@@ -251,7 +249,7 @@ async function start() {
       asking: async () => ({
         entries: await sources.bank.list(),
         notAsked: await settings.get('notAskedKinds'),
-        // With no AI of theirs, nothing hears the story, and the card has no check.
+        // With no AI of theirs, nothing writes an answer from what they tell.
         canHear: (await connections.connected()).length > 0,
         // Read with the bank before each draft, so a change in Settings reaches the next one.
         chosen: await settings.get('voiceChosen'),
@@ -260,25 +258,6 @@ async function start() {
       keep: (story, id) => sources.bank.keepStory(story, id),
       // What a question's one tap question was told, kept on the entry it asked about.
       settle: (id, settled) => sources.bank.update(id, (entry) => settle(entry, settled)),
-      // What the profile in use names isn't a person (SPEC 4.14): "Harbour Ferries asked me" stays.
-      // Who the people in it are goes as the person said on the card.
-      // Its request is logged against the application the story is told at.
-      hear: async (words, told, application) =>
-        hearStory(
-          words,
-          (task) =>
-            runOnYourAi(task, {
-              connections,
-              build: (connection) => providerFor(connection, working),
-              onDevice: () => readyOnDevice(deps.languageModel),
-              log: usage,
-              ...(application === undefined ? {} : { application }),
-              // The AI layer sets no deadline of its own: one that hasn't heard by then is let go,
-              // and the card goes on without its check.
-              signal: AbortSignal.timeout(HEARING_TAKES_AT_MOST),
-            }),
-          { known: namedOn(await profileInUse(sources)), told },
-        ),
     },
     // What a how-you-work card gave, kept on the how-I-work shelf under the profile in use until
     // they share it (SPEC 4.14).

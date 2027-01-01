@@ -34,7 +34,8 @@ import {
   skipTo,
   type StandIn,
 } from './sites';
-import { LED, TOLD, toldToItsEnd, withTheirAi } from './story-with-ai';
+import { LED, tappedToItsEnd, withTheirAi } from './story-with-ai';
+import { TAPPED_TOLD, TAPS } from './three-taps';
 import { PRESSABLE_ICON, pressIcon } from './toolbar';
 
 /*
@@ -294,32 +295,31 @@ for (const scheme of SCHEMES) {
     await shoot(story.panel, scheme, 'story-more');
     await story.panel.keyboard.press('Escape');
     await expect(story.panel.getByRole('menu')).toHaveCount(0);
-    await story.card.getByRole('button', { name: 'Someone was stuck and you stepped in' }).click();
-    await story.card.getByRole('button', { name: 'Parcel' }).click();
-    const told = story.card.getByLabel('Tell me what happened, like you’d tell a friend.');
-    await expect(told).toBeVisible();
-    await shoot(story.panel, scheme, 'story-telling');
-    // A step gone back to, with what it was given.
-    await story.card.getByRole('button', { name: 'Back' }).click();
-    const parcel = story.card.getByRole('button', { name: 'Parcel' });
-    await expect(parcel).toHaveAttribute('data-picked');
+    await story.card.getByRole('button', { name: 'Something else' }).click();
+    const none = story.card.getByRole('button', { name: 'None of these' });
+    await expect(none).toBeVisible();
+    await shoot(story.panel, scheme, 'story-else');
+    await none.click();
+    await expect(story.card.getByRole('textbox')).toBeFocused();
+    await shoot(story.panel, scheme, 'story-own');
+    await story.card.getByRole('button', { name: 'Somewhere else' }).click();
+    await expect(story.card.getByRole('group', { name: 'Where was it?' })).toBeVisible();
+    await shoot(story.panel, scheme, 'story-where');
+    await story.card.getByRole('button', { name: 'Parcel', exact: true }).click();
+    await story.card.getByRole('button', { name: TAPS.about, exact: true }).click();
+    await expect(story.card.getByText('2 of 3', { exact: true })).toBeVisible();
+    await shoot(story.panel, scheme, 'story-did');
+    // A step gone back to, with what was tapped at it.
+    await story.card.getByRole('button', { name: TAPS.about }).click();
+    await expect(story.card.getByRole('button', { name: TAPS.about, exact: true })).toHaveAttribute(
+      'data-picked',
+    );
     await shoot(story.panel, scheme, 'story-back');
     await story.card.getByRole('button', { name: 'Keep it' }).click();
-    await expect(told).toBeVisible();
-    await told.fill(
-      'A week before the holiday rush the driver app’s route screen kept crashing, and the lead who owned it was off sick',
-    );
-    await story.card.getByRole('button', { name: 'Next' }).click();
-    const part = story.card.getByRole('textbox', { name: 'What was your part?' });
-    await expect(part).toBeFocused();
-    await shoot(story.panel, scheme, 'story-part');
-    await part.fill(
-      'I ran a short call each morning with the two engineers and redrew the screen to load one stop at a time',
-    );
-    await story.card.getByRole('button', { name: 'Next' }).click();
-    await expect(story.card.getByRole('button', { name: 'Shipped on time' })).toBeVisible();
+    await story.card.getByRole('button', { name: TAPS.did, exact: true }).click();
+    await expect(story.card.getByText('3 of 3', { exact: true })).toBeVisible();
     await shoot(story.panel, scheme, 'story-ending');
-    await story.card.getByRole('button', { name: 'Shipped on time' }).click();
+    await story.card.getByRole('button', { name: TAPS.ended, exact: true }).click();
     await expect(story.card.getByRole('textbox', { name: LED })).not.toHaveValue('');
     await shoot(story.panel, scheme, 'story-answer');
   });
@@ -334,18 +334,12 @@ for (const scheme of SCHEMES) {
     }) => {
       await withTheirAi(context, page, extensionId);
       const { panel } = await panelIn(context, extensionId, scheme, GREENHOUSE_STORY);
-      const { card, answers } = await toldToItsEnd(panel);
-      await card.getByRole('button', { name: 'Shipped on time' }).click();
-      await expect(card.getByText('Reading your story back…')).toBeVisible();
-      await shoot(panel, scheme, 'story-ai-reading');
-      answers();
-      await expect(card.getByRole('list', { name: 'What I heard' })).toBeVisible();
-      await shoot(panel, scheme, 'story-ai-heard');
-      await card.getByRole('button', { name: 'These are right' }).click();
+      const { card, answers } = await tappedToItsEnd(panel);
+      await card.getByRole('button', { name: TAPS.ended, exact: true }).click();
       await expect(card.getByText('Writing it from your story…')).toBeVisible();
       await shoot(panel, scheme, 'story-ai-writing');
       answers();
-      await expect(card.getByRole('textbox', { name: LED })).toHaveValue(TOLD);
+      await expect(card.getByRole('textbox', { name: LED })).toHaveValue(TAPPED_TOLD);
       await shoot(panel, scheme, 'story-ai-written');
     });
 

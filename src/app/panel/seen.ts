@@ -1,6 +1,6 @@
 import type { PlantedInstruction } from '../../ai/planted-instructions';
 import type { Mode } from '../../agent/policy';
-import type { BankEntry, Said, StoryFields } from '../../bank/entry';
+import type { BankEntry, StoryFields } from '../../bank/entry';
 import type { Kept } from '../../bank/kept';
 import type { Settled } from '../../bank/settle';
 import type { CompanyHere } from '../../companies/here';
@@ -36,6 +36,7 @@ import type { FitHere } from './fit-here';
 import type { Proposed } from './proposed';
 import type { Adding, RunState } from './run-words';
 import type { Wheres } from './story';
+import type { Begun, ChoicesAt } from './three-taps';
 import type { AboutFacts } from './about-you';
 import type { SkillFacts } from './skill-check';
 import type { WhyParts } from './why-here';
@@ -172,10 +173,7 @@ export interface PanelServices {
    * first time and changed after (`id`). Left out, no question gets the card.
    */
   stories?: {
-    /**
-     * Also whether the person has an AI: to hear a story with, for the card's check of the facts,
-     * and to write a draft on a question's card with.
-     */
+    /** Also whether the person has an AI, to write a draft on a question's card with. */
     asking: () => Promise<{
       entries: readonly BankEntry[];
       notAsked: readonly QuestionKind[];
@@ -186,16 +184,6 @@ export interface PanelServices {
       polish: Polish;
     }>;
     keep: (story: StoryFields, id?: string) => Promise<{ id: string }>;
-    /**
-     * What the person's AI hears in a story, held to its words (`hearStory`), with the people in it
-     * as they said who they are; none it can't. Its request is logged against the application the
-     * story is told at, where there's one (SPEC 4.14's request budget).
-     */
-    hear?: (
-      words: string,
-      told: readonly Said[],
-      application?: UsageApplication,
-    ) => Promise<readonly string[]>;
     /**
      * Keeps what a question's one tap question was told on the entry it asked about, by its ID
      * (DESIGN 6, "One thing first"). Left out, no question asks one.
@@ -558,19 +546,24 @@ export type Seen =
       wholeIn?: readonly Whole[];
       /**
        * The question that gets the story card (SPEC 4.14), by its field's ID and in the form's
-       * words, with what the card offers: its sparks and where it could have happened. Once the
-       * card is closed, what the person told it, which the question's own card offers to use.
-       * None where no question gets the card.
+       * words, with what the card offers: what can be tapped at each step, and where it could have
+       * happened. Once the card is closed, what the person told it, which the question's own card
+       * offers to use. None where no question gets the card.
        */
       story: {
         id: string;
         question: string;
-        sparks: readonly string[];
+        choicesAt: ChoicesAt;
         wheres: Wheres;
-        /** Whether there's an AI to hear the story, and so a check of the facts on the card. */
-        canHear: boolean;
-        /** What the profile in use names, and its skills: no one the card asks who they are. */
+        /** Whether their AI writes the answer from it, or it's what they tapped. */
+        writes: boolean;
+        /** What the profile in use names, and its skills: nobody, where they say one themselves. */
         known: readonly string[];
+        /**
+         * The card as they left it, where they've begun: as it is now and not as this look found it,
+         * as another card can take its place for a while with no new look ("Change my last answer").
+         */
+        begun: () => Begun | undefined;
         closed: boolean;
         told: string;
       } | null;
