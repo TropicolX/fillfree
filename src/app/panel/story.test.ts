@@ -214,6 +214,15 @@ describe('what a story told by tapping keeps', () => {
       label: 'I asked Femi to salt it, as Bo Lind was away',
       where: null,
     });
+    // Nor is where it was anybody, wherever that is.
+    const told = {
+      words: 'We told Kelp Kitchen to send salt, and Femi said yes',
+      by: 'them' as const,
+    };
+    const where = { kind: 'volunteering' as const, name: 'Kelp Kitchen' };
+    expect(tappedFields({ ...steps, did: told }, { where }).people).toEqual([
+      { name: 'Femi', as: 'someone' },
+    ]);
     // A name fillfree or their AI put in a tap is nobody they named.
     const tapped = { ...steps, did: { words: 'I asked Femi to salt it', by: 'tap' as const } };
     expect(tappedFields(tapped, {}).people).toEqual([]);

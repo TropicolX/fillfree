@@ -42,6 +42,12 @@ describe('a story told by tapping', () => {
 
   it('is kept with its steps, and is the person’s own telling once its words are changed', () => {
     expect(stepsOf(entry())).toEqual(STEPS);
+    // As it's typed, with what a box leaves at the end of it.
+    const typed = { ...STEPS, did: { words: ' I salted it myself.\n', by: 'them' as const } };
+    const kept = entry({ steps: typed, words: asTold(typed) });
+    expect(kept.words).toContain('due. I salted it myself. They');
+    expect(stepsOf(kept)?.did?.words).toBe('I salted it myself.');
+    expect(ownWriting(kept)).toBe('I salted it myself.');
     expect(stepsOf(entry({ words: `${TOLD} It was freezing.` }))).toBeUndefined();
     expect(stepsOf(entry({ steps: undefined }))).toBeUndefined();
     // Nobody else says a step, so a file that has one saying so is refused.

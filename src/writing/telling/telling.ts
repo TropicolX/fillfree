@@ -24,10 +24,17 @@ export interface Fact {
   isTheirs?: boolean;
 }
 
-/** Whether a story is told in their own words: all of it, and not only a step among their taps. */
-export const isTold = (facts: readonly Fact[]): boolean =>
-  facts.some(({ tells }) => tells === 'said') ||
-  (facts.length > 0 && facts.every(({ isTheirs }) => isTheirs === true));
+/**
+ * Whether a story is told in their own words: all of it, and not only a step among their taps. A
+ * fact they confirmed beside it says nothing of how it's told.
+ */
+export function isTold(facts: readonly Fact[]): boolean {
+  const steps = facts.filter(({ tells }) => tells !== 'detail');
+  return (
+    steps.some(({ tells }) => tells === 'said') ||
+    (steps.length > 0 && steps.every(({ isTheirs }) => isTheirs === true))
+  );
+}
 
 /** What a story is told from: all of it already fit to send, with no name, pay or private entry. */
 export interface Telling {
