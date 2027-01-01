@@ -3,7 +3,7 @@ import { BankEntry, type Steps } from '../../bank/entry';
 import type { Field } from '../../page/snapshot/fields';
 import { application, field, panel, settled } from './application-world';
 import { cardNow } from './cards';
-import { NOTHING_YET } from './three-taps';
+import { nothingYet } from './three-taps';
 
 /*
  * A capture card the person asks for on a question's own card (DESIGN 6, "Other ways to
@@ -116,7 +116,11 @@ describe('a capture card asked for on a question’s card', () => {
     await app.tellStory(said(TOLD), undefined);
 
     await app.tell('e5');
-    const begun = { telling: NOTHING_YET, typed: { started: 'Two of' }, place: undefined };
+    const begun = {
+      telling: nothingYet(DISAGREED),
+      typed: { started: 'Two of' },
+      place: undefined,
+    };
     app.holdStory(begun);
     await app.tell('e5');
     expect(application(app.seen()).story?.begun).toBeUndefined();

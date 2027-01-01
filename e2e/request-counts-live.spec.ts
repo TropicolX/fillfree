@@ -1,4 +1,4 @@
-import type { BrowserContext, Locator, Page } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import { API_SITES } from '../src/ai/sites';
 import { expect, test } from './fixtures';
 import { connectLive, liveKey } from './live-ai';
@@ -16,6 +16,7 @@ import {
   skipTo,
   type StandIn,
 } from './sites';
+import { tapStory } from './three-taps';
 
 /*
  * The request counts with a real AI, live (SPEC 4.14's request budget), opt-in: LIVE_CHECKS=1 runs
@@ -27,8 +28,6 @@ import {
 const LED = 'Tell us about a time you took the lead on a crossing.';
 const CHARGE = 'Tell us about a time you took charge of a crew.';
 const WHY = 'What draws you to working on the water?';
-const TOLD = 'The crew was short on the night run and the skipper was stuck';
-const PART = 'I ran the handover';
 const GREENHOUSE_JOB = 'https://boards-api.greenhouse.io/v1/boards/practice-studio/jobs/4100';
 const POSTING = [
   '<p>We keep 12 islands connected all year, in any weather.</p>',
@@ -57,11 +56,11 @@ async function count(panel: Page) {
   await panel.route('https://api.anthropic.com/**', async (route) => {
     const sent = route.request().postDataJSON() as { output_config?: unknown } | null;
     const shape = JSON.stringify(sent?.output_config ?? {});
-    // Named by what it asks for: "facts" heard in a story, a story told in three "versions",
-    // "parts" of any other answer, "sentences" rewritten where one tripped a tell-tale, an opinion's "views", what a person "does",
-    // a posting's "hooks"; any other by its answer's first property.
-    const named = ['facts', 'versions', 'parts', 'views', 'does', 'hooks', 'sentences'].find(
-      (key) => shape.includes(`"${key}"`),
+    // Named by what it asks for: a story told in three "versions", "parts" of any other answer,
+    // "sentences" rewritten where one tripped a tell-tale, an opinion's "views", what a person
+    // "does", a posting's "hooks"; any other by its answer's first property.
+    const named = ['versions', 'parts', 'views', 'does', 'hooks', 'sentences'].find((key) =>
+      shape.includes(`"${key}"`),
     );
     asked.push(named ?? /"properties":\{"(\w+)"/.exec(shape)?.[1] ?? 'text');
     await route.continue();
@@ -102,19 +101,7 @@ async function atTheCard(
   return { panel, job, asked, card: cardIn(panel) };
 }
 
-/** Tells the story card the story, typed, from its spark to the facts their AI heard. */
-async function tell(story: Locator) {
-  await story.getByRole('button', { name: 'Someone was stuck and you stepped in' }).click();
-  await story.getByRole('button', { name: 'Parcel' }).click();
-  await story.getByLabel('Tell me what happened, like you’d tell a friend.').fill(TOLD);
-  await story.getByRole('button', { name: 'Next' }).click();
-  await story.getByRole('textbox', { name: 'What was your part?' }).fill(PART);
-  await story.getByRole('button', { name: 'Next' }).click();
-  await story.getByRole('button', { name: 'Shipped on time' }).click();
-  await expect(story.getByText('Step 6 of 6', { exact: true })).toBeVisible({ timeout: 60_000 });
-}
-
-test('a new story takes two requests, three where its draft trips a tell-tale, and a reused one takes one, with a real AI', async ({
+test('a new story and a reused one each take one request, or two where no version passes, with a real AI', async ({
   context,
   page,
   extensionId,
@@ -123,12 +110,11 @@ test('a new story takes two requests, three where its draft trips a tell-tale, a
   await connect(page, extensionId);
 
   const first = await atTheCard(context, extensionId, GREENHOUSE_STORY, LED);
-  await tell(first.card);
-  await first.card.getByRole('button', { name: 'These are right' }).click();
+  await tapStory(first.card);
   await expect(first.card.getByRole('textbox', { name: LED })).not.toHaveValue('', {
     timeout: 60_000,
   });
-  heldTo('A new story', first.asked, { facts: 1, versions: 1 });
+  heldTo('A new story', first.asked, { versions: 1 });
   await first.panel.close();
   await first.job.close();
 

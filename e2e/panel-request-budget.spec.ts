@@ -1,4 +1,4 @@
-import type { BrowserContext, Locator, Page, Route } from '@playwright/test';
+import type { BrowserContext, Page, Route } from '@playwright/test';
 import { API_SITES } from '../src/ai/sites';
 import { connectAnthropic, message } from './anthropic-stand-in';
 import { expect, test } from './fixtures';
@@ -13,40 +13,33 @@ import {
   skipTo,
   type StandIn,
 } from './sites';
+import { TAPPED_TOLD, tapStory } from './three-taps';
 import { asksToTell, toldAs } from './told';
 
 /*
- * The request budget, end to end (SPEC 4.14: "Reading a new story and finding its gaps is one
- * request, writing is one, and reusing an entry is one"). A story told at one of the Greenhouse
- * stand-in's postings, then reused at another that asks about taking the lead in other words, with
+ * The request budget, end to end (SPEC 4.14: "writing is one, and reusing an entry is one").
+ * A story told at one of the Greenhouse stand-in's postings, then reused at another that asks about taking the lead in other words, with
  * an Anthropic key's stand-in as their AI counting what it's asked. Nothing reaches a real AI.
  */
 
 const LED = 'Tell us about a time you took the lead on a crossing.';
 const CHARGE = 'Tell us about a time you took charge of a crew.';
-/** Told with no "I", no ending and no number, as the story card's own test tells it. */
-const TOLD = 'The crew was short on the night run and the skipper was stuck';
-const PART = 'I ran the handover';
-/** What their AI hears in it. */
-const HEARD = ['crew short on the night run', 'ran the handover'];
-const WRITTEN =
-  'When the crew was short on the night run, I ran the handover, and we sailed on time.';
 /** The answer written from the same story at the other posting, opening otherwise. */
-const AGAIN = 'I ran the handover the night the crew was short, and we sailed on time.';
+const AGAIN =
+  'I asked the people it affected what they’d want, as nobody at Parcel checked how things looked once they were built. I wrote it down. It worked, and it’s been done like that since.';
 
 /**
  * Their Anthropic key's stand-in as a side panel asks it, `written` being each answer it writes.
- * Gives back what each request asked for, in turn, by the shape of answer it wanted: "facts" heard
- * in a story, an answer "told" from one, and any other by its shape.
+ * Gives back what each request asked for, in turn: an answer "told" from a story, and any other
+ * by the shape of answer it wanted.
  */
 async function serveAnthropic(panel: Page, written: string) {
   const asked: string[] = [];
   await panel.route('https://api.anthropic.com/**', async (route: Route) => {
     const sent = route.request().postDataJSON() as { output_config?: unknown };
     const shape = JSON.stringify(sent.output_config ?? {});
-    const kind = shape.includes('"facts"') ? 'facts' : asksToTell(shape) ? 'told' : shape;
-    asked.push(kind);
-    const answer = kind === 'facts' ? { facts: HEARD } : kind === 'told' ? toldAs(written) : {};
+    asked.push(asksToTell(shape) ? 'told' : shape);
+    const answer = asksToTell(shape) ? toldAs(written) : {};
     await route.fulfill({ json: message([{ type: 'text', text: JSON.stringify(answer) }]) });
   });
   return asked;
@@ -68,21 +61,9 @@ async function atTheCard(
   return { panel, job, asked, card: cardIn(panel) };
 }
 
-/** Tells the story card the story, typed, from its spark to the facts their AI heard. */
-async function tell(card: Locator) {
-  await card.getByRole('button', { name: 'Someone was stuck and you stepped in' }).click();
-  await card.getByRole('button', { name: 'Parcel' }).click();
-  await card.getByLabel('Tell me what happened, like you’d tell a friend.').fill(TOLD);
-  await card.getByRole('button', { name: 'Next' }).click();
-  await card.getByRole('textbox', { name: 'What was your part?' }).fill(PART);
-  await card.getByRole('button', { name: 'Next' }).click();
-  await card.getByRole('button', { name: 'Shipped on time' }).click();
-  await expect(card.getByText('Step 6 of 6', { exact: true })).toBeVisible();
-}
-
 test.use({ grantedSites: [API_SITES.anthropic] });
 
-test('takes two requests for a new story and one to reuse it, each logged against its application', async ({
+test('takes one request for a new story and one to reuse it, each logged against its application', async ({
   context,
   page,
   extensionId,
@@ -91,13 +72,11 @@ test('takes two requests for a new story and one to reuse it, each logged agains
   await giveResume(page, 'alex-rivera.pdf');
   await connectAnthropic(page, extensionId);
 
-  // One application: a new story, heard for its facts and gaps, then its question's answer
-  // written from it.
-  const first = await atTheCard(context, extensionId, GREENHOUSE_STORY, LED, WRITTEN);
-  await tell(first.card);
-  await first.card.getByRole('button', { name: 'These are right' }).click();
-  await expect(first.card.getByRole('textbox', { name: LED })).toHaveValue(WRITTEN);
-  expect(first.asked).toEqual(['facts', 'told']);
+  // One application: a new story, and its question's answer written from it.
+  const first = await atTheCard(context, extensionId, GREENHOUSE_STORY, LED, TAPPED_TOLD);
+  await tapStory(first.card);
+  await expect(first.card.getByRole('textbox', { name: LED })).toHaveValue(TAPPED_TOLD);
+  expect(first.asked).toEqual(['told']);
   await first.panel.close();
   await first.job.close();
 
@@ -109,6 +88,6 @@ test('takes two requests for a new story and one to reuse it, each logged agains
   // Each request in the usage log under its own application, the one worked on last first.
   await expect(await applicationsWorkedOn(page, extensionId)).toHaveText([
     /1 request$/,
-    /2 requests$/,
+    /1 request$/,
   ]);
 });

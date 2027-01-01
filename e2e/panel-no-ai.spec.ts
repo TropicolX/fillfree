@@ -14,18 +14,17 @@ import {
   skipTo,
   type StandIn,
 } from './sites';
+import { TAPS, tapStory } from './three-taps';
 
 /*
  * The side panel with AI turned off, end to end (SPEC 4.14's "Without AI"): no AI connected, and
- * no model in the browser. A why card's taps made a sentence in code, a story told on the story
- * card, and an answer reused at another posting, with every AI's address watched: none is asked.
+ * no model in the browser. A why card's taps made a sentence in code, a story told in three
+ * taps, and an answer reused at another posting, with every AI's address watched: none is asked.
  * The answer's bank entry names both applications it went into (SPEC 4.14).
  */
 
 const WHY = 'What draws you to working on the water?';
 const LED = 'Tell us about a time you took the lead on a crossing.';
-const TOLD = 'The crew was short on the night run and the skipper was stuck';
-const PART = 'I ran the handover';
 
 /** The answers kept for next time, each by its question and words. */
 async function answersKept(page: Page) {
@@ -70,7 +69,7 @@ async function atTheCard(
 // Every AI's address the browser may reach, so a request made would be seen, not refused.
 test.use({ grantedSites: Object.values(API_SITES) });
 
-test('with AI turned off, a why card’s taps make a sentence, the story card works, and an answer is reused, asking no AI', async ({
+test('with AI turned off, a why card’s taps make a sentence, three taps tell a story, and an answer is reused, asking no AI', async ({
   context,
   page,
   extensionId,
@@ -94,20 +93,15 @@ test('with AI turned off, a why card’s taps make a sentence, the story card wo
   await first.job.close();
 
   // Another posting: the question the first asked too, put in by "Fill it" with what was answered
-  // there; then a story told on the story card, typed, with no facts for an AI to hear, and its
-  // question's card offering it as they told it.
+  // there; then a story told in three taps, and its question's card offering it as they
+  // tapped it.
   const second = await atTheCard(context, extensionId, GREENHOUSE_STORY, LED);
   await expect(second.job.getByLabel(WHY)).toHaveValue(written);
   const { card } = second;
-  await card.getByRole('button', { name: 'Someone was stuck and you stepped in' }).click();
-  await card.getByRole('button', { name: 'Parcel' }).click();
-  await card.getByLabel('Tell me what happened, like you’d tell a friend.').fill(TOLD);
-  await card.getByRole('button', { name: 'Next' }).click();
-  await card.getByRole('textbox', { name: 'What was your part?' }).fill(PART);
-  await card.getByRole('button', { name: 'Next' }).click();
-  await card.getByRole('button', { name: 'Shipped on time' }).click();
-  // Their words, then how it ended as they tapped it.
-  const told = `${TOLD}. ${PART}. It shipped on time.`;
+  await expect(card.getByText('Three taps, and there’s your answer.')).toBeVisible();
+  await tapStory(card);
+  // What they tapped, as sentences.
+  const told = `${TAPS.about}. ${TAPS.did}. ${TAPS.ended}.`;
   await expect(card.getByRole('textbox', { name: LED })).toHaveValue(told);
   await card.getByRole('button', { name: 'Fill it in' }).click();
   await expect(second.job.getByLabel(LED)).toHaveValue(told);
