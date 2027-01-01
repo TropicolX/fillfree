@@ -1,3 +1,4 @@
+import { isNamed } from '../../bank/entry';
 import { numbersIn } from '../../questions/facts';
 import { partsOfStory } from '../../questions/parts-story';
 import { brokenBy } from '../../questions/rules';
@@ -73,11 +74,12 @@ function isSaid(fact: string, words: string): boolean {
 function factsOf(answering: Answering): Fact[] {
   const { facts, taps } = answering.entry;
   const theirs = sayingOf(answering);
-  const words = theirs(confirmedIn(answering)).trim();
+  const told = confirmedIn(answering);
+  const words = theirs(told).trim();
+  // Told apart as they gave them: a sum said by how big it is has no number left to tell it by.
   const details = facts
-    .filter(({ confirmed }) => confirmed)
-    .map(({ text }) => theirs(text))
-    .filter((text) => !isSaid(text, words));
+    .filter(({ confirmed, text }) => confirmed && !isSaid(text, told))
+    .map(({ text }) => theirs(text));
   return [
     ...(words === '' ? [] : [{ tells: 'said' as const, text: words }]),
     ...details.map((text) => ({ tells: 'detail' as const, text })),
@@ -111,7 +113,11 @@ export function tellingOf(answering: Answering): Telling {
     .slice(0, MOST_STORIES)
     .map((story) => sayingOf(answering, story)(confirmedIn({ question, entry: story })).trim());
   const said = facts.map(({ text }) => text).join('\n');
+  const where = entry.where ?? undefined;
+  const isPlace = where !== undefined && isNamed(where);
   const also = [
+    // "Outside work" says what it was and names nowhere, so no answer has to say it.
+    where === undefined || isPlace ? undefined : `Where it happened: ${where.name}.`,
     when === undefined ? undefined : `When: ${when}.`,
     timing === undefined ? undefined : TIMING_WORDS[timing],
     found === undefined ? undefined : FOUND_WORDS[found],
@@ -141,7 +147,7 @@ export function tellingOf(answering: Answering): Telling {
       drafted: theirs(drafted),
       filled: theirs(filled),
     })),
-    ...(entry.where === null ? {} : { where: entry.where.name }),
+    ...(isPlace ? { where: where.name } : {}),
     also,
     isClose: answering.polish === 'close',
     asksFit: asksFit(answering),

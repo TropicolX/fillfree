@@ -52,6 +52,18 @@ export const Where = z.object({
 });
 export type Where = z.infer<typeof Where>;
 
+/** What the story card calls a place that isn't a job, where they give it no name of its own. */
+export const UNNAMED_PLACES = {
+  school: 'School',
+  volunteering: 'Volunteering',
+  project: 'A side project',
+  'outside-work': 'Outside work',
+} as const satisfies Record<Exclude<Where['kind'], 'job'>, string>;
+
+/** Whether where something happened has a name, as "Parcel" is and "Outside work" isn't. */
+export const isNamed = ({ kind, name }: Where): boolean =>
+  kind === 'job' || name !== UNNAMED_PLACES[kind];
+
 /**
  * Someone named in their words, and how fillfree says them (SPEC 4.14: "Other people's names
  * become 'a client' or 'my manager' … unless the person says otherwise"), as the person said.
