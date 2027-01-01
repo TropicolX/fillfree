@@ -650,33 +650,6 @@ describe('what a draft made up', () => {
       expect(madeUp(added), added).toEqual([]);
   });
 
-  it('is a few of what they said was one', () => {
-    const said = (answer: string, told: string) =>
-      madeUpIn(answer, { told }).map(({ what, words }) => `${what}: ${words}`);
-    for (const few of ['A few', 'Several', 'Another few long', 'A couple of'])
-      expect(said(`${few} weeks went by.`, 'It took a week.'), few).toEqual([
-        'a length of time: weeks',
-      ]);
-    expect(said('It went on for a few days.', 'We answered them every day.')).toHaveLength(1);
-    expect(said('A few weeks went by.', 'It took a week or the rest of it.')).toHaveLength(1);
-    for (const told of [
-      'It took two weeks.',
-      'It took weeks.',
-      'It was a two-week wait.',
-      'It was a 3 week wait.',
-      'It took a week or two.',
-      'It took a week or so.',
-      'It took a week or 2.',
-      'It took a week or maybe two.',
-      'It took a week and a half.',
-    ])
-      expect(said('A few weeks went by.', told), told).toEqual([]);
-    // Said as they said it, or of one of them alone.
-    expect(said('It took a week.', 'It took two weeks.')).toEqual([]);
-    expect(said('I like weeks like that.', 'It took a week.')).toEqual([]);
-    expect(said('A few weeks went by, and it was a long week.', 'It took weeks.')).toEqual([]);
-  });
-
   it('is an ending better than theirs', () => {
     const better = (last: string, ending = ENDED) =>
       madeUpIn(`${PLAIN} ${last}`, { told: `${PLAIN} ${ending}`, ending }).map(

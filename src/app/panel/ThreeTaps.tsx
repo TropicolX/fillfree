@@ -192,6 +192,12 @@ export function ThreeTaps({
     onType(isTheirs ? storyFrom(now) : undefined, where);
   };
 
+  const leavePlaces = () => {
+    setPlacing(false);
+    setWay('back');
+    setView('first');
+  };
+
   // A step told in what they said at one before it has no line of its own.
   const before = STEPS.slice(0, STEPS.indexOf(at)).filter(
     (step) => !toldAlready(telling).includes(step),
@@ -269,11 +275,14 @@ export function ThreeTaps({
               holds
               onPick={(id) => {
                 setPlace(id);
-                setPlacing(false);
-                setWay('back');
-                setView('first');
+                leavePlaces();
               }}
             />
+            <div className={story['ways']} data-links>
+              <Button variant="link" onPress={leavePlaces}>
+                Back
+              </Button>
+            </div>
           </>
         ) : (
           <>
@@ -323,6 +332,7 @@ export function ThreeTaps({
               <SayIt
                 speech={speech}
                 look="icon"
+                isDisabled={done}
                 value={words}
                 onChange={setWords}
                 onType={() => {

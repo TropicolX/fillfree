@@ -94,19 +94,21 @@ describe('a story told in three taps', () => {
     expect(toldAlready(after)).toEqual(['ended']);
     expect(nextStep(after)).toBe('started');
     expect(toldAlready(give(NOTHING_YET, 'ended', theirs(WHOLE)))).toEqual([]);
+    const did = 'I told him our checks weren’t finished yet and asked for another two days';
+    expect(toldAlready(give(NOTHING_YET, 'did', theirs(did)))).toEqual([]);
     // A few words are the step they're said at, whatever they have in them.
     const few = give(NOTHING_YET, 'started', theirs('I rang him and it went fine in the end'));
     expect(nextStep(few)).toBe('did');
     // And so is a tap, as it's written for its own step.
     expect(nextStep(give(NOTHING_YET, 'started', tap(WHOLE)))).toBe('did');
-    // An end with nothing of what they did in it: that's still asked.
-    const ended = give(
+    // Only what was going on, however long: both are still asked.
+    const going = give(
       NOTHING_YET,
       'started',
-      theirs('The crew was short on the night run and it all went fine in the end'),
+      theirs('My mate wanted to sail on Friday and our checks weren’t finished yet'),
     );
-    expect(toldAlready(ended)).toEqual(['ended']);
-    expect(nextStep(ended)).toBe('did');
+    expect(toldAlready(going)).toEqual([]);
+    expect(nextStep(going)).toBe('did');
     // One given anyway isn't "told already".
     expect(toldAlready(give(all, 'ended', tap(first('ended'))))).toEqual(['did']);
   });
@@ -141,11 +143,34 @@ describe('a story told in three taps', () => {
     const again = withStep(theirMoment, 'started', tap(MOMENT.about), suggested);
     expect(again.given.did).toEqual(tap(MOMENT.did[0]));
     expect(withStep(theirMoment, 'started', tap(two), suggested).given.did).toBeUndefined();
+    // What they did given again takes nothing of how it ended with it.
+    const ended = withStep(theirMoment, 'ended', tap(MOMENT.ended[0]), suggested);
+    const redone = withStep(ended, 'did', tap(MOMENT.did[1]), suggested);
+    expect(redone.given.ended).toEqual(tap(MOMENT.ended[0]));
     const odd = give(told, 'did', tap('I salted the ramp'));
     expect(give(odd, 'started', tap(two)).given).toEqual({
       started: tap(two),
       ended: theirs('he was right'),
     });
+  });
+
+  it('lets go of what they’d tapped where they now say it themselves', () => {
+    let told = give(NOTHING_YET, 'started', tap(first('started')));
+    told = give(told, 'did', tap(first('did')));
+    told = give(told, 'ended', tap(first('ended')));
+    expect(give(told, 'started', theirs(WHOLE)).given).toEqual({ started: theirs(WHOLE) });
+    expect(give(told, 'did', theirs(WHOLE)).given).toEqual({
+      started: tap(first('started')),
+      did: theirs(WHOLE),
+    });
+    // What they'd said at a step stays theirs, and one they say nothing of is as it was.
+    const said = give(told, 'ended', theirs('he was right'));
+    expect(give(said, 'started', theirs(WHOLE)).given).toEqual({
+      started: theirs(WHOLE),
+      ended: theirs('he was right'),
+    });
+    expect(give(told, 'did', theirs('I rang him')).given.ended).toEqual(tap(first('ended')));
+    expect(give(told, 'ended', theirs(WHOLE)).given.did).toEqual(tap(first('did')));
   });
 
   it('is a story with two of its steps, or with anything in their own words', () => {

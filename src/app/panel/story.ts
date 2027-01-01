@@ -205,7 +205,7 @@ export function storyFields(story: StoryDraft, question?: string): StoryFields {
  * What a story told by tapping keeps in the answer bank (SPEC 4.14, "Taps first, and the answer
  * straight after"): its three steps as one telling, and apart. It's named by the first of them. A
  * name in what they said themselves is said as "someone", as nothing more is asked of them: `known`
- * is what their profile names, which is nobody.
+ * is what their profile names, which is nobody, as where it was isn't either.
  */
 export function tappedFields(
   steps: Steps,
@@ -220,7 +220,9 @@ export function tappedFields(
     taps: [],
     facts: [],
     questionKinds: kindsFor(question),
-    people: unplaced(theirs, known).map(({ name }) => ({ name, as: 'someone' })),
+    people: unplaced(theirs, where === undefined ? known : [...known, where.name]).map(
+      ({ name }) => ({ name, as: 'someone' }),
+    ),
     steps,
   };
 }

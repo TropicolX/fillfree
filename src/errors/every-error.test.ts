@@ -205,6 +205,7 @@ const NEVER_SAID = new Map([
   ['src/questions/choices/on-your-feet.ts', 'what somebody can tap of a story of theirs'],
   ['src/questions/choices/suggested.ts', 'what their AI is asked for'],
   ['src/questions/made-up-people.ts', 'made-up people’s stories and answers, for practice'],
+  ['src/questions/steps-told.ts', 'phrases looked for in what somebody tells'],
   ['src/writing/examples.ts', 'answers their AI is shown, to learn how one is told'],
   ['src/writing/figures.ts', 'what their AI is told of the figures they didn’t confirm'],
   ['src/writing/from-taps.ts', 'what their AI is told of an answer from what they tapped'],
