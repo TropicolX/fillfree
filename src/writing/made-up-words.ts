@@ -183,10 +183,13 @@ export const DONE: readonly Group[] = [
   ],
 ];
 
-/** Something that went well, but not "it wasn’t perfect" nor "nobody was impressed". */
+/**
+ * Something that went well, but not "it wasn’t perfect" nor "nobody was impressed". "Not only a
+ * success" and "couldn’t have been more impressed" do say it went well.
+ */
 export const unlessDenied = (...words: readonly string[]) =>
   new RegExp(
-    String.raw`(?<!(?:n’t|not|never|nobody|no one|none|hardly)(?: (?!(?:and|but|so) )\p{L}+){0,3} )${any(...words).source}`,
+    String.raw`(?<!(?:n’t|not|never|nobody|no one|none|hardly)(?: (?!(?:and|but|so|just|only|(?<=(?:been|gone) )more) )\p{L}+){0,3} )${any(...words).source}`,
     'iu',
   );
 
@@ -218,7 +221,8 @@ export const RESULTS: readonly Group[] = [
     unlessDenied(
       String.raw`ahead|(?:on|in) time|on schedule|before (?:the )?(?:deadline|time|\p{L}+day)`,
       String.raw`(?:met|made|hit) ${WHOSE_OR_WHAT}(?:deadline|date)s?|made it (?:in|on|for|by)`,
-      String.raw`(?:finish|complet|submit|deliver|sen[dt]|done|ready|in|out)\p{L}* (?:\p{L}+ ){0,3}by ${WHOSE_OR_WHAT}deadline`,
+      // But not where it was only wanted by then, or got to them.
+      String.raw`(?<!(?<!\p{L})(?:want|need|ask|expect|due|(?:had|has|have) to|meant to|supposed to|stress|worri|press|intimidat)(?:(?! (?:and|but|so|then) )[^.,;!?])*)by ${WHOSE_OR_WHAT}deadline`,
       String.raw`never (?:once )?missed ${WHOSE_OR_WHAT}deadline`,
     ),
   ],

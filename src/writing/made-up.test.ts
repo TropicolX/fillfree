@@ -194,6 +194,13 @@ describe('what a draft made up', () => {
       ['It was the last minutes of my shift.', 'It was the last few minutes.'],
       ['I did ring the office.', 'I rang the office.'],
       ['I didn’t ring until later.', 'I rang later.'],
+      ['I didn’t ring straight away.', 'I rang in the end.'],
+      ['I didn’t only ring the office.', 'I rang the office.'],
+      ['My manager didn’t ring the office, so I did.', 'I rang the office.'],
+      ['They couldn’t have been more delighted.', 'They were delighted.'],
+      ['It was not only a success, it was quick.', 'It was a success.'],
+      ['We shipped it by the deadline.', 'We met the deadline.'],
+      ['We handed it over by the deadline.', 'We met the deadline.'],
       ['We finished by the deadline.', 'We met the deadline.'],
     ];
     for (const [more, added] of cases) {
@@ -279,6 +286,8 @@ describe('what a draft made up', () => {
       ['There was a deadline.', 'We were on time.'],
       ['I met the crew about the deadline.', 'We met the deadline.'],
       ['They wanted it by the deadline.', 'We met the deadline.'],
+      ['It had to be done by the deadline.', 'We met the deadline.'],
+      ['I was stressed by the deadline.', 'We met the deadline.'],
       ['I made sure the deadline was on the board.', 'We met the deadline.'],
       ['I made a list of targets.', 'We met the target.'],
       // Told that it didn't happen.
@@ -289,6 +298,7 @@ describe('what a draft made up', () => {
       ['Bookings never went up.', 'Bookings went up.'],
       ['I didn’t ring the office.', 'I rang the office.'],
       ['I never apologised.', 'I apologised.'],
+      ['Nobody had double-checked the ramp.', 'We double-checked the ramp.'],
       [
         'When we couldn’t open the app we left.',
         'When we couldn’t open the app we called the office.',
@@ -320,6 +330,8 @@ describe('what a draft made up', () => {
       // What they did after seeing how it was.
       'My manager saw it was wet and fixed the ramp.',
       'They knew it was broken, so fixed the ramp.',
+      'My mate saw it was broken and got the ramp fixed.',
+      'I didn’t fix the ramp. My manager fixed it.',
       'We thought it had gone and fixed the ramp.',
       'My manager worked with me to fix the ramp.',
       'The crew joined us to fix the ramp.',
@@ -357,6 +369,9 @@ describe('what a draft made up', () => {
       'My manager reminded me to fix the ramp.',
       'They hired me to fix the ramp.',
       'They said it was wet and had to be fixed, so I did.',
+      'It was wet and got fixed.',
+      'My manager didn’t fix the ramp, so I did.',
+      'Nobody fixed the ramp, so I had to.',
     ])
       expect(said('I fixed the ramp.', told), told).toEqual([]);
     // "Put" and "read" are the same asked for as done.

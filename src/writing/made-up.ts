@@ -75,7 +75,7 @@ const TWO = any('twice|both|second|couple|pair|another');
 export function madeUpIn(answer: string, given: Given): MadeUp[] {
   const { known = '', company = '', isEnglish = true, sums = '' } = given;
   const text = curled(answer);
-  const told = curled(given.told);
+  const told = curled(given.told).replace(SO_I_DID, ' $2 $1');
   const all = [told, curled(known), curled(company)].join('\n');
   const numbers = numbersIn(all);
   // Said some other way: "twice", "both of them", "a second table".
@@ -119,9 +119,13 @@ export function madeUpIn(answer: string, given: Given): MadeUp[] {
 /** Them again, inside what they thought, and what they did: "I believe I led it well". */
 const DOES_THEMSELVES = /(?<=\p{L}.* )(?:I|we)(?!\p{L}).*/isu;
 
-/** What they say they didn't do, but not "I didn’t ring until later". */
+/** What somebody else didn't do and they then did: "my manager didn’t ring the office, so I did". */
+const SO_I_DID =
+  /(?<!\p{L})(?:did(?:n’t| not)|never|(?:nobody|no one)(?: had)?|hadn’t) ([^.!?;]+?),? (?:so|but) (?:then )?(I|we) (?:did|had to)(?= (?:it|that|myself|ourselves)(?!\p{L})|[.,;!?]|$)/gimu;
+
+/** What they say didn't happen, but not "I didn’t ring until later", nor "I didn’t just ring". */
 const NOT_DONE =
-  /(?<!\p{L})(?:did(?:n’t| not)|never) (?:\p{L}+ly |even )?\p{L}+(?![^.!?]* until )/giu;
+  /(?<!\p{L})(?:(?:did|ha[ds]|have)(?:n’t| not)|never|(?:nobody|no one)(?: ha[ds])?) (?!(?:just|only) )(?:been )?(?:\p{L}+ly |even )?\p{L}+(?![^.!?]* (?:until|till?|at first|(?:straight|right) away|immediately)(?!\p{L}))/giu;
 
 /** What a unit of time can come from: "every month" from "a monthly review". */
 const saysUnit = (unit: string): string[] => [
@@ -157,7 +161,7 @@ const NEXT_CLAUSE = new RegExp(
 );
 
 /** What was still to be done to it, or was: "it was dirty and had to be cleaned". */
-const DONE_TO_IT = /^(?:\p{L}+ly |also |just )?(?:had (?:to be|been)|got)(?!\p{L})/u;
+const DONE_TO_IT = /^(?:\p{L}+ly |also |just )?(?:had (?:to be|been)|got \p{L}+ed)(?!\p{L})/u;
 
 /** The words said of "I", of "we" and of anyone else, each by its stem: up to the next one doing something. */
 function saidOf(told: string): Record<'mine' | 'ours' | 'theirs', Set<string>> {
@@ -192,7 +196,9 @@ function saidOf(told: string): Record<'mine' | 'ours' | 'theirs', Set<string>> {
       for (const doing of doings) {
         // "My mate fixed it with me" is shared too, but not what they did next.
         const said = who === 'I' ? mine : isOurs || WITH_ME.test(doing) ? ours : theirs;
-        for (const word of doing.match(/\p{L}+/gu) ?? []) said.add(stemOf(word));
+        // "I didn’t fix it" is no doing of theirs.
+        const really = who === 'I' ? doing.replace(NOT_DONE, ' ') : doing;
+        for (const word of really.match(/\p{L}+/gu) ?? []) said.add(stemOf(word));
       }
     }
   }
