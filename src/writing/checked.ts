@@ -172,7 +172,7 @@ const givenIn = (steps: readonly TappedStep[]): string => steps.map(givenAt).joi
  * What an answer from a card's taps is written from: none of their entry, which only names them.
  * All of it is said as any request says it, with no sum as told and nobody by name. Who's named is
  * looked for in what they typed and never in a tap, whose words are their AI's own: a tool's name
- * is read there as a person's too easily ("React Query, a client cache").
+ * is read there as a person's too easily ("Knotwise, a user list").
  */
 function tappedFrom(answering: Answering): AnswerFrom {
   const { question, maxLength, hint, tapped, resume, voice, found, shown = {} } = answering;
