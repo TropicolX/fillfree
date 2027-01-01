@@ -82,6 +82,8 @@ describe('the habits that give an answer away', () => {
         `That was a hard lesson, honestly. ${plain}`,
         `The lesson was to look down. ${plain}`,
         `I learned to always bring salt. ${plain}`,
+        `I learned how important salt is. ${plain}`,
+        `One of the lessons we learned was to ask. ${plain}`,
       ],
       [
         'not this but that',
@@ -137,6 +139,11 @@ describe('the habits that give an answer away', () => {
       'Somebody who’d been there for years had taught me how to salt it.',
       'I learned how to use the ramp in two days.',
       'I learned to use the ramp in two days.',
+      'The quiet ones learned more in my lessons.',
+      'I learned a lot in the lessons I watched.',
+      'One of them had learned the whole lesson by heart.',
+      'In that lesson we learned the knots.',
+      'I learned how the tannoy works from the mate.',
     ])
       expect(habits(`${taught} ${plain}`), taught).toEqual([]);
     // Nothing went wrong, so nothing is an apology.
