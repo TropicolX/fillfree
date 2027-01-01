@@ -34,6 +34,7 @@ export function Pills({
   landing = false,
   holds = false,
   keys = true,
+  sentences = false,
   onPick,
 }: {
   choices: readonly PillChoice[];
@@ -47,6 +48,12 @@ export function Pills({
   holds?: boolean;
   /** Whether number keys pick, as they do unless these pills are a picture of ones left behind. */
   keys?: boolean;
+  /**
+   * Whether each is a whole sentence, to be read and not glanced at: one a row, in the text's own
+   * weight, and with no number, whose ring took a line's worth of its words. So no number key picks
+   * one either, as nothing would say it does.
+   */
+  sentences?: boolean;
   onPick: (id: string) => void;
 }) {
   const [held, setHeld] = useState<string>();
@@ -77,8 +84,9 @@ export function Pills({
     },
     [holds, onPick],
   );
+  const hasKeys = keys && !sentences;
   useEffect(() => {
-    if (!keys) return;
+    if (!hasKeys) return;
     const pickByNumber = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
       if (event.isComposing || elsewhere(event.target) || !/^[1-9]$/.test(event.key)) return;
@@ -91,24 +99,26 @@ export function Pills({
     return () => {
       document.removeEventListener('keydown', pickByNumber);
     };
-  }, [choices, pick, keys]);
+  }, [choices, pick, hasKeys]);
 
   return (
     <div
       role="group"
       aria-labelledby={labelledBy}
       className={styles['pills']}
-      data-stacked={stacked(choices) || undefined}
+      data-stacked={sentences || stacked(choices) || undefined}
+      data-sentences={sentences || undefined}
     >
-      {choices.map(({ id, words }, index) => (
+      {choices.map(({ id, words, isQuiet = false }, index) => (
         <Button
           key={id}
           className={`${styles['pill'] ?? ''} ${lands && taken === id ? (taking['taking'] ?? '') : ''}`}
           data-picked={taken === id || undefined}
+          data-quiet={isQuiet || undefined}
           data-landing={(lands && taken === id) || undefined}
           // React Aria's buttons pass on only some aria attributes, and not this one.
           ref={(node) => {
-            node?.setAttribute('aria-keyshortcuts', String(index + 1));
+            if (!sentences) node?.setAttribute('aria-keyshortcuts', String(index + 1));
           }}
           onPress={() => {
             pick(id);
@@ -117,9 +127,11 @@ export function Pills({
           <span
             className={`${styles['face'] ?? ''} ${lands && taken === id ? (taking['letters'] ?? '') : ''}`}
           >
-            <span className={styles['number']} aria-hidden="true">
-              {index + 1}
-            </span>
+            {!sentences && (
+              <span className={styles['number']} aria-hidden="true">
+                {index + 1}
+              </span>
+            )}
             <span className={styles['words']}>{words}</span>
             {taken === id && (
               <svg

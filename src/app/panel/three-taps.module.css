@@ -1,0 +1,157 @@
+/* A story told in three taps (DESIGN 6), inside the "one for you" card: what they've tapped, where
+   it was, and the line for their own words. Its prompt, its count and its foot are the story
+   card's. */
+
+/* What they've tapped, over the step they're at: the story as it forms. */
+.taken {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+
+  /* Its first and last rows are whole targets, with room of their own round their words. */
+  margin: calc(-1 * var(--space-2)) 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A step they've told is the way back to it: a whole target tall, its words on one line, as what
+   matters is the step in hand. */
+.took {
+  position: relative;
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--target);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-input);
+  background: none;
+  color: var(--panel-text);
+  font: var(--type-body);
+  text-align: start;
+  cursor: pointer;
+}
+
+.took[data-focus-visible] {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--space-0-5);
+}
+
+.mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--piece-mark);
+  height: var(--piece-mark);
+  border: var(--border-control) solid var(--done);
+  border-radius: var(--radius-pill);
+  background: var(--done);
+  color: var(--on-done);
+}
+
+/* A step they passed: its prompt in the muted colour, and an empty ring where a check would be. */
+.took[data-passed] {
+  color: var(--panel-muted);
+}
+
+.took[data-passed] .mark {
+  border-color: var(--upcoming-ring);
+  background: none;
+}
+
+.took .words {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  mask-image: linear-gradient(to right, currentcolor calc(100% - var(--space-6)), transparent);
+}
+
+/* Seen where it's pointed at or has the keyboard, and always there to be heard: kept in the row
+   unseen, it took a third of a narrow card's words. */
+.change {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  color: var(--panel-muted);
+  font: var(--type-small);
+  text-decoration: underline;
+}
+
+.took[data-hovered] .change,
+.took[data-focus-visible] .change {
+  position: static;
+  flex: none;
+  width: auto;
+  height: auto;
+  clip-path: none;
+}
+
+/* On the first step too, what they answer is this, and the form's question over it is why. */
+.prompt {
+  font: var(--type-asked-long);
+}
+
+/* Where it's taken to have been, with the way to say somewhere else after it. */
+.place {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  align-items: baseline;
+
+  /* Its link is a whole target, which has room of its own over and under its words. */
+  margin: calc(-1 * var(--space-3)) 0 calc(-1 * var(--space-1-5));
+  color: var(--panel-muted);
+  font: var(--type-body);
+}
+
+/* Their own words, quieter than the taps: one line until they're typed or said. */
+.own {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: flex-start;
+}
+
+.own > * {
+  max-width: 100%;
+}
+
+.line {
+  position: relative;
+  display: flex;
+  width: 100%;
+}
+
+.box {
+  flex: 1;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--target);
+  max-height: 60vh;
+  padding: var(--space-2-5) var(--space-3);
+  border: var(--border-control) solid var(--input-border);
+  border-radius: var(--radius-input);
+  background: var(--panel);
+  color: var(--panel-text);
+  font: var(--type-question);
+  resize: none;
+}
+
+.line:has(> button) > .box {
+  padding-right: var(--target);
+}
+
+.box::placeholder {
+  color: var(--panel-muted);
+}
+
+/* All there is at the step, once none of the choices was it: room for a few lines. */
+.box[data-open] {
+  min-height: calc(3lh + 2 * var(--space-2-5) + 2 * var(--border-control));
+}
