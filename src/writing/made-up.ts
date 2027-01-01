@@ -75,10 +75,13 @@ const TWO = any('twice|both|second|couple|pair|another');
 const HOURS = 'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve'.split('|');
 
 /** What can follow an hour and never a count: "at 3 we had customers", "à 3 heures". */
-const NO_THING = String.raw`(?:[ap]\.?m|h|heures|in|on|at|by|to|till|until|from|before|after|and|or|but|so|then|when|while|as|because|if|for|with|every|most|each|an?|the|that|this|my|our|his|her|their|last|next|i|we|they|he|she|it|is|was|were)(?!\p{L})`;
+const NO_THING = String.raw`(?:[ap]\.?m|ish|h|heures|there|in|on|at|by|to|till|until|from|before|after|and|or|but|so|then|when|while|as|because|if|for|with|every|most|each|an?|the|that|this|my|our|his|her|their|last|next|i|we|they|he|she|it|is|was|were)(?!\p{L})`;
+
+/** What ends as a plural does, and is none: "at 3 nobody was left". */
+const NO_PLURAL = String.raw`(?:was|is|has|does|this|us|always|sometimes)(?!\p{L})`;
 
 /** What makes a number plainly a count: "3 crews", "3 new starters", "a 3-day course", "3%". */
-const OF_THINGS = String.raw`(?:[%+]|-\p{L}|(?!${NO_THING})\p{L}| (?!${NO_THING})(?:[\p{L}’-]+ ){0,2}(?:people|men|women|children|staff|[\p{L}’-]*[^s\P{L}]s)(?!\p{L}))`;
+const OF_THINGS = String.raw`(?:[%+]|-\p{L}|(?!${NO_THING})\p{L}| (?!${NO_THING})(?:[\p{L}’-]+ ){0,2}(?:people|men|women|children|staff|(?!${NO_PLURAL})[\p{L}’-]*[^s\P{L}]s)(?!\p{L}))`;
 
 /**
  * The times of day a text says whose number is known only as how many of something: "3am", of
@@ -89,8 +92,8 @@ const timesOfDayBeyond = (text: string, known: string, numbers: ReadonlySet<stri
   [...text.matchAll(/(?<![\p{N}.:])(\p{N}{1,2})(?:[:.]\p{N}{2})? ?[ap]\.?m(?!\p{L})/giu)]
     .filter(([, hour = '']) => {
       const word = HOURS[Number(hour) - 1] ?? hour;
-      const late = `${String(Number(hour) + 12)}[:.]\\p{N}{2}`;
-      const number = String.raw`(?<![\p{L}\p{N}.,:])(?:0?${hour}(?!\p{N}|,\p{N}|\.\p{N}(?!\p{N}))|${word}(?!\p{L})|${late})`;
+      const late = `${hour === '12' ? '00' : String(Number(hour) + 12)}[:.]\\p{N}{2}`;
+      const number = String.raw`(?<![\p{L}\p{N}\p{Sc}.,:])(?:0?${hour}(?!\p{N}|,\p{N}|\.(?:\p{N}(?!\p{N})|[6-9]\p{N}))|${word}(?!\p{L})|${late})`;
       const mentions = (after = '') =>
         [...known.matchAll(new RegExp(number + after, 'giu'))].length;
       return (hour === '1' || numbers.has(hour)) && mentions() === mentions(OF_THINGS);
