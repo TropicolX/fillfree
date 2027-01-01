@@ -211,6 +211,22 @@ describe('pill answers, picked or ticked', () => {
       page.getByText('Hispanic or Latino').element().getBoundingClientRect().left,
     );
 
+    // Level with its words, on one line and where they wrap, and a target tall.
+    const middle = (of: Element) => {
+      const { top, height } = of.getBoundingClientRect();
+      return top + height / 2;
+    };
+    const words = pill.querySelector(':scope > span > span:last-of-type');
+    if (words === null) throw new Error('No words');
+    expect(Math.abs(middle(words) - middle(box))).toBeLessThan(0.6);
+    expect(pill.getBoundingClientRect().height).toBe(44);
+    if (host !== undefined) host.style.width = '140px';
+    const line = parseFloat(getComputedStyle(words).lineHeight);
+    const { top, height } = words.getBoundingClientRect();
+    expect(height).toBeGreaterThan(line * 1.5);
+    expect(Math.abs(top + line / 2 - middle(box))).toBeLessThan(0.6);
+    if (host !== undefined) host.style.width = '';
+
     show(pills(['hispanic']));
     // The box is filled, and the pill keeps its own ground.
     expect(pill.getAttribute('aria-pressed')).toBe('true');
