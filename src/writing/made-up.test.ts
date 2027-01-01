@@ -427,6 +427,9 @@ describe('what a draft made up', () => {
       ),
     ).toEqual(['I fixed']);
     expect(said('I drove.', 'My manager drove me to the depot.')).toContain('I drove');
+    expect(said('I resolved it with the client.', 'We resolved a mix-up with the client.')).toEqual(
+      ['I resolved'],
+    );
     // A deadline met is no meeting.
     expect(said('I met the deadline.', 'I hit the deadline.')).toEqual([]);
     expect(said('I met the requirements.', 'It was late.')).toEqual([]);
