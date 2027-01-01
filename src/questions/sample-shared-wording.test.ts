@@ -29,13 +29,11 @@ const JUDGED = read('fixtures/shared-wording.json') as readonly Recorded[];
  * What the judge found when it was recorded, in the set's order, each with whose answers it's in,
  * in the order it read them. Of the ones it gave, those with no two words in a row of fillfree's,
  * once the question's words, the employer's name and what each of them gave fillfree are taken
- * out ("Outside work"; "don't let it", which Tomás gave as "do not let it"), aren't counted. This
- * one is Dana's own words and fillfree's in Tomás's answer to the messy-problem question, as
- * code's own check finds too (`sample-drafts.checks.test.ts`). "To me too", in Tomás's and Nell's
- * answers to what draws them to Northwind, is still in them, though the judge didn't name it.
+ * out ("Outside work"; "don't let it", which Tomás gave as "do not let it"), aren't counted.
+ * "To me too", in Tomás's and Nell's answers to what draws them to Northwind, is still in them,
+ * though the judge didn't name it.
  */
 const FOUND: readonly Pick<Shared, 'between' | 'wording'>[] = [
-  { between: ['Dana', 'Tomás'], wording: 'first instead of waiting for' },
   { between: ['Ines', 'Tomás'], wording: 'me atraen' },
 ];
 
