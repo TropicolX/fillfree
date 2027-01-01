@@ -149,7 +149,8 @@ describe('what code decides of it', () => {
 
   it.each([
     'How do you plan a crossing? (two sentences max)',
-    'In 1–2 sentences, how do you plan a crossing?',
+    'In 2–3 sentences, how do you plan a crossing?',
+    'If you’ve planned crossings, please give brief details.',
     'How do you plan a crossing? Just a few sentences is fine.',
     'If you’ve planned crossings, please describe them in brief.',
     'Give a short summary of how you plan a crossing.',
@@ -163,7 +164,8 @@ describe('what code decides of it', () => {
     'How do you plan when boats come in at short notice?',
     'How do you meet short deadlines?',
     'How do you brief a crew before a crossing?',
-    'How do you run a line of deckhands?',
+    'How do you run two lines of deckhands?',
+    'How do you plan a crossing in a line of work with so many?',
   ])('isn’t short for a word that’s about the work: %s', (question) => {
     expect(lengthOf(question, [])).toEqual([70, 120]);
   });

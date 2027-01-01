@@ -130,6 +130,11 @@ describe('whether an answer from taps is one to show', () => {
     });
     expect(refused(GOOD, typing('También tengo un marinero de guardia los domingos'))).toBe('');
     expect(refused(GOOD, typing('Nope'))).toBe('');
+    const typed =
+      'Un cliente se quejó porque el barco llegó tarde, así que llamé al capitán y lo cambiamos de muelle';
+    const told =
+      'A customer complained that the boat was late, so I rang the skipper and we moved it.';
+    expect(refused(told, { steps: [{ prompt: 'What happened?', tapped: [], typed }] })).toBe('');
     expect(refused(GOOD, typing('Spare deckhand Sundays'))).toContain('it left this out');
   });
 
