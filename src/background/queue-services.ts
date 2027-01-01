@@ -35,6 +35,7 @@ import { RecordsRepository } from '../tracker/records-repository';
 import { ChangesRepository } from '../writing/changes-repository';
 import { writeAnswer } from '../writing/checked';
 import { openingsFor } from '../writing/openings';
+import { inTurn } from '../writing/telling/in-turn';
 
 /*
  * The agent's services for a queued application, as the side panel gives its runs
@@ -112,17 +113,19 @@ export function queueServices(): (item: QueueItem, tabId: number) => AgentServic
       openings: async (question, _, kind) =>
         openingsFor(await records.list(), question, item.address, kind),
       write: async (answering, stop) =>
-        writeAnswer(await withPostingAt(answering, item.address), (task) =>
-          runOnYourAi(task, {
-            connections,
-            build: (connection) => providerFor(connection, working),
-            log: usage,
-            ...(application === undefined ? {} : { application }),
-            signal: AbortSignal.any([
-              AbortSignal.timeout(WRITING_TAKES_AT_MOST),
-              ...(stop === undefined ? [] : [stop]),
-            ]),
-          }),
+        inTurn(settings, await withPostingAt(answering, item.address, item.title), (told) =>
+          writeAnswer(told, (task) =>
+            runOnYourAi(task, {
+              connections,
+              build: (connection) => providerFor(connection, working),
+              log: usage,
+              ...(application === undefined ? {} : { application }),
+              signal: AbortSignal.any([
+                AbortSignal.timeout(WRITING_TAKES_AT_MOST),
+                ...(stop === undefined ? [] : [stop]),
+              ]),
+            }),
+          ),
         ),
     });
   };
