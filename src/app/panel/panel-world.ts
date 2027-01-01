@@ -99,6 +99,8 @@ export interface World {
   cannotKeepResume: boolean;
   /** Whether keeping that they don't want a kind of question any more fails. */
   cannotTurnOff: boolean;
+  /** Each kind turned off, held until the test lets it go; none is held where it's `null`. */
+  turningOffHeld: (() => void)[] | null;
   /**
    * Whether an answer kept goes into `bank` too, as the real bank's does: a test that reads the
    * bank after an answer says so.

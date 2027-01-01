@@ -134,6 +134,18 @@ describe('the why card’s draft on their AI', () => {
     expect(await app.writeTaps({ drew: ['The people'] }, '', {}, stop.signal)).toBeUndefined();
     expect(world.writings).toEqual([]);
 
+    // Nor does one that fails as they stop say so: the card has moved on.
+    const later = new AbortController();
+    world.writingsHeld = [];
+    world.written = 'fails';
+    const asked = app.writeTaps({ drew: ['The people'] }, '', {}, later.signal);
+    await settled();
+    later.abort();
+    for (const go of world.writingsHeld) go();
+    expect(await asked).toBeUndefined();
+    expect(world.writings).toHaveLength(1);
+    world.writings.length = 0;
+
     const how = panel([
       field('e1', 'First name'),
       field('e5', 'How do you prioritise when everything is urgent?', {

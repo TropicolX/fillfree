@@ -121,14 +121,15 @@ export function telling(
    * Keeps the story as it was told, as one entry of the answer bank, and closes its card: the
    * question's own card asks it now, offering what they told it. `then` is given the entry kept
    * before the card closes, so the question's card comes with what it brings (the payoff). A
-   * story that can't be kept is still offered as they told it, and that it wasn't is said.
+   * story that can't be kept is still offered as they told it, and that it wasn't is said. The
+   * card is the one shown (`now`), unless the panel may have moved on since it was told.
    */
   const tell = async (
     steps: Steps,
     where: Where | undefined,
     then?: (kept: Kept) => Promise<void>,
+    now = shown(),
   ): Promise<void> => {
-    const now = shown();
     if (stories === undefined || now === undefined) return;
     const { seen, story, at } = now;
     const fields = tappedFields(steps, {
@@ -245,7 +246,9 @@ export function telling(
         say(now.at, { id: now.story.id, what: 'still-asked' });
         return;
       }
-      await type(steps, where);
+      // The card it was said on, whatever the panel has moved on to meanwhile.
+      if (steps === undefined) closeAt(now.at, '');
+      else await tell(steps, where, undefined, now);
     },
   };
 }

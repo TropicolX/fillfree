@@ -99,6 +99,7 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
     cannotKeep: false,
     cannotKeepResume: false,
     cannotTurnOff: false,
+    turningOffHeld: null,
     answersInBank: false,
     earlier: [],
     theirs: { applying: [], worked: [] },
@@ -403,6 +404,7 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
         world.stories.push([story, id]);
         const kept = id ?? `story-${String(world.stories.length)}`;
         const save = () => {
+          if (world.cannotKeepStory) throw new Error('The store can’t be written to.');
           const bank = world.bank;
           if (world.storiesInBank && bank !== 'unreadable') {
             const entry = BankEntry.parse({
@@ -458,7 +460,8 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
     turnOffKind: (kind) => {
       if (world.cannotTurnOff) return Promise.reject(new Error('The store can’t be written to.'));
       world.turnedOff.push(kind);
-      return Promise.resolve();
+      const held = world.turningOffHeld;
+      return held === null ? Promise.resolve() : new Promise<void>((go) => held.push(go));
     },
     // As `writeAnswer`: nothing where the request fails or is let go.
     write: (answering, { signal, application }) => {

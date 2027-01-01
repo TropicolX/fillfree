@@ -182,6 +182,26 @@ describe('the tap card in the side panel', () => {
     expect(application(app.seen()).tap?.closed).toBe(true);
   });
 
+  it('closes on its own tab once the kind is off, where the panel moved to another meanwhile', async () => {
+    const { app, world } = await filled(howForm());
+    world.turningOffHeld = [];
+    const here = world.beside;
+    if (here.is !== 'application') throw new Error('no form');
+
+    const turning = app.turnOffTaps();
+    world.beside = { ...here, tabId: 8, title: 'Purser at Berth 7 Ferries', fields: howForm() };
+    world.changed();
+    await settled();
+    for (const go of world.turningOffHeld) go();
+    await turning;
+    expect(application(app.seen())).toMatchObject({ tabId: 8, tap: { closed: false } });
+
+    world.beside = here;
+    world.changed();
+    await settled();
+    expect(application(app.seen())).toMatchObject({ tabId: here.tabId, tap: { closed: true } });
+  });
+
   it('stays, and says it’ll ask again, where turning the kind off can’t be kept', async () => {
     const { app, world } = await filled(howForm());
     world.cannotTurnOff = true;
