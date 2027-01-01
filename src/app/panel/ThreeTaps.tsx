@@ -1,18 +1,18 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Button as PlainButton, Form } from 'react-aria-components';
 import type { Steps, Where } from '../../bank/entry';
 import { STEPS } from '../../bank/steps';
 import type { Moment } from '../../questions/choices/suggested';
 import { Asked, ForYou } from '../../ui/components/Asked';
 import { Button } from '../../ui/components/Button';
 import card from '../../ui/components/card.module.css';
-import { LineBox } from '../../ui/components/LineBox';
 import { MoreMenu } from '../../ui/components/Menu';
 import { Pills } from '../../ui/components/Pills';
-import { SayIt, type Speech } from '../../ui/components/SayIt';
+import type { Speech } from '../../ui/components/SayIt';
 import { ComesIn, type Way } from './ComesIn';
 import { NOT_ASKED } from './not-asked';
+import { OwnLine } from './OwnLine';
 import type { Wheres } from './story';
+import { Taken } from './Taken';
 import {
   mayBeWhole,
   nothingYet,
@@ -40,12 +40,6 @@ const NONE: readonly Moment[] = [];
 
 /** Where something was, as its line says it. */
 const atPlace = ({ kind, name }: Where) => (kind === 'job' ? `At ${name}` : name);
-
-const check = (
-  <svg className={story['check']} viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M5 12.5l4.5 4.5L19 7.5" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-);
 
 /**
  * A story told in three taps (SPEC 4.14; DESIGN 6, "Three taps"), for a "time when" question the
@@ -273,30 +267,17 @@ export function ThreeTaps({
         </p>
       )}
       {!isFirst && (
-        <ul className={styles['taken']} aria-label="Your story so far">
-          {before.map((step) => {
-            const one = telling.given[step];
-            return (
-              <li key={step}>
-                <PlainButton
-                  className={styles['took'] ?? ''}
-                  data-passed={one === undefined || undefined}
-                  onPress={() => {
-                    goTo(step, 'back');
-                  }}
-                >
-                  <span className={styles['mark']} aria-hidden="true">
-                    {one === undefined ? null : check}
-                  </span>
-                  <span className={styles['words']}>{one?.words ?? PROMPTS[step]}</span>
-                  <span className={styles['change']}>
-                    {one === undefined ? 'Answer' : 'Change'}
-                  </span>
-                </PlainButton>
-              </li>
-            );
-          })}
-        </ul>
+        <Taken
+          label="Your story so far"
+          steps={before.map((step) => ({
+            id: step,
+            prompt: PROMPTS[step],
+            words: telling.given[step]?.words,
+          }))}
+          onGoTo={(step) => {
+            goTo(step, 'back');
+          }}
+        />
       )}
       <ComesIn ref={body} key={shown} way={way} data-leads={!isFirst || undefined}>
         {placing ? (
@@ -359,53 +340,23 @@ export function ThreeTaps({
                 onPick={pick}
               />
             )}
-            <Form
-              className={styles['own'] ?? ''}
-              onSubmit={(event) => {
-                event.preventDefault();
+            <OwnLine
+              line={line}
+              words={words}
+              label={`${PROMPTS[at]} In your own words`}
+              placeholder={
+                view === 'own' ? 'Tell it like you’d tell a friend' : 'Or say it your way'
+              }
+              isOpen={view === 'own'}
+              isDisabled={done}
+              next="Next"
+              speech={speech}
+              onWords={setWords}
+              onSend={() => {
                 const said = words.trim();
                 if (said !== '') give(said, 'them');
               }}
-            >
-              <SayIt
-                speech={speech}
-                look="icon"
-                isDisabled={done}
-                value={words}
-                onChange={setWords}
-                onType={() => {
-                  line.current?.focus();
-                }}
-              >
-                {({ trigger, states }) => (
-                  <>
-                    <div className={styles['line']}>
-                      <LineBox
-                        box={line}
-                        words={words}
-                        aria-label={`${PROMPTS[at]} In your own words`}
-                        className={styles['box'] ?? ''}
-                        data-open={view === 'own' || undefined}
-                        placeholder={
-                          view === 'own' ? 'Tell it like you’d tell a friend' : 'Or say it your way'
-                        }
-                        value={words}
-                        onChange={(event) => {
-                          setWords(event.target.value);
-                        }}
-                      />
-                      {trigger}
-                    </div>
-                    {states}
-                  </>
-                )}
-              </SayIt>
-              {words.trim() !== '' && (
-                <Button variant="secondary" type="submit">
-                  Next
-                </Button>
-              )}
-            </Form>
+            />
             <div className={story['ways']} data-links>
               <Button variant="link" onPress={pass}>
                 {given !== undefined ? 'Keep it' : isWhole ? 'That’s the whole story' : 'Skip'}
