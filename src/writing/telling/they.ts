@@ -50,7 +50,7 @@ const OBJECT_AFTER: readonly (readonly [before: RegExp, after: RegExp])[] = [
   [/(?<!\p{L})(?:sent|took|drove|walked|brought)\s+$/iu, /^\s+home(?!\p{L})/iu],
   [
     /(?<!\p{L})(?:saw|met|rang|called|phoned|messaged|emailed|texted|asked|told|thanked)\s+$/iu,
-    /^\s+(?:very much|sorry|whose|(?:last|next|this|that) (?:night|week|month|year|time|morning|afternoon|evening|\p{L}+day))(?!\p{L})/iu,
+    /^\s+(?:very much|sorry|whose|(?:last|next) (?:night|week|month|year|time|morning|afternoon|evening|\p{L}+day))(?!\p{L})/iu,
   ],
   // "I told her people were waiting", but "I told her manager about it".
   [/(?<!\p{L})told\s+$/iu, /^\s+\p{L}+ (?:was|were|wasn’t|weren’t|had|would|could)(?!\p{L})/iu],

@@ -66,7 +66,7 @@ describe('somebody they never called he or she', () => {
       ['I asked her yesterday, and sat her down.', 'I asked them yesterday, and sat them down.'],
       ['I messaged her last night.', 'I messaged them last night.'],
       ['I thanked her very much.', 'I thanked them very much.'],
-      ['I saw her that Friday.', 'I saw them that Friday.'],
+      ['I rang her last Friday.', 'I rang them last Friday.'],
       ['It was her last week.', 'It was their last week.'],
       ['I saw her last day at work.', 'I saw their last day at work.'],
       ['I told her people were waiting.', 'I told them people were waiting.'],
