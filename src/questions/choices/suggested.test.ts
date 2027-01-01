@@ -128,6 +128,13 @@ describe('what of their AI’s suggestions can be tapped', () => {
     expect(shownAs('  “i moved   it a day, and didn\x27t ask.” ')).toBe(
       'I moved it a day, and didn’t ask',
     );
+    // What somebody said in it isn't a quote round all of it.
+    for (const [line, shown] of [
+      ['The bosun said “leave it for now”.', 'The bosun said “leave it for now”'],
+      ['“Leave it” was all the bosun would say', '“Leave it” was all the bosun would say'],
+      ['"Leave it" he said, so I did "nothing"', '"Leave it" he said, so I did "nothing"'],
+    ] as const)
+      expect(shownAs(line), line).toBe(shown);
   });
 
   it('gives way to fillfree’s own line at that place where it can’t be shown', () => {
@@ -179,7 +186,20 @@ describe('what of their AI’s suggestions can be tapped', () => {
       'The mate said I’d have to ask, so I did',
     ])
       expect(shownAs(line), line).toBe(line);
-    expect(shownAs('I put it all in Ropebook that night', { resume: 'Deckhand' })).toBe(OWN);
+    const line = 'I put it all in Ropebook that night';
+    for (const resume of [
+      'Wrote the rota in Ropebook.',
+      'Used Ropebook/Excel for the rota',
+      'Used Excel-Ropebook for the rota',
+      'Was Ropebook\x27s admin for the crew',
+      'Wrote it in (Ropebook), then on paper',
+    ])
+      expect(shownAs(line, { resume }), resume).toBe(line);
+    for (const resume of ['Deckhand', 'Wrote it in Ropebooks'])
+      expect(shownAs(line, { resume }), resume).toBe(OWN);
+    expect(shownAs('I wrote the thing in C++ that night', { resume: 'Wrote C++.' })).toContain(
+      'C++',
+    );
   });
 
   it('leaves out a moment that can’t be shown, and the steps written for it', () => {

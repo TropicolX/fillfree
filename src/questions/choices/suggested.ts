@@ -112,13 +112,29 @@ const MOST_MOMENTS = 4;
 const NAMES_NOBODY =
   /^(?:(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)days?|I(?:’\p{L}+)?|APIs?|CVs?|GP|HR|IT|PDFs?|PR|TV|VAT)$/u;
 
-const wordsIn = (text: string) => text.match(/[\p{L}\p{N}][\p{L}\p{N}’+#./-]*/gu) ?? [];
+/** A text's words, with no mark at a word's end but "C++" and "C#"'s own. */
+const wordsIn = (text: string) =>
+  text.match(/[\p{L}\p{N}](?:[\p{L}\p{N}’+#./-]*[\p{L}\p{N}+#])?/gu) ?? [];
 
-/** A line as a pill shows it: no full stop or quotes round it, and a capital first. */
+/** What a resume names, by each of its words, and by each part of a joined one: "Ropebook/Excel". */
+const namedIn = (resume: string): ReadonlySet<string> =>
+  new Set(
+    wordsIn(curled(resume)).flatMap((word) =>
+      [word, ...word.split(/[/-]/u)].flatMap((part) => [part, part.replace(/’s$/u, '')]),
+    ),
+  );
+
+/**
+ * A line as a pill shows it: no full stop or quotes round all of it, and a capital first. What
+ * somebody said in it keeps both its quotes.
+ */
 function asShown(line: string): string {
   const plain = curled(line)
     .replace(/\s+/gu, ' ')
-    .replace(/^[\s“”"]+|[\s“”".!]+$/gu, '');
+    .trim()
+    .replace(/[.!]+(?=[”"]?$)/u, '')
+    .replace(/^[“"]([^“”"]*)[”"]$/u, '$1')
+    .trim();
   return plain.charAt(0).toUpperCase() + plain.slice(1);
 }
 
@@ -145,7 +161,7 @@ export function momentsHeld(
   { question, resume }: Pick<SuggestFrom, 'question' | 'resume'>,
 ): readonly Moment[] {
   const own = AFTER[storyKindOf(question)];
-  const known = new Set(wordsIn(curled(resume)));
+  const known = namedIn(resume);
   const seen = new Set<string>();
   const held = (line: string | undefined): string | undefined => {
     const shown = asShown(line ?? '');
