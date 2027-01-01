@@ -789,8 +789,8 @@ describe('the tracker’s board', () => {
     expect(document.querySelectorAll('[data-blank]')).toHaveLength(0);
   });
 
-  it('says where it can’t be read', async () => {
-    show('unread');
+  it('says where it can’t be read, with nothing to download', async () => {
+    show('unread', [], { csv: () => Promise.resolve('') });
 
     await expect
       .element(page.getByRole('alert'))
@@ -799,6 +799,7 @@ describe('the tracker’s board', () => {
       );
     await expect.element(page.getByRole('heading', { name: 'Your applications' })).toBeVisible();
     await expectReportIt('E153', 'applications');
+    expect(page.getByRole('button', { name: 'Download CSV' }).elements()).toHaveLength(0);
   });
 
   it('shows no queue till the board is read, as the head grows with it, then both in their places', async () => {

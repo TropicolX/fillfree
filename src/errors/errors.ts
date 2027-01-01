@@ -59,7 +59,7 @@ export const ERRORS = {
   settingsRead: {
     code: 'E108',
     cause:
-      'The choices in Settings’ Applying for you, How fillfree writes as you, Reminders, Calendars, or Questions fillfree leaves to you, couldn’t be read.',
+      'The choices in Settings’ Applying for you, How fillfree writes as you, Job board, Reminders, Calendars, or Questions fillfree leaves to you, couldn’t be read.',
     words: 'fillfree couldn’t read these settings. Reload the page to try again.',
   },
   settingSaved: {

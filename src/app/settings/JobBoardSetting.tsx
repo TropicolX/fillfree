@@ -33,6 +33,7 @@ export function JobBoardSetting({
   opened?: boolean;
 }) {
   const now = useSyncExternalStore(board.now.subscribe, board.now.value);
+  const isUnread = useSyncExternalStore(board.now.subscribe, () => board.now.isUnread?.() ?? false);
   const counts = now?.counts;
   const noRoom = useNoRoom();
   // The jobs themselves are for the Jobs page to ask for, or for a choice made here.
@@ -49,6 +50,7 @@ export function JobBoardSetting({
       title="Job board"
       lead="Open jobs from thousands of employers, in every country or the ones you choose. They’re matched to your profile in this browser, so your profile isn’t sent."
     >
+      {isUnread && <Trouble error={ERRORS.settingsRead} step="settings" />}
       {now !== undefined && (
         <>
           {chosen.length > 0 && (

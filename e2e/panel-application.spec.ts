@@ -357,7 +357,7 @@ test('while a job’s page loads, waits for it, then for its form, and says noth
   );
 });
 
-test('a page that was open before fillfree says so, and “Load it again” gets it read', async ({
+test('a page that was open before fillfree says so, and “Load it again” asks where it’s typed in', async ({
   context,
   page,
   extensionId,
@@ -385,10 +385,17 @@ test('a page that was open before fillfree says so, and “Load it again” gets
 
   const alert = panel.getByRole('alert');
   await expect(alert).toContainText('fillfree can’t read this page yet.');
-  await expect(alert).toContainText('Anything typed into it will be cleared.');
   await job.getByLabel('First Name').fill('Lex');
 
   await panel.getByRole('button', { name: 'Load it again' }).click();
+  const asked = panel.getByRole('dialog', { name: 'Load this page again?' });
+  await expect(asked).toContainText('What you’ve put into it will be cleared.');
+  await asked.getByRole('button', { name: 'Not now' }).click();
+  await expect(asked).toHaveCount(0);
+  await expect(job.getByLabel('First Name')).toHaveValue('Lex');
+
+  await panel.getByRole('button', { name: 'Load it again' }).click();
+  await asked.getByRole('button', { name: 'Load it again' }).click();
 
   await expect(runStatus(panel)).toHaveText('Ready to fill 5 of 7 fields.');
   // As the panel said it would be: the page loaded afresh.

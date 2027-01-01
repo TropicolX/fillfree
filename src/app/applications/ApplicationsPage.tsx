@@ -401,7 +401,7 @@ export function ApplicationsPage({
                 alone={typeof read === 'object' && lined.length === 0}
                 returning={returning}
                 onReturned={returned}
-                {...(csv === undefined || noCards
+                {...(csv === undefined || noCards || cards === 'unread'
                   ? {}
                   : {
                       csv: {
