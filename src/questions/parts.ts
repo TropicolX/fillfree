@@ -72,7 +72,7 @@ interface Reading {
   joined?: string;
 }
 
-export function readingOf(asking: AskingIn | undefined): Reading {
+function readingOf(asking: AskingIn | undefined): Reading {
   if (asking === undefined) return {};
   const asks = `(?:${asking.asks.join('|')})(?!${LETTER})`;
   const nothing = asking.asksNothing.length === 0 ? '' : `(?!${asking.asksNothing.join('|')})`;

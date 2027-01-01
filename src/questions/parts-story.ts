@@ -1,55 +1,30 @@
 import type { Language } from './language';
-import { ASKS, readingOf } from './parts';
-import { ASKING_IN } from './parts-languages';
+import { ASKS } from './parts';
 import { LETTER } from './wording';
 
 /*
  * Which parts of a question a story answers one at a time (SPEC 4.14: "Code directs, the AI
  * writes"). "Tell us about a time a plan fell through. What did you do, and how did it end?" is
  * three parts, and the first isn't one for a story: telling it is what answers that. It's left out
- * only where it's plainly that, by what's here, and it stays in any other wording: a part too many
- * costs a flat sentence, where one too few leaves what they asked unanswered.
+ * only where it's plainly that, by what's here, and it stays in any other wording and any other
+ * language: a part too many costs a flat sentence, where one too few leaves what they asked
+ * unanswered.
  */
 
 /** What only makes telling them to a question: "Can you tell us about a time …?" */
 const POLITELY =
   /^(?:can|could|would|will) you (?:please |briefly )?(?=(?:tell|describe|share|give|talk|walk)\b)/i;
 
-/** What comes between telling them to and the story, in any of them: "us a bit about", "Sie uns kurz von". */
-const SMALL =
-  'us|me|a|bit|little|more|briefly|in|detail|about|of|with|through|sie|uns|mir|bitte|kurz|von|über|nous|moi|brièvement|détail|de|sobre|brevemente|detalle|detalhe|di|ci|ons|over|kort|oss|os|om|gärna|gjerne|gerne';
+/** What comes between telling them to and the story: "us a bit about". */
+const SMALL = 'us|me|a|bit|little|more|briefly|in|detail|about|of|with|through';
 
 /** "Your hardest", "the most difficult", "my worst". */
-const MOST = '(?:your|the) (?:most (?!relevant|recent)\\p{L}+|\\p{L}+est|best|worst|last)';
+const MOST =
+  '(?:your|the) (?:most (?!relevant|recent)\\p{L}+|(?!latest)\\p{L}+est|best|worst|last)';
 
-/** One of something, in each language. */
-const ONE: Readonly<Record<Language, string>> = {
-  en: `an?|one|${MOST}`,
-  de: 'eine?[mnr]?',
-  fr: "(?:d[’'])?une?",
-  es: 'una?',
-  nl: 'een',
-  pt: 'uma?',
-  it: "un[ao]?|un[’']",
-  sv: 'en|ett',
-  no: 'en|et|ei',
-  da: 'en|et',
-};
-
-/** What a story can be of, in each language: a time, a problem, a decision. */
-const HAPPENED: Readonly<Record<Language, string>> = {
-  en: 'time|moment|occasion|situation|example|instance|incident|event|experience|project|problem|challenge|obstacle|setback|mistake|failure|conflict|disagreement|decision|achievement|accomplishment|success|crisis',
-  // Nouns run together: "Softwareprojekt", "Konfliktsituation".
-  de: '\\p{L}*(?:situation|moment|beispiel|projekt|problem|herausforderung|fehler|misserfolg|konflikt|entscheidung|erfolg|erlebnis|erfahrung|gelegenheit|ereignis|vorfall|panne|krise)',
-  fr: 'situation|moment|exemple|occasion|expérience|projet|problème|défi|obstacle|erreur|échec|conflit|désaccord|décision|réussite|succès|incident|fois|crise',
-  es: 'situación|momento|ejemplo|ocasión|experiencia|proyecto|problema|reto|desafío|obstáculo|error|fracaso|conflicto|desacuerdo|decisión|logro|éxito|incidente|vez|crisis',
-  nl: '\\p{L}*(?:situatie|moment|voorbeeld|gelegenheid|ervaring|project|probleem|uitdaging|fout|mislukking|conflict|beslissing|succes|incident|keer|crisis)',
-  pt: 'situação|momento|exemplo|ocasião|experiência|projeto|projecto|problema|desafio|obstáculo|erro|fracasso|conflito|decisão|conquista|sucesso|incidente|vez|crise',
-  it: 'situazione|momento|esempio|occasione|esperienza|progetto|problema|sfida|ostacolo|errore|fallimento|conflitto|disaccordo|decisione|successo|episodio|volta|crisi',
-  sv: '\\p{L}*(?:situation|tillfälle|exempel|erfarenhet|projekt|problem|utmaning|misstag|misslyckande|konflikt|beslut|framgång|gång|händelse|kris)',
-  no: '\\p{L}*(?:situasjon|anledning|eksempel|erfaring|prosjekt|problem|utfordring|feil|konflikt|beslutning|uenighet|suksess|gang|hendelse|krise)',
-  da: '\\p{L}*(?:situation|lejlighed|eksempel|erfaring|oplevelse|projekt|problem|udfordring|fejl|konflikt|beslutning|uenighed|succes|gang|hændelse|krise)',
-};
+/** What a story can be of: a time, a problem, a decision. */
+const HAPPENED =
+  'time|moment|occasion|situation|example|instance|incident|event|experience|project|problem|challenge|obstacle|setback|mistake|failure|conflict|disagreement|decision|achievement|accomplishment|success|crisis';
 
 /** What somebody did, after "you": "built", "have led", "’ve really changed", but not "a boat you used" or "a boss you had". */
 const DID =
@@ -59,101 +34,55 @@ const DID =
 const BETWEEN =
   "(?:,? (?!(?:you|your|what|why|how|few|couple|number|link|links|list|overview|summary|outline|description|explanation|introduction|strengths?|weakness(?:es)?|skills?|qualit(?:y|ies)|qualifications?|values?|hobby|reasons?)(?!\\p{L}))[\\p{L}\\p{N}’'/-]+){0,16}";
 
-/** Whose it is, in any of them: "your role". */
-const WHOSE =
-  'your|ihre?[rnms]?|deine?[rnms]?|eure?[rnms]?|votre|vos|ton|ta|tes|tus?|sus?|tuo|tua|suo|sua|vostr[oa]|je|jouw|uw|seu|teu|din|ditt|dit|dina|dine|deres|jeres';
-/** Whom it's asked of, in any of them: "a time you and your crew …" asks nothing more. */
-const THEM = 'you|sie|du|ihr|vous|toi|tú|usted|você|tu|lei|u|jij|je|dere|i';
+/** "An example of your work" is theirs to tell about and no story, and "a project manager" is a person. */
+const NOT_THAT = ' (?:of your|managers?|management|levels?|plans?|tools?)(?!\\p{L})';
 
-/** What goes on to ask more: "…, including your role", "… and explaining how". */
+/** What asks for something of theirs: "your role", "what you learned", "explain". */
+const MORE = 'what|why|how|which|who|your|the|describe|explain|tell|share|outline|say';
+
+/** What goes on to ask for more: "including your role", "specifying the tools", "with a focus on". */
 const TAKING_IN =
-  'including|highlighting|explaining|describing|outlining|detailing|covering|noting|stating|showing|focusing on|along with|as well as|plus|sowie|samt|inklusive|einschließlich|ainsi que|y compris|incluyendo|así como|incluindo|assim como|incluso|compreso|inclusief|evenals|inkludert|herunder';
+  'including|plus|along with|as well as|with (?:a focus|an emphasis|details)|(?!during|morning|evening)\\p{L}+ing (?:\\p{L}+ ){0,2}(?:your|the|any|what|why|how|which|who)';
 
-/** "An example of your work", "ein Beispiel Ihrer Arbeit": it's theirs they're to tell about, and no story. */
-const THEIRS = ` (?:(?:of|von|aus|für|de|di|van|av|af|på) (?:${WHOSE})|ihrer|deiner|eurer)(?!\\p{L})`;
+/** Said of the past, as what's asked of a story is, and not "How would you fix it?" or "What do you do first?". */
+const PAST = `did|was|were|had|happened|went|came|got|made|you${DID}`;
 
-/** ... nor is a kind of person or thing: "a project manager". */
-const KIND_OF = ' (?:managers?|management|levels?|plans?|tools?)(?!\\p{L})';
-
-/**
- * Said in the past, as what's asked of a story is: "What did you do?", "How was it?". "How would you
- * fix it?" and "What do you do first?" ask about what they're told of, which an answer has to name.
- */
-const PAST: Readonly<Record<Language, string>> = {
-  en: `did|was|were|had|happened|went|came|got|made|you${DID}`,
-  de: 'war|waren|haben|hast|habt|hat|hatten?|sind|bist|wurden?|lief|ging|kam|endete|geschah|passierte',
-  fr: "avez|as|a|ont|étai(?:t|ent)|êtes|es|est-il arrivé|s[’']est",
-  es: '\\p{L}+(?:aste|iste|asteis|isteis|ó)|fue|fueron|era|has|ha|habéis|hizo|hubo',
-  nl: 'heb|hebt|hebben|heeft|was|waren|deed|ging|liep|had|hadden|werd|gebeurde|kwam',
-  pt: '\\p{L}+(?:aste|este|iste|ou|eu|iu)|foi|foram|era|fez|teve',
-  it: 'hai|ha|hanno|avete|è|era|erano|sei|fu|successe',
-  sv: 'gjorde|var|hände|gick|har|hade|blev|slutade|lärde|kom',
-  no: 'gjorde|var|skjedde|gikk|har|hadde|ble|endte|lærte|kom',
-  da: 'gjorde|var|skete|gik|har|havde|blev|endte|lærte|kom',
-};
-
-/** What's asked about the employer, and not of a story: "Where did you hear about us?". */
+/** What's asked about the job, and not of a story: "Where did you hear about us?", "What made you apply?". */
 const ABOUT_US =
-  '(?<!(?:tell|with|show|give|walk) )us|our|this (?:role|job|position|post|company|team)|uns|unser\\p{L}*|nous|notre|nos|nosotr[oa]s|nuestr[oa]s?|ons|onze?|nós|noss[oa]s?|noi|nostr[oaie]|oss|vår\\p{L}*|vores?';
-
-/** Words that join a clause to what's told as often as they ask: "en situation, hvor …". */
-const WHERE_OR_WHEN = new Set(
-  'wo wann où quand dónde cuándo waar wanneer onde quando dove när hvor når hvornår'.split(' '),
-);
+  '(?<!(?:tell|with|show|give|walk) )us|our|here|appl(?:y|ied|ying)|(?:this|the) (?:role|job|position|post|vacancy|opening|company|team|opportunity)';
 
 /** What asks only for a reason, which nobody can give for a story that isn't told. */
-const WHY = new RegExp(
-  `^[¿\\s]*(?:why|warum|wieso|weshalb|pourquoi|por qu[eé]|porquê|waarom|perché|varför|hvorfor)(?!${LETTER})`,
+const WHY = /^\s*why(?!\p{L})/iu;
+
+const word = (one: string) => `(?:${one})(?!-?${LETTER})`;
+/** ... from its first letter. */
+const said = (one: string) => new RegExp(`(?<!${LETTER})${word(one)}`, 'iu');
+
+const STORY = new RegExp(
+  `(?:${ASKS.source})(?: ${word(SMALL)})* (?:${[
+    `(?:an?|one|${MOST}) (?:(?!${word(`${SMALL}|for|and`)})[\\p{L}’'-]+,? ){0,5}${word(HAPPENED)}(?!${NOT_THAT})`,
+    `${word(`an?|one|something|${MOST}`)}${BETWEEN} you${word(DID)}`,
+    `(?<=about )when you${word(DID)}`,
+  ].join('|')})`,
   'iu',
 );
 
-const word = (one: string) => `(?:${one})(?!-?${LETTER})`;
+/** "And" may go on to ask for anything, but after "you", or where what they did goes on with the story. */
+const GOES_ON = new RegExp(
+  `(?:[,:;(–—]|\\s-)\\s*${word(MORE)}|(?<!(?<!${LETTER})you) (?:(?:and|&)(?!${LETTER})(?! you(?!${LETTER})|${word(DID)})|${word(TAKING_IN)})`,
+  'iu',
+);
 
 /** A part that asks for a story and nothing of it yet: "Tell us about a time …", "Describe a project …". */
-function asksForStory(asked: string, language: Language): boolean {
+function asksForStory(asked: string): boolean {
   const part = asked.replace(POLITELY, '');
-  // Its own language first: "describe" tells in Spanish as it does in English.
-  const own = ASKING_IN[language];
-  const { tells } = readingOf(own);
-  const [read, telling, asks, tell, and] =
-    own !== undefined && tells?.test(part) === true
-      ? ([
-          language,
-          tells.source,
-          own.asks.filter((one) => !WHERE_OR_WHEN.has(one)).join('|'),
-          own.tells.join('|'),
-          own.and,
-        ] as const)
-      : ([
-          'en',
-          ASKS.source,
-          'what|why|how|which|who',
-          'describe|explain|tell|share|outline|say',
-          'and',
-        ] as const);
-  const plain = `(?:${ONE[read]})(?: |(?<=[’']))(?:(?!${word(`${SMALL}|for|and`)})[\\p{L}’'-]+,? ){0,5}${word(HAPPENED[read])}(?!${THEIRS}|${KIND_OF})`;
-  const didIt = `(?:(?:an?|one|something|${MOST})(?!${LETTER})${BETWEEN}|(?<=about )when) you${DID}(?!${LETTER})`;
-  const story = new RegExp(
-    `(?:${telling})(?:[ -](?:${SMALL})(?!${LETTER}))* (?:${read === 'en' ? `${plain}|${didIt}` : plain})`,
-    'iu',
-  ).exec(part);
-  if (story === null) return false;
-  // Anything of theirs it goes on to ask for: ": what happened", ", your role in it", "and explain".
-  // After a comma "die" or "la" may only start a clause, so "the" counts there in English alone.
-  const more = `${asks}|${WHOSE}|${tell}${read === 'en' ? '|the' : ''}`;
-  // "And" may go on to ask for anything. In English what they did goes on with the story.
-  const goesOn = read === 'en' ? `(?! you(?!${LETTER})|${DID}(?!${LETTER}))` : '';
-  return !new RegExp(
-    `(?:[,:;(–—]|\\s-)\\s*${word(more)}|(?<!(?<!${LETTER})(?:${THEM})) (?:(?:${and}|ed|&)(?!${LETTER})${goesOn}|(?:${TAKING_IN})(?!${LETTER}))`,
-    'iu',
-  ).test(part.slice(story.index + story[0].length));
+  const story = STORY.exec(part);
+  return story !== null && !GOES_ON.test(part.slice(story.index + story[0].length));
 }
 
-/** A part that asks for more of a story: in the past, not about the employer, and not only why. */
-const asksOfIt = (part: string, language: Language): boolean =>
-  new RegExp(`(?<!${LETTER})(?:${PAST[language]}|${PAST.en})(?!${LETTER})`, 'iu').test(part) &&
-  !new RegExp(`(?<!${LETTER})(?:${ABOUT_US})(?!${LETTER})`, 'iu').test(part) &&
-  !WHY.test(part);
+/** A part that asks for more of a story: in the past, not about the job, and not only why. */
+const asksOfIt = (part: string): boolean =>
+  said(PAST).test(part) && !said(ABOUT_US).test(part) && !WHY.test(part);
 
 /**
  * The parts a story answers one at a time: all of them but a first that only asks for the story
@@ -162,7 +91,5 @@ const asksOfIt = (part: string, language: Language): boolean =>
  */
 export function partsOfStory(parts: readonly string[], language: Language = 'en'): string[] {
   const [first = '', ...rest] = parts;
-  return rest.some((part) => asksOfIt(part, language)) && asksForStory(first, language)
-    ? rest
-    : [...parts];
+  return language === 'en' && rest.some(asksOfIt) && asksForStory(first) ? rest : [...parts];
 }

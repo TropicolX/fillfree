@@ -35,6 +35,7 @@ describe('the parts a story answers', () => {
       'Tell us about a time you failed (200 words at most).',
       'Tell us about a time you failed and had to start again.',
       'Tell us about your last project.',
+      'Describe a crossing you led during the winter.',
       'Describe a keel you laid.',
       'Describe one launch where you personally owned the ramp.',
     ])
@@ -42,37 +43,11 @@ describe('the parts a story answers', () => {
         'What did you do',
         'How did it end?',
       ]);
-    // The word for where or when may only join on what the story is of.
-    for (const [language, asks, first] of [
-      ['de', 'Beschreiben Sie eine Panne.', 'Was haben Sie getan?'],
-      ['fr', 'Décrivez une situation, où un plan a échoué.', 'Quel était votre rôle ?'],
-      ['da', 'Beskriv en situation, hvor en plan gik galt.', 'Hvad gjorde du?'],
-      ['sv', 'Berätta om en gång när en plan gick fel.', 'Vad gjorde du?'],
-      ['es', 'Describe una situación en la que fallaste.', '¿Qué hiciste?'],
-      ['de', 'Erzählen Sie uns kurz von einer Panne.', 'Was haben Sie getan?'],
-      ['de', 'Describe a crossing you led.', 'Was haben Sie getan?'],
-      ['de', 'Nennen Sie uns ein großes Werftprojekt.', 'Was haben Sie getan?'],
-      [
-        'fr',
-        'Parlez-nous d’une situation où vous et votre équipe avez échoué.',
-        'Quel était votre rôle ?',
-      ],
-      ['nl', 'Vertel ons kort over een conflict.', 'Wat deed je?'],
-      ['fr', 'Donnez-nous un exemple d’erreur.', 'Quel était votre rôle ?'],
-      ['pt', 'Fale-nos de um erro.', 'O que fez?'],
-      ['no', 'Fortell oss om en utfordring.', 'Hva gjorde du?'],
-      ['it', 'Parlaci di un’esperienza difficile.', 'Cosa hai fatto?'],
-    ] as const)
-      expect(answered(`${asks} ${first}`, language), asks).toEqual([first]);
   });
 
   it('are what’s asked of it with no “did” either', () => {
     expect(answered('Describe a crossing you led. Who else had a part in it?')).toEqual([
       'Who else had a part in it?',
-    ]);
-    // In English in a question that’s in another language.
-    expect(answered('Describe a crossing you led. What did you do?', 'de')).toEqual([
-      'What did you do?',
     ]);
     expect(answered('Describe a hard crossing you led and how you planned it.')).toEqual([
       'How you planned it.',
@@ -181,65 +156,25 @@ describe('the parts a story answers', () => {
       'Describe a crossing you led, the boat you took, and what you learned.',
       'Describe a crossing you led and discuss the risks. What did you learn?',
       'Describe a project and its cost. What did you learn?',
+      'Describe a crossing you led, specifying your role. What was the result?',
+      'Describe a crossing you led with a focus on your role. What did you learn?',
+      'Describe a crossing you led as well as your role. What did you learn?',
+      'Describe a crossing you led, giving details of the boat. What did you learn?',
+      'Describe a crossing you led. How did you hear about the position?',
+      'Describe a crossing you led. What made you apply?',
+      'Describe a crossing you led. What made you want to work here?',
     ])
       expect(answered(question), question).toEqual(partsOf(question));
-    expect(answered('Beschreiben Sie, was Sie gebaut haben. Warum war es wichtig?', 'de')).toEqual([
-      'Beschreiben Sie, was Sie gebaut haben.',
-      'Warum war es wichtig?',
+  });
+
+  it('are all of them in any other language', () => {
+    expect(answered('Beschreiben Sie eine Panne. Was haben Sie getan?', 'de')).toEqual([
+      'Beschreiben Sie eine Panne.',
+      'Was haben Sie getan?',
     ]);
-    for (const [language, asks, next] of [
-      ['de', 'Beschreiben Sie, wo Sie gearbeitet haben.', 'Was haben Sie gelernt?'],
-      ['de', 'Erzählen Sie uns, wo Sie gearbeitet haben.', 'Was haben Sie gelernt?'],
-      ['de', 'Beschreiben Sie kurz, was Sie gebaut haben.', 'Was haben Sie gelernt?'],
-      ['fr', 'Racontez-nous où vous avez travaillé.', 'Pourquoi ?'],
-      ['es', 'Describe cómo lideraste al equipo.', '¿Qué aprendiste?'],
-      // ... with none of its question words.
-      ['fr', 'Décrivez ce que vous avez fait.', 'Pourquoi ?'],
-      ['it', 'Descrivi quello che hai fatto.', 'Perché?'],
-      ['sv', 'Berätta om det du byggde.', 'Varför var det viktigt?'],
-      ['de', 'Beschreiben Sie Ihre Rolle im Projekt.', 'Was war das Ergebnis?'],
-      ['nl', 'Beschrijf je rol in het project.', 'Wat was het resultaat?'],
-      ['de', 'Beschreiben Sie kurz Ihre Rolle.', 'Was war das Ergebnis?'],
-      ['de', 'Erzählen Sie uns von Ihrer Rolle in einem Projekt.', 'Was war das Ergebnis?'],
-      ['fr', 'Décrivez brièvement ce que vous avez fait.', 'Quel était le résultat ?'],
-      ['fr', 'Décrivez un projet dont vous êtes fier.', 'Pourquoi ?'],
-      ['de', 'Beschreiben Sie in einem Satz Ihre Rolle.', 'Was war das Ergebnis?'],
-      ['it', 'Parlaci del tuo ruolo.', 'Cosa hai fatto?'],
-      ['de', 'Erzählen Sie uns etwas über sich.', 'Was treibt Sie an?'],
-      ['es', 'Cuéntanos algo sobre ti.', '¿Qué te motiva?'],
-      ['de', 'Geben Sie einen Überblick über Ihre Arbeit.', 'Was können Sie am besten?'],
-      ['sv', 'Ge en kort beskrivning av dig själv.', 'Vad driver dig?'],
-      ['it', 'Raccontaci quando puoi iniziare.', 'Cosa sai fare?'],
-      ['sv', 'Beskriv din roll i ett projekt.', 'Vad gjorde du?'],
-      ['de', 'Nennen Sie eine Stärke.', 'Wie haben Sie sie genutzt?'],
-      ['de', 'Beschreiben Sie ein Problem in unserem Hafen.', 'Wie würden Sie es lösen?'],
-      ['de', 'Beschreiben Sie ein Projekt.', 'Wie haben Sie von uns gehört?'],
-      ['fr', 'Décrivez un problème que vous aimeriez résoudre.', 'Que feriez-vous ?'],
-      ['es', 'Describe un problema de nuestro puerto.', '¿Cómo lo resolverías?'],
-      ['fr', 'Décrivez un projet et précisez votre rôle.', 'Quel était le résultat ?'],
-      ['pt', 'Descreva um projeto e os resultados.', 'O que aprendeu?'],
-      ['de', 'Geben Sie uns ein Beispiel Ihrer Arbeit.', 'Was war schwierig?'],
-      ['es', 'Danos un ejemplo de tu trabajo.', '¿Qué fue difícil?'],
-      ['fr', 'Citez une qualité.', 'Comment vous aide-t-elle ?'],
-      ['de', 'Beschreiben Sie ein Projekt und Ihre Rolle.', 'Was war das Ergebnis?'],
-      ['de', 'Beschreiben Sie ein Projekt und erläutern Sie Ihre Rolle.', 'Was war das Ergebnis?'],
-      ['fr', 'Décrivez un projet et le rôle que vous aviez.', 'Quel était le résultat ?'],
-      ['es', 'Describe un proyecto y tu papel.', '¿Cuál fue el resultado?'],
-      ['fr', 'Décrivez un projet et votre rôle.', 'Quel était le résultat ?'],
-      ['fr', 'Décrivez un projet, votre rôle.', 'Quel était le résultat ?'],
-      ['sv', 'Beskriv ett projekt, din roll.', 'Vad gjorde du?'],
-      ['de', 'Beschreiben Sie ein Projekt, Ihre Rolle.', 'Was war das Ergebnis?'],
-      ['de', 'Beschreiben Sie ein Projekt, erläutern Sie die Lage.', 'Was war das Ergebnis?'],
-      ['it', 'Descrivi un progetto e la tua parte.', 'Cosa hai fatto?'],
-      ['fr', 'Présentez-nous un projet et ce que vous avez fait.', 'Quel était le résultat ?'],
-      ['de', 'Beschreiben Sie ein Projekt sowie Ihre Rolle.', 'Was war das Ergebnis?'],
-      ['es', 'Describe un proyecto, incluyendo tu papel.', '¿Cuál fue el resultado?'],
-      ['sv', 'Beskriv ett projekt och din roll.', 'Vad gjorde du?'],
-    ] as const)
-      expect(answered(`${asks} ${next}`, language), asks).toEqual([asks, next]);
-    expect(answered('1) Ihre Rolle 2) Was haben Sie gelernt?', 'de')).toEqual([
-      'Ihre Rolle',
-      'Was haben Sie gelernt?',
+    expect(answered('Describe a crossing you led. Was haben Sie getan?', 'de')).toEqual([
+      'Describe a crossing you led.',
+      'Was haben Sie getan?',
     ]);
   });
 
