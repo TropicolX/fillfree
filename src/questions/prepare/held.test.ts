@@ -112,10 +112,37 @@ describe('the steps a card asks', () => {
     expect(names(eight, { many: false })).toHaveLength(6);
     const scenes = eight.map((name): [string, string] => [name, 'It was a day old.']);
     expect(names(scenes, { many: false })).toHaveLength(3);
-    expect(names(scenes, { many: true })).toHaveLength(6);
+    expect(names(scenes, { many: true })).toHaveLength(3);
     expect(
       stepsHeld([step([GOOD, ALSO]), step([GOOD, ALSO]), step([GOOD, ALSO])], ''),
     ).toHaveLength(2);
+  });
+
+  it('has a scene tapped alone, as it’s read whole before it’s said to be true', () => {
+    const many = (...choices: Parameters<typeof step>[0]) =>
+      stepsHeld([step(choices, { many: true })], '')[0]?.many;
+    expect(many(GOOD, ALSO)).toBe(true);
+    expect(many(GOOD, ALSO, ['Late boats', 'The list was a day old.'])).toBe(false);
+  });
+
+  it('has only the question in a prompt, as the card says how to tap', () => {
+    const prompt = (words: string) =>
+      stepsHeld([step([GOOD, ALSO], { prompt: words })], '')[0]?.prompt;
+    const asked = 'The crossing list: how was it put together?';
+    for (const how of [
+      'Tap everything that fits.',
+      'Pick the closest match.',
+      'Choose one',
+      'Tap all that apply, or skip if none.',
+    ]) {
+      expect(prompt(`${asked} ${how}`), how).toBe(asked);
+    }
+    expect(prompt('How did you pick a berth for a late boat?')).toBe(
+      'How did you pick a berth for a late boat?',
+    );
+    expect(prompt('How do you choose which boat goes first?')).toBe(
+      'How do you choose which boat goes first?',
+    );
   });
 
   it('asks nothing where fewer than two are left, or its own words can’t be shown', () => {

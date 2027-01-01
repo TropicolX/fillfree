@@ -24,6 +24,10 @@ const nameOf = (words: string): string =>
     .replace(/^[-–•*]\s*/u, '')
     .replace(/(?<!\.)\.$/u, '');
 
+/** How to tap, which the card says itself: "Tap all that fits.", "Pick the closest match." */
+const HOW_TO_TAP = /(?<=[.?!])\s+(?:tap|pick|choose|select)\b[^.?!]*[.?!]*$/iu;
+const promptOf = (words: string): string => lineOf(words).replace(HOW_TO_TAP, '');
+
 /** As compared: small letters and digits alone, and the marks that tell "C++" and "C#" from "C". */
 const plain = (words: string): string =>
   words
@@ -89,11 +93,13 @@ export function stepsHeld(steps: ModelPrepared['steps'], known: string): AskStep
           seen.add(key);
           return true;
         });
-      const isScenes = held.filter(({ scene }) => scene !== undefined).length * 2 > held.length;
+      const scenes = held.filter(({ scene }) => scene !== undefined).length;
+      const isScenes = scenes * 2 > held.length;
       return {
-        prompt: lineOf(prompt),
-        many,
-        choices: held.slice(0, isScenes && !many ? MOST_SCENES : MOST_CHOICES),
+        prompt: promptOf(prompt),
+        // A scene is read whole before it's said to be true, and tapped alone.
+        many: many && scenes === 0,
+        choices: held.slice(0, isScenes ? MOST_SCENES : MOST_CHOICES),
       };
     })
     .filter(
