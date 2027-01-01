@@ -44,6 +44,7 @@ describe('the parts a story answers', () => {
       'Describe a time you made something clear, such as a chart, a sign or a talk.',
       'Describe a time you made something clear, like a chart.',
       'Describe a situation that tested your patience.',
+      'Tell us about a time a plan fell through and you had to think again.',
       'Describe a time you turned notes into something clear and useful for the crew.',
       'Describe a crossing you led for tourists, day trippers, commuters, or both.',
       'Share an example of a problem, tool or habit you had to learn.',
