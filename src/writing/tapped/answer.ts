@@ -64,9 +64,12 @@ const ASKS_FOR_SHORT = new RegExp(
  */
 export function lengthOf(question: string, rules: readonly Rule[], found?: Rewritten): Length {
   const asked = question.trim();
-  const [least, most] = ASKS_FOR_SHORT.test(asked) ? BRIEF : ONLY_WHICH.test(asked) ? WHICH : FULL;
-  const share = found === 'long' ? SHORTER : 1;
-  return withinRules([Math.round(least * share), Math.round(most * share)], rules);
+  const length = ASKS_FOR_SHORT.test(asked) ? BRIEF : ONLY_WHICH.test(asked) ? WHICH : FULL;
+  const within = withinRules(length, rules);
+  if (found !== 'long') return within;
+  // Shorter than the last one was asked to be, which a small box had cut already.
+  const [least, most] = within;
+  return withinRules([Math.round(least * SHORTER), Math.round(most * SHORTER)], rules);
 }
 
 /** What the request is made from, with what code decides: its length, its order, its rules. */
