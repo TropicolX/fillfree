@@ -1,5 +1,6 @@
 import type { Steps, Where } from '../../bank/entry';
 import type { Answers } from '../../engine/plan';
+import type { Profile } from '../../profiles/profile';
 import type { Moment } from '../../questions/choices/suggested';
 import { namedOn } from '../../writing/people';
 import type { Card } from './cards';
@@ -50,8 +51,11 @@ export function telling(
   const told = new Map<string, Told>();
   /** Each card not done yet as they left it, for it to be as it was after a look at another tab. */
   const begun = new Map<string, Begun>();
-  /** What their AI suggests could be tapped, asked once for each: none until it comes. */
-  const suggested = new Map<string, readonly Moment[]>();
+  /**
+   * What their AI suggests could be tapped, asked once for each card and who it was asked for: none
+   * until it comes. Another profile's are another person's as far as a story goes.
+   */
+  const suggested = new Map<string, { from: string; moments: readonly Moment[] }>();
   /** The story the panel shows now, and where it's told. */
   const shown = () => {
     const seen = desk.seen();
@@ -76,19 +80,31 @@ export function telling(
   const latest = (seen: Seen): Seen => {
     if (seen.is !== 'application' || seen.story?.writes !== true) return seen;
     const { story } = seen;
-    const theirs = suggested.get(placeOf(seen.tabId, seen.title, story.question)) ?? [];
+    const theirs = suggested.get(placeOf(seen.tabId, seen.title, story.question))?.moments ?? [];
     return theirs.length === 0 ? seen : { ...seen, story: { ...story, theirs } };
   };
 
-  /** Asks their AI what could be tapped for a card, once, and offers it where the card still is. */
-  const ask = (at: string, question: string, where: string | undefined, by: Application): void => {
-    if (stories?.suggest === undefined || suggested.has(at)) return;
-    suggested.set(at, []);
+  /**
+   * Asks their AI what could be tapped for a card, once for the profile in use and the job the
+   * story is taken to be at (`where`), and offers it where the card still is. With no profile
+   * there's nothing to suggest from yet.
+   */
+  const ask = (
+    at: string,
+    question: string,
+    { id }: Pick<Profile, 'id'>,
+    where: string | undefined,
+    by: Application,
+  ): void => {
+    const from = JSON.stringify([id, where]);
+    if (stories?.suggest === undefined || suggested.get(at)?.from === from) return;
+    suggested.set(at, { from, moments: [] });
     void stories
       .suggest(question, where, by)
       .catch(() => [])
       .then((moments) => {
-        suggested.set(at, moments);
+        if (suggested.get(at)?.from !== from) return;
+        suggested.set(at, { from, moments });
         // On its card, where that's still what the panel shows (`latest`).
         desk.show(desk.seen());
       });
@@ -165,8 +181,8 @@ export function telling(
       const wheres = wheresFrom(profile);
       const writes = asking?.canHear === true;
       // Asked as the form is read, for its choices to be there by the time the card is.
-      if (writes && !closed)
-        ask(at, card.question, wheres.firstWords, applicationAt(address, title));
+      if (writes && !closed && profile !== undefined)
+        ask(at, card.question, profile, wheres.firstWords, applicationAt(address, title));
       return {
         id: card.id,
         question: card.question,

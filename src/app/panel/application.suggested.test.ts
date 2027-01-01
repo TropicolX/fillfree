@@ -45,7 +45,7 @@ async function read({ hasAi = true, answers = DECKHAND } = {}) {
   const comes = () => {
     for (const go of held) go();
   };
-  return { world, app, comes, story: () => application(app.seen()).story };
+  return { world, app, held, comes, story: () => application(app.seen()).story };
 }
 
 describe('what their AI suggests could be tapped', () => {
@@ -97,6 +97,43 @@ describe('what their AI suggests could be tapped', () => {
     await settled();
     expect(story()?.theirs).toEqual(MOMENTS);
     expect(world.momentsAsked).toHaveLength(2);
+  });
+
+  it('is asked for once they’ve a resume, where they had none as the form was read', async () => {
+    const answers: Answers = { ...DECKHAND, profile: undefined };
+    const { world, comes, story } = await read({ answers });
+    expect(world.momentsAsked).toEqual([]);
+
+    answers.profile = DECKHAND.profile;
+    world.changed();
+    await settled();
+    comes();
+    await settled();
+    expect(world.momentsAsked).toEqual([[DISAGREED, 'Deckhand at Harbour Ferries']]);
+    expect(story()?.theirs).toEqual(MOMENTS);
+  });
+
+  it('is asked for again for another profile, and never the last one’s', async () => {
+    const answers = { ...DECKHAND };
+    const { world, held, comes, story } = await read({ answers });
+    const first = held.splice(0);
+    answers.profile = Profile.parse({ ...DECKHAND.profile, id: 'another' });
+    world.changed();
+    await settled();
+    expect(world.momentsAsked).toHaveLength(2);
+    // The first one's come late, and aren't this one's.
+    for (const go of first) go();
+    await settled();
+    expect(story()?.theirs).toEqual([]);
+    comes();
+    await settled();
+    expect(story()?.theirs).toEqual(MOMENTS);
+
+    // They're off the card as the profile changes, before the next have come.
+    answers.profile = DECKHAND.profile;
+    world.changed();
+    await settled();
+    expect(story()?.theirs).toEqual([]);
   });
 
   it('is never asked for without an AI, nor for a card that’s closed', async () => {

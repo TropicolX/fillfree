@@ -140,7 +140,10 @@ export const test = base.extend<ExtensionFixtures>({
       // panel asks for a story's choices as it reads a form, before a test could route its own page.
       if (process.env['LIVE_CHECKS'] !== '1') {
         for (const api of Object.values(API_SITES)) {
-          await context.route(api, (route) => route.fulfill({ status: 404, body: '' }));
+          // A site's own pattern ends in one star, for the whole path. A route takes two for that.
+          await context.route(`${api}*`, (route) =>
+            route.fulfill({ status: 404, contentType: 'text/plain', body: 'Not Found' }),
+          );
         }
       }
       await use(context);
