@@ -90,6 +90,12 @@ export function themeOf(question: string): (typeof STORY_THEMES)[number] | undef
   return STORY_THEMES.find(({ says }) => says.test(words));
 }
 
+/** A kind of story: a question's theme, or any other. */
+export type StoryKind = StoryTheme | 'any';
+
+/** The kind of story a question asks for. */
+export const storyKindOf = (question: string): StoryKind => themeOf(question)?.id ?? 'any';
+
 /**
  * The entries that can answer a question, as their themes say (SPEC 4.14's fit check: "a story is
  * used only if it actually answers the question"): on a question with a theme, only the stories
