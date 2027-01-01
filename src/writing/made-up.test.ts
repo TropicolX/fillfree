@@ -619,62 +619,45 @@ describe('what a draft made up', () => {
       expect(madeUpIn(answer, { told }), told).toEqual([]);
   });
 
-  it('is nobody the question is about', () => {
-    const said = (asked: string, answer: string, told = 'The boots were torn. I got new ones.') =>
-      madeUpIn(answer, { told, asked }).map(({ words }) => words);
-    const HARD = 'Tell us about a time you dealt with a difficult customer.';
-    expect(said(HARD, 'A customer’s boots were torn.')).toEqual([]);
-    expect(said(HARD, 'The customers’ boots were torn.')).toEqual([]);
-    expect(said('When did you disagree with your manager?', 'My manager said no.')).toEqual([]);
-    const BOSS = 'My manager said no.';
-    for (const asked of [
-      'When did you last get hard feedback from a manager?',
-      'Describe a conflict with a colleague or a manager.',
-      'As a nurse, when did you disagree with your last manager?',
-      'Tell us about a time you helped another manager.',
-    ])
-      expect(said(asked, BOSS), asked).toEqual([]);
-    // ... but not who it says they were themselves, however it says so.
-    for (const asked of [
-      'Describe a time you solved a problem as a manager.',
-      'Tell us about your experience as a supervisor or manager.',
-      'What makes you a good manager?',
-      'Describe a challenge in your role as manager.',
-      'What did you own in your last manager role?',
-      'How would managers describe you?',
-    ])
-      expect(said(asked, BOSS), asked).toEqual(['manager']);
-    // Someone else is still somebody they never said was there.
-    expect(said(HARD, 'My manager’s boots were torn.')).toEqual(['manager']);
-    // "Us" in a question is the company, not who they work with.
-    expect(said('Tell us about a mistake.', 'A colleague got new ones.')).toEqual(['colleague']);
-    expect(said('How do you look after people?', 'A customer came back.')).toEqual(['customer']);
-  });
-
-  it('is nobody their work is for, where somebody they didn’t name is in the story', () => {
-    const said = (
-      answer: string,
-      told: string,
-      resume = 'Nurse: looked after 12 patients a day.',
-    ) => madeUpIn(answer, { told, resume }).map(({ words }) => words);
-    const WOMAN = 'A worried woman had the wrong chart. I checked it.';
-    expect(said('The patient had the wrong chart.', WOMAN)).toEqual([]);
-    for (const told of ['Someone had the wrong chart.', 'A woman had the wrong chart.'])
-      expect(said('The patient had the wrong chart.', told), told).toEqual([]);
-    // The question's own are in it, whatever their resume says.
-    const asked = 'Tell us about a difficult patient.';
-    const given = { told: WOMAN, asked, resume: 'Porter.' };
-    expect(madeUpIn('The patient had the wrong chart.', given)).toEqual([]);
-    // With nobody in it, a story gains one.
-    expect(said('The patient had the wrong chart.', 'I checked the chart.')).toEqual([
-      'The patient',
-    ]);
-    // ... and so does one where who they were is said.
-    expect(said('The patient had the wrong chart.', 'The IT guy had the chart.')).toHaveLength(1);
-    // Somebody is no one their resume doesn't say they work for, nor anyone who isn't.
-    expect(said('The patient had the wrong chart.', WOMAN, 'Shop assistant.')).toHaveLength(1);
-    expect(said('My manager had the chart.', WOMAN, 'Told my manager.')).toEqual(['manager']);
-    expect(said('The guest had the chart.', WOMAN, 'I like helping people.')).toEqual(['guest']);
+  it('is nobody the question says is in the story', () => {
+    const TOLD_ONE = 'The boots were torn. I got new ones.';
+    const said = (asked: string, who: string) =>
+      madeUpIn(`${who} came back.`, { told: TOLD_ONE, asked }).map(({ words }) => words);
+    for (const [asked, who] of [
+      ['Tell us about a time you dealt with a difficult customer.', 'The customer'],
+      ['Tell us about a time you worked with difficult customers.', 'One customer'],
+      ['When did you last give great customer service?', 'The customer'],
+      ['Tell us about a time you went out of your way for a guest.', 'The guest'],
+      ['Describe a time you supported a patient or customer.', 'A customer'],
+      ['Tell us about a difficult patient.', 'The patient'],
+      ['How did you help a patient who was upset?', 'The patient'],
+      ['When did you disagree with your last manager?', 'My manager'],
+      ['As a nurse, when did you disagree with your manager?', 'My manager'],
+      ['Tell us about a time you persuaded a manager.', 'My manager'],
+      ['Tell us about a time a colleague let you down.', 'A colleague'],
+      ['Tell us about a conflict between you and a teammate.', 'A teammate'],
+      ['Tell us about a time you disagreed with your professor.', 'My professor'],
+      ['Tell us about a time you presented to your CEO.', 'The CEO'],
+    ] as const) {
+      expect(said(asked, who), asked).toEqual([]);
+      expect(said('Tell us about a mistake.', who), who).toHaveLength(1);
+    }
+    for (const [asked, who] of [
+      // Somebody else than it names.
+      ['Tell us about a time you dealt with a difficult customer.', 'My manager'],
+      // Who they were themselves.
+      ['Describe a time you solved a problem as a manager.', 'My manager'],
+      ['As a senior nurse or manager, how do you handle conflict?', 'My manager'],
+      ['Tell us about your time as a supervisor, a team lead or a manager.', 'My manager'],
+      ['What makes you a good manager?', 'My manager'],
+      ['Tell us about a mistake you made when you were a manager.', 'My manager'],
+      ['What did you own in your last manager role?', 'My manager'],
+      // What only sounds like somebody.
+      ['Tell us about a time you had to be patient.', 'The patient'],
+      ['Tell us about a time a patient approach paid off.', 'The patient'],
+      ['Tell us about a client-side bug you fixed.', 'The client'],
+    ] as const)
+      expect(said(asked, who), asked).toHaveLength(1);
   });
 
   it('is no name or number that’s known, but what happened is only what they told', () => {

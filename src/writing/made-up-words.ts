@@ -23,12 +23,12 @@ export const anyJoined = (...words: readonly string[]) =>
 export const curled = (text: string) => text.replace(/['‘]/gu, '’');
 
 /**
- * What a draft says, what they said that it can come from, and how a question or a resume names it,
- * each where that's more than itself.
+ * What a draft says, what they said that it can come from, and how a question says it, each where
+ * that's more than itself.
  */
-export type Group = readonly [said: RegExp, from?: RegExp, named?: RegExp];
+export type Group = readonly [said: RegExp, from?: RegExp, asked?: RegExp];
 
-const BOSS = String.raw`(?:line )?managers?|boss(?:es)?|supervisors?|team leads?|head of \p{L}+|directors?|the CEO`;
+const BOSS = String.raw`(?:line )?managers?|boss(?:es)?|supervisors?|team leads?|head of \p{L}+|directors?|CEO`;
 const COLLEAGUES = 'colleagues?|co-?workers?|team-?mates?|workmates?';
 const CUSTOMERS = 'customers?|clients?|guests?|shoppers?|buyers?|visitors?|diners?|passengers?';
 const CHILDREN = 'kids?|child(?:ren)?|pupils?|boys?|girls?';
@@ -40,40 +40,25 @@ const AT_WORK = [
   String.raw`(?:the|an?|another|one of the) (?:\p{L}+ )?(?:developer|designer|engineer|nurse|operative|student|chef|mate|member|person|guy|girl|man|woman|lad)s?`,
 ].join('|');
 
-/** Who somebody's work is done for, which a question or a resume says and a story may not. */
-export const DONE_FOR: readonly Group[] = [
+/** With no noun after it that it's said of, as in "a patient approach". */
+const NOTHING_OF_IT = String.raw`(?! (?!(?:who|whose|that|or|and|with|in|on|at|to|from|when|was|were|had|you|for|of|during|as)(?!\p{L}))\p{L})`;
+
+/** Who a draft brings in. A kind of person that isn't here is one a story seldom gains. */
+export const PEOPLE: readonly Group[] = [
+  [any(BOSS)],
+  [any('owners?'), any('own(?:s|ed|ing|ers?|ership)', 'own (?:it|this|that|the|them)')],
+  [any(COLLEAGUES), any(AT_WORK)],
   [any(CUSTOMERS), any(CUSTOMERS, 'users?', 'people', 'patients?')],
   [any(CHILDREN), any(CHILDREN, 'students?', 'class', 'group')],
   // "I was patient" is how they were.
   [
     any('patients', '(?:an?|the|my|our|another|each|every|one) patient'),
     any('patients?'),
-    any('patients?'),
+    any(
+      'patients',
+      String.raw`(?:an?|the|your|another|each|every|one) (?:\p{L}+ )?patient${NOTHING_OF_IT}`,
+    ),
   ],
-];
-
-/** Somebody in a story with nothing to say who they were: "a woman came back angry". */
-export const UNNAMED = any(
-  'some(?:one|body)|people',
-  // Only a word for how they were can come between: "the delivery man" is who he was.
-  '(?:an?|one|another|the|this) (?:(?:old(?:er)?|elderly|young(?:er)?|angry|upset|worried|annoyed|confused|nervous|anxious|scared|frustrated|difficult|rude|lost|pregnant) )?(?:person|man|woman|lady|gentleman|guy)',
-);
-
-/**
- * Somebody a question says was there with them: "your manager", "with a teammate or a manager". Who
- * it says they were themselves isn't: "as a manager", "your manager role".
- */
-const SOMEBODYS = `(?:${[BOSS, COLLEAGUES, 'mentors?|suppliers?|vendors?|parents?|friends?|teachers?|doctors?|drivers?|owners?|investors?|recruiters?|interns?'].join('|')})`;
-export const WITH_THEM = new RegExp(
-  String.raw`(?<!\p{L})(?:your|(?:with|from|to|by|between|about|help(?:ed|ing)?) (?:an?|another|the|one of your)) (?:\p{L}+ )?${SOMEBODYS}(?:(?:,| or| and)(?: an?| your)? ${SOMEBODYS})*(?!\p{L})(?! (?:role|position|job|experience|skills?)(?!\p{L}))`,
-  'giu',
-);
-
-/** Who else a draft brings in. A kind of person that isn't here is one a story seldom gains. */
-export const PEOPLE: readonly Group[] = [
-  [any(BOSS)],
-  [any('owners?'), any('own(?:s|ed|ing|ers?|ership)', 'own (?:it|this|that|the|them)')],
-  [any(COLLEAGUES), any(AT_WORK)],
   [any('parents?', 'mum', 'mom', 'mother', 'dad', 'father')],
   [any('friends?', '(?:flat|house|room)mates?')],
   [any('doctors?', 'consultants?', 'surgeons?')],
@@ -83,6 +68,20 @@ export const PEOPLE: readonly Group[] = [
   [any('mentors?'), any(String.raw`mentor\p{L}*`)],
   [any('recruiters?', 'interns?', 'investors?')],
 ];
+
+const ANY_OF_THEM = `(?:${PEOPLE.map(([said]) => said.source).join('|')})`;
+
+/**
+ * Where a question names somebody who isn't in the story: who they were themselves ("as a manager",
+ * "your manager role"), or a word made with it ("client-side").
+ */
+export const NOT_IN_THE_STORY = new RegExp(
+  [
+    String.raw`(?<!\p{L})(?:as|like|you|be|being|been|become|became|are|were|was) (?:an?|the) (?:(?!(?:an?|the|your|with|to|from|by)(?!\p{L}))\p{L}+ ){0,3}?${ANY_OF_THEM}(?:(?:,| or| and)(?: an?)? ${ANY_OF_THEM})*`,
+    String.raw`${ANY_OF_THEM}(?:-| (?:role|position|job|title|experience|skills?)(?!\p{L}))`,
+  ].join('|'),
+  'giu',
+);
 
 /** A man or a woman, which only they can say: "my manager" is neither. */
 export const HE_OR_SHE: readonly Group[] = [
