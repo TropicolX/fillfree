@@ -273,5 +273,27 @@ describe('a job’s closer read', () => {
       .element(page.getByText('Your AIS work fits the job.', { exact: false }))
       .toBeVisible();
     expect(page.getByRole('button', { name: 'Try again' }).elements()).toEqual([]);
+    // The button it was on has gone.
+    await expect.element(page.getByRole('heading', { name: 'Your AI’s read' })).toHaveFocus();
+  });
+
+  it('keeps the keyboard on “Try again” while it fails, then takes it to the offer of a read', async () => {
+    let fails = true;
+    let looked = 0;
+    show({
+      of: () => {
+        looked += 1;
+        return fails ? Promise.reject(new Error('Closed.')) : Promise.resolve({ offer: OFFER });
+      },
+      ask: () => Promise.reject(new Error('Not asked.')),
+    });
+    const again = page.getByRole('button', { name: 'Try again' });
+    await again.click();
+    await expect.poll(() => looked).toBe(2);
+    await expect.element(again).toHaveFocus();
+
+    fails = false;
+    await again.click();
+    await expect.element(page.getByRole('heading', { name: 'A closer read' })).toHaveFocus();
   });
 });

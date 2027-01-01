@@ -91,7 +91,7 @@ export function CloserReadView({
       step.step === 'failed'
         ? (again.current ?? away.current)
         : { ask: note, gone: note, reading: line, read: title }[step.step].current;
-    next?.focus();
+    (next ?? title.current)?.focus();
   }, [step]);
 
   if (step === undefined) return null;
@@ -101,6 +101,8 @@ export function CloserReadView({
         error={ERRORS.closerReadUnread}
         step="jobs"
         onAgain={() => {
+          // The button goes once it's read, so the keyboard goes to what comes in its place.
+          pressed.current = true;
           setLooks((count) => count + 1);
         }}
       />
@@ -211,7 +213,7 @@ export function CloserReadView({
   if (step.step === 'gone') {
     return (
       <section className={styles['closer']} aria-labelledby={heading}>
-        <h3 id={heading} className={styles['heading']}>
+        <h3 id={heading} ref={title} tabIndex={-1} className={styles['heading']}>
           A closer read
         </h3>
         <p ref={note} role="status" tabIndex={-1} className={styles['said']}>
@@ -224,7 +226,7 @@ export function CloserReadView({
   const { offer } = step;
   return (
     <section className={styles['closer']} aria-labelledby={heading}>
-      <h3 id={heading} className={styles['heading']}>
+      <h3 id={heading} ref={title} tabIndex={-1} className={styles['heading']}>
         A closer read
       </h3>
       {step.step === 'ask' && step.changed === true && (
