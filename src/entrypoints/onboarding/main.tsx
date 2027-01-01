@@ -130,17 +130,22 @@ async function start() {
                           onDevice: () => readyOnDevice(deps.languageModel),
                           log,
                           signal,
-                        }).then(checkedDraft, (error: unknown) => {
-                          // No AI connected, or the card stopped waiting, is no failure: the card
-                          // writes the draft itself.
-                          if (!(error instanceof NoRouteError) && !signal.aborted) {
+                        })
+                          .then((written) => {
+                            const draft = checkedDraft(written);
+                            if (draft === undefined) throw new Error('It had no answer in it.');
+                            return draft;
+                          })
+                          .catch((error: unknown) => {
+                            // No AI connected, or the card stopped waiting, is no failure: the card
+                            // writes the draft itself.
+                            if (error instanceof NoRouteError || signal.aborted) return undefined;
                             logger.warn(
                               'Onboarding: the AI could not write the why card draft',
                               error,
                             );
-                          }
-                          return undefined;
-                        })
+                            throw error;
+                          })
                       }
                       fillResume={(onSending) =>
                         fillWithAi({

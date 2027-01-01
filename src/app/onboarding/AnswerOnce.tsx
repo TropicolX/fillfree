@@ -8,6 +8,8 @@ import {
   type StandingTopic,
 } from '../../bank/standing';
 import type { BankRepository } from '../../bank/repository';
+import { NotSaved } from '../../errors/NotSaved';
+import { logger } from '../../lib/logger';
 import { DOT } from '../../lib/text';
 import { profileInUse } from '../answers';
 import { countryOfState } from '../../bank/states';
@@ -139,6 +141,11 @@ export function AnswerOnce({
   const [opened, setOpened] = useState(false);
   // The answer being saved: its card shows it picked and takes no other until the next card.
   const [picking, setPicking] = useState<{ key: string; choice: string }>();
+  /** What the card asking now couldn't save, and the way to save it again. */
+  const [unsaved, setUnsaved] = useState<{
+    key: string | undefined;
+    again: () => Promise<void>;
+  }>();
   // The answer just saved, SPEC 4.1's small moment: its row drops into the list, the count turns
   // over, and the card it answered stays a moment, as picked, fading as the next one comes in. The
   // countries card saves a row a country, `fresh`, each dropping in after the one before.
@@ -269,6 +276,7 @@ export function AnswerOnce({
   /** Leaves an answer as it was: the card being changed goes, and the step carries on. */
   const keep = () => {
     moved.current = true;
+    setUnsaved(undefined);
     setPicking(undefined);
     setAgain(undefined);
   };
@@ -307,16 +315,18 @@ export function AnswerOnce({
    * person has moved on the step before the change, as a change that saves nothing ("Answer them
    * now") brings the next card at once, within the key's own event.
    */
-  const once = async (change: () => Promise<void>) => {
+  const once = async (change: () => Promise<void>): Promise<void> => {
     if (saving.current) return;
     saving.current = true;
     moved.current = true;
     try {
       await change();
-    } catch {
-      // Not saved: the card stays, to be answered again.
+      setUnsaved(undefined);
+    } catch (error) {
+      logger.error('Setup: an answer wasn’t saved', error);
+      // The card stays as it was picked, and says so, to be tried again or answered another way.
       saving.current = false;
-      setPicking(undefined);
+      setUnsaved({ key, again: () => once(change) });
     }
   };
 
@@ -627,6 +637,9 @@ export function AnswerOnce({
                       onDeclineAll={group === undefined ? undefined : () => void declineAll(group)}
                     />
                   )}
+                  {unsaved !== undefined && unsaved.key === key && (
+                    <NotSaved step="onboarding" again={unsaved.again} />
+                  )}
                 </div>
               </section>
               {/* Beside the answer it's about, not at the page's foot, which the column pushes down
@@ -644,6 +657,7 @@ export function AnswerOnce({
             shown={shown}
             onChange={(each) => {
               moved.current = true;
+              setUnsaved(undefined);
               // The answer that was just saved isn't being saved now: brought back, its card
               // shows it quietly, as said, and plays no landing again.
               setPicking(undefined);

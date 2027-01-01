@@ -13,6 +13,7 @@ import type { Applying } from './seen';
  * So do the resume's own file and their cover letter for the job, where the form asks for one and
  * fillfree kept it.
  * `named`, where the person keeps more than one profile, has it say which it fills from.
+ * With their profile unread there's no saying what can be filled: it's read again first.
  */
 export function startOf(
   steps: readonly Step[],
@@ -20,6 +21,7 @@ export function startOf(
   adds: readonly AddButton[] = [],
   named = false,
 ): RunState {
+  if (answers.profileUnread === true) return { state: 'unread' };
   const fillable =
     codeSteps(steps).length +
     steps.filter((step) => mayOpen(step, answers)).length +

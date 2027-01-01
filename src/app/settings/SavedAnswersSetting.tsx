@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { ERRORS } from '../../errors/errors';
+import { Trouble } from '../../errors/Trouble';
 import { figure } from '../../lib/written-in';
 import { ButtonLink } from '../../ui/components/Button';
 import type { HowAnswered } from '../onboarding/answer-once-questions';
@@ -38,7 +40,6 @@ export function SavedAnswersSetting({ standing, address }: SavedAnswersServices)
   const [shown, setShown] = useState<HowAnswered | 'unread'>();
   useEffect(() => {
     const gone = new AbortController();
-    // Where it can't be read, the count isn't said: the way to the answers is all the same.
     standing().then(
       (read) => {
         if (!gone.signal.aborted) setShown(read);
@@ -57,6 +58,8 @@ export function SavedAnswersSetting({ standing, address }: SavedAnswersServices)
       title="Saved answers"
       lead="What fillfree never guesses, such as pay and where you can work. You answer once, and forms get your answer from then on."
     >
+      {/* The way to the answers is there all the same. */}
+      {shown === 'unread' && <Trouble error={ERRORS.answersUnread} step="settings" />}
       {typeof shown === 'object' && <p className={styles['count']}>{standingWords(shown)}</p>}
       {shown !== undefined && (
         <ButtonLink variant="secondary" href={address}>

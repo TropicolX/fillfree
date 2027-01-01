@@ -69,7 +69,7 @@ export function ApplicationDetail({
   /** Each application, kept read by its id (`applicationView`). */
   application: (id: string) => Live<Reading>;
   /** Each application's interviews, kept read by its id (`interviewsView`). */
-  interviews?: ((id: string) => Live<readonly KeptInterview[] | undefined>) | undefined;
+  interviews?: ((id: string) => Live<readonly KeptInterview[] | 'unread' | undefined>) | undefined;
   /** What changes an interview's card ("Get ready", "How did it go?"). */
   interviewChanges?: CardChanges | undefined;
   /** Its title, which takes focus as it opens from the board. */

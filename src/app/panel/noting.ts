@@ -28,8 +28,9 @@ export interface WhyNote {
  * The why card's draft on their AI (SPEC 4.14's why; DESIGN 6, "Tap cards"): one request, checked
  * in code (`writeAnswer`), from what drew them (never the pay), their line and the hooks they
  * ticked, written as they write and polished as they chose, both read afresh as it's asked. It
- * gives the words, or nothing where the request fails, is stopped or isn't taken: the card then
- * writes its own, in code. Its request is logged against the application, where there's one.
+ * gives the words, or nothing where it's stopped or has too much to send, and rejects where the
+ * request fails or isn't taken: either way the card then writes its own, in code. Its request is
+ * logged against the application, where there's one.
  */
 export function noting(
   desk: Pick<Desk, 'held'>,
@@ -42,6 +43,7 @@ export function noting(
     note: WhyNote,
     asked: { signal: AbortSignal; application?: UsageApplication | undefined },
   ): Promise<string | undefined> => {
+    const stopped = () => asked.signal.aborted;
     const now = await read().catch(() => undefined);
     const { found } = await voiceNow(now?.entries);
     const voice = voiceLines(found, now?.chosen);
@@ -59,13 +61,17 @@ export function noting(
       ...(now === undefined ? {} : { polish: now.polish }),
       ...(voice.length === 0 ? {} : { voice }),
     };
-    if (asked.signal.aborted) return undefined;
+    if (stopped()) return undefined;
     const checked = await write(answering, {
       signal: asked.signal,
       ...(asked.application === undefined ? {} : { application: asked.application }),
-    }).catch(() => undefined);
+    });
+    if (checked?.ok === true) return checked.words;
     // One stopped meanwhile settled the card already, which takes nothing after.
-    return checked?.ok === true ? checked.words : undefined;
+    if (stopped()) return undefined;
+    throw new Error(
+      checked === undefined ? 'The request for it failed.' : 'The draft didn’t pass the checks.',
+    );
   };
 }
 

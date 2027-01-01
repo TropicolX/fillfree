@@ -444,36 +444,34 @@ describe('the Documents page', () => {
     expect(written).toHaveBeenLastCalledWith(deck);
   });
 
-  it('lists the jobs tailored to where those with a letter can’t be read', async () => {
-    show({
-      tailorings: tailoredTo(
-        vi.fn(() =>
-          Promise.resolve([
-            { jobId: 'job-1', title: 'Harbour Pilot', company: 'Harbour Ferries', at: 100 },
-          ]),
-        ),
-      ),
-      letters: { ...NO_LETTERS, forJobs: vi.fn(() => Promise.reject(new Error('Not read'))) },
-    });
-    await expect
-      .element(page.getByRole('link', { name: 'Harbour Pilot, Harbour Ferries' }))
-      .toBeVisible();
-    expect(logged).toContainEqual({
-      level: 'warn',
-      message: 'Documents: the jobs a cover letter is written for couldn’t be read',
-    });
-  });
-
-  it('shows the resume where the jobs it’s tailored to can’t be read', async () => {
-    show({ tailorings: tailoredTo(vi.fn(() => Promise.reject(new Error('Not read')))) });
-    await expect
-      .element(page.getByRole('group', { name: 'Page 1 of 2' }))
-      .toMatchTextContent('Harbour pilot and deck officer');
-    expect(page.getByRole('heading', { name: 'For a job' }).elements()).toHaveLength(0);
-    expect(logged).toContainEqual({
-      level: 'warn',
-      message: 'Documents: the jobs a resume is tailored to couldn’t be read',
-    });
+  it('says it couldn’t read what’s made for a job, the resume whole, where either can’t be', async () => {
+    const jobs = [{ jobId: 'job-1', title: 'Harbour Pilot', company: 'Harbour Ferries', at: 100 }];
+    const fails = () => Promise.reject(new Error('Not read'));
+    for (const [resumes, letters] of [
+      [fails, () => Promise.resolve([])],
+      // A list of the one kind would say there were none of the other.
+      [() => Promise.resolve(jobs), fails],
+    ] as const) {
+      show({
+        tailorings: tailoredTo(vi.fn(resumes)),
+        letters: { ...NO_LETTERS, forJobs: letters },
+      });
+      await expect
+        .element(page.getByText('fillfree couldn’t read the resumes and letters made for a job.'))
+        .toBeVisible();
+      await expect.element(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+      await expect
+        .element(page.getByRole('group', { name: 'Page 1 of 2' }))
+        .toMatchTextContent('Harbour pilot and deck officer');
+      expect(page.getByRole('heading', { name: 'For a job' }).elements()).toHaveLength(0);
+      expect(logged).toContainEqual({
+        level: 'warn',
+        message: 'Documents: the jobs with a resume or a letter of their own couldn’t be read',
+      });
+      root?.unmount();
+      document.body.replaceChildren();
+      logged = [];
+    }
   });
 
   it('keeps the profile shown where another can’t be read, and says so', async () => {

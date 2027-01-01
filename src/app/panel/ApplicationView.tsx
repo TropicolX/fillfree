@@ -11,6 +11,7 @@ import keptLine from '../../ui/components/tap-card.module.css';
 import { WaitWords } from '../../ui/components/Waiting';
 import { ERRORS, NAMED_ERRORS, named } from '../../errors/errors';
 import { ErrorCode, Failure, ShownAt } from '../../errors/Failure';
+import { Trouble } from '../../errors/Trouble';
 import { clockTime } from '../clock';
 import { narrate } from '../onboarding/narrate';
 import { WrittenForAnAI } from '../WrittenForAnAI';
@@ -73,6 +74,14 @@ function noticeOf(
       };
     case 'unchanged':
       return ERRORS.changeRefused;
+    case 'unkept':
+      return ERRORS.whyKept;
+    case 'story-unkept':
+      return ERRORS.storyUnkeptHere;
+    case 'still-asked':
+      return ERRORS.stillAsked;
+    case 'choice-unkept':
+      return ERRORS.noAiChoiceForgotten;
   }
 }
 
@@ -261,6 +270,7 @@ function Run({
     run.state !== 'filling' &&
     !undoing &&
     run.state !== 'empty' &&
+    run.state !== 'unread' &&
     finish === undefined;
   // The line under the agent's button explains it until it's first pressed, on any form.
   const agentFirst = useExplainedBy(agentUse, address);
@@ -372,31 +382,35 @@ function Run({
         </>
       ) : (
         <>
-          {/* At a finish, what was done over what's theirs, with the stamp (DESIGN 7, "The
-              finish"); not while a card is back to change an answer. */}
-          <RunSaid
-            said={finish ?? statusOf(run)}
-            marked={finish === undefined ? markedOf(run) : undefined}
-            className={styles['status']}
-            heard={asking}
-          >
-            <FinishWeek
-              week={sends?.week}
-              onSent={
-                sentIt === undefined
-                  ? undefined
-                  : () => {
-                      // The pill goes as it's pressed, so focus goes to the page's name, and the
-                      // card's line says it went.
-                      sentIt();
-                      name.current?.focus();
-                    }
-              }
-            />
-          </RunSaid>
+          {run.state === 'unread' ? (
+            <Trouble error={ERRORS.profileUnread} step="form" site={site} onAgain={onAgain} />
+          ) : (
+            /* At a finish, what was done over what's theirs, with the stamp (DESIGN 7, "The
+               finish"); not while a card is back to change an answer. */
+            <RunSaid
+              said={finish ?? statusOf(run)}
+              marked={finish === undefined ? markedOf(run) : undefined}
+              className={styles['status']}
+              heard={asking}
+            >
+              <FinishWeek
+                week={sends?.week}
+                onSent={
+                  sentIt === undefined
+                    ? undefined
+                    : () => {
+                        // The pill goes as it's pressed, so focus goes to the page's name, and the
+                        // card's line says it went.
+                        sentIt();
+                        name.current?.focus();
+                      }
+                }
+              />
+            </RunSaid>
+          )}
           {/* Where a run is, so only where there's one to follow (DESIGN 6: progress goes with a
               status line about it): not for a form fillfree has nothing to put in. */}
-          {run.state !== 'empty' && run.state !== 'nothing' && (
+          {run.state !== 'empty' && run.state !== 'unread' && run.state !== 'nothing' && (
             <FormSections sections={shownSections} asking={asking} cameBack={cameBack} />
           )}
           {said !== null && (

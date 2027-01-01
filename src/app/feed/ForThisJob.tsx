@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { ERRORS } from '../../errors/errors';
+import { Trouble } from '../../errors/Trouble';
 import { logger } from '../../lib/logger';
 import { DOT } from '../../lib/text';
 import { wordCountOf } from '../documents/letter-words';
@@ -29,11 +31,13 @@ interface Ways {
   jobId: string;
   resume: TailoringWayIn | undefined;
   letter: LetterWayIn | undefined;
+  /** One of them couldn't be read. */
+  isUnread: boolean;
 }
 
 /**
  * The line, once both are read; its place held while they are, so what's under it doesn't move.
- * Nothing where neither can be made.
+ * Nothing where neither can be made; where one can't be read, that's said, with the other still there.
  */
 export function ForThisJob({
   jobId,
@@ -48,31 +52,40 @@ export function ForThisJob({
   className?: string | undefined;
 }) {
   const [read, setRead] = useState<Ways>();
+  const [reads, setReads] = useState(0);
   useEffect(() => {
     let live = true;
+    let isUnread = false;
+    const unread = (what: string) => (error: unknown) => {
+      logger.warn(`Jobs: the way to a job’s ${what} couldn’t be read`, error);
+      isUnread = true;
+      return undefined;
+    };
     void Promise.all([
-      // One that can't be read is left out: the job is whole without it.
-      tailorings?.wayIn(jobId).catch((error: unknown) => {
-        logger.warn('Jobs: the way to a job’s resume couldn’t be read', error);
-        return undefined;
-      }),
-      letters?.wayIn(jobId).catch((error: unknown) => {
-        logger.warn('Jobs: the way to a job’s cover letter couldn’t be read', error);
-        return undefined;
-      }),
+      tailorings?.wayIn(jobId).catch(unread('resume')),
+      letters?.wayIn(jobId).catch(unread('cover letter')),
     ]).then(([resume, letter]) => {
-      if (live) setRead({ jobId, resume, letter });
+      if (live) setRead({ jobId, resume, letter, isUnread });
     });
     return () => {
       live = false;
     };
-  }, [tailorings, letters, jobId]);
+  }, [tailorings, letters, jobId, reads]);
 
   const ways = read?.jobId === jobId ? read : undefined;
   if (ways === undefined) return <p className={className} aria-hidden="true" data-held />;
-  const { resume, letter } = ways;
-  if (resume === undefined && letter === undefined) return null;
-  return (
+  const { resume, letter, isUnread } = ways;
+  const trouble = isUnread && (
+    <Trouble
+      error={ERRORS.madeUnread}
+      step="jobs"
+      onAgain={() => {
+        setReads((count) => count + 1);
+      }}
+    />
+  );
+  if (resume === undefined && letter === undefined) return trouble || null;
+  const links = (
     <p className={className}>
       {resume !== undefined && <a href={hrefOf('documents', jobId)}>{resumeWords(resume)}</a>}
       {resume !== undefined && letter !== undefined && <span aria-hidden="true">{DOT}</span>}
@@ -80,5 +93,11 @@ export function ForThisJob({
         <a href={hrefOf('documents', jobId, 'letter')}>{letterWords(letter)}</a>
       )}
     </p>
+  );
+  return (
+    <>
+      {links}
+      {trouble}
+    </>
   );
 }

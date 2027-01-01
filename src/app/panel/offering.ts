@@ -84,13 +84,14 @@ export function offering(
       const known = theirs ? await knownNow(stories) : [];
       await put();
       const now = desk.seen();
-      // Went in: no longer asked, and nothing said of it going wrong.
+      // Went in: no longer asked, and nothing said of it going wrong. One that's in and wasn't
+      // kept went in too.
       if (
         now === asked ||
         now.is !== 'application' ||
         now.tabId !== asked.tabId ||
         now.title !== asked.title ||
-        now.said?.id === id ||
+        (now.said?.id === id && now.said.what !== 'unkept') ||
         stepsLeft(now.steps).some(({ field }) => field.id === id)
       ) {
         return;

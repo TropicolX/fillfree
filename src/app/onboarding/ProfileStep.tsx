@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
+import { ERRORS } from '../../errors/errors';
+import { Trouble } from '../../errors/Trouble';
 import type { Profile } from '../../profiles/profile';
 import type { ProfilesRepository } from '../../profiles/profiles-repository';
 import type { Unsure } from '../../resume/parse';
@@ -115,11 +117,17 @@ export function CheckProfile({
 }) {
   /** Undefined while it's read; null when it's gone. */
   const [profile, setProfile] = useState<Profile | null>();
+  const [unread, setUnread] = useState(false);
   useEffect(() => {
     let shown = true;
-    void profiles.get(summary.profileId).then((found) => {
-      if (shown) setProfile(found ?? null);
-    });
+    profiles.get(summary.profileId).then(
+      (found) => {
+        if (shown) setProfile(found ?? null);
+      },
+      () => {
+        if (shown) setUnread(true);
+      },
+    );
     return () => {
       shown = false;
     };
@@ -141,6 +149,13 @@ export function CheckProfile({
     };
   }, [before, count]);
   if (profile === null) return missing;
+  if (unread) {
+    return (
+      <StepPage bar={bar} title="check your profile.">
+        <Trouble page error={ERRORS.profileUnread} step="onboarding" />
+      </StepPage>
+    );
+  }
   if (profile === undefined) return null;
   const number =
     before !== undefined && before !== count ? (

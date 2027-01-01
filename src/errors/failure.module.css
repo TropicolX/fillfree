@@ -27,6 +27,16 @@
   color: inherit;
 }
 
+/* What didn't save, and the way to try again, beside it. */
+.unsaved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  color: var(--error-text);
+}
+
 /* The words and what they name, said together, set out as the words and code are. */
 .said {
   display: flex;

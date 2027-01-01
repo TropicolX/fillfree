@@ -79,8 +79,14 @@ function shown(search: ReturnType<typeof kept>, width = 288) {
 const region = () => page.getByRole('region', { name: 'Your search' });
 
 describe('the search on the panel’s quiet pages', () => {
-  it('holds no room while it’s read, where it can’t be, or with no application', () => {
-    for (const first of [undefined, 'unread' as const, { cards: [], goal: 5 }]) {
+  it('says where it can’t be read, with the way to try again', async () => {
+    shown(kept('unread'));
+    await expect.element(page.getByText('fillfree couldn’t read your applications.')).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+  });
+
+  it('holds no room while it’s read, or with no application', () => {
+    for (const first of [undefined, { cards: [], goal: 5 }]) {
       const host = shown(kept(first));
       expect(host.childElementCount).toBe(0);
       root?.unmount();

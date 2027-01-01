@@ -243,23 +243,35 @@ describe('a job’s closer read', () => {
     expect(page.getByRole('button').elements()).toHaveLength(0);
   });
 
-  it('is nothing where no AI of theirs can read it, or the reads can’t be had', async () => {
+  it('is nothing where no AI of theirs can read it', async () => {
     let looked = 0;
-    const none: CloserReads = {
+    const host = show({
       of: () => {
         looked += 1;
-        return looked === 1 ? Promise.resolve(undefined) : Promise.reject(new Error('Closed.'));
+        return Promise.resolve(undefined);
       },
       ask: () => Promise.reject(new Error('Not asked.')),
-    };
-    const host = show(none);
+    });
     await expect.poll(() => looked).toBe(1);
     expect(host.childElementCount).toBe(0);
+  });
 
-    root?.unmount();
-    document.body.replaceChildren();
-    const failing = show(none);
-    await expect.poll(() => looked).toBe(2);
-    expect(failing.childElementCount).toBe(0);
+  it('says where the reads can’t be had, and looks again at “Try again”', async () => {
+    const answers = [
+      () => Promise.reject(new Error('Closed.')),
+      () => Promise.resolve({ kept: READ }),
+    ];
+    show({
+      of: () => answers.shift()?.() ?? Promise.reject(new Error('Looked twice.')),
+      ask: () => Promise.reject(new Error('Not asked.')),
+    });
+    await expect
+      .element(page.getByText('fillfree couldn’t look for your AI’s read of this job.'))
+      .toBeVisible();
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect
+      .element(page.getByText('Your AIS work fits the job.', { exact: false }))
+      .toBeVisible();
+    expect(page.getByRole('button', { name: 'Try again' }).elements()).toEqual([]);
   });
 });

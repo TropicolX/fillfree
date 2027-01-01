@@ -7,8 +7,9 @@
  *
  * A code is "E" and three digits, and its hundred says where the cause is: E1 fillfree's own data
  * on this device, and E7 more of it, E2 their AI, E3 the page and the run, E4 files, E5 the browser
- * and the device, E6 job boards and other sites. One code is one cause shown in one way: the same words for the
- * same cause share it. A code is never given to another error, and stays when its words change.
+ * and the device, E6 job boards and other sites. One code is one cause shown in one way: the same
+ * words for the same cause share it. A code is never given to another error, and stays when its
+ * words change.
  */
 export interface ErrorEntry {
   readonly code: string;
@@ -58,7 +59,7 @@ export const ERRORS = {
   settingsRead: {
     code: 'E108',
     cause:
-      'The choices in Settings’ Applying for you, How fillfree writes as you, Reminders, or Calendars, couldn’t be read.',
+      'The choices in Settings’ Applying for you, How fillfree writes as you, Reminders, Calendars, or Questions fillfree leaves to you, couldn’t be read.',
     words: 'fillfree couldn’t read these settings. Reload the page to try again.',
   },
   settingSaved: {
@@ -117,7 +118,7 @@ export const ERRORS = {
   whyKept: {
     code: 'E119',
     cause:
-      'The why written on setup’s practice form went into the form, but wasn’t saved for later forms.',
+      'An answer given on one of the side panel’s cards, a resume attached there, or the why written on setup’s practice form went into the form, but wasn’t saved for later forms.',
     words: 'It’s in the form, but fillfree couldn’t save it for next time.',
   },
   pieceUnkept: {
@@ -168,7 +169,7 @@ export const ERRORS = {
   profileUnread: {
     code: 'E128',
     cause:
-      'The Profiles page couldn’t read the profile in use, the list of profiles, or the resume summary.',
+      'The Profiles page couldn’t read the profile in use, the list of profiles, or the resume summary; or setup’s “check your profile”, its practice form or the side panel couldn’t read the profile in use.',
     words: 'fillfree couldn’t read your profile. Reload the page to try again.',
   },
   profileUnused: {
@@ -514,6 +515,65 @@ export const ERRORS = {
     code: 'E706',
     cause: 'The code of a page that’s loaded as it’s opened, such as Documents, didn’t load.',
     words: 'This page didn’t load. Reload the page to try again.',
+  },
+  madeUnread: {
+    code: 'E707',
+    cause: 'A job’s page couldn’t read the resume tailored to it, or its cover letter.',
+    words: 'fillfree couldn’t read what’s made for this job. Reload the page to try again.',
+  },
+  closerReadUnread: {
+    code: 'E708',
+    cause: 'A job’s page couldn’t tell whether an AI has read it, or can.',
+    words: 'fillfree couldn’t look for your AI’s read of this job. Reload the page to try again.',
+  },
+  forJobsUnread: {
+    code: 'E709',
+    cause: 'The Documents page couldn’t read the jobs with a resume or a letter of their own.',
+    words:
+      'fillfree couldn’t read the resumes and letters made for a job. Reload the page to try again.',
+  },
+  answersUnread: {
+    code: 'E710',
+    cause: 'Settings’ Saved answers couldn’t count which are answered.',
+    words: 'fillfree couldn’t count your saved answers. Reload the page to try again.',
+  },
+  answerUnsaved: {
+    code: 'E711',
+    cause:
+      'An answer picked on setup’s “answer once”, or on a question asked before the queue starts, wasn’t saved.',
+    words: 'Not saved. Try again.',
+  },
+  asksUnread: {
+    code: 'E712',
+    cause:
+      'What the waiting applications ask only the person couldn’t be read, before the queue starts.',
+    words:
+      'fillfree couldn’t read what these forms ask you. You can still start, and it asks as it goes.',
+  },
+  storyUnkeptHere: {
+    code: 'E713',
+    cause: 'A story told on the side panel’s story card wasn’t kept in the answer bank.',
+    words:
+      'fillfree couldn’t keep that story for next time. Your words are still here for this answer.',
+  },
+  stillAsked: {
+    code: 'E714',
+    cause: '“Don’t ask me this kind again” on a card wasn’t kept.',
+    words: 'fillfree couldn’t save that, so it’ll ask again. Try again.',
+  },
+  noAiChoiceForgotten: {
+    code: 'E715',
+    cause:
+      'What was chosen for an employer that asks for no AI holds for the application open, but wasn’t kept for the company.',
+    words:
+      'That’s set for this application. fillfree couldn’t save it for this company’s next one.',
+  },
+  draftNotTheirs: {
+    code: 'E231',
+    cause:
+      'The AI asked to write a card’s draft failed, took too long, or wrote one that didn’t pass the checks, so the card wrote it from the taps.',
+    words:
+      'Your AI couldn’t write this one. It’s from your taps, so change anything before you use it.',
   },
   interviewReadyUnsaved: {
     code: 'E180',

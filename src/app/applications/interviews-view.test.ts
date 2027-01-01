@@ -34,6 +34,9 @@ const interview = (uid: string, recordId: string): Omit<KeptInterview, 'foundAt'
   people: [],
 });
 
+const uids = (found: readonly KeptInterview[] | 'unread' | undefined) =>
+  typeof found === 'object' ? found.map(({ uid }) => uid) : found;
+
 describe('an application’s interviews as its page reads them', () => {
   it('are those kept for it, read again as a calendar’s read finds more', async () => {
     const db = new AppDb(crypto.randomUUID());
@@ -43,7 +46,7 @@ describe('an application’s interviews as its page reads them', () => {
     const view = interviewsView(kept)('record-1');
     const stop = view.subscribe(() => undefined);
     await vi.waitFor(() => {
-      expect(view.value()?.map(({ uid }) => uid)).toEqual(['one']);
+      expect(uids(view.value())).toEqual(['one']);
     });
 
     await kept.keep(
@@ -55,12 +58,12 @@ describe('an application’s interviews as its page reads them', () => {
     );
 
     await vi.waitFor(() => {
-      expect(view.value()?.map(({ uid }) => uid)).toEqual(['one', 'two']);
+      expect(uids(view.value())).toEqual(['one', 'two']);
     });
     stop();
   });
 
-  it('are none while they can’t be read, logged once, and there once they can', async () => {
+  it('are said unread while they can’t be read, logged once, and there once they can', async () => {
     let failing = true;
     const one: KeptInterview = { ...interview('one', 'record-1'), foundAt: NOW };
     const forRecord = vi.fn(() =>
@@ -72,7 +75,7 @@ describe('an application’s interviews as its page reads them', () => {
       expect(forRecord.mock.calls.length).toBeGreaterThan(2);
     });
 
-    expect(view.value()).toEqual([]);
+    expect(view.value()).toBe('unread');
     expect(logged).toEqual([
       {
         level: 'error',

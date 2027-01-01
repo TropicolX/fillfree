@@ -45,14 +45,17 @@ function show(kinds: readonly QuestionKind[] | Error, { failing = false } = {}) 
 const read = () => new Promise((done) => setTimeout(done, 50));
 
 describe('Settings’ questions fillfree leaves to you', () => {
-  it('shows nothing where no kind is turned off, or the setting can’t be read', async () => {
-    for (const kinds of [[], new Error('The store can’t be read.')] as const) {
-      const { host } = show(kinds);
-      await read();
-      expect(host.textContent).toBe('');
-      root?.unmount();
-      document.body.replaceChildren();
-    }
+  it('shows nothing where no kind is turned off', async () => {
+    const { host } = show([]);
+    await read();
+    expect(host.textContent).toBe('');
+  });
+
+  it('says so where it can’t be read, and nothing of what they’d turned off', async () => {
+    show(new Error('The store can’t be read.'));
+    await expect.element(page.getByText('fillfree couldn’t read these settings.')).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+    expect(page.getByText(/^You said not to ask/).elements()).toEqual([]);
   });
 
   it('lists each kind turned off, and asks about one again on a press', async () => {

@@ -17,6 +17,7 @@ import {
   writtenSlowly,
 } from '../../ui/components/draft-landing.fixture';
 import type { RecognitionClass } from '../../speech/hear';
+import type { DraftBy } from '../panel/DraftNote';
 import { WhyCard } from './WhyCard';
 
 /*
@@ -36,7 +37,7 @@ type Write = (
   taps: string[],
   line: string,
   signal: AbortSignal,
-) => Promise<{ words: string; byAi: boolean }>;
+) => Promise<{ words: string; by: DraftBy }>;
 
 function show(takeFocus = false, saved?: boolean | 'form', write?: Write, wait?: number) {
   const onUse = vi.fn();
@@ -269,10 +270,10 @@ describe('the why card', () => {
   });
 
   it('says it’s writing while the person’s AI writes the draft, then says who wrote it', async () => {
-    let finish: (drafted: { words: string; byAi: boolean }) => void = () => undefined;
+    let finish: (drafted: { words: string; by: DraftBy }) => void = () => undefined;
     const writeDraft = vi.fn(
       () =>
-        new Promise<{ words: string; byAi: boolean }>((done) => {
+        new Promise<{ words: string; by: DraftBy }>((done) => {
           finish = done;
         }),
     );
@@ -282,7 +283,7 @@ describe('the why card', () => {
     await write();
     await expect.element(card().getByRole('status')).toHaveTextContent('Writing it');
     expect(writeDraft).toHaveBeenCalledWith(['remote'], 'near the coast', expect.any(AbortSignal));
-    finish({ words: 'Remote work, from somewhere near the coast.', byAi: true });
+    finish({ words: 'Remote work, from somewhere near the coast.', by: 'ai' });
     await expect
       .element(card().getByLabelText('The answer'))
       .toHaveValue('Remote work, from somewhere near the coast.');
@@ -296,7 +297,7 @@ describe('the why card', () => {
   it('keeps the line tying a want to this job on this form only, unless they made it their own', async () => {
     const drafted = {
       words: 'I want to run a kitchen. Head chefs rotate here, which is that chance.',
-      byAi: true,
+      by: 'ai' as const,
       forJob: 'Head chefs rotate here, which is that chance.',
     };
     const { onUse } = show(false, undefined, () => Promise.resolve(drafted));
@@ -336,16 +337,36 @@ describe('the why card', () => {
     );
   });
 
-  it('writes the draft itself when the person’s AI can’t', async () => {
+  it('writes the draft itself when the person’s AI can’t, says so, and asks it again on a press', async () => {
+    const answers = [
+      () => Promise.reject(new Error('offline')),
+      () => Promise.resolve({ words: 'Room to grow, near the coast.', by: 'ai' as const }),
+    ];
+    show(false, undefined, () => answers.shift()?.() ?? Promise.reject(new Error('Asked twice.')));
+    await tap('Growth');
+    await write();
+    const answer = card().getByLabelText('The answer');
+    await expect.element(answer).toHaveValue('I’m looking for room to grow.');
+    await expect.element(card().getByText(/^Your AI couldn’t write this one\./)).toBeVisible();
+    await expectReportIt('E231', 'form');
+
+    await userEvent.click(card().getByRole('button', { name: 'Ask my AI again' }));
+    await expect.element(answer).toHaveValue('Room to grow, near the coast.');
+    expect(
+      card()
+        .getByText(/^Your AI couldn’t write this one\./)
+        .elements(),
+    ).toEqual([]);
+  });
+
+  it('offers their AI again only while the draft is as the card wrote it', async () => {
     show(false, undefined, () => Promise.reject(new Error('offline')));
     await tap('Growth');
     await write();
-    await expect
-      .element(card().getByLabelText('The answer'))
-      .toHaveValue('I’m looking for room to grow.');
-    await expect
-      .element(card().getByText('From your taps. Change anything before you use it.'))
-      .toBeInTheDocument();
+    const again = card().getByRole('button', { name: 'Ask my AI again' });
+    await expect.element(again).toBeVisible();
+    await userEvent.fill(card().getByLabelText('The answer'), 'Room to grow, and a boat.');
+    await expect.element(again).not.toBeInTheDocument();
   });
 
   it('stops waiting for the person’s AI when asked, and writes the draft itself', async () => {
@@ -362,6 +383,10 @@ describe('the why card', () => {
       .element(card().getByLabelText('The answer'))
       .toHaveValue('I’m looking for room to grow.');
     expect(signalled?.aborted).toBe(true);
+    // Their own choice, so nothing went wrong.
+    await expect
+      .element(card().getByText('From your taps. Change anything before you use it.'))
+      .toBeVisible();
   });
 
   it('writes the draft itself when the person’s AI takes too long', async () => {
@@ -381,6 +406,7 @@ describe('the why card', () => {
       .element(card().getByLabelText('The answer'))
       .toHaveValue('I’m looking for flexibility.');
     expect(signalled?.aborted).toBe(true);
+    await expect.element(card().getByText(/^Your AI couldn’t write this one\./)).toBeVisible();
   });
 
   it('sets “Say it” inside the end of the line’s box, which is the card’s width and keeps it as it listens', async () => {
@@ -857,7 +883,7 @@ describe('the why card', () => {
   it('lands the draft the person’s AI wrote too, and a key hands it to the box at once', async () => {
     await withMotion();
     writtenSlowly();
-    let finish: (drafted: { words: string; byAi: boolean }) => void = () => undefined;
+    let finish: (drafted: { words: string; by: DraftBy }) => void = () => undefined;
     show(
       false,
       undefined,
@@ -869,7 +895,7 @@ describe('the why card', () => {
     await tap('Remote work');
     await write();
     await expect.element(card().getByRole('status')).toHaveTextContent('Writing it');
-    finish({ words: 'Remote work, from somewhere near the coast.', byAi: true });
+    finish({ words: 'Remote work, from somewhere near the coast.', by: 'ai' });
     const draft = card().getByLabelText('The answer');
     await expect.element(draft).toHaveFocus();
     const box = draft.element();

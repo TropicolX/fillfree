@@ -245,7 +245,7 @@ describe('a line of their own words', () => {
       createElement(WhyCard, {
         question: 'What are you looking for in your next role?',
         takeFocus: false,
-        write: () => Promise.resolve({ words: LONG, byAi: true }),
+        write: () => Promise.resolve({ words: LONG, by: 'ai' as const }),
         onUse: () => undefined,
       }),
     );
@@ -406,7 +406,7 @@ describe('a box with a long answer in it', () => {
       createElement(WhyCard, {
         question: 'What are you looking for in your next role?',
         takeFocus: false,
-        write: () => Promise.resolve({ words: LONG, byAi: true }),
+        write: () => Promise.resolve({ words: LONG, by: 'ai' as const }),
         onUse: () => undefined,
       }),
     );

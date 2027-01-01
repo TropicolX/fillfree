@@ -102,7 +102,7 @@ describe('the why card’s draft on their AI', () => {
     expect(left?.theirParts).toBeUndefined();
   });
 
-  it('is code’s where they have no AI, or their AI’s request fails', async () => {
+  it('is code’s where they have no AI, and says so where their AI’s request fails', async () => {
     const without = await beside({ ai: false });
     expect(application(without.app.seen()).tap?.kind).toBe('why');
     expect(application(without.app.seen()).tap?.byAi).toBeUndefined();
@@ -111,11 +111,12 @@ describe('the why card’s draft on their AI', () => {
 
     const failing = await beside();
     failing.world.written = 'fails';
-    expect(await failing.app.writeTaps({ drew: ['The people'] }, '', {}, going())).toBeUndefined();
+    const asked = () => failing.app.writeTaps({ drew: ['The people'] }, '', {}, going());
+    await expect(asked()).rejects.toThrow('The request for it failed.');
     expect(failing.world.writings).toHaveLength(1);
-    // A draft code doesn't take is none.
+    // Nor is there one in a draft code doesn't take.
     failing.world.written = { ok: false, why: 'a list' };
-    expect(await failing.app.writeTaps({ drew: ['The people'] }, '', {}, going())).toBeUndefined();
+    await expect(asked()).rejects.toThrow('The draft didn’t pass the checks.');
 
     // A line longer than the bank's notes hold is none either, and nothing is sent.
     failing.world.written = { ok: true, words: 'I swapped the ferry rota round.', broken: [] };

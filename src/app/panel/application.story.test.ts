@@ -238,6 +238,29 @@ describe('the story card in the side panel', () => {
     expect(world.stories).toEqual([]);
   });
 
+  it('stays as it was, and says it’ll ask again, where turning the kind off can’t be kept', async () => {
+    const { app, world } = await filled();
+    world.cannotTurnOff = true;
+
+    await app.turnOffStory(said(TOLD), undefined);
+
+    const seen = application(app.seen());
+    expect(seen.story?.closed).toBe(false);
+    expect(seen.said).toEqual({ id: 'e5', what: 'still-asked' });
+    expect(world.stories).toEqual([]);
+  });
+
+  it('offers a story it couldn’t keep to the question’s card all the same, and says it isn’t kept', async () => {
+    const { app, world } = await filled();
+    world.cannotKeepStory = true;
+
+    await app.tellStory(said(TOLD), undefined);
+
+    const seen = application(app.seen());
+    expect(seen.story).toMatchObject({ closed: true, told: TOLD });
+    expect(seen.said).toEqual({ id: 'e5', what: 'story-unkept' });
+  });
+
   it('keeps what they’d said in their own words as the kind’s turned off', async () => {
     const { app, world } = await filled();
 

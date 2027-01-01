@@ -377,11 +377,16 @@ export function createApplication({
     changingAt = undefined;
     if (choice === 'myself') aiHeld = true;
     chosenHere.set(at.key, choice);
+    let kept = true;
     if (at.company !== undefined && noAi !== undefined) {
-      const kept = await noAi.keep(at.company, choice).catch(() => false);
+      kept = await noAi.keep(at.company, choice).catch(() => false);
       if (kept) chosenHere.delete(at.key);
     }
     await lookNow();
+    // It holds here either way: not kept for the company, its next application asks again.
+    if (!kept && seen.is === 'application' && noAiAt?.key === at.key) {
+      show({ ...seen, said: { id: '', what: 'choice-unkept' } });
+    }
   };
 
   /** One thing done on the page at a time, and a fresh look if the page changed under it. */

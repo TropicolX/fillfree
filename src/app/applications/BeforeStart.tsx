@@ -1,7 +1,11 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { Said, StoryFields } from '../../bank/entry';
 import { questionOf, type Standing } from '../../bank/standing';
 import type { Topic } from '../../engine/classify';
+import { ERRORS } from '../../errors/errors';
+import { Failure, ShownAt } from '../../errors/Failure';
+import { NotSaved } from '../../errors/NotSaved';
+import { logger } from '../../lib/logger';
 import type { QueueItem } from '../../queue/item';
 import type { QuestionKind } from '../../questions/kind-names';
 import { AnswerCard, choicesOf } from '../onboarding/AnswerCard';
@@ -142,7 +146,11 @@ export function BeforeStart({
   onChecking,
 }: BeforeStartProps) {
   const heading = useId();
+  const shown = useContext(ShownAt);
   const [asks, setAsks] = useState<StartAsks>();
+  const [unread, setUnread] = useState(false);
+  // What the card asking now couldn't save, by its key, and the way to save it again.
+  const [unsaved, setUnsaved] = useState<{ key: string; again: () => Promise<void> }>();
   // Read again after each answer, so a question it answers, in any form's words, goes.
   const [answered, setAnswered] = useState(0);
   // Answered or left on this visit, by their keys: not asked again here, though a form may
@@ -170,11 +178,15 @@ export function BeforeStart({
       (found) => {
         if (gone) return;
         setAsks(found);
+        setUnread(false);
         setPicking(undefined);
       },
       // Unread, nothing is asked here: each application asks as it comes up.
-      () => {
-        if (!gone) setAsks({ cards: [], asked: [], pieces: [], captures: [] });
+      (error: unknown) => {
+        logger.warn('Applications: what the waiting applications ask couldn’t be read', error);
+        if (gone) return;
+        setAsks({ cards: [], asked: [], pieces: [], captures: [] });
+        setUnread(true);
       },
     );
     return () => {
@@ -200,41 +212,46 @@ export function BeforeStart({
   useEffect(() => {
     if (moved.current) question.current?.focus();
   }, [now?.key]);
-  if (now === undefined) return null;
+  if (now === undefined) {
+    return unread ? <Failure error={ERRORS.asksUnread} role="status" {...shown} /> : null;
+  }
   const titles = new Map(waiting.map(({ id, title }) => [id, title]));
   const addresses = new Map(waiting.map(({ id, address }) => [id, address]));
   const tapping = 'capture' in now ? tapCardOf(now.capture) : undefined;
   const picked = picking?.key === now.key ? picking.choice : undefined;
-  // Kept, the questions are read again, and what it answers goes; not, it can be picked again.
+  // Kept, the questions are read again, and what it answers goes; not, its card says so.
   // A form whose choices the answer doesn't fit still asks it in the same words: it's not asked
   // again here, where a second answer would only take the first's place.
-  const keeping = (choice: string, kept: Promise<unknown>) => {
+  const keeping = async (choice: string, keep: () => Promise<unknown>): Promise<void> => {
     moved.current = true;
     const { key } = now;
     setPicking({ key, choice });
-    kept.then(
-      () => {
-        setDone((then) => [...then, key]);
-        setAnswered((times) => times + 1);
-      },
-      () => {
-        setPicking(undefined);
-      },
-    );
+    await saving(key, keep);
+  };
+  const saving = async (key: string, keep: () => Promise<unknown>): Promise<void> => {
+    try {
+      await keep();
+    } catch (error) {
+      logger.error('Applications: an answer given before the start wasn’t saved', error);
+      // It stays as they picked it, and says so, to be tried again or answered another way.
+      setUnsaved({ key, again: () => saving(key, keep) });
+      return;
+    }
+    setUnsaved(undefined);
+    setDone((then) => [...then, key]);
+    setAnswered((times) => times + 1);
   };
   const later = () => {
     moved.current = true;
+    setUnsaved(undefined);
     setDone((then) => [...then, now.key]);
   };
-  // Done with, a story card goes, and once what it was told is kept, the questions are read
-  // again, for any other it answers.
+  // Done with, a story card goes once what it was told is kept, and the questions are read again,
+  // for any other it answers.
   const told = () => {
     moved.current = true;
     const { key } = now;
-    setDone((then) => [...then, key]);
-    void stories?.kept(key).then(() => {
-      setAnswered((times) => times + 1);
-    });
+    void saving(key, () => stories?.kept(key) ?? Promise.resolve());
   };
   // A tap card's answer, kept under the question's words for every run asking it alike, and on
   // its kind's shelf where it has one, as the side panel keeps it; a why, for its application
@@ -246,36 +263,29 @@ export function BeforeStart({
     keepingTaps.current = key;
     const { question: asked, kind, topic, from } = capture;
     const [only] = from;
-    if (kind === 'why') {
-      const kept =
-        only === undefined || telling === undefined
-          ? Promise.reject(new Error('There’s no application to keep it for.'))
-          : telling.answerFor(only, { question: asked, words });
-      kept.catch(() => {
-        if (keepingTaps.current === key) keepingTaps.current = undefined;
-      });
-      keeping(words, kept);
-      return;
-    }
-    const kept = asking.keep({ question: asked, topic, words }).then(async () => {
+    const keep = async () => {
+      if (kind === 'why') {
+        if (only === undefined || telling === undefined) {
+          throw new Error('There’s no application to keep it for.');
+        }
+        await telling.answerFor(only, { question: asked, words });
+        return;
+      }
+      await asking.keep({ question: asked, topic, words });
       if (kind !== 'how-you-work' && kind !== 'about-you') return;
       const taps = Object.values(tapped).flat();
       const profileId = asks?.profile?.id ?? null;
       // Kept on its shelf or not, the answer is kept for the runs.
       await telling?.shelve({ kind, words, taps, profileId }).catch(() => undefined);
-    });
-    kept.catch(() => {
+    };
+    void keeping(words, keep).finally(() => {
       if (keepingTaps.current === key) keepingTaps.current = undefined;
     });
-    keeping(words, kept);
   };
   // "Don't ask me this kind again": the card goes, and the questions are read again without it.
   const turnOff = (kind: QuestionKind) => {
     moved.current = true;
-    setDone((then) => [...then, now.key]);
-    void telling?.turnOff(kind).then(() => {
-      setAnswered((times) => times + 1);
-    });
+    void saving(now.key, () => telling?.turnOff(kind) ?? Promise.resolve());
   };
   // Kept, the piece goes and the questions are read again, for what it answers; not, it says so.
   const settling = (piece: PieceAsked, answer: OneTapAnswer) => {
@@ -308,7 +318,7 @@ export function BeforeStart({
             question={question}
             heading="h4"
             onAnswer={(standing) => {
-              keeping(standing.choice, asking.save(standing));
+              void keeping(standing.choice, () => asking.save(standing));
             }}
             onLater={later}
             onDeclineAll={undefined}
@@ -323,7 +333,7 @@ export function BeforeStart({
             question={question}
             heading="h4"
             onAnswer={(standing) => {
-              keeping(standing.choice, asking.save(standing));
+              void keeping(standing.choice, () => asking.save(standing));
             }}
             onLater={later}
             onDeclineAll={undefined}
@@ -377,11 +387,12 @@ export function BeforeStart({
             picked={picked}
             onAnswer={(words, pill) => {
               const { keptAs, topic } = now.own;
-              keeping(pill ?? words, asking.keep({ question: keptAs, topic, words }));
+              void keeping(pill ?? words, () => asking.keep({ question: keptAs, topic, words }));
             }}
             onLater={later}
           />
         )}
+        {unsaved?.key === now.key && <NotSaved again={unsaved.again} {...shown} />}
         <p className={styles['asked']}>
           {tapping?.kind === 'why'
             ? whyAskedBy(now.from, titles, companies)

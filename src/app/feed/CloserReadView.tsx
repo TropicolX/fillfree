@@ -1,7 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { describeError, type ErrorAction } from '../../ai/error-messages';
 import { toProviderError } from '../../ai/errors';
+import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
+import { Trouble } from '../../errors/Trouble';
+import { logger } from '../../lib/logger';
 import { nothingHeld, type CloserRead } from '../../jobs/fit/closer-read';
 import { Button, ButtonLink } from '../../ui/components/Button';
 import { hrefOf } from '../router';
@@ -32,7 +35,9 @@ type Step =
       action?: ErrorAction | undefined;
     }
   /** No AI of theirs could read it by the press. */
-  | { step: 'gone' };
+  | { step: 'gone' }
+  /** Whether one can, or has, couldn't be read. */
+  | { step: 'unread' };
 
 export function CloserReadView({
   jobId,
@@ -47,6 +52,7 @@ export function CloserReadView({
   const heading = useId();
   const why = useId();
   const [here, setHere] = useState<{ jobId: string } & Step>();
+  const [looks, setLooks] = useState(0);
   useEffect(() => {
     let live = true;
     reads.of(jobId).then(
@@ -58,13 +64,15 @@ export function CloserReadView({
             : { jobId, step: 'ask', offer: found.offer },
         );
       },
-      // A read that can't be offered is left out: the fit above is whole without it.
-      () => undefined,
+      (error: unknown) => {
+        logger.warn('Jobs: an AI’s read of a job couldn’t be looked for', error);
+        if (live) setHere({ jobId, step: 'unread' });
+      },
     );
     return () => {
       live = false;
     };
-  }, [reads, jobId]);
+  }, [reads, jobId, looks]);
 
   // Where the press left the keyboard, the next step takes it: the line, the read, or the way on.
   const pressed = useRef(false);
@@ -75,7 +83,7 @@ export function CloserReadView({
   const away = useRef<HTMLAnchorElement>(null);
   const step = here?.jobId === jobId ? here : undefined;
   useEffect(() => {
-    if (!pressed.current || step === undefined) return;
+    if (!pressed.current || step === undefined || step.step === 'unread') return;
     if (step.step !== 'reading') pressed.current = false;
     if (document.activeElement !== null && document.activeElement !== document.body) return;
     const next =
@@ -86,6 +94,17 @@ export function CloserReadView({
   }, [step]);
 
   if (step === undefined) return null;
+  if (step.step === 'unread') {
+    return (
+      <Trouble
+        error={ERRORS.closerReadUnread}
+        step="jobs"
+        onAgain={() => {
+          setLooks((count) => count + 1);
+        }}
+      />
+    );
+  }
 
   const ask = (offer: Offer) => {
     pressed.current = true;

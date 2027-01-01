@@ -1,5 +1,6 @@
 import type { Steps, Where } from '../../bank/entry';
 import type { Answers } from '../../engine/plan';
+import { logger } from '../../lib/logger';
 import type { Profile } from '../../profiles/profile';
 import type { Moment } from '../../questions/choices/suggested';
 import { namedOn } from '../../writing/people';
@@ -73,6 +74,12 @@ export function telling(
     }
   };
 
+  /** Says what went wrong with a story's question, where the panel still shows it. */
+  const say = (at: string, said: NonNullable<Applying['said']>): void => {
+    const now = shown();
+    if (now?.at === at) desk.show({ ...now.seen, said });
+  };
+
   /**
    * The panel with what their AI suggested for the story card on it, which whatever waited on the
    * page as it came didn't see.
@@ -114,7 +121,7 @@ export function telling(
    * Keeps the story as it was told, as one entry of the answer bank, and closes its card: the
    * question's own card asks it now, offering what they told it. `then` is given the entry kept
    * before the card closes, so the question's card comes with what it brings (the payoff). A
-   * story that can't be kept is still offered as they told it.
+   * story that can't be kept is still offered as they told it, and that it wasn't is said.
    */
   const tell = async (
     steps: Steps,
@@ -129,7 +136,10 @@ export function telling(
       known: story.known,
       ...(where === undefined ? {} : { where }),
     });
-    const kept = await stories.keep(fields).catch(() => undefined);
+    const kept = await stories.keep(fields).catch((error: unknown) => {
+      logger.error('Panel: a story told on its card wasn’t kept', error);
+      return undefined;
+    });
     if (kept !== undefined) {
       await then?.({
         tabId: seen.tabId,
@@ -140,6 +150,7 @@ export function telling(
       });
     }
     closeAt(at, fields.words);
+    if (kept === undefined) say(at, { id: story.id, what: 'story-unkept' });
   };
 
   /** Closes the story card with nothing told: the question's own card asks it. */
@@ -221,12 +232,20 @@ export function telling(
 
     /**
      * "Don't ask me for stories again": kept as a setting, and the card closed as `type` closes it,
-     * as what they'd said on it is still theirs.
+     * as what they'd said on it is still theirs. Where it can't be kept, the card stays as it was,
+     * and says it'll ask again.
      */
     turnOff: async (steps: Steps | undefined, where: Where | undefined): Promise<void> => {
-      if (shown() === undefined) return;
+      const now = shown();
+      if (now === undefined) return;
+      try {
+        await turnOffKind?.('a-time-when');
+      } catch (error) {
+        logger.error('Panel: “Don’t ask me for stories again” wasn’t kept', error);
+        say(now.at, { id: now.story.id, what: 'still-asked' });
+        return;
+      }
       await type(steps, where);
-      await turnOffKind?.('a-time-when').catch(() => undefined);
     },
   };
 }

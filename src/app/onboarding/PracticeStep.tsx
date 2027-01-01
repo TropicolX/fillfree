@@ -54,6 +54,15 @@ function planOf(shown: HTMLFormElement, read: Answers) {
   return { steps, whyControl: why === undefined ? undefined : ids.elementOf(why.field.id)?.id };
 }
 
+/** Where the form stands before a run: what code can fill of it, if anything. */
+const before = (steps: readonly Step[], read: Answers): PracticeRun => {
+  const count = fillable(steps);
+  if (read.profileUnread === true) return { state: 'unread' };
+  return count === 0
+    ? { state: 'empty' }
+    : { state: 'ready', fillable: count, total: steps.length };
+};
+
 /**
  * "watch it work." (SPEC 4.1, step 7): the practice run, a made-up employer's application for the
  * job the person does, with fillfree's side panel beside it. "Fill it" runs the real engine on it
@@ -76,7 +85,7 @@ export function PracticeStep({
   onAddResume: () => void;
   /**
    * The person's AI writing the why card's draft, if one can (SPEC 4.1, step 7); nothing when none
-   * is connected or it fails, and the card's own sentence stands.
+   * is connected, and it rejects where it fails: the card's own sentence stands either way.
    */
   draftWhy?: (request: WhyRequest, signal: AbortSignal) => Promise<WhyDraft | undefined>;
 }) {
@@ -144,10 +153,7 @@ export function PracticeStep({
     const { steps, whyControl: control } = planOf(form.current, answers);
     setPlanned(steps);
     setWhyControl(control);
-    const count = fillable(steps);
-    setRun(
-      count === 0 ? { state: 'empty' } : { state: 'ready', fillable: count, total: steps.length },
-    );
+    setRun(before(steps, answers));
   }, [answers]);
   const replan = () => {
     if (answers === undefined || form.current === null) return;
@@ -249,10 +255,7 @@ export function PracticeStep({
     const { steps, whyControl: control } = planOf(shown, answers);
     setPlanned(steps);
     setWhyControl(control);
-    const count = fillable(steps);
-    setRun(
-      count === 0 ? { state: 'empty' } : { state: 'ready', fillable: count, total: steps.length },
-    );
+    setRun(before(steps, answers));
   };
   // The why card's answer goes in as fillfree puts in any other: the real fill, with its ring.
   const putWhy = ({ words, keep, taps, edited }: WhyAnswer) => {
@@ -361,8 +364,8 @@ export function PracticeStep({
                         signal,
                       );
                       return byAi === undefined
-                        ? { words: sentenceOf(taps, line), byAi: false }
-                        : { words: draftWords(byAi), byAi: true, forJob: byAi.forJob };
+                        ? { words: sentenceOf(taps, line), by: 'taps' }
+                        : { words: draftWords(byAi), by: 'ai', forJob: byAi.forJob };
                     })
                   }
                   takeFocus={cardFocus}

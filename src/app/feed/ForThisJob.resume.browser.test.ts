@@ -160,17 +160,20 @@ describe('the way to a job’s resume, under its ways', () => {
     });
   });
 
-  it('is left out where it can’t be read, and logs why', async () => {
+  it('says it couldn’t be read, the way to its letter still there', async () => {
     const { render } = world();
-    render(undefined, { wayIn: () => Promise.reject(new Error('Not read.')) });
-    await vi.waitFor(() => {
-      expect(logged).toContainEqual({
-        level: 'warn',
-        message: 'Jobs: the way to a job’s resume couldn’t be read',
-      });
-    });
-    await vi.waitFor(() => {
-      expect(document.querySelector('p')).toBeNull();
+    render(
+      { wayIn: () => Promise.resolve({ profileId: 'p1', asked: true }) },
+      { wayIn: () => Promise.reject(new Error('Not read.')) },
+    );
+    await expect
+      .element(page.getByText('fillfree couldn’t read what’s made for this job.'))
+      .toBeVisible();
+    await expect.element(page.getByRole('link', { name: 'Write the cover letter it asks for' })).toBeVisible();
+    expect(tailor().elements()).toEqual([]);
+    expect(logged).toContainEqual({
+      level: 'warn',
+      message: 'Jobs: the way to a job’s resume couldn’t be read',
     });
   });
 

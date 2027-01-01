@@ -96,6 +96,8 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
     letters: {},
     lettersAsked: [],
     cannotKeep: false,
+    cannotKeepResume: false,
+    cannotTurnOff: false,
     answersInBank: false,
     earlier: [],
     theirs: { applying: [], worked: [] },
@@ -341,6 +343,7 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
       world.went.push({ tabId, address });
     },
     keepResume: (profileId, file) => {
+      if (world.cannotKeepResume) return Promise.reject(new Error('The disk is full.'));
       world.kept.push([profileId, file.name]);
       return Promise.resolve();
     },
@@ -451,6 +454,7 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
       },
     },
     turnOffKind: (kind) => {
+      if (world.cannotTurnOff) return Promise.reject(new Error('The store can’t be written to.'));
       world.turnedOff.push(kind);
       return Promise.resolve();
     },

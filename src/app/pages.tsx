@@ -154,7 +154,7 @@ export interface PageServices {
   /** Each application on its own page, kept read by its id (SPEC 4.11). */
   application: (id: string) => Live<Reading>;
   /** Each application's interviews, found in their calendars (SPEC 4.12). */
-  interviews: (id: string) => Live<readonly KeptInterview[] | undefined>;
+  interviews: (id: string) => Live<readonly KeptInterview[] | 'unread' | undefined>;
   /** Reads every interview with its application, for each visit to the Interviews page (SPEC 4.12). */
   allInterviews: () => Live<InterviewsRead | 'unread' | undefined>;
   /** Reads the calendars not read lately, as the Interviews page opens (`readAsItOpens`). */

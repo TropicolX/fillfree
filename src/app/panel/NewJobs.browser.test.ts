@@ -136,7 +136,15 @@ describe('new jobs in the panel, away from a job', () => {
     ]);
   });
 
-  it('isn’t there with none new or none kept, or while either is read, or where the jobs can’t be', () => {
+  it('says where the jobs can’t be read, but where their applications can’t be either, as that’s said over it', () => {
+    const host = shown('unread', { cards: [], goal: null });
+    expect(host.textContent).toMatch(/^fillfree couldn’t read your jobs\.Try again/u);
+    root?.unmount();
+    root = undefined;
+    expect(shown('unread', 'unread').textContent).toBe('');
+  });
+
+  it('isn’t there with none new or none kept, or while either is read', () => {
     for (const [kept, search] of [
       [
         { since: [], any: true },
@@ -148,7 +156,6 @@ describe('new jobs in the panel, away from a job', () => {
       ],
       [undefined, { cards: [], goal: null }],
       [{ since: KEPT, any: true }, undefined],
-      ['unread', { cards: [], goal: null }],
     ] as const) {
       const host = shown(kept, search);
       expect(host.textContent).toBe('');

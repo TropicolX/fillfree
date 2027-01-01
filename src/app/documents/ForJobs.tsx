@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { ERRORS } from '../../errors/errors';
+import { Trouble } from '../../errors/Trouble';
 import { Button } from '../../ui/components/Button';
 import { hrefOf } from '../router';
 import styles from './documents-page.module.css';
@@ -17,7 +19,7 @@ import { DOT } from '../../lib/text';
 /** As many as show before the rest are asked for. */
 export const NEWEST = 5;
 
-export function ForJobs({ jobs }: { jobs: readonly JobRow[] }) {
+export function ForJobs({ jobs }: { jobs: readonly JobRow[] | 'unread' }) {
   const heading = useId();
   const [all, setAll] = useState(false);
   /** The first of the rest, which the keyboard goes to once they show. */
@@ -26,6 +28,7 @@ export function ForJobs({ jobs }: { jobs: readonly JobRow[] }) {
     if (all) next.current?.focus();
   }, [all]);
 
+  if (jobs === 'unread') return <Trouble error={ERRORS.forJobsUnread} step="documents" />;
   if (jobs.length === 0) return null;
   const shown = all ? jobs : jobs.slice(0, NEWEST);
   return (

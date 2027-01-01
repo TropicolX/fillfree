@@ -15,6 +15,7 @@ import { LineBox } from '../../ui/components/LineBox';
 import styles from '../../ui/components/tap-card.module.css';
 import { WaitWords } from '../../ui/components/Waiting';
 import { useGrow } from '../../ui/grow';
+import { logger } from '../../lib/logger';
 import {
   HookTicks,
   searchHooks,
@@ -23,6 +24,7 @@ import {
   type SearchStep,
   type SiteStep,
 } from './HookTicks';
+import { DraftNote, type DraftBy } from './DraftNote';
 import { PartBox } from './PartBox';
 import { NOT_ASKED } from './not-asked';
 import type { TapKind } from './seen';
@@ -198,9 +200,9 @@ export function TapCard({
   const [draft, setDraft] = useState<string>();
   // The taps brought back from the draft: they come in from the left, as a step gone back to does.
   const [back, setBack] = useState(false);
-  // The draft as "Write it" wrote it, before any change of theirs, and whether their AI did.
-  const written = useRef('');
-  const [byAi, setByAi] = useState(false);
+  // The draft as "Write it" wrote it, before any change of theirs, and who did.
+  const [written, setWritten] = useState('');
+  const [by, setBy] = useState<DraftBy>('taps');
   // A draft their AI is writing: the card says so in words, and they can stop waiting.
   const [writing, setWriting] = useState(false);
   const stopWriting = useRef<() => void>(undefined);
@@ -292,16 +294,16 @@ export function TapCard({
       : { className: styles['inside'] };
   const lead = inside === undefined ? 'primary' : 'secondary';
   /** Shows a draft to change, as it was written. */
-  const showDraft = (words: string, ai: boolean) => {
-    written.current = words;
-    setByAi(ai);
+  const showDraft = (words: string, by: DraftBy) => {
+    setWritten(words);
+    setBy(by);
     setDraft(words);
     landing.start();
   };
   /**
    * "Write it": the draft from the taps and the line, their AI's where it writes it, else code's.
    * Whichever comes first, their AI's words, a failure or their stopping it, settles it; all but
-   * the words leave code's draft, and stop the request.
+   * the words leave code's draft, and stop the request; a failure is said.
    */
   const writeIt = () => {
     const words = write(tapped, line.trim(), said);
@@ -311,18 +313,19 @@ export function TapCard({
     }
     moved.current = true;
     if (writeByAi === undefined) {
-      showDraft(words, false);
+      showDraft(words, 'taps');
       return;
     }
     const stop = new AbortController();
     let settled = false;
-    const settle = (wrote: string | undefined) => {
+    const settle = (wrote: string | undefined, failed = false) => {
       if (settled) return;
       settled = true;
       stopWriting.current = undefined;
       setWriting(false);
       const theirs = wrote?.trim() ?? '';
-      showDraft(theirs === '' ? words : theirs, theirs !== '');
+      if (theirs !== '') showDraft(theirs, 'ai');
+      else showDraft(words, failed ? 'taps, not the AI' : 'taps');
     };
     stop.signal.addEventListener('abort', () => {
       settle(undefined);
@@ -333,9 +336,15 @@ export function TapCard({
     setWriting(true);
     // The keyboard stays on the card, at its question, while the button it pressed is gone.
     asking.current?.focus();
-    void writeByAi(tapped, line.trim(), said, stop.signal).then(settle, () => {
-      settle(undefined);
-    });
+    void writeByAi(tapped, line.trim(), said, stop.signal).then(
+      (wrote) => {
+        settle(wrote);
+      },
+      (error: unknown) => {
+        if (!settled) logger.warn('Panel: the AI couldn’t write a card’s draft', error);
+        settle(undefined, true);
+      },
+    );
   };
 
   if (draft !== undefined) {
@@ -359,11 +368,18 @@ export function TapCard({
             }}
           />
           <LandsOver landing={landing} box={draftBox} words={draft} look={styles['box']} />
-          <p className={styles['note']}>
-            {byAi
-              ? 'Your AI wrote this from your taps. Change anything before you use it.'
-              : 'From your taps. Change anything before you use it.'}
-          </p>
+          <DraftNote
+            by={by}
+            className={styles['note']}
+            again={
+              draft === written
+                ? () => {
+                    setDraft(undefined);
+                    writeIt();
+                  }
+                : undefined
+            }
+          />
           {left !== '' && <p className={styles['note']}>{left}</p>}
           <div className={styles['actions']} inert={landing.writing}>
             {empty && (
@@ -379,7 +395,7 @@ export function TapCard({
                   setEmpty(true);
                   return;
                 }
-                onUse({ words, tapped, line: line.trim(), drafted: written.current });
+                onUse({ words, tapped, line: line.trim(), drafted: written });
               }}
             >
               Use this

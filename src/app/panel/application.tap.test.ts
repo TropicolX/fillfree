@@ -182,6 +182,17 @@ describe('the tap card in the side panel', () => {
     expect(application(app.seen()).tap?.closed).toBe(true);
   });
 
+  it('stays, and says it’ll ask again, where turning the kind off can’t be kept', async () => {
+    const { app, world } = await filled(howForm());
+    world.cannotTurnOff = true;
+
+    await app.turnOffTaps();
+
+    const seen = application(app.seen());
+    expect(seen.tap?.closed).toBe(false);
+    expect(seen.said).toEqual({ id: seen.tap?.id, what: 'still-asked' });
+  });
+
   it('opens no capture card for a question the form doesn’t require, which is theirs to leave', async () => {
     const { app } = await filled([
       field('e1', 'First name'),

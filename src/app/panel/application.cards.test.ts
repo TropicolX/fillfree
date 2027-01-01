@@ -286,14 +286,17 @@ describe('an answer given on a card, kept for the next form', () => {
     expect(world.keptAnswers).toEqual([]);
   });
 
-  it('puts the answer in the form though it can’t be kept', async () => {
+  it('puts the answer in the form though it can’t be kept, and says it wasn’t', async () => {
     const { app, world, fields } = await filled();
     world.cannotKeep = true;
 
     await app.answer('e3', NO);
 
     expect(fields.find(({ id }) => id === 'e3')?.value).toBe('No');
-    expect(application(app.seen())).toMatchObject({ said: null, aside: [] });
+    expect(application(app.seen())).toMatchObject({
+      said: { id: 'e3', what: 'unkept' },
+      aside: [],
+    });
     expect(asking(app)).toBe(HEARD);
   });
 

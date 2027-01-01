@@ -20,6 +20,8 @@ export interface Adding {
 export type RunState =
   /** Nothing to fill a form with: no resume read and no answer saved. */
   | { state: 'empty' }
+  /** Their profile couldn't be read, so what it could fill isn't known. */
+  | { state: 'unread' }
   /** A profile, but nothing in it or in the saved answers that this form asks for. */
   | { state: 'nothing'; yours: number }
   /**
@@ -71,6 +73,8 @@ export function statusOf(run: RunState): string {
   switch (run.state) {
     case 'empty':
       return 'Nothing to fill this with yet.';
+    case 'unread':
+      return ERRORS.profileUnread.words;
     case 'nothing':
       return run.yours === 0
         ? 'Nothing left to fill here.'

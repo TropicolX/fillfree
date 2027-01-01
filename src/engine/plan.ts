@@ -39,6 +39,8 @@ export interface FileToAttach {
 export interface Answers {
   /** The resume profile this application uses, if there is one. */
   profile: Profile | undefined;
+  /** There may be one: it couldn't be read. */
+  profileUnread?: boolean;
   /**
    * Every resume profile they have, where they can be read: what's true is shared (SPEC 4.14), so
    * a years question counts the jobs on all of them (`withEveryJob`). Left out, only the profile

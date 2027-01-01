@@ -5,7 +5,9 @@ import type { Connections } from '../../ai/connections';
 import { FREE_CONNECTION_ID } from '../../ai/openrouter/free-connection';
 import { aiWords } from '../../ai/error-messages';
 import { PROVIDERS, type ProviderKind } from '../../ai/providers';
+import { ERRORS } from '../../errors/errors';
 import { ErrorCode } from '../../errors/Failure';
+import { Trouble } from '../../errors/Trouble';
 import { capitalized } from '../../lib/text';
 import type { SettingsRepository } from '../../storage/settings';
 import { Button } from '../../ui/components/Button';
@@ -136,6 +138,7 @@ export function AiStep({
   continueWords?: string;
 }) {
   const [list, setList] = useState<readonly Connection[]>();
+  const [unread, setUnread] = useState(false);
   /** The ones they'd connected whose key or sign-in isn't here, by their ids. */
   const [signedOut, setSignedOut] = useState<ReadonlySet<string>>(new Set());
   const [news, setNews] = useState('');
@@ -169,7 +172,7 @@ export function AiStep({
         if (found.length > 0) markDone.current();
       },
       () => {
-        if (shown) setList([]);
+        if (shown) setUnread(true);
       },
     );
     return () => {
@@ -179,6 +182,7 @@ export function AiStep({
   const connected = list ?? [];
   const any = connected.length > 0;
   useEnterToContinue(onContinue, any);
+  if (unread) return <Trouble page error={ERRORS.aiRead} step="ai" />;
   // The connections take a moment to read, and a card that changes as they arrive would jump.
   if (list === undefined) return null;
   const has = (kind: Connection['kind']) =>

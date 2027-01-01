@@ -101,8 +101,8 @@ Fills on setup's practice form aren't counted.
 - `Workday`, `Greenhouse`, `Lever`, `Ashby`, `LinkedIn`, `another site`
 
 `<code>` is one of fillfree's error codes, the code you see with an error. Its hundred says where
-the cause is: E1 fillfree's own data on your device, E2 your AI, E3 the page and the fill, E4
-files, E5 the browser and the device, E6 job boards and other sites. Each code's cause is in
+the cause is: E1 and E7 fillfree's own data on your device, E2 your AI, E3 the page and the fill,
+E4 files, E5 the browser and the device, E6 job boards and other sites. Each code's cause is in
 `src/errors/errors.ts` and `src/errors/ai.ts`.
 
 ```text
@@ -111,13 +111,14 @@ E120 E121 E122 E123 E124 E125 E126 E127 E128 E129 E130 E131 E132 E133 E134 E135 
 E139 E140 E141 E142 E143 E144 E145 E146 E147 E148 E149 E150 E151 E152 E153 E154 E155 E156 E157
 E158 E159 E160 E161 E162 E163 E164 E165 E166 E167 E168 E169 E170 E171 E172 E173 E174 E175 E176
 E177 E178 E179 E180 E181 E182 E183 E184 E185 E186 E187 E188 E189 E190 E191 E192 E193 E194 E195
-E196 E197 E198
+E196 E197 E198 E199
 E201 E202 E203 E204 E205 E206 E207 E208 E209 E210 E211 E212 E213 E214 E215 E216 E217 E218 E219
-E220 E221 E222 E223 E224 E225 E226 E227 E228 E229 E230
+E220 E221 E222 E223 E224 E225 E226 E227 E228 E229 E230 E231
 E301 E302 E303 E304 E305 E306 E307 E308 E309 E310 E311 E312 E313 E314 E315 E316 E317 E318 E319
 E401 E402 E403 E404 E405 E406 E407 E408 E409 E410
 E501 E502 E503 E504 E505 E506 E507 E508 E509 E510
 E601 E602 E603 E604 E605 E606 E607 E608 E609 E610 E611 E612
+E700 E701 E702 E703 E704 E705 E706 E707 E708 E709 E710 E711 E712 E713 E714 E715
 ```
 
 ## Where they go

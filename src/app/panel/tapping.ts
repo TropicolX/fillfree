@@ -3,6 +3,7 @@ import type { BankEntry } from '../../bank/entry';
 import { typedOf } from '../../bank/new-facts';
 import type { Answers } from '../../engine/plan';
 import type { PostingHooks } from '../../research/ai-hooks';
+import { logger } from '../../lib/logger';
 import type { Hook } from '../../research/hooks';
 import type { Why } from '../../tracker/record';
 import { stepsLeft } from '../../engine/run';
@@ -577,11 +578,25 @@ export function tapping(
       close();
     },
 
-    /** "Don't ask me this kind again": kept as a setting, and the question's own card asks it. */
+    /**
+     * "Don't ask me this kind again": kept as a setting, and the question's own card asks it. Where
+     * it can't be kept, the card stays, and says it'll ask again.
+     */
     turnOff: async (): Promise<void> => {
-      const now = close();
+      const now = shown();
       if (now === undefined) return;
-      await turnOffKind?.(now.tap.kind).catch(() => undefined);
+      try {
+        await turnOffKind?.(now.tap.kind);
+      } catch (error) {
+        logger.error('Panel: “Don’t ask me this kind again” wasn’t kept', error);
+        const after = shown();
+        if (after?.at === now.at) {
+          desk.show({ ...after.seen, said: { id: now.tap.id, what: 'still-asked' } });
+        }
+        return;
+      }
+      if (shown()?.at === now.at) close();
+      else closed.add(now.at);
     },
   };
 }
