@@ -90,13 +90,26 @@ const ROLE_AFTER = new RegExp(
   'gu',
 );
 
+/** What's followed by "at" and where somebody works: "the team at", "I was at", "nights at". */
+const WORKS_THERE = `(?:${ROLE_WORDS}|team|crew|staff|[Ss]upport|[Ss]ales|nobody|everyone|worker|ward|office|shop|desk|shift|night|day|week|month|year|job|role)s?|was|were|is|am|are|be|been|work|worked|working|based|started|bounces`;
+
+/** What's followed by "in" and what a thing is kept or made in: "it was in", "I built it in". */
+const MADE_IT =
+  'it|them|this|that|all|everything|be|is|was|were|been|built|made|wrote|written|kept|done|stored|saved|tracked';
+
 /**
- * Words just before a name that make it where they were or what they used, and not someone: "at
- * Harbour Ferries", "at Kelp & Line", "in Excel", "using Knotwise". Not where it's done to a person:
- * "shouted at Tunde", "confided in Priya".
+ * Words just before a name that say it's where they were or what they used: "the team at Harbour
+ * Ferries", "at Kelp & Line", "it was in Excel", "using Knotwise". Only where they plainly do, as a
+ * name sent by mistake is worse than a tool's left out: "I shouted at Tunde" and "I called in Priya"
+ * are of people.
  */
-const NOT_SOMEONE =
-  /(?:(?<!\b(?:shout|yell|scream|snap|laugh|smil|star|look|glar|sw[eo]ar|wav)\p{L}* |\b(?:angry|cross|mad|annoyed|furious) )\b[Aa]t|(?<!\b(?:confid|believ|trust)\p{L}* |\b(?:faith|confidence) )\b[Ii]n|\b[Uu]s(?:ing|ed)|\b(?:University|College|School|Bank|City|Port) of) (?:(?:\p{Lu}[\p{L}\p{N}’'-]* )+(?:&|or) )?$/u;
+const NOT_SOMEONE = new RegExp(
+  String.raw`(?:(?:^|[.!?:\n]["”)]*)\s*(?:At|In)|\b(?:${WORKS_THERE}) at|\b(?:${MADE_IT}) in|\b[Uu]s(?:ing|ed)|\b(?:University|College|School|Bank|City|Port) of) (?:(?:\p{Lu}[\p{L}\p{N}’'-]* )+(?:&|or) )?$`,
+  'u',
+);
+
+/** What follows who someone is, and goes on about them: "a client of ours", "a cook who left". */
+const STILL_THEM = /^ (?:of|who|whose|that|from|at|in|on|with|and|but|to|for|as)\b/;
 
 /** A name before what only a person does: "Tunde said", "Priya also asked". */
 const DOING = new RegExp(
@@ -143,7 +156,7 @@ const NOT_NAMES = new Set(
     'What Who Which There Here Now Today Yesterday Tomorrow Last Next After Before Once If So But ' +
     'And Or Yet Because Although Though While Since Until Unless Later Soon First Finally Also ' +
     'Even Still Just Only Again Instead However Meanwhile Eventually Together In On At For With ' +
-    'As During From To By Of Over Under Within Without About Across Around Between Through Like ' +
+    'As During From To By Of Using Used Over Under Within Without About Across Around Between Through Like ' +
     'Despite Dear Thanks Yes Hi Well Mr Mrs Ms Miss Mx Dr Prof Professor Sir Dame Chief Alhaji ' +
     'Alhaja Pastor Rev Engr ' +
     'Management Leadership Finance Sales Marketing Support Legal Operations Engineering Product ' +
@@ -290,9 +303,21 @@ export function peopleIn(
     for (const [, role = '', name = ''] of text.matchAll(CALLED)) sure(name, role);
     // A name the profile names before a role is the place, not the person: in "At Tola Foods, my
     // manager, Tola, showed me round", the manager is Tola.
-    for (const { 1: name = '', 2: after, 3: within, index } of text.matchAll(ROLE_AFTER))
-      if (!holds(nameIn(name), names) && !NOT_SOMEONE.test(text.slice(0, index)))
-        sure(name, after ?? within);
+    // So is one that's plainly where it was, where who comes after it goes on to do something: "At
+    // Kelpline, a customer gets an email".
+    for (const { 0: all, 1: found = '', 2: after = '', 3: within, index } of text.matchAll(
+      ROLE_AFTER,
+    )) {
+      const name = nameIn(found);
+      const rest = text.slice(index + all.length);
+      const isWhere =
+        /^(?:[Aa]n?|[Tt]he) /.test(after) &&
+        !all.endsWith(',') &&
+        /^(?: \p{Ll}|[’']s )/u.test(rest) &&
+        !STILL_THEM.test(rest) &&
+        NOT_SOMEONE.test(text.slice(0, index + found.indexOf(name)));
+      if (!holds(name, names) && !isWhere) sure(found, within ?? after);
+    }
     for (const [name] of text.matchAll(TITLED_NAME)) sure(name);
     for (const doing of text.matchAll(DOING))
       if (!likeAThing(doing[0], text, doing.index, lower)) maybe(doing[0], text, doing.index);
