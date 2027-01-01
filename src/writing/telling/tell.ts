@@ -106,12 +106,11 @@ export function tellingOf(answering: Answering): Telling {
   const when = whenWords(entry.when);
   const timing = timingOf(entry, jobs);
   const stories = (shown.stories ?? [])
-    .filter((story) => !story.private && story.id !== entry.id)
+    .filter((story) => !story.private && story.id !== entry.id && story.words.trim() !== '')
     .slice(0, MOST_STORIES)
     .map((story) =>
       sayingOf(answering, story.exactFigures)(confirmedIn({ question, entry: story })).trim(),
-    )
-    .filter((story) => story !== '');
+    );
   const said = facts.map(({ text }) => text).join('\n');
   const also = [
     when === undefined ? undefined : `When: ${when}.`,

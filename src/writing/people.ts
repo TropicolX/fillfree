@@ -213,6 +213,10 @@ export const keptIn = (told: readonly Said[]): string[] =>
 const again = (role: string) =>
   (role.charAt(0).toLowerCase() + role.slice(1)).replace(/^(?:an?|one of (?:my|our|the)) /, 'the ');
 
+/** A job's title, as a resume writes one with no "the": "reported to Operations Manager". */
+const JOB_TITLE =
+  /(?:^| )(?:Manager|Supervisor|Director|Coordinator|Administrator|Lead|Team|Engineer|Designer|Developer|Architect|Analyst|Consultant|Specialist|Technician|Officer|Executive|President|Editor|Recruiter)$/u;
+
 /**
  * The people named in their words, each once, with how a request says them: as the person said
  * (`told`, from the story card), else by who any of the words says they are, else "someone", then
@@ -236,7 +240,7 @@ export function peopleIn(
   /** Someone a role or a title says is a person: never taken for what the profile names. */
   const sure = (words: string, role?: string) => {
     const name = nameIn(words);
-    if (name === '') return;
+    if (name === '' || JOB_TITLE.test(name)) return;
     // A name they keep is theirs to send in any form: "Tunde" and "Tunde Bakare" are one person.
     if (kept.some((one) => partOf(one, name) || partOf(name, one))) return;
     // A name they said is no one is only that: "Ruby" the language, never Ruby Okafor.
