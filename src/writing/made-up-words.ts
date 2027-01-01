@@ -13,7 +13,11 @@ export const any = (...words: readonly string[]) =>
 
 /** ... or at the end of a joined one: "first-year", "ten-minute". */
 export const anyJoined = (...words: readonly string[]) =>
-  new RegExp(String.raw`(?<![\p{L}\p{N}])(?:${words.join('|')})${EDGE}`, 'iu');
+  new RegExp(
+    // But "last-minute" and "day-to-day" say no length of time.
+    String.raw`(?<![\p{L}\p{N}])(?<!last[ -](?=min)|-to-)(?:${words.join('|')})${EDGE}(?!-to-)`,
+    'iu',
+  );
 
 /** Words as they're compared: one kind of apostrophe, as an AI's answer and a person's may differ. */
 export const curled = (text: string) => text.replace(/['‘]/gu, '’');
@@ -75,13 +79,16 @@ const done = (...words: readonly string[]) =>
   );
 
 /** What a draft has somebody do on the way: a call, a check, a late night, a list. */
+/** Whose target or deadline it was, or of what: "the client’s", "our monthly sales". */
+const WHOSE_OR_WHAT = String.raw`(?:(?!(?:with|about|before|after|at|by|on|for|and|to|in|over) )[\p{L}’-]+ ){0,3}`;
+
 export const DONE: readonly Group[] = [
   [
     done(
       '(?:rang|phoned|on the phone)',
       'called (?:him|her|them|up|back|round)',
       // But not what a thing is called: "it’s called a muster".
-      String.raw`(?<!(?:is|are|was|were|’s|’re|something|systems?|apps?|tools?|sites?|dish|games?|places?|projects?|program(?:me)?s?) )called (?:my|our|the|a)`,
+      String.raw`(?<!(?:is|are|was|were|’s|’re|(?:some)?things?|process(?:es)?|drills?|methods?|features?|schemes?|courses?|events?|(?<=(?:things?|tools?|systems?|apps?) )(?:we|they)|systems?|apps?|tools?|sites?|dish|games?|places?|projects?|program(?:me)?s?) )called (?:my|our|the|a)`,
       String.raw`(?:gave|had) (?:\p{L}+ ){0,2}a (?:call|ring)`,
       'had to (?:call|ring|phone)',
     ),
@@ -98,7 +105,7 @@ export const DONE: readonly Group[] = [
   [
     done(
       // A deadline met is how it went, and no meeting.
-      String.raw`met (?:with|up|him|her|them|(?:my|our|the)(?! (?:\p{L}+ )?(?:deadline|date|target|goal|quota|budget|standard|need|demand)s?(?!\p{L})))`,
+      String.raw`met (?:with|up|him|her|them|(?:my|our|the)(?! ${WHOSE_OR_WHAT}(?:(?:deadline|date|target|goal|quota|budget|standard|need|demand|requirement|expectation)s?|criteria)(?!\p{L})))`,
       'sat down(?: with)?',
       'had a (?:meeting|chat)',
     ),
@@ -215,16 +222,21 @@ export const RESULTS: readonly Group[] = [
   [
     unlessDenied(
       'ahead of (?:time|schedule)|(?:on|in) time|on schedule',
-      '(?:met|made|hit) (?:the|our|my|every) (?:deadline|date)s?',
+      String.raw`(?:met|made|hit) (?:an?|the|our|my|every|all) ${WHOSE_OR_WHAT}(?:deadline|date)s?`,
     ),
     any(
       String.raw`ahead|(?:on|in) time|on schedule|before (?:the )?(?:deadline|time|\p{L}+day)`,
-      '(?:met|made|hit) (?:the |our |my |that |every )?(?:deadline|date)s?|made it (?:in|on|for|by)',
+      String.raw`(?:met|made|hit) ${WHOSE_OR_WHAT}(?:deadline|date)s?|made it (?:in|on|for|by)`,
+      String.raw`by ${WHOSE_OR_WHAT}deadline|never (?:once )?missed ${WHOSE_OR_WHAT}deadline`,
     ),
   ],
   [
-    unlessDenied('(?:met|hit|beat) (?:the|our|my|every) (?:target|goal|quota)s?'),
-    any(String.raw`(?:met|hit|beat|made|reached|passed) (?:\p{L}+ )?(?:target|goal|quota)s?`),
+    unlessDenied(
+      String.raw`(?:met|hit|beat) (?:an?|the|our|my|every|all) ${WHOSE_OR_WHAT}(?:target|goal|quota)s?`,
+    ),
+    any(
+      String.raw`(?:met|hit|beat|made|reached|passed|exceeded|smashed) ${WHOSE_OR_WHAT}(?:target|goal|quota)s?`,
+    ),
   ],
   [
     unlessDenied(

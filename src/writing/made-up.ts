@@ -134,7 +134,7 @@ const STILL_ASKED = String.raw`(?<= to [^,;.]*)(?:\p{L}+ly |also |just )?(?:put|
 
 /** What somebody asked for, needed or let them do, up to what was then done: it's no doing of theirs. */
 const ASKED = new RegExp(
-  String.raw`(?<!\p{L})(?:(?:ask|tell|told|want|need)\p{L}*|(?:let|help\p{L}*|got|had|made) (?:me|us)(?!\p{L})|(?:trust|allow|expect|encourag|invit|train|teach|taught|show|left|leav)\p{L}* (?:it to )?(?:me|us) (?:how )?to(?!\p{L})|said to(?!\p{L}))(?:(?! (?:and|but|then|so) (?:then )?(?!${STILL_ASKED})${NEXT_DONE}(?!\p{L}))[^,;.])*`,
+  String.raw`(?<!\p{L})(?:(?:ask|tell|told|want|need)\p{L}*|(?:let|help\p{L}*|got|had|made) (?:me|us)(?!\p{L})|\p{L}+ (?:me|us) (?:how )?to(?! (?:the|an?|my|our|their|his|her|work)(?!\p{L}))(?!\p{L})|said to(?!\p{L}))(?:(?! (?:and|but|then|so) (?:then )?(?!${STILL_ASKED})${NEXT_DONE}(?!\p{L}))[^,;.])*`,
   'giu',
 );
 
@@ -156,13 +156,21 @@ function saidOf(told: string): Record<'mine' | 'ours' | 'theirs', Set<string>> {
   const ours = new Set<string>();
   const theirs = new Set<string>();
   const someone = new RegExp(`^(?:${SOMEONE_DOES.source})`, 'u');
-  for (const { words } of sentencesOf(told.replace(SMALL_I, 'I').replace(WITH_SOMEONE, 'we')))
-    words.split(NEXT_ONE).forEach((part, at) => {
-      const [who] = /^(?:I|[Ii]t)(?!\p{L})/u.exec(part) ?? someone.exec(part) ?? [];
+  for (const { words } of sentencesOf(told.replace(SMALL_I, 'I').replace(WITH_SOMEONE, 'we'))) {
+    let before: string | undefined;
+    for (const [at, part] of words.split(NEXT_ONE).entries()) {
       // Only the first part can start with nobody, as every other starts where somebody does.
-      if ((who === undefined && at === 0) || who?.toLowerCase() === 'it') return;
-      const rest = part.slice(who?.length ?? 0);
-      const isOurs = who?.toLowerCase() === 'we';
+      const [starts = at === 0 ? undefined : ''] =
+        /^(?:I|[Ii]t)(?!\p{L})/u.exec(part) ?? someone.exec(part) ?? [];
+      const isIt = starts?.toLowerCase() === 'it';
+      // "She saw it was wet and fixed it": what comes after how it was is hers again.
+      const who = isIt ? before : starts;
+      if (who === undefined) continue;
+      before = who;
+      const rest = isIt
+        ? ['', ...part.split(NEXT_CLAUSE).slice(1)].join(' and ')
+        : part.slice(who.length);
+      const isOurs = who.toLowerCase() === 'we';
       // "We asked them to stay" is still something they did together: the asking.
       const asking = (asked: string) => (isOurs ? (/^\p{L}+/u.exec(asked)?.[0] ?? ' ') : ' ');
       const doings = (who === 'I' ? rest : rest.replace(ASKED, asking)).split(NEXT_CLAUSE);
@@ -171,7 +179,8 @@ function saidOf(told: string): Record<'mine' | 'ours' | 'theirs', Set<string>> {
         const said = who === 'I' ? mine : isOurs || WITH_ME.test(doing) ? ours : theirs;
         for (const word of doing.match(/\p{L}+/gu) ?? []) said.add(stemOf(word));
       }
-    });
+    }
+  }
   return { mine, ours, theirs };
 }
 
@@ -199,13 +208,16 @@ function toldAsMine(text: string, told: string): string[] {
   return [...new Set(done.map(([words]) => words))];
 }
 
-/** What it was that's "with" somebody: "the mix-up with the customer", but not "fixed it with". */
-const THING_WITH = /^.* (?!(?:it|this|that|them) )([\p{L}’-]+) (?:with|alongside) /u;
+/** What it was that's "with" somebody: "the mix-up with the customer" */
+const THING_WITH = /^.* ([\p{L}’-]+) (?:with|alongside) /u;
+
+/** In "talked about the ramp with my mate" they're who it was talked about with, and it's no thing of theirs. */
+const NOT_TALKED_OF = String.raw`(?<!(?<!\p{L})(?:talk|sp[eo]ak|spoke|discuss|chat|plan|check|review|work|went|walk)\p{L}* (?:(?!(?:and|but|so|then) )[\p{L}’-]+ )*)`;
 
 /** Somebody as they told them, after a "with", or after some `thing` with one. */
 const withThem = (partner: string, thing?: string): RegExp =>
   any(
-    String.raw`${thing === undefined ? '' : `${escaped(thing)} `}(?:with|alongside) (?:\p{L}+ ){0,3}${escaped(partner)}`,
+    String.raw`${thing === undefined ? '' : `${NOT_TALKED_OF}${escaped(thing)} `}(?:with|alongside) (?:\p{L}+ ){0,3}${escaped(partner)}`,
   );
 
 /** Whether they told that same doing as "with" somebody: "we agreed it with the client". */
