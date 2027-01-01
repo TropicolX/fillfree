@@ -197,6 +197,8 @@ describe('what a draft made up', () => {
       ['I didn’t ring straight away.', 'I rang in the end.'],
       ['I didn’t only ring the office.', 'I rang the office.'],
       ['My manager didn’t ring the office, so I did.', 'I rang the office.'],
+      ['Nobody rang the office, so I had to.', 'I rang the office.'],
+      ['They weren’t just impressed, they clapped.', 'They were impressed.'],
       ['They couldn’t have been more delighted.', 'They were delighted.'],
       ['It was not only a success, it was quick.', 'It was a success.'],
       ['We shipped it by the deadline.', 'We met the deadline.'],
@@ -369,7 +371,7 @@ describe('what a draft made up', () => {
       'My manager reminded me to fix the ramp.',
       'They hired me to fix the ramp.',
       'They said it was wet and had to be fixed, so I did.',
-      'It was wet and got fixed.',
+      'They said it was broken and got fixed.',
       'My manager didn’t fix the ramp, so I did.',
       'Nobody fixed the ramp, so I had to.',
     ])
