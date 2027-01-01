@@ -157,11 +157,11 @@ export function languageOf(text: string): Language | undefined {
 
 /**
  * The short words a story is told with, which a question seldom has: "I", "had", "it", "then". A word
- * several of them use is on each one's list, as above. They're kept apart from those, as they tell a
- * story's language from another's and would say too much of a label ("to", "a").
+ * several of them use is on each one's list, as above. They're kept apart from those, which also read
+ * a form's labels, where "to" and "a" say nothing.
  */
 const TOLD: Readonly<Record<Language, string>> = {
-  en: 'a an to it of in on at had got but then we our us me i he she them there when all is so',
+  en: 'a an to it of in on at had got but then we our us me i he she them there when all is so if or no not',
   de: 'der die das den dem ein einen zu im am auf an in habe hat haben war aber dann es er alles so da',
   fr: 'le la un de du au à a il elle on que qui mais ai était pas dans sur ce lui tout les',
   es: 'el la un de del al a que lo le se me mi fue pero cuando todo no sin les había yo',
@@ -172,18 +172,21 @@ const TOLD: Readonly<Record<Language, string>> = {
   no: 'jeg det den som på var ikke av til er vi de så men i da alt fikk han hun meg',
   da: 'jeg det den som på var ikke af til er vi de så men i da alt fik han hun mig',
 };
+
 /**
- * Whether somebody told something in another language than this, as little as it may be: "un cliente
- * recibió el pedido equivocado" has none of the words that tell a question's. What's too short to
- * tell is taken for English.
+ * Whether somebody told something in another language than this, however short it is: "un cliente
+ * recibió el pedido equivocado" has none of the words that tell a question's. With too few of any
+ * language's to say, it's taken for English.
  */
-export function isToldInAnother(text: string, language: Language): boolean {
-  const words = new Set(text.toLowerCase().match(/\p{L}+/gu) ?? []);
-  const countOf = (one: Language) =>
-    new Set([...COMMON[one], ...TOLD[one].split(' ')]).intersection(words).size;
+export function isToldInAnother(told: string, language: Language): boolean {
+  const words = new Set(told.toLowerCase().match(/\p{L}+/gu) ?? []);
+  const countOf = (one: Language): number => {
+    const its = [...COMMON[one], ...TOLD[one].split(' ')];
+    return [...words].filter((word) => its.includes(word)).length;
+  };
   const its = countOf(language);
-  const others = Math.max(...LANGUAGES.filter((one) => one !== language).map(countOf));
-  return (others >= 2 && others > its) || (language !== 'en' && its < 2);
+  const most = Math.max(...LANGUAGES.filter((one) => one !== language).map(countOf));
+  return (most >= 2 && most > its) || (language !== 'en' && its < 2);
 }
 
 /** The language to answer a question in: its own, else its posting's, else English. */
