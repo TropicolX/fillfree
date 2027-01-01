@@ -61,13 +61,12 @@ describe('an answer’s words', () => {
     expect(
       wordsOf({ sentences: parts.map((text, at) => say(text, [1], '', at + 1)) }).split('\n\n'),
     ).toEqual([parts[0], `${parts[1] ?? ''} ${parts[2] ?? ''}`]);
-    // A short one at the start goes on with the next as well.
+    // A short one goes on with the next as well, at the start or after a long one.
     const [short, first, second] = ['It broke.', long('First'), long('Second')];
-    expect(
-      wordsOf({
-        sentences: [short, first, second].map((text, at) => say(text, [1], '', at + 1)),
-      }).split('\n\n'),
-    ).toEqual([`${short} ${first}`, second]);
+    const inTurn = (...texts: string[]) =>
+      wordsOf({ sentences: texts.map((text, at) => say(text, [1], '', at + 1)) }).split('\n\n');
+    expect(inTurn(short, first, second)).toEqual([`${short} ${first}`, second]);
+    expect(inTurn(first, short, second)).toEqual([first, `${short} ${second}`]);
     // One that's gone back to later is no paragraph: it would end in the middle of the telling.
     const back = [long('First'), long('Second'), long('Third')].map((text, at) =>
       say(text, [1], '', [1, 2, 1][at] ?? 1),
