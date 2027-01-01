@@ -183,15 +183,24 @@ export const DONE: readonly Group[] = [
   ],
 ];
 
+const DENIES = 'n’t|not|never|nobody|no one|none|hardly';
+const unless = (denies: string, words: readonly string[]) =>
+  new RegExp(
+    String.raw`(?<!(?:${denies})(?: (?!(?:and|but|so|just|only|(?<=(?:been|gone) )more) )\p{L}+){0,3} )${any(...words).source}`,
+    'iu',
+  );
+
 /**
  * Something that went well, but not "it wasn’t perfect" nor "nobody was impressed". "Not only a
  * success" and "couldn’t have been more impressed" do say it went well.
  */
-export const unlessDenied = (...words: readonly string[]) =>
-  new RegExp(
-    String.raw`(?<!(?:n’t|not|never|nobody|no one|none|hardly)(?: (?!(?:and|but|so|just|only|(?<=(?:been|gone) )more) )\p{L}+){0,3} )${any(...words).source}`,
-    'iu',
-  );
+const unlessDenied = (...words: readonly string[]) => unless(DENIES, words);
+/**
+ * Something that went badly, but not "there were no complaints" either. Of what went well, "no"
+ * denies nothing: "in no time sales doubled".
+ */
+export const unlessNone = (...words: readonly string[]) =>
+  unless(`${DENIES}|nothing|no|without`, words);
 
 /** What a draft ends well with: praise, a win, a gain. */
 export const RESULTS: readonly Group[] = [

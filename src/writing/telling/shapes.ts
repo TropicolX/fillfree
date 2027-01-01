@@ -173,7 +173,7 @@ export const SHAPES: Readonly<Record<StoryKind, readonly Shape[]>> = {
     {
       id: 'why it is liked',
       steps: [
-        step('what it was and what it was for', 'started'),
+        step('what it is, named in the first few words, and what it was for', 'started'),
         step('why you like it, or what was hard about it, as a feeling'),
         step('what you did', 'did'),
         step('how it stands', 'ended'),
@@ -182,7 +182,7 @@ export const SHAPES: Readonly<Record<StoryKind, readonly Shape[]>> = {
     {
       id: 'why it was done',
       steps: [
-        step('what was going on', 'started'),
+        step('what it is, named in the first few words, and what made you do it', 'started'),
         step('why you cared about it'),
         step('what you did', 'did'),
         step('how it came out', 'ended'),
@@ -191,7 +191,7 @@ export const SHAPES: Readonly<Record<StoryKind, readonly Shape[]>> = {
     {
       id: 'the thing itself',
       steps: [
-        step('what it was, and what you did', 'started', 'did'),
+        step('what it is, named in the first few words, and what you did', 'started', 'did'),
         step('how it came out, with what you think of it inside that same sentence', 'ended'),
       ],
     },
