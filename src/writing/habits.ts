@@ -103,10 +103,16 @@ const CLOSER = any(
   'made me (?:think|realise|realize|better)',
   'I(?:’m| am) (?:glad|grateful)',
 );
+/** What's drawn from a story. A class somebody gave isn't, nor is being shown how to do something. */
 const LESSON = any(
-  'taught me',
-  'lessons?',
-  'I(?:’ve)? learn(?:ed|t) (?:that|how|to)',
+  '(?<!(?:he|she|they|manager|boss|colleague|teacher|friend|mum|mom|dad)(?: had|’d)? )taught me(?! how to )',
+  'learn(?:ed|t) (?:\\p{L}+ ){0,3}lessons?',
+  'lessons? (?:(?:I|we)(?:’ve| have)? )?(?:learn(?:ed|t)|took (?:from|away))',
+  '(?:important|valuable|painful|humbling|expensive|lasting|big|biggest) lessons?',
+  'was (?:quite )?a (?:real |hard |tough )?lesson(?=[.,!])',
+  'lessons? (?:for me|in (?:how|not|what|why|when|patience|humility|listening|trust))',
+  'the lesson (?:is|was) (?:that|simple|clear|to(?! be))',
+  'I(?:’ve)? learn(?:ed|t) (?:that|not to|to (?:always|never|ask|be|check|listen|look|say|slow|speak|trust))',
   'reminded me',
   'realis?z?ed (?:how|the) import\\p{L}+',
 );
