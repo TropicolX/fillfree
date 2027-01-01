@@ -37,9 +37,6 @@ const BETWEEN =
 /** "An example of your work" is theirs to tell about and no story, and "a project manager" is a person. */
 const NOT_THAT = ' (?:of your|managers?|management|levels?|plans?|tools?)(?!\\p{L})';
 
-/** What asks for something of theirs: "your role", "what you learned", "explain". */
-const MORE = 'what|why|how|which|who|your|the|describe|explain|tell|share|outline|say';
-
 /** What goes on to ask for more: "including your role", "specifying the tools", "with a focus on". */
 const TAKING_IN =
   'including|plus|along with|as well as|with (?:a focus|an emphasis|details)|(?!during|morning|evening)\\p{L}+ing (?:\\p{L}+ ){0,2}(?:your|the|any|what|why|how|which|who)';
@@ -51,8 +48,8 @@ const PAST = `did|was|were|had|happened|went|came|got|made|you${DID}`;
 const ABOUT_US =
   '(?<!(?:tell|with|show|give|walk) )us|our|here|appl(?:y|ied|ying)|(?:this|the) (?:role|job|position|post|vacancy|opening|company|team|opportunity)';
 
-/** What asks only for a reason, which nobody can give for a story that isn't told. */
-const WHY = /^\s*why(?!\p{L})/iu;
+/** What asks only for a reason, which nobody can give for a story that isn't told, or for what else they've done. */
+const NOT_OF_IT = /^\s*(?:why|have you)(?!\p{L})/iu;
 
 const word = (one: string) => `(?:${one})(?!-?${LETTER})`;
 /** ... from its first letter. */
@@ -67,9 +64,17 @@ const STORY = new RegExp(
   'iu',
 );
 
-/** "And" may go on to ask for anything, but after "you", or where what they did goes on with the story. */
+/** A comma in a list of what it was: "roles, reporting lines or promotions", and not "your role or the boat". */
+const OR_THAT =
+  '(?! (?:(?!(?:your|the|its|what|why|how|when|where|which|who)(?!\\p{L}))[\\p{L}-]+,? ){0,3}or(?!\\p{L}))';
+
+/**
+ * What may ask for something more: anything after a comma, a bracket or a dash, but a list of what
+ * it was and a length in brackets; and "and", but after "you", or where what they did goes on with
+ * the story.
+ */
 const GOES_ON = new RegExp(
-  `(?:[,:;(–—]|\\s-)\\s*${word(MORE)}|(?<!(?<!${LETTER})you) (?:(?:and|&)(?!${LETTER})(?! you(?!${LETTER})|${word(DID)})|${word(TAKING_IN)})`,
+  `,${OR_THAT}|[:;–—]|\\s-|\\((?!\\d)|(?<!(?<!${LETTER})you) (?:(?:and|&)(?!${LETTER})(?! you(?!${LETTER})|${word(DID)})|${word(TAKING_IN)})`,
   'iu',
 );
 
@@ -80,9 +85,9 @@ function asksForStory(asked: string): boolean {
   return story !== null && !GOES_ON.test(part.slice(story.index + story[0].length));
 }
 
-/** A part that asks for more of a story: in the past, not about the job, and not only why. */
+/** A part that asks for more of a story: in the past, not about the job or what else they've done, and not only why. */
 const asksOfIt = (part: string): boolean =>
-  said(PAST).test(part) && !said(ABOUT_US).test(part) && !WHY.test(part);
+  said(PAST).test(part) && !said(ABOUT_US).test(part) && !NOT_OF_IT.test(part);
 
 /**
  * The parts a story answers one at a time: all of them but a first that only asks for the story

@@ -38,6 +38,9 @@ describe('the parts a story answers', () => {
       'Describe a crossing you led during the winter.',
       'Describe a keel you laid.',
       'Describe one launch where you personally owned the ramp.',
+      'Describe a crossing you led for tourists, commuters, or both.',
+      'Share an example of a problem, tool or habit you had to learn.',
+      'Tell us about a time you calmed somebody who was cold, lost or sea-sick.',
     ])
       expect(answered(`${asks} What did you do, and how did it end?`), asks).toEqual([
         'What did you do',
@@ -164,6 +167,16 @@ describe('the parts a story answers', () => {
       'Describe a crossing you led. How did you hear about the position?',
       'Describe a crossing you led. What made you apply?',
       'Describe a crossing you led. What made you want to work here?',
+      'Describe a crossing you led (include your role). What was the result?',
+      'Describe a crossing you led, then explain your role. What was the result?',
+      'Describe a crossing you led, especially your role. What was the result?',
+      'Describe a crossing you led, when it took place, and what you did.',
+      'Describe a crossing you led, your role or the boat you took, and what you learned.',
+      'Describe a crossing you led; say who was on it. What was the result?',
+      'Describe a crossing you led: say who was on it. What was the result?',
+      'Describe a crossing you led - with dates. What was the result?',
+      'Describe a crossing you led – with dates. What was the result?',
+      'Describe a crossing you led. Have you worked on ferries?',
     ])
       expect(answered(question), question).toEqual(partsOf(question));
   });
