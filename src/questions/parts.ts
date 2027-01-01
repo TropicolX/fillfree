@@ -247,9 +247,9 @@ const WHERE_OR_WHEN = new Set(
 const WHOSE =
   'the|your|ihre?[rnms]?|deine?[rnms]?|eure?[rnms]?|votre|vos|ton|ta|tes|tus?|sus?|tuo|tua|suo|sua|je|jouw|uw|seu|teu|din|ditt|dina|dine|er|ert|deres|jeres';
 
-/** After these "a …" isn't what's told: "in a few words", "if you have a …", "leading a …". */
+/** After these "a …" isn't what's told: "in a few words", "a link to one …", "leading a …". */
 const NOT_THE_STORY =
-  '(?:in|en|em|i)(?! (?:detail|détail|detalle|detalhe))|if|whether|ob|si|\\p{L}+ing';
+  '(?:in|en|em|i)(?! (?:detail|détail|detalle|detalhe))|if|whether|link|ob|si|\\p{L}+ing';
 
 /** After "a …" or "something", what asks about them and not for a story: "etwas über sich". */
 const ABOUT_THEM =
@@ -277,6 +277,8 @@ function asksForStory(asked: string, language: Language): boolean {
   const anyOne = `${telling.source}(?:[ -](?!${asking}|${word([WHOSE, NOT_THE_STORY])})\\p{L}+){0,4}[ -]${word([ANY_ONE[read]])}(?!${ABOUT_THEM}(?!${LETTER}))`;
   return (
     new RegExp(anyOne, 'iu').test(part) &&
+    // "Name one charity …" and "Include a statement …" are answered, not told.
+    !/^(?:(?:please|briefly|also) )*(?:name|list|include)\b/iu.test(part) &&
     // "… a time you failed: what happened" asks something already.
     !new RegExp(`(?:[:,;(–—]|\\s-)\\s*${asking}`, 'iu').test(part) &&
     // ... and so does "… a project you led, your role in it", or "…, including what you did".
