@@ -25,14 +25,14 @@ const SAYS: readonly (readonly [LineOfWork, RegExp])[] = [
   [
     'teaching',
     any(
-      '(?:teaching|classroom|learning support) assistant',
+      `${notAfter('graduate|undergraduate|postgraduate|university')}(?:teaching|classroom|learning support) assistant`,
       `${notAfter('tuition|infant|toddler|child care|childcare|day care|daycare|swim|swimming|soccer|football|tennis|dance|ballet|yoga|pilates|fitness|piano|guitar|violin|drums?|voice|singing')}teacher`,
     ),
   ],
   [
     'service',
     any(
-      `${notAfter('inside|outside|territory|field|remote|branch|membership|insurance|financial')}sales (?:assistant|associate|supervisor|clerk|crew)`,
+      `${notAfter('inside|outside|territory|field|remote|branch|membership|insurance|financial|estate')}sales (?:assistant|associate|supervisor|clerk|crew)`,
       '(?:shop|store|retail|counter|checkout|deli|grocery|bakery|produce|meat|seafood) (?:assistant|associate|supervisor|clerk|crew)|food service (?:worker|assistant|associate)',
       '(?:store|(?<!machine )shop|restaurant|cafe|café|bar|kitchen|retail) (?:(?:assistant|deputy) )?(?:manager|supervisor|leader|porter|assistant|server|staff)',
       'barista|bar ?tender|waiter|waitress|waiting staff|chef(?! (?:de (?!partie|cuisine)|d[’\x27]))|cook|cashier|salesperson|key ?holder|front of house|kitchen staff|busser',
@@ -43,14 +43,14 @@ const SAYS: readonly (readonly [LineOfWork, RegExp])[] = [
     any(
       `${notAfter('nursery|veterinary|vet')}(?:nurse|nursing)|midwife|paramedic|doctor|physician|${notAfter('tree|veterinary|vet')}surgeon|phlebotomist|radiographer|(?:physio|physical |occupational )therapist`,
       `(?:home |health|healthcare |health care |nursing |medical |patient )?${notAfter('customer|client|child|day|animal|pet|veterinary|vet|lawn|plant|skin|car')}(?:care|healthcare|health care|nursing|medical) (?:assistant|worker|aide|technician)`,
-      'home health aide|support worker|carer|care ?giver',
+      `home health aide|support worker|${notAfter('foster')}carer|care ?giver`,
     ),
   ],
   [
     'hands',
     any(
-      `${notAfter('data')}warehouse|${notAfter('bus|minibus')}driver|courier|fork ?lift|picker|packer|loader|labourer|laborer|material handler|(?:warehouse|production|machine|plant|crane|cnc|process) (?:operative|operator)`,
-      `electrician|plumber|carpenter|joiner|welder|mechanic|machinist|fitter|roofer|bricklayer|${notAfter('product|ai|agent|web|website|community|business|team|brand')}builder|rigger|assembler|maintenance \\p{L}+`,
+      `${notAfter('data')}warehouse|${notAfter('bus|minibus|coach|train|tram')}driver|courier|fork ?lift|picker|packer|loader|labourer|laborer|material handler|(?:warehouse|production|machine|plant|crane|cnc|process) (?:operative|operator)`,
+      `electrician|plumber|carpenter|joiner|welder|mechanic|machinist|fitter|roofer|bricklayer|${notAfter('product|ai|agent|web|website|community|business|team|brand')}builder|rigger|assembler|${notAfter('software|applications?|website')}maintenance \\p{L}+`,
       `${notAfter('it|social|human')}(?:service|field|hvac|installation|automotive|electrical|production|manufacturing|assembly) (?:technician|worker)`,
     ),
   ],
