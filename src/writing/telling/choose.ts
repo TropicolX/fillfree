@@ -56,7 +56,7 @@ const VAGUE = any(
  * People do it too, so where every version does, it stays.
  */
 const SAYS_IT_BACK =
-  /^(?:I’m|I am|[^.!?]*\b(?:what|that|one) (?:I’m|I am)) (?:most |really )?proud/iu;
+  /^(?:(?:what|something|(?:the|one)(?: \p{L}+){0,2})(?: that)? )?(?:I’m|I am) (?:(?:most|really|very|so|especially|particularly) )?proud/iu;
 
 /** Not up to the job, which nobody says of themselves on a form. */
 const DOUBT = any(
