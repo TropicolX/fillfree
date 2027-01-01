@@ -649,6 +649,8 @@ describe('what a draft made up', () => {
     expect(said('It was bad for 3 crews.', 'Led 3 crews.')).toEqual([]);
     // Never given at all, it's a number made up, and is said once.
     expect(said('It’s what catches you out at 5am.', 'Led 3 crews.')).toEqual(['a number: 5']);
+    expect(said('It’s what catches you out at 1am.', 'Led 3 crews.')).toEqual(['a number: 1am']);
+    expect(said('It’s what catches you out at 1am.', 'I rang at one.')).toEqual([]);
     // A time of theirs however they said it, with a count of as many beside it.
     for (const when of [
       '3am',
@@ -662,8 +664,14 @@ describe('what a draft made up', () => {
       '9 to 3.',
       '11-3',
       'between 2 and 3.',
+      'a las 3 de la mañana',
+      'um 3 Uhr',
+      'à 3 heures',
     ])
       expect(said(LATE, `Led 3 crews. I salted it ${when}`), when).toEqual([]);
+    // "Am" is a word of its own in German.
+    const empfang = { told: 'Am Empfang waren wir 3 Leute.', isEnglish: false };
+    expect(madeUpIn('Wir waren 3 am Empfang.', empfang)).toEqual([]);
     // "I am" and "3 amps" are no times.
     expect(said('With 3 crews I am fine, and 3 amps is enough.', 'Led 3 crews.')).toEqual([]);
   });

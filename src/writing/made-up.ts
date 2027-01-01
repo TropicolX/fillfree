@@ -74,12 +74,16 @@ const TWO = any('twice|both|second|couple|pair|another');
 
 const HOURS = 'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve'.split('|');
 
-/** What can follow an hour, where a count would have what it counts: "at 3 we left", "9 to 5". */
-const NO_THING = String.raw`(?:[ap]\.?m|o’clock|sharp|in|on|at|by|to|till|until|from|before|after|and|or|but|so|then|when|while|as|because|if|for|with|every|most|each|an?|the|that|this|my|our|his|her|their|last|next|yesterday|today|i|we|they|he|she|it|is|was|were|h|hrs|uhr|heures?|horas?|de|du)(?!\p{L})`;
+/**
+ * What can follow an hour, where a count would have what it counts: "at 3 we left", "9 to 5", or in
+ * the language it was told in, "a las 3 de la mañana".
+ */
+const NO_THING = String.raw`(?:[ap]\.?m|o’clock|sharp|in|on|at|by|to|till|until|from|before|after|and|or|but|so|then|when|while|as|because|if|for|with|every|most|each|an?|the|that|this|my|our|his|her|their|last|next|yesterday|today|i|we|they|he|she|it|is|was|were|de|uhr|heures)(?!\p{L})`;
 
 /**
  * The times of day a text says whose number is known only as how many of something: "3am", of
- * someone who led 3 crews. Said in any way that isn't plainly a count, it can have been a time.
+ * someone who led 3 crews. Said in any way that isn't plainly a count, it can have been a time. One
+ * whose number isn't known at all is a number made up already, but for a 1, which is never one.
  */
 const timesOfDayBeyond = (text: string, known: string): string[] =>
   [...text.matchAll(/(?<![\p{N}.:])(\p{N}{1,2})(?:[:.]\p{N}{2})? ?[ap]\.?m(?!\p{L})/giu)]
@@ -89,7 +93,9 @@ const timesOfDayBeyond = (text: string, known: string): string[] =>
       const mentions = (after = '') =>
         [...known.matchAll(new RegExp(number + after, 'giu'))].length;
       const all = mentions();
-      return all > 0 && all === mentions(String.raw`(?:%|\+| (?!${NO_THING})\p{L})`);
+      return (
+        (all > 0 || hour === '1') && all === mentions(String.raw`(?:%|\+| (?!${NO_THING})\p{L})`)
+      );
     })
     .map(([said]) => said);
 
@@ -107,10 +113,10 @@ export function madeUpIn(answer: string, given: Given): MadeUp[] {
     ...figuresIn(withoutPointingBack(withoutSizes(text, sums)))
       .filter(({ value }) => value !== '1' && !numbers.has(value))
       .map(({ said }) => ({ what: 'a number' as const, words: said })),
-    ...timesOfDayBeyond(text, all).map((words) => ({ what: 'a number' as const, words })),
     ...namesBeyond(text, all).map((words) => ({ what: 'a name' as const, words })),
   ];
   if (!isEnglish) return found;
+  for (const words of timesOfDayBeyond(text, all)) found.push({ what: 'a number', words });
   const happened = text.replace(THOUGHTS, ' ');
   // An opinion claims nothing, unless it's of what they did: "I believe I led it well".
   const claimed = text.replace(THOUGHTS, (thought) => DOES_THEMSELVES.exec(thought)?.[0] ?? ' ');
