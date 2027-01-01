@@ -60,6 +60,41 @@ describe('whether an answer from taps is one to show', () => {
     expect(refused(`${GOOD} Mostly Ropebook for the lists.`)).toBe('');
   });
 
+  it('isn’t, where only a part of a name, or a name in the middle of a sentence, is theirs', () => {
+    expect(refused(`${GOOD} It was all in Inkwell Planner.`)).toContain('“Inkwell Planner”');
+    expect(refused(`${GOOD} Inkwell Planner had it all.`)).toContain('“Inkwell Planner”');
+    expect(refused(`${GOOD} It was all in Tidewater Rope.`)).toContain('“Tidewater Rope”');
+    expect(refused(`${GOOD} Tidewater Rope had it all.`)).toContain('“Tidewater Rope”');
+    expect(refused(`${GOOD} It was all in Inkwell Ropebook.`)).toContain('“Inkwell Ropebook”');
+  });
+
+  it('reads a German noun as a noun, and two words written as a name as one', () => {
+    const steps = [
+      { prompt: 'Wie wurde die Woche geplant?', tapped: [{ name: 'Die großen Fahrten zuerst' }] },
+      {
+        prompt: 'Was ist passiert?',
+        tapped: [
+          {
+            name: 'Zwei Boote, ein Liegeplatz',
+            scene:
+              'Zwei Boote standen für denselben Liegeplatz auf der Liste, und keiner hatte es gemerkt.',
+          },
+        ],
+      },
+    ];
+    const german: Partial<Tapped> = {
+      language: 'de',
+      question: 'Wie planen Sie eine volle Woche?',
+      steps,
+    };
+    const answer =
+      'Die großen Fahrten kamen zuerst auf die Liste an der Wand. Einmal standen zwei Boote für denselben Liegeplatz auf der Liste, und keiner hatte es gemerkt. Am Nachmittag war dann Ruhe im Hafen.';
+    expect(refused(answer, german)).toBe('');
+    expect(refused(`${answer} Das lief alles über Inkwell Planner.`, german)).toContain(
+      '“Inkwell Planner”',
+    );
+  });
+
   it('isn’t, where what happened is left out, unless it was one of several they tapped', () => {
     const without =
       'At Kelpline the big crossings went on the board first, and the skippers saw the plan before anyone else did.';
@@ -87,6 +122,15 @@ describe('whether an answer from taps is one to show', () => {
         steps,
       }),
     ).toBe('');
+  });
+
+  it('doesn’t look for words typed in another language, or too few to be told from any others', () => {
+    const typing = (typed: string) => ({
+      steps: [...ASKED.steps, { prompt: 'Anything else?', tapped: [], typed }],
+    });
+    expect(refused(GOOD, typing('También tengo un marinero de guardia los domingos'))).toBe('');
+    expect(refused(GOOD, typing('Nope'))).toBe('');
+    expect(refused(GOOD, typing('Spare deckhand Sundays'))).toContain('it left this out');
   });
 
   it('isn’t, in the words of another answer on the form or of an example', () => {

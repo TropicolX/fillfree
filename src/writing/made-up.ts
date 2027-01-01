@@ -2,6 +2,7 @@ import { figuresIn, numbersIn } from '../questions/facts';
 import { withoutPointingBack, withoutSizes } from './figures';
 import { claimsOf } from './claims';
 import { namesBeyond } from './given';
+import type { Language } from '../questions/language';
 import { shareOf, stemOf } from './kept';
 import {
   ALONGSIDE,
@@ -358,3 +359,21 @@ function usedTheirs(text: string, told: string, company: string): string | undef
 }
 
 const escaped = (words: string) => curled(words).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** The word that opens a German sentence, before its noun: "Der Regen", "Am Abend", "Mein Chef". */
+const GERMAN_OPENS =
+  /^(?:D(?:er|ie|as|en|em|es)|(?:Ein|Kein|Mein|Unser|Eur|Euer|Dies|Jed|Jen|Sein|Ihr|Viel|Wenig|All|Beid|Mehrer|Manch|Ander|Letzt|Nächst|Welch|Solch|Erst|Zweit|Neu|Gut|Groß|Klein)(?:e[mnrs]?|ige[mnrs]?)?|Zwei|Drei|Vier|Fünf|Sechs|Sieben|Acht|Neun|Zehn|Etwas|Um|Gegen|Trotz|Unter|Über|Durch|Seit|Während|Bis|Ab|Pro|Laut|Statt|Hinter|Neben|Zwischen|Innerhalb|Außerhalb|Wenn|Weil|Als|Dass|Ob|Da|Damit|Bevor|Nachdem|Obwohl|Sobald|Solange|Falls|Und|Aber|Oder|Denn|Doch|Nur|Auch|Sogar|Im|Ins|Am|Ans|In|An|Auf|Aus|Bei|Beim|Mit|Nach|Vor|Von|Vom|Zu|Zum|Zur|Für|Ohne|Wegen) /u;
+
+/**
+ * Whether something that looks made up can be told for it in the answer's language. German writes
+ * every noun as a name is written, so only a name of two words is known for one; and where they
+ * told it in another language, "two" of "deux" can't be told from one made up, so only a figure can.
+ */
+export const isSureIn = (
+  language: Language,
+  { what, words }: MadeUp,
+  isTheirs: boolean,
+): boolean => {
+  if (what === 'a name') return language !== 'de' || words.replace(GERMAN_OPENS, '').includes(' ');
+  return what !== 'a number' || isTheirs || /\d/u.test(words);
+};

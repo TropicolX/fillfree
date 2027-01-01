@@ -267,7 +267,7 @@ const factsIn = (facts: readonly Fact[], length: Length): string =>
       ].join(' ');
 
 /** A rule of the question's that how many words it runs to doesn't carry. */
-function ruleWords({ kind, ...rule }: Rule): string | undefined {
+export function ruleWords({ kind, ...rule }: Rule): string | undefined {
   const count = 'count' in rule ? String(rule.count) : '';
   if (kind === 'most-sentences') return `The form asks for ${count} sentences at most, in all.`;
   if (kind === 'fewest-sentences') return `The form asks for at least ${count} sentences, in all.`;

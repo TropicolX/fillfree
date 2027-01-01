@@ -147,6 +147,27 @@ describe('what code decides of it', () => {
     expect(lengthOf('In two sentences, how do you plan a crossing?', [])).toEqual([30, 60]);
   });
 
+  it.each([
+    'How do you plan a crossing? (two sentences max)',
+    'In 1–2 sentences, how do you plan a crossing?',
+    'How do you plan a crossing? Just a few sentences is fine.',
+    'If you’ve planned crossings, please describe them in brief.',
+    'Give a short summary of how you plan a crossing.',
+    'Write a line on how you plan a crossing.',
+  ])('is short where the question asks for it: %s', (question) => {
+    expect(lengthOf(question, [])).toEqual([30, 60]);
+  });
+
+  it.each([
+    'How do you handle a shift when you’re short-staffed?',
+    'How do you plan when boats come in at short notice?',
+    'How do you meet short deadlines?',
+    'How do you brief a crew before a crossing?',
+    'How do you run a line of deckhands?',
+  ])('isn’t short for a word that’s about the work: %s', (question) => {
+    expect(lengthOf(question, [])).toEqual([70, 120]);
+  });
+
   it('keeps within the question’s rules, its box and what the form says under it', () => {
     const most = (from: Partial<AnswerFrom>) => tappedOf({ ...FROM, ...from }).length[1];
     expect(most({})).toBe(120);
@@ -156,6 +177,13 @@ describe('what code decides of it', () => {
     expect(
       tappedOf({ ...FROM, question: `${QUESTION} At least 200 words.` }).length[0],
     ).toBeGreaterThanOrEqual(200);
+  });
+
+  it('says the form’s rules that a length doesn’t carry, wherever the form gives them', async () => {
+    const { ask, sent } = theirAi([{ value: answers(GOOD) }]);
+    await answerTapped({ ...FROM, hint: 'Use bullet points. No more than 3 sentences.' }, ask);
+    expect(sent()[1]).toContain('The form asks for bullet points');
+    expect(sent()[1]).toContain('The form asks for 3 sentences at most');
   });
 
   it('is which comes first, in another order at each of the form’s answers', async () => {

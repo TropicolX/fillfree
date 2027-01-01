@@ -7,6 +7,7 @@ import type { Choice } from '../../questions/prepare/prepare';
 import type { Rule } from '../../questions/rules';
 import type { Example } from '../examples';
 import type { Length } from '../telling/length';
+import { ruleWords } from '../telling/telling';
 
 /*
  * The one request that writes an answer from what somebody tapped on a question's card (SPEC 4.14:
@@ -129,11 +130,13 @@ function pagesOf(tapped: Tapped): PageText[] {
   ];
 }
 
-function taskOf({ length, order, steps, examples, language, wrong = [] }: Tapped): string {
+function taskOf(tapped: Tapped): string {
+  const { length, order, steps, rules, examples, language, wrong = [] } = tapped;
   const [least, most] = length;
   return [
     'Write their answer to the question, twice: each whole, the second told another way.',
     `Each is ${String(least)} to ${String(most)} words. Where that’s more than there is to say, stop early.`,
+    ...rules.map((rule) => ruleWords(rule) ?? ''),
     order !== undefined && hasScene(steps) ? `Tell it in this order: ${ORDERS[order]}.` : '',
     examples.length === 0
       ? ''

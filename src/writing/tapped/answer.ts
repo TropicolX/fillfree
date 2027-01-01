@@ -41,8 +41,17 @@ const BRIEF: Length = [30, 60];
 /** "Which … have you used?", "Have you worked with …?": a yes, a no or a name, and its context. */
 const ONLY_WHICH =
   /^(?:which|have you|do you|did you|are you|what (?:tools|systems|software|languages|frameworks))\b/i;
-const ASKS_FOR_SHORT =
-  /\b(?:brief(?:ly)?|short(?:ly)?|concise(?:ly)?|(?:a|one|two|1|2|a few|a couple of) (?:lines?|sentences?)|in a (?:line|sentence|few words))\b/i;
+/** Words on the answer itself: "at short notice", "a line of cooks" and "brief a team" are about the work. */
+const ASKS_FOR_SHORT = new RegExp(
+  String.raw`\b(?:${[
+    'briefly|concisely|in a few words',
+    String.raw`in brief(?! (?:an?|the|my|our|your)\b)|in short(?=,|[.?]?$)`,
+    '(?:brief|short|concise) (?:answer|summary|description|details|paragraph|explanation|overview|example|note)',
+    String.raw`(?:one|two|[12](?:\s?[–-]\s?[23])?|a few|a couple of)(?: short)? (?:lines?|sentences?)(?! of\b)`,
+    String.raw`(?:in|write|give us|add) a (?:short )?(?:line|sentence)(?! of\b)`,
+  ].join('|')})`,
+  'i',
+);
 
 /** The length for an answer, from what its question asks and its box takes. */
 export function lengthOf(question: string, rules: readonly Rule[]): Length {

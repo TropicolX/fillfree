@@ -1,11 +1,14 @@
+import { isToldInAnother } from '../../questions/language';
 import { brokenBy, isBulleted, wordsIn } from '../../questions/rules';
 import { commonRuns } from '../../questions/shared-phrases';
 import { wordsOf } from '../../questions/phrase-words';
 import { opensStock } from '../as-a-letter';
 import { echoesIn } from '../echoes';
 import { habitsCost, habitsIn, readsAsMachine } from '../habits';
-import { shareOf } from '../kept';
-import { madeUpIn, type MadeUpKind } from '../made-up';
+import { shareOf, stemsOf } from '../kept';
+import { isSureIn, madeUpIn, type MadeUpKind } from '../made-up';
+import { namesIn } from '../people';
+import { sentencesOf } from '../tell-tales';
 import { asThey } from '../telling/they';
 import { hasScene, type Tapped, type TappedStep } from './tapped';
 
@@ -37,6 +40,8 @@ const MADE_UP: Partial<Readonly<Record<MadeUpKind, string>>> = {
 /** How much of a scene, and of their own words, an answer has to have for it to be told. */
 const SCENE_TOLD = 0.35;
 const TYPED_TOLD = 0.4;
+/** The fewest words of their own that can be looked for: "Nope" is said in an answer another way. */
+const FEWEST_TYPED = 3;
 /** The words in a row that are a line of the resume, and not how anybody says it. */
 const OF_THE_RESUME = 6;
 /** The most that can count against one that's shown without waiting for the other. */
@@ -59,7 +64,7 @@ const givenAt = ({ tapped, typed = '' }: TappedStep): string =>
   [...tapped.flatMap(({ name, scene = '' }) => [name, scene]), typed].join('\n');
 
 /** What they gave that an answer leaves out: the thing that happened, or what they typed. */
-function leftOut(words: string, { steps }: Tapped): string[] {
+function leftOut(words: string, { steps, language }: Tapped): string[] {
   const scenes = steps.flatMap(({ tapped }) =>
     tapped.flatMap(({ name, scene }) =>
       scene !== undefined && shareOf(scene, words) < SCENE_TOLD ? [name] : [],
@@ -68,17 +73,22 @@ function leftOut(words: string, { steps }: Tapped): string[] {
   const isManyScenes = steps.some(
     ({ tapped }) => tapped.filter(({ scene }) => scene !== undefined).length > 1,
   );
-  const typed = steps.flatMap(({ typed: said = '' }) =>
-    said.trim() !== '' && shareOf(said, words) < TYPED_TOLD ? [said.trim()] : [],
-  );
+  const typed = steps.flatMap(({ typed: said = '' }) => {
+    // Said in another language than the answer's, none of its words are in it however well it's told.
+    const canLook = stemsOf(said).size >= FEWEST_TYPED && !isToldInAnother(said, language);
+    return canLook && shareOf(said, words) < TYPED_TOLD ? [said.trim()] : [];
+  });
   // Of several they tapped together, each may go by quickly.
   return [...(isManyScenes ? [] : scenes), ...typed];
 }
 
-/** Whether a name is one they gave, with the word a sentence starts on before it. */
-const isOnlyItsStart = (name: string, told: string): boolean => {
+/** Whether a name is one they gave, whole, with the word a sentence of the answer starts on before it. */
+const isOnlyItsStart = (name: string, words: string, told: string): boolean => {
   const [, ...rest] = name.split(' ');
-  return rest.length > 0 && told.includes(rest.join(' '));
+  return (
+    namesIn(told).includes(rest.join(' ')) &&
+    sentencesOf(words).some((sentence) => sentence.words.startsWith(name))
+  );
 };
 
 /** One answer, held to what they gave and to how a person writes. */
@@ -86,6 +96,7 @@ export function fitOf(answer: string, tapped: Tapped): Fit {
   const { question, rules, language, steps, resume = '', job, beside = [], examples } = tapped;
   const isEnglish = language === 'en';
   const given = steps.map(givenAt).join('\n');
+  const isTheirs = !isToldInAnother(given, language);
   const told = [given, resume].join('\n');
   const written = plain(answer);
   const words = isEnglish ? asThey(written, told) : written;
@@ -96,12 +107,14 @@ export function fitOf(answer: string, tapped: Tapped): Fit {
     asked: question,
     known: [question, job?.title ?? ''].join('\n'),
     company: job?.company ?? '',
-    isEnglish,
-  }).flatMap(({ what, words: said }) => {
+    // Their words and the answer's are held together only where they're one language's.
+    isEnglish: isEnglish && isTheirs,
+  }).flatMap((one) => {
+    const why = MADE_UP[one.what];
+    if (why === undefined || !isSureIn(language, one, isTheirs)) return [];
     // "Mostly React" is how a sentence starts, and a name they gave.
-    if (what === 'a name' && isOnlyItsStart(said, told)) return [];
-    const why = MADE_UP[what];
-    return why === undefined ? [] : [`“${said}”: ${why}`];
+    if (one.what === 'a name' && isOnlyItsStart(one.words, words, told)) return [];
+    return [`“${one.words}”: ${why}`];
   });
   const refused = [
     ...(words === '' ? ['it was empty'] : []),
