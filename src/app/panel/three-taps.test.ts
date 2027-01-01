@@ -25,6 +25,15 @@ const AT = { kind: 'job', name: 'Kelpline Ports' } as const;
 const choices = choicesAt(QUESTION, PROFILE);
 const now = (about?: string) => choices({ where: AT, about });
 
+/** A moment their AI suggested, with what they might have done and how it might have ended. */
+const MOMENT = {
+  about: 'We didn’t agree who’d ring the bridge',
+  did: ['I rang it', 'I asked the mate to', 'I waited with them', 'I let it go'],
+  ended: ['We sailed on time', 'We sailed late', 'We swapped berths', 'Nobody rang'],
+} as const;
+const withTheirs = choicesAt(QUESTION, PROFILE, { theirs: [MOMENT] });
+const suggested = (about?: string) => withTheirs({ where: AT, about });
+
 const tap = (words: string): Step => ({ words, by: 'tap' });
 const theirs = (words: string): Step => ({ words, by: 'them' });
 const first = (step: 'started' | 'did' | 'ended', about?: string) => now(about)[step].first[0];
@@ -46,13 +55,11 @@ describe('a story told in three taps', () => {
       ownChoices(QUESTION).about,
     );
     // Their AI's, where it suggested any.
-    const moment = {
-      about: 'We didn’t agree who’d ring the bridge',
-      did: software.did.first,
-      ended: software.ended.first,
-    };
-    const suggested = choicesAt(QUESTION, PROFILE, { theirs: [moment] });
-    expect(suggested({ where: AT, about: undefined }).started.first[0]).toBe(moment.about);
+    expect(suggested().started.first[0]).toBe(MOMENT.about);
+    expect(suggested().did).toEqual(software.did);
+    // And what goes with one of those, once it's tapped.
+    expect(suggested(MOMENT.about).did.first).toEqual(MOMENT.did);
+    expect(suggested(MOMENT.about).ended.first).toEqual(MOMENT.ended);
   });
 
   it('asks what it was about, what they did and how it ended', () => {
@@ -92,6 +99,14 @@ describe('a story told in three taps', () => {
     expect(nextStep(few)).toBe('did');
     // And so is a tap, as it's written for its own step.
     expect(nextStep(give(NOTHING_YET, 'started', tap(WHOLE)))).toBe('did');
+    // An end with nothing of what they did in it: that's still asked.
+    const ended = give(
+      NOTHING_YET,
+      'started',
+      theirs('The crew was short on the night run and it all went fine in the end'),
+    );
+    expect(toldAlready(ended)).toEqual(['ended']);
+    expect(nextStep(ended)).toBe('did');
     // One given anyway isn't "told already".
     expect(toldAlready(give(all, 'ended', tap(first('ended'))))).toEqual(['did']);
   });
@@ -103,7 +118,7 @@ describe('a story told in three taps', () => {
     expect(withoutStep(passed, 'did').passed).toEqual(['did']);
     const answered = give(passed, 'did', tap(first('did')));
     expect(answered.passed).toEqual([]);
-    expect(nextStep(withoutStep(answered, 'did'))).toBe('ended');
+    expect(nextStep(answered)).toBe('ended');
   });
 
   it('keeps the later taps that still fit, and all they said, where it’s about something else', () => {
@@ -116,7 +131,16 @@ describe('a story told in three taps', () => {
     // A tap from behind "Something else" stays as well.
     const quiet = give(told, 'did', tap(now().did.other[0] ?? ''));
     expect(give(quiet, 'started', tap(two)).given.did).toEqual(quiet.given.did);
-    // One written for another moment alone goes.
+    // One that goes with another moment alone goes, and comes through the same one tapped again.
+    const theirMoment = withStep(
+      give(told, 'started', tap(MOMENT.about)),
+      'did',
+      tap(MOMENT.did[0]),
+      suggested,
+    );
+    const again = withStep(theirMoment, 'started', tap(MOMENT.about), suggested);
+    expect(again.given.did).toEqual(tap(MOMENT.did[0]));
+    expect(withStep(theirMoment, 'started', tap(two), suggested).given.did).toBeUndefined();
     const odd = give(told, 'did', tap('I salted the ramp'));
     expect(give(odd, 'started', tap(two)).given).toEqual({
       started: tap(two),

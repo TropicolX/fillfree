@@ -62,7 +62,7 @@ function toldBy({ words, by }: Step, at: StepName): StepName[] {
   const has = piecesIn(words);
   return [
     ...(at === 'started' && has.has('part') ? (['did'] as const) : []),
-    ...(at !== 'ended' && has.has('ending') ? (['ended'] as const) : []),
+    ...(has.has('ending') ? (['ended'] as const) : []),
   ];
 }
 
@@ -105,9 +105,9 @@ export function withStep(
   return { given: { started: step, ...stays('did'), ...stays('ended') }, passed };
 }
 
-/** The story with a step passed: nothing is given for it, and it isn't asked again. */
+/** The story with a step that nothing's given for passed, and so not asked again. */
 export const withoutStep = ({ given, passed }: Telling, at: StepName): Telling => ({
-  given: { ...given, [at]: undefined },
+  given,
   passed: [...passed.filter((each) => each !== at), at],
 });
 
