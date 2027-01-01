@@ -657,7 +657,8 @@ describe('what a draft made up', () => {
       expect(said(`${few} weeks went by.`, 'It took a week.'), few).toEqual([
         'a length of time: weeks',
       ]);
-    expect(said('It went on for a few days.', 'We answered them every day.')).toHaveLength(1);
+    for (const told of ['I had a week of it.', 'It took the whole week.', 'It broke last week.'])
+      expect(said('A few weeks went by.', told), told).toHaveLength(1);
     for (const told of [
       'It took a week or the rest of it.',
       'It took a week, and two people left.',
@@ -666,6 +667,7 @@ describe('what a draft made up', () => {
     // Of the units said more ways than one, too.
     for (const [few, one, more] of [
       ['I stayed for a few nights.', 'I stayed one night.', 'I stayed three evenings.'],
+      ['I stayed for a few nights.', 'I stayed Friday night.', 'I stayed Friday and Sunday night.'],
       ['I stayed a few evenings.', 'I stayed one evening.', 'I stayed two nights.'],
       ['It took several minutes.', 'It took a minute.', 'It took 10 mins.'],
     ] as const) {
@@ -685,6 +687,12 @@ describe('what a draft made up', () => {
       'It took a week, or two.',
       'It took a week, if not two.',
       'It took a week and a half.',
+      'It took a week at least.',
+      'It took over a week.',
+      'I did it week after week.',
+      'I did it every week.',
+      'It took a week, and then another week.',
+      'It was an eighteen-week wait.',
     ])
       expect(said('A few weeks went by.', told), told).toEqual([]);
     // Said as they said it, or of one of them alone.
