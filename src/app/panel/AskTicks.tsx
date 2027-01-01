@@ -110,7 +110,6 @@ export function AskTicks({
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        if (going) return;
         // Named as the form orders them, whatever order they were ticked in.
         const chosen = ask.choices.filter((_, index) => ticked.has(index));
         if (chosen.length > 0) {

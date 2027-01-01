@@ -209,6 +209,26 @@ describe('an undo', () => {
     expect(up('It’s back.')()).toBe(false);
   });
 
+  it('isn’t said where it couldn’t be done, and the toast goes all the same', async () => {
+    besidePage();
+    showToast({ text: 'Story deleted.', undo: () => Promise.reject(new Error('Full.')) });
+    await undoIt();
+    await expect.poll(up('Story deleted.')).toBe(false);
+    await new Promise((done) => setTimeout(done, 200));
+    expect(up('Undone.')()).toBe(false);
+  });
+
+  it('brings back nothing said before it: a toast takes the last one’s place for good', async () => {
+    besidePage();
+    showToast({ text: 'Story kept.' });
+    await expect.element(page.getByText('Story kept.')).toBeVisible();
+    deleted(() => undefined);
+    await undoIt();
+    await expect.element(page.getByText('Undone.')).toBeVisible();
+    await expect.poll(up('Undone.'), { timeout: 4_000 }).toBe(false);
+    expect(up('Story kept.')()).toBe(false);
+  });
+
   it('gives the focus back to where it was once it’s said', async () => {
     besidePage();
     const more = page.getByRole('button', { name: 'Show done steps' });

@@ -7,6 +7,7 @@ import '../tokens.css';
 import '../base.css';
 import { useBriefly } from './briefly';
 import { Button, type ButtonVariant } from './Button';
+import { withMotion } from '../browser-test-motion';
 
 /*
  * A button whose work takes a while (DESIGN.md section 6, "Working button"): it's named by the wait
@@ -67,7 +68,8 @@ describe('a button at work', () => {
     await expect.element(button()).toHaveAccessibleName('Save this job');
     show('working');
     expect(seen()).toBe('Save this job');
-    await expect.element(button()).toHaveAccessibleName('Saving');
+    // By the wait alone, before it's shown: asked at once, as it's shown soon after.
+    expect(page.getByRole('button', { name: 'Saving', exact: true }).elements()).toHaveLength(1);
     await wait(350);
     expect(seen()).toBe('Saving');
     show('done');
@@ -130,6 +132,7 @@ describe('a button at work', () => {
   });
 
   it('runs its mark only while it’s seen', async () => {
+    await withMotion();
     const { show } = saves();
     const running = () =>
       button()
@@ -139,13 +142,30 @@ describe('a button at work', () => {
     expect(running()).toBe(0);
     show('working');
     expect(running()).toBe(0);
-    await wait(350);
-    expect(button().element().querySelectorAll('[data-filling], [data-on]').length).toBeGreaterThan(
-      0,
-    );
+    await expect.poll(running).toBeGreaterThan(0);
     show('done');
     expect(running()).toBe(0);
   });
+});
+
+it('draws its check from the left as it’s done, and keeps it', async () => {
+  await withMotion();
+  const { show } = saves();
+  show('done');
+  const check = button().element().querySelector('[data-at="here"] svg');
+  const [drawing] = check?.getAnimations() ?? [];
+  if (check === null || drawing === undefined) throw new Error('The check isn’t drawn.');
+  const { delay = 0, duration } = drawing.effect?.getTiming() ?? {};
+  drawing.pause();
+  drawing.currentTime = delay + Number(duration) / 4;
+  // How much of its right is still behind the edge drawing it.
+  const behind = () =>
+    Number(/^inset\(0px ([\d.]+)%/u.exec(getComputedStyle(check).clipPath)?.[1] ?? Number.NaN);
+  // Part of it: a clip with no way between its two ends would be all or none.
+  expect(behind()).toBeGreaterThan(0);
+  expect(behind()).toBeLessThan(100);
+  drawing.finish();
+  expect(behind()).toBe(0);
 });
 
 describe('something just done', () => {

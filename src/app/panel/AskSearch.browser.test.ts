@@ -133,6 +133,9 @@ describe('the card that searches a box', () => {
     // The one pressed shows as taken (DESIGN 7, "A pick is seen taken").
     const portland = card().getByRole('button', { name: 'Portland, Maine' }).element();
     expect(lookOf(portland)).toEqual(takenIn(card().element()));
+    // It isn't searching now: the pick is what's on its way.
+    await new Promise((done) => setTimeout(done, 350));
+    await expect.element(card().getByRole('button', { name: 'Searching' })).not.toBeInTheDocument();
     answered();
     await expect.element(card().getByRole('button', { name: 'Portland, Maine' })).toBeEnabled();
   });
