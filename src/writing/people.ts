@@ -71,9 +71,13 @@ const JOB =
 /** A name, with the title of their job where it comes first: "Store Manager Femi Bello". */
 const JOB_AND_NAME = String.raw`(?:(?:${WORD} ){0,2}(?:${JOB}) )?${NAME}`;
 
-/** Where their words say who someone is: before the name ("my manager, Priya," or "(Priya)"). */
+/**
+ * Where their words say who someone is: before the name ("my manager, Priya," or "(Priya)"). "On
+ * the client" is where code runs too, and what does something there is no one: "On the client, React
+ * caches it".
+ */
 const ROLE_BEFORE = new RegExp(
-  String.raw`(${ROLE})(?:(,? )((?:${TITLE})?${NAME})(,(?= ))?| \(((?:${TITLE})?${NAME})\))`,
+  String.raw`(?<!\b[Oo]n (?=the client, ${NAME} \p{Ll}))(${ROLE})(?:(,? )((?:${TITLE})?${NAME})(,(?= ))?| \(((?:${TITLE})?${NAME})\))`,
   'gu',
 );
 
@@ -85,6 +89,14 @@ const ROLE_AFTER = new RegExp(
   String.raw`((?:${TITLE})?${NAME})(?:, (${ROLE}),?| \((${ROLE})\))`,
   'gu',
 );
+
+/**
+ * Words just before a name that make it where they were or what they used, and not someone: "at
+ * Harbour Ferries", "at Kelp & Line", "in Excel", "using Python". Not where it's done to a person:
+ * "shouted at Tunde", "confided in Priya".
+ */
+const NOT_SOMEONE =
+  /(?:(?<!\b(?:shout|yell|scream|snap|laugh|smil|star|look|glar|sw[eo]ar|wav)\p{L}* |\b(?:angry|cross|mad|annoyed|furious) )\b[Aa]t|(?<!\b(?:confid|believ|trust)\p{L}* |\b(?:faith|confidence) )\b[Ii]n|\b[Uu]s(?:ing|ed)|\b(?:University|College|School|Bank|City|Port) of) (?:(?:\p{Lu}[\p{L}\p{N}’'-]* )+(?:&|or) )?$/u;
 
 /** A name before what only a person does: "Tunde said", "Priya also asked". */
 const DOING = new RegExp(
@@ -136,6 +148,7 @@ const NOT_NAMES = new Set(
     'Alhaja Pastor Rev Engr ' +
     'Management Leadership Finance Sales Marketing Support Legal Operations Engineering Product ' +
     'Design Security Compliance Procurement Customers Clients Users People Staff Team Board ' +
+    'Matron Theatre Maintenance Reception Pharmacy Warehouse Kitchen Dispatch Payroll Accounts ' +
     'Mum Mom Dad Christmas Easter Ramadan Eid English British'
   ).split(' '),
 );
@@ -263,7 +276,9 @@ export function peopleIn(
   /** Someone only what they did says is a person, unless it's what the profile names. */
   const maybe = (words: string, text: string, at: number) => {
     const name = nameIn(words);
-    if (name !== '' && !isKnown(name, names, text, at + words.indexOf(name))) sure(name);
+    const from = at + words.indexOf(name);
+    if (name === '' || isKnown(name, names, text, from)) return;
+    if (!NOT_SOMEONE.test(text.slice(0, from))) sure(name);
   };
   // The words their texts use without a capital: never a name where one starts a sentence.
   const lower = new Set(
@@ -275,8 +290,9 @@ export function peopleIn(
     for (const [, role = '', name = ''] of text.matchAll(CALLED)) sure(name, role);
     // A name the profile names before a role is the place, not the person: in "At Tola Foods, my
     // manager, Tola, showed me round", the manager is Tola.
-    for (const [, name = '', after, within] of text.matchAll(ROLE_AFTER))
-      if (!holds(nameIn(name), names)) sure(name, after ?? within);
+    for (const { 1: name = '', 2: after, 3: within, index } of text.matchAll(ROLE_AFTER))
+      if (!holds(nameIn(name), names) && !NOT_SOMEONE.test(text.slice(0, index)))
+        sure(name, after ?? within);
     for (const [name] of text.matchAll(TITLED_NAME)) sure(name);
     for (const doing of text.matchAll(DOING))
       if (!likeAThing(doing[0], text, doing.index, lower)) maybe(doing[0], text, doing.index);

@@ -137,6 +137,39 @@ describe('the people in their words', () => {
     }
   });
 
+  it('are never where they were or what they used, whatever comes after it', () => {
+    for (const text of [
+      'Our team at Pinemark Games wanted to launch in March.',
+      'A customer at Kelp & Line wanted a refund.',
+      'At Kelpline or Pinemark, who did you help first?',
+      'When a payment bounces at Kelpline, a customer gets an email.',
+      'I was running nights at Kelpline and I wanted one full month.',
+      'I made a guide at the University of Saltmarsh who still use it.',
+      'It used to be in Excel and I rebuilt it in Power BI.',
+      'I built it using Python and I got it working.',
+      'We already used Knotwise and I could start that day.',
+      'On the client, React Query kept the last results.',
+      'It renders on the client, React draws the rest.',
+      'Matron wanted it on paper, and Theatre said no.',
+    ]) {
+      expect(said(text), text).toBe(text);
+    }
+    // Somebody it's done to is someone still, and so is anyone after a month or a place.
+    for (const [text, told] of [
+      ['He shouted at Tunde and I stepped in.', 'He shouted at someone and I stepped in.'],
+      ['She was angry at Tunde, a client of ours.', 'She was angry at a client of ours.'],
+      ['He confided in Priya and I.', 'He confided in someone and I.'],
+      ['In March Priya asked me to cover.', 'In March someone asked me to cover.'],
+      [
+        'I was at Kelpline and Priya asked me to stay.',
+        'I was at Kelpline and someone asked me to stay.',
+      ],
+      ['I relied on the client, Priya, for that.', 'I relied on the client for that.'],
+    ] as const) {
+      expect(said(text), text).toBe(told);
+    }
+  });
+
   it('are someone after the title of their job, which stays, and a title alone is nobody', () => {
     const crew = 'Crew Manager, and the Duty Manager too.';
     for (const [words, as] of [
