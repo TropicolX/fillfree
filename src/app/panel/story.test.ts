@@ -56,6 +56,18 @@ describe('where a story could have happened', () => {
     expect(firstWords).toBe('school');
     expect(whereOf(first ?? '')).toEqual({ kind: 'school', name: 'School' });
     expect(wheresFrom(Profile.parse({ ...profile, experience: [] })).first).toBeUndefined();
+    // A job with no title is its company alone, and one with no company isn't a place to name.
+    const untitled = Profile.parse({
+      ...profile,
+      experience: [
+        { ...job('j1', '', { start: '2021', end: null, current: true }) },
+        { ...job('j2', 'Kelp Ferries', { start: '2019', end: '2021' }), title: '' },
+      ],
+    });
+    expect(wheresFrom(untitled)).toMatchObject({
+      first: 'job:Kelp Ferries',
+      firstWords: 'Kelp Ferries',
+    });
   });
 
   it('offers only the places that aren’t a job where there’s no resume', () => {

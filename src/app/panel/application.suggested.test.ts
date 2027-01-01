@@ -56,6 +56,9 @@ describe('what their AI suggests could be tapped', () => {
     expect(world.askedFor.filter(([what]) => what === 'moments')).toEqual([
       ['moments', expect.objectContaining({ address: POSTING })],
     ]);
+    // Another look while they're still to come asks no more.
+    world.changed();
+    await settled();
     expect(story()?.theirs).toEqual([]);
     comes();
     await settled();

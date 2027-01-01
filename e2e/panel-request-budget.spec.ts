@@ -1,4 +1,4 @@
-import type { BrowserContext, Page, Route } from '@playwright/test';
+import type { BrowserContext, Route } from '@playwright/test';
 import { API_SITES } from '../src/ai/sites';
 import { connectAnthropic, message } from './anthropic-stand-in';
 import { expect, test } from './fixtures';
@@ -13,13 +13,14 @@ import {
   skipTo,
   type StandIn,
 } from './sites';
-import { TAPPED_TOLD, tapStory } from './three-taps';
+import { asksWhatToTap, TAPPED_TOLD, tapStory } from './three-taps';
 import { asksToTell, toldAs } from './told';
 
 /*
- * The request budget, end to end (SPEC 4.14: "writing is one, and reusing an entry is one").
- * A story told at one of the Greenhouse stand-in's postings, then reused at another that asks about taking the lead in other words, with
- * an Anthropic key's stand-in as their AI counting what it's asked. Nothing reaches a real AI.
+ * The request budget, end to end (SPEC 4.14): what could be tapped is one, writing is one, and
+ * reusing an entry is one. A story told at one of the Greenhouse stand-in's postings, then reused at
+ * another that asks about taking the lead in other words, with an Anthropic key's stand-in as their
+ * AI counting what it's asked. Nothing reaches a real AI.
  */
 
 const LED = 'Tell us about a time you took the lead on a crossing.';
@@ -30,15 +31,15 @@ const AGAIN =
 
 /**
  * Their Anthropic key's stand-in as a side panel asks it, `written` being each answer it writes.
- * Gives back what each request asked for, in turn: an answer "told" from a story, and any other
- * by the shape of answer it wanted.
+ * Gives back what each request asked for, in turn: what could be "tapped", an answer "told" from a
+ * story, and any other by the shape of answer it wanted.
  */
-async function serveAnthropic(panel: Page, written: string) {
+async function serveAnthropic(context: BrowserContext, written: string) {
   const asked: string[] = [];
-  await panel.route('https://api.anthropic.com/**', async (route: Route) => {
+  await context.route('https://api.anthropic.com/**', async (route: Route) => {
     const sent = route.request().postDataJSON() as { output_config?: unknown };
     const shape = JSON.stringify(sent.output_config ?? {});
-    asked.push(asksToTell(shape) ? 'told' : shape);
+    asked.push(asksToTell(shape) ? 'told' : asksWhatToTap(shape) ? 'tapped' : shape);
     const answer = asksToTell(shape) ? toldAs(written) : {};
     await route.fulfill({ json: message([{ type: 'text', text: JSON.stringify(answer) }]) });
   });
@@ -53,8 +54,8 @@ async function atTheCard(
   question: string,
   written: string,
 ) {
+  const asked = await serveAnthropic(context, written);
   const { panel, job } = await panelBeside(context, extensionId, site);
-  const asked = await serveAnthropic(panel, written);
   await panel.getByRole('button', { name: 'Fill it' }).click();
   await expect(runStatus(panel)).toHaveText(/^Filled/);
   await skipTo(panel, question);
@@ -63,7 +64,7 @@ async function atTheCard(
 
 test.use({ grantedSites: [API_SITES.anthropic] });
 
-test('takes one request for a new story and one to reuse it, each logged against its application', async ({
+test('takes two requests for a new story and one to reuse it, each logged against its application', async ({
   context,
   page,
   extensionId,
@@ -76,7 +77,7 @@ test('takes one request for a new story and one to reuse it, each logged against
   const first = await atTheCard(context, extensionId, GREENHOUSE_STORY, LED, TAPPED_TOLD);
   await tapStory(first.card);
   await expect(first.card.getByRole('textbox', { name: LED })).toHaveValue(TAPPED_TOLD);
-  expect(first.asked).toEqual(['told']);
+  expect(first.asked).toEqual(['tapped', 'told']);
   await first.panel.close();
   await first.job.close();
 
@@ -88,6 +89,6 @@ test('takes one request for a new story and one to reuse it, each logged against
   // Each request in the usage log under its own application, the one worked on last first.
   await expect(await applicationsWorkedOn(page, extensionId)).toHaveText([
     /1 request$/,
-    /1 request$/,
+    /2 requests$/,
   ]);
 });

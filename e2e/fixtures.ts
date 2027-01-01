@@ -8,6 +8,7 @@ import {
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { API_SITES } from '../src/ai/sites';
 import { launchWithRetry } from './launch';
 import { FIXTURE_ORIGIN } from './server';
 
@@ -134,6 +135,13 @@ export const test = base.extend<ExtensionFixtures>({
         await context.route(apis, (route) =>
           route.fulfill({ status: 404, contentType: 'text/plain', body: 'Not Found' }),
         );
+      }
+      // Nor does anything reach a real AI, but from a live check, which is there to ask one. The
+      // panel asks for a story's choices as it reads a form, before a test could route its own page.
+      if (process.env['LIVE_CHECKS'] !== '1') {
+        for (const api of Object.values(API_SITES)) {
+          await context.route(api, (route) => route.fulfill({ status: 404, body: '' }));
+        }
       }
       await use(context);
       await context.close();

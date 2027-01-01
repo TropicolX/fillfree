@@ -463,7 +463,7 @@ describe('what their AI suggests', () => {
     expect(choices()[0]).toBe('A review');
   });
 
-  it('leaves the first four as they were on a card they’re back at', async () => {
+  it('leaves the first four as they were on a card they’re back at', () => {
     const first = show();
     first.comes();
     const left = first.kept.at(-1);

@@ -151,7 +151,7 @@ export function wheresFrom(profile: Profile | undefined): Wheres {
     (company) => company !== '',
   );
   const jobs = companies.map((company) => ({ id: `job:${company}`, words: company }));
-  const [last] = latest.filter(({ company }) => company.trim() !== '');
+  const last = latest.find(({ company }) => company !== '');
   return {
     ...firstOf(last, (profile?.education ?? []).length > 0),
     choices: [...jobs, ...PLACES.map(({ id, words }) => ({ id, words }))],
@@ -169,7 +169,7 @@ function firstOf(
   hasSchool: boolean,
 ): Pick<Wheres, 'first' | 'firstWords'> {
   if (job === undefined) return hasSchool ? { first: 'school', firstWords: 'school' } : {};
-  const [title, company] = [job.title.trim(), job.company.trim()];
+  const { title, company } = job;
   return {
     first: `job:${company}`,
     firstWords: title === '' ? company : `${title} at ${company}`,

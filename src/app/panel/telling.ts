@@ -71,15 +71,13 @@ export function telling(
 
   /**
    * The panel with what their AI suggested for the story card on it, which whatever waited on the
-   * page as it came didn't see. The same object where it has that already.
+   * page as it came didn't see.
    */
   const latest = (seen: Seen): Seen => {
     if (seen.is !== 'application' || seen.story?.writes !== true) return seen;
     const { story } = seen;
     const theirs = suggested.get(placeOf(seen.tabId, seen.title, story.question)) ?? [];
-    return theirs.length === 0 || theirs === story.theirs
-      ? seen
-      : { ...seen, story: { ...story, theirs } };
+    return theirs.length === 0 ? seen : { ...seen, story: { ...story, theirs } };
   };
 
   /** Asks their AI what could be tapped for a card, once, and offers it where the card still is. */
@@ -91,8 +89,8 @@ export function telling(
       .catch(() => [])
       .then((moments) => {
         suggested.set(at, moments);
-        const now = shown();
-        if (now?.at === at) desk.show(latest(now.seen));
+        // On its card, where that's still what the panel shows (`latest`).
+        desk.show(desk.seen());
       });
   };
 
@@ -126,7 +124,8 @@ export function telling(
         id: card.id,
         question: card.question,
         choicesAt: choicesAt(card.question, profile),
-        theirs: writes ? (suggested.get(at) ?? []) : [],
+        // What has come is put on it as it's shown (`latest`).
+        theirs: [],
         wheres,
         // What the profile names, and its skills: nobody, where they say one themselves.
         known: [...namedOn(profile), ...(profile?.skills ?? []).map(({ name }) => name)],

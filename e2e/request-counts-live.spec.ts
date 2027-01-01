@@ -51,16 +51,16 @@ async function connect(page: Page, extensionId: string) {
 }
 
 /** Each request the panel sends to Anthropic, by the shape of answer it asks for, let through. */
-async function count(panel: Page) {
+async function count(from: BrowserContext | Page) {
   const asked: string[] = [];
-  await panel.route('https://api.anthropic.com/**', async (route) => {
+  await from.route('https://api.anthropic.com/**', async (route) => {
     const sent = route.request().postDataJSON() as { output_config?: unknown } | null;
     const shape = JSON.stringify(sent?.output_config ?? {});
-    // Named by what it asks for: a story told in three "versions", "parts" of any other answer,
+    // Named by what it asks for: "moments" to tap, a story told in three "versions", "parts" of any other answer,
     // "sentences" rewritten where one tripped a tell-tale, an opinion's "views", what a person
     // "does", a posting's "hooks"; any other by its answer's first property.
-    const named = ['versions', 'parts', 'views', 'does', 'hooks', 'sentences'].find((key) =>
-      shape.includes(`"${key}"`),
+    const named = ['moments', 'versions', 'parts', 'views', 'does', 'hooks', 'sentences'].find(
+      (key) => shape.includes(`"${key}"`),
     );
     asked.push(named ?? /"properties":\{"(\w+)"/.exec(shape)?.[1] ?? 'text');
     await route.continue();
@@ -93,15 +93,15 @@ async function atTheCard(
   site: StandIn,
   question: string,
 ) {
+  const asked = await count(context);
   const { panel, job } = await panelBeside(context, extensionId, site);
-  const asked = await count(panel);
   await panel.getByRole('button', { name: 'Fill it' }).click();
   await expect(runStatus(panel)).toHaveText(/^Filled/, { timeout: 60_000 });
   await skipTo(panel, question);
   return { panel, job, asked, card: cardIn(panel) };
 }
 
-test('a new story and a reused one each take one request, or two where no version passes, with a real AI', async ({
+test('a new story takes its choices and one request, and a reused one a request, or two where no version passes, with a real AI', async ({
   context,
   page,
   extensionId,
@@ -114,7 +114,7 @@ test('a new story and a reused one each take one request, or two where no versio
   await expect(first.card.getByRole('textbox', { name: LED })).not.toHaveValue('', {
     timeout: 60_000,
   });
-  heldTo('A new story', first.asked, { versions: 1 });
+  heldTo('A new story', first.asked, { moments: 1, versions: 1 });
   await first.panel.close();
   await first.job.close();
 
