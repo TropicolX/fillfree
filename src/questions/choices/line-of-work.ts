@@ -15,11 +15,17 @@ const any = (...words: readonly string[]) =>
 /**
  * What a title says somebody does, tried in this order, as one word can be in two: a "sales
  * assistant" is in a shop and a "sales executive" isn't, and a "data engineer" writes software. Only
- * where a line's choices would fit: a swimming teacher's pupils have no worksheets, and a cleaner
- * has no till, so neither is here, and they're given `FOR_ANYONE`'s.
+ * where a line's choices would fit: a swimming teacher's pupils have no worksheets, and a product
+ * manager may have no page to draw, so neither is here, and they're given `FOR_ANYONE`'s.
  */
 const SAYS: readonly (readonly [LineOfWork, RegExp])[] = [
-  ['teaching', any('(?:teaching|classroom|learning support) assistant', '(?<!tuition )teacher')],
+  [
+    'teaching',
+    any(
+      '(?:teaching|classroom|learning support) assistant',
+      '(?<!(?:tuition|swimming|dance|ballet|yoga|pilates|fitness|piano|guitar|violin|drum|singing) )teacher',
+    ),
+  ],
   [
     'service',
     any(
@@ -31,8 +37,8 @@ const SAYS: readonly (readonly [LineOfWork, RegExp])[] = [
   [
     'care',
     any(
-      'nurse|nursing|midwife|paramedic|doctor|physician|surgeon|phlebotomist|radiographer|(?:physio|physical |occupational )therapist',
-      '(?:home |health|healthcare |health care |nursing |medical |patient )?(?:care|healthcare|health care|nursing|medical) (?:assistant|worker|aide|technician)',
+      'nurse|nursing|midwife|paramedic|doctor|physician|(?<!tree )surgeon|phlebotomist|radiographer|(?:physio|physical |occupational )therapist',
+      '(?:home |health|healthcare |health care |nursing |medical |patient )?(?<!(?:customer|client|animal|pet|lawn|plant|skin|car) )(?:care|healthcare|health care|nursing|medical) (?:assistant|worker|aide|technician)',
       'home health aide|support worker|carer|care ?giver',
     ),
   ],
@@ -48,13 +54,13 @@ const SAYS: readonly (readonly [LineOfWork, RegExp])[] = [
     'design',
     any(
       '(?:product|ux|ui|web|graphic|visual|interaction|digital|(?:ux|ui) ?/ ?(?:ux|ui)) designer',
-      'product (?:manager|owner)|(?:head|director|vp) of (?:product|design)(?! marketing)|art director',
+      '(?:head|director|vp) of design|art director',
     ),
   ],
   [
     'software',
     any(
-      'software (?:\\p{L}+ )?(?:engineer|engineering|developer|development|architect|tester)|developer|programmer|dev ?ops|sre|site reliability|front ?-?end|back ?-?end|full ?-?stack',
+      'software (?:\\p{L}+ )?(?:engineer|engineering|developer|development|architect|tester)|(?<!(?:business|sales|market|product|project|content|curriculum|course|learning|training|program|property|estate|land) )developer|programmer|dev ?ops|sre|site reliability|front ?-?end|back ?-?end|full ?-?stack',
       '(?:data|machine learning|ml|ai|cloud|platform|infrastructure|qa|mobile|web|embedded|firmware|android|ios|integration) engineer',
       'qa (?:analyst|tester|lead)',
     ),
@@ -69,14 +75,14 @@ const SAYS: readonly (readonly [LineOfWork, RegExp])[] = [
   [
     'selling',
     any(
-      'sales|marketing|marketer|business development|account (?:executive|manager|director)|customer (?:success|service|support|care)',
+      'sales|marketing|marketer|business develop(?:ment|er)|account (?:executive|manager|director)|customer (?:success|service|support|care)',
       'call cent(?:re|er)|support (?:agent|specialist|representative)|social media|seo|copy ?writer|(?:brand|community|content|campaign) manager|telesales|fund ?raiser',
     ),
   ],
   [
     'office',
     any(
-      'account(?:ant|ing|s)|book ?keeper|payroll|audit(?:or)?|treasury|admin|administrator|administrative|administration|controller',
+      'account(?:ant|ing|s)|book ?keeper|payroll|audit(?:or)?|treasury|(?<!(?:it|systems?|server|network|database|platform|application|security|infrastructure|cloud|linux|windows|azure|salesforce|servicenow|sharepoint|jira) )(?:admin|administrator)|administrative|administration|(?<!(?:traffic|flight|pest|quality|production|materials?|network) )controller',
       'finance|financial|secretary|receptionist|clerk|office (?:manager|assistant|coordinator|administrator)|(?:executive|personal|virtual|legal|programme|program|project) assistant|co-?ordinator',
       'human resources|hr (?:manager|officer|assistant|administrator|advisor|adviser|generalist|director|specialist|associate)|recruiter|paralegal|(?:project|program|programme|operations|procurement|compliance|contracts?) (?:manager|officer|analyst|administrator|lead|associate|assistant|support)|buyer',
       '(?:business|credit|risk|policy) analyst',
