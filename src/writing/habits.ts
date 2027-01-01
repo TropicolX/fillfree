@@ -106,13 +106,13 @@ const CLOSER = any(
 /** What's drawn from a story. A class somebody gave isn't, nor is being shown how to do something. */
 const LESSON = any(
   '(?<!(?:he|she|they|manager|boss|colleague|teacher|friend|mum|mom|dad)(?: had|’d)? )taught me(?! how to )',
-  'learn(?:ed|t) (?:\\p{L}+ ){0,3}lessons?',
-  'lessons? (?:(?:I|we)(?:’ve| have)? )?(?:learn(?:ed|t)|took (?:from|away))',
+  '(?:I|we)(?:’ve|’d| have| had)? learn(?:ed|t) (?:a|an|my|our|some|the|that|this|many) (?:\\p{L}+ ){0,2}lessons?',
+  '(?<!(?:in|during) (?:\\p{L}+ ){1,2})lessons? (?:(?:I|we)(?:’ve| have)? )?(?:learn(?:ed|t)|took (?:from|away))',
   '(?:important|valuable|painful|humbling|expensive|lasting|big|biggest) lessons?',
   'was (?:quite )?a (?:real |hard |tough )?lesson(?=[.,!])',
   'lessons? (?:for me|in (?:how|not|what|why|when|patience|humility|listening|trust))',
   'the lesson (?:is|was) (?:that|simple|clear|to(?! be))',
-  'I(?:’ve)? learn(?:ed|t) (?:that|not to|to (?:always|never|ask|be|check|listen|look|say|slow|speak|trust))',
+  'I(?:’ve)? learn(?:ed|t) (?:that|how (?:important|vital|easily|easy|quickly|hard)|not to|to (?:always|never|ask|be|check|listen|look|say|slow|speak|trust))',
   'reminded me',
   'realis?z?ed (?:how|the) import\\p{L}+',
 );
