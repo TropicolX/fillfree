@@ -6,17 +6,14 @@ const HEADINGS = 'h1, h2, h3, h4, h5, h6';
 function headingsOver(part: Element): HTMLElement[] {
   return [...document.querySelectorAll<HTMLElement>(HEADINGS)]
     .filter(
-      (heading) =>
-        !part.contains(heading) &&
-        (heading.compareDocumentPosition(part) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+      (heading) => (heading.compareDocumentPosition(part) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
     )
     .reverse();
 }
 
-/** Gives the focus to the first of them that's still there and can have it. */
+/** Gives the focus to the first of them that takes it: one that has gone, or can't be seen, doesn't. */
 function focusOneOf(headings: HTMLElement[]) {
   for (const heading of headings) {
-    if (!heading.isConnected) continue;
     if (!heading.hasAttribute('tabindex')) {
       heading.tabIndex = -1;
       const leave = () => {

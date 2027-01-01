@@ -110,13 +110,15 @@ describe('stories that can’t be read', () => {
   const UNREAD: Live<'unread'> = { subscribe: () => () => undefined, value: () => 'unread' };
 
   it('are said to be, in their place, with the way to try again', async () => {
-    show(UNREAD);
+    const host = show(UNREAD);
     await expect
       .element(page.getByRole('alert'))
       .toHaveTextContent('fillfree couldn’t read your stories.fillfree hasn’t deleted anything.');
     await expect.element(page.getByRole('button', { name: 'Try again' })).toBeVisible();
     await expect.element(page.getByRole('heading', { level: 1, name: 'Stories' })).toBeVisible();
     await expect.element(page.getByText('Loading your stories')).not.toBeInTheDocument();
+    // The rows that were on their way stand still under it, and aren't read out.
+    expect(host.querySelectorAll('[aria-hidden="true"][class*="stopped"] span')).toHaveLength(2);
   });
 
   it('are said to be over a story’s own page too, with the way back', async () => {

@@ -10,6 +10,7 @@ import { Profile } from '../../profiles/profile';
 import type { Unsure } from '../../resume/parse';
 import type { ResumeSummary } from '../../resume/summary';
 import { withMotion } from '../../ui/browser-test-motion';
+import { saidOnceUndone } from '../../ui/components/undone.fixture';
 import { CheckProfile, ProfileStep } from './ProfileStep';
 
 /*
@@ -31,6 +32,8 @@ const profile = Profile.parse({
   name: 'Linnea Haverkamp',
   contact: { fullName: 'Linnea Haverkamp', email: 'linnea@example.com' },
 });
+
+const ROLE = { id: 'experience-1', company: 'Harbour Ferries', title: 'Deck officer' };
 
 /** What the import left behind, with nothing in doubt. */
 const SUMMARY: ResumeSummary = {
@@ -232,5 +235,58 @@ describe('“check your profile” on setup’s page', () => {
     await expect.element(page.getByRole('button', { name: 'Saving' })).toBeVisible();
     await userEvent.keyboard('{Enter}');
     expect(keep).toHaveBeenCalledOnce();
+  });
+
+  /** The page over `profiles`, with a role to take out and `restore` as putting it back. */
+  function over(get: () => Promise<Profile>, restore: () => Promise<Profile>) {
+    const host = document.createElement('div');
+    document.body.append(host);
+    root = createRoot(host);
+    root.render(
+      createElement(CheckProfile, {
+        profiles: { get },
+        summary: SUMMARY,
+        bar: null,
+        onLooksRight: () => Promise.resolve(),
+        onLater: vi.fn(),
+        missing: null,
+        onFix: () => Promise.resolve(profile),
+        onRemove: () =>
+          Promise.resolve({
+            profile,
+            removed: { list: 'experience' as const, entry: ROLE, index: 0 },
+          }),
+        onRestore: restore,
+      }),
+    );
+  }
+
+  it('says so where the profile can’t be read, rather than stay empty', async () => {
+    over(() => Promise.reject(new Error('Closed.')), vi.fn());
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('fillfree couldn’t read your profile.fillfree hasn’t deleted anything.');
+    await expectReportIt('E128', 'onboarding');
+    expect(looksRight().elements()).toEqual([]);
+  });
+
+  it('says so where Undo can’t put a line back, its own Undo tries again, and then it’s back', async () => {
+    const whole = Profile.parse({ ...profile, experience: [ROLE] });
+    const restore = vi
+      .fn<() => Promise<Profile>>()
+      .mockRejectedValueOnce(new Error('The disk is full.'))
+      .mockResolvedValue(whole);
+    over(() => Promise.resolve(whole), restore);
+    const edit = page.getByRole('button', { name: 'Edit Deck officer, Harbour Ferries' });
+    await userEvent.click(edit);
+    await userEvent.click(page.getByRole('button', { name: 'Remove this role' }));
+    await expect.element(page.getByText('Removed Deck officer, Harbour Ferries.')).toBeVisible();
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+    await expect
+      .element(page.getByText('fillfree couldn’t put that line back. Try again. Code E717.'))
+      .toBeVisible();
+    expect(edit.elements()).toEqual([]);
+    expect(await saidOnceUndone()).toContain('It’s back.');
+    await expect.element(edit).toHaveFocus();
   });
 });

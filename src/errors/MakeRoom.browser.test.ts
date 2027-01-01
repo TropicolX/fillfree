@@ -103,9 +103,7 @@ describe('what didn’t save, with no room on the computer', () => {
     show({ lowercase: true });
     noRoom();
     await expect.element(page.getByRole('button', { name: 'make room' })).toBeVisible();
-    await expect
-      .element(page.getByText('this computer has no room left for it.', { exact: false }))
-      .toBeVisible();
+    await expect.element(page.getByText(/^this computer has no room left for it\./u)).toBeVisible();
   });
 
   it('isn’t under a failure that isn’t to save', async () => {

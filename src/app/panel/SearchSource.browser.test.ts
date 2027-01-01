@@ -8,6 +8,7 @@ import '../../ui/base.css';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import type { PlantedInstruction } from '../../ai/planted-instructions';
 import type { Hook } from '../../research/hooks';
+import { backOnline, goOnline } from '../../ui/components/offline.fixture';
 import type { Hooks, SearchStep, SiteStep } from './HookTicks';
 import { TapCard, type Tapped } from './TapCard';
 import { whyAsks, whyDraft } from './why-here';
@@ -17,6 +18,7 @@ import { whyAsks, whyDraft } from './why-here';
 let root: Root | undefined;
 
 afterEach(() => {
+  backOnline();
   root?.unmount();
   root = undefined;
   document.body.replaceChildren();
@@ -262,5 +264,26 @@ describe('a why card’s web search for the company', () => {
       .toBeVisible();
     await expect.element(page.getByText(`“${line}”`)).toBeVisible();
     expect(page.getByText(`“${other}”`).all()).toHaveLength(1);
+  });
+
+  it('says over each of its presses that it works once they’re back online, and only while they aren’t', async () => {
+    const { render } = show([], asking(0.041), { domain: DOMAIN, step: 'ask', allowed: false });
+    const online = 'This works once you’re back online.';
+    const press = (name: string | RegExp) => page.getByRole('button', { name });
+    expect(page.getByText(online).elements()).toEqual([]);
+    goOnline(false);
+    await expect.element(press('Allow')).toHaveAccessibleDescription(/back online/u);
+    await expect.element(press(/^Search/u)).toHaveAccessibleDescription(/back online/u);
+    expect(page.getByText(online).elements()).toHaveLength(2);
+    // As each didn't work, the same over its "Try again".
+    render(
+      { name: NAME, step: 'failed', account: 'Anthropic' },
+      { domain: DOMAIN, step: 'failed' },
+    );
+    await expect.poll(() => press('Try again').elements()).toHaveLength(2);
+    for (const again of press('Try again').all())
+      await expect.element(again).toHaveAccessibleDescription(/back online/u);
+    goOnline(true);
+    await expect.poll(() => page.getByText(online).elements()).toEqual([]);
   });
 });

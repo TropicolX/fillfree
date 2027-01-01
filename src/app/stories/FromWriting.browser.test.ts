@@ -6,6 +6,7 @@ import { page, userEvent } from 'vitest/browser';
 import type { StoryFields } from '../../bank/entry';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { backOnline, goOnline } from '../../ui/components/offline.fixture';
 import { FromWriting } from './FromWriting';
 
 /* "From a letter or review", over a made-up deck officer's cover letter. */
@@ -13,6 +14,7 @@ import { FromWriting } from './FromWriting';
 let root: Root | undefined;
 
 afterEach(() => {
+  backOnline();
   root?.unmount();
   root = undefined;
   document.body.replaceChildren();
@@ -181,5 +183,13 @@ describe('"From a letter or review"', () => {
     const { done } = show();
     await page.getByRole('button', { name: 'Done for now' }).click();
     expect(done).toEqual([0]);
+  });
+
+  it('says while there’s no connection that their AI answers once there is', async () => {
+    show();
+    goOnline(false);
+    await expect
+      .element(look())
+      .toHaveAccessibleDescription('Your AI answers once you’re back online.');
   });
 });
