@@ -120,7 +120,7 @@ export const TELL_SYSTEM = [
   'HOW THEY TALK. Plain, a bit loose, complete sentences. Things joined with “so”, “but”, “because”, “and then”, sometimes two in one sentence. Contractions. When there’s a plain word and a neat one, the plain one, even if it takes more words or repeats a word. They don’t squeeze: a neat short sentence that carries a lot is a writer’s sentence, so let it take two. Where how they write is given, it comes before this.',
   [
     'Like this, first how a machine puts it and then how they would:',
-    '- “Rather than delay the release, I flagged the risk.” / “We all wanted the release out but I told her I was worried about it.”',
+    '- “Rather than delay the release, I flagged the risk.” / “I thought the release should still go out but I told her I was worried about it.”',
     '- “I walked them through the process, which helped them feel confident.” / “I showed them how to do it and they were fine after that.”',
     '- “With the deadline approaching, I coordinated with the team.” / “It was due the next day so I asked everyone what they had left.”',
     '- “Though it wasn’t perfect, we got a workable result.” / “It still wasn’t great but we could use it.”',

@@ -12,6 +12,7 @@ import {
   DOING,
   HE_OR_SHE,
   NEXT_DONE,
+  NO_DOING,
   NOT_ALL_WELL,
   PEOPLE,
   RESULTS,
@@ -214,9 +215,10 @@ function toldAsMine(text: string, told: string): string[] {
   const read = text.replace(WITH_SOMEONE, 'we and I');
   const done = [...read.matchAll(DOING)].filter(({ 0: words, 1: verb = '', index }) => {
     // "I decided to ship it" says who shipped it.
-    const [, next = verb] = SET_ABOUT.test(verb)
+    const [, to, doing = to ?? verb] = SET_ABOUT.test(verb)
       ? (THEN_DOING.exec(read.slice(index + words.length)) ?? [])
       : [];
+    const next = NO_DOING_STEMS.has(stemOf(doing)) ? verb : doing;
     const isSaid = [mine, ours, theirs].some((said) => said.has(stemOf(verb)));
     const stem = stemOf(isSaid ? verb : next);
     if (mine.has(stem)) return false;
@@ -234,10 +236,26 @@ function toldAsMine(text: string, told: string): string[] {
   return [...new Set(done.map(([words]) => words))];
 }
 
-/** What's said before a doing, and is none by itself: "I decided to ship it", "I started testing". */
-const SET_ABOUT =
-  /^(?:decided|chose|pushed|managed|started|began|tried|helped|offered|opted|volunteered|fought)$/u;
-const THEN_DOING = /^ (?:to )?(?:\p{L}+ly )?((?<= to (?:\p{L}+ly )?)\p{L}+|\p{L}+ing(?!\p{L}))/u;
+/**
+ * What's said before a doing, and says it was them who did it: "I decided to ship it", "I started
+ * testing". Having tried, offered or helped to says nothing of who did it in the end.
+ */
+const SET_ABOUT = /^(?:decided|chose|opted|managed|pushed|started|began)$/u;
+const THEN_DOING =
+  /^ (?:to (?:\p{L}+ly )?(\p{L}+)|(?:\p{L}+ly )?(?!(?:\p{L}*thing|morning|evening)(?!\p{L}))(\p{L}+ing))(?!\p{L})/u;
+
+/**
+ * What's no doing in any of its forms, as "I started to worry" makes them do no more than "I was
+ * worried"; and the plain ones of a past the stories have as another word, "I kept" for "I decided
+ * to keep", which aren't held to what others did when they're said by themselves either.
+ */
+const NO_DOING_STEMS = new Set(
+  [
+    ...NO_DOING.split('|').filter((word) => /^\p{L}+$/u.test(word)),
+    ...['being', 'going', 'doing', 'sit', 'stand', 'wonder'],
+    ...['find', 'keep', 'take', 'make', 'give', 'bring', 'hold', 'tell', 'speak', 'run'],
+  ].map(stemOf),
+);
 
 /** What it was that's "with" somebody: "the mix-up with the customer" */
 const THING_WITH = /^.* ([\p{L}’-]+) (?:with|alongside) /u;
@@ -275,7 +293,11 @@ const timesIn = (text: string): Group[] =>
       any(unit),
       SAME_TIME.find((same) => same.test(unit)) ??
         (isFew && unit !== one
-          ? anyJoined(unit, `(?:\\p{N}+|${SEVERAL})[ -]${one}`)
+          ? anyJoined(
+              unit,
+              `(?:\\p{N}+|${SEVERAL})[ -]${one}`,
+              `${one} (?:or (?:\\p{L}+ ){0,2}(?:\\p{N}+|two|three|four|so|more)|and a half)`,
+            )
           : anyJoined(...saysUnit(one))),
     ];
   });

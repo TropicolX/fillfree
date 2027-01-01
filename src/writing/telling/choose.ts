@@ -250,8 +250,9 @@ function costOf({ sentences }: Version, words: string, telling: Telling): number
     (isToldByThem && last?.added.trim() !== '' ? 1.5 : 0) +
     (wordsIn(last?.text ?? '').length <= 6 ? 1.5 : 0) +
     // Of three told from their own words, the one with the most that aren't is the one that has
-    // something in it they never said, of a kind no list of words could have.
-    (isToldByThem && !isTranslated(telling)
+    // something in it they never said, of a kind no list of words could have. Only English is
+    // known well enough to say which words just join the others.
+    (isToldByThem && telling.language === 'en' && !isTranslated(telling)
       ? 0.5 * Math.max(0, wordsBeyond(words, known) - WORDS_OF_A_THOUGHT)
       : 0) +
     0.1 * over -
