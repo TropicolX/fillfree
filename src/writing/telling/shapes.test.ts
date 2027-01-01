@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { STORY_THEMES } from '../../questions/themes';
-import { nextShape, SHAPES, type StoryKind } from './shapes';
+import { STORY_THEMES, type StoryKind } from '../../questions/themes';
+import { nextShape, SHAPES } from './shapes';
 
 /* The orders a story is told in (SPEC 4.14: "Code picks a shape"). */
 

@@ -2,7 +2,7 @@ import { isNamed } from '../../bank/entry';
 import { numbersIn } from '../../questions/facts';
 import { partsOfStory } from '../../questions/parts-story';
 import { brokenBy } from '../../questions/rules';
-import { themeOf } from '../../questions/themes';
+import { storyKindOf } from '../../questions/themes';
 import type { Checked } from '../checked';
 import { EXAMPLES } from '../examples';
 import { hasGeneralSums, hasUnconfirmed, SUMS_WORDS, UNCONFIRMED_WORDS } from '../figures';
@@ -105,7 +105,6 @@ export function tellingOf(answering: Answering): Telling {
   const facts = factsOf(answering);
   // A story may keep its sums as told. What isn't that story never does.
   const theirs = sayingElse(answering);
-  const theme = themeOf(question)?.id ?? 'any';
   const when = whenWords(entry.when);
   const timing = timingOf(entry, jobs);
   const stories = (shown.stories ?? [])
@@ -130,7 +129,7 @@ export function tellingOf(answering: Answering): Telling {
     rules,
     language,
     facts,
-    shape: nextShape(theme, shown.used ?? [], entry.id),
+    shape: nextShape(storyKindOf(question), shown.used ?? [], entry.id),
     length: lengthFor(
       facts.map(({ text }) => text),
       rules,
