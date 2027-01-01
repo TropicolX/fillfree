@@ -158,6 +158,19 @@ describe('what of their AI’s suggestions can be tapped', () => {
       expect(shownAs(line), line).toBe(OWN);
   });
 
+  it('gives way in its own place, whichever of the four it is', () => {
+    const [first, ...rest] = THEIRS.moments;
+    for (const at of [0, 1, 2, 3] as const) {
+      const without = (lines: string[]) => lines.with(at, 'No');
+      const one = { ...moment('the ropes'), ...first };
+      const [shown] = held({
+        moments: [{ ...one, did: without(one.did), ended: without(one.ended) }, ...rest],
+      });
+      expect(shown?.did).toEqual(one.did.with(at, AFTER.disagreement.did[at]));
+      expect(shown?.ended).toEqual(one.ended.with(at, AFTER.disagreement.ended[at]));
+    }
+  });
+
   it('can name what their resume names, a day, and what anybody at work says', () => {
     for (const line of [
       'I put the whole rota into Ropebook that night',
