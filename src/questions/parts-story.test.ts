@@ -157,6 +157,7 @@ describe('the parts a story answers', () => {
       'Describe a crossing you led and discuss the risks. What did you learn?',
       'Describe a project and its cost. What did you learn?',
       'Describe a crossing you led, specifying your role. What was the result?',
+      'Describe a crossing you led, including pictures. What was the result?',
       'Describe a crossing you led with a focus on your role. What did you learn?',
       'Describe a crossing you led as well as your role. What did you learn?',
       'Describe a crossing you led, giving details of the boat. What did you learn?',
