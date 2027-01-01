@@ -137,11 +137,13 @@ describe('what of their AI’s suggestions can be tapped', () => {
       // Figures, which only they can give.
       'I checked all 40 of the ropes first',
       // More than one plain sentence.
-      'I stopped. Then I rang the mate about it',
+      'I stopped. I rang the mate about it',
       'I asked one thing: what would they do',
+      'I asked the mate; he didn’t know',
       'I asked the mate — he didn’t know',
       'I asked the mate - he didn’t know',
       'I asked the mate (he didn’t know)',
+      'I asked the mate and/or the bosun about it',
       'Why don’t we ask the mate first?',
       // Somebody or something their resume doesn't name.
       'I rang Femi and asked about the ropes',

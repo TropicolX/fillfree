@@ -127,14 +127,14 @@ function asShown(line: string): string {
 
 /**
  * Whether a line can be shown: short, one plain sentence with no figure, no name their resume
- * doesn't have, and nothing of a machine's way of putting it.
+ * doesn't have, and nothing of a machine's way of putting it, its dashes and colons among them.
  */
 function canShow(line: string, known: ReadonlySet<string>): boolean {
   const words = wordsIn(line);
   return (
     line.length <= LONGEST &&
     words.length >= FEWEST_WORDS &&
-    !/[\p{N}()[\]{}<>:;/—–]| - |[.!?] |\?$/u.test(line) &&
+    !/[\p{N}()[\]{}<>/]|[.!?] |\?$/u.test(line) &&
     words.slice(1).every((word) => !/^\p{Lu}/u.test(word) || DAYS.test(word) || known.has(word)) &&
     habitsIn(`${line}.`).length === 0
   );
