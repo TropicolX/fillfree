@@ -1,5 +1,5 @@
 import { DEFAULT_POLICY } from '../../agent/policy';
-import type { BankEntry, Steps, Where } from '../../bank/entry';
+import type { Steps, Where } from '../../bank/entry';
 import { typedOf } from '../../bank/new-facts';
 import { leftoverFor, workedFor } from '../../companies/leftover';
 import { wordsFor } from '../../companies/here';
@@ -596,16 +596,13 @@ export function createApplication({
       // A question's kind here: its wording's, or their AI's where it sorted it.
       const kindOf = capturesOf.kindsAt({ tabId, title });
       const where = { tabId, title, address: beside.address };
-      const notForOf = (entries: readonly BankEntry[]) =>
-        draft.notFor({ tabId, title }, cardsFor(steps), entries, writing, kindOf);
       let bank = asking;
-      let notFor = notForOf(bank?.entries ?? []);
+      const notForNow = () =>
+        draft.notFor({ tabId, title }, cardsFor(steps), bank?.entries ?? [], writing, kindOf);
       // A story told on its card since is in the bank, and not among what this look read of it.
       readAgain = async () => {
         const now = await story.asking();
-        if (now === undefined || bank === undefined) return;
-        bank = { ...bank, entries: now.entries };
-        notFor = notForOf(bank.entries);
+        if (now !== undefined && bank !== undefined) bank = { ...bank, entries: now.entries };
       };
       /**
        * The look's cards, from what their AI has matched here so far (DESIGN 7, "Earlier answers
@@ -617,6 +614,7 @@ export function createApplication({
        */
       const deal = (like: Matched, past: readonly string[]): Dealt => {
         const offered: KeptOffer[] = [...earlier, ...like.offers];
+        const notFor = notForNow();
         const captures = capturesOf(
           { ...where, why },
           steps,
@@ -667,12 +665,11 @@ export function createApplication({
       const like = likes.look(where, steps, earlier, asking?.canHear === true);
       // What the cards are dealt from that their AI may say more of later: what it matched, what
       // it said of each question it read, and which of their stories don't answer one.
-      const saidOf = (matched: Matched) =>
-        JSON.stringify([
-          matched,
-          capturesOf.heardAt(where),
-          cardsFor(steps).map(({ question }) => notFor(question)),
-        ]);
+      const saidOf = (matched: Matched) => {
+        const notFor = notForNow();
+        const without = cardsFor(steps).map(({ question }) => notFor(question));
+        return JSON.stringify([matched, capturesOf.heardAt(where), without]);
+      };
       let dealtWith = saidOf(like);
       dealAgain = (at) => {
         if (at.tabId !== tabId || at.title !== title) return undefined;
