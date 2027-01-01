@@ -244,6 +244,13 @@ describe('what a story is told from', () => {
         { shown: { ...shown, beside: [...shown.beside, 'My manager Femi and my cousin Ada.'] } },
         { words: 'Femi was off, so Ada opened the ramp.' },
       ),
+      answering({ shown, resume: 'I worked with my manager Femi and my cousin Ada.' }),
+      answering(
+        { shown },
+        {
+          facts: [{ id: 'f1', text: 'asked my manager Femi and my cousin Ada', confirmed: true }],
+        },
+      ),
       answering({
         shown: {
           ...shown,
@@ -309,11 +316,11 @@ describe('what a story is told from', () => {
       answering(
         {},
         {
-          words: 'I trained 12 deckhands on the new ramp before the season started.',
+          words: 'I trained 12 deckhands on the 2 new ramps before the season started.',
           facts: [
             {
               id: 'f1',
-              text: 'trained 14 deckhands on the new ramp before the season',
+              text: 'trained 14 deckhands on the 2 new ramps before the season',
               confirmed: true,
             },
           ],
@@ -322,7 +329,7 @@ describe('what a story is told from', () => {
     );
     expect(facts.map(({ text }) => text)).toEqual([
       expect.not.stringContaining('12'),
-      'trained 14 deckhands on the new ramp before the season',
+      'trained 14 deckhands on the 2 new ramps before the season',
     ]);
   });
 
