@@ -161,8 +161,8 @@ function endingThere({ sentences }: Version, told: string): Version {
     new RegExp(`(?<!\\p{L})(?:${PLEASED}|${PLEASING})(?!\\p{L})`, 'iu').test(told)
   )
     return { sentences };
-  const text = curled(last.text).trim().replace(PLEASED_AT_THE_END, '');
-  if (text === curled(last.text).trim()) return { sentences };
+  const text = last.text.trim().replace(PLEASED_AT_THE_END, '');
+  if (text === last.text.trim()) return { sentences };
   const before = sentences.slice(0, -1);
   if (text !== '') return { sentences: [...before, { ...last, text: `${text}.` }] };
   // The only thing said for its part of the question stays.
