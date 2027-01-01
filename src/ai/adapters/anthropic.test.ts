@@ -136,6 +136,10 @@ describe('the Anthropic adapter', () => {
       expect(streamed).toEqual({ effort: 'low' });
       expect(slow).toBeUndefined();
       expect(sent[0]?.body['max_tokens']).toBe(50);
+      // Asked for in words as well, after what the request itself says.
+      const [, , , asItWas] = sent.map(({ body }) => body['system']);
+      for (const { body } of sent.slice(0, 3))
+        expect(body['system']).toBe(`${String(asItWas)}\n\nAnswer directly without deliberating.`);
     });
 
     it('is never asked of a model that refuses the setting', async () => {
@@ -167,10 +171,13 @@ describe('the Anthropic adapter', () => {
       const asked = async (model: string) => {
         const { sent, fakeFetch } = api(message('ok'));
         await claude(fakeFetch, model).text(quick);
-        return sent[0]?.body['output_config'];
+        const { output_config: effort, system } = sent[0]?.body ?? {};
+        return { effort, isToldTo: String(system).includes('without deliberating') };
       };
-      for (const model of older) expect(await asked(model), model).toBeUndefined();
-      for (const model of since) expect(await asked(model), model).toEqual({ effort: 'low' });
+      for (const model of older)
+        expect(await asked(model), model).toEqual({ effort: undefined, isToldTo: false });
+      for (const model of since)
+        expect(await asked(model), model).toEqual({ effort: { effort: 'low' }, isToldTo: true });
     });
   });
 
