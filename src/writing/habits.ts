@@ -103,16 +103,20 @@ const CLOSER = any(
   'made me (?:think|realise|realize|better)',
   'I(?:’m| am) (?:glad|grateful)',
 );
-/** What's drawn from a story. A class somebody gave isn't, nor is being shown how to do something. */
+/**
+ * What's drawn from a story, by the set phrases it's said in and nothing looser, as a class somebody
+ * gave or sat in and being shown how to do something use the same words.
+ */
 const LESSON = any(
   '(?<!(?:he|she|they|manager|boss|colleague|teacher|friend|mum|mom|dad)(?: had|’d)? )taught me(?! how to )',
-  '(?:I|we)(?:’ve|’d| have| had)? learn(?:ed|t) (?:a|an|my|our|some|the|that|this|many) (?:\\p{L}+ ){0,2}lessons?',
+  '(?:I|we)(?:’ve|’d| have| had)? learn(?:ed|t) (?:a|an|my|our|some|the|that|this|many)(?: (?:few|good|hard|important|quick|real|tough|useful|valuable|big))? lessons?',
   '(?<!(?:in|during) (?:\\p{L}+ ){1,2})lessons? (?:(?:I|we)(?:’ve| have)? )?(?:learn(?:ed|t)|took (?:from|away))',
   '(?:important|valuable|painful|humbling|expensive|lasting|big|biggest) lessons?',
   'was (?:quite )?a (?:real |hard |tough )?lesson(?=[.,!])',
-  'lessons? (?:for me|in (?:how|not|what|why|when|patience|humility|listening|trust))',
+  'lessons? (?:I|we)(?:’ll never| will never| won’t| will not) forget',
+  'lessons? (?:for me|in (?:how(?! to )|not|what|why|when|patience|humility|listening|trust))',
   'the lesson (?:is|was) (?:that|simple|clear|to(?! be))',
-  'I(?:’ve)? learn(?:ed|t) (?:that|how (?:important|vital|easily|easy|quickly|hard)|not to|to (?:always|never|ask|be|check|listen|look|say|slow|speak|trust))',
+  'I(?:’ve)? learn(?:ed|t) (?:that|how (?:important|vital|easily|easy|quickly|hard)|not to|to (?:always|never|ask|be|check|listen|look|say|slow|speak up|trust))',
   'reminded me',
   'realis?z?ed (?:how|the) import\\p{L}+',
 );
