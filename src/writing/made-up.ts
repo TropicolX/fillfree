@@ -86,6 +86,9 @@ const OF_WHICH = String.raw`(?!${NO_THING}(?!-\p{L}))`;
 /** What makes a number plainly a count: "3 crews", "3 new starters", "a 3-day course", "3%". */
 const OF_THINGS = String.raw`(?<![:.]\p{N}{2})(?:[%+]|-(?!(?:ish|to|till|until|o’?clock)(?!\p{L}))\p{L}|(?!${NO_THING})\p{L}| ${OF_WHICH}(?:${OF_WHICH}[\p{L}’-]+ ){0,2}(?:people|men|women|children|staff|(?!${NO_PLURAL})[\p{L}’-]*[^s\P{L}]s)(?!\p{L}))`;
 
+/** What a number after it says which of: "a Level 3 Diploma", "Technician 2". It's no time either. */
+const WHICH = String.raw`(?<!(?<!\p{L})(?:level|class|band|grade|tier|year|stage|phase|step|part|figure|type|engineer|technician|operator|analyst|specialist) )`;
+
 /**
  * The times of day a text says whose number is known only as how many of something: "3am", of
  * someone who led 3 crews. Said in any way that isn't plainly a count, it can have been a time. One
@@ -96,7 +99,7 @@ const timesOfDayBeyond = (text: string, known: string, numbers: ReadonlySet<stri
     .filter(([, hour = '']) => {
       const word = HOURS[Number(hour) - 1] ?? hour;
       const late = `${hour === '12' ? '00' : String(Number(hour) + 12)}[:.]\\p{N}{2}`;
-      const number = String.raw`(?<![\p{L}\p{N}\p{Sc}.,:])(?:0?${hour}(?!\p{N}|,\p{N}|\.(?:\p{N}(?!\p{N})|[6-9]\p{N}))|${word}(?!\p{L})|${late})`;
+      const number = String.raw`(?<![\p{L}\p{N}\p{Sc}.,:])${WHICH}(?:0?${hour}(?!\p{N}|,\p{N}|\.(?:\p{N}(?!\p{N})|[6-9]\p{N}))|${word}(?!\p{L})|${late})`;
       const mentions = (after = '') =>
         [...known.matchAll(new RegExp(number + after, 'giu'))].length;
       return (hour === '1' || numbers.has(hour)) && mentions() === mentions(OF_THINGS);

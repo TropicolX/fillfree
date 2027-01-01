@@ -643,6 +643,7 @@ describe('what a draft made up', () => {
       'Trained 3+ people.',
       'Trained 3 new night starters.',
       'Led 3 on-site engineers.',
+      'Took a Level 3 Diploma, and was a Technician 3.',
       'Ran a 3-day course.',
       'Came 3rd of 3,000, in 3.5 hours.',
       'Led 3 crews on £3 million, and took £15.50 an hour and a 3.85 average.',
