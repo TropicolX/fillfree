@@ -285,7 +285,7 @@ describe('the practice application as it was sent', () => {
     expect(getComputedStyle(slot, '::before').borderTopWidth).toBe('4px');
   });
 
-  it('is drawn in a site’s own colours, not on fillfree’s surfaces, in light and in dark', () => {
+  it('is an employer’s own page, white in dark too, its boxes and focus ring as on white', () => {
     const host = document.createElement('div');
     document.body.append(host);
     const shown = createRoot(host);
@@ -299,27 +299,18 @@ describe('the practice application as it was sent', () => {
     const box = host.querySelector('input');
     const label = host.querySelector('label');
     if (form === null || box === null || label === null) throw new Error('No form.');
-    const colourOf = (token: string) => {
-      const probe = document.createElement('span');
-      probe.style.background = `var(${token})`;
-      document.body.append(probe);
-      const colour = getComputedStyle(probe).backgroundColor;
-      probe.remove();
-      return colour;
-    };
-    for (const theme of ['light', 'dark']) {
-      document.documentElement.dataset['theme'] = theme;
-      expect(getComputedStyle(form).backgroundColor, theme).toBe(colourOf('--site'));
-      expect(getComputedStyle(box).backgroundColor, theme).toBe(colourOf('--site'));
-      expect(getComputedStyle(box).borderTopColor, theme).toBe(colourOf('--site-input-border'));
-      expect(getComputedStyle(label).color, theme).toBe(colourOf('--site-label'));
-    }
-    // In dark fillfree's panel is navy; the page beside it is a grey with no colour in it.
+    const drawn = () => ({
+      form: getComputedStyle(form).backgroundColor,
+      box: getComputedStyle(box).backgroundColor,
+      edge: getComputedStyle(box).borderTopColor,
+      label: getComputedStyle(label).color,
+      focus: getComputedStyle(form).getPropertyValue('--focus'),
+    });
+    document.documentElement.dataset['theme'] = 'light';
+    const light = drawn();
+    expect(light.form).toBe('rgb(255, 255, 255)');
     document.documentElement.dataset['theme'] = 'dark';
-    expect(colourOf('--site')).not.toBe(colourOf('--panel'));
-    const [red, green, blue] = (colourOf('--site').match(/\d+/g) ?? []).map(Number);
-    expect(Math.abs((blue ?? 0) - (red ?? 0))).toBeLessThanOrEqual(4);
-    expect(green).toBe(red);
+    expect(drawn()).toEqual(light);
     delete document.documentElement.dataset['theme'];
   });
 

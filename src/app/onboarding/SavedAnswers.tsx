@@ -70,6 +70,7 @@ export function SavedAnswers({
             <li
               key={key}
               className={styles['row']}
+              data-line={key}
               data-asked={isAsked ? (isArriving ? 'soon' : 'now') : undefined}
               aria-current={isAsked ? 'step' : undefined}
             >

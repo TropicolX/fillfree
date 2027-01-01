@@ -84,6 +84,9 @@ describe('while the jobs come', () => {
       .element(page.getByRole('progressbar', { name: 'open jobs' }))
       .toHaveAttribute('aria-valuenow', '65');
     await expect
+      .element(page.getByRole('progressbar', { name: 'open jobs' }))
+      .toHaveAttribute('aria-valuetext', '650 of 1,000');
+    await expect
       .element(page.getByText(/^your backup is restored, Ada\. now all 1,000 open jobs, /))
       .toBeVisible();
     // What the backup had is in, but for its own jobs, which the board's are beside.
@@ -141,6 +144,14 @@ describe('while the jobs come', () => {
     await expect.element(page.getByText(/ you only wait for them once\.$/)).toBeVisible();
     await page.getByRole('button', { name: 'go in now' }).click();
     expect(onDashboard).toHaveBeenCalledOnce();
+    // What's here of how many, and that the rest doesn't need them there.
+    await expect
+      .element(
+        page.getByText(
+          'this is taking a while. 50 of 1,000 jobs are here, and the rest can come while you look around.',
+        ),
+      )
+      .toBeVisible();
     await expect.element(headline()).toHaveTextContent('50 jobs and counting.');
   });
 });
@@ -206,6 +217,16 @@ describe('once it’s over', () => {
     expect(onDashboard).toHaveBeenCalledOnce();
   });
 
+  it('gives the keyboard to the headline as “try again” goes with its press', async () => {
+    show({ coming: { status: 'failed', told: undefined } });
+    const again = page.getByRole('button', { name: 'try again' });
+    await expect.element(again).toBeVisible();
+    again.element().focus();
+    show({ coming: { status: 'coming', told: undefined } });
+    await expect.element(again).not.toBeInTheDocument();
+    await expect.element(headline()).toHaveFocus();
+  });
+
   it('is that from the start with the board off, the backup’s own jobs counted', async () => {
     show({ back: { ...BACK, name: '' } });
     await expect.element(headline()).toHaveTextContent('welcome back.');
@@ -239,6 +260,9 @@ it('keeps the form where it is as the headline and the words beside it change', 
     show({ back, coming: { status: 'coming', told: told(ALL) } });
     await expect.element(headline()).toMatchTextContent(/ jobs, all here\.$/);
     expect(top(), `all here at ${String(width)}`).toBe(before);
+    show({ back, coming: { status: 'coming', told: told({ US: 1 }) }, late: 0 });
+    await expect.element(page.getByRole('button', { name: 'go in now' })).toBeVisible();
+    expect(top(), `late at ${String(width)}`).toBe(before);
     show({ back, coming: { status: 'here', told: told(ALL, 1) } });
     await expect.element(headline()).toHaveTextContent('welcome back.');
     expect(top(), `over at ${String(width)}`).toBe(before);

@@ -105,12 +105,11 @@ describe('the drawing on "pin it"', () => {
   it('draws the toolbar’s corner close up: no tab, no way back, no page under the menu', () => {
     const drawing = show('chrome').firstElementChild ?? document.body;
     expect(drawing.textContent).not.toContain('fillfree setup');
-    // The toolbar starts with its address bar, running in from the faded edge.
+    // The toolbar starts with its address bar.
     const frame = drawing.firstElementChild ?? document.body;
     const toolbar = frame.firstElementChild ?? document.body;
     expect(toolbar.firstElementChild?.tagName).toBe('SPAN');
     expect(toolbar.getBoundingClientRect().height).toBe(96);
-    expect(getComputedStyle(frame).maskImage).toContain('linear-gradient');
     // The menu hangs from it over the page's own ground, with room under it for its shadow only.
     expect(frame.getBoundingClientRect().height).toBe(TOOLBAR_ALONE);
     const menu = drawing.querySelector('[data-menu]')?.getBoundingClientRect() ?? new DOMRect();

@@ -1,5 +1,31 @@
-/* "Welcome back" (SPEC 4.1): the headline with what to know beside it, over a form as wide as the
-   page that fills in (field-wall.module.css). */
+/* "Welcome back" (SPEC 4.1; DESIGN.md section 7): on the brand ground, the headline with what to know
+   beside it, over a form as wide as the page that fills in (field-wall.module.css). */
+
+.welcome {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--welcome-gap);
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: var(--welcome-edge) var(--space-14);
+  overflow: hidden;
+  background: var(--brand-ground);
+  color: var(--brand-text);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tag {
+  color: var(--brand-tag);
+  font: var(--type-tag);
+}
 
 .main {
   display: flex;
@@ -17,6 +43,16 @@
   min-height: var(--welcome-back-top);
 }
 
+.hero {
+  margin: 0;
+  font: var(--type-hero);
+  letter-spacing: var(--type-hero-tracking);
+}
+
+.line {
+  display: block;
+}
+
 .count {
   font-variant-numeric: tabular-nums;
 }
@@ -28,13 +64,45 @@
   align-items: flex-start;
 }
 
+/* Running text, as a step's lead is: it fills its measure. */
+.lead {
+  max-width: var(--measure-lead);
+  margin: 0;
+  color: var(--brand-muted);
+  font: var(--type-lead);
+  text-wrap: wrap;
+  text-wrap: pretty;
+}
+
+.known {
+  width: 100%;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+  align-items: center;
+}
+
+.note,
+.problem {
+  margin: 0;
+  color: var(--brand-muted);
+  font: var(--type-tag-regular);
+}
+
 /* The link that ends it keeps its whole target, over the lines around it. */
 .note > button {
   margin-block: calc((var(--space-6) - var(--target)) / 2);
 }
 
-/* A window too narrow for "jobs and counting." beside the words gets them under it. */
-@media (width < 1160px) {
+.problem {
+  max-width: var(--measure-lead);
+}
+
+/* A window too narrow for "jobs and counting." beside words of a few lines gets them under it. */
+@media (width < 1280px) {
   .top {
     grid-template-columns: minmax(0, 1fr);
     align-content: start;

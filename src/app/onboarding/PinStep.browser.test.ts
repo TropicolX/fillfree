@@ -10,8 +10,9 @@ import { PinStep } from './PinStep';
 import type { ToolbarApi } from './pinned';
 
 /*
- * "Pin it" while it waits for the pin (DESIGN 5.4): the dot beside the line that says the page is
- * watching breathes for as long as it watches, fillfree's one loop, and goes with the pin.
+ * "Your toolbar" while it waits for the pin: the mark beside its line moves for as long as it waits,
+ * and goes with the pin; and the ways on, with a browser that says when it's pinned and one that
+ * doesn't.
  */
 
 let root: Root | undefined;
@@ -48,7 +49,9 @@ function toolbar() {
   return { api, pin };
 }
 
+/** The step over this toolbar, and what its way on said each time: whether it's finished. */
 function show(api: ToolbarApi) {
+  const went: boolean[] = [];
   const host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -56,46 +59,67 @@ function show(api: ToolbarApi) {
     root?.render(
       createElement(PinStep, {
         bar: null,
+        own: undefined,
         toolbar: api,
         browser: 'chrome',
         onPinned: () => undefined,
-        onContinue: () => undefined,
+        onContinue: (finished) => went.push(finished),
       }),
     );
   });
+  return went;
 }
 
-const WATCHING = 'This page notices the moment it’s pinned, with nothing more to click.';
+const waiting = () => page.getByRole('status').filter({ hasText: 'Waiting for you to pin it' });
+const title = () => page.getByRole('heading', { level: 1 });
+const loops = () =>
+  document
+    .getAnimations()
+    .filter((animation) => animation.effect?.getComputedTiming().iterations === Infinity);
 
-/** The dot before the line that says the page is watching. */
-async function dot() {
-  const line = page.getByText(WATCHING);
-  await expect.element(line).toBeVisible();
-  const found = line.element().querySelector('span');
-  if (found === null) throw new Error('no dot');
-  return found;
-}
-
-describe('"pin it" while it waits', () => {
-  it('breathes the dot while it watches, and nothing loops once it’s pinned', async () => {
+describe('"your toolbar" while it waits', () => {
+  it('moves the mark beside its line for as long as it waits, and nothing once it’s pinned', async () => {
     await withMotion();
     const browser = toolbar();
     show(browser.api);
-    const breaths = (await dot()).getAnimations().map((breath) => breath.effect?.getTiming());
-    expect(breaths).toEqual([
-      expect.objectContaining({ duration: 1000, iterations: Infinity, direction: 'alternate' }),
-    ]);
+    await expect.element(waiting()).toBeVisible();
+    await expect.poll(() => loops().length).toBeGreaterThan(0);
 
     browser.pin();
-    await expect.element(page.getByText(WATCHING)).not.toBeInTheDocument();
-    const loops = document
-      .getAnimations()
-      .filter((animation) => animation.effect?.getComputedTiming().iterations === Infinity);
-    expect(loops).toEqual([]);
+    await expect.element(title()).toHaveTextContent('fillfree is pinned.');
+    await expect.element(waiting()).not.toBeInTheDocument();
+    expect(loops()).toEqual([]);
   });
 
-  it('keeps the dot still with reduced motion', async () => {
+  it('holds still with reduced motion', async () => {
     show(toolbar().api);
-    expect((await dot()).getAnimations()).toEqual([]);
+    await expect.element(waiting()).toBeVisible();
+    expect(loops()).toEqual([]);
   });
+
+  it('goes on without it, the step not finished, and finished once it’s pinned', async () => {
+    const browser = toolbar();
+    const went = show(browser.api);
+    await page.getByRole('button', { name: 'Go on without pinning' }).click();
+    expect(went).toEqual([false]);
+    browser.pin();
+    await page.getByRole('button', { name: 'Try it on a practice form' }).click();
+    expect(went).toEqual([false, true]);
+  });
+});
+
+it('has its page there before the browser has said, and asks nothing yet', () => {
+  show({ getUserSettings: () => new Promise(() => undefined) });
+  expect(document.querySelector('h1')?.textContent).toBe('pin it to your toolbar.');
+  expect(waiting().elements()).toEqual([]);
+  expect(page.getByRole('button').elements()).toEqual([]);
+});
+
+it('has its button ready in a browser that can’t say when', async () => {
+  const went = show({});
+  await expect
+    .element(page.getByText('Continue once it’s pinned. This browser doesn’t say when.'))
+    .toBeVisible();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  expect(went).toEqual([true]);
 });

@@ -84,7 +84,7 @@ function leftAt(
   return Object.assign(settings, { kept, full });
 }
 
-/** The panel, 320px wide (its narrowest), beside a form or nothing, setup left at "Your profile"
+/** The panel, 320px wide (its narrowest), beside a form or nothing, setup left at "Your details"
  * with the resume and the AI done, or as `settings` has it. */
 async function shown(
   form: boolean,
@@ -144,17 +144,17 @@ describe('what’s left of setting up, in the side panel', () => {
     expect(steps()).toEqual([
       ['Add your resume, done', 'done', false],
       ['Pick your AI, done', 'done', false],
-      ['Check your profile, next So what goes in is right.', 'current', true],
+      ['Check your details, next So what goes in is right.', 'current', true],
       ['Answer the usual questions, to do', 'upcoming', true],
       ['Pin fillfree, to do', 'upcoming', true],
-      ['Watch a practice run, to do', 'upcoming', true],
+      ['Watch a practice form fill, to do', 'upcoming', true],
     ]);
     // The one to do next stands out by its weight too.
     const weight = (words: string) =>
       getComputedStyle(page.getByText(words, { exact: true }).element()).fontWeight;
-    expect(['Check your profile', 'Pin fillfree'].map(weight)).toEqual(['700', '400']);
+    expect(['Check your details', 'Pin fillfree'].map(weight)).toEqual(['700', '400']);
 
-    await userEvent.click(page.getByRole('button', { name: /^Check your profile/ }));
+    await userEvent.click(page.getByRole('button', { name: /^Check your details/ }));
     await userEvent.click(page.getByRole('button', { name: /^Pin fillfree/ }));
     expect(opened).toEqual(['#/profile', '#/pin']);
   });
@@ -242,7 +242,7 @@ describe('what’s left of setting up, in the side panel', () => {
     await expect.element(page.getByText('2 of 6 done', { exact: true })).toBeVisible();
     expect(pops()).toEqual([false, true]);
     await expect
-      .element(page.getByRole('button', { name: /^Check your profile ?, next/ }))
+      .element(page.getByRole('button', { name: /^Check your details ?, next/ }))
       .toBeVisible();
 
     await settings.set('onboardingCompletedAt', 1);
@@ -254,7 +254,7 @@ describe('what’s left of setting up, in the side panel', () => {
     await expect.element(block()).toBeVisible();
     page.getByRole('button', { name: 'Hide Finish setting up' }).element().focus();
     await userEvent.tab();
-    const first = page.getByRole('button', { name: /^Check your profile/ });
+    const first = page.getByRole('button', { name: /^Check your details/ });
     await expect.element(first).toHaveFocus();
     const style = getComputedStyle(first.element());
     expect(style.outlineStyle).toBe('solid');
@@ -300,7 +300,7 @@ describe('what’s left of setting up, in the side panel', () => {
     expect(mark?.right).toBe(search.right);
     // No steps, and the one to do next is said where it opens.
     expect(document.querySelectorAll('[data-mark]')).toHaveLength(0);
-    expect(document.body.textContent).not.toContain('Check your profile');
+    expect(document.body.textContent).not.toContain('Check your details');
 
     await userEvent.click(way);
     expect(opened).toEqual(['#/profile']);

@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react';
 import { Skeleton } from '../../ui/components/Skeleton';
 import styles from './ask-sheet.module.css';
 
@@ -20,7 +19,7 @@ export const AskSheet = ({ className }: { className?: string | undefined }) => (
     <p className={styles['question']}>Why do you want to work here?</p>
     <div className={styles['answer']}>
       {LINES.map((width) => (
-        <span key={width} style={{ width } as CSSProperties}>
+        <span key={width} style={{ width }}>
           <Skeleton shape={styles['line']} />
         </span>
       ))}

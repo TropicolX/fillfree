@@ -23,7 +23,7 @@
   font: var(--type-card-title);
 }
 
-/* The six segments at their width, and the count after them. */
+/* The six fields at their width, and the count after them. */
 .count {
   display: flex;
   flex-wrap: wrap;
@@ -35,8 +35,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-.count .segments {
-  flex: 0 0 var(--setup-strip-segments);
+.fields {
+  flex: none;
 }
 
 /* The next step's button, then the others in a line that wraps under it when narrow. */
@@ -103,6 +103,10 @@
 }
 
 .far {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  align-items: center;
   margin: var(--space-1-5) 0 0;
   font: var(--type-card-title);
   font-variant-numeric: tabular-nums;
@@ -272,6 +276,17 @@ button.way {
   color: var(--panel-muted);
   font: var(--type-small);
   font-variant-numeric: tabular-nums;
+}
+
+/* Its fields are on the line where there's room for it all, level with the words. */
+.line .fields {
+  align-self: center;
+}
+
+@media (width < 440px) {
+  .line .fields {
+    display: none;
+  }
 }
 
 /* With no rows under it, the ×'s mark ends where the panel's content does, its target reaching into

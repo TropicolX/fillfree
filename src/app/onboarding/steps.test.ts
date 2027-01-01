@@ -47,9 +47,9 @@ describe('onboarding steps', () => {
   });
 
   it('says where a step is as the top bar does, and nothing for the brand screens', () => {
-    expect(stepWords('resume')).toBe('Step 1 of 6\u00a0· Your resume');
-    expect(stepWords('ai')).toBe('Step 2 of 6\u00a0· Your AI');
-    expect(stepWords('practice-done')).toBe('Step 6 of 6\u00a0· Practice run');
+    expect(stepWords('resume')).toBe('1 of 6\u00a0· Your resume');
+    expect(stepWords('ai')).toBe('2 of 6\u00a0· Your AI');
+    expect(stepWords('practice-done')).toBe('6 of 6\u00a0· A practice form');
     expect(stepWords('welcome')).toBeUndefined();
     expect(stepWords('set')).toBeUndefined();
   });
@@ -146,11 +146,11 @@ describe('onboarding steps', () => {
     expect(TO_DO).toEqual({
       resume: 'Add your resume',
       ai: 'Pick your AI',
-      profile: 'Check your profile',
+      profile: 'Check your details',
       answers: 'Answer the usual questions',
       pin: 'Pin fillfree',
-      practice: 'Watch a practice run',
-      'practice-done': 'Watch a practice run',
+      practice: 'Watch a practice form fill',
+      'practice-done': 'Watch a practice form fill',
     });
     expect(setupCount([])).toBe('6 steps, a couple of minutes');
     expect(setupCount(['resume', 'ai'])).toBe('2 of 6 done');

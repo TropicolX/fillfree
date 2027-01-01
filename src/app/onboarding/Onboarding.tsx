@@ -30,7 +30,7 @@ import { keepBasics } from './basics';
 import { settingsAt } from '../router';
 import { connectionName } from '../settings/connection-name';
 import { StepBar } from './StepBar';
-import { Opening, SetupPage } from './SetupPage';
+import { LogoBar, Opening, SetupPage } from './SetupPage';
 import { Acts, StepPage } from './StepPage';
 import { AnswerOnce } from './AnswerOnce';
 import { useFinishedSteps } from './finished';
@@ -250,20 +250,22 @@ export function Onboarding({
   // The profile it's read into, as their own paper shows it: read again on each step, and as what's
   // kept in it changes here.
   const [own, setOwn] = useState<Profile>();
-  const readOwn = useCallback(async () => {
+  const findOwn = useCallback(async () => {
     const id = into ?? (await settings.get('profileInUse'));
-    const profile = id === null ? undefined : await profiles.get(id);
-    setOwn(profile);
-    return profile;
+    return id === null ? undefined : await profiles.get(id);
   }, [settings, profiles, into]);
+  const readOwn = useCallback(async () => {
+    setOwn(await findOwn());
+  }, [findOwn]);
   // Nothing shows before what's kept has been read, so no step comes up empty and then fills in.
   const [isOpen, setIsOpen] = useState(false);
   useEffect(() => {
     void Promise.all([
       settings.get('resumeImport').catch(() => null),
-      readOwn().catch(() => undefined),
+      findOwn().catch(() => undefined),
     ])
       .then(([summary, profile]) => {
+        setOwn(profile);
         // The last resume read, where it went into the profile a read now would: else it's
         // another's, and this one has none yet.
         if (summary === null || summary.profileId !== profile?.id) return;
@@ -276,10 +278,10 @@ export function Onboarding({
       .finally(() => {
         setIsOpen(true);
       });
-  }, [settings, readOwn]);
+  }, [settings, findOwn]);
   useEffect(() => {
-    void readOwn().catch(() => undefined);
-  }, [readOwn, current]);
+    void findOwn().then(setOwn, () => undefined);
+  }, [findOwn, current]);
   // `failed`: the latest read's failure, once it's settled, for the record on "you're set".
   const reads = useRef<{ queue: Promise<void>; latest: number; failed?: ResumeState | undefined }>({
     queue: Promise.resolve(),
@@ -495,7 +497,7 @@ export function Onboarding({
       <WelcomeBack
         back={back}
         coming={coming}
-        onDashboard={openDashboard}
+        onDashboard={() => void openDashboard()}
         onConnect={toSettings}
         onAgain={waitForJobs}
       />
@@ -853,16 +855,25 @@ export function Onboarding({
     );
   }
   return (
-    <SetupPage>
-      <h1 className={styles['title']}>That step isn’t here.</h1>
-      <p className={styles['lead']}>
-        The address may be from an older fillfree. The dashboard has everything.
-      </p>
-      <div className={styles['actions']}>
-        <Button variant="secondary" onPress={openDashboard}>
+    <StepPage
+      key="none"
+      bar={<LogoBar />}
+      title="that step isn’t here."
+      lead="The address may be from an older fillfree. The dashboard has everything."
+      desk={
+        <OwnPaper
+          className={desk['own']}
+          profile={own}
+          isComing={resume.status === 'reading'}
+          isStill
+        />
+      }
+    >
+      <Acts>
+        <Button variant="primary" big onPress={() => void openDashboard()}>
           Open the dashboard
         </Button>
-      </div>
-    </SetupPage>
+      </Acts>
+    </StepPage>
   );
 }

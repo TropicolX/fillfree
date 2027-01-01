@@ -12,9 +12,8 @@ interface Refusal {
 }
 
 /**
- * Why a backup wasn't restored, said on the welcome, all in lower case as its words are, with the
- * error's code where it's one: a file that isn't a backup, or is from a newer fillfree, is theirs
- * to change, and has none.
+ * Why a backup wasn't restored, said on the welcome, with the error's code where it's one: a file
+ * that isn't a backup, or is from a newer fillfree, is theirs to change, and has none.
  */
 export class RefusedBackup extends Error {
   override name = 'RefusedBackup';

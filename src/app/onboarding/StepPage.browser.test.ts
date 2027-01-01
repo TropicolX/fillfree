@@ -1,190 +1,191 @@
-import { createElement } from 'react';
+import { createElement, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
+import '../../ui/fonts.css';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { withMotion } from '../../ui/browser-test-motion';
-import { StepPage } from './StepPage';
+import { StepBar } from './StepBar';
+import { Acts, StepPage } from './StepPage';
 
 /*
- * A step's page: in the window's middle where it's shorter than the window, holding still as
- * something opens on it and going back to the middle as something folds away; and with something
- * beside it, as the practice run's side panel is, what's beside starts level with the title, and
- * never runs past the window, however many lines the title takes.
+ * A step of setup on its own: every step's title starts at the same place whatever is on it, its
+ * news comes in without moving what's there, and the keyboard is never left on a button that went.
  */
 
 let root: Root | undefined;
 
-afterEach(() => {
+afterEach(async () => {
   root?.unmount();
   root = undefined;
   document.body.replaceChildren();
+  await page.viewport(414, 896);
 });
 
-it('starts what sits beside a step level with its title, and keeps it in the window', async () => {
-  await page.viewport(1000, 700);
-  const host = document.createElement('div');
-  document.body.append(host);
-  const shown = createRoot(host);
-  root = shown;
+type Props = Parameters<typeof StepPage>[0];
+
+const BAR = createElement(StepBar, {
+  step: 'profile',
+  done: ['resume'],
+  onBack: () => undefined,
+  onSkip: () => undefined,
+});
+const block = (height: number, name = 'block'): ReactNode =>
+  createElement('div', { 'data-name': name, style: { height: `${String(height)}px` } });
+
+function show(props: Partial<Props>) {
+  root ??= createRoot(document.body.appendChild(document.createElement('div')));
+  const now = root;
   flushSync(() => {
-    shown.render(
-      createElement(StepPage, {
-        // The bar across the top, at its height.
-        bar: createElement('div', { style: { height: 'var(--step-bar-height)' } }),
-        title: 'a title long enough to take more than one of its lines here',
-        // Taller than any window: it has to stop at the window's foot.
-        aside: createElement('div', { 'data-tall': '', style: { height: '2000px' } }),
-        children: createElement('p', null, 'What the step asks.'),
-      }),
-    );
+    now.render(createElement(StepPage, { bar: BAR, title: 'a title', ...props }));
   });
-  await document.fonts.ready;
-  const title = document.querySelector('h1');
-  const aside = document.querySelector('[data-tall]')?.parentElement;
-  if (title === null || aside === undefined || aside === null) throw new Error('Not drawn.');
-  // The title wraps; the side starts level with the title's highlighter, which rises a little
-  // above the title's line, and its foot is in the window.
-  expect(title.getBoundingClientRect().height).toBeGreaterThan(64);
-  const rise = title.getBoundingClientRect().top - aside.getBoundingClientRect().top;
-  expect(rise).toBeGreaterThanOrEqual(0);
-  expect(rise).toBeLessThanOrEqual(8);
-  expect(aside.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
-});
-
-it('sets a side panel as tall as what it holds, up to the window’s foot', async () => {
-  await page.viewport(1000, 700);
-  const host = document.createElement('div');
-  document.body.append(host);
-  const shown = createRoot(host);
-  root = shown;
-  flushSync(() => {
-    shown.render(
-      createElement(StepPage, {
-        bar: createElement('div', { style: { height: 'var(--step-bar-height)' } }),
-        title: 'a title',
-        aside: createElement('div', { 'data-held': '', style: { height: '200px' } }),
-        asideAs: 'panel',
-        children: createElement('div', { style: { height: '1500px' } }),
-      }),
-    );
-  });
-  await document.fonts.ready;
-  const held = document.querySelector<HTMLElement>('[data-held]');
-  const panel = held?.parentElement;
-  if (held === null || panel === null || panel === undefined) throw new Error('Not drawn.');
-  // It ends under what it holds, not at the window's foot.
-  expect(panel.getBoundingClientRect().height).toBe(200);
-  // As what's in it grows, so does it.
-  held.style.height = '400px';
-  expect(panel.getBoundingClientRect().height).toBe(400);
-  // Taller than the room, it stops 24 pixels above the window's foot.
-  held.style.height = '2000px';
-  expect(Math.round(window.innerHeight - panel.getBoundingClientRect().bottom)).toBe(24);
-});
-
-/** A step page at 1440 by 900 with its bar and footer, its body `start` pixels tall. */
-async function showStep(start: number) {
-  await page.viewport(1440, 900);
-  const host = document.createElement('div');
-  document.body.append(host);
-  const shown = createRoot(host);
-  root = shown;
-  flushSync(() => {
-    shown.render(
-      createElement(StepPage, {
-        bar: createElement('div', { 'data-bar': '', style: { height: 'var(--step-bar-height)' } }),
-        title: 'a title',
-        footer: 'A line at the foot.',
-        children: createElement('div', {
-          'data-body': '',
-          style: { height: `${String(start)}px` },
-        }),
-      }),
-    );
-  });
-  await document.fonts.ready;
-  await drawn();
 }
 
-/** Two frames, for what's watched to have been told of a change and to have answered it. */
-const drawn = () =>
-  new Promise((resolve) => {
-    requestAnimationFrame(() => requestAnimationFrame(resolve));
+const box = (selector: string) => {
+  const found = document.querySelector(selector);
+  if (found === null) throw new Error(`No ${selector}.`);
+  return found.getBoundingClientRect();
+};
+
+describe('where things are', () => {
+  it('starts every step’s title in one place, whatever its bar says and however tall it is', async () => {
+    await page.viewport(1_440, 900);
+    show({ children: block(80) });
+    await document.fonts.ready;
+    const { left, top } = box('h1');
+    show({ children: block(1_400), desk: block(300), footer: 'A line under it.' });
+    expect(box('h1')).toMatchObject({ left, top });
+    show({
+      bar: createElement(StepBar, { step: 'pin', done: [] }),
+      lead: 'What it’s for.',
+      desk: block(300),
+    });
+    expect(box('h1')).toMatchObject({ left, top });
   });
 
-/** The person presses on the step, as they would a button on it. */
-function press() {
-  const main = document.querySelector('main');
-  main?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-}
+  it('gives a desk no more height than the window has, so a picture never makes a step scroll', async () => {
+    await page.viewport(1_280, 720);
+    show({ children: block(80), desk: block(400) });
+    await document.fonts.ready;
+    expect(document.documentElement.scrollHeight).toBe(window.innerHeight);
+  });
 
-/** The step's body made `pixels` tall, as something opens or folds away on it. */
-function tallAs(pixels: number) {
-  const body = document.querySelector<HTMLElement>('[data-body]');
-  if (body === null) throw new Error('Not drawn.');
-  body.style.height = `${String(pixels)}px`;
-  return drawn();
-}
+  it('leaves a picture out of a narrow window, and has a part of the step under its words', async () => {
+    await page.viewport(900, 900);
+    show({ children: block(80, 'words'), desk: block(200, 'desk') });
+    expect(document.querySelector('[data-name="desk"]')?.checkVisibility()).toBe(false);
+    show({ children: block(80, 'words'), desk: block(200, 'desk'), deskAs: 'part' });
+    expect(box('[data-name="desk"]').top).toBeGreaterThanOrEqual(box('[data-name="words"]').bottom);
+    expect(box('[data-name="desk"]').left).toBe(box('[data-name="words"]').left);
+  });
 
-/** The room over the step's column, under the bar, and under it, over the footer. */
-function room() {
-  const bar = document.querySelector('[data-bar]')?.getBoundingClientRect();
-  const column = document.querySelector('main');
-  const footer = document.querySelector('footer')?.getBoundingClientRect();
-  if (bar === undefined || column === null || footer === undefined) throw new Error('Not drawn.');
-  const { top, bottom } = column.getBoundingClientRect();
-  return { above: top - bar.bottom, below: footer.top - bottom, top, column };
-}
+  it('says a picture to no one, and a part of the step to everyone', () => {
+    const hasDesk = () => document.querySelector('[data-as]')?.ariaHidden;
+    show({ desk: block(200) });
+    expect(hasDesk()).toBe('true');
+    show({ desk: block(200), deskAs: 'part' });
+    expect(hasDesk()).toBeNull();
+  });
 
-it('starts a short step under the bar, its footer at the window’s foot', async () => {
-  await showStep(200);
-  const { above, below } = room();
-  expect(above).toBe(0);
-  expect(below).toBeGreaterThan(100);
-  expect(Math.round(document.querySelector('footer')?.getBoundingClientRect().bottom ?? 0)).toBe(
-    window.innerHeight,
-  );
+  it('keeps held words in view, and all of them in the window, as a tall desk scrolls by', async () => {
+    await page.viewport(1_280, 720);
+    show({
+      isHeld: true,
+      deskAs: 'part',
+      desk: block(2_400),
+      children: createElement('div', { style: { minHeight: 0, overflow: 'auto' } }, block(1_200)),
+    });
+    await document.fonts.ready;
+    const words = () => box('[data-held]');
+    expect(words().bottom).toBeLessThanOrEqual(window.innerHeight);
+    window.scrollTo(0, 900);
+    await expect.poll(() => window.scrollY).toBe(900);
+    expect(words().top).toBeGreaterThanOrEqual(0);
+    expect(words().bottom).toBeLessThanOrEqual(window.innerHeight);
+  });
+
+  it('never runs wider than the window, down to the narrowest', async () => {
+    for (const width of [1_024, 700, 512, 320]) {
+      await page.viewport(width, 800);
+      show({ title: 'answer once, never again.', desk: block(300), children: block(80) });
+      expect([width, document.documentElement.scrollWidth]).toEqual([width, width]);
+    }
+  });
 });
 
-it('starts a step taller than the window under the bar', async () => {
-  await showStep(2000);
-  expect(room().above).toBe(0);
+describe('the keyboard', () => {
+  const button = (name: string) =>
+    createElement(Acts, null, createElement('button', { type: 'button' }, name));
+  const title = () => page.getByRole('heading', { level: 1 });
+
+  it('starts on the title, and goes back to it where the step moves on under a press whose button went', async () => {
+    show({ state: 'ready', children: button('Start') });
+    await expect.element(title()).toHaveFocus();
+    page.getByRole('button', { name: 'Start' }).element().focus();
+    show({ state: 'done', title: 'done.' });
+    await expect.element(title()).toHaveFocus();
+  });
+
+  it('stays on what still has it as the step moves on', async () => {
+    show({ state: 'ready', children: button('Start') });
+    const start = page.getByRole('button', { name: 'Start' });
+    start.element().focus();
+    show({ state: 'done', title: 'done.', children: button('Start') });
+    await expect.element(start).toHaveFocus();
+  });
 });
 
-it('starts every step at the same line, short or tall, so nothing moves between them', async () => {
-  await showStep(200);
-  const short = room().top;
-  root?.unmount();
-  document.body.replaceChildren();
-  await showStep(700);
-  expect(room().top).toBe(short);
-});
-
-it('grows a step down from where it is, keeping its top as that folds, and the footer at the foot', async () => {
+it('brings new words in as the step moves on, and only then', async () => {
   await withMotion();
-  await showStep(200);
-  const { top } = room();
-  const foot = () => document.querySelector('footer')?.getBoundingClientRect().top;
-  const footer = foot();
-  press();
-  await tallAs(400);
-  expect(room().top).toBe(top);
-  expect(foot()).toBe(footer);
-  await tallAs(100);
-  expect(room().top).toBe(top);
-  expect(foot()).toBe(footer);
-  // Nothing glides: there's no middle to go back to.
-  expect(room().column.getAnimations()).toEqual([]);
+  show({ state: 'ready' });
+  const comes = () =>
+    document
+      .querySelector('h1 > span')
+      ?.getAnimations()
+      .filter(({ playState }) => playState === 'running').length;
+  expect(comes()).toBe(1);
+  document.querySelector('h1 > span')?.getAnimations()[0]?.finish();
+  show({ state: 'ready', title: 'the same step.' });
+  expect(comes()).toBe(0);
+  show({ state: 'done', title: 'done.' });
+  expect(comes()).toBe(1);
 });
 
-it('keeps its line as the window changes size', async () => {
-  await showStep(200);
-  press();
-  await tallAs(400);
-  await page.viewport(1440, 1000);
-  await drawn();
-  expect(room().above).toBe(0);
+describe('the way out', () => {
+  it('says it’s saving once that has taken a while, and takes one press', async () => {
+    let over: () => void = () => undefined;
+    const onSkip = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          over = resolve;
+        }),
+    );
+    show({ bar: createElement(StepBar, { step: 'ai', done: [], onSkip }) });
+    const skip = page.getByRole('button', { name: 'Skip setup' });
+    await skip.click();
+    const saving = page.getByRole('button', { name: 'Saving where you got to' });
+    await expect.element(saving).toBeVisible();
+    await saving.click({ force: true });
+    expect(onSkip).toHaveBeenCalledTimes(1);
+    over();
+    await expect.element(skip).toBeVisible();
+  });
+
+  it('says how far they are in words, its fields a picture of it', async () => {
+    await page.viewport(1_280, 800);
+    show({ bar: createElement(StepBar, { step: 'answers', done: ['resume', 'profile'] }) });
+    await expect.element(page.getByText('4 of 6 · Your answers')).toBeVisible();
+    const fields = [...document.querySelectorAll('header [data-state]')];
+    expect(fields.map((field) => field.getAttribute('data-state'))).toEqual([
+      'done',
+      'upcoming',
+      'done',
+      'current',
+      'upcoming',
+      'upcoming',
+    ]);
+    expect(fields[0]?.parentElement?.ariaHidden).toBe('true');
+  });
 });

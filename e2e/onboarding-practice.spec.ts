@@ -252,7 +252,7 @@ test('Stop stops it before the next field, and “Fill the rest” finishes it',
   await expect(form.getByLabel('First name', { exact: true })).toHaveValue('Alex');
   await panel.getByRole('button', { name: 'Stop' }).click();
   await page.clock.runFor(200);
-  await expect(statusOf(panel)).toHaveText('Stopped after 1 of 10 fields.');
+  await expect(statusOf(panel)).toHaveText('Stopped. 1 of 10 is in.');
   await expect(sectionsOf(panel)).toHaveText([
     'Contact details, now',
     'Experience, to do',

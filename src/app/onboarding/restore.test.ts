@@ -49,26 +49,26 @@ describe('restoring a backup from the welcome', () => {
     });
   });
 
-  it("says, in fillfree's voice, why a file can't be restored, and changes nothing", async () => {
+  it("says why a file can't be restored, and changes nothing", async () => {
     await new SettingsRepository(db).set('theme', 'light');
 
     await expect(restoreBackup(db, new File(['not json'], 'notes.txt'))).rejects.toThrow(
-      'that file isn’t a fillfree backup. nothing changed.',
+      'That file isn’t a fillfree backup. Nothing on this device has changed.',
     );
     await expect(restoreBackup(db, backup({ format: 'something else' }))).rejects.toThrow(
-      'that file isn’t a fillfree backup. nothing changed.',
+      'That file isn’t a fillfree backup. Nothing on this device has changed.',
     );
     await expect(restoreBackup(db, backup(valid(CURRENT_SCHEMA_VERSION + 1)))).rejects.toThrow(
-      'that backup comes from a newer fillfree. update fillfree, then try again.',
+      'It comes from a newer fillfree than this one. Update fillfree, then try it again. Nothing on this device has changed.',
     );
     expect(await new SettingsRepository(db).get('theme')).toBe('light');
   });
 
-  it('gives a backup it couldn’t read its code, in the welcome’s lower case, and none to the rest', async () => {
+  it('gives a backup it couldn’t read its code, and none to the rest', async () => {
     await expect(
       restoreBackup(db, backup({ ...valid(), tables: { leftovers: [{ id: 1 }] } })),
     ).rejects.toMatchObject({
-      message: 'that backup couldn’t be read, so nothing changed.',
+      message: 'It may be damaged. Nothing on this device has changed.',
       code: 'E401',
     });
     await expect(restoreBackup(db, new File(['not json'], 'notes.txt'))).rejects.toMatchObject({

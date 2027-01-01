@@ -10,12 +10,15 @@ import styles from './setup-fields.module.css';
 export function SetupFields({
   states,
   filling,
+  small = false,
 }: {
   states: readonly StepState[];
   filling?: number | undefined;
+  /** In a line of words, out of setup. */
+  small?: boolean;
 }) {
   return (
-    <span className={styles['fields']} aria-hidden="true">
+    <span className={styles['fields']} data-small={small || undefined} aria-hidden="true">
       {states.map((state, index) => (
         <i key={index} data-state={state} data-filling={index === filling ? '' : undefined} />
       ))}

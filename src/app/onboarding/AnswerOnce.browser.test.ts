@@ -1,21 +1,25 @@
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { Standing, type StandingTopic } from '../../bank/standing';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { AnswerOnce } from './AnswerOnce';
 import { QUESTIONS } from './answer-once-questions';
-import styles from './answer-once.module.css';
 
 /*
- * "Answer once" as it opens: what was saved, what was left for a form and where the person can
- * work are each read on their own, and can land in any order.
+ * "Your answers" as it opens, as it's answered, and as an answer is changed. What was saved, what
+ * was left for a form and where the person can work are each read on their own, and can land in any
+ * order.
  */
 
 let root: Root | undefined;
+
+beforeEach(async () => {
+  await page.viewport(1_280, 900);
+});
 
 afterEach(async () => {
   root?.unmount();
@@ -41,240 +45,72 @@ const settle = () =>
 
 type Props = Parameters<typeof AnswerOnce>[0];
 
-it('lists what’s still to answer only once all it depends on is read, so it never changes under them', async () => {
-  const workIn = held<null>();
-  const later = held<string[]>();
+interface Stores {
+  saved?: readonly Standing[];
+  workIn?: Promise<readonly string[] | null>;
+  later?: Promise<readonly string[]>;
+  /** What keeping an answer does. */
+  keep?: () => Promise<void>;
+}
+
+/** The step over stores that answer with these: nothing saved, nothing left, nowhere to work in. */
+function show({
+  saved = [],
+  workIn = Promise.resolve([]),
+  later = Promise.resolve([]),
+  keep = () => Promise.resolve(),
+}: Stores = {}) {
   const settings = {
     get: (key: string) =>
-      key === 'workIn'
-        ? workIn.promise
-        : key === 'answersAskLater'
-          ? later.promise
-          : Promise.resolve(null),
-    update: () => Promise.resolve(),
-  } as unknown as Props['settings'];
-  const bank = {
-    standingAnswers: () => Promise.resolve([]),
-    saveStanding: () => Promise.resolve(),
-    saveWorkRights: () => Promise.resolve(),
-  } as unknown as Props['bank'];
-  const profiles = { get: () => Promise.resolve(undefined) } as unknown as Props['profiles'];
-  const host = document.createElement('div');
-  document.body.append(host);
-  const shown = createRoot(host);
-  root = shown;
-  flushSync(() => {
-    shown.render(
-      createElement(AnswerOnce, {
-        bar: null,
-        bank,
-        settings,
-        profiles,
-        onFinished: () => undefined,
-        onContinue: () => undefined,
-      }),
-    );
-  });
-  const still = () => host.querySelector('[aria-label="Still to answer"]');
-
-  // What was saved is in first; what was left and where they can work aren't yet.
-  await settle();
-  expect(still()).toBeNull();
-
-  // A question left for a form, and nowhere said yet: the countries come first, that one not at all.
-  later.settle(['moving']);
-  workIn.settle(null);
-  await settle();
-  const rows = [...(still()?.querySelectorAll('li') ?? [])].map((row) => row.textContent);
-  expect(rows[0]).toBe('Right to work');
-  expect(rows).not.toContain('Moving for a job');
-  expect(still()?.querySelector('[aria-current="step"]')?.textContent).toBe('Right to work');
-});
-
-it('keeps the column on the left as the card’s answers are read, so it doesn’t move when the card comes in', async () => {
-  const workIn = held<null>();
-  const settings = {
-    get: (key: string) =>
-      key === 'workIn'
-        ? workIn.promise
-        : key === 'answersAskLater'
-          ? Promise.resolve([])
-          : Promise.resolve(null),
-    update: () => Promise.resolve(),
-  } as unknown as Props['settings'];
-  const bank = {
-    standingAnswers: () => Promise.resolve([]),
-    saveStanding: () => Promise.resolve(),
-    saveWorkRights: () => Promise.resolve(),
-  } as unknown as Props['bank'];
-  const profiles = { get: () => Promise.resolve(undefined) } as unknown as Props['profiles'];
-  const host = document.createElement('div');
-  host.style.width = '1040px';
-  document.body.append(host);
-  const shown = createRoot(host);
-  root = shown;
-  flushSync(() => {
-    shown.render(
-      createElement(AnswerOnce, {
-        bar: null,
-        bank,
-        settings,
-        profiles,
-        onFinished: () => undefined,
-        onContinue: () => undefined,
-      }),
-    );
-  });
-  const columns = host.querySelector(`.${styles['columns'] ?? ''}`);
-  const column = host.querySelector(`.${styles['saved'] ?? ''}`);
-  if (columns === null || column === null) throw new Error('No column.');
-  const left = () => column.getBoundingClientRect().left - columns.getBoundingClientRect().left;
-  const theCard = () => host.querySelector('[aria-labelledby="the-question"]');
-
-  // On its own: no card yet, and the column at the left, not across at the right.
-  await settle();
-  expect(theCard()).toBeNull();
-  expect(left()).toBe(0);
-
-  // The card comes in on its right, and the column is where it was.
-  workIn.settle(null);
-  await settle();
-  const card = theCard();
-  if (card === null) throw new Error('No card.');
-  expect(left()).toBe(0);
-  expect(card.getBoundingClientRect().left).toBeGreaterThan(column.getBoundingClientRect().right);
-});
-
-it('lists the questions as rows of one card, the one the card asks on the highlighter, the rest quiet words, not choices', async () => {
-  // A window as wide as the step it draws: the title's size follows the window (DESIGN 5), and in
-  // the test's 414px one its fractional size set the rows a hundred-thousandth apart in Firefox.
-  await page.viewport(1280, 900);
-  const settings = {
-    get: (key: string) =>
-      key === 'workIn'
-        ? Promise.resolve(['US'])
-        : key === 'answersAskLater'
-          ? Promise.resolve([])
-          : Promise.resolve(null),
-    update: () => Promise.resolve(),
-  } as unknown as Props['settings'];
-  const bank = {
-    standingAnswers: () => Promise.resolve([]),
-    saveStanding: () => Promise.resolve(),
-    saveWorkRights: () => Promise.resolve(),
-  } as unknown as Props['bank'];
-  const profiles = { get: () => Promise.resolve(undefined) } as unknown as Props['profiles'];
-  const host = document.createElement('div');
-  host.style.width = '1040px';
-  document.body.append(host);
-  const shown = createRoot(host);
-  root = shown;
-  flushSync(() => {
-    shown.render(
-      createElement(AnswerOnce, {
-        bar: null,
-        bank,
-        settings,
-        profiles,
-        onFinished: () => undefined,
-        onContinue: () => undefined,
-      }),
-    );
-  });
-  await settle();
-  const rows = [...host.querySelectorAll('[aria-label="Still to answer"] li')];
-  const [now, next] = rows;
-  if (now === undefined || next === undefined) throw new Error('No rows.');
-  expect(now.getAttribute('aria-current')).toBe('step');
-  // Its words on the highlighter.
-  expect(now.querySelector('[data-size="label"]')?.textContent).toBe(now.textContent);
-  // One card holds the rows: the list is the panel, ringed, and the rows have no box of their own,
-  // each a target high, one under the other with a hairline rule between and no gap.
-  const swatch = document.createElement('span');
-  swatch.style.background = 'var(--panel)';
-  swatch.style.color = 'var(--control-border)';
-  swatch.style.minHeight = 'var(--target)';
-  document.body.append(swatch);
-  const list = now.parentElement;
-  if (list === null) throw new Error('No list.');
-  expect(getComputedStyle(list).backgroundColor).toBe(getComputedStyle(swatch).backgroundColor);
-  expect(getComputedStyle(list).borderTopColor).toBe(getComputedStyle(swatch).color);
-  for (const row of rows) {
-    expect(getComputedStyle(row).backgroundColor).toBe('rgba(0, 0, 0, 0)');
-    expect(getComputedStyle(row, '::before').content).toBe('none');
-    expect(row.getBoundingClientRect().height).toBe(
-      Number.parseFloat(getComputedStyle(swatch).minHeight),
-    );
-  }
-  expect(getComputedStyle(now).borderTopWidth).toBe('0px');
-  expect(getComputedStyle(next).borderTopWidth).toBe('1px');
-  expect(getComputedStyle(next).borderTopColor).toBe(getComputedStyle(swatch).color);
-  expect(next.getBoundingClientRect().top).toBe(now.getBoundingClientRect().bottom);
-  // The rest: quiet words after a dot, no box of theirs to tap, starting where the row's do.
-  expect(next.children).toHaveLength(1);
-  expect(next.firstElementChild?.getAttribute('aria-hidden')).toBe('true');
-  expect(next.firstElementChild?.querySelector('circle')).not.toBeNull();
-  /** Where a row's words start, from its edge: their first letter, not the highlighter's box. */
-  const start = (row: Element) => {
-    const words = document.createTreeWalker(row, NodeFilter.SHOW_TEXT).nextNode();
-    if (words === null) throw new Error('No words.');
-    const range = document.createRange();
-    range.selectNodeContents(words);
-    return range.getBoundingClientRect().left - row.getBoundingClientRect().left;
-  };
-  expect(Math.abs(start(next) - start(now))).toBeLessThanOrEqual(1);
-});
-
-it('holds each tick’s place with a dot, so an answer’s tick lands on its question’s', async () => {
-  await page.viewport(1280, 900);
-  await opened([answerTo('elsewhere')], []);
-  const middle = (element: Element | null | undefined) => {
-    if (element === null || element === undefined) throw new Error('No mark.');
-    const { left, right, top, bottom } = element.getBoundingClientRect();
-    const row = element.closest('li')?.getBoundingClientRect();
-    return { x: (left + right) / 2 - (row?.left ?? 0), y: (top + bottom) / 2 - (row?.top ?? 0) };
-  };
-  const tick = middle(document.querySelector('[aria-labelledby="saved-answers"] li svg'));
-  const dots = [...document.querySelectorAll('[aria-label="Still to answer"] li svg')];
-  expect(dots.length).toBeGreaterThan(1);
-  for (const dot of dots) {
-    expect(Math.abs(middle(dot).x - tick.x)).toBeLessThanOrEqual(1);
-    expect(Math.abs(middle(dot).y - tick.y)).toBeLessThanOrEqual(1);
-  }
-});
-
-/** The step with these answers saved and these questions left, where they can work already said. */
-async function opened(saved: readonly Standing[], later: readonly string[]) {
-  const settings = {
-    get: (key: string) =>
-      Promise.resolve(key === 'workIn' ? [] : key === 'answersAskLater' ? later : null),
-    update: () => Promise.resolve(later),
+      key === 'workIn' ? workIn : key === 'answersAskLater' ? later : Promise.resolve(null),
+    update: async (_: string, change: (stored: readonly string[]) => readonly string[]) =>
+      change(await later),
   } as unknown as Props['settings'];
   const bank = {
     standingAnswers: () => Promise.resolve(saved),
-    saveStanding: () => Promise.resolve(),
-    saveWorkRights: () => Promise.resolve(),
+    saveStanding: keep,
+    saveWorkRights: keep,
   } as unknown as Props['bank'];
   const profiles = { get: () => Promise.resolve(undefined) } as unknown as Props['profiles'];
-  const host = document.createElement('div');
-  document.body.append(host);
-  const shown = createRoot(host);
+  const went: boolean[] = [];
+  const shown = createRoot(document.body.appendChild(document.createElement('div')));
   root = shown;
   flushSync(() => {
     shown.render(
       createElement(AnswerOnce, {
         bar: null,
+        own: undefined,
         bank,
         settings,
         profiles,
         onFinished: () => undefined,
-        onContinue: () => undefined,
+        onContinue: (all) => went.push(all),
       }),
     );
   });
-  await settle();
-  return { title: () => host.querySelector('h1')?.textContent };
+  return { went };
 }
+
+const sheet = () => page.getByRole('region', { name: /^Saved answers/u });
+const title = () => document.querySelector('h1')?.textContent;
+/** Each line of the sheet, as it reads. */
+const lines = () =>
+  sheet()
+    .getByRole('listitem')
+    .elements()
+    .map((line) => line.textContent.trim());
+const askedLines = () =>
+  sheet()
+    .getByRole('listitem')
+    .elements()
+    .filter((line) => line.getAttribute('aria-current') === 'step')
+    .map((line) => line.textContent.trim());
+/** "4 of 13", without the number it's turning over from. */
+const count = () =>
+  [...document.querySelectorAll('#saved-answers > :last-child, #saved-answers > :last-child > *')]
+    .filter((part) => part.childElementCount === 0 && part.ariaHidden !== 'true')
+    .map((part) => part.textContent)
+    .join();
 
 const ONE_PRESS: Partial<Record<StandingTopic, string>> = {
   elsewhere: 'ask',
@@ -285,33 +121,145 @@ const ONE_PRESS: Partial<Record<StandingTopic, string>> = {
 
 /** An answer to a question: "Prefer not to say" where it can be. */
 const answerTo = (topic: StandingTopic) =>
-  Standing.parse({
-    topic,
-    choice: ONE_PRESS[topic] ?? 'not-say',
-  });
+  Standing.parse({ topic, choice: ONE_PRESS[topic] ?? 'not-say' });
 const topics = QUESTIONS.map(({ topic }) => topic);
+const allBut = (left: StandingTopic) => topics.filter((topic) => topic !== left).map(answerTo);
 
-it('says the answers are saved once nothing is left to ask, and goes on saying it as one is changed', async () => {
-  const { title } = await opened(topics.filter((topic) => topic !== 'moving').map(answerTo), []);
-  await expect
-    .element(page.getByRole('heading', { name: 'Would you move for a job?' }))
-    .toBeVisible();
-  expect(title()).toBe('answer once, never again.');
+describe('the sheet of saved answers', () => {
+  it('comes only once all it depends on is read, so it never changes under them', async () => {
+    const workIn = held<null>();
+    const later = held<string[]>();
+    show({ workIn: workIn.promise, later: later.promise });
 
-  // The last one answered: the title turns once its answer has landed in the list.
-  await userEvent.keyboard('1');
-  await expect.poll(title, { timeout: 3_000 }).toBe('your answers are saved.');
-  await expect
-    .element(page.getByText(/^fillfree never guesses these\. You can change/u))
-    .toBeVisible();
+    // What was saved is in first; what was left and where they can work aren't yet.
+    await settle();
+    await expect.element(sheet()).not.toBeInTheDocument();
+    await expect
+      .element(page.getByRole('button', { name: 'Skip the rest' }))
+      .not.toBeInTheDocument();
+    expect(title()).toBe('answer once, never again.');
 
-  await userEvent.click(page.getByRole('button', { name: /^Change /u }).first());
-  await expect.element(page.getByRole('button', { name: 'Keep my answer' })).toBeVisible();
-  expect(title()).toBe('your answers are saved.');
+    // A question left for a form, and nowhere said yet: the countries come first.
+    later.settle(['moving']);
+    workIn.settle(null);
+    await expect.element(sheet()).toBeVisible();
+    expect(lines().slice(0, 4)).toEqual([
+      'Right to work Not answered yet',
+      'Everywhere else Not answered yet',
+      'Moving for a job Ask me',
+      'Start date Not answered yet',
+    ]);
+    expect(askedLines()).toEqual(['Right to work Not answered yet']);
+    expect(count()).toBe('0 of 13');
+  });
+
+  it('has a line to each question from the start, each as tall as the last, and an answer lands on its own', async () => {
+    show({ workIn: Promise.resolve(['SE']), saved: [answerTo('elsewhere')] });
+    await expect.element(sheet()).toBeVisible();
+    const heights = () =>
+      sheet()
+        .getByRole('listitem')
+        .elements()
+        .map((line) => Math.round(line.getBoundingClientRect().height));
+    const before = heights();
+    expect(new Set(before).size).toBe(1);
+    expect(askedLines()).toEqual(['Moving for a job Not answered yet']);
+    const at = sheet().getByText('Moving for a job').element().getBoundingClientRect().top;
+
+    await userEvent.keyboard('1');
+    await expect.poll(count).toBe('2 of 13');
+    expect(heights()).toEqual(before);
+    expect(sheet().getByText('Moving for a job').element().getBoundingClientRect().top).toBe(at);
+    await expect.poll(askedLines).toEqual(['Start date Not answered yet']);
+  });
+
+  it('is white paper in dark too, and lies over their own', async () => {
+    document.documentElement.dataset['theme'] = 'dark';
+    try {
+      show();
+      await expect.element(sheet()).toBeVisible();
+      expect(getComputedStyle(sheet().element()).backgroundColor).toBe('rgb(255, 255, 255)');
+    } finally {
+      delete document.documentElement.dataset['theme'];
+    }
+  });
+
+  it('asks under it in a narrow window, flat, every line a target high', async () => {
+    await page.viewport(900, 900);
+    show();
+    await expect.element(sheet()).toBeVisible();
+    const { top, height } = sheet().element().getBoundingClientRect();
+    const question = page.getByRole('heading', { level: 2 }).first().element();
+    expect(question.getBoundingClientRect().bottom).toBeLessThan(top);
+    expect(getComputedStyle(sheet().element()).rotate).toBe('none');
+    expect(height).toBeGreaterThan(13 * 44);
+  });
 });
 
-it('doesn’t say answers are saved where every question was left for a form', async () => {
-  const { title } = await opened([], topics);
-  await expect.element(page.getByRole('heading', { name: 'That’s all of them.' })).toBeVisible();
-  expect(title()).toBe('answer once, never again.');
+describe('with nothing left to ask', () => {
+  it('says the answers are saved once the last one has landed, stamped, and goes on', async () => {
+    const { went } = show({ saved: allBut('moving') });
+    await expect
+      .element(page.getByRole('heading', { name: 'Would you move for a job?' }))
+      .toBeVisible();
+    expect(title()).toBe('answer once, never again.');
+
+    await userEvent.keyboard('1');
+    await expect.poll(title, { timeout: 3_000 }).toBe('your answers are saved.');
+    await expect
+      .element(page.getByText(/^fillfree never guesses these\. You can change/u))
+      .toBeVisible();
+    await page.getByRole('button', { name: 'Continue' }).click();
+    expect(went).toEqual([true]);
+  });
+
+  it('goes on saying it as one is changed, and gives the keyboard back to its line', async () => {
+    show({ saved: topics.map(answerTo) });
+    await expect.poll(title).toBe('your answers are saved.');
+    const change = page.getByRole('button', { name: 'Change Moving for a job' });
+    await change.click();
+    await expect
+      .element(page.getByRole('heading', { name: 'Would you move for a job?' }))
+      .toHaveFocus();
+    await expect.element(page.getByText('You said: Open to it.')).toBeVisible();
+    expect(title()).toBe('your answers are saved.');
+    // The way on waits for the one being changed.
+    await expect.element(page.getByRole('button', { name: 'Continue' })).not.toBeInTheDocument();
+
+    await page.getByRole('button', { name: 'Keep my answer' }).click();
+    await expect.element(change).toHaveFocus();
+    await expect.element(page.getByRole('button', { name: 'Continue' })).toBeVisible();
+  });
+
+  it('says it’ll ask where every question was left for a form, and a line answers one all the same', async () => {
+    show({ workIn: Promise.resolve(null), later: Promise.resolve(['work', ...topics]) });
+    await expect.poll(title).toBe('asked when they come up.');
+    expect(count()).toBe('0 of 13');
+    await page.getByRole('button', { name: 'Answer Moving for a job' }).click();
+    await expect
+      .element(page.getByRole('heading', { name: 'Would you move for a job?' }))
+      .toBeVisible();
+  });
+});
+
+describe('an answer that isn’t saved', () => {
+  it('keeps what was picked, says so under it, and is saved at the next try', async () => {
+    let isFull = true;
+    show({
+      saved: allBut('moving'),
+      keep: () => (isFull ? Promise.reject(new Error('full')) : Promise.resolve()),
+    });
+    await page.getByRole('button', { name: 'Open to it' }).click();
+    const notSaved = page.getByText('Not saved.');
+    await expect.element(notSaved).toBeVisible();
+    await expect
+      .element(page.getByRole('button', { name: 'Open to it' }))
+      .toHaveAttribute('data-picked', 'true');
+    expect(count()).toBe('12 of 13');
+
+    isFull = false;
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect.poll(count).toBe('13 of 13');
+    await expect.element(notSaved).not.toBeInTheDocument();
+  });
 });

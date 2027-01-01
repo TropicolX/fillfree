@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react';
+import { useState } from 'react';
 import { Form } from 'react-aria-components';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
@@ -42,7 +42,7 @@ export function BasicsForm({
       })}
     />
   );
-  const keep = (event: FormEvent) => {
+  const keep = (event: { preventDefault: () => void }) => {
     event.preventDefault();
     if (saving === 'saving') return;
     setSaving('saving');

@@ -62,9 +62,9 @@
 
   /* Colour: someone else's page. The practice run's made-up employer's form is drawn as an
      ordinary site's own, in neutral greys with none of fillfree's navy in them, so the job site
-     is told from fillfree beside it. All added: the reference has no such page. */
+     is told from fillfree beside it, and white in both themes, as most are. All added: the
+     reference has no such page. */
   --site: #ffffff;
-  --site-edge: #dedee3;
   --site-text: #17171b;
   --site-label: #2e2e35;
   --site-muted: #5d5d66;
@@ -128,7 +128,7 @@
   --panel-shadow: 0 30px 70px rgb(14 15 26 / 35%);
   --pin-frame: var(--canvas); /* added: the drawn browser's address bar and pressed button */
 
-  --nobody-yet: #757a99; /* added: "Your name" on their paper, where there's none yet */
+  --nobody-yet: #6c7190; /* added: "Your name" on their paper, where there's none yet */
 
   /* A sheet folded into a plane: paper, so the same in both themes, each face by its light. */
   --fold-near: #ffffff;
@@ -280,7 +280,8 @@
   --own-paper-height: 530px;
   --app-paper-width: 168px; /* added: an application, small enough to fold and go */
   --app-paper-height: 212px;
-  --setup-strip-segments: 120px; /* added: the Jobs page's "finish setting up", its six 15px segments */
+  --setup-strip-segments: 134px; /* added: the same fields in "finish setting up", 19px each */
+  --setup-strip-height: 8px;
   --coverage-strip: 141px; /* added: Stories' common questions, seven 15px segments */
   --said-mark: 16px; /* added: the check beside "Kept.", a step's marker at the small type's size */
   --strip-segment: 15px; /* added: a segment where a bar has one for each of a round's questions */
@@ -298,8 +299,11 @@
 
   /* A restore's form that fills in, and the words over it. */
   --welcome-back-say: min(26vw, 440px); /* added: the words beside "welcome back" */
-  --welcome-back-top: 224px; /* added: they and what's to press, at their tallest */
-  --welcome-back-top-narrow: 364px; /* added: with the words under the headline */
+  --welcome-back-top: 232px; /* added: they and what's to press, at their tallest */
+  --welcome-back-top-narrow: max(
+    390px,
+    692px - 55vw
+  ); /* added: with the words under the headline, on more lines in a small window */
   --field-wall-least: 172px; /* added: the narrowest a restore's fields are, a big count whole */
   --field-wall-height: 58px;
 
@@ -618,12 +622,6 @@
   --accent: #8ea0ff;
   --on-accent: #0e0f1a;
   --status-text: #daddf5;
-  --site: #1d1d20;
-  --site-edge: #323237;
-  --site-text: #f2f2f4;
-  --site-label: #dcdce1;
-  --site-muted: #adadb6;
-  --site-input-border: #74747e;
   --timestamp: #a9b0d6;
   --error-text: #ff8a8f;
   --destructive: #ff8a8f;
@@ -732,12 +730,6 @@
   --accent: #2b3bff;
   --on-accent: #ffffff;
   --status-text: #2b2e45;
-  --site: #ffffff;
-  --site-edge: #dedee3;
-  --site-text: #17171b;
-  --site-label: #2e2e35;
-  --site-muted: #5d5d66;
-  --site-input-border: #85858f;
   --timestamp: #6a6e88;
   --error-text: #c7252b;
   --destructive: #c7252b;

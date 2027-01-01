@@ -35,14 +35,14 @@ const profile = Profile.parse({
 
 const ROLE = { id: 'experience-1', company: 'Harbour Ferries', title: 'Deck officer' };
 
-/** What the import left behind, with nothing in doubt. */
+/** What the import left behind, unsure of where they live. */
 const SUMMARY: ResumeSummary = {
   profileId: 'profile-1',
   fileName: 'resume.pdf',
   size: 1,
   readAt: 0,
   counts: { roles: 0, degrees: 0, skills: 0 },
-  unsure: [],
+  unsure: [{ field: 'contact', reason: 'No phone number was found' }],
 };
 
 function show(
@@ -64,15 +64,21 @@ function show(
         onLooksRight: vi.fn(),
         onLater: vi.fn(),
         onFix,
+        onRemove: vi.fn(),
+        onTyping: vi.fn(),
       }),
     ),
   );
 }
 
+/** Opens all of what was read, where only what's doubted is shown to begin with. */
+const openAll = () => page.getByRole('button', { name: /^Change something/u }).click();
+
 describe('the profile step', () => {
   it('keeps the change open and says so, with its code, where it can’t be saved', async () => {
     const onFix = vi.fn(() => Promise.reject(new Error('The profile is locked')));
     show(onFix);
+    await openAll();
     await userEvent.click(page.getByRole('button', { name: 'Edit contact details' }));
     await userEvent.fill(page.getByRole('textbox', { name: 'Phone' }), '+44 20 7946 0000');
     await userEvent.click(page.getByRole('button', { name: 'Done' }));
@@ -88,6 +94,7 @@ describe('the profile step', () => {
 
   it('only removes skills in their editor, with no way to add one', async () => {
     show(vi.fn(), Profile.parse({ ...profile, skills: [{ id: 'skill-0', name: 'Radar' }] }));
+    await openAll();
     await userEvent.click(page.getByRole('button', { name: 'Edit skills' }));
     await expect.element(page.getByRole('button', { name: 'Remove Radar' })).toBeVisible();
     expect(page.getByRole('textbox', { name: 'Add a skill' }).elements()).toHaveLength(0);
@@ -102,6 +109,7 @@ describe('the profile step', () => {
       ],
     });
     show(vi.fn(), roles);
+    await openAll();
     await expect.element(page.getByRole('button', { name: '1 more' })).toBeVisible();
     expect(page.getByRole('button', { name: 'Add a role' }).elements()).toHaveLength(0);
   });
@@ -118,6 +126,7 @@ describe('the profile step', () => {
     show(vi.fn(), roles, [
       { field: 'experience.experience-2.dates', reason: 'No dates were given' },
     ]);
+    await openAll();
     await expect.element(page.getByRole('button', { name: '1 more' })).toBeVisible();
     // The current role leads, as on the resume, though it's the older one that needs a look.
     expect(
@@ -128,7 +137,9 @@ describe('the profile step', () => {
     ).toEqual(['Deck officer, Harbour Ferries', 'Deckhand, Northwind']);
   });
 
-  it('opens the card’s own edge with a line, “Looks right” riding under it', async () => {
+  it('opens the card’s own edge with a line, the way on riding under it', async () => {
+    show(vi.fn());
+    await openAll();
     await withMotion();
     const { style } = document.documentElement;
     // Slow enough to be read on the way.
@@ -136,7 +147,6 @@ describe('the profile step', () => {
     onTestFinished(() => {
       style.removeProperty('--duration-slow');
     });
-    show(vi.fn());
     const card = page.getByRole('region', { name: 'What fillfree read' });
     await expect.element(card).toBeVisible();
     const height = () => card.element().getBoundingClientRect().height;
@@ -156,7 +166,7 @@ describe('the profile step', () => {
     const by = height() - before;
     expect(by).toBeGreaterThan(50);
     expect(moves(card.element(), '::before')).toEqual([[`${String(by)}px`, '0px']]);
-    const actions = page.getByRole('button', { name: 'Looks right' }).element().parentElement;
+    const actions = page.getByRole('button', { name: 'Continue' }).element().parentElement;
     // The growth is one height less another and the ride one place less another, so in Firefox the
     // two differ by a few thousandths of a pixel, and never the same few.
     const ride = moves(actions ?? document.body)
@@ -175,6 +185,7 @@ describe('the profile step', () => {
       ],
     });
     show(vi.fn(), roles);
+    await openAll();
     const more = page.getByRole('button', { name: '1 more' });
     await expect.element(more).toBeVisible();
     const colour = (element: Element) => getComputedStyle(element).color;
@@ -196,6 +207,7 @@ describe('“check your profile” on setup’s page', () => {
     root.render(
       createElement(CheckProfile, {
         profiles: { get: () => Promise.resolve(profile) },
+        own: profile,
         summary: SUMMARY,
         bar: null,
         onLooksRight: keep,
@@ -238,19 +250,24 @@ describe('“check your profile” on setup’s page', () => {
   });
 
   /** The page over `profiles`, with a role to take out and `restore` as putting it back. */
-  function over(get: () => Promise<Profile>, restore: () => Promise<Profile>) {
+  function over(
+    get: () => Promise<Profile>,
+    restore: () => Promise<Profile>,
+    { unsure = SUMMARY.unsure, fixed = profile, own = undefined as Profile | undefined } = {},
+  ) {
     const host = document.createElement('div');
     document.body.append(host);
     root = createRoot(host);
     root.render(
       createElement(CheckProfile, {
         profiles: { get },
-        summary: SUMMARY,
+        own,
+        summary: { ...SUMMARY, unsure },
         bar: null,
         onLooksRight: () => Promise.resolve(),
         onLater: vi.fn(),
         missing: null,
-        onFix: () => Promise.resolve(profile),
+        onFix: () => Promise.resolve(fixed),
         onRemove: () =>
           Promise.resolve({
             profile,
@@ -265,7 +282,7 @@ describe('“check your profile” on setup’s page', () => {
     over(() => Promise.reject(new Error('Closed.')), vi.fn());
     await expect
       .element(page.getByRole('alert'))
-      .toHaveTextContent('fillfree couldn’t read your profile.fillfree hasn’t deleted anything.');
+      .toHaveTextContent('fillfree couldn’t read your profile.');
     await expectReportIt('E128', 'onboarding');
     expect(looksRight().elements()).toEqual([]);
   });
@@ -277,6 +294,7 @@ describe('“check your profile” on setup’s page', () => {
       .mockRejectedValueOnce(new Error('The disk is full.'))
       .mockResolvedValue(whole);
     over(() => Promise.resolve(whole), restore);
+    await openAll();
     const edit = page.getByRole('button', { name: 'Edit Deck officer, Harbour Ferries' });
     await userEvent.click(edit);
     await userEvent.click(page.getByRole('button', { name: 'Remove this role' }));
@@ -288,5 +306,58 @@ describe('“check your profile” on setup’s page', () => {
     expect(edit.elements()).toEqual([]);
     expect(await saidOnceUndone()).toContain('It’s back.');
     await expect.element(edit).toHaveFocus();
+  });
+
+  const title = () => page.getByRole('heading', { level: 1 });
+  /** Their paper, which a screen reader skips: its words are the card's and the profile's. */
+  const paper = () =>
+    [...document.querySelectorAll('[data-theme="light"][aria-hidden="true"]')]
+      .map((sheet) => sheet.textContent)
+      .join(' ');
+
+  it('counts what to check, shows only that, and has all of it a press away', async () => {
+    const whole = Profile.parse({
+      ...profile,
+      experience: [ROLE, { id: 'experience-2', company: 'Northwind', title: 'Deckhand' }],
+    });
+    over(() => Promise.resolve(whole), vi.fn(), {
+      unsure: [{ field: 'experience.experience-2.dates', reason: 'No dates were given' }],
+    });
+    await expect.element(title()).toHaveTextContent('check this 1.');
+    const card = page.getByRole('region', { name: 'What fillfree read' });
+    await expect.element(card.getByText('Deckhand, Northwind')).toBeVisible();
+    expect(card.getByText('Deck officer, Harbour Ferries').elements()).toEqual([]);
+
+    await openAll();
+    await expect.element(card.getByText('Deck officer, Harbour Ferries')).toBeVisible();
+    await page.getByRole('button', { name: 'Show less' }).click();
+    await expect.element(card.getByText('Deck officer, Harbour Ferries')).not.toBeInTheDocument();
+  });
+
+  it('with nothing to check says so, draws no card, and asks for nothing to be vouched for', async () => {
+    over(() => Promise.resolve(profile), vi.fn(), { unsure: [] });
+    await expect.element(title()).toHaveTextContent('nothing to check.');
+    await expect.element(page.getByRole('button', { name: 'Continue' })).toBeVisible();
+    expect(looksRight().elements()).toEqual([]);
+    expect(page.getByRole('region', { name: 'What fillfree read' }).elements()).toEqual([]);
+  });
+
+  it('writes on their paper as they type, and keeps what was fixed there', async () => {
+    await page.viewport(1_280, 900);
+    onTestFinished(() => page.viewport(414, 896));
+    const fixed = Profile.parse({
+      ...profile,
+      contact: { ...profile.contact, phone: '+44 20 7946 0000' },
+    });
+    over(() => Promise.resolve(profile), vi.fn(), { fixed });
+    await openAll();
+    await userEvent.click(page.getByRole('button', { name: /contact details/u }));
+    const phone = page.getByRole('textbox', { name: 'Phone' });
+    await userEvent.fill(phone, '+44 20');
+    await expect.poll(paper).toContain('+44 20');
+    await userEvent.fill(phone, '+44 20 7946 0000');
+    await userEvent.click(page.getByRole('button', { name: 'Done' }));
+    await expect.element(phone).not.toBeInTheDocument();
+    expect(paper()).toContain('+44 20 7946 0000');
   });
 });

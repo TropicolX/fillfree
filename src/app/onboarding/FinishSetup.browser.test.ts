@@ -72,16 +72,16 @@ describe('“Finish setting up” on the dashboard', () => {
     expect(states).toEqual(['done', 'done', 'upcoming', 'upcoming', 'upcoming', 'upcoming']);
 
     expect(stepsLinked()).toEqual([
-      ['Check your profile', '#/profile'],
-      ['Answer once', '#/answers'],
-      ['Pin it', '#/pin'],
-      ['Practice run', '#/practice'],
+      ['Check your details', '#/profile'],
+      ['Your answers', '#/answers'],
+      ['Your toolbar', '#/pin'],
+      ['A practice form', '#/practice'],
     ]);
     // The next one is the button, a full target; the rest are links in a line after "Then".
-    const next = region().getByRole('link', { name: 'Check your profile' }).element();
+    const next = region().getByRole('link', { name: 'Check your details' }).element();
     expect(next.getBoundingClientRect().height).toBe(44);
     expect(region().getByText(/^Then/u).element().textContent).toBe(
-      'Then Answer once, Pin it and Practice run',
+      'Then Your answers, Your toolbar and A practice form',
     );
   });
 
@@ -102,7 +102,7 @@ describe('“Finish setting up” on the dashboard', () => {
   it('wraps the others under the button when narrow, every word kept', async () => {
     shown(leftAt('profile', ['resume', 'ai']), 320);
     await expect.element(region().getByText(/^Then/u)).toBeVisible();
-    const next = region().getByRole('link', { name: 'Check your profile' }).element();
+    const next = region().getByRole('link', { name: 'Check your details' }).element();
     const then = region().getByText(/^Then/u).element();
     expect(then.getBoundingClientRect().top).toBeGreaterThanOrEqual(
       next.getBoundingClientRect().bottom,
@@ -114,8 +114,8 @@ describe('“Finish setting up” on the dashboard', () => {
   it('is one line over a page with something on it, the others a press away', async () => {
     shown(leftAt('profile', ['resume', 'ai']), 966, true);
     await expect.element(region().getByText('2 of 6 done')).toBeVisible();
-    const next = region().getByRole('link', { name: 'Check your profile' });
-    expect(stepsLinked()).toEqual([['Check your profile', '#/profile']]);
+    const next = region().getByRole('link', { name: 'Check your details' });
+    expect(stepsLinked()).toEqual([['Check your details', '#/profile']]);
     const box = () => region().element().getBoundingClientRect();
     // The button and the space round it, and no more.
     expect(box().height).toBe(60);
@@ -128,10 +128,10 @@ describe('“Finish setting up” on the dashboard', () => {
     await expect.element(rest).toHaveTextContent('Hide the rest');
     await expect.element(rest).toHaveAttribute('aria-expanded', 'true');
     expect(stepsLinked()).toEqual([
-      ['Check your profile', '#/profile'],
-      ['Answer once', '#/answers'],
-      ['Pin it', '#/pin'],
-      ['Practice run', '#/practice'],
+      ['Check your details', '#/profile'],
+      ['Your answers', '#/answers'],
+      ['Your toolbar', '#/pin'],
+      ['A practice form', '#/practice'],
     ]);
     const then = region().getByText(/^Then/u).element();
     expect(rest.element().getAttribute('aria-controls')).toBe(then.id);

@@ -1,22 +1,25 @@
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { page } from 'vitest/browser';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { ERRORS } from '../../errors/errors';
+import { Profile } from '../../profiles/profile';
 import type { ResumeSummary } from '../../resume/summary';
-import type { Found } from './found';
-import { withMotion } from '../../ui/browser-test-motion';
-import { ResumeStep, writingTime, type ResumeState } from './ResumeStep';
-import styles from './resume-step.module.css';
+import { ending, motionEnds, withMotion } from '../../ui/browser-test-motion';
+import type { Basics } from './basics';
+import paperStyles from './own-paper.module.css';
+import { ResumeStep, type ResumeState } from './ResumeStep';
+import { TOO_BIG, unreadBy, WRONG_KIND } from './resume-words';
 
-/* The resume step's box: the start of the person's profile, in boxes like a form's, a bar in each
-   until a read finds their words. */
+/* Setup's resume step: a file dropped or chosen, its lines on their way onto the person's own paper,
+   then its words on it; what a file that couldn't be read is said with; and the basics typed there. */
 
 let root: Root | undefined;
 
-// Wide enough for what was found beside the file: under 600px the words carry the card.
+// Wide enough for the paper, which a narrow window leaves out.
 beforeEach(async () => {
   await page.viewport(1280, 900);
 });
@@ -26,7 +29,6 @@ afterEach(async () => {
   root?.unmount();
   root = undefined;
   document.body.replaceChildren();
-  delete document.documentElement.dataset['theme'];
 });
 
 const SUMMARY: ResumeSummary = {
@@ -38,388 +40,212 @@ const SUMMARY: ResumeSummary = {
   unsure: [],
 };
 
-const FOUND: Found = {
+const AMA = Profile.parse({
+  id: 'profile-1',
+  createdAt: 0,
+  updatedAt: 0,
   name: 'Ama Mensah',
-  role: 'Second Mate, Harbour Ferries',
-  skills: ['Pilotage', 'Radar'],
-  more: 2,
-};
+  contact: { fullName: 'Ama Mensah', email: 'ama@example.com' },
+  experience: [{ id: 'experience-1', company: 'Harbour Ferries', title: 'Second Mate' }],
+});
 
-const stepIn = (state: ResumeState, writing = false) =>
-  createElement(ResumeStep, {
-    state,
-    writing,
-    onFile: () => undefined,
-    onContinue: () => undefined,
-    onSkip: () => undefined,
-  });
+const reading: ResumeState = { status: 'reading', fileName: SUMMARY.fileName };
+const read = (counts = SUMMARY.counts): ResumeState => ({
+  status: 'read',
+  fileName: SUMMARY.fileName,
+  summary: { ...SUMMARY, counts },
+});
 
-function show(state: ResumeState, theme: 'light' | 'dark' = 'light', width = 1040) {
-  if (theme === 'dark') document.documentElement.dataset['theme'] = 'dark';
-  const host = document.createElement('main');
-  host.style.width = `${String(width)}px`;
-  document.body.append(host);
-  root = createRoot(host);
-  flushSync(() => {
-    root?.render(stepIn(state));
-  });
-  return page.getByRole('region', { name: 'Your resume file' });
+/** The step drawn in `state`, and what was pressed on it. */
+function show(
+  state: ResumeState,
+  {
+    own,
+    onBasics,
+    isVisit = false,
+  }: { own?: Profile; onBasics?: () => Promise<void>; isVisit?: boolean } = {},
+) {
+  const did = {
+    onFile: vi.fn<(file: File) => void>(),
+    onContinue: vi.fn(),
+    onSkip: vi.fn(),
+    onBasics: vi.fn<(basics: Basics) => Promise<void>>(onBasics ?? (() => Promise.resolve())),
+  };
+  const host = document.body.appendChild(document.createElement('div'));
+  const shown = (root = createRoot(host));
+  const draw = (next: ResumeState, profile = own) => {
+    flushSync(() => {
+      const { onSkip, ...rest } = did;
+      shown.render(
+        createElement(ResumeStep, {
+          ...{ bar: null, state: next, own: profile, ...rest },
+          ...(isVisit ? {} : { onSkip }),
+        }),
+      );
+    });
+  };
+  draw(state);
+  return { ...did, draw };
 }
 
-const read = (found?: Found): ResumeState => ({
-  status: 'read',
-  file: { name: SUMMARY.fileName, size: SUMMARY.size },
-  summary: SUMMARY,
-  ...(found !== undefined && { found }),
-});
-
-/** Each label the card shows, with its box's words. */
-const rows = (zone: Element) =>
-  [...zone.querySelectorAll('dl > div')].map((row) => [
-    row.querySelector('dt')?.textContent,
-    row.querySelector('dd')?.textContent,
-  ]);
-
-/** The first words drawn in `box`. */
-const textIn = (box: Element) => document.createTreeWalker(box, NodeFilter.SHOW_TEXT).nextNode();
-
-/** The bars where the words will go, each with its highlighter. */
-const barsOf = (zone: Element) => [
-  ...zone.querySelectorAll<HTMLElement>(`.${styles['bar'] ?? 'bar'}`),
-];
-
-/** Every transition and animation in `zone` run to its end. */
-const settle = async (zone: Element) => {
-  await Promise.all(zone.getAnimations({ subtree: true }).map(({ finished }) => finished));
+const paper = () => {
+  const found = document.querySelector<HTMLElement>(`.${paperStyles['paper'] ?? ''}`);
+  if (found === null) throw new Error('no paper');
+  return found;
 };
+/** The paper's lines still on their way. */
+const coming = () => paper().querySelectorAll(`.${paperStyles['coming'] ?? ''}`).length;
+const button = (name: string) => page.getByRole('button', { name, exact: true });
+const title = (name: string) => page.getByRole('heading', { level: 1, name, exact: true });
 
-describe('the resume step before a file and while it’s read', () => {
-  it('is the profile’s first fields, a bar in each, a picture a screen reader passes over', async () => {
-    const zone = show({ status: 'empty' });
-    await expect.element(zone).toBeVisible();
-    expect(rows(zone.element())).toEqual([
-      ['Name', ''],
-      ['Role', ''],
-      ['Skills', ''],
-    ]);
-    expect(zone.element().querySelector('dl')?.getAttribute('aria-hidden')).toBe('true');
-    const bars = barsOf(zone.element());
-    expect(bars).toHaveLength(3);
-    // Grey, the highlighter not yet over them, each as long as its box's words might run.
-    for (const bar of bars) expect(bar.firstElementChild?.getBoundingClientRect().width).toBe(0);
-    const widths = bars.map((bar) => bar.getBoundingClientRect().width);
-    expect(widths).toEqual([...widths].sort((a, b) => a - b));
-    // A panel like any other: no dashed edge, the old upload box's.
-    expect(getComputedStyle(zone.element()).borderTopStyle).toBe('solid');
+/** A file dragged over the page, and what's done with it. */
+function drag(type: 'dragenter' | 'dragleave' | 'drop', file?: File) {
+  const dataTransfer = new DataTransfer();
+  dataTransfer.items.add(file ?? new File(['x'], 'cv.pdf', { type: 'application/pdf' }));
+  flushSync(() => {
+    dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }));
+  });
+}
+
+describe('the resume step before a file', () => {
+  it('asks for one on a blank paper, and says where it stays', async () => {
+    const { onSkip } = show({ status: 'empty' });
+    await expect.element(title('drop your resume.')).toBeVisible();
+    await expect
+      .element(page.getByText(/It’s read on this device, and stays here unless you connect an AI/u))
+      .toBeVisible();
+    expect(paper().textContent).toContain('Drop it here');
+    // A picture of what's said beside it.
+    expect(paper().getAttribute('aria-hidden')).toBe('true');
+    // Paper is white in both themes.
+    expect(paper().dataset['theme']).toBe('light');
+    await userEvent.click(button('Go on without one'));
+    expect(onSkip).toHaveBeenCalledOnce();
   });
 
-  it('runs the highlighter over each bar in turn as the file is read', async () => {
-    const zone = show({ status: 'reading', file: { name: SUMMARY.fileName, size: 1 } });
-    await expect.element(zone).toBeVisible();
-    const inks = barsOf(zone.element()).map((bar) => bar.firstElementChild as HTMLElement);
-    expect(inks.map((ink) => getComputedStyle(ink).transitionDelay)).toEqual([
-      '0.2s',
-      '0.3s',
-      '0.4s',
-    ]);
-    await settle(zone.element());
-    for (const ink of inks) {
-      expect(ink.getBoundingClientRect().width).toBe(
-        ink.parentElement?.getBoundingClientRect().width,
-      );
-    }
+  it('on a visit from the dashboard has no way on without one, as the bar leads back', () => {
+    show({ status: 'empty' }, { isVisit: true });
+    expect(button('Go on without one').elements()).toEqual([]);
+  });
+
+  it('says to let go while one is over the page, and takes it', async () => {
+    const { onFile } = show({ status: 'empty' });
+    drag('dragenter');
+    await expect.element(title('let go.')).toBeVisible();
+    expect(paper().dataset['over']).toBe('');
+    expect(paper().textContent).toContain('Let go');
+    drag('dragleave');
+    await expect.element(title('drop your resume.')).toBeVisible();
+    drag('dragenter');
+    drag('drop', new File(['x'], 'ama-mensah.pdf', { type: 'application/pdf' }));
+    expect(onFile.mock.calls.map(([file]) => file.name)).toEqual(['ama-mensah.pdf']);
   });
 });
 
-describe('the resume step once a file is read', () => {
-  it('says it’s still reading while a read on this visit is written into the boxes, then that it’s read', async () => {
-    const zone = show({ status: 'reading', file: { name: SUMMARY.fileName, size: SUMMARY.size } });
-    await expect.element(zone).toBeVisible();
-    const check = () => zone.element().querySelectorAll(`.${styles['check'] ?? 'check'}`).length;
-    flushSync(() => {
-      root?.render(stepIn(read(FOUND), true));
-    });
-    // The boxes have their words to write in, and nothing beside them says it's read yet.
-    expect(rows(zone.element())[0]).toEqual(['Name', 'Ama Mensah']);
+describe('the resume step as a file is read', () => {
+  it('has its lines on their way, and lets them go on meanwhile', async () => {
+    const { onContinue } = show(reading);
+    await expect.element(title('got it.')).toBeVisible();
     await expect
-      .element(page.getByRole('status'))
-      .toHaveTextContent('Got it. Keep going. It’ll be ready by the next step.');
-    expect(zone.element().textContent).toContain('Reading it on this device');
-    expect(check()).toBe(0);
-    // With the last box written, it says so.
-    flushSync(() => {
-      root?.render(stepIn(read(FOUND)));
-    });
+      .element(
+        page.getByRole('status').filter({ hasText: 'Reading ama-mensah.pdf on this device' }),
+      )
+      .toBeVisible();
+    expect(coming()).toBeGreaterThan(5);
+    await userEvent.click(button('Continue'));
+    expect(onContinue).toHaveBeenCalledOnce();
+  });
+
+  it('puts what it says where its lines were, and counts it in the title', async () => {
+    await withMotion();
+    const { draw } = show(reading);
+    draw(read(), AMA);
+    await expect.element(title('2 roles, 1 degree, 4 skills.')).toBeVisible();
     await expect
-      .element(page.getByRole('status'))
-      .toHaveTextContent(
-        'Read. Found 2 roles, 1 degree and 4 skills. You’ll check them in step 3.',
-      );
-    expect(zone.element().textContent).not.toContain('Reading it on this device');
-    expect(check()).toBe(1);
-  });
-
-  it('takes as long to write in as its boxes with words take, one after another', async () => {
-    await withMotion();
-    // 100ms before the first, then 500ms a box (DESIGN 5.4, the resume step's read).
-    expect(writingTime(FOUND)).toBe(1600);
-    const { name: _name, ...noName } = FOUND;
-    expect(writingTime(noName)).toBe(1100);
-    // Nothing found, nothing written: the bars fill to their ends instead.
-    expect(writingTime({ skills: [], more: 0 })).toBe(0);
-    expect(writingTime(undefined)).toBe(0);
-  });
-
-  it('with reduced motion, writes nothing in, so it says it’s read at once', () => {
-    expect(writingTime(FOUND)).toBe(0);
-  });
-
-  it('shows what it found, name, role and two skills, each under its label', async () => {
-    const zone = show(read(FOUND));
-    await expect.element(zone).toBeVisible();
-    expect(rows(zone.element())).toEqual([
-      ['Name', 'Ama Mensah'],
-      ['Role', 'Second Mate, Harbour Ferries'],
-      ['Skills', 'Pilotage, Radar and 2 more'],
-    ]);
-    // The bars gave way to them, and a screen reader hears them.
-    expect(barsOf(zone.element())).toEqual([]);
-    expect(zone.element().querySelector('dl')?.hasAttribute('aria-hidden')).toBe(false);
-  });
-
-  it('read on this visit, writes each box in turn on the highlighter, a caret at its end, then wipes it off', async () => {
-    await withMotion();
-    // In dark, where the words' own colour isn't the highlighter's ink.
-    const zone = show(
-      { status: 'reading', file: { name: SUMMARY.fileName, size: SUMMARY.size } },
-      'dark',
+      .element(page.getByText('Your resume is read: 2 roles, 1 degree, 4 skills.', { exact: true }))
+      .toBeInTheDocument();
+    const lines = [...paper().querySelectorAll<HTMLElement>('[data-lands]')];
+    expect(lines.map(({ textContent }) => textContent)).toContain('Ama Mensah');
+    // One after another from the top, the landing's own beat apart.
+    expect(lines.map((line) => line.style.getPropertyValue('--n'))).toEqual(
+      lines.map((_, index) => String(index)),
     );
-    await expect.element(zone).toBeVisible();
-    flushSync(() => {
-      root?.render(stepIn(read(FOUND)));
-    });
-    const values = [...zone.element().querySelectorAll<HTMLElement>('dd > span')];
-    expect(values.map((value) => value.textContent)).toEqual([
-      'Ama Mensah',
-      'Second Mate, Harbour Ferries',
-      'Pilotage, Radar and 2 more',
-    ]);
-    const ink = 'rgb(14, 15, 26)';
-    const own = getComputedStyle(values[0] ?? document.body).color;
-    // On the highlighter, the letters in its ink: one edge for the yellow and the ink, so each
-    // letter takes its own colour as the yellow goes (`landing.browser.test.ts` sees it drawn).
-    for (const value of values) {
-      const [words] = value.children;
-      if (words === undefined) throw new Error('no words');
-      expect(getComputedStyle(words).backgroundClip).toBe('text');
-      expect(getComputedStyle(words).backgroundImage).toContain(`${own} 0%, ${ink} 0%`);
-      const [mark, over] = [value.getBoundingClientRect(), words.getBoundingClientRect()];
-      expect([over.left, over.right]).toEqual([mark.left, mark.right]);
-    }
-    // Every animation in the box held at `ms` after the read landed.
-    const hold = (ms: number) => {
-      for (const animation of zone.element().getAnimations({ subtree: true })) {
-        animation.pause();
-        animation.currentTime = ms;
-      }
-    };
-    const written = (value: Element) =>
-      parseFloat(getComputedStyle(value).getPropertyValue('--landed-typed'));
-    const wiped = (value: Element) => getComputedStyle(value).getPropertyValue('--landed-wiped');
-    const caret = (value: Element) => getComputedStyle(value, '::after');
-    // Nothing written as the read lands: each box is empty until its turn, as a form's are.
-    hold(0);
-    expect(values.map(written)).toEqual([0, 0, 0]);
-    // Each box in turn, 500ms each, the next as the one above ends: halfway through the first,
-    // its caret at the end of what's written; then halfway through the second, the first's caret
-    // gone; then the third.
-    const turns = [350, 850, 1350];
-    for (const [turn, ms] of turns.entries()) {
-      hold(ms);
-      values.forEach((value, index) => {
-        const filled = written(value);
-        if (index < turn) expect(filled).toBe(100);
-        else if (index > turn) expect(filled).toBe(0);
-        else {
-          expect(filled).toBeGreaterThan(20);
-          expect(filled).toBeLessThan(80);
-        }
-      });
-      const typing = values[turn] ?? document.body;
-      expect(caret(typing).opacity).toBe('1');
-      // In the words' own colour, as a field's caret is, so it shows on the dark ground.
-      expect(caret(typing).borderRightColor).toBe(own);
-      const { m41: x } = new DOMMatrix(caret(typing).transform);
-      expect(Math.abs(x + (1 - written(typing) / 100) * typing.offsetWidth)).toBeLessThan(1);
-      if (turn > 0) expect(caret(values[turn - 1] ?? document.body).opacity).toBe('0');
-    }
-    // All written, and their marks still on, 200ms on; then each wipes off, 100ms apart.
-    hold(1750);
-    expect(values.map(written)).toEqual([100, 100, 100]);
-    expect(values.map(wiped)).toEqual(['0%', '0%', '0%']);
-    expect(values.map((value) => getComputedStyle(value).animationDelay)).toEqual([
-      '0.1s, 1.8s',
-      '0.6s, 1.9s',
-      '1.1s, 2s',
-    ]);
-    for (const animation of zone.element().getAnimations({ subtree: true })) animation.play();
-    await settle(zone.element());
-    for (const value of values) {
-      expect(wiped(value)).toBe('100%');
-      expect(getComputedStyle(value.firstElementChild ?? value).backgroundImage).toContain(
-        `${own} 100%, ${ink} 100%`,
-      );
-      expect(caret(value).opacity).toBe('0');
-    }
-
-    // On a later visit, read before it, the words fade in with no highlighter.
-    root?.unmount();
-    document.body.replaceChildren();
-    const later = show(read(FOUND), 'dark');
-    await expect.element(later).toBeVisible();
-    for (const value of later.element().querySelectorAll('dd > span')) {
-      expect(getComputedStyle(value).backgroundImage).toBe('none');
-      expect(getComputedStyle(value).clipPath).toBe('none');
-    }
+    expect(ending(paper()).length).toBeGreaterThan(0);
+    await motionEnds(paper());
+    // The lines on their way have gone, and nothing's left going.
+    for (const line of paper().querySelectorAll(`.${paperStyles['coming'] ?? ''}`))
+      expect(getComputedStyle(line).clipPath).toBe('inset(0px 0px 0px 100%)');
   });
 
-  it('read on this visit, says at once which box the resume gave nothing for, and gives it no turn', async () => {
-    await withMotion();
-    const zone = show({ status: 'reading', file: { name: SUMMARY.fileName, size: SUMMARY.size } });
-    await expect.element(zone).toBeVisible();
-    flushSync(() => {
-      root?.render(stepIn(read({ ...FOUND, role: undefined })));
-    });
-    const [name, none, skills] = [...zone.element().querySelectorAll<HTMLElement>('dd > span')];
-    if (name === undefined || none === undefined || skills === undefined)
-      throw new Error('3 boxes');
-    expect(none.textContent).toBe('Not found');
-    // Nothing read to mark, and there at once.
-    expect(getComputedStyle(none).backgroundImage).toBe('none');
-    expect(getComputedStyle(none).clipPath).toBe('none');
-    expect(getComputedStyle(none).opacity).toBe('1');
-    // The skills take the role's turn, so no pause where it would have been.
-    expect([name, skills].map((value) => getComputedStyle(value).animationDelay)).toEqual([
-      '0.1s, 1.3s',
-      '0.6s, 1.4s',
-    ]);
+  it('read before this visit, has its words there with nothing landing', () => {
+    show(read(), { own: AMA });
+    expect(paper().textContent).toContain('Ama Mensah');
+    expect(paper().querySelectorAll('[data-lands]')).toHaveLength(0);
+    expect(coming()).toBe(0);
   });
 
-  it('read on this visit with reduced motion, has its words there at once, unmarked', async () => {
-    const zone = show({ status: 'reading', file: { name: SUMMARY.fileName, size: SUMMARY.size } });
-    await expect.element(zone).toBeVisible();
-    flushSync(() => {
-      root?.render(stepIn(read(FOUND)));
-    });
-    for (const value of zone.element().querySelectorAll('dd > span')) {
-      expect(getComputedStyle(value).clipPath).toBe('none');
-      expect(getComputedStyle(value).backgroundImage).toBe('none');
-      expect(getComputedStyle(value, '::after').content).toBe('none');
-    }
+  it('says it’s read where nothing in it could be counted', async () => {
+    show(read({ roles: 0, degrees: 0, skills: 0 }), { own: AMA });
+    await expect.element(title('your resume is read.')).toBeVisible();
   });
+});
 
-  it('says which box the resume gave nothing for, and fills every bar where that’s all of them', async () => {
-    const zone = show(read({ role: 'Deck Officer', skills: [], more: 0 }));
-    await expect.element(zone).toBeVisible();
-    expect(rows(zone.element())).toEqual([
-      ['Name', 'Not found'],
-      ['Role', 'Deck Officer'],
-      ['Skills', 'Not found'],
-    ]);
-    expect(barsOf(zone.element())).toEqual([]);
-
-    // Nothing found, or the profile it went into not read: the bars, full to their boxes' ends.
-    for (const found of [{ skills: [], more: 0 }, undefined]) {
-      root?.unmount();
-      document.body.replaceChildren();
-      const bare = show(read(found));
-      await expect.element(bare).toBeVisible();
-      await settle(bare.element());
-      const bars = barsOf(bare.element());
-      expect(bars).toHaveLength(3);
-      for (const bar of bars) {
-        const box = bar.parentElement;
-        const room =
-          (box?.clientWidth ?? 0) - 2 * parseFloat(getComputedStyle(box ?? bar).paddingLeft);
-        expect(bar.getBoundingClientRect().width).toBe(room);
-        expect(bar.firstElementChild?.getBoundingClientRect().width).toBe(room);
-      }
-    }
+describe('a resume that couldn’t be read', () => {
+  const cases = [
+    ['a scan', unreadBy(ERRORS.pdfNoText.code), 'no words in that one.'],
+    ['a locked PDF', unreadBy(ERRORS.pdfLocked.code), 'that one’s locked.'],
+    ['a damaged PDF', unreadBy(ERRORS.pdfUnopened.code), 'that one won’t open.'],
+    ['a Word file with nothing in it', unreadBy(ERRORS.wordUnopened.code), 'that one won’t open.'],
+    ['a damaged Word file', unreadBy(ERRORS.wordDamaged.code), 'that one won’t open.'],
+    ['one too big', TOO_BIG, 'that one’s too big.'],
+    ['another kind of file', WRONG_KIND, 'not a PDF or Word file.'],
+    ['one that made no sense', unreadBy(ERRORS.resumeMadeNoSense.code), 'that one made no sense.'],
+    ['any other failure', unreadBy(ERRORS.resumeUnread.code), 'couldn’t read that one.'],
+  ] as const;
+  it.each(cases)('says what’s wrong with %s, and the way on', async (_, unread, says) => {
+    show({ status: 'unread', fileName: 'cv.pdf', unread });
+    await expect.element(title(says)).toBeVisible();
+    await expect.element(page.getByRole('alert')).toHaveTextContent(`${says} ${unread.lead}`);
+    await expect.element(button('Choose another file')).toBeVisible();
+    await expect.element(button('Type the basics')).toBeVisible();
+    // The code, last and quiet; none for a file that's theirs to change.
+    const code = page.getByText(new RegExp(unread.code ?? 'E\\d{3}', 'u')).elements();
+    expect(code.length > 0).toBe(unread.code !== undefined);
+    expect(paper().textContent).toContain('Drop it here');
   });
+});
 
-  it('keeps every box one line, a long role cut at its end and “and 2 more” always in sight', async () => {
-    const zone = show(
-      read({
-        ...FOUND,
-        role: 'Senior Second Mate and Safety Officer, Harbour Ferries and Island Lines',
-        skills: ['Electronic chart display and information systems', 'Radar'],
-      }),
+describe('the basics typed instead', () => {
+  it('are kept as typed, and say under the press where they couldn’t be', async () => {
+    let holds = false;
+    const { onBasics } = show(
+      { status: 'empty' },
+      {
+        onBasics: () =>
+          holds ? Promise.resolve() : Promise.reject(new DOMException('no', 'QuotaExceededError')),
+      },
     );
-    await expect.element(zone).toBeVisible();
-    const boxes = [...zone.element().querySelectorAll('dd')];
-    expect(boxes).toHaveLength(3);
-    for (const box of boxes) {
-      expect(box.getBoundingClientRect().height).toBe(40);
-      expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth);
-    }
-    const more = page.getByText('and 2 more').element().getBoundingClientRect();
-    const last = boxes.at(-1)?.getBoundingClientRect();
-    expect(more.right).toBeLessThanOrEqual((last?.right ?? 0) - 12);
-    // An ellipsis is drawn only by a block box that clips its own words, so the role's and the
-    // skills' words each sit in one, and are cut there.
-    for (const box of boxes.slice(1)) {
-      const cut = textIn(box)?.parentElement;
-      expect(cut?.scrollWidth).toBeGreaterThan(cut?.clientWidth ?? 0);
-      const { display, overflowX, textOverflow } = getComputedStyle(cut ?? box);
-      expect({ display, overflowX, textOverflow }).toEqual({
-        display: 'block',
-        overflowX: 'hidden',
-        textOverflow: 'ellipsis',
-      });
-    }
+    await userEvent.click(button('Type the basics'));
+    await expect.element(title('type the basics.')).toBeVisible();
+    await userEvent.fill(page.getByLabelText('Your name'), 'Ama Mensah');
+    await userEvent.fill(page.getByLabelText('Job title'), 'Second Mate');
+    const keep = button('That’s me');
+    await userEvent.click(keep);
+    await expect.element(page.getByRole('alert')).toBeVisible();
+    await expect.element(page.getByLabelText('Your name')).toHaveValue('Ama Mensah');
+    holds = true;
+    await userEvent.click(keep);
+    await expect.poll(() => onBasics.mock.calls.length).toBe(2);
+    expect(onBasics.mock.calls[1]?.[0]).toMatchObject({
+      name: 'Ama Mensah',
+      title: 'Second Mate',
+    });
   });
 
-  it('breaks what it says between its sentences, not inside one, where a line can’t hold both', async () => {
-    const zone = show(read(FOUND), 'light', 900);
-    await expect.element(zone).toBeVisible();
-    // The line under the file, which starts with "Read." in bold.
-    const said = zone.element().querySelector('strong')?.closest('p') ?? zone.element();
-    /** The top of the line `word` is drawn on. */
-    const lineOf = (word: string) => {
-      const walker = document.createTreeWalker(said, NodeFilter.SHOW_TEXT);
-      for (let text = walker.nextNode(); text !== null; text = walker.nextNode()) {
-        const at = text.textContent?.indexOf(word) ?? -1;
-        if (at === -1) continue;
-        const range = document.createRange();
-        range.setStart(text, at);
-        range.setEnd(text, at + word.length);
-        return Math.round(range.getBoundingClientRect().top);
-      }
-      throw new Error(`“${word}” isn’t said.`);
-    };
-    expect(lineOf('skills.')).toBe(lineOf('Read.'));
-    expect(lineOf('3.')).toBe(lineOf('You’ll'));
-    expect(lineOf('You’ll')).toBeGreaterThan(lineOf('Read.'));
-  });
-
-  it('draws the boxes, being read and read, on the page’s ground in dark, not the brand’s white', async () => {
-    const zone = show({ status: 'reading', file: { name: SUMMARY.fileName, size: 1 } }, 'dark');
-    await expect.element(zone).toBeVisible();
-    const probe = document.createElement('span');
-    probe.style.background = 'var(--canvas)';
-    document.body.append(probe);
-    const ground = getComputedStyle(probe).backgroundColor;
-    expect(ground).not.toBe('rgb(255, 255, 255)');
-    const boxes = zone.element().querySelectorAll('dd');
-    expect(boxes).toHaveLength(3);
-    for (const box of boxes) expect(getComputedStyle(box).backgroundColor).toBe(ground);
-
-    root?.unmount();
-    document.body.replaceChildren(probe);
-    const found = show(read(FOUND), 'dark');
-    await expect.element(found).toBeVisible();
-    for (const box of found.element().querySelectorAll('dd')) {
-      expect(getComputedStyle(box).backgroundColor).toBe(ground);
-    }
+  it('lead back to a file', async () => {
+    show({ status: 'empty' });
+    await userEvent.click(button('Type the basics'));
+    await userEvent.click(button('Use a file instead'));
+    await expect.element(title('drop your resume.')).toBeVisible();
   });
 });

@@ -1,21 +1,4 @@
-/* Onboarding's working steps (SPEC 4.1): one calm panel on the canvas, one thing to do at a time.
-   The welcome screen, a brand surface, has its own layout. */
-
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-10);
-  min-height: 100vh;
-  padding: var(--space-6) var(--space-10) var(--space-10);
-  background: var(--canvas);
-  color: var(--panel-text);
-}
-
-.header {
-  display: flex;
-  align-items: center;
-  height: var(--panel-header-height);
-}
+/* Where a key or a server is connected, off setup's own steps: one calm panel on the same wall. */
 
 .panel {
   display: flex;
@@ -59,10 +42,4 @@
   gap: var(--space-3);
   align-items: center;
   padding-top: var(--space-1);
-}
-
-/* The ChatGPT logo above OpenAI's "You're using your ChatGPT plan" (its guidelines draw it there). */
-.mark {
-  width: var(--icon-chatgpt-mark);
-  height: var(--icon-chatgpt-mark);
 }

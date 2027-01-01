@@ -23,6 +23,26 @@ const FAILURE =
  * change what they typed, a pause, or a way to report. They have no code.
  */
 const NOT_ERRORS = new Map([
+  ...[
+    'It opened, but fillfree couldn’t tell what’s what in it. Another copy may work, or type the basics.',
+    'couldn’t read that one.',
+    'Something went wrong as it was read or kept. Try it again, or type the basics.',
+  ].map(
+    (words) =>
+      [words, 'setup’s resume step: what to do about a file, said with the table’s code'] as const,
+  ),
+  [
+    'didn’t open.',
+    'the welcome’s title over a backup that wasn’t restored, its reason from the table under it',
+  ],
+  [
+    'Your resume’s fine. Your AI couldn’t read it this time.',
+    'setup’s AI step: what fillfree read stays, and it’s read again once an AI connects',
+  ],
+  ...[
+    'The yellow … what it wasn’t sure of.',
+    'Yellow is what fillfree wasn’t sure of. Blue is what your AI filled in.',
+  ].map((words) => [words, 'setup’s details step: what its marks mean'] as const),
   [
     'I couldn’t find anything to keep in that. Say what you did and how it ended.',
     'asks them to tell more of the story (Stories)',

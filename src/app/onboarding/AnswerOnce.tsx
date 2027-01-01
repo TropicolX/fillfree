@@ -238,6 +238,8 @@ export function AnswerOnce({
   const [end, setEnd] = useState<'to come' | 'now' | 'before'>('to come');
   if (isDone && end === 'to come') setEnd(openHere ? 'now' : 'before');
   if (isAsking && end === 'now') setEnd('before');
+  /** Whether nothing's left to ask, an answer brought back to change aside. */
+  const isOver = isDone || (isRead && !stillOpen && end !== 'to come');
   /** What they said to a question, shown on its card while they change it, chosen and in words. */
   const currentOf = (key: string) => {
     const before = saved?.find((each) => standingKey(each) === key);
@@ -437,9 +439,21 @@ export function AnswerOnce({
   // The next card takes picks only once it's shown, so a quick second key can't answer the card
   // before it again. Its question takes focus, so screen readers say it and its keys still answer.
   const key = onWork ? 'work' : onMore ? MORE_CARD.key : next?.key;
+  // With none after it, one brought back to change gives the keyboard back to its line.
+  const broughtBack = useRef<string>(undefined);
   useEffect(() => {
     saving.current = false;
-    if (moved.current) question.current?.focus();
+    if (!moved.current) return;
+    if (key !== undefined) {
+      question.current?.focus();
+      return;
+    }
+    const line = broughtBack.current;
+    broughtBack.current = undefined;
+    if (line === undefined) return;
+    document
+      .querySelector<HTMLElement>(`[data-line="${CSS.escape(line)}"] button`)
+      ?.focus({ preventScroll: true });
   }, [key]);
   // The questions the card asking now declines all at once, if it's a self-ID card not brought
   // back to change, and more of its group than its own question is open: else its own "Prefer
@@ -459,9 +473,9 @@ export function AnswerOnce({
   return (
     <StepPage
       bar={bar}
-      state={isDone ? 'done' : 'asking'}
+      state={isOver ? 'done' : 'asking'}
       title={
-        !isDone ? (
+        !isOver ? (
           'answer once, never again.'
         ) : isSomeSaved ? (
           <>
@@ -477,7 +491,7 @@ export function AnswerOnce({
       }
       // With every question answered, it stops telling how to answer.
       lead={
-        !isDone
+        !isOver
           ? 'fillfree never guesses these. Most take one press.'
           : isSomeSaved
             ? 'fillfree never guesses these. You can change any of them here, or in Settings later.'
@@ -500,9 +514,10 @@ export function AnswerOnce({
               asked={asked}
               isArriving={landed !== undefined}
               landed={landed}
-              stamped={isDone && isSomeSaved ? (end === 'now' ? 'now' : 'before') : undefined}
+              stamped={isOver && isSomeSaved ? (end === 'now' ? 'now' : 'before') : undefined}
               onChange={(from) => {
                 moved.current = true;
+                broughtBack.current = from;
                 setUnsaved(undefined);
                 // The answer that was just saved isn't being saved now: brought back, its card
                 // shows it quietly, as said, and plays no landing again.

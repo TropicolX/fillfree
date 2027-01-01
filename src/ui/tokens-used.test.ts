@@ -19,6 +19,7 @@ const SET_AT_RUN_TIME: Readonly<Record<string, string>> = {
     'PanelFooter, on the panel’s footer while it’s pinned, as tall as it is with its fade',
   '--rows': 'FeedList, on the list, how tall its rows are together',
   '--over': 'FeedList, on a job’s row, how tall the rows over it are together',
+  '--full': 'JobLine, on an application’s field on the welcome, how full it ends',
   '--share': 'Progress, on a target’s bar past 15, and FieldWall, on a field, as far as each fills',
   '--turn':
     'FieldWall, on a field, its turn to rise in, and Loading, on a line, its turn to fill in',
@@ -34,8 +35,7 @@ const SET_AT_RUN_TIME: Readonly<Record<string, string>> = {
   '--travel-y': 'PinDrawing, on fillfree’s icon travelling, how far down it starts',
   '--held-for':
     'StepRow and the due list’s row (`LEAVING`), on a step ticked, as long as its moment',
-  '--slot': 'ResumeStep, on a box read on this visit, its turn among the boxes with words',
-  '--of': 'ResumeStep, on a box read on this visit, how many boxes take a turn',
+  '--n': 'OwnPaper, on a line of someone’s own paper, its turn to land',
   '--letters': 'DraftLanding and ReadBack, on what’s gone over, how many letters it has',
   '--line-from': 'DraftLanding and ReadBack, on a line of it, the letters before it',
   '--line-letters': 'DraftLanding and ReadBack, on a line of it, how many letters it has',
