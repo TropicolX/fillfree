@@ -277,6 +277,51 @@ describe('the draft on a question the bank covers', () => {
     expect(await beside(() => undefined, true)).toEqual([]);
   });
 
+  it('holds what’s in the form to the story it was filled in from, whatever its card is swapped to', async () => {
+    const bank = [1, 2, 3].map((at) =>
+      BankEntry.parse({
+        ...STORY,
+        id: `story-${String(at)}`,
+        createdAt: at,
+        questionKinds: ['a-time-when'],
+        words: `I did ${String(at)} on the night ferry.`,
+      }),
+    );
+    const shownAfter = async (since: (one: BankEntry) => readonly BankEntry[]) => {
+      const made = await looked(
+        (world) => {
+          world.bank = bank;
+        },
+        [
+          field('e5', 'Tell us about a time you had to adapt quickly.', { kind: 'longText' }),
+          field('e6', 'Tell us about a time you solved a problem for a passenger.', {
+            kind: 'longText',
+          }),
+        ],
+      );
+      await made.app.writeDraft('e5');
+      await made.app.fillDraft('e5', 'I swapped it, and asked.');
+      made.app.swapDraft('e5', 'I swapped it, and asked.');
+      await made.app.writeDraft('e5');
+      await settled();
+      const [filledFrom, swappedTo] = made.world.writings.map(
+        ({ answering }) => answering.entry.id,
+      );
+      expect(swappedTo).not.toBe(filledFrom);
+      made.world.bank = bank.flatMap((one) => (one.id === filledFrom ? since(one) : [one]));
+      await made.app.writeDraft('e6');
+      const shown = made.world.writings[2]?.answering.shown;
+      // One's said on the form already and the other's on its card: neither is one more of theirs.
+      const others = shown?.stories?.map(({ id }) => id);
+      expect(others).not.toContain(filledFrom);
+      expect(others).not.toContain(swappedTo);
+      return shown?.beside;
+    };
+    expect(await shownAfter((one) => [one])).toEqual(['I swapped it, and asked.']);
+    expect(await shownAfter((one) => [{ ...one, private: true }])).toEqual([]);
+    expect(await shownAfter(() => [])).toEqual([]);
+  });
+
   it('writes it their way: how they write, from the profile in use and the bank as it is then', async () => {
     const form = FORM();
     const made = panel(form, WRITER());

@@ -98,8 +98,11 @@ interface Held {
    * a card keeps one change at most, of what's in the form now.
    */
   kept?: Promise<string | undefined>;
-  /** What they last filled in from its card, which is what the form has: the draft's is as it came. */
-  filled?: string;
+  /**
+   * What they last filled in from its card, which is what the form has, and the entry it came from:
+   * the draft's is as it came, and both can be another's since.
+   */
+  filled?: { words: string; entry: Told };
   /** The reason given with "Not quite me" on the card (DESIGN 6): it takes no more after one. */
   reason?: NotQuite;
   /** What they found wrong with the last draft, where it's to be written again for it. */
@@ -179,15 +182,18 @@ export function drafting(
   const shownWith = (one: Held, entries: readonly BankEntry[]): Shown => {
     const now = new Map(entries.map((entry) => [entry.id, entry]));
     const others = besides(one);
-    const taken = new Set(others.map(({ entry }) => entry.id));
+    const said = others.map(
+      ({ draft, entry, filled = { words: draft.box ?? draft.words, entry } }) => filled,
+    );
+    const taken = new Set([...others, ...said].map(({ entry }) => entry.id));
     return {
       stories: one.stories.flatMap(({ id }) => {
         const story = now.get(id);
         return story?.shelf !== 'stories' || taken.has(id) ? [] : [story];
       }),
-      beside: others.flatMap(({ draft, entry, filled = draft.box ?? draft.words }) =>
-        filled.trim() !== '' && (isPressed(entry) || now.get(entry.id)?.private === false)
-          ? [filled]
+      beside: said.flatMap(({ words, entry }) =>
+        words.trim() !== '' && (isPressed(entry) || now.get(entry.id)?.private === false)
+          ? [words]
           : [],
       ),
     };
@@ -781,7 +787,7 @@ export function drafting(
     filled: (id: string, words: string): void => {
       const one = shown(id);
       if (one === undefined) return;
-      one.filled = words;
+      one.filled = { words, entry: one.entry };
       if (one.application !== undefined) {
         const from = isPressed(one.entry) || words.trim() === '' ? undefined : one.entry.id;
         records

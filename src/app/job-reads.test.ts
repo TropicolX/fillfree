@@ -120,12 +120,12 @@ describe('a draft’s posting, for the language of its answer', () => {
 
 describe('the job a story is told for', () => {
   const TIME = 'Tell us about a time you kept a crossing on time.';
-  const TITLE = 'Job Application for Dock Scheduler at Harbour Ferries';
+  const PAGE = { page: 'Job Application for Dock Scheduler at Harbour Ferries' };
   const LINES = ['You’ll plan the berths with the crew.', 'You’ve kept a rota.'];
 
   it('is its title, its company and what its posting asks for, whatever the question’s language', async () => {
     const at = reads(LINES);
-    const { shown, posting } = await at.withPostingAt(answering(TIME, 'stories'), AT, TITLE);
+    const { shown, posting } = await at.withPostingAt(answering(TIME, 'stories'), AT, PAGE);
     expect(shown?.job).toMatchObject({ title: 'Dock Scheduler', company: 'Harbour Ferries' });
     for (const line of LINES) expect(shown?.job?.posting).toContain(line);
     // The question tells its own language, so no posting is given for that.
@@ -138,7 +138,7 @@ describe('the job a story is told for', () => {
     const { shown } = await at.withPostingAt(
       answering(TIME, 'stories'),
       'https://harbourferries.example/careers/7',
-      'Dock Scheduler - Kelpline',
+      { page: 'Dock Scheduler - Kelpline' },
     );
     const job = { title: 'Dock Scheduler', company: 'Kelpline', posting: '' };
     expect(shown?.job).toEqual(job);
@@ -146,26 +146,43 @@ describe('the job a story is told for', () => {
     const linked = await reads(undefined).withPostingAt(
       answering(TIME, 'stories'),
       'https://www.linkedin.com/jobs/view/4100/',
-      'Dock Scheduler | Kelpline | LinkedIn',
+      { page: 'Dock Scheduler | Kelpline | LinkedIn' },
     );
     expect(linked.shown?.job).toEqual(job);
   });
 
+  it('has the job’s own title as it is, where that’s what the application is called', async () => {
+    for (const address of [
+      'https://harbourferries.recruitee.com/o/dock-scheduler-nights',
+      'https://harbourferries.teamtailor.com/jobs/41-dock-scheduler',
+    ]) {
+      const { shown } = await reads(undefined, {
+        jobId: 'job-7',
+        company: 'Harbour Ferries',
+      }).withPostingAt(answering(TIME, 'stories'), address, { job: 'Dock Scheduler - Nights' });
+      expect(shown?.job).toEqual({
+        title: 'Dock Scheduler - Nights',
+        company: 'Harbour Ferries',
+        posting: '',
+      });
+    }
+  });
+
   it('keeps what else the story is told beside', async () => {
     const told: Answering = { ...answering(TIME, 'stories'), shown: { beside: ['I like it.'] } };
-    const { shown } = await reads(LINES).withPostingAt(told, AT, TITLE);
+    const { shown } = await reads(LINES).withPostingAt(told, AT, PAGE);
     expect(shown?.beside).toEqual(['I like it.']);
   });
 
   it('is what the page says of it where the posting can’t be read, and none where nothing does', async () => {
     const story = answering(TIME, 'stories');
-    const { shown } = await reads(undefined).withPostingAt(story, AT, TITLE);
+    const { shown } = await reads(undefined).withPostingAt(story, AT, PAGE);
     expect(shown?.job).toEqual({
       title: 'Dock Scheduler',
       company: 'Harbour Ferries',
       posting: '',
     });
-    expect(await reads(LINES).withPostingAt(story, undefined, TITLE)).toEqual(story);
+    expect(await reads(LINES).withPostingAt(story, undefined, PAGE)).toEqual(story);
     const nowhere = 'https://harbourferries.example/careers/7';
     expect(await reads(LINES).withPostingAt(story, nowhere)).toEqual(story);
   });
@@ -173,9 +190,9 @@ describe('the job a story is told for', () => {
   it('isn’t read for a note, which says the same whoever reads it', async () => {
     const at = reads(LINES);
     const note = answering('What draws you to working on the water?');
-    expect(await at.withPostingAt(note, AT, TITLE)).toEqual(note);
+    expect(await at.withPostingAt(note, AT, PAGE)).toEqual(note);
     expect(at.read()).toBe(0);
     // Read for its language, and no more said of the job.
-    expect((await at.withPostingAt(answering(ABOUT), AT, TITLE)).shown).toBeUndefined();
+    expect((await at.withPostingAt(answering(ABOUT), AT, PAGE)).shown).toBeUndefined();
   });
 });

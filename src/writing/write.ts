@@ -347,10 +347,15 @@ const toneOnly = ({
 
 /**
  * What a request is written from, and so what comes back is checked and rewritten against: in a
- * tone, only `toneOnly`'s, so nothing it leaves out reaches their AI or vouches for a draft.
+ * tone, only `toneOnly`'s, so nothing it leaves out reaches their AI or vouches for a draft. What
+ * only a story's own request shows (`telling/tell.ts`) is left out too, as a name in another story
+ * would be read as one in this.
  */
-export const sentOf = (answering: Answering): Answering =>
-  answering.tone === undefined ? answering : toneOnly(answering);
+export function sentOf(answering: Answering): Answering {
+  if (answering.tone !== undefined) return toneOnly(answering);
+  const { shown: _shown, ...sent } = answering;
+  return sent;
+}
 
 /** How to spell: as the page on how they write says, where there's one. */
 const spellingWords = (voice: readonly string[]): string =>

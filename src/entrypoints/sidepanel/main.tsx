@@ -414,7 +414,11 @@ async function start() {
     write: async (answering, { signal, application }) =>
       inTurn(
         settings,
-        await withPostingAt(answering, application?.address, application?.title),
+        await withPostingAt(
+          answering,
+          application?.address,
+          application === undefined ? undefined : { page: application.title },
+        ),
         (told) =>
           writeAnswer(told, (task) =>
             runOnYourAi(task, {
