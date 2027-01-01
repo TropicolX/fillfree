@@ -28,7 +28,6 @@ import {
   aboutDoubt,
   applyFix,
   checkFix,
-  dateOf,
   fixFieldsFor,
   newEntryField,
   removalOf,
@@ -39,7 +38,8 @@ import {
 import { PointsField } from './PointsField';
 import { SkillsField } from './SkillsField';
 import styles from './profile-panel.module.css';
-import { DOT, range } from '../../lib/text';
+import { DOT } from '../../lib/text';
+import { joined, whenOf } from './lines';
 
 /**
  * One part of an entry, such as its dates: why fillfree doubts it, the doubt's field, whether the
@@ -323,13 +323,6 @@ interface Entry {
   landing?: boolean;
 }
 
-/** When a role or degree ran: "2019 to 2021", "2021 to now", or nothing when no date was read. */
-function whenOf(start: string | null, end: string | null, current = false): string {
-  const to = current ? 'now' : end === null ? '' : dateOf(end);
-  if (start === null) return to;
-  return to === '' ? dateOf(start) : range(dateOf(start), to);
-}
-
 /**
  * How many bullets a role, degree or project has, "1 bullet" or "5 bullets", or nothing for none: its
  * editor shows them.
@@ -338,10 +331,6 @@ const pointsPart = (points: readonly string[]): Part[] =>
   points.length === 0
     ? []
     : [{ text: points.length === 1 ? '1 bullet' : `${String(points.length)} bullets` }];
-
-/** The words that hold something, joined: "Product Designer, Tessel". */
-const joined = (words: readonly string[], by: string) =>
-  words.filter((word) => word !== '').join(by);
 
 /** An entry with a doubt, or one fixed on this visit: a row keeps it in view. */
 const standsOut = (entry: Entry) =>

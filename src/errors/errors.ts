@@ -895,8 +895,13 @@ export const ERRORS = {
   },
   pdfUnopened: {
     code: 'E403',
-    cause: 'A PDF chosen as the resume wouldn’t open: damaged, locked, or a page in it broken.',
-    words: 'fillfree couldn’t open that PDF. It may be damaged or locked.',
+    cause: 'A PDF chosen as the resume wouldn’t open: damaged, or a page in it broken.',
+    words: 'fillfree couldn’t open that PDF. It may be damaged.',
+  },
+  pdfLocked: {
+    code: 'E411',
+    cause: 'A PDF chosen as the resume asks for a password.',
+    words: 'That PDF is locked with a password. Save a copy without one, then try again.',
   },
   pdfNoText: {
     code: 'E404',

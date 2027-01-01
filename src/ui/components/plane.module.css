@@ -1,0 +1,77 @@
+/* The plane an application folds into (`Plane.tsx`): five pieces of the same paper. Each has room all
+   round it, as the plane's nose and wing reach past the sheet it's folded from. */
+
+.fold {
+  position: absolute;
+  z-index: 2;
+  top: 24px;
+  left: calc(50% - 50px);
+  width: 100px;
+  height: 132px;
+  visibility: hidden;
+  perspective: 700px;
+  filter: drop-shadow(0 16px 12px var(--fold-shadow));
+  pointer-events: none;
+}
+
+.fold > b {
+  position: absolute;
+  inset: -14px;
+  transition: clip-path var(--plane-folds) var(--ease-in-out);
+}
+
+.near {
+  background: var(--fold-near);
+  clip-path: polygon(64px 14px, 14px 64px, 14px 146px, 64px 146px);
+}
+
+.far {
+  background: var(--fold-far);
+  clip-path: polygon(64px 14px, 64px 146px, 114px 146px, 114px 64px);
+}
+
+.keel {
+  background: var(--fold-keel);
+  clip-path: polygon(64px 14px, 64px 146px, 64px 146px, 64px 80px);
+}
+
+.fold[data-flown] > .near {
+  clip-path: polygon(126px 22px, 8px 68px, 28px 78px, 50px 89px);
+}
+
+.fold[data-flown] > .far {
+  background: var(--fold-far-flown);
+  clip-path: polygon(126px 22px, 69px 100px, 98px 122px, 112px 72px);
+}
+
+.fold[data-flown] > .keel {
+  clip-path: polygon(126px 22px, 50px 89px, 56px 130px, 69px 100px);
+}
+
+/* The corners: the sheet's face, then its back as each turns over. */
+.fold > u {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 50px;
+  height: 50px;
+  background: var(--fold-near);
+  transition: background-color var(--moment-sweep) var(--ease-in-out);
+}
+
+.one {
+  clip-path: polygon(0 0, 101% 0, 0 101%);
+}
+
+.fold > .two {
+  left: 50px;
+  clip-path: polygon(100% 0, 100% 101%, -1% 0);
+}
+
+.fold[data-folding] > .one {
+  background: var(--fold-corner);
+}
+
+.fold[data-folding] > .two {
+  background: var(--fold-corner-far);
+}

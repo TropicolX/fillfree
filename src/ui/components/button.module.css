@@ -86,6 +86,19 @@
   font: var(--type-button);
 }
 
+/* A screen's one main press, as tall as its title asks. */
+.big {
+  height: var(--button-big-height);
+  padding: 0 var(--space-8);
+  font: var(--type-button-big);
+}
+
+.link.big {
+  height: var(--target);
+  padding: 0;
+  font: var(--type-link-big);
+}
+
 /*
  * In a panel's 64px header (DESIGN 6, "Panel header"): a secondary or stop pill drawn 36px tall, so
  * it keeps the header's inset as the logo's tile does, its target still 44px: a strip above and

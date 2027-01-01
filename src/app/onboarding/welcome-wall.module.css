@@ -1,0 +1,119 @@
+/* Setup's first screen (DESIGN.md section 7, "Setup on their own paper"): its words at the foot of the
+   wall, and the person's own blank sheet in front of the jobs coming up a line. */
+
+.page {
+  height: 100vh;
+  overflow: clip;
+}
+
+.header {
+  position: relative;
+  z-index: 3;
+}
+
+.hello {
+  position: relative;
+  z-index: 3;
+  max-width: 760px;
+  margin-top: auto;
+  padding-bottom: var(--space-8);
+}
+
+/* A line of the title to each of its lines. */
+.lines > span {
+  display: block;
+}
+
+/* Each part comes up into its place, one after another. */
+.hello > * {
+  --n: 0;
+
+  animation: hello-comes var(--wait-land) var(--ease-out) calc(var(--n) * var(--wait-comes))
+    backwards;
+}
+
+.hello > :nth-child(2) {
+  --n: 1;
+}
+
+.hello > :nth-child(3) {
+  --n: 2;
+}
+
+.hello > :nth-child(n + 4) {
+  --n: 3;
+}
+
+@keyframes hello-comes {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-4-5));
+  }
+}
+
+.lead {
+  max-width: 28em;
+  margin: var(--step-lead-gap) 0 0;
+  font: var(--type-setup-lead);
+  text-wrap: pretty;
+}
+
+.start {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-7);
+  align-items: center;
+  margin-top: var(--space-8);
+}
+
+.note {
+  margin: var(--space-4) 0 0;
+  color: var(--muted-on-wall);
+  font: var(--type-step-note);
+}
+
+.bring {
+  max-width: 560px;
+  margin-top: var(--space-8);
+}
+
+/* Their own sheet, in front, blank until they bring something. It lifts a little under the pointer, as
+   it takes what's dropped on it, and right up under a file. */
+.own {
+  position: absolute;
+  z-index: 2;
+  right: clamp(var(--space-6), 7vw, 120px);
+  bottom: -70px;
+  width: clamp(320px, 29vw, 430px);
+  min-height: clamp(430px, 39vw, 570px);
+  rotate: -3.2deg;
+}
+
+.own:hover {
+  rotate: -2deg;
+  translate: 0 -10px;
+}
+
+.own[data-over] {
+  rotate: -1deg;
+  translate: 0 -34px;
+  scale: 1.03;
+}
+
+@media (width <= 1000px) {
+  .own {
+    display: none;
+  }
+}
+
+/* A window too short for the line and the words: what's to read comes first. */
+@media (height <= 560px) {
+  .page {
+    height: auto;
+    min-height: 100vh;
+  }
+
+  .hello {
+    padding-top: var(--space-6);
+  }
+}

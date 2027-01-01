@@ -8,11 +8,11 @@ export const STEPS = [
   { id: 'welcome' },
   { id: 'resume', number: 1, name: 'Your resume' },
   { id: 'ai', number: 2, name: 'Your AI' },
-  { id: 'profile', number: 3, name: 'Your profile' },
-  { id: 'answers', number: 4, name: 'Answer once' },
-  { id: 'pin', number: 5, name: 'Pin it' },
-  { id: 'practice', number: 6, name: 'Practice run' },
-  { id: 'practice-done', number: 6, name: 'Practice run' },
+  { id: 'profile', number: 3, name: 'Your details' },
+  { id: 'answers', number: 4, name: 'Your answers' },
+  { id: 'pin', number: 5, name: 'Your toolbar' },
+  { id: 'practice', number: 6, name: 'A practice form' },
+  { id: 'practice-done', number: 6, name: 'A practice form' },
   { id: 'set' },
 ] as const;
 
@@ -97,6 +97,11 @@ export function nextStep(step: StepId): StepId | undefined {
   return STEPS[STEPS.findIndex(({ id }) => id === step) + 1]?.id;
 }
 
+/** The step before `step`, or undefined before the first. */
+export function stepBefore(step: StepId): StepId | undefined {
+  return STEPS[STEPS.findIndex(({ id }) => id === step) - 1]?.id;
+}
+
 /** Whether `current` comes after `step`. */
 export const isAfter = (step: StepId, current: StepId): boolean =>
   STEPS.findIndex(({ id }) => id === current) > STEPS.findIndex(({ id }) => id === step);
@@ -141,12 +146,12 @@ export const unfinished = (done: readonly string[]) =>
 export const TO_DO: Readonly<Record<NumberedStep['id'], string>> = {
   resume: 'Add your resume',
   ai: 'Pick your AI',
-  profile: 'Check your profile',
+  profile: 'Check your details',
   answers: 'Answer the usual questions',
   pin: 'Pin fillfree',
-  practice: 'Watch a practice run',
+  practice: 'Watch a practice form fill',
   // Its result, which shares step 6.
-  'practice-done': 'Watch a practice run',
+  'practice-done': 'Watch a practice form fill',
 };
 
 /** What each is for, said where it's the one to do next in the side panel. */
@@ -182,10 +187,10 @@ export function setupCount(done: readonly string[]): string {
     : `${String(count)} of ${String(NUMBERED)} done`;
 }
 
-/** Where a numbered step is, in words for the top bar ("Step 2 of 6 · Your AI"). */
+/** Where a numbered step is, in words for the top bar ("2 of 6 · Your AI"). */
 export function stepWords(step: StepId): string | undefined {
   const found = STEPS.find(({ id }) => id === step);
   return found && 'number' in found
-    ? `Step ${String(found.number)} of ${String(NUMBERED)}${DOT}${found.name}`
+    ? `${String(found.number)} of ${String(NUMBERED)}${DOT}${found.name}`
     : undefined;
 }

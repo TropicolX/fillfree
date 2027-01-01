@@ -40,6 +40,8 @@ export interface ButtonProps extends Omit<AriaButtonProps, 'className' | 'style'
   inLine?: boolean;
   /** An answer just pressed, going in: its fill sweeps in, and it keeps its colour while it goes. */
   picked?: boolean;
+  /** A screen's one main press, as setup's are. */
+  big?: boolean;
   /** In a panel's header: drawn short, so it keeps the header's inset, its target still 44px. */
   compact?: boolean;
   /**
@@ -190,6 +192,7 @@ export function Button({
   inLine = false,
   picked = false,
   compact = false,
+  big = false,
   working,
   done,
   isDone = false,
@@ -215,6 +218,7 @@ export function Button({
         inLine ? styles['inLine'] : '',
         picked ? `${styles['picked'] ?? ''} ${taking['taking'] ?? ''}` : '',
         compact ? styles['compact'] : '',
+        big ? styles['big'] : '',
       ]
         .join(' ')
         .trim()}

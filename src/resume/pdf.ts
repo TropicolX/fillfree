@@ -63,9 +63,10 @@ export async function readPdf(
         const links = await page.getAnnotations().then(linksOf, () => []);
         pages.push({ width, items, links });
       }
-    } catch {
-      // A document that won't open, or a page in it that's broken.
-      throw new ResumeError('unreadable', ERRORS.pdfUnopened);
+    } catch (error) {
+      // One that asks for a password, one that won't open, or a page in it that's broken.
+      const isLocked = error instanceof Error && error.name === 'PasswordException';
+      throw new ResumeError('unreadable', isLocked ? ERRORS.pdfLocked : ERRORS.pdfUnopened);
     }
     const rows = pages.flatMap(({ width, items, links }) =>
       readingOrder(withoutPageNumber(rowsOf(items.filter(isText).map(pieceOf))), width).map(

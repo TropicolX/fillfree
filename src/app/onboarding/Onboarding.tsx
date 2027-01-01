@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { browser } from 'wxt/browser';
 import type { Connections } from '../../ai/connections';
+import type { Profile } from '../../profiles/profile';
 import type { ProfilesRepository } from '../../profiles/profiles-repository';
 import { NoRouteError } from '../../ai/run-task';
 import type { BoardComing } from '../../job-board/coming';
@@ -21,16 +22,17 @@ import { fixProfile, removeFromProfile, restoreToProfile } from '../profile/chan
 import { CheckProfile } from './ProfileStep';
 import { isKeyKind } from './key-providers';
 import styles from './onboarding.module.css';
-import { ResumeStep, writingTime, type ResumeState } from './ResumeStep';
+import { ResumeStep, type ResumeState } from './ResumeStep';
+import { LARGEST_RESUME, TOO_BIG, unreadBy, WRONG_KIND } from './resume-words';
+import { keepBasics } from './basics';
 import { SoFar, type SoFarStep } from './SoFar';
 import { settingsAt } from '../router';
 import { connectionName } from '../settings/connection-name';
 import { StepBar } from './StepBar';
-import { SetupPage } from './SetupPage';
+import { Opening, SetupPage } from './SetupPage';
 import { StepPage } from './StepPage';
 import { AnswerOnce } from './AnswerOnce';
 import { useFinishedSteps } from './finished';
-import { foundIn } from './found';
 import { lockIcon } from './lock-icon';
 import type { Browser } from './pin-words';
 import type { ToolbarApi } from './pinned';
@@ -39,7 +41,7 @@ import { PracticeDone } from './PracticeDone';
 import type { PracticeOutcome } from './practice-done';
 import { PracticeStep } from './PracticeStep';
 import type { WhyDraft, WhyRequest } from './why-draft';
-import type { Restored } from './restore';
+import type { Restored, Restoring } from './restore';
 import { type Back, type JobsComing, WelcomeBack } from './WelcomeBack';
 import { firstNameOf, type SetRecord, YouAreSet } from './YouAreSet';
 import type { BankRepository } from '../../bank/repository';
@@ -51,6 +53,7 @@ import {
   isAfter,
   nextStep,
   profilesShowing,
+  stepBefore,
   stepOf,
   STEPS,
   visitFrom,
@@ -60,9 +63,6 @@ import {
 
 /** The provider an address asks to connect: `#/connect/gemini` connects Gemini. */
 const connecting = (hash: string) => /^#\/connect\/([a-z-]+)$/.exec(hash)?.[1];
-
-/** Resumes are rarely over 1 MB; past this, a file is something else. */
-const LARGEST_RESUME = 20_000_000;
 
 /**
  * How long "you're set" waits for a resume read still going, so its record plays whole; a read
@@ -151,7 +151,7 @@ export function Onboarding({
     value: () => BoardComing | undefined;
   };
   /** Restores a backup file, or throws with what to tell the person. */
-  restore: (file: File) => Promise<Restored>;
+  restore: (file: File, tell: (now: Restoring) => void) => Promise<Restored>;
   /**
    * Reads a resume into a profile, the one named or else the one forms get, or throws a
    * ResumeError in the person's words.
@@ -163,7 +163,7 @@ export function Onboarding({
    */
   fillResume: (onSending: () => void) => Promise<number>;
   /** The profiles, for "check your profile" to show the one the resume filled. */
-  profiles: Pick<ProfilesRepository, 'get' | 'list' | 'update'>;
+  profiles: Pick<ProfilesRepository, 'get' | 'list' | 'update' | 'create'>;
   /** The answer bank, for "answer once" to save its answers on the first shelf, and "so far" and
    * "you're set" to count them. */
   bank: Pick<
@@ -185,11 +185,6 @@ export function Onboarding({
   // A resume read on this visit to the resume step finished it: the bar's segment plays SPEC 4.1's
   // medium moment, as the AI step's.
   const [resumeJustFinished, setResumeJustFinished] = useState(false);
-  // A read on this visit to the resume step is written into its boxes one after another (DESIGN
-  // 5.4, the resume step's read); until the last is, nothing on the step says it's read.
-  // `finishing` when it's the read that finishes the step: then the bar's segment waits too, where
-  // a later file leaves it done.
-  const [resumeWriting, setResumeWriting] = useState<{ finishing: boolean }>();
   // An AI connected on this visit to the AI step, in place or on a connect page that came back to
   // it: its card and, when it finished the step, the bar's segment play SPEC 4.1's medium moment.
   // Leaving the step ends the visit, so coming back later shows them still.
@@ -263,31 +258,39 @@ export function Onboarding({
   // The resume: read in the background while the person keeps going (SPEC 4.1), one file at a time
   // so a later one always lands last, and shown as read when they come back to it.
   const [resume, setResume] = useState<ResumeState>({ status: 'empty' });
-  // What a read found, from the profile it went into, for its card: none where that can't be read.
-  const foundFor = useCallback(
-    (profileId: string) =>
-      profiles.get(profileId).then(
-        (profile) => (profile === undefined ? undefined : foundIn(profile)),
-        () => undefined,
-      ),
-    [profiles],
-  );
+  // The profile it's read into, as their own paper shows it: read again on each step, and as what's
+  // kept in it changes here.
+  const [own, setOwn] = useState<Profile>();
+  const readOwn = useCallback(async () => {
+    const id = into ?? (await settings.get('profileInUse'));
+    const profile = id === null ? undefined : await profiles.get(id);
+    setOwn(profile);
+    return profile;
+  }, [settings, profiles, into]);
+  // Nothing shows before what's kept has been read, so no step comes up empty and then fills in.
+  const [isOpen, setIsOpen] = useState(false);
   useEffect(() => {
-    void Promise.all([settings.get('resumeImport'), into ?? settings.get('profileInUse')])
-      .catch(() => [null, null] as const)
-      .then(async ([summary, target]) => {
+    void Promise.all([
+      settings.get('resumeImport').catch(() => null),
+      readOwn().catch(() => undefined),
+    ])
+      .then(([summary, profile]) => {
         // The last resume read, where it went into the profile a read now would: else it's
         // another's, and this one has none yet.
-        if (summary?.profileId !== target) return;
-        const file = { name: summary.fileName, size: summary.size };
-        const found = await foundFor(summary.profileId);
+        if (summary === null || summary.profileId !== profile?.id) return;
         setResume((shown) =>
           shown.status === 'empty'
-            ? { status: 'read', file, summary, ...(found !== undefined && { found }) }
+            ? { status: 'read', fileName: summary.fileName, summary }
             : shown,
         );
+      })
+      .finally(() => {
+        setIsOpen(true);
       });
-  }, [settings, into, foundFor]);
+  }, [settings, readOwn]);
+  useEffect(() => {
+    void readOwn().catch(() => undefined);
+  }, [readOwn, current]);
   // `failed`: the latest read's failure, once it's settled, for the record on "you're set".
   const reads = useRef<{ queue: Promise<void>; latest: number; failed?: ResumeState | undefined }>({
     queue: Promise.resolve(),
@@ -312,13 +315,11 @@ export function Onboarding({
           async (filled) => {
             setAiRead((shown) => (shown.status === 'reading' ? { status: 'read', filled } : shown));
             if (filled === 0) return;
-            // The top bar's numbers match what's stored (SPEC 4.1).
-            const summary = await settings.get('resumeImport');
-            // What it found too, as the AI's read added to it.
-            const found = summary === null ? undefined : await foundFor(summary.profileId);
+            // What it added is written onto their paper, with its marks.
+            const [summary] = await Promise.all([settings.get('resumeImport'), readOwn()]);
             setResume((shown) =>
               shown.status === 'read' && summary?.readAt === shown.summary.readAt
-                ? { ...shown, summary, ...(found !== undefined && { found }) }
+                ? { ...shown, summary }
                 : shown,
             );
           },
@@ -330,7 +331,7 @@ export function Onboarding({
           },
         ),
     );
-  }, [settings, foundFor]);
+  }, [settings, readOwn]);
   useEffect(() => {
     readWithAi();
   }, [readWithAi]);
@@ -342,72 +343,49 @@ export function Onboarding({
   });
   const readResume = useCallback(
     (file: File) => {
-      const shown = { name: file.name, size: file.size };
+      const fileName = file.name;
       const ticket = ++reads.current.latest;
       reads.current.failed = undefined;
-      // A new file ends any writing in of the last, whatever becomes of it.
-      setResumeWriting(undefined);
       // Counted in the day's totals when read in setup, not on a visit to add another resume.
       const counted = (how: 'resume read' | 'resume not read') => {
         if (visit === undefined) writes.keep(totals.countOnce(how));
       };
       if (file.size > LARGEST_RESUME) {
         counted('resume not read');
-        reads.current.failed = {
-          status: 'error',
-          file: shown,
-          message:
-            'That file is over 20 MB, so it may not be a resume. Save yours as a PDF or a Word file, then try again.',
-        };
+        reads.current.failed = { status: 'unread', fileName, unread: TOO_BIG };
         setResume(reads.current.failed);
         return;
       }
-      setResume({ status: 'reading', file: shown });
+      setResume({ status: 'reading', fileName });
       reads.current.queue = reads.current.queue.then(async () => {
         try {
           const summary = await importResume(file, into);
-          const found = await foundFor(summary.profileId);
           if (ticket !== reads.current.latest) return;
           counted('resume read');
-          // News for the next step only if it lands there: read while they're still on the step,
-          // they see it finished, and the pill on the next one is settled, not rolled up again.
-          const here = stepOf(location.hash) === 'resume';
-          setResume({
-            status: 'read',
-            file: shown,
-            summary,
-            fresh: !here,
-            ...(found !== undefined && { found }),
-          });
-          const finishing = here && !doneRef.current.includes('resume');
-          if (finishing) setResumeJustFinished(true);
-          const writing = here ? writingTime(found) : 0;
-          if (writing > 0) {
-            setResumeWriting({ finishing });
-            setTimeout(() => {
-              if (ticket === reads.current.latest) setResumeWriting(undefined);
-            }, writing);
+          // What's on the paper comes with the words that say it's read.
+          setOwn(await profiles.get(summary.profileId).catch(() => undefined));
+          setResume({ status: 'read', fileName, summary });
+          if (stepOf(location.hash) === 'resume' && !doneRef.current.includes('resume')) {
+            setResumeJustFinished(true);
           }
           await finishRef.current('resume');
           readWithAi();
         } catch (error) {
           if (ticket !== reads.current.latest) return;
           counted('resume not read');
-          const { words, code } =
-            error instanceof ResumeError
-              ? { words: error.message, code: error.code }
-              : ERRORS.resumeUnread;
+          const isWrongKind = error instanceof ResumeError && error.problem === 'unsupported';
+          const code =
+            (error instanceof ResumeError ? error.code : undefined) ?? ERRORS.resumeUnread.code;
           reads.current.failed = {
-            status: 'error',
-            file: shown,
-            message: words,
-            ...(code === undefined ? {} : { code }),
+            status: 'unread',
+            fileName,
+            unread: isWrongKind ? WRONG_KIND : unreadBy(code),
           };
           setResume(reads.current.failed);
         }
       });
     },
-    [importResume, into, readWithAi, totals, visit, foundFor, writes],
+    [importResume, into, readWithAi, totals, visit, profiles, writes],
   );
   // What setup has given fillfree so far, for the summary beside the steps' titles: the AI in use
   // and how many answers are saved, read again on each step. First setup only: a visit has none.
@@ -498,7 +476,7 @@ export function Onboarding({
     ]);
     const stored = (): ResumeState =>
       summary?.profileId === inUse
-        ? { status: 'read', file: { name: summary.fileName, size: summary.size }, summary }
+        ? { status: 'read', fileName: summary.fileName, summary }
         : (reads.current.failed ?? { status: 'empty' });
     return {
       ...(settled && { resume: stored() }),
@@ -548,11 +526,10 @@ export function Onboarding({
     void getJobs();
   }, [canAsk, isAtEnd, getJobs]);
 
-  const openDashboard = () => {
-    void writes.kept(LEAVING_WAIT_MS).then(() => {
+  const openDashboard = () =>
+    writes.kept(LEAVING_WAIT_MS).then(() => {
       location.assign(browser.runtime.getURL('/dashboard.html'));
     });
-  };
   /**
    * Back to the page the visit came from: Documents, or Profiles showing the profile this visit
    * read into where it named one (the one read into, as one named and gone since leaves the read a
@@ -577,7 +554,26 @@ export function Onboarding({
   const outOfVisit = forResume
     ? { onSkip: backFromVisit, skipWords: backWords }
     : { onSkip: openDashboard };
-  if (bare) return null;
+  /** The bar over `step`: back a step, and out; on a visit, only the way back where it came from. */
+  const bar = (step: StepId, { justFinished = false, shownDone = done } = {}) => {
+    const before = stepBefore(step);
+    return (
+      <StepBar
+        step={step}
+        done={shownDone}
+        justFinished={justFinished}
+        {...(fromSettings ? { onSkip: toSettings, skipWords: 'Back to settings' } : outOfVisit)}
+        onBack={
+          visit !== undefined || before === undefined
+            ? undefined
+            : () => {
+                location.assign(addressOf(before));
+              }
+        }
+      />
+    );
+  };
+  if (bare || !isOpen) return <Opening />;
   if (current === 'welcome' && back !== undefined) {
     return (
       <WelcomeBack
@@ -592,13 +588,18 @@ export function Onboarding({
   if (current === 'welcome') {
     return (
       <Welcome
+        own={own}
         onStart={() => {
+          location.assign(addressOf('resume'));
+        }}
+        onResume={(file) => {
+          readResume(file);
           location.assign(addressOf('resume'));
         }}
         // While they're finding the file, as it's most of the wait after it.
         onChooseBackup={startJobs}
-        onRestore={async (file) => {
-          const restored = await restore(file);
+        onRestore={async (file, tell) => {
+          const restored = await restore(file, tell);
           // Whose they are is a nicety: what came back is said without it.
           const [profile, ais, connected, places] = await Promise.all([
             profileInUse({ settings, profiles }).catch(() => undefined),
@@ -615,9 +616,6 @@ export function Onboarding({
             mustReconnect: ais.length > connected.length,
           });
         }}
-        setup={
-          <SoFar step="welcome" resume={resume} ai={soFar.ai} answers={soFar.answers} done={done} />
-        }
       />
     );
   }
@@ -627,71 +625,27 @@ export function Onboarding({
     const goOn = () => {
       location.assign(addressOf(forResume ? 'profile' : 'ai'));
     };
-    // Read, once it's written into the boxes: then the title, the lead, what setup has so far and,
-    // where this read finishes the step, the bar's segment all say so, with the card's own words,
-    // as its last box is filled.
-    const read = resume.status === 'read' && resumeWriting === undefined;
-    const shown: ResumeState =
-      resume.status === 'read' && !read ? { status: 'reading', file: resume.file } : resume;
     return (
-      <StepPage
+      <ResumeStep
         key="resume"
-        bar={
-          <StepBar
-            step="resume"
-            done={resumeWriting?.finishing ? done.filter((step) => step !== 'resume') : done}
-            justFinished={resumeJustFinished}
-            {...outOfVisit}
-          />
-        }
-        // Once read, the title says so, as the AI and pin steps' do (DESIGN, "A step's words once
-        // it's done"): swept in when it's read on this visit, there at once on a later one.
-        title={
-          read ? (
-            <>
-              your resume is{' '}
-              <Highlighter key="read" size="step" {...(resumeJustFinished ? { sweepAt: 0 } : {})}>
-                read.
-              </Highlighter>
-            </>
-          ) : (
-            <>
-              drop your{' '}
-              <Highlighter key="drop" size="step" sweepAt={0}>
-                resume.
-              </Highlighter>
-            </>
-          )
-        }
-        // Two sentences either way, as every step's lead, so its lines don't change as the read
-        // finishes and the card under it stays where it is (measured, 320 to 1440 wide).
-        lead={
-          read
-            ? 'fillfree read it on this device and filled in your profile. It’s what fills your forms.'
-            : 'fillfree reads it on this device and fills in your profile. A PDF or Word file works.'
-        }
-        footer={
-          <>
-            {lockIcon}
-            It stays on this device unless you connect an AI.
-          </>
-        }
-        {...soFarBeside('resume', resumeJustFinished && read, { resume: shown })}
-      >
-        <ResumeStep
-          state={resume}
-          writing={resumeWriting !== undefined}
-          onFile={readResume}
-          onContinue={goOn}
-          // On a visit to add a resume, the top bar's way back is the way out without one.
-          {...(!forResume && {
-            onSkip: () => {
-              if (visit === undefined) writes.keep(totals.countOnce('resume skipped'));
-              goOn();
-            },
-          })}
-        />
-      </StepPage>
+        bar={bar('resume', { justFinished: resumeJustFinished })}
+        state={resume}
+        own={own}
+        onFile={readResume}
+        onContinue={goOn}
+        onBasics={async (basics) => {
+          setOwn(await keepBasics({ profiles, settings, into }, basics));
+          await finish('resume');
+          goOn();
+        }}
+        // On a visit to add a resume, the top bar's way back is the way out without one.
+        {...(!forResume && {
+          onSkip: () => {
+            if (visit === undefined) writes.keep(totals.countOnce('resume skipped'));
+            goOn();
+          },
+        })}
+      />
     );
   }
   if (current === 'ai') {

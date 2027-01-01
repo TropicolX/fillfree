@@ -127,6 +127,17 @@
   /* Elevation. */
   --panel-shadow: 0 30px 70px rgb(14 15 26 / 35%);
   --pin-frame: var(--canvas); /* added: the drawn browser's address bar and pressed button */
+
+  --nobody-yet: #757a99; /* added: "Your name" on their paper, where there's none yet */
+
+  /* A sheet folded into a plane: paper, so the same in both themes, each face by its light. */
+  --fold-near: #ffffff;
+  --fold-far: #f1f3fc;
+  --fold-far-flown: #e3e7fa;
+  --fold-keel: #b6bff0;
+  --fold-corner: #d9def7;
+  --fold-corner-far: #cfd5f2;
+  --fold-shadow: rgb(14 15 26 / 22%);
   --menu: #ffffff; /* added: a menu's ground, the panel's white, set off by its edge and shadow */
   --menu-edge: var(--card-edge); /* added */
   --menu-shadow: 0 8px 20px rgb(14 15 26 / 14%); /* added: a menu's own, small; a panel's smears */
@@ -155,11 +166,33 @@
   --type-hero: 800 clamp(56px, min(7.7vw, 20vh - 50px), 112px) / 0.95 var(--font-display);
   --type-hero-tracking: -0.02em; /* changed: the reference's -0.05em touched "of", "co", "it" */
 
-  /* Onboarding step titles. A highlighted word never wraps, so under 422px it scales with the window,
-     to 46px at 320, where "never again." fits the 280px left it (DESIGN 5). */
+  /* A page's head, and what's in it. A highlighted word never wraps, so under 422px it scales with the
+     window, to 46px at 320 (DESIGN 5). */
   --type-step: 800 clamp(36px, 17.8vw - 11px, 64px) / 1 var(--font-display);
-  --type-step-tracking: -0.02em; /* changed: the reference's -0.045em touched the same */
-  --type-step-lead: 400 18px / 1.5 var(--font-text); /* added: the onboarding reference's lead */
+  --type-step-tracking: -0.02em; /* changed: the reference's -0.045em touched "of", "co", "it" */
+  --type-step-lead: 400 18px / 1.5 var(--font-text); /* added: the line under it */
+
+  /* Setup's titles (added): by the window's width, and less on a short one, and on a phone's width as
+     above, where "never again." fits the 280px left it. */
+  --type-setup: 800 clamp(min(17.8vw - 11px, 52px), min(6.5vw, 14vh - 32px), 100px) / 0.96
+    var(--font-display);
+  --type-setup-tracking: -0.03em;
+  --type-setup-lead: 400 20px / 1.45 var(--font-text);
+  --type-step-note: 400 16px / 1.45 var(--font-text); /* added: a quieter line on setup's wall */
+  --type-step-place: 600 15px / normal var(--font-text); /* added: "2 of 6 · Your AI" */
+  --type-link-big: 600 17px / normal var(--font-text); /* added: and a quieter press beside it */
+  --type-button-big: 700 21px / normal var(--font-display); /* added: a screen's one big press */
+  --type-wordmark-wall: 800 28px / 1 var(--font-display); /* added: the logo's word on the wall */
+
+  /* The person's own paper, on setup's desk, and an application's small one. */
+  --type-own-name: 800 38px / 1 var(--font-display);
+  --type-own-name-tracking: -0.03em;
+  --type-own-title: 700 19px / 1.25 var(--font-display);
+  --type-own-line: 400 16px / 1.45 var(--font-text);
+  --type-own-small: 400 14px / 1.45 var(--font-text);
+  --type-own-box: 700 20px / 1.2 var(--font-display);
+  --type-app-title: 700 16px / 1.15 var(--font-display);
+  --type-app-line: 400 13px / normal var(--font-text);
   --type-head-band: 800 40px / 1 var(--font-display); /* added: a working page's line in its band */
   --type-choice-title: 700 19px / normal var(--font-display); /* added: a card on the AI step */
   --type-choice-title-tracking: -0.01em;
@@ -230,8 +263,19 @@
   --fix-field-min: 180px; /* added: a field in a fix on the profile step, before they wrap */
   --fixed-check: 20px; /* added: the check by a part fixed on the profile step */
   --fixed-check-mark: 12px;
-  --step-bar-height: 76px; /* added: the bar across onboarding's steps */
-  --step-segments-width: 270px; /* its six 40px segments */
+  --step-bar-height: 88px; /* the bar across setup's steps */
+  --step-segments-width: 311px; /* its six 46px fields */
+  --step-segment-height: 11px;
+  --step-edge: clamp(var(--space-5), 4.4vw, 72px); /* added: setup's sides */
+  --step-top: clamp(var(--space-5), 9vh - var(--space-5), 76px); /* added: over a step's title */
+  --step-lead-gap: clamp(var(--space-3-5), 2.6vh, 22px); /* added: between a title and its lead */
+  --step-gap: clamp(var(--space-8), 5vw, 84px); /* added: between its words and its desk */
+  --highlight-setup: 0 0.14em 0.05em; /* added: the highlighter round a word of setup's title */
+  --known-height: 60px; /* added: a field filling by what has come */
+  --own-paper-width: 400px; /* added: their paper on the desk */
+  --own-paper-height: 530px;
+  --app-paper-width: 168px; /* added: an application, small enough to fold and go */
+  --app-paper-height: 212px;
   --setup-strip-segments: 120px; /* added: the Jobs page's "finish setting up", its six 15px segments */
   --coverage-strip: 141px; /* added: Stories' common questions, seven 15px segments */
   --said-mark: 16px; /* added: the check beside "Kept.", a step's marker at the small type's size */
@@ -304,6 +348,7 @@
   --stat-min-card: 64px; /* added: in "answer once"'s card, so three stay in a row on a phone */
   --target-inner: 36px; /* a button inside a 44px field, whose box is the target */
   --header-pill: 36px; /* added: a pill in a panel's 64px header, drawn short of its 44px target */
+  --button-big-height: 64px; /* added: a screen's one big press */
   --button-primary-height: 52px;
   --cta-height: 56px;
   --answer-height: 56px; /* added: a pill answer on "answer once", as its reference draws it */
@@ -368,6 +413,8 @@
   --logo-tile-size: 30px;
   --logo-mark-lg: 40px;
   --logo-mark-sm: 24px;
+  --logo-tile-wall: 42px; /* added: on setup's wall */
+  --logo-mark-wall: 34px;
   --logo-mark-favicon: 20px; /* added: the mark on a 24px tile, in the 30px tile's proportions */
 
   /* The corner of a browser drawn on "pin it" (added), at one and a half times a toolbar's size. */
@@ -428,6 +475,7 @@
   --radius-pill: 999px;
   --radius-highlight: 14px;
   --radius-highlight-title: 8px;
+  --radius-highlight-setup: 0.16em; /* added: and on setup's, by its own size */
   --radius-highlight-step: 12px; /* added: on an onboarding step's title */
   --radius-card: 16px;
   --radius-panel: 24px;
@@ -501,10 +549,16 @@
   --moment-breathe: 1000ms; /* added: a waiting dot fading down, then back up as long again */
   --moment-flash: 300ms; /* added: the highlighter's flash over a field as the practice run fills it */
 
+  --line-step: 900ms; /* added: the welcome's jobs each taking a step forward */
+  --line-field: 520ms; /* added: and the front one's fields filling */
+
   /* A wait's own times (added): it loops for as long as it lasts, and nothing else does. */
   --wait-field: 1500ms; /* the mark filling one field */
   --wait-sweep: 2400ms; /* a page's line filling, and clearing */
   --wait-turn: 90ms; /* between one line and the next */
+  --wait-known: 600ms; /* a known wait's fill going on to what has come */
+  --wait-comes: 50ms; /* each part of a step coming in after the one over it */
+  --plane-folds: 420ms; /* a folded sheet turning into its plane */
   --wait-land: 420ms; /* the real words taking a line's place */
   --wait-land-turn: 28ms;
 
