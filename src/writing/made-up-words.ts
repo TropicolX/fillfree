@@ -322,7 +322,7 @@ export const THOUGHTS = new RegExp(
 );
 
 /** What isn't a doing: how somebody was, what they felt or knew, where they were, what they didn't do. */
-const NO_DOING = [
+export const NO_DOING = [
   String.raw`\p{L}+’t|am|was|were|be|been|have|had|do|did|can|could|will|would|should|get|got|go|went`,
   'think|thought|know|knew|want|wanted|need|needed|feel|felt|like|liked|love|loved|hope|hoped',
   'see|saw|hear|heard|mean|meant|expect|expected|prefer|preferred|trust|trusted|agree|agreed',
