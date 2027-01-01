@@ -106,6 +106,25 @@ describe('a version', () => {
     ).toContain('their product');
   });
 
+  it('has in it who the question is about', () => {
+    const boss = withMore('My manager came down to look.');
+    expect(why(boss)).toEqual(['a person']);
+    expect(why(boss, { question: 'When did you disagree with your manager?' })).toEqual([]);
+    // Who their work is for is on their resume, and is only in a story with somebody in it.
+    const patient = withMore('The patient went on first.');
+    const resume = 'Looked after 30 patients a night.';
+    const facts = [
+      {
+        tells: 'started',
+        text: 'a woman found nobody on the night ferry to open the ramp',
+      } as const,
+      ...TELLING.facts.slice(1),
+    ];
+    expect(why(patient, { facts })).toContain('a person');
+    expect(why(patient, { facts, resume })).toEqual([]);
+    expect(why(patient, { resume })).toContain('a person');
+  });
+
   it('has nobody a he or a she that they never said was one', () => {
     const { words, refused } = judged(withMore('One of them said she was happy to stay.'), TELLING);
     expect(words).toContain('One of them said they were happy to stay.');

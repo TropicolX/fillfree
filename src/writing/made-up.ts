@@ -146,7 +146,7 @@ export function madeUpIn(answer: string, given: Given): MadeUp[] {
   const people = happened.replace(/(?<!\p{L})your (?:\p{L}+ )?\p{L}+/giu, ' ');
   hold('a person', people, PEOPLE, asked);
   // Somebody they said no more of is who their work is for: "a woman", told of a shop.
-  hold('a person', people, DONE_FOR, UNNAMED.test(told) ? `${asked}\n${known}` : asked);
+  hold('a person', people, DONE_FOR, UNNAMED.test(told) ? known : asked);
   hold('he or she', text, HE_OR_SHE);
   hold('something done', claimed, DONE);
   hold('a length of time', happened, timesIn(happened));
