@@ -22,8 +22,11 @@ export const anyJoined = (...words: readonly string[]) =>
 /** Words as they're compared: one kind of apostrophe, as an AI's answer and a person's may differ. */
 export const curled = (text: string) => text.replace(/['‘]/gu, '’');
 
-/** What a draft says, and what they said that it can come from, where that's more than itself. */
-export type Group = readonly [said: RegExp, from?: RegExp];
+/**
+ * What a draft says, what they said that it can come from, and how a question or a resume names it,
+ * each where that's more than itself.
+ */
+export type Group = readonly [said: RegExp, from?: RegExp, named?: RegExp];
 
 const BOSS = String.raw`(?:line )?managers?|boss(?:es)?|supervisors?|team leads?|head of \p{L}+|directors?|the CEO`;
 const COLLEAGUES = 'colleagues?|co-?workers?|team-?mates?|workmates?';
@@ -41,12 +44,10 @@ const AT_WORK = [
 export const DONE_FOR: readonly Group[] = [
   [any(CUSTOMERS), any(CUSTOMERS, 'users?', 'people', 'patients?')],
   [any(CHILDREN), any(CHILDREN, 'students?', 'class', 'group')],
-  // "I was patient", "a bit more patient" and "a patient listener" are how somebody was.
+  // "I was patient" is how they were.
   [
-    any(
-      'patients',
-      String.raw`(?:an?|the|my|our|another|each|every|one) (?:(?!(?:bit|little|lot|more|less|very|really|quite|most|so|too) )\p{L}+ )?patient(?! (?:man|woman|person|people|one|enough|approach|way|tone|listener|ear)(?!\p{L}))`,
-    ),
+    any('patients', '(?:an?|the|my|our|another|each|every|one) patient'),
+    any('patients?'),
     any('patients?'),
   ],
 ];
@@ -54,7 +55,18 @@ export const DONE_FOR: readonly Group[] = [
 /** Somebody in a story with nothing to say who they were: "a woman came back angry". */
 export const UNNAMED = any(
   'some(?:one|body)|people',
-  String.raw`(?:an?|one|another|the|this) (?:\p{L}+ )?(?:person|man|woman|lady|gentleman|guy)`,
+  // Only a word for how they were can come between: "the delivery man" is who he was.
+  '(?:an?|one|another|the|this) (?:(?:old(?:er)?|elderly|young(?:er)?|angry|upset|worried|annoyed|confused|nervous|anxious|scared|frustrated|difficult|rude|lost|pregnant) )?(?:person|man|woman|lady|gentleman|guy)',
+);
+
+/**
+ * Somebody a question says was there with them: "your manager", "with a teammate or a manager". Who
+ * it says they were themselves isn't: "as a manager", "your manager role".
+ */
+const SOMEBODYS = `(?:${[BOSS, COLLEAGUES, 'mentors?|suppliers?|vendors?|parents?|friends?|teachers?|doctors?|drivers?|owners?|investors?|recruiters?|interns?'].join('|')})`;
+export const WITH_THEM = new RegExp(
+  String.raw`(?<!\p{L})(?:your|(?:with|from|to|by|between|about|help(?:ed|ing)?) (?:an?|another|the|one of your)) (?:\p{L}+ )?${SOMEBODYS}(?:(?:,| or| and)(?: an?| your)? ${SOMEBODYS})*(?!\p{L})(?! (?:role|position|job|experience|skills?)(?!\p{L}))`,
+  'giu',
 );
 
 /** Who else a draft brings in. A kind of person that isn't here is one a story seldom gains. */

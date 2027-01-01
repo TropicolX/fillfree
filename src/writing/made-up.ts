@@ -24,6 +24,7 @@ import {
   UNNAMED,
   USED,
   WITH_SOMEONE,
+  WITH_THEM,
   type Group,
 } from './made-up-words';
 import { sentencesOf } from './tell-tales';
@@ -139,18 +140,17 @@ export function madeUpIn(answer: string, given: Given): MadeUp[] {
   const claimed = text.replace(THOUGHTS, (thought) => DOES_THEMSELVES.exec(thought)?.[0] ?? ' ');
   const did = told.replace(NOT_DONE, ' ');
   const hold = (what: MadeUpKind, words: string, groups: readonly Group[], named = '') => {
-    for (const [said, from = said] of groups) {
+    for (const [said, from = said, names = said] of groups) {
       const one = said.exec(words)?.[0];
-      if (one === undefined || said.test(named)) continue;
+      if (one === undefined || names.test(named)) continue;
       if (!from.test(what === 'something done' ? did : told)) found.push({ what, words: one });
     }
   };
   // The company's own people are nobody in the story: "how I’d treat your customers".
   const people = happened.replace(/(?<!\p{L})your (?:\p{L}+ )?\p{L}+/giu, ' ');
-  const others = asked.replace(THEIR_ROLE, ' ');
-  hold('a person', people, PEOPLE, others);
+  hold('a person', people, PEOPLE, [...curled(asked).matchAll(WITH_THEM)].join('\n'));
   // Somebody they said no more of is who their work is for: "a woman", told of a shop.
-  hold('a person', people, DONE_FOR, UNNAMED.test(told) ? `${others}\n${resume}` : others);
+  hold('a person', people, DONE_FOR, UNNAMED.test(told) ? `${asked}\n${resume}` : asked);
   hold('he or she', text, HE_OR_SHE);
   hold('something done', claimed, DONE);
   hold('a length of time', happened, timesIn(happened));
@@ -165,10 +165,6 @@ export function madeUpIn(answer: string, given: Given): MadeUp[] {
   if (used !== undefined) found.push({ what: 'their product', words: used });
   return found;
 }
-
-/** What a question says they were themselves, which is nobody else: "as a manager", "a teacher role". */
-const THEIR_ROLE =
-  /(?<!\p{L})(?:(?:as|be|being|been|become|becoming|became|makes) (?:an?|the)(?: (?!(?:your?|an?|the|when|and|or|to|for|with|in|at|of)(?!\p{L}))[\p{L}’'-]+){1,4}|[\p{L}’'-]+ (?:role|position|job)s?(?!\p{L}))/giu;
 
 /** Them again, inside what they thought, and what they did: "I believe I led it well". */
 const DOES_THEMSELVES = /(?<=\p{L}.* )(?:I|we)(?!\p{L}).*/isu;
