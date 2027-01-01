@@ -133,6 +133,7 @@ export function tellingOf(answering: Answering): Telling {
     length: lengthFor(
       facts.map(({ text }) => text),
       rules,
+      facts.some(({ tells }) => tells === 'said'),
     ),
     examples: EXAMPLES,
     ...(shown.job === undefined ? {} : { job: shown.job }),
