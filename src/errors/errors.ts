@@ -579,6 +579,19 @@ export const ERRORS = {
     cause: 'Undoing the removal of a line of the profile didn’t put it back.',
     words: 'fillfree couldn’t put that line back. Try again.',
   },
+  boardNoRoom: {
+    code: 'E719',
+    cause:
+      'The job board’s files were had, and the computer had no room to keep them: its disk is full.',
+    words:
+      'This computer has no room for these jobs. Choose fewer countries, or delete some files you don’t need.',
+  },
+  roomUnmade: {
+    code: 'E720',
+    cause:
+      '“Clear those jobs” was pressed as the computer had no room, and the jobs fillfree keeps couldn’t be deleted.',
+    words: 'fillfree couldn’t clear them. Delete some files you don’t need, then try again.',
+  },
   storyUnheard: {
     code: 'E718',
     cause:

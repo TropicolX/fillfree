@@ -2,6 +2,7 @@ import { useContext } from 'react';
 import { ERRORS } from '../../errors/errors';
 import { Failure, ShownAt } from '../../errors/Failure';
 import { Button } from '../../ui/components/Button';
+import { NeedsInternet } from '../../ui/components/Offline';
 
 /** Who wrote a card's draft: their AI, the card from their taps, or the card as their AI couldn't. */
 export type DraftBy = 'ai' | 'taps' | 'taps, not the AI';
@@ -36,9 +37,11 @@ export function DraftNote({
       role="status"
       way={
         again !== undefined && (
-          <Button variant="link" onPress={again}>
-            Ask my AI again
-          </Button>
+          <NeedsInternet ai>
+            <Button variant="link" onPress={again}>
+              Ask my AI again
+            </Button>
+          </NeedsInternet>
         )
       }
       {...shown}

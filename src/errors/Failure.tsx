@@ -5,6 +5,7 @@ import type { ErrorEntry } from './errors';
 import styles from './failure.module.css';
 import { DOT } from '../lib/text';
 import { keptWhole } from '../ui/components/Whole';
+import { MakeRoom } from './MakeRoom';
 
 /** Where an error was shown, as its report names it: the step, and the site where there's one. */
 export interface Shown {
@@ -119,6 +120,7 @@ export function Failure({
         </div>
       )}
       {Boolean(way) && <div>{way}</div>}
+      <MakeRoom code={code} lowercase={lowercase} {...shown} />
       {code !== undefined && <ErrorCode error={{ code }} lowercase={lowercase} {...shown} />}
     </div>
   );

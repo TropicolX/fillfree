@@ -10,6 +10,7 @@ import { gmailCompose } from '../../outreach/gmail';
 import { MOST_SUBJECT, type Note } from '../../outreach/note';
 import type { Contact } from '../../tracker/record';
 import { Button, ButtonLink } from '../../ui/components/Button';
+import { NeedsInternet } from '../../ui/components/Offline';
 import { Field } from '../../ui/components/Field';
 import { Skeleton } from '../../ui/components/Skeleton';
 import { showToast } from '../../ui/components/Toast';
@@ -374,15 +375,17 @@ function AskControl({
       if (here.offer !== undefined) {
         const { offer } = here;
         return (
-          <Button
-            variant={under ? 'link' : 'primary'}
-            aria-describedby={under ? undefined : said}
-            onPress={() => {
-              onWrite(offer);
-            }}
-          >
-            {askButton(offer, under ? 'Write it again' : 'Write it')}
-          </Button>
+          <NeedsInternet ai>
+            <Button
+              variant={under ? 'link' : 'primary'}
+              aria-describedby={under ? undefined : said}
+              onPress={() => {
+                onWrite(offer);
+              }}
+            >
+              {askButton(offer, under ? 'Write it again' : 'Write it')}
+            </Button>
+          </NeedsInternet>
         );
       }
       if (here.why !== undefined) {

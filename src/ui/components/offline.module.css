@@ -7,3 +7,16 @@
   color: var(--on-highlighter);
   font: var(--type-question);
 }
+
+/* Over a press that needs a connection: on a line of its own, where the press is one of a row. */
+.needs {
+  flex: none;
+  width: 100%;
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+[data-surface='brand'] .needs {
+  color: var(--brand-muted);
+}

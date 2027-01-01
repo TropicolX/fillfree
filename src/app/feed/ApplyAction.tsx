@@ -5,6 +5,7 @@ import { sourceName } from '../../feed/names';
 import { appliedByListing, whereToApply } from '../../jobs/employer-page';
 import type { Job } from '../../jobs/job';
 import { Button, ButtonLink, type ButtonLinkProps } from '../../ui/components/Button';
+import { NeedsInternet } from '../../ui/components/Offline';
 import { PanelBeside } from '../panel-beside';
 import styles from './feed.module.css';
 
@@ -89,16 +90,18 @@ export function ApplyAction({
   // A press, where the others are links, but the way on all the same, so it looks it.
   return (
     <div className={styles['way']}>
-      <Button
-        variant={variant}
-        isPending={finding}
-        working="Finding"
-        // Its words first, so a press by voice of what's shown finds it (WCAG 2.5.3).
-        aria-label={`${finding ? 'Finding' : words}: ${job.title}`}
-        onPress={press}
-      >
-        {words}
-      </Button>
+      <NeedsInternet>
+        <Button
+          variant={variant}
+          isPending={finding}
+          working="Finding"
+          // Its words first, so a press by voice of what's shown finds it (WCAG 2.5.3).
+          aria-label={`${finding ? 'Finding' : words}: ${job.title}`}
+          onPress={press}
+        >
+          {words}
+        </Button>
+      </NeedsInternet>
       {failed && <Failure error={ERRORS.boardsUnreached} {...shown} />}
     </div>
   );

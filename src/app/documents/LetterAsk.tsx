@@ -4,6 +4,7 @@ import type { Offer } from '../../ai/offer';
 import type { NoRoute } from '../../ai/router';
 import { Failure } from '../../errors/Failure';
 import { Button, ButtonLink } from '../../ui/components/Button';
+import { NeedsInternet } from '../../ui/components/Offline';
 import { askButton } from '../feed/read-words';
 import { hrefOf } from '../router';
 import styles from './letter-editor.module.css';
@@ -213,16 +214,18 @@ export function WriteButton({
   ref?: Ref<HTMLButtonElement>;
 }) {
   return (
-    <Button
-      ref={ref}
-      variant={variant}
-      aria-describedby={describedBy}
-      onPress={() => {
-        onWrite(offer);
-      }}
-    >
-      {askButton(offer, word)}
-    </Button>
+    <NeedsInternet ai>
+      <Button
+        ref={ref}
+        variant={variant}
+        aria-describedby={describedBy}
+        onPress={() => {
+          onWrite(offer);
+        }}
+      >
+        {askButton(offer, word)}
+      </Button>
+    </NeedsInternet>
   );
 }
 

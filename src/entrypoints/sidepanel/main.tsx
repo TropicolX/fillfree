@@ -2,6 +2,8 @@ import { browser } from 'wxt/browser';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { InUiLanguage } from '../../ui/InUiLanguage';
+import { aiIsHereIn } from '../../app/ai-is-here';
+import { clearableIn } from '../../app/clearable';
 import { fitInUse } from '../../app/feed/fit-scores';
 import { jobReads } from '../../app/job-reads';
 import { fitHere, fitOfKept } from '../../app/panel/fit-here';
@@ -61,6 +63,7 @@ import { formIn, lookBeside, ringLine, watchBeside, watchOpened } from '../../ap
 import { holdRings } from '../../app/panel/rings';
 import { SidePanel } from '../../app/SidePanel';
 import { Boundary } from '../../errors/Boundary';
+import { ClearableHere } from '../../errors/MakeRoom';
 import { DashboardAddress } from '../../errors/Failure';
 import { ThemeProvider } from '../../app/theme';
 import { categoryOf } from '../../bank/kept';
@@ -90,6 +93,7 @@ import { whereIsJob } from '../../boards/where';
 import { writeAnswer } from '../../writing/checked';
 import { openingsFor } from '../../writing/openings';
 import { inTurn } from '../../writing/telling/in-turn';
+import { AiIsHere } from '../../ui/components/Offline';
 
 /** How long a capture card waits for the person's AI (to suggest views, say), in ms. */
 const HEARING_TAKES_AT_MOST = 20_000;
@@ -604,6 +608,7 @@ async function start() {
       };
     },
   });
+  const aiIsHere = aiIsHereIn(settings);
   const root = document.getElementById('root');
   if (root) {
     createRoot(root).render(
@@ -613,39 +618,49 @@ async function start() {
             {/* "Report it" opens the report on the dashboard: the panel's own page has none. */}
             <DashboardAddress.Provider value={browser.runtime.getURL('/dashboard.html')}>
               <CountedIn.Provider value={totals}>
-                <Boundary step="form">
-                  <SidePanel
-                    notice={(alone) => (
-                      <FinishSetupInPanel settings={settings} open={openOnboarding} alone={alone} />
-                    )}
-                    search={search}
-                    fresh={<NewJobs kept={fresh} search={search} />}
-                    kept={kept}
-                    application={application}
-                    agent={agent}
-                    onAddResume={() => {
-                      openOnboarding(addressOf('resume'));
-                    }}
-                    onConnectAi={() => {
-                      openOnboarding(addressOf('ai'));
-                    }}
-                    onAllowSite={(url) => access.request(url)}
-                    saving={saving}
-                    people={people}
-                    linkedIn={linkedIn}
-                    formUse={formUse}
-                    agentUse={agentUse}
-                    menu={menu}
-                    handSent={handSent}
-                    sends={sends}
-                    onAllowMicrophone={() => {
-                      // Settings, at its "Microphone": the browser can ask there, as it can't here.
-                      void browser.tabs.create({
-                        url: `${browser.runtime.getURL('/dashboard.html')}?focus=microphone${settingsAt('privacy')}`,
-                      });
-                    }}
-                  />
-                </Boundary>
+                <AiIsHere.Provider value={aiIsHere}>
+                  <ClearableHere.Provider
+                    value={clearableIn(getDb(), browser.runtime.getURL('/dashboard.html'))}
+                  >
+                    <Boundary step="form">
+                      <SidePanel
+                        notice={(alone) => (
+                          <FinishSetupInPanel
+                            settings={settings}
+                            open={openOnboarding}
+                            alone={alone}
+                          />
+                        )}
+                        search={search}
+                        fresh={<NewJobs kept={fresh} search={search} />}
+                        kept={kept}
+                        application={application}
+                        agent={agent}
+                        onAddResume={() => {
+                          openOnboarding(addressOf('resume'));
+                        }}
+                        onConnectAi={() => {
+                          openOnboarding(addressOf('ai'));
+                        }}
+                        onAllowSite={(url) => access.request(url)}
+                        saving={saving}
+                        people={people}
+                        linkedIn={linkedIn}
+                        formUse={formUse}
+                        agentUse={agentUse}
+                        menu={menu}
+                        handSent={handSent}
+                        sends={sends}
+                        onAllowMicrophone={() => {
+                          // Settings, at its "Microphone": the browser can ask there, as it can't here.
+                          void browser.tabs.create({
+                            url: `${browser.runtime.getURL('/dashboard.html')}?focus=microphone${settingsAt('privacy')}`,
+                          });
+                        }}
+                      />
+                    </Boundary>
+                  </ClearableHere.Provider>
+                </AiIsHere.Provider>
               </CountedIn.Provider>
             </DashboardAddress.Provider>
           </ThemeProvider>

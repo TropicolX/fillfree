@@ -5,6 +5,7 @@ import { Asked, ForYou } from '../../ui/components/Asked';
 import { ChipCheck } from '../../ui/components/ChipCheck';
 import { hookKey } from '../../research/ai-hooks';
 import { Button } from '../../ui/components/Button';
+import { NeedsInternet } from '../../ui/components/Offline';
 import { LandsOver, useDraftLanding } from '../../ui/components/DraftLanding';
 import card from '../../ui/components/card.module.css';
 import { MoreMenu } from '../../ui/components/Menu';
@@ -579,9 +580,11 @@ export function TapCard({
             </div>
           ) : (
             <>
-              <Button variant={lead} onPress={writeIt}>
-                Write it
-              </Button>
+              <NeedsInternet ai where={writeByAi !== undefined}>
+                <Button variant={lead} onPress={writeIt}>
+                  Write it
+                </Button>
+              </NeedsInternet>
               <span className={styles['skip']}>
                 <Button variant="link" onPress={onType}>
                   {inside?.leave ?? 'I’ll type it myself'}

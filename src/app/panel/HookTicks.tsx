@@ -5,6 +5,7 @@ import { ErrorCode, ShownAt } from '../../errors/Failure';
 import { hookKey } from '../../research/ai-hooks';
 import type { Hook } from '../../research/hooks';
 import { Button } from '../../ui/components/Button';
+import { NeedsInternet } from '../../ui/components/Offline';
 import styles from '../../ui/components/tap-card.module.css';
 import { WaitWords, Waiting } from '../../ui/components/Waiting';
 import { Refused } from '../../ui/components/States';
@@ -117,17 +118,19 @@ function SiteSource({
             : 'To read their home page and the pages their posting links to, for more to tick.'}
         </p>
         <div>
-          <Button
-            ref={again}
-            variant="secondary"
-            aria-describedby={refused ? `${question} ${why} ${said}` : `${question} ${why}`}
-            onPress={() => {
-              pressed();
-              onSite();
-            }}
-          >
-            {allowed ? 'Read it' : 'Allow'}
-          </Button>
+          <NeedsInternet>
+            <Button
+              ref={again}
+              variant="secondary"
+              aria-describedby={refused ? `${question} ${why} ${said}` : `${question} ${why}`}
+              onPress={() => {
+                pressed();
+                onSite();
+              }}
+            >
+              {allowed ? 'Read it' : 'Allow'}
+            </Button>
+          </NeedsInternet>
         </div>
         {refused && (
           <Refused id={said} title={`You didn’t allow ${domain}.`}>
@@ -169,16 +172,18 @@ function SiteSource({
         {site.step === 'failed' && (
           <>
             <div>
-              <Button
-                variant="secondary"
-                aria-describedby={said}
-                onPress={() => {
-                  pressed();
-                  onSite();
-                }}
-              >
-                Try again
-              </Button>
+              <NeedsInternet>
+                <Button
+                  variant="secondary"
+                  aria-describedby={said}
+                  onPress={() => {
+                    pressed();
+                    onSite();
+                  }}
+                >
+                  Try again
+                </Button>
+              </NeedsInternet>
             </div>
             <ErrorCode error={NAMED_ERRORS.siteUnread} {...shown} />
           </>

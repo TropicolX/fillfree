@@ -5,6 +5,7 @@ import { Trouble } from '../../errors/Trouble';
 import { logger } from '../../lib/logger';
 import { unstarted, type QueueItem } from '../../queue/item';
 import { Button } from '../../ui/components/Button';
+import { NeedsInternet } from '../../ui/components/Offline';
 import ways from '../../ui/components/row-ways.module.css';
 import { Waiting } from '../../ui/components/Waiting';
 import styles from './applications.module.css';
@@ -169,16 +170,18 @@ export function QueueSection({
               onChecking={setChecking}
             />
             <div data-glide data-fades-out className={styles['switch']}>
-              <Button
-                variant="primary"
-                isPending={going === 'start'}
-                working="Starting"
-                onPress={() => {
-                  press('start');
-                }}
-              >
-                Start applying
-              </Button>
+              <NeedsInternet ai>
+                <Button
+                  variant="primary"
+                  isPending={going === 'start'}
+                  working="Starting"
+                  onPress={() => {
+                    press('start');
+                  }}
+                >
+                  Start applying
+                </Button>
+              </NeedsInternet>
               {/* Beside the button, so it stays put as the reading ends with nothing to ask. */}
               {checking && <Waiting>Checking what these applications ask</Waiting>}
               {left !== undefined && <p className={styles['allowance']}>{left}</p>}

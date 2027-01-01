@@ -5,6 +5,7 @@ import { ActivityLog } from '../../ui/components/ActivityLog';
 import { isLinkedIn } from '../../page/layer/layer';
 import { formAway } from '../../boards/posting';
 import { Button } from '../../ui/components/Button';
+import { NeedsInternet } from '../../ui/components/Offline';
 import { FitScore } from '../../ui/components/Progress';
 import { ErrorState } from '../../ui/components/States';
 import keptLine from '../../ui/components/tap-card.module.css';
@@ -559,15 +560,17 @@ function Run({
         )}
         {applying && (
           <div className={styles['apply']}>
-            <Button
-              variant="secondary"
-              onPress={() => {
-                agentFirst.used();
-                onApply();
-              }}
-            >
-              {applyName(agentMode, address)}
-            </Button>
+            <NeedsInternet ai>
+              <Button
+                variant="secondary"
+                onPress={() => {
+                  agentFirst.used();
+                  onApply();
+                }}
+              >
+                {applyName(agentMode, address)}
+              </Button>
+            </NeedsInternet>
             {/* Until it's first pressed (DESIGN 7, "The agent's button, named for what it does"). */}
             {agentFirst.explain === true && (
               <p className={styles['applyCaption']}>{applyCaption(agentMode, address)}</p>

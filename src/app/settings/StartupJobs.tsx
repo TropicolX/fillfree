@@ -4,6 +4,7 @@ import { ErrorCode, Failure } from '../../errors/Failure';
 import { logger } from '../../lib/logger';
 import { figure } from '../../lib/written-in';
 import { Button, ButtonLink } from '../../ui/components/Button';
+import { NeedsInternet } from '../../ui/components/Offline';
 import { Field } from '../../ui/components/Field';
 import { useGlide } from '../../ui/components/Glide';
 import { showToast } from '../../ui/components/Toast';
@@ -184,9 +185,11 @@ export function StartupJobs({
               )}
             </div>
             <div className={styles['ways']}>
-              <Button variant="secondary" type="submit" isPending={trying} working="Trying it">
-                Save key
-              </Button>
+              <NeedsInternet>
+                <Button variant="secondary" type="submit" isPending={trying} working="Trying it">
+                  Save key
+                </Button>
+              </NeedsInternet>
               <ButtonLink variant="link" href={KEYS_AT} target="_blank" rel="noreferrer">
                 Get a key
               </ButtonLink>

@@ -37,6 +37,22 @@
   color: var(--error-text);
 }
 
+/* Why, where the computer has no room, and the way to make some; then that there is. */
+.noRoom,
+.made {
+  margin: 0;
+  color: var(--panel-text);
+  font: var(--type-small);
+}
+
+.unmade {
+  color: var(--error-text);
+}
+
+[data-surface='brand'] .noRoom {
+  color: inherit;
+}
+
 /* The words and what they name, said together, set out as the words and code are. */
 .said {
   display: flex;

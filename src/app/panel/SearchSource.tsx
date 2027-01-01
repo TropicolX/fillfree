@@ -4,6 +4,7 @@ import { ERRORS } from '../../errors/errors';
 import { ErrorCode, ShownAt } from '../../errors/Failure';
 import type { Hook } from '../../research/hooks';
 import { Button } from '../../ui/components/Button';
+import { NeedsInternet } from '../../ui/components/Offline';
 import styles from '../../ui/components/tap-card.module.css';
 import { WaitWords } from '../../ui/components/Waiting';
 import { HookList, NOTE, PlantedLines, useLineAfterPress } from './HookParts';
@@ -75,16 +76,18 @@ export function SearchSource({
           pages it finds say is kept.
         </p>
         <div>
-          <Button
-            variant="secondary"
-            aria-describedby={`${question} ${why}`}
-            onPress={() => {
-              pressed();
-              onSearch();
-            }}
-          >
-            {searchButton(search.price)}
-          </Button>
+          <NeedsInternet>
+            <Button
+              variant="secondary"
+              aria-describedby={`${question} ${why}`}
+              onPress={() => {
+                pressed();
+                onSearch();
+              }}
+            >
+              {searchButton(search.price)}
+            </Button>
+          </NeedsInternet>
         </div>
       </div>
     );
@@ -121,16 +124,18 @@ export function SearchSource({
         {search.step === 'failed' && (
           <>
             <div>
-              <Button
-                variant="secondary"
-                aria-describedby={said}
-                onPress={() => {
-                  pressed();
-                  onSearch();
-                }}
-              >
-                {searchButton(search.price, 'Try again')}
-              </Button>
+              <NeedsInternet>
+                <Button
+                  variant="secondary"
+                  aria-describedby={said}
+                  onPress={() => {
+                    pressed();
+                    onSearch();
+                  }}
+                >
+                  {searchButton(search.price, 'Try again')}
+                </Button>
+              </NeedsInternet>
             </div>
             <ErrorCode error={ERRORS.searchFailed} {...shown} />
           </>

@@ -1,0 +1,91 @@
+import 'fake-indexeddb/auto';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AppDb } from './db';
+import { Room } from './room';
+
+/* A write the computer has no room for, as the browser says it: the transaction stopped with why. */
+
+let db: AppDb;
+let room: Room;
+beforeEach(() => {
+  db = new AppDb(`room-${crypto.randomUUID()}`);
+  room = new Room();
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  db.close();
+});
+
+/** Every write from now on is stopped as it's made, for this, until what's given back is called. */
+function writesStopWith(name: string): () => void {
+  // eslint-disable-next-line @typescript-eslint/unbound-method -- called on its own store below
+  const real = IDBObjectStore.prototype.put;
+  const put = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (
+    this: IDBObjectStore,
+    ...row
+  ) {
+    const request = real.apply(this, row);
+    // As the stand-in stops one itself, for a reason of its own.
+    (this.transaction as unknown as { _abort: (why: string) => void })._abort(name);
+    return request;
+  });
+  return () => {
+    put.mockRestore();
+  };
+}
+
+describe('room on the computer', () => {
+  it('is there until a write has none, and again once that store is written to', async () => {
+    room.watch(db);
+    const said: boolean[] = [];
+    room.subscribe(() => said.push(room.isFull()));
+    await db.settings.put({ key: 'a', value: 1 });
+    expect(room.isFull()).toBe(false);
+
+    const back = writesStopWith('QuotaExceededError');
+    await expect(db.settings.put({ key: 'a', value: 2 })).rejects.toThrow();
+    await vi.waitFor(() => {
+      expect(room.isFull()).toBe(true);
+    });
+    back();
+
+    // Something else fitting says nothing of this.
+    await db.changes.clear();
+    expect(room.isFull()).toBe(true);
+    await db.settings.put({ key: 'a', value: 3 });
+    await vi.waitFor(() => {
+      expect(room.isFull()).toBe(false);
+    });
+    expect(said).toEqual([true, false]);
+  });
+
+  it('isn’t in question where a write fails for anything else', async () => {
+    room.watch(db);
+    const back = writesStopWith('ConstraintError');
+    await expect(db.settings.put({ key: 'a', value: 2 })).rejects.toThrow();
+    back();
+    await db.settings.count();
+
+    expect(room.isFull()).toBe(false);
+  });
+
+  it('is told to fillfree’s other pages', async () => {
+    const name = `room-${crypto.randomUUID()}`;
+    const [here, there] = [new BroadcastChannel(name), new BroadcastChannel(name)];
+    const [writes, shows] = [new Room(here), new Room(there)];
+    writes.watch(db);
+
+    const back = writesStopWith('QuotaExceededError');
+    await expect(db.settings.put({ key: 'a', value: 2 })).rejects.toThrow();
+    await vi.waitFor(() => {
+      expect(shows.isFull()).toBe(true);
+    });
+    back();
+    await db.settings.put({ key: 'a', value: 3 });
+    await vi.waitFor(() => {
+      expect(shows.isFull()).toBe(false);
+    });
+    here.close();
+    there.close();
+  });
+});

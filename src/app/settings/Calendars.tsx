@@ -11,6 +11,7 @@ import { ERRORS, type ErrorEntry, NAMED_ERRORS, named, withCode } from '../../er
 import { ErrorCode, Failure } from '../../errors/Failure';
 import { Trouble } from '../../errors/Trouble';
 import { Button } from '../../ui/components/Button';
+import { NeedsInternet } from '../../ui/components/Offline';
 import { logger } from '../../lib/logger';
 import { Field } from '../../ui/components/Field';
 import { landOnceIn, useGlide } from '../../ui/components/Glide';
@@ -452,9 +453,11 @@ export function CalendarsSetting({
                   </p>
                 )}
               </div>
-              <Button variant="secondary" type="submit" isPending={reading} working={READING}>
-                {ADD_CALENDAR}
-              </Button>
+              <NeedsInternet>
+                <Button variant="secondary" type="submit" isPending={reading} working={READING}>
+                  {ADD_CALENDAR}
+                </Button>
+              </NeedsInternet>
             </form>
           )}
           <p role="status" className={styles['said']}>

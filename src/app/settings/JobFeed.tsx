@@ -7,6 +7,7 @@ import { Trouble } from '../../errors/Trouble';
 import { type Employer, isSameEmployer } from '../../feed/employer-board';
 import { sourceName } from '../../feed/names';
 import { Button } from '../../ui/components/Button';
+import { NeedsInternet } from '../../ui/components/Offline';
 import { Field } from '../../ui/components/Field';
 import { landOnceIn, useGlide } from '../../ui/components/Glide';
 import landed from '../../ui/components/landed.module.css';
@@ -304,9 +305,11 @@ export function JobFeed({
               }}
               {...(wrong === undefined ? {} : { error: wrong })}
             />
-            <Button variant="secondary" type="submit" isPending={adding} working="Adding">
-              Add
-            </Button>
+            <NeedsInternet>
+              <Button variant="secondary" type="submit" isPending={adding} working="Adding">
+                Add
+              </Button>
+            </NeedsInternet>
           </form>
           {/* The field's error, read out as it comes, as the focus stays in the field. */}
           {wrong !== undefined && (

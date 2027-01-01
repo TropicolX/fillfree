@@ -23,6 +23,9 @@ import { heardIn } from '../../questions/clauses';
 import { hearStory } from '../../questions/facts';
 import { storiesIn } from '../../questions/passages';
 import { withThemes } from '../../questions/themes';
+import { aiIsHereIn } from '../../app/ai-is-here';
+import { clearableIn } from '../../app/clearable';
+import { ClearableHere } from '../../errors/MakeRoom';
 import { chatGptSignIn } from '../../app/ai-sign-in/chatgpt';
 import { openRouterSignIn } from '../../app/ai-sign-in/openrouter';
 import { edited } from '../../app/stories/edited';
@@ -152,6 +155,7 @@ import {
 import { settledBy } from '../../app/panel/one-tap';
 import { tapEntry } from '../../app/panel/tap-facts';
 import { namedOn } from '../../writing/people';
+import { AiIsHere } from '../../ui/components/Offline';
 
 /**
  * The longest their AI may take to hear a story on the Stories page: past it, the check offers
@@ -845,6 +849,7 @@ async function start() {
   // The errors shown here, in the day's totals (SPEC 2.9).
   const totals = new Totals(getDb());
   const logos = hostedLogos(fetch);
+  const aiIsHere = aiIsHereIn(settings);
   const root = document.getElementById('root');
   if (root) {
     createRoot(root).render(
@@ -852,16 +857,20 @@ async function start() {
         <InUiLanguage>
           <ThemeProvider initial={theme} settings={settings}>
             <CountedIn.Provider value={totals}>
-              <PanelBeside.Provider value={panelBeside}>
-                <CompanyLogosFrom.Provider value={logos}>
-                  <Shell
-                    pages={pages}
-                    notice={(empty) => <FinishSetup settings={settings} line={!empty} />}
-                    waiting={waiting}
-                    ask={ask}
-                  />
-                </CompanyLogosFrom.Provider>
-              </PanelBeside.Provider>
+              <AiIsHere.Provider value={aiIsHere}>
+                <ClearableHere.Provider value={clearableIn(getDb())}>
+                  <PanelBeside.Provider value={panelBeside}>
+                    <CompanyLogosFrom.Provider value={logos}>
+                      <Shell
+                        pages={pages}
+                        notice={(empty) => <FinishSetup settings={settings} line={!empty} />}
+                        waiting={waiting}
+                        ask={ask}
+                      />
+                    </CompanyLogosFrom.Provider>
+                  </PanelBeside.Provider>
+                </ClearableHere.Provider>
+              </AiIsHere.Provider>
             </CountedIn.Provider>
           </ThemeProvider>
         </InUiLanguage>

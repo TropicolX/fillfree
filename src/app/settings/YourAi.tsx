@@ -7,6 +7,7 @@ import { ERRORS } from '../../errors/errors';
 import { ErrorCode, Failure } from '../../errors/Failure';
 import { Trouble } from '../../errors/Trouble';
 import { Button } from '../../ui/components/Button';
+import { NeedsInternet } from '../../ui/components/Offline';
 import { useGlide } from '../../ui/components/Glide';
 import { Dialog, OverlayActions } from '../../ui/components/Overlay';
 import { keptWhole } from '../../ui/components/Whole';
@@ -433,15 +434,17 @@ export function YourAi({
                       </span>
                     </span>
                     <span className={styles['test']}>
-                      <Button
-                        variant="link"
-                        aria-describedby={nameId}
-                        isPending={result?.status === 'testing'}
-                        working="Testing"
-                        onPress={() => void check(connection)}
-                      >
-                        Test it
-                      </Button>
+                      <NeedsInternet ai>
+                        <Button
+                          variant="link"
+                          aria-describedby={nameId}
+                          isPending={result?.status === 'testing'}
+                          working="Testing"
+                          onPress={() => void check(connection)}
+                        >
+                          Test it
+                        </Button>
+                      </NeedsInternet>
                     </span>
                     {pastedKey(connection) !== 'never' && (
                       <span className={styles['key']}>

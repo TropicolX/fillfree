@@ -7,6 +7,7 @@ import { Trouble } from '../../errors/Trouble';
 import { logger } from '../../lib/logger';
 import { nothingHeld, type CloserRead } from '../../jobs/fit/closer-read';
 import { Button, ButtonLink } from '../../ui/components/Button';
+import { NeedsInternet } from '../../ui/components/Offline';
 import { hrefOf } from '../router';
 import { OfferChanged, type Offer } from '../../ai/offer';
 import type { CloserReads } from './closer-reads';
@@ -191,14 +192,16 @@ export function CloserReadView({
         </p>
         {offer !== undefined && (
           <div>
-            <Button
-              variant="secondary"
-              onPress={() => {
-                ask(offer);
-              }}
-            >
-              {askButton(offer, 'Ask again')}
-            </Button>
+            <NeedsInternet ai>
+              <Button
+                variant="secondary"
+                onPress={() => {
+                  ask(offer);
+                }}
+              >
+                {askButton(offer, 'Ask again')}
+              </Button>
+            </NeedsInternet>
           </div>
         )}
       </section>
@@ -234,15 +237,17 @@ export function CloserReadView({
       </p>
       {step.step === 'ask' && (
         <div>
-          <Button
-            variant="secondary"
-            aria-describedby={why}
-            onPress={() => {
-              ask(offer);
-            }}
-          >
-            {askButton(offer)}
-          </Button>
+          <NeedsInternet ai>
+            <Button
+              variant="secondary"
+              aria-describedby={why}
+              onPress={() => {
+                ask(offer);
+              }}
+            >
+              {askButton(offer)}
+            </Button>
+          </NeedsInternet>
         </div>
       )}
       {step.step === 'reading' && (
@@ -259,15 +264,17 @@ export function CloserReadView({
           />
           <div>
             {step.action === undefined || step.action.kind === 'retry' ? (
-              <Button
-                ref={again}
-                variant="secondary"
-                onPress={() => {
-                  ask(offer);
-                }}
-              >
-                {askButton(offer, 'Try again')}
-              </Button>
+              <NeedsInternet ai>
+                <Button
+                  ref={again}
+                  variant="secondary"
+                  onPress={() => {
+                    ask(offer);
+                  }}
+                >
+                  {askButton(offer, 'Try again')}
+                </Button>
+              </NeedsInternet>
             ) : step.action.kind === 'link' ? (
               <ButtonLink
                 ref={away}

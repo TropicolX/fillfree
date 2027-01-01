@@ -3,6 +3,7 @@ import { VisuallyHidden } from 'react-aria-components';
 import { Failure } from '../../errors/Failure';
 import { type Pointed, pointedAt } from '../../feed/pointed-at';
 import { Button, ButtonLink } from '../../ui/components/Button';
+import { NeedsInternet } from '../../ui/components/Offline';
 import { Field } from '../../ui/components/Field';
 import { Refused } from '../../ui/components/States';
 import styles from './feed.module.css';
@@ -56,9 +57,16 @@ export function LookThere({
         }}
         {...(wrong !== undefined && { error: wrong })}
         action={
-          <Button variant="secondary" type="submit" isPending={is === 'looking'} working="Looking">
-            Look there
-          </Button>
+          <NeedsInternet>
+            <Button
+              variant="secondary"
+              type="submit"
+              isPending={is === 'looking'}
+              working="Looking"
+            >
+              Look there
+            </Button>
+          </NeedsInternet>
         }
       />
       {wrong !== undefined && (

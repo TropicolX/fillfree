@@ -5,6 +5,7 @@ import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
 import { logger } from '../../lib/logger';
 import { Button } from '../../ui/components/Button';
+import { NeedsInternet } from '../../ui/components/Offline';
 import type { Speech } from '../../ui/components/SayIt';
 import story from '../panel/story-card.module.css';
 import { useThingTitle } from '../PageHead';
@@ -148,14 +149,16 @@ export function FromWriting({
           }}
         />
         <span>
-          <Button
-            variant="secondary"
-            isPending={finding}
-            working="Looking for stories"
-            onPress={look}
-          >
-            Find the stories
-          </Button>
+          <NeedsInternet ai>
+            <Button
+              variant="secondary"
+              isPending={finding}
+              working="Looking for stories"
+              onPress={look}
+            >
+              Find the stories
+            </Button>
+          </NeedsInternet>
         </span>
       </div>
       <span className={styles['onward']}>

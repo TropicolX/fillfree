@@ -3,6 +3,7 @@ import type { OfferedModel } from '../../ai/change-model';
 import type { Connection } from '../../ai/connection';
 import { FREE_CONNECTION_ID } from '../../ai/openrouter/free-connection';
 import { Button } from '../../ui/components/Button';
+import { NeedsInternet } from '../../ui/components/Offline';
 import { Dialog, OverlayActions } from '../../ui/components/Overlay';
 import { Select } from '../../ui/components/Select';
 import { Waiting } from '../../ui/components/Waiting';
@@ -182,14 +183,16 @@ function Choose({ connection, listing, models, change, limit, onChanged, onClose
       )}
       <OverlayActions>
         {list.length > 0 && (
-          <Button
-            variant="primary"
-            isPending={trying}
-            working="Trying it"
-            onPress={() => void use()}
-          >
-            Test and use it
-          </Button>
+          <NeedsInternet ai>
+            <Button
+              variant="primary"
+              isPending={trying}
+              working="Trying it"
+              onPress={() => void use()}
+            >
+              Test and use it
+            </Button>
+          </NeedsInternet>
         )}
         {(found.status === 'failed' || none) && (
           <Button

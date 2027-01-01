@@ -3,6 +3,7 @@ import { Button } from '../ui/components/Button';
 import { ERRORS, type ErrorEntry } from './errors';
 import { ErrorCode, type Shown } from './Failure';
 import styles from './failure.module.css';
+import { MakeRoom } from './MakeRoom';
 
 /**
  * Under something that saves as it's picked, and didn't (DESIGN.md section 6, "Saved"): "Not
@@ -46,6 +47,7 @@ export function NotSaved({
           Try again
         </Button>
       </p>
+      <MakeRoom code={error.code} {...shown} />
       <ErrorCode error={error} {...shown} />
     </div>
   );

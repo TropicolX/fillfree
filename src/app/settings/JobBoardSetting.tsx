@@ -1,5 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { ERRORS } from '../../errors/errors';
+import { useNoRoom } from '../../errors/MakeRoom';
 import { Trouble } from '../../errors/Trouble';
 import { Button } from '../../ui/components/Button';
 import { placesWords } from '../feed/board-places';
@@ -33,6 +34,7 @@ export function JobBoardSetting({
 }) {
   const now = useSyncExternalStore(board.now.subscribe, board.now.value);
   const counts = now?.counts;
+  const noRoom = useNoRoom();
   // The jobs themselves are for the Jobs page to ask for, or for a choice made here.
   const askCounts = useCallback(() => board.ask('counts'), [board]);
   const { files, again } = useBoardFiles(
@@ -66,7 +68,11 @@ export function JobBoardSetting({
               <Button variant="secondary">{change}</Button>
             </PlacesPopover>
           ) : files === 'failed' ? (
-            <Trouble error={ERRORS.boardUnreached} step="settings" onAgain={again} />
+            <Trouble
+              error={noRoom ? ERRORS.boardNoRoom : ERRORS.boardUnreached}
+              step="settings"
+              onAgain={again}
+            />
           ) : (
             <Button variant="secondary" isPending>
               {change}

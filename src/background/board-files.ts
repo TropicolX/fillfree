@@ -1,7 +1,7 @@
+import { clearKeptJobs } from '../job-board/clear-kept';
 import { keepJobsByPlace } from '../job-board/kept';
 import type { BoardComing } from '../job-board/coming';
 import { hostedIndex, refreshShelves } from '../job-board/kept-shelves';
-import { deleteBoardsLeft } from '../job-board/list-as-left';
 import { firstToCome } from '../job-board/places';
 import type { AppDb } from '../storage/db';
 
@@ -40,8 +40,7 @@ export const boardFiles =
   async (): Promise<boolean> => {
     const chosen = await places();
     if (chosen.length === 0) {
-      await db.shelves.clear();
-      await deleteBoardsLeft(db);
+      await clearKeptJobs(db);
       return true;
     }
     const hosted = await hostedIndex(send);

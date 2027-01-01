@@ -6,6 +6,7 @@ import type { FieldOption } from '../../page/snapshot/fields';
 import { brokenBy, rulesOf } from '../../questions/rules';
 import { Asked, ForYou } from '../../ui/components/Asked';
 import { Button } from '../../ui/components/Button';
+import { NeedsInternet } from '../../ui/components/Offline';
 import card from '../../ui/components/card.module.css';
 import { useDraftLanding } from '../../ui/components/DraftLanding';
 import { Field } from '../../ui/components/Field';
@@ -880,17 +881,19 @@ function Asking({
                 // Its words and its name change with what it does, and once an answer is written it's
                 // another button: one press more never fills in what they haven't read. Words they
                 // typed instead are filled in under it too, so what's under way says which it is.
-                <Button
-                  key={writes ? 'write' : 'fill'}
-                  variant="primary"
-                  type="submit"
-                  isDisabled={busy && !going && !taps.writing}
-                  isPending={going || taps.writing}
-                  working={taps.writing ? 'Writing it' : 'Filling'}
-                  inert={landingNow}
-                >
-                  {writes ? 'Write it' : 'Fill it in'}
-                </Button>
+                <NeedsInternet ai where={writes}>
+                  <Button
+                    key={writes ? 'write' : 'fill'}
+                    variant="primary"
+                    type="submit"
+                    isDisabled={busy && !going && !taps.writing}
+                    isPending={going || taps.writing}
+                    working={taps.writing ? 'Writing it' : 'Filling'}
+                    inert={landingNow}
+                  >
+                    {writes ? 'Write it' : 'Fill it in'}
+                  </Button>
+                </NeedsInternet>
               )
             )}
             {another === undefined &&
