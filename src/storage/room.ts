@@ -27,8 +27,8 @@ export class Room {
 
   constructor(line?: BroadcastChannel) {
     this.#line = line;
-    line?.addEventListener('message', ({ data }: MessageEvent<unknown>) => {
-      if (Array.isArray(data)) this.#set(new Set(data.filter((each) => typeof each === 'string')));
+    line?.addEventListener('message', ({ data }: MessageEvent<readonly string[]>) => {
+      this.#set(new Set(data));
     });
   }
 
@@ -71,9 +71,7 @@ export class Room {
   }
 
   #set(full: Set<string>): void {
-    const was = this.isFull();
     this.#full = full;
-    if (was === this.isFull()) return;
     for (const listener of this.#listeners) listener();
   }
 }

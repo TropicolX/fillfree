@@ -58,7 +58,7 @@ describe('a value kept read', () => {
         return count;
       },
       undefined,
-      { retry: 10 },
+      { retry: 10, failed: { value: -2 } },
     );
     expect(counted.isUnread?.()).toBe(false);
     const told: [number | undefined, boolean | undefined][] = [];
@@ -68,7 +68,7 @@ describe('a value kept read', () => {
     });
     // Each try after the first has nothing new to say.
     await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(told).toEqual([[undefined, true]]);
+    expect(told).toEqual([[-2, true]]);
 
     broken = false;
     await vi.waitFor(() => {

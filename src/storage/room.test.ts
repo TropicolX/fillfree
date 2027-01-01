@@ -49,14 +49,29 @@ describe('room on the computer', () => {
     });
     back();
 
-    // Something else fitting says nothing of this.
+    // Something else fitting says nothing of this, nor does reading it.
     await db.changes.clear();
+    expect(await db.settings.count()).toBe(1);
+    await new Promise((done) => setTimeout(done, 20));
     expect(room.isFull()).toBe(true);
     await db.settings.put({ key: 'a', value: 3 });
     await vi.waitFor(() => {
       expect(room.isFull()).toBe(false);
     });
     expect(said).toEqual([true, false]);
+  });
+
+  it('is there again once any store that had none is written to', async () => {
+    room.watch(db);
+    const back = writesStopWith('QuotaExceededError');
+    await expect(db.settings.put({ key: 'a', value: 1 })).rejects.toThrow();
+    await expect(db.changes.put({ id: 'c' } as never)).rejects.toThrow();
+    back();
+
+    await db.settings.put({ key: 'a', value: 1 });
+    await vi.waitFor(() => {
+      expect(room.isFull()).toBe(false);
+    });
   });
 
   it('isn’t in question where a write fails for anything else', async () => {
