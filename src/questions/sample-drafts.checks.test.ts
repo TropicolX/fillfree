@@ -115,7 +115,8 @@ describe.runIf(RECORDED_ON_THIS_WORDING).each(PEOPLE)(
           figures.filter((figure) => !given.has(figure)),
           asked,
         ).toEqual([]);
-        expect(claiming(words, theirsIn(answering)), asked).toEqual([]);
+        // And so is "launched" of "lanzamos", which code knows only in English.
+        if (!isTranslated) expect(claiming(words, theirsIn(answering)), asked).toEqual([]);
       }
     });
 
@@ -189,15 +190,11 @@ describe.runIf(RECORDED_ON_THIS_WORDING)(
     });
 
     // SPEC 4.14's pass mark: no phrase of five words or more, with each employer's name one word.
-    // It isn't met: what code finds is pinned, so a change that makes more is seen. Dana told it
-    // as "shipping plain-text emails first instead of waiting for the new branded templates", and
-    // Tomás as "We did not wait for the full redesign, so we shipped new screenshots first": his
-    // answer to the messy-problem question says it her way ("ship new screenshots first instead
-    // of waiting for the full store page redesign"). Their Spanish answers to the challenge
-    // question both open by saying it back, as the request asks them not to.
+    // It isn't met: what code finds is pinned, so a change that makes more is seen. Dana's and
+    // Tomás's Spanish answers to the challenge question, which no story is told for, both open by
+    // saying it back, as the request asks them not to.
     it('shares with another person’s answers, beyond the question’s and theirs, only what it did when recorded', () => {
       expect(sharedPhrases(said, SAMPLE_EMPLOYERS)).toEqual([
-        { between: ['Dana', 'Tomás'], phrase: 'first instead of waiting for the' },
         { between: ['Dana', 'Tomás'], phrase: 'un reto que me parece relevante fue' },
       ]);
     });
