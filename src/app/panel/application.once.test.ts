@@ -44,7 +44,7 @@ async function looked(second: string, bank: readonly BankEntry[], fields = FORM(
   const made = panel(fields);
   made.world.beside = { is: 'application', tabId: 7, frame: 'board', title: TITLE, fields };
   made.world.bank = [...bank];
-  made.world.heard = undefined;
+  made.world.hasAi = false;
   made.app.start();
   await settled();
   return made;

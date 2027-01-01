@@ -71,7 +71,7 @@ async function asked(bank: BankEntry[]) {
   );
   made.world.bank = bank;
   // They have an AI, and its draft of the story is this.
-  made.world.heard = [];
+  made.world.hasAi = true;
   made.world.written = { ok: true, words: WRITTEN, broken: [] };
   const host = document.createElement('div');
   document.body.append(host);

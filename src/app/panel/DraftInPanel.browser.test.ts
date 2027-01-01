@@ -58,7 +58,7 @@ async function besideAForm(before: (world: ReturnType<typeof panel>['world']) =>
 describe('the draft on a question’s card in the side panel', () => {
   it('writes it from their story as the card shows, then fills in what they leave in the box', async () => {
     const { world, fields } = await besideAForm((each) => {
-      each.heard = [];
+      each.hasAi = true;
       each.writingsHeld = [];
       each.written = { ok: true, words: WRITTEN, broken: [] };
     });
@@ -88,7 +88,7 @@ describe('the draft on a question’s card in the side panel', () => {
 
   it('offers their story as they told it without an AI, asking nothing', async () => {
     const { world } = await besideAForm((each) => {
-      each.heard = undefined;
+      each.hasAi = false;
     });
 
     await expect
@@ -101,7 +101,7 @@ describe('the draft on a question’s card in the side panel', () => {
 
   it('fills in a draft left as it was without offering its words to keep as a new story', async () => {
     const { fields } = await besideAForm((each) => {
-      each.heard = [];
+      each.hasAi = true;
       each.written = { ok: true, words: 'I trained 3 deckhands that winter.', broken: [] };
     });
 
@@ -116,7 +116,7 @@ describe('the draft on a question’s card in the side panel', () => {
 
   it('offers an earlier form’s answer “Fill it” couldn’t put in word for word, and writes nothing', async () => {
     const { world } = await besideAForm((each) => {
-      each.heard = [];
+      each.hasAi = true;
       // It names the company it was for, and this form's company has no name fillfree knows.
       each.earlier = [
         [
@@ -140,7 +140,7 @@ describe('the draft on a question’s card in the side panel', () => {
 
   it('keeps the story as told on the story card’s question, once the bank covers it too', async () => {
     const made = await besideAForm((each) => {
-      each.heard = [];
+      each.hasAi = true;
       // Nothing covers the question yet, so it gets the story card.
       each.bank = [];
     });

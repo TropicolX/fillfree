@@ -56,7 +56,7 @@ const FORM = (): Field[] => [
 async function filled(
   before: (world: ReturnType<typeof panel>['world']) => void = (world) => {
     // They have an AI.
-    world.heard = [];
+    world.hasAi = true;
   },
 ) {
   const made = panel(FORM(), DECK_OFFICER());
@@ -78,7 +78,7 @@ describe('a draft from the resume for now', () => {
     expect(application(app.seen()).resumable).toEqual(['e5', 'e6']);
 
     const noAi = await filled((world) => {
-      world.heard = undefined;
+      world.hasAi = false;
     });
     expect(application(noAi.app.seen()).resumable).toEqual([]);
   });
@@ -108,7 +108,7 @@ describe('a draft from the resume for now', () => {
 
   it('is shown to the request for a story on the same form, though the bank has no entry for it', async () => {
     const made = await filled((world) => {
-      world.heard = [];
+      world.hasAi = true;
       world.bank = [
         BankEntry.parse({
           id: 'story-7',
@@ -148,7 +148,7 @@ describe('a draft from the resume for now', () => {
 
   it('leaves the box as it was where their AI says the line doesn’t answer it, and isn’t asked again', async () => {
     const made = await filled((world) => {
-      world.heard = [];
+      world.hasAi = true;
       world.written = { ok: false, why: 'not an answer to it' };
     });
     await made.app.resume('e5');
@@ -163,7 +163,7 @@ describe('a draft from the resume for now', () => {
 
   it('asks again on another press where the request failed', async () => {
     const made = await filled((world) => {
-      world.heard = [];
+      world.hasAi = true;
       world.written = 'fails';
     });
     await made.app.resume('e5');
@@ -179,7 +179,7 @@ describe('a draft from the resume for now', () => {
 
   it('is let go as its card is skipped, and offered there as before', async () => {
     const made = await filled((world) => {
-      world.heard = [];
+      world.hasAi = true;
       world.writingsHeld = [];
     });
     await made.app.resume('e5');
@@ -207,7 +207,7 @@ describe('a draft from the resume for now', () => {
       questionKinds: ['how-you-work'],
     });
     const made = await filled((world) => {
-      world.heard = [];
+      world.hasAi = true;
       world.bank = [note];
     });
     // The rota question's card is shown first.

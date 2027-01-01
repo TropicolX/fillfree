@@ -78,7 +78,7 @@ describe('what each draft sends', () => {
     const made = panel(form);
     made.world.beside = { is: 'application', tabId: 7, frame: 'board', title: TITLE, fields: form };
     made.world.bank = [DISPUTE, SECRET, REFIT];
-    made.world.heard = [];
+    made.world.hasAi = true;
     made.app.start();
     await settled();
     await made.app.writeDraft('e5');

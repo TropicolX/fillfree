@@ -60,6 +60,7 @@ async function tell(last: string) {
 describe('the story card’s payoff in the side panel', () => {
   it('drafts the question from the story just told, names it and what else it covers, and fills it in', async () => {
     const { world, fields } = await besideAForm((each) => {
+      each.hasAi = true;
       each.heard = ['3 of the crew off sick'];
       each.writingsHeld = [];
       each.written = { ok: true, words: WRITTEN, broken: [] };
@@ -93,7 +94,7 @@ describe('the story card’s payoff in the side panel', () => {
 
   it('offers the story as they told it without an AI, with what else it covers, and its opening said once', async () => {
     const { world } = await besideAForm((each) => {
-      each.heard = undefined;
+      each.hasAi = false;
     });
 
     await tell('Next');

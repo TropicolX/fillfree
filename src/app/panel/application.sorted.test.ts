@@ -69,7 +69,7 @@ async function looked(
   before(made.world);
   const { beside } = made.world;
   if (beside.is === 'application') made.world.beside = { ...beside, address: ADDRESS };
-  if (ai) made.world.heard = [];
+  if (ai) made.world.hasAi = true;
   if (said !== undefined) made.world.sorts[question] = said;
   if (held) made.world.sortsHeld = [];
   made.app.start();

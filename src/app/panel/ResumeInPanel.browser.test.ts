@@ -67,7 +67,7 @@ describe('a draft from the resume in the side panel', () => {
   it('is written from the resume’s line on a press, naming the job, the focus on the draft', async () => {
     const made = await besideAForm((world) => {
       // They have an AI.
-      world.heard = [];
+      world.hasAi = true;
       world.written = { ok: true, words: WRITTEN, broken: [] };
     });
     await expect
@@ -91,7 +91,7 @@ describe('a draft from the resume in the side panel', () => {
 
   it('isn’t offered without an AI', async () => {
     await besideAForm((world) => {
-      world.heard = undefined;
+      world.hasAi = false;
     });
     await expect
       .element(page.getByRole('heading', { level: 2, name: ROTA_QUESTION }))

@@ -67,7 +67,7 @@ describe('a capture card asked for on a question’s card', () => {
       world.bank = [STORY];
       world.storiesInBank = true;
       // They have an AI, which writes the draft.
-      world.heard = [];
+      world.hasAi = true;
     });
     await expect.element(page.getByText('From your story: Swapped the ferry rota.')).toBeVisible();
 

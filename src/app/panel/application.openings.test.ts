@@ -46,7 +46,7 @@ async function looked(
     ...(address === null ? {} : { address }),
   };
   made.world.bank = [STORY];
-  made.world.heard = [];
+  made.world.hasAi = true;
   before(made.world);
   made.app.start();
   await settled();
@@ -79,7 +79,7 @@ describe('openings that vary across applications', () => {
 
     // With no AI, the draft is the story's own words, and what they fill in is kept as well.
     const own = await looked((world) => {
-      world.heard = undefined;
+      world.hasAi = false;
     });
     expect(draftOf(own)).toMatchObject({ state: 'own' });
     await own.app.fillDraft('e5', STORY.words);

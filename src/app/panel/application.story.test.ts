@@ -167,6 +167,7 @@ describe('the story card in the side panel', () => {
     expect(application(without.app.seen()).story?.canHear).toBe(false);
 
     const { app, world } = await filled((each) => {
+      each.hasAi = true;
       each.heard = ['rewrote the rota'];
     });
     expect(application(app.seen()).story?.canHear).toBe(true);
@@ -183,6 +184,7 @@ describe('the story card in the side panel', () => {
 
   it('hears a story for the application it’s told at, as its request counts toward it', async () => {
     const { app, world } = await filled((each) => {
+      each.hasAi = true;
       each.heard = ['rewrote the rota'];
       if (each.beside.is === 'application') {
         each.beside = { ...each.beside, address: `${ADDRESS}?utm_source=feed#apply` };
