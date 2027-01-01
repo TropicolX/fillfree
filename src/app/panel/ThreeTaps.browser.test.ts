@@ -131,6 +131,7 @@ describe('a story told in three taps', () => {
     expect(choices()).toEqual([...SOFTWARE.about.other, 'None of these']);
     await press('None of these');
     await expect.element(line()).toHaveFocus();
+    await expect.element(line()).toHaveAttribute('placeholder', 'Tell it like you’d tell a friend');
     expect(document.querySelectorAll('[role="group"]')).toHaveLength(0);
     // As tall as a few lines, as it's all there is.
     expect(line().element().getBoundingClientRect().height).toBeGreaterThan(80);
@@ -206,8 +207,27 @@ describe('a story told in three taps', () => {
     await expect.element(page.getByText('3 of 3')).toBeVisible();
     await expect.element(line()).toHaveValue('he was');
     expect(soFar()).toEqual([`${other}Change`, `${DID}Change`]);
+    // Back once more, at the one they tapped, to say it themselves: what they'd begun is still there.
+    await press(new RegExp(other));
+    await expect.element(page.getByRole('button', { name: other })).toHaveFocus();
+    await userEvent.fill(line(), 'the ramp iced over');
+    await press('Next');
+    await expect.element(line()).toHaveValue('he was');
     await press(ENDED);
-    expect(done[0]?.[0]).toEqual({ started: tap(other), did: tap(DID), ended: tap(ENDED) });
+    expect(done[0]?.[0]).toEqual({
+      started: theirs('the ramp iced over'),
+      did: tap(DID),
+      ended: tap(ENDED),
+    });
+  });
+
+  it('has no line for a step that what they said before it tells too', async () => {
+    show();
+    const said = 'My mate wanted to move the night sailing and I didn’t, and I rang him about it';
+    await userEvent.fill(line(), said);
+    await press('Next');
+    await expect.element(page.getByText('3 of 3')).toBeVisible();
+    expect(soFar()).toEqual([`${said}Change`]);
   });
 
   it('shows their own words again where they go back to them', async () => {
@@ -228,6 +248,9 @@ describe('a story told in three taps', () => {
     await expect.element(page.getByRole('button', { name: 'Kelpline Ports' })).toHaveFocus();
     await press('Harbour Ferries');
     await expect.element(page.getByText('At Harbour Ferries')).toBeVisible();
+    await press('Somewhere else');
+    await expect.element(page.getByRole('button', { name: 'Harbour Ferries' })).toHaveFocus();
+    await press('Harbour Ferries');
     const nurse = ownChoices(QUESTION, { work: 'care' });
     expect(choices()).toEqual([...nurse.about.first, 'Something else']);
     await press('Somewhere else');
@@ -241,9 +264,17 @@ describe('a story told in three taps', () => {
   });
 
   it('is nowhere in particular with no job on their resume, unless they say', async () => {
-    const { done } = show({ at: null });
+    show({ at: null });
     expect(choices()).toEqual([...ownChoices(QUESTION).about.first, 'Something else']);
-    await expect.element(page.getByRole('button', { name: 'Say where it was' })).toBeVisible();
+    await userEvent.fill(line(), 'the ramp iced over');
+    await press('Next');
+    // Asked where it was, the keyboard is at the first of the places.
+    await press(/the ramp iced over/);
+    await press('Say where it was');
+    await expect.element(page.getByRole('button', { name: 'Kelpline Ports' })).toHaveFocus();
+    root?.unmount();
+
+    const { done } = show({ at: null });
     await userEvent.fill(line(), WHOLE);
     await press('Next');
     expect(done[0]?.[1]).toBeUndefined();
@@ -260,6 +291,8 @@ describe('a story told in three taps', () => {
     await press('Skip');
     // A step they passed says so, and can still be answered.
     expect(soFar()).toEqual([`${ABOUT}Change`, 'What did you do?Answer']);
+    const ticks = [...document.querySelectorAll('li')].map((each) => each.querySelector('svg'));
+    expect(ticks.map((tick) => tick !== null)).toEqual([true, false]);
     await press(/What did you do/);
     await press(DID);
     await press('Skip');
