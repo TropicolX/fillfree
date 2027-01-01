@@ -54,7 +54,7 @@ export function jobReads({
     title: string,
     parts: readonly PostingPart[] | undefined,
   ) => {
-    const company = await companyAt(address, title);
+    const company = await companyAt(address);
     const named = jobOfTitle(title, address, company?.names);
     const job = {
       title: named.title,
