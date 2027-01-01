@@ -71,6 +71,8 @@ export function runDrafts(sources: RunDrafting) {
   // with those the application's earlier runs wrote from, read once a run.
   const tried = new Set<string>();
   const stories = new Map<string, string>();
+  // What its drafts say, and the entry each came from, for a story on a later page to be told beside.
+  const said: { words: string; from: string }[] = [];
   let earlier: Promise<void> | undefined;
   const heldBefore = () => {
     earlier ??= (async () => {
@@ -153,7 +155,10 @@ export function runDrafts(sources: RunDrafting) {
         ...known,
         shown: {
           stories: storiesOf(entry, fit),
-          beside: drafted.map(({ words }) => words),
+          // As the bank is now: one made private or deleted since isn't shown.
+          beside: said.flatMap(({ words, from }) =>
+            entries.find(({ id }) => id === from)?.private === false ? [words] : [],
+          ),
         },
       });
       for (const entry of tries) {
@@ -162,6 +167,7 @@ export function runDrafts(sources: RunDrafting) {
         if (notAnAnswer(checked)) continue;
         if (checked?.ok === true && checked.broken.length === 0) {
           drafted.push({ id: one.id, words: checked.words, from: entry.id });
+          said.push({ words: checked.words, from: entry.id });
           if (entry.shelf === 'stories') {
             stories.set(one.question, entry.id);
             await sources.stories
