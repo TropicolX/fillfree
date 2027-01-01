@@ -11,6 +11,10 @@ const EDGE = String.raw`(?![\p{L}\p{N}])`;
 export const any = (...words: readonly string[]) =>
   new RegExp(String.raw`(?<![\p{L}\p{N}’-])(?:${words.join('|')})${EDGE}`, 'iu');
 
+/** ... or at the end of a joined one: "first-year", "ten-minute". */
+export const anyJoined = (...words: readonly string[]) =>
+  new RegExp(String.raw`(?<![\p{L}\p{N}])(?:${words.join('|')})${EDGE}`, 'iu');
+
 /** Words as they're compared: one kind of apostrophe, as an AI's answer and a person's may differ. */
 export const curled = (text: string) => text.replace(/['‘]/gu, '’');
 
@@ -236,8 +240,8 @@ export const TIME =
 
 /** The units that are said more ways than one. */
 export const SAME_TIME: readonly RegExp[] = [
-  any('min(?:ute)?s?'),
-  any('nights?|overnight|evenings?'),
+  anyJoined('min(?:ute)?s?'),
+  anyJoined('nights?|overnight|evenings?'),
 ];
 
 /** What says it didn't all end well. */

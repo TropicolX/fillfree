@@ -163,6 +163,8 @@ describe('what a draft made up', () => {
       ['I had a look at it again after.', 'I checked it again after.'],
       ['It was dry by the evening.', 'It was dry that night.'],
       ['It took 5 mins.', 'It took five minutes.'],
+      ['It was a ten-minute job.', 'It took ten minutes.'],
+      ['Two first-year students helped.', 'Two students in their first year helped.'],
       ['We went on for a month.', 'We went on for months.'],
       ['A guy got out and helped.', 'He got out and helped.'],
       ['It all went smoothly after.', 'After that it went without any problems.'],

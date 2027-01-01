@@ -6,6 +6,7 @@ import { shareOf, stemOf } from './kept';
 import {
   ALONGSIDE,
   any,
+  anyJoined,
   curled,
   DONE,
   DOING,
@@ -221,7 +222,7 @@ const toldWith = (told: string, stem: string, partner: string): boolean =>
 const timesIn = (text: string): Group[] =>
   [...new Set([...text.matchAll(TIME)].map(([unit]) => unit.toLowerCase()))].map((unit) => [
     any(unit),
-    SAME_TIME.find((same) => same.test(unit)) ?? any(...saysUnit(unit.replace(/s$/u, ''))),
+    SAME_TIME.find((same) => same.test(unit)) ?? anyJoined(...saysUnit(unit.replace(/s$/u, ''))),
   ]);
 
 /**
