@@ -9,7 +9,7 @@ import { expectReportIt } from '../../errors/report-it.fixture';
 import { Profile } from '../../profiles/profile';
 import type { TakenOut } from '../../profiles/profiles-repository';
 import type { Unsure } from '../../resume/parse';
-import { withMotion } from '../../ui/browser-test-motion';
+import { endMotion, withMotion } from '../../ui/browser-test-motion';
 import { UNSURE } from '../panel/WhatGoesIn';
 import { ROUTES, type Route } from '../router';
 import { Shell } from '../Shell';
@@ -779,7 +779,7 @@ describe('a line opened into its fields', () => {
     for (const role of rowOf('Experience').querySelectorAll('[data-entry]'))
       expect(startOf(role)).toEqual([]);
 
-    for (const each of document.getAnimations()) each.finish();
+    endMotion();
     // Escape leaves it as "Cancel" does.
     await userEvent.keyboard('{Escape}');
     await expect.element(button('Edit contact details')).toHaveFocus();
@@ -800,7 +800,7 @@ describe('a line opened into its fields', () => {
     await userEvent.click(button('Edit Deck officer, Harbour Ferries'));
     const removes = button('Remove this role');
     await expect.element(page.getByRole('textbox', { name: 'Role' })).toHaveFocus();
-    for (const each of document.getAnimations()) each.finish();
+    endMotion();
     removes.element().scrollIntoView({ block: 'end' });
     expect(scrollY).toBeGreaterThan(200);
 

@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, expect, it } from 'vitest';
 import '../tokens.css';
 import '../base.css';
-import { withMotion } from '../browser-test-motion';
+import { endMotion, withMotion } from '../browser-test-motion';
 import { GlideScope, land, landOnceIn, useGlide } from './Glide';
 
 /* What a press changes moves from where it was (DESIGN.md section 5.4). */
@@ -293,7 +293,7 @@ it('takes what shows in a part’s place under its name as that part, there at o
   const foot = (form?.getBoundingClientRect().bottom ?? 0) - Number(cut?.[1]);
   expect(foot).toBeCloseTo(after()?.getBoundingClientRect().top ?? 0, 0);
 
-  for (const animation of document.getAnimations()) animation.finish();
+  endMotion();
   await show(false);
 
   // Shorter, it's there at once: nothing has to move out of its way.
@@ -445,7 +445,7 @@ it('gives up the height it kept once a list closed on its way open has moved wha
   // Shorter now, it's as tall as it was while what's under the list moves up.
   expect(scope.style.minHeight).not.toBe('');
   expect(starts(part('p'))).toHaveLength(1);
-  for (const each of scope.getAnimations({ subtree: true })) each.finish();
+  endMotion(scope);
   await expect.poll(() => scope.style.minHeight).toBe('');
 });
 
@@ -642,7 +642,7 @@ it('opens a part in one that has moved since, by where that one is and not where
   await show(140, ['Two']);
   const second = host.querySelectorAll('section')[1];
   expect(starts(second)).toEqual([{ transform: 'translate(0px, -100px)', opacity: undefined }]);
-  for (const each of host.getAnimations({ subtree: true })) each.finish();
+  endMotion(host);
 
   press();
   await show(140, ['One', 'Two']);
@@ -901,7 +901,7 @@ it('leaves a part that’s only hidden to the page, and fades it in as it’s sh
   press();
   await show('drawn');
   expect(starts(figures)).toEqual([{ transform: 'translateY(4px)', opacity: '0' }]);
-  for (const each of document.getAnimations()) each.finish();
+  endMotion();
 
   // And it's the page's to take away.
   press();
@@ -1660,7 +1660,7 @@ it('leaves a part inside a scope of its own to that scope, and moves that part�
   // Glided once, by its own scope.
   expect(starts(row('One'))).toEqual([{ transform: 'translate(0px, -40px)', opacity: undefined }]);
 
-  for (const each of document.getAnimations()) each.finish();
+  endMotion();
   press();
   await show([], ['Two', 'One']);
   // The section moves up as one, its rows with it.

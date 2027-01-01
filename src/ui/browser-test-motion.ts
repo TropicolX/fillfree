@@ -29,3 +29,24 @@ export function keepAnimations(): (element: Element | null | undefined) => Anima
       made.type === 'return' && animate.mock.contexts[at] === element ? [made.value] : [],
     );
 }
+
+/**
+ * What's moving in `inside`, the page unless it's given, and comes to an end. A wait's mark and its
+ * lines go on for as long as it lasts (DESIGN.md section 5.4): `finish()` throws on one of those,
+ * and its `finished` never comes.
+ */
+export const ending = (inside: Element | Document = document): Animation[] =>
+  (inside instanceof Element
+    ? inside.getAnimations({ subtree: true })
+    : inside.getAnimations()
+  ).filter((each) => each.effect?.getComputedTiming().endTime !== Infinity);
+
+/** Takes everything on its way in `inside` to where it's going. */
+export function endMotion(inside?: Element | Document): void {
+  for (const each of ending(inside)) each.finish();
+}
+
+/** Once everything on its way in `inside` has come to rest by itself. */
+export async function motionEnds(inside?: Element | Document): Promise<void> {
+  await Promise.all(ending(inside).map(async (each) => each.finished));
+}

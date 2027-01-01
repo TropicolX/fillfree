@@ -5,7 +5,7 @@ import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { expectReportIt } from '../../errors/report-it.fixture';
-import { withMotion } from '../../ui/browser-test-motion';
+import { endMotion, withMotion } from '../../ui/browser-test-motion';
 import { expectColumns } from '../../ui/components/chips.fixture';
 import {
   expectLandsInItsLines,
@@ -786,7 +786,7 @@ describe('the why card', () => {
     ).toEqual(new Set(['0%']));
     const wipes = marks.map((mark) => getComputedStyle(mark).animationDelay.split(', ')[1]);
     expect(new Set(wipes)).toEqual(new Set([`${String((300 + 8 * from) / 1000)}s`]));
-    for (const animation of over.getAnimations({ subtree: true })) animation.finish();
+    endMotion(over);
     await expect.poll(() => overOf(box)).toBeNull();
     expect(getComputedStyle(box).color).not.toBe(UNSEEN);
     // The drawn caret in the box's words' own colour, as a field's caret is.

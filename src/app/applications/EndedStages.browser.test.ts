@@ -6,7 +6,7 @@ import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import type { Stage } from '../../tracker/record';
-import { keepAnimations, withMotion } from '../../ui/browser-test-motion';
+import { ending, keepAnimations, withMotion } from '../../ui/browser-test-motion';
 import { pressInRow } from '../../ui/components/row-ways.fixture';
 import { Toasts } from '../../ui/components/Toast';
 import { BoardSection } from './BoardSection';
@@ -383,7 +383,7 @@ describe('what’s ended, along the board’s foot', () => {
     await page.getByRole('menuitem', { name: 'Rejected' }).click();
     const undo = page.getByRole('button', { name: 'Undo' });
     await expect.element(undo).toBeVisible();
-    await Promise.all(document.getAnimations().map((each) => each.finished.catch(() => undefined)));
+    await Promise.all(ending().map((each) => each.finished.catch(() => undefined)));
     const glidesOf = keepAnimations();
     await undo.click();
     const back = () =>

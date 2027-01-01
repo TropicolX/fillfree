@@ -13,6 +13,20 @@ function Mark() {
   );
 }
 
+/**
+ * The mark at work: one field after another being filled, for as long as a wait lasts (DESIGN.md
+ * section 5.4). It's as big as the type it sits in, and at the end of each fill it's the logo. It
+ * says nothing by itself, as its edge is faint on some grounds: words that say the wait are always
+ * beside it. Under a brand ground (`data-surface="brand"`) it has the logo's own colours.
+ */
+export function Filling() {
+  return (
+    <span className={styles['filling']} aria-hidden="true">
+      <i />
+    </span>
+  );
+}
+
 /** The logo on a brand ground. The wordmark is text, so it is also the logo's name. */
 export function Lockup() {
   return (

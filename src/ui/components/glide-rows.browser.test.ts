@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import '../tokens.css';
 import '../base.css';
-import { withMotion } from '../browser-test-motion';
+import { endMotion, withMotion } from '../browser-test-motion';
 import { glideRows } from './glide-rows';
 
 /* The side panel's column, its rows moved by a press (DESIGN.md section 5.4). */
@@ -151,7 +151,7 @@ describe('the panel’s rows', () => {
     });
     expect(startOf('search')).toEqual(down(-40));
 
-    for (const animation of document.getAnimations()) animation.finish();
+    endMotion();
     press();
     all.firstElementChild?.replaceWith(row('back', 60));
     await drawn();
@@ -230,7 +230,7 @@ describe('the panel’s rows', () => {
     expect([startOf('job'), startOf('ways')]).toEqual([undefined, undefined]);
 
     // Another such card in its place has its ground there already, so only what's on it comes in.
-    for (const animation of document.getAnimations()) animation.finish();
+    endMotion();
     press();
     all.firstElementChild?.replaceWith(
       view('next', [row('name', 40), row('more', 40)], { 'data-edged': '', 'data-depth': '2' }),
@@ -297,7 +297,7 @@ describe('the panel’s rows', () => {
     at('card').style.height = '90px';
     await drawn();
     expect(startOf('log')).toEqual(down(-20));
-    for (const each of document.getAnimations()) each.finish();
+    endMotion();
     box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     at('card').style.height = '60px';
     await drawn();
@@ -317,7 +317,7 @@ describe('the panel’s rows', () => {
       at('card').style.height = `${String(tall)}px`;
       await drawn();
       expect(startOf('log'), type).toEqual(down(-20));
-      for (const each of document.getAnimations()) each.finish();
+      endMotion();
     }
   });
 
@@ -391,7 +391,7 @@ describe('the panel’s rows', () => {
     await drawn();
     expect(edgeFrom()).toEqual(['40px', '0px']);
 
-    for (const each of document.getAnimations()) each.finish();
+    endMotion();
     press();
     at('box').style.height = '30px';
     await drawn();

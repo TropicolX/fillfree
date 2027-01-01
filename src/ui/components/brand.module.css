@@ -16,6 +16,142 @@
   fill: var(--mark-caret);
 }
 
+/*
+ * The mark at work (DESIGN.md section 5.4), in the mark's own proportions over its 18 units of
+ * height: the next field comes up from under, is written in three goes, as a person types, and goes
+ * up. Each part is drawn full, so still, it's the logo.
+ */
+.filling {
+  --edge: var(--input-border);
+  --caret: var(--panel-text);
+  --field: transparent;
+
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 1.9em;
+  height: 1em;
+  overflow: hidden;
+  border-radius: var(--radius-filling);
+  background: var(--field);
+  box-shadow: inset 0 0 0 max(var(--border-control), 0.045em) var(--edge);
+}
+
+[data-surface='brand'] .filling {
+  --caret: var(--mark-caret);
+  --field: var(--mark-field);
+  --edge: var(--mark-field);
+}
+
+.filling > i {
+  position: absolute;
+  inset: 0;
+  animation: filling-next var(--wait-field) var(--ease-in-out) infinite;
+}
+
+.filling > i::before {
+  position: absolute;
+  inset: 0.22em 0.62em 0.22em 0.22em;
+  border-radius: var(--radius-filling-fill);
+  background: var(--mark-fill);
+  clip-path: inset(0 round var(--radius-filling-fill));
+  content: '';
+  animation: filling-fill var(--wait-field) var(--ease-in-out) infinite;
+}
+
+.filling > i::after {
+  position: absolute;
+  inset: 0.14em 0.34em 0.14em auto;
+  width: max(var(--border-control), 0.14em);
+  border-radius: var(--radius-pill);
+  background: var(--caret);
+  content: '';
+  animation: filling-caret var(--wait-field) var(--ease-in-out) infinite;
+}
+
+@keyframes filling-next {
+  0% {
+    transform: translateY(110%);
+  }
+
+  14%,
+  86% {
+    transform: none;
+  }
+
+  100% {
+    transform: translateY(-110%);
+  }
+}
+
+@keyframes filling-fill {
+  0%,
+  20% {
+    clip-path: inset(0 100% 0 0 round var(--radius-filling-fill));
+  }
+
+  36%,
+  41% {
+    clip-path: inset(0 62% 0 0 round var(--radius-filling-fill));
+  }
+
+  56%,
+  60% {
+    clip-path: inset(0 24% 0 0 round var(--radius-filling-fill));
+  }
+
+  72%,
+  100% {
+    clip-path: inset(0 round var(--radius-filling-fill));
+  }
+}
+
+/* The fill is 1.06em wide, so these are the same places, less the room between fill and caret. */
+@keyframes filling-caret {
+  0%,
+  20% {
+    transform: translateX(-1.06em);
+  }
+
+  36%,
+  41% {
+    transform: translateX(-0.66em);
+  }
+
+  56%,
+  60% {
+    transform: translateX(-0.26em);
+  }
+
+  72%,
+  100% {
+    transform: none;
+  }
+}
+
+/* With less motion it stands part filled, so a wait still looks like one, and the words beside it
+   say it. */
+@media (prefers-reduced-motion: reduce) {
+  .filling > i::before {
+    clip-path: inset(0 45% 0 0 round var(--radius-filling-fill));
+  }
+
+  .filling > i::after {
+    transform: translateX(-0.48em);
+  }
+}
+
+/* Forced colours keep neither its edge, a shadow, nor its fill, so it keeps its own there, in the
+   system's ink. */
+@media (forced-colors: active) {
+  .filling {
+    --edge: canvastext;
+    --caret: canvastext;
+
+    forced-color-adjust: none;
+  }
+}
+
 /* On a brand ground: the mark at 40px and the wordmark at 32px, 12px apart. */
 .lockup {
   display: inline-flex;

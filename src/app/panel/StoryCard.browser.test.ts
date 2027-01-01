@@ -10,7 +10,7 @@ import '../../ui/base.css';
 import type { Said } from '../../bank/entry';
 import buttons from '../../ui/components/button.module.css';
 import { contrast } from '../../ui/browser-test-contrast';
-import { withMotion } from '../../ui/browser-test-motion';
+import { motionEnds, withMotion } from '../../ui/browser-test-motion';
 import { expectMenuCoversLine, fromMenu, inMenu, more } from './more-menu.fixture';
 import { wheresFrom, type StoryDraft } from './story';
 import { StoryCard } from './StoryCard';
@@ -999,7 +999,7 @@ describe('the story card', () => {
       await press('Next');
       await sees('How did it end?');
       // Once its own arrival is over.
-      await Promise.all(document.getAnimations().map((each) => each.finished));
+      await motionEnds();
       const list = page.getByRole('list', { name: 'What your story has' }).element();
       const moves: [string, Element][] = [];
       const start = (event: AnimationEvent) => {

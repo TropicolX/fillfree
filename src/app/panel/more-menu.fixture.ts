@@ -1,5 +1,6 @@
 import { expect } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import { motionEnds } from '../../ui/browser-test-motion';
 
 /*
  * The menu at the end of a capture card's title line (DESIGN 7, "One way past a capture card"),
@@ -35,7 +36,7 @@ export async function expectMenuCoversLine(question: string) {
   await userEvent.click(more());
   await expect.element(page.getByRole('menu')).toBeVisible();
   // As it's laid out, not where its way in has moved it.
-  await Promise.all(document.getAnimations().map((each) => each.finished));
+  await motionEnds();
   const line = page.getByText(question, { exact: true }).element();
   const words = document.createRange();
   words.selectNodeContents(line);

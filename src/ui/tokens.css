@@ -29,7 +29,10 @@
 
   /* Colour: working surfaces. */
   --canvas: #f4f5fa; /* added */
-  --desk: #e8eaf3; /* added: what a document's pages lie on, a step down from the canvas */
+  --desk: #e4e7f6; /* added: what paper lies on, lit, so its shadow shows in both themes */
+  --wall: #f4f5ff; /* added: the wall behind setup, and the light on it */
+  --wall-light: #ffffff;
+  --muted-on-wall: #53577a; /* added: quieter words straight on the wall */
   --panel: #ffffff;
   --lifted: #ffffff; /* added: a pill or a chip to press, lifted off the card in dark */
   --panel-text: #0e0f1a;
@@ -68,6 +71,13 @@
   --destructive: #c7252b; /* added: a press that deletes for good, its words and edge or its fill */
   --on-destructive: #ffffff;
   --stop: #e5484d;
+
+  /* Colour: what's on its way, and what didn't come (DESIGN.md section 5.4). Yellow is what has
+     come in. All added. */
+  --coming: #cfd5ff; /* a wait's fill, and the AI's words until they've been read */
+  --on-coming: #0e0f1a;
+  --trouble: #fff0f0; /* the ground of what failed, its words the page's own */
+  --calm: #edefff; /* the same where the person, or their browser, said no: not a fault */
 
   /* Colour: progress and steps. */
   --done: #2b3bff;
@@ -116,6 +126,10 @@
   --menu: #ffffff; /* added: a menu's ground, the panel's white, set off by its edge and shadow */
   --menu-edge: var(--card-edge); /* added */
   --menu-shadow: 0 8px 20px rgb(14 15 26 / 14%); /* added: a menu's own, small; a panel's smears */
+
+  /* added: paper on the desk, a tight shadow where it touches and a soft one; and lifted off it */
+  --paper-shadow: 0 1px 2px rgb(14 15 26 / 10%), 0 22px 40px -18px rgb(14 15 26 / 34%);
+  --paper-shadow-high: 0 1px 2px rgb(14 15 26 / 10%), 0 44px 70px -30px rgb(14 15 26 / 42%);
   --menu-hover: #f4f5fa; /* added: a menu's item under the pointer or keys, a step off its ground */
   --pin-menu: var(--menu); /* added: the extensions menu drawn on "pin it", as a menu is */
   --pin-menu-edge: var(--menu-edge); /* added */
@@ -361,6 +375,7 @@
   --pin-control: 42px;
   --pin-control-icon: 24px;
   --icon-log: 14px;
+  --filling-log: 9.5px; /* added: the filling mark's height there, 18px wide, as it's 1.9 by 1 */
 
   /* Centres a log icon on the first line of its text. */
   --icon-log-first-line: calc((1lh - var(--icon-log)) / 2);
@@ -413,6 +428,8 @@
   --radius-checkbox: 6px;
   --radius-tile: 9px;
   --radius-stop: 3px;
+  --radius-filling: 0.34em; /* added: the filling mark's field and its fill, by its own height */
+  --radius-filling-fill: 0.16em;
   --radius-mark: 7px; /* added: what fillfree doubts, on the highlighter, on the profile step */
   --radius-window: 18px; /* added: the browser window drawn on "pin it" */
   --radius-tab: 12px; /* added: its tab */
@@ -471,6 +488,13 @@
   --moment-breathe: 1000ms; /* added: a waiting dot fading down, then back up as long again */
   --moment-flash: 300ms; /* added: the highlighter's flash over a field as the practice run fills it */
 
+  /* A wait's own times (added): it loops for as long as it lasts, and nothing else does. */
+  --wait-field: 1500ms; /* the mark filling one field */
+  --wait-sweep: 2400ms; /* a page's line filling, and clearing */
+  --wait-turn: 90ms; /* between one line and the next */
+  --wait-land: 420ms; /* the real words taking a line's place */
+  --wait-land-turn: 28ms;
+
   /* Layers. UI on job sites sits above the page's own layers. */
   --z-sticky: 10;
   --z-dropdown: 100;
@@ -497,7 +521,10 @@
   --head-edge: #1824bf;
 
   --canvas: #0e0f1a;
-  --desk: #0e0f1a; /* the canvas: white paper stands off it as it is */
+  --desk: #232858; /* lit: on the near-black canvas a sheet's shadow can't be seen */
+  --wall: #1e2350;
+  --wall-light: #333a80;
+  --muted-on-wall: #bcc2f2;
   --panel: #171a2b;
   --lifted: #171a2b;
   --panel-text: #f3f5ff;
@@ -528,6 +555,10 @@
   --error-text: #ff8a8f;
   --destructive: #ff8a8f;
   --on-destructive: #0e0f1a;
+  --coming: #3a4490;
+  --on-coming: #f3f5ff;
+  --trouble: #33202f;
+  --calm: #242a52;
 
   --done: #5663ff;
   --on-done: #ffffff;
@@ -553,6 +584,8 @@
   --menu: #22263c; /* lifted off the page under it: a shadow barely shows on dark */
   --menu-edge: var(--control-border);
   --menu-shadow: 0 8px 20px rgb(0 0 0 / 40%);
+  --paper-shadow: 0 1px 2px rgb(2 3 26 / 40%), 0 22px 40px -16px rgb(2 3 26 / 75%);
+  --paper-shadow-high: 0 1px 2px rgb(2 3 26 / 45%), 0 44px 70px -28px rgb(2 3 26 / 85%);
   --menu-hover: #2c3150; /* up from the menu: the canvas, darker, sank the item to a well */
   --pin-menu: var(--menu);
   --pin-menu-edge: var(--menu-edge);
@@ -605,7 +638,10 @@
   --head-ground: #2b3bff;
   --head-edge: #2b3bff;
   --canvas: #f4f5fa;
-  --desk: #e8eaf3;
+  --desk: #e4e7f6;
+  --wall: #f4f5ff;
+  --wall-light: #ffffff;
+  --muted-on-wall: #53577a;
   --panel: #ffffff;
   --lifted: #ffffff;
   --panel-text: #0e0f1a;
@@ -632,6 +668,10 @@
   --error-text: #c7252b;
   --destructive: #c7252b;
   --on-destructive: #ffffff;
+  --coming: #cfd5ff;
+  --on-coming: #0e0f1a;
+  --trouble: #fff0f0;
+  --calm: #edefff;
   --done: #2b3bff;
   --on-done: #ffffff;
   --current-ring: #0e0f1a;
@@ -650,6 +690,8 @@
   --menu: #ffffff;
   --menu-edge: var(--card-edge);
   --menu-shadow: 0 8px 20px rgb(14 15 26 / 14%);
+  --paper-shadow: 0 1px 2px rgb(14 15 26 / 10%), 0 22px 40px -18px rgb(14 15 26 / 34%);
+  --paper-shadow-high: 0 1px 2px rgb(14 15 26 / 10%), 0 44px 70px -30px rgb(14 15 26 / 42%);
   --menu-hover: #f4f5fa;
   --pin-menu: var(--menu);
   --pin-menu-edge: var(--menu-edge);
