@@ -1,6 +1,8 @@
 import 'fake-indexeddb/auto';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { redactText, REDACTED } from '../lib/redact';
+import { room } from '../storage/room';
+import { writesStopWith } from '../storage/room.fixture';
 import { SecretStore } from './secret-store';
 
 let store: SecretStore;
@@ -19,6 +21,20 @@ describe('SecretStore', () => {
     expect(await store.get('provider:gemini:api-key')).toBe(KEY);
     await store.delete('provider:gemini:api-key');
     expect(await store.get('provider:gemini:api-key')).toBeUndefined();
+  });
+
+  it('says so when the computer has no room to keep one', async () => {
+    const back = writesStopWith('QuotaExceededError');
+    await expect(store.set('provider:gemini:api-key', KEY)).rejects.toThrow();
+    await vi.waitFor(() => {
+      expect(room.isFull()).toBe(true);
+    });
+    back();
+
+    await store.set('provider:gemini:api-key', KEY);
+    await vi.waitFor(() => {
+      expect(room.isFull()).toBe(false);
+    });
   });
 
   it('lists names without values', async () => {

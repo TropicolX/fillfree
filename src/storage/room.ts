@@ -1,5 +1,4 @@
-import type { DBCoreTransaction } from 'dexie';
-import type { AppDb } from './db';
+import type { DBCoreTransaction, Dexie } from 'dexie';
 
 /*
  * Whether the computer has room for what fillfree keeps (DESIGN.md section 6, "No room"). The
@@ -43,7 +42,7 @@ export class Room {
   };
 
   /** Watches every write to a database, from before it's first opened. */
-  watch(db: AppDb): void {
+  watch(db: Dexie): void {
     db.use({
       stack: 'dbcore',
       name: 'room',
