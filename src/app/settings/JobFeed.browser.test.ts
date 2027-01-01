@@ -10,6 +10,7 @@ import { expectReportIt } from '../../errors/report-it.fixture';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { Toasts } from '../../ui/components/Toast';
+import { saidOnceUndone } from '../../ui/components/undone.fixture';
 import { JobFeed } from './JobFeed';
 
 /* Settings' "Job feed" on its own, over made-up employers and a stand-in for the boards. */
@@ -252,6 +253,17 @@ describe('settings’ “Job feed”', () => {
 
     await expect.element(listed()).toHaveLength(3);
     expect(kept.at(-1)).toEqual([NORTHWIND, PIKE, TIDEWATER]);
+  });
+
+  it('says nothing is undone where they’ve added it again meanwhile, in another tab', async () => {
+    const { kept, elsewhere } = show([NORTHWIND, PIKE]);
+    await pressInRow(page.getByRole('button', { name: 'Remove Northwind' }));
+    await expect.element(page.getByText('Northwind removed from your feed.')).toBeVisible();
+    const saves = kept.length;
+    elsewhere([PIKE, NORTHWIND]);
+
+    expect(await saidOnceUndone()).toBe('');
+    expect(kept).toHaveLength(saves);
   });
 
   it('says so where “Undo” doesn’t save, and offers it again', async () => {

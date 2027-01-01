@@ -72,10 +72,14 @@ export function YourSearches({
         showToast({ text: withCode(ERRORS.searchUnrestored), undo });
         return;
       }
+      if (why === undefined) {
+        onFocus(gone.id);
+        return;
+      }
       // Saved again meanwhile, it's there already; otherwise, why it isn't.
       if (why === 'full') showToast({ text: FULL_AGAIN });
       else if (why === 'name-taken') showToast({ text: NAME_TAKEN });
-      else if (why === undefined) onFocus(gone.id);
+      return false;
     };
     showToast({ text: 'Search removed.', undo, back: 'It’s back.' });
   };

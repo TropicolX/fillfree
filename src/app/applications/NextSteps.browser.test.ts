@@ -12,6 +12,7 @@ import type { Step } from '../../tracker/record';
 import type { Taken } from '../../tracker/records-repository';
 import { withMotion } from '../../ui/browser-test-motion';
 import { Toasts } from '../../ui/components/Toast';
+import { saidOnceUndone } from '../../ui/components/undone.fixture';
 import { shortDay } from '../short-day';
 import type { ApplicationChanges } from './application-changes';
 import { fadeOf, holdMoments, transitionsOf } from './held.fixture';
@@ -890,6 +891,17 @@ describe('an application’s next steps', () => {
       message: 'Applications: a next step couldn’t be deleted',
       cause: 'The disk is full.',
     });
+  });
+
+  it('says nothing is back where the application has gone meanwhile', async () => {
+    show({
+      steps: [step('call', 'Call the recruiter back')],
+      giveBack: () => () => Promise.resolve(false),
+    });
+
+    await pick('Call the recruiter back', 'Delete');
+    expect(await saidOnceUndone()).toBe('');
+    await expect.element(box('Call the recruiter back')).not.toBeInTheDocument();
   });
 
   it('says so in a toast where Undo can’t give a step back, its Undo trying again', async () => {

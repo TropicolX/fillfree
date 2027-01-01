@@ -238,7 +238,9 @@ export function GetReady({
       follow.current = { shows: (own) => has(own, step.id), to: () => step.id };
       try {
         // False where the interview is gone, has it again, or is full meanwhile.
-        if (!(await ready.onRestore(back))) follow.current = undefined;
+        if (await ready.onRestore(back)) return;
+        follow.current = undefined;
+        return false;
       } catch (error) {
         logger.error(
           'Interviews: a deleted step of their own in “Get ready” couldn’t be put back',

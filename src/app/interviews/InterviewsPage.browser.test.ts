@@ -9,6 +9,7 @@ import '../../ui/base.css';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { setLogSink, type LogLevel } from '../../lib/logger';
 import { contrast } from '../../ui/browser-test-contrast';
+import { saidOnceUndone } from '../../ui/components/undone.fixture';
 import { ApplicationRecord, type Contact } from '../../tracker/record';
 import type { ByHand } from '../../tracker/records-repository';
 import type { Adding } from '../applications/AddApplication';
@@ -1331,6 +1332,7 @@ function readying(
     held,
     breaks = {},
     gone = [],
+    full = false,
   }: {
     unplaced?: readonly KeptInterview[];
     fail?: number;
@@ -1340,6 +1342,8 @@ function readying(
     breaks?: Partial<Record<'edit' | 'delete' | 'restore', number>>;
     /** Steps of their own taken off meanwhile, as in another tab, as they're deleted here. */
     gone?: readonly string[];
+    /** It keeps as many steps as it can again by the time one is put back. */
+    full?: boolean;
   } = {},
 ) {
   let failing = fail;
@@ -1440,6 +1444,7 @@ function readying(
   const restoreStep: InterviewChanges['restoreStep'] = async (taken) => {
     await Promise.resolve();
     failNow('restore');
+    if (full) return false;
     const own = owned.get(taken.uid) ?? [];
     owned.set(taken.uid, [...own.slice(0, taken.at), taken.step, ...own.slice(taken.at)]);
     if (taken.ticked) ticked.set(taken.uid, [...(ticked.get(taken.uid) ?? []), taken.step.id]);
@@ -1908,6 +1913,15 @@ describe('“Get ready”', () => {
       await expect
         .element(readyOf('Coming up', 'Fleet Planner'))
         .toHaveTextContent('Get ready, 1 of 9 done');
+    });
+
+    it('says nothing is back where there’s no room for it any more', async () => {
+      open(readying([OWN], { full: true }));
+
+      await menu('Iron a shirt', 'Delete');
+      await expect.element(toasts()).toHaveTextContent('Step deleted.Undo');
+      expect(await saidOnceUndone()).toBe('');
+      expect(theirs()).toEqual(['Print the portfolio', 'Book a taxi']);
     });
 
     it('sends focus to the one before where the last is deleted, then to “Add a step”', async () => {

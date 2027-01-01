@@ -165,10 +165,13 @@ export function JobFeed({
     });
   };
 
-  /** Puts a removed employer back in its place, in the list as it's kept by then. */
-  const putBack = async (employer: Employer, place: number): Promise<void> => {
+  /**
+   * Puts a removed employer back in its place, in the list as it's kept by then: false where it's
+   * in it again already.
+   */
+  const putBack = async (employer: Employer, place: number): Promise<false | undefined> => {
     const kept = await read().catch(() => undefined);
-    if (kept?.some((each) => same(each, employer)) === true) return;
+    if (kept?.some((each) => same(each, employer)) === true) return false;
     if (kept !== undefined) {
       focusNext.current = keyOf(employer);
       landNext.current = keyOf(employer);

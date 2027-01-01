@@ -192,7 +192,7 @@ export function Contacts({
       follow.current = { id: contact.id, shows: (list) => has(list, contact.id) };
       try {
         // False where the application is gone, as the page then reads, or has it again.
-        await changes.giveBack(back);
+        if (!(await changes.giveBack(back))) return false;
       } catch (error) {
         logger.error('Applications: a deleted contact couldn’t be put back', error);
         follow.current = undefined;
