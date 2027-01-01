@@ -730,6 +730,7 @@ describe('writing an answer', () => {
       expect(asked, words).toContain(words);
     }
     expect(asked).not.toContain('Only the name');
+    expect(asked).not.toContain(SUMS_WORDS);
     // No longer than its box takes.
     const roomy = theirAi([{ value: { versions: [{ answer: said }] } }]);
     const { maxLength: _, ...boxless } = given;
