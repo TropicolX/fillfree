@@ -639,6 +639,7 @@ describe('what a draft made up', () => {
       'As a nurse, when did you disagree with your manager?',
       'As a nurse who reports to a manager, what went wrong?',
       'As a nurse your manager relied on, what went wrong?',
+      'As an assistant to managers, what went wrong?',
     ])
       expect(said(asked, BOSS), asked).toEqual([]);
     // Someone else is still somebody they never said was there.
