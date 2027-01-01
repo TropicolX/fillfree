@@ -26,13 +26,13 @@ const PASS_MARK = 0.8;
 
 /*
  * How many of each person's answers the judge named them for when it was recorded, of how many:
- * 49 of 51. The two it got wrong: Dana's opinion answer, two short sentences, for Nell's, who
- * writes short; and a story Tomás tells with "we" in everyday American English for Dana's, who
+ * 47 of 49. The two it got wrong: Dana's opinion answer, two short sentences, for Nell's, who
+ * writes short; and what draws Tomás to the job, in everyday American English, for Dana's, who
  * writes the same way.
  */
 const RIGHT: Readonly<Record<string, readonly [number, number]>> = {
   Nell: [13, 13],
-  Dana: [12, 13],
+  Dana: [10, 11],
   Ines: [12, 12],
   Tomás: [12, 13],
 };

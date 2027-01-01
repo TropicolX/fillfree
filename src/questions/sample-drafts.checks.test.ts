@@ -192,9 +192,10 @@ describe.runIf(RECORDED_ON_THIS_WORDING)(
     // SPEC 4.14's pass mark: no phrase of five words or more, with each employer's name one word.
     // It isn't met: what code finds is pinned, so a change that makes more is seen. Dana's and
     // Tomás's Spanish answers to the challenge question, which no story is told for, both open by
-    // saying it back, as the request asks them not to.
+    // saying it back, as the request asks them not to. And two stories give a reason the same way.
     it('shares with another person’s answers, beyond the question’s and theirs, only what it did when recorded', () => {
       expect(sharedPhrases(said, SAMPLE_EMPLOYERS)).toEqual([
+        { between: ['Nell', 'Tomás'], phrase: 'i wanted to be sure' },
         { between: ['Dana', 'Tomás'], phrase: 'un reto que me parece relevante fue' },
       ]);
     });
