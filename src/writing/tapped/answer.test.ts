@@ -147,6 +147,19 @@ describe('what code decides of it', () => {
     expect(lengthOf('In two sentences, how do you plan a crossing?', [])).toEqual([30, 60]);
   });
 
+  it('is shorter than that where they found the last one too long, and not for its tone', () => {
+    expect(lengthOf(QUESTION, [], 'long')).toEqual([46, 78]);
+    expect(lengthOf(QUESTION, [], 'formal')).toEqual([70, 120]);
+    expect(tappedOf({ ...FROM, found: 'long' }).length).toEqual([46, 78]);
+    // Than the last one, which a small box had cut short already.
+    const small = [{ kind: 'most-characters', count: 300 }] as const;
+    expect(lengthOf(QUESTION, small)).toEqual([36, 45]);
+    expect(lengthOf(QUESTION, small, 'long')).toEqual([23, 29]);
+    // A rule of the form still counts.
+    const [least] = lengthOf(QUESTION, [{ kind: 'fewest-words', count: 200 }], 'long');
+    expect(least).toBeGreaterThanOrEqual(200);
+  });
+
   it.each([
     'How do you plan a crossing? (two sentences max)',
     'In 2–3 sentences, how do you plan a crossing?',
@@ -186,6 +199,19 @@ describe('what code decides of it', () => {
     await answerTapped({ ...FROM, hint: 'Use bullet points. No more than 3 sentences.' }, ask);
     expect(sent()[1]).toContain('The form asks for bullet points');
     expect(sent()[1]).toContain('The form asks for 3 sentences at most');
+  });
+
+  it.each([
+    ['formal', 'found it too formal'],
+    ['long', 'found it too long'],
+    ['much', 'too far from how they said it'],
+  ] as const)('says what they found wrong with the last one: %s', async (found, said) => {
+    const { ask, sent } = theirAi([{ value: answers(GOOD) }, { value: answers(GOOD) }]);
+    await answerTapped({ ...FROM, found }, ask);
+    await answerTapped(FROM, ask);
+    expect(sent(0)[1]).toContain(said);
+    expect(sent(0)[1]?.match(/They read the last one/g)).toHaveLength(1);
+    expect(sent(1)[1]).not.toContain('They read the last one');
   });
 
   it('is which comes first, in another order at each of the form’s answers', async () => {

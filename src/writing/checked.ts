@@ -3,11 +3,13 @@ import { figuresGiven, namesBeyond, toldIn } from './given';
 import { hasGeneralSums, hasUnconfirmed, withoutPointingBack, withoutSizes } from './figures';
 import { partsLeftOut } from '../questions/parts';
 import { brokenBy, isBulleted, wordsIn, type Broken } from '../questions/rules';
-import { askedOf, sentOf, writeTask, type Answering, type ModelAnswer } from './write';
+import { askedOf, sayingElse, sentOf, writeTask, type Answering, type ModelAnswer } from './write';
 import { claiming } from './claims';
 import { withoutLetter } from './as-a-letter';
 import { leftAsNow } from './still-there';
 import { theirsIn, withoutTellTales, type Ask } from './rewrite';
+import { answerTapped, type AnswerFrom } from './tapped/answer';
+import { givenAt, type TappedStep } from './tapped/tapped';
 import { tellsStory, tellStory } from './telling/tell';
 
 /*
@@ -163,11 +165,53 @@ async function toldPlainly(checked: Checked, answering: Answering, ask: Ask): Pr
   return { ok: true, words, broken: brokenBy(words, askedOf(answering).rules) };
 }
 
+/** All they gave at a card's steps, as it was given. */
+const givenIn = (steps: readonly TappedStep[]): string => steps.map(givenAt).join('\n');
+
+/**
+ * What an answer from a card's taps is written from: none of their entry, which only names them.
+ * All of it is said as any request says it, with no sum as told and nobody by name. Who's named is
+ * looked for in what they typed and never in a tap, whose words are their AI's own: a tool's name
+ * is read there as a person's too easily ("Knotwise, a user list").
+ */
+function tappedFrom(answering: Answering): AnswerFrom {
+  const { question, maxLength, hint, tapped, resume, voice, found, shown = {} } = answering;
+  const steps = tapped?.steps ?? [];
+  const typed = steps.map((step) => step.typed ?? '').join('\n');
+  // Nor in the entry, which has the taps' names in it.
+  const unnamed = { ...answering, entry: { ...answering.entry, words: '' } };
+  const theirs = sayingElse(unnamed, typed);
+  return {
+    question,
+    steps: steps.map(({ prompt, tapped: taps, typed: said }) => ({
+      prompt,
+      tapped: taps.map(({ name, scene }) => ({
+        name: theirs(name),
+        ...(scene === undefined ? {} : { scene: theirs(scene) }),
+      })),
+      ...(said === undefined ? {} : { typed: theirs(said) }),
+    })),
+    at: tapped?.at ?? 0,
+    sums: [givenIn(steps), resume ?? ''].join('\n'),
+    ...(maxLength === undefined ? {} : { maxLength }),
+    ...(hint === undefined ? {} : { hint }),
+    // Somebody they typed of is somebody in their resume too, whatever it says around the name.
+    ...(resume === undefined
+      ? {}
+      : { resume: sayingElse(unnamed, [typed, resume].join('\n'))(resume) }),
+    ...(voice === undefined ? {} : { voice: voice.map(theirs) }),
+    ...(found === undefined ? {} : { found }),
+    ...(shown.job === undefined ? {} : { job: shown.job }),
+    ...(shown.beside === undefined ? {} : { beside: shown.beside.map(theirs) }),
+  };
+}
+
 /**
  * An answer from the person's AI (`ask` runs each request), checked and without its tell-tales;
  * nothing where the request to write it fails, and the card then offers their own words.
  */
 export async function writeAnswer(answering: Answering, ask: Ask): Promise<Checked | undefined> {
+  if (answering.tapped !== undefined) return answerTapped(tappedFrom(answering), ask);
   if (tellsStory(answering)) return tellStory(answering, ask);
   // Checked and rewritten against what their AI was sent, and no more.
   const sent = sentOf(answering);

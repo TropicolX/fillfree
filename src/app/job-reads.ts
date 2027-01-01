@@ -71,7 +71,8 @@ export function jobReads({
   };
   /**
    * A draft at an application's page (its address, and what it's called), given what's known of its
-   * job. A story's has the job, for its request to show who's reading (SPEC 4.14). Any has its
+   * job. A story's and one from a card's taps have the job, for the request to show who's reading
+   * (SPEC 4.14). Any has its
    * posting where the question's own words can't tell its language ("Answers are in the language of
    * the question or posting"): "Erzähl uns von dir." on a posting in German is answered in German.
    * Code tells the language from it. Where a note's question tells its own, there's no page, or the
@@ -83,8 +84,8 @@ export function jobReads({
     called: Called = { page: '' },
   ): Promise<Answering> => {
     const asksLanguage = languageOf(answering.question) === undefined;
-    const isStory = tellsStory(answering);
-    if (address === undefined || (!asksLanguage && !isStory)) return answering;
+    const showsJob = tellsStory(answering) || answering.tapped !== undefined;
+    if (address === undefined || (!asksLanguage && !showsJob)) return answering;
     const parts = await postingFor(address).then(
       (posting) => posting?.parts,
       (error: unknown) => {
@@ -92,7 +93,7 @@ export function jobReads({
         return undefined;
       },
     );
-    const job = isStory ? await jobOf(address, called, parts) : undefined;
+    const job = showsJob ? await jobOf(address, called, parts) : undefined;
     return {
       ...answering,
       ...(job === undefined ? {} : { shown: { ...answering.shown, job } }),

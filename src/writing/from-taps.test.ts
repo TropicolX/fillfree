@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { Profile } from '../profiles/profile';
-import { FROM_TAPS_WORDS, fromTaps, isFromTaps, onlyNamed, setsApart } from './from-taps';
+import {
+  FROM_TAPS_WORDS,
+  fromSteps,
+  fromTaps,
+  isFromTaps,
+  onlyNamed,
+  setsApart,
+} from './from-taps';
 import { fromResume, isFromResume } from './from-resume';
 import { asksFit, writeTask, type Answering } from './write';
 import { scriptedProvider } from '../ai/scripted-provider';
@@ -224,5 +231,39 @@ describe('what an answer from their taps adds of its own', () => {
 
     const both = 'Tidewater and Kelpscript are the ones I know best.';
     expect(await told(both, '')).toEqual({ answer: `${NAMED} ${both}`, rewrote: undefined });
+  });
+});
+
+describe('what they gave on a card of two steps, as the entry its draft is held by', () => {
+  const steps = [
+    {
+      prompt: 'How did the week get planned?',
+      tapped: [{ name: 'On the board first' }, { name: 'The skippers see it' }],
+      typed: 'I do the tides myself',
+    },
+    {
+      prompt: 'Which of these happened?',
+      tapped: [{ name: 'Old list', scene: 'The list on the wall was a day old.' }],
+    },
+    { prompt: 'Who reads it?', tapped: [] },
+  ];
+
+  it('is each thing they tapped by its name, and what they typed, in order', () => {
+    const entry = fromSteps(steps, RESUME);
+    expect(entry).toMatchObject({ shelf: 'how-i-work', profileId: 'p1' });
+    expect(entry.words.split('\n')).toEqual([
+      'On the board first',
+      'The skippers see it',
+      'I do the tides myself',
+      'Old list',
+    ]);
+    expect(isFromTaps(entry)).toBe(true);
+    expect(fromSteps(steps, undefined).profileId).toBeNull();
+  });
+
+  it('is another entry once anything given is', () => {
+    const { id } = fromSteps(steps, RESUME);
+    expect(fromSteps(steps, RESUME).id).toBe(id);
+    expect(fromSteps(steps.slice(0, 1), RESUME).id).not.toBe(id);
   });
 });

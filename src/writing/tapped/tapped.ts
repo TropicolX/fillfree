@@ -6,6 +6,8 @@ import { writeIn, type Language } from '../../questions/language';
 import type { Choice } from '../../questions/prepare/prepare';
 import type { Rule } from '../../questions/rules';
 import type { Example } from '../examples';
+import { hasGeneralSums, SUMS_WORDS } from '../figures';
+import type { Rewritten } from '../not-quite';
 import type { Length } from '../telling/length';
 import { ruleWords } from '../telling/telling';
 
@@ -36,6 +38,11 @@ export interface Tapped {
   order?: Order;
   job?: { title: string; company: string; posting: string };
   resume?: string;
+  /**
+   * What they gave and their resume with every sum of money as told, for code alone: an answer may
+   * say one by its size ("a six-figure budget"). Never sent.
+   */
+  sums?: string;
   /** The answers already on this form. */
   beside?: readonly string[];
   /** How they write, in plain words, where their writing says. */
@@ -44,6 +51,8 @@ export interface Tapped {
   examples: readonly Example[];
   /** What was wrong with the last ones, where it's asked again. */
   wrong?: readonly string[];
+  /** What they found wrong with the one they read, where they asked for another. */
+  found?: Rewritten;
 }
 
 /**
@@ -85,7 +94,7 @@ const SYSTEM = [
   'What they typed themselves counts for most: use all of it, and build the rest round it.',
   'The reader does this job. Never explain what a tool or a way of working is for ("so it doesn’t load everything at once", "to catch mistakes early"): they know. Say which ones, where and for what instead.',
   'Never: "for" or "ensuring" followed by benefits; a closing line on what they value or believe; a resume’s own phrases ("leading to a 20% reduction", "seamless", "scalable solutions", "cross-team collaboration"): say what was done instead. A size from the resume (how many shops, beds or languages) is worth having where it fits; a percentage isn’t. No "not just X but Y" or "X, not just Y". No dashes joining clauses.',
-  'What’s true: only what the resume and the card say. A skill in the resume’s list of skills is something they know, and not something they’ve used at work: say they’ve worked with it only where a job or a project says so, or they tapped it. Something they’ve never used is said plainly and once. Say "I" for what they did and "we" only where they said "we". Nothing else is filled in, not even where it seems safe: no place for a thing that was tapped without one, no example, no order, no how often, no result, and no who or when they didn’t give. Somebody they didn’t call a man or a woman is "they". Ordinary joining words are yours.',
+  'What’s true: only what the resume and the card say. A skill in the resume’s list of skills is something they know, and not something they’ve used at work: say they’ve worked with it only where a job or a project says so, or they tapped it. Something they’ve never used is said plainly and once. Say "I" for what they did and "we" only where they said "we". Nothing else is filled in, not even where it seems safe: no place for a thing that was tapped without one, no example, no order, no how often, no result, and no who or when they didn’t give. Each thing they tapped stays its own, done when they say it was: two are never told as the one check or the one day, and what they did after something isn’t moved before it. Somebody they didn’t call a man or a woman is "they". Ordinary joining words are yours.',
   'Answer every part of the question by name, in its order unless you’re told another, the awkward half too ("while keeping to the deadline"). Two or three short paragraphs are fine, with an empty line between them. No answer tells again what another on the form has told.',
 ].join('\n');
 
@@ -102,6 +111,10 @@ const page = (source: string, text: string | undefined): PageText[] =>
 /** A choice as the request says it: its name, and what happened where it's a scene. */
 const choiceWords = ({ name, scene }: Choice): string =>
   scene === undefined ? name : `${name}: ${scene}`;
+
+/** All they gave at a step, in its own words. */
+export const givenAt = ({ tapped, typed = '' }: TappedStep): string =>
+  [...tapped.flatMap(({ name, scene = '' }) => [name, scene]), typed].join('\n');
 
 /** What they gave at each step, as the request shows it. */
 const stepWords = ({ prompt, tapped, typed = '' }: TappedStep): string =>
@@ -130,8 +143,15 @@ function pagesOf(tapped: Tapped): PageText[] {
   ];
 }
 
-function taskOf(tapped: Tapped): string {
-  const { length, order, steps, rules, examples, language, wrong = [] } = tapped;
+/** What the request says of the last answer, where they weren't happy with it. */
+const FOUND: Readonly<Record<Rewritten, string>> = {
+  formal: 'They read the last one and found it too formal: say this one as they’d say it out loud.',
+  long: 'They read the last one and found it too long: keep this one short.',
+  much: 'They read the last one and found it too far from how they said it: stay close to the words they tapped and typed.',
+};
+
+function taskOf(tapped: Tapped, pages: readonly PageText[]): string {
+  const { length, order, steps, rules, examples, language, wrong = [], found } = tapped;
   const [least, most] = length;
   return [
     'Write their answer to the question, twice: each whole, the second told another way.',
@@ -144,6 +164,8 @@ function taskOf(tapped: Tapped): string {
     wrong.length === 0
       ? ''
       : `The last ones couldn’t be used, for these reasons: ${wrong.join('; ')}.`,
+    found === undefined ? '' : FOUND[found],
+    pages.some(({ text }) => hasGeneralSums(text)) ? SUMS_WORDS : '',
     writeIn(language),
   ]
     .filter((line) => line !== '')
@@ -166,7 +188,7 @@ export function tappedTask(
     async run(provider, signal) {
       const early = Promise.withResolvers<ModelAnswers['versions']>();
       const whole = provider.structured<ModelAnswers>({
-        messages: buildMessages({ system: SYSTEM, task: taskOf(tapped), pages }),
+        messages: buildMessages({ system: SYSTEM, task: taskOf(tapped, pages), pages }),
         name: 'answers',
         schema: ModelAnswers,
         // Two whole answers are its thinking: more only makes it slow.

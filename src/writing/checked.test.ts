@@ -5,7 +5,8 @@ import { scriptedProvider, type ScriptStep } from '../ai/scripted-provider';
 import { BankEntry } from '../bank/entry';
 import { opensStock } from './as-a-letter';
 import { checkedAnswer, writeAnswer } from './checked';
-import { UNCONFIRMED } from './figures';
+import { SUMS_WORDS, UNCONFIRMED } from './figures';
+import { fromSteps } from './from-taps';
 import { typedOnCard, type Answering, type Told } from './write';
 
 /** A made-up deck officer's story, as the story card keeps one. */
@@ -633,6 +634,118 @@ describe('writing an answer', () => {
     // Where it answers it, it's written as any draft is.
     const fits = theirAi([{ value: { fits: true, parts: ['I rebuilt the rota overnight.'] } }]);
     expect(await writeAnswer(adapted, fits.ask)).toMatchObject({ ok: true });
+  });
+
+  it('sends nobody’s name and no sum as told for a card’s taps, and lets one be said by its size', async () => {
+    const said =
+      'My manager wanted to cut the early crossing. It was a six-figure cost and it lost money every year. I had a look at the user list in Knotwise and it was mostly the school run, so I asked for it to be kept.';
+    const wrote = theirAi([{ value: { versions: [{ answer: said }] } }]);
+    const steps = [
+      {
+        prompt: 'Which of these happened?',
+        tapped: [
+          {
+            name: 'Ada kept the early crossing',
+            scene: 'It lost £30k a year. Knotwise, a user list, said it was the school run.',
+          },
+          { name: 'Knotwise told us first' },
+        ],
+        typed: 'My manager, Ada Pike, wanted to cut the early crossing, which cost £150k.',
+      },
+    ];
+    const given: Answering = {
+      question: 'How do you weigh up what a crossing costs?',
+      // Held by the entry a card's draft is, with the taps' names in it.
+      entry: fromSteps(steps, undefined),
+      resume:
+        'Looked after a £240k budget. Rebuilt the timetable with Ada Pike. Reported to Femi Lind.',
+      voice: ['Says “as Bo said” a lot.'],
+      shown: { beside: ['I asked Bo about the £12k refit.'] },
+      tapped: { at: 0, steps },
+    };
+    expect(await writeAnswer(given, wrote.ask)).toMatchObject({ ok: true, words: said });
+    const asked = wrote.provider.requests[0]?.messages.map(({ content }) => content).join('\n');
+    for (const words of ['Ada', 'Pike', 'Bo', 'Femi', '£', '240', '150k', '30k', '12k'])
+      expect(asked, words).not.toContain(words);
+    for (const words of [
+      'My manager wanted to cut the early crossing',
+      'My manager kept the early crossing',
+      'Rebuilt the timetable with my manager',
+      '[a sum in the hundreds of thousands of pounds]',
+      // A tool a tap names is nobody, whatever comes after it.
+      'Knotwise, a user list',
+      'Knotwise told us first',
+      SUMS_WORDS,
+    ])
+      expect(asked, words).toContain(words);
+  });
+
+  it('writes one from a card’s taps from what they gave at each step, and not from the entry', async () => {
+    const question = 'How do you plan the crossings for a busy week?';
+    const said =
+      'The big crossings go on the board first and the skippers see it before anyone else. They tell me what won’t work and I move things about till it does. One week the list on the wall was a day old, so I wrote it out again.';
+    const wrote = theirAi([{ value: { versions: [{ answer: said }] } }]);
+    const tapped = {
+      at: 1,
+      steps: [
+        {
+          prompt: 'At Kelpline, how did the week get planned?',
+          tapped: [{ name: 'the big crossings go on the board first' }],
+        },
+        {
+          prompt: 'Which of these happened?',
+          tapped: [{ name: 'Old list', scene: 'The list on the wall was a day old.' }],
+        },
+      ],
+    };
+    const given: Answering = {
+      question,
+      entry: typedOnCard('Only the name its draft is held by.'),
+      maxLength: 240,
+      hint: 'No more than 3 sentences.',
+      resume: 'Fleet Planner at Kelpline.',
+      voice: ['short sentences'],
+      found: 'formal',
+      shown: {
+        job: { title: 'Dock Scheduler', company: 'Harbour Ferries', posting: 'Plan crossings.' },
+        beside: ['I started on the ferries at sixteen.'],
+      },
+      tapped,
+    };
+    expect(await writeAnswer(given, wrote.ask)).toMatchObject({
+      ok: true,
+      words: said,
+      broken: [],
+    });
+    const asked = wrote.provider.requests[0]?.messages[1]?.content;
+    for (const words of [
+      question,
+      'the big crossings go on the board first',
+      'The list on the wall was a day old.',
+      'Fleet Planner at Kelpline.',
+      'short sentences',
+      'found it too formal',
+      'Dock Scheduler, at Harbour Ferries',
+      'I started on the ferries at sixteen.',
+      'The form asks for 3 sentences at most',
+      // The second of the form’s answers from a card opens with what happened.
+      'what happened first, straight in',
+    ]) {
+      expect(asked, words).toContain(words);
+    }
+    expect(asked).not.toContain('Only the name');
+    expect(asked).not.toContain(SUMS_WORDS);
+    // No longer than its box takes.
+    const roomy = theirAi([{ value: { versions: [{ answer: said }] } }]);
+    const { maxLength: _, ...boxless } = given;
+    await writeAnswer(boxless, roomy.ask);
+    const length = (from: string | undefined) => /Each is \d+ to (\d+) words/.exec(from ?? '')?.[1];
+    const inBox = Number(length(asked));
+    expect(inBox).toBeGreaterThan(0);
+    expect(inBox).toBeLessThan(Number(length(roomy.provider.requests[0]?.messages[1]?.content)));
+
+    const failed = theirAi([{ error: new ProviderError('unavailable', 'The model was removed.') }]);
+    expect(await writeAnswer(given, failed.ask)).toBeUndefined();
   });
 
   it('tells a story three ways, and shows the best', async () => {

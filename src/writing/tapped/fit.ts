@@ -10,7 +10,7 @@ import { isSureIn, madeUpIn, type MadeUpKind } from '../made-up';
 import { namesIn } from '../people';
 import { sentencesOf } from '../tell-tales';
 import { asThey } from '../telling/they';
-import { hasScene, type Tapped, type TappedStep } from './tapped';
+import { givenAt, hasScene, type Tapped } from './tapped';
 
 /*
  * Whether an answer written from taps is one to show (SPEC 2.4, 4.14: enforced in code, not
@@ -59,9 +59,8 @@ const plain = (answer: string): string =>
     .replace(/^["“]([^"“”]*)["”]$/, '$1')
     .replace(/'/g, '’');
 
-/** All they gave at a step, in its own words. */
-const givenAt = ({ tapped, typed = '' }: TappedStep): string =>
-  [...tapped.flatMap(({ name, scene = '' }) => [name, scene]), typed].join('\n');
+/** What they gave without its sums, which are sent by their size and told in words of their own. */
+const unsized = (said: string) => said.replace(/\[a sum [^\]]*\]/gu, ' ');
 
 /**
  * What they gave that an answer leaves out: the thing that happened, or what they typed. None of
@@ -72,14 +71,18 @@ function leftOut(words: string, { steps, language }: Tapped): string[] {
   const canLook = (said: string) => !isToldInAnother(said, language);
   const scenes = steps.flatMap(({ tapped }) =>
     tapped.flatMap(({ name, scene }) =>
-      scene !== undefined && canLook(scene) && shareOf(scene, words) < SCENE_TOLD ? [name] : [],
+      scene !== undefined && canLook(scene) && shareOf(unsized(scene), words) < SCENE_TOLD
+        ? [name]
+        : [],
     ),
   );
   const isManyScenes = steps.some(
     ({ tapped }) => tapped.filter(({ scene }) => scene !== undefined).length > 1,
   );
   const typed = steps.flatMap(({ typed: said = '' }) =>
-    stemsOf(said).size >= FEWEST_TYPED && canLook(said) && shareOf(said, words) < TYPED_TOLD
+    stemsOf(unsized(said)).size >= FEWEST_TYPED &&
+    canLook(said) &&
+    shareOf(unsized(said), words) < TYPED_TOLD
       ? [said.trim()]
       : [],
   );
@@ -98,7 +101,17 @@ const isOnlyItsStart = (name: string, words: string, told: string): boolean => {
 
 /** One answer, held to what they gave and to how a person writes. */
 export function fitOf(answer: string, tapped: Tapped): Fit {
-  const { question, rules, language, steps, resume = '', job, beside = [], examples } = tapped;
+  const {
+    question,
+    rules,
+    language,
+    steps,
+    resume = '',
+    sums,
+    job,
+    beside = [],
+    examples,
+  } = tapped;
   const isEnglish = language === 'en';
   const given = steps.map(givenAt).join('\n');
   // A line typed in another language is outweighed by the taps, so each is looked at alone as well.
@@ -116,6 +129,7 @@ export function fitOf(answer: string, tapped: Tapped): Fit {
     asked: question,
     known: [question, job?.title ?? ''].join('\n'),
     company: job?.company ?? '',
+    ...(sums === undefined ? {} : { sums }),
     // Their words and the answer's are held together only where they're one language's.
     isEnglish: isEnglish && isTheirs,
   }).flatMap((one) => {
