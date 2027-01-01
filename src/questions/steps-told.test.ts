@@ -19,7 +19,7 @@ describe('what their words for what was going on tell besides', () => {
       'I was new and my manager came in and shouted at all of us',
       'The crew was short on the night run and it all went fine in the end',
     ])
-      expect(toldBesides(words), words).toEqual([]);
+      expect(toldBesides(words, 'any'), words).toEqual([]);
   });
 
   it('is what they did, where they say it, and not how it ended where they don’t', () => {
@@ -37,7 +37,7 @@ describe('what their words for what was going on tell besides', () => {
       "I wasn't sure it'd hold and rang him to ask",
       'I built my own sheet beside theirs, and now we had two of them to fill in',
     ])
-      expect(toldBesides(words), words).toEqual(['did']);
+      expect(toldBesides(words, 'any'), words).toEqual(['did']);
   });
 
   it('is both, where they tell it all', () => {
@@ -56,7 +56,31 @@ describe('what their words for what was going on tell besides', () => {
       'Two people rang in sick. I moved onto picking myself. Every boat left on time.',
       "I wrote the code out again and it didn't work",
     ])
-      expect(toldBesides(words), words).toEqual(['did', 'ended']);
+      expect(toldBesides(words, 'any'), words).toEqual(['did', 'ended']);
+  });
+
+  it('is never the mistake itself, where that’s what they’re telling', () => {
+    for (const words of [
+      'I deleted the wrong table in production by accident and we lost a day of orders',
+      'I pushed a bad config to the live site on a Friday and the site went down for an hour',
+      'I sent the wrong file to a customer and it went out to the whole list',
+      'I was rushing, so I sent the wrong file to the whole list and it went badly',
+      'I forgot to check the address and I sent the crate to the wrong port and it went late',
+      'We were short that week. I booked the crane for the wrong day. It never came.',
+      'The booking was for the wrong day and nobody saw it until the crane never came',
+    ])
+      expect(toldBesides(words, 'mistake'), words).toEqual([]);
+    for (const words of [
+      'I sent the wrong file to the whole list. I rang every one of them that afternoon',
+      'I’d been up all night and left the gate open, so I rang the yard to say so',
+    ])
+      expect(toldBesides(words, 'mistake'), words).toEqual(['did']);
+    for (const words of [
+      'I deleted the wrong table, so I restored it from the backup and we lost nothing',
+      'I forgot to book the crane. I rang the yard, they fitted us in, but we finished late',
+      'I sent a code to about 400 customers and it didn’t work. I had tested it, but only on my own account. I told my manager and we sent a new one that morning. It wasn’t a huge deal in the end.',
+    ])
+      expect(toldBesides(words, 'mistake'), words).toEqual(['did', 'ended']);
   });
 });
 
@@ -67,4 +91,6 @@ it('hears how it ended in what they say they did', () => {
   expect(saysItEnded('We agreed to try his plan, and I helped him build it')).toBe(false);
   expect(saysItEnded('I asked her to show me. It wasn’t any better.')).toBe(false);
   expect(saysItEnded('I’d like to make it better, so I asked her')).toBe(false);
+  // Why they did it, from some time before, is no end to it.
+  expect(saysItEnded('I asked for two days because we finished late the last time')).toBe(false);
 });

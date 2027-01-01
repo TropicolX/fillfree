@@ -4,6 +4,7 @@ import type { Profile } from '../../profiles/profile';
 import { choicesFor, type StepChoices } from '../../questions/choices/choices';
 import { workAt } from '../../questions/choices/line-of-work';
 import { saysItEnded, toldBesides } from '../../questions/steps-told';
+import { storyKindOf, type StoryKind } from '../../questions/themes';
 
 /*
  * How a story is told in three taps (SPEC 4.14, "Taps first, and the answer straight after"): what
@@ -44,11 +45,18 @@ export const choicesAt =
 
 /** A story as far as it's told: each step they gave, and those they passed. */
 export interface Telling {
+  /** The kind of story the question asks for, as a mistake is told differently. */
+  kind: StoryKind;
   given: Readonly<Partial<Record<StepName, Step>>>;
   passed: readonly StepName[];
 }
 
-export const NOTHING_YET: Telling = { given: {}, passed: [] };
+/** The story a question asks for, with nothing of it told. */
+export const nothingYet = (question: string): Telling => ({
+  kind: storyKindOf(question),
+  given: {},
+  passed: [],
+});
 
 /** A card as they left it: the story so far, what's in the line at each step, and where it was. */
 export interface Begun {
@@ -64,17 +72,17 @@ export interface Begun {
 const TELLS_IT = 12;
 
 /** What the words they said at a step tell besides, for the steps after it. */
-function toldBy({ words, by }: Step, at: StepName): readonly StepName[] {
+function toldBy({ words, by }: Step, at: StepName, kind: StoryKind): readonly StepName[] {
   if (by === 'tap' || words.split(/\s+/u).length < TELLS_IT) return [];
-  if (at === 'started') return toldBesides(words);
+  if (at === 'started') return toldBesides(words, kind);
   return saysItEnded(words) ? ['ended'] : [];
 }
 
 /** The steps nothing was given for, as what they said at one before says them too. */
-export const toldAlready = ({ given }: Telling): readonly StepName[] =>
+export const toldAlready = ({ kind, given }: Telling): readonly StepName[] =>
   STEPS.flatMap((step) => {
     const one = given[step];
-    return one === undefined ? [] : toldBy(one, step);
+    return one === undefined ? [] : toldBy(one, step, kind);
   }).filter((step) => given[step] === undefined);
 
 /** The step to ask next: the first that's neither given, nor passed, nor told already. */
@@ -98,7 +106,7 @@ export function withStep(
   choices: (about: string) => Readonly<Record<StepName, StepChoices>>,
 ): Telling {
   const now = at === 'started' ? choices(step.words) : undefined;
-  const told = toldBy(step, at);
+  const told = toldBy(step, at, telling.kind);
   const stays = (each: StepName, { words, by }: Step): boolean => {
     if (by === 'them') return true;
     if (told.includes(each)) return false;
@@ -110,13 +118,13 @@ export function withStep(
       return one !== undefined && (each === at || stays(each, one)) ? [[each, one]] : [];
     }),
   );
-  return { given, passed: telling.passed.filter((each) => each !== at) };
+  return { ...telling, given, passed: telling.passed.filter((each) => each !== at) };
 }
 
 /** The story with a step that nothing's given for passed, and so not asked again. */
-export const withoutStep = ({ given, passed }: Telling, at: StepName): Telling => ({
-  given,
-  passed: [...passed.filter((each) => each !== at), at],
+export const withoutStep = (telling: Telling, at: StepName): Telling => ({
+  ...telling,
+  passed: [...telling.passed.filter((each) => each !== at), at],
 });
 
 /**
