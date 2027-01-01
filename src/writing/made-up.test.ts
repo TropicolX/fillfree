@@ -429,13 +429,15 @@ describe('what a draft made up', () => {
     expect(said('I drove.', 'My manager drove me to the depot.')).toContain('I drove');
     // A deadline met is no meeting.
     expect(said('I met the deadline.', 'I hit the deadline.')).toEqual([]);
-    expect(said('I met the requirements.', 'I did all the job asked for.')).toEqual([]);
+    expect(said('I met the requirements.', 'It was late.')).toEqual([]);
+    expect(said('I met the harbour’s last deadline.', 'I hit the deadline.')).toEqual([]);
     expect(said('I met the crew about a deadline.', 'It was late.')).toEqual(['met the']);
     expect(said('I said why.', 'They said no. I told them why.')).toEqual([]);
     expect(said('I built it.', 'They asked for wood and built it.')).toEqual(['I built']);
     expect(said('I found the leak.', 'We asked around and found the leak.')).toEqual(['I found']);
     expect(said('I asked them to stay.', 'We asked them to stay.')).toEqual(['I asked']);
     expect(said('I asked them to stay.', 'They asked me to stay.')).toEqual([]);
+    expect(said('I fixed it.', 'My manager saw it was fixed and left.')).toEqual([]);
     // Who they are isn't what they did, and "it was fixed" doesn't say who by.
     expect(said('I coach the new ones.', 'My coach was off.')).toEqual([]);
     expect(said('I fixed the ramp.', 'I waited and it was fixed.')).toEqual([]);

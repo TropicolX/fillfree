@@ -134,7 +134,7 @@ const STILL_ASKED = String.raw`(?<= to [^,;.]*)(?:\p{L}+ly |also |just )?(?:put|
 
 /** What somebody asked for, needed or let them do, up to what was then done: it's no doing of theirs. */
 const ASKED = new RegExp(
-  String.raw`(?<!\p{L})(?:(?:ask|tell|told|want|need)\p{L}*|(?:let|help\p{L}*|got|had|made) (?:me|us)(?!\p{L})|\p{L}+ (?:it to )?(?:me|us) (?:how )?to(?! (?:the|an?|my|our|their|his|her|work)(?!\p{L}))(?!\p{L})|said to(?!\p{L}))(?:(?! (?:and|but|then|so) (?:then )?(?!${STILL_ASKED})${NEXT_DONE}(?!\p{L}))[^,;.])*`,
+  String.raw`(?<!\p{L})(?:(?:ask|tell|told|want|need)\p{L}*|(?:let|help\p{L}*|got|had|made) (?:me|us)(?!\p{L})|\p{L}+ (?:me|us) (?:how )?to(?! (?:the|an?|my|our|their|his|her|work)(?!\p{L}))(?!\p{L})|said to(?!\p{L}))(?:(?! (?:and|but|then|so) (?:then )?(?!${STILL_ASKED})${NEXT_DONE}(?!\p{L}))[^,;.])*`,
   'giu',
 );
 
@@ -167,8 +167,9 @@ function saidOf(told: string): Record<'mine' | 'ours' | 'theirs', Set<string>> {
       const who = isIt ? before : starts;
       if (who === undefined) continue;
       before = who;
-      const clauses = part.slice(isIt ? 0 : who.length).split(NEXT_CLAUSE);
-      const rest = isIt ? ['', ...clauses.slice(1)].join(' and ') : part.slice(who.length);
+      const rest = isIt
+        ? ['', ...part.split(NEXT_CLAUSE).slice(1)].join(' and ')
+        : part.slice(who.length);
       const isOurs = who.toLowerCase() === 'we';
       // "We asked them to stay" is still something they did together: the asking.
       const asking = (asked: string) => (isOurs ? (/^\p{L}+/u.exec(asked)?.[0] ?? ' ') : ' ');
@@ -207,8 +208,8 @@ function toldAsMine(text: string, told: string): string[] {
   return [...new Set(done.map(([words]) => words))];
 }
 
-/** What it was that's "with" somebody: "the mix-up with the customer", but not "fixed it with". */
-const THING_WITH = /^.* (?!(?:it|this|that|them) )([\p{L}’-]+) (?:with|alongside) /u;
+/** What it was that's "with" somebody: "the mix-up with the customer" */
+const THING_WITH = /^.* ([\p{L}’-]+) (?:with|alongside) /u;
 
 /** In "talked about the ramp with my mate" they're who it was talked about with, and it's no thing of theirs. */
 const NOT_TALKED_OF = String.raw`(?<!(?<!\p{L})(?:talk|sp[eo]ak|spoke|discuss|chat|plan|check|review|work|went|walk)\p{L}* (?:(?!(?:and|but|so|then) )[\p{L}’-]+ )*)`;
