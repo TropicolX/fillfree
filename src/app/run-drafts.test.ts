@@ -106,17 +106,21 @@ describe('a queued run’s drafts', () => {
       headline: 'Payments engineer',
       skills: [{ id: 'k1', name: 'Rust' }],
     });
+    const resumes: (string | undefined)[] = [];
     const from = async (profile: Profile | undefined) => {
       const { write, asked } = drafts([technical, writing], undefined, {
         profile: () => Promise.resolve(profile),
       });
       await write([{ id: 'q1', question: hard }], AT);
+      resumes.push(asked[0]?.resume);
       return asked.map(({ entry }) => entry.id);
     };
 
     expect(await from(engineer)).toEqual([technical.id]);
     // With no profile to go by, the newer.
     expect(await from(undefined)).toEqual([writing.id]);
+    // The resume goes with it, where there is one.
+    expect(resumes).toEqual([expect.stringContaining('Rust'), undefined]);
   });
 
   it('writes from a note on another shelf for every question it fits', async () => {

@@ -235,6 +235,48 @@ describe('the draft on a question the bank covers', () => {
     expect(other?.shown?.stories?.find(({ id }) => id === 'hidden')?.private).toBe(true);
   });
 
+  it('tells a story beside another’s words as they left them, and never one from a story made private since', async () => {
+    const bank = [1, 2].map((at) =>
+      BankEntry.parse({
+        ...STORY,
+        id: `story-${String(at)}`,
+        createdAt: at,
+        questionKinds: ['a-time-when'],
+        words: `I did ${String(at)} on the night ferry.`,
+      }),
+    );
+    const beside = async (
+      leave: (made: Awaited<ReturnType<typeof looked>>) => unknown,
+      isHidden = false,
+    ) => {
+      const made = await looked(
+        (world) => {
+          world.bank = bank;
+        },
+        [
+          field('e5', 'Tell us about a time you had to adapt quickly.', { kind: 'longText' }),
+          field('e6', 'Tell us about a time you solved a problem for a passenger.', {
+            kind: 'longText',
+          }),
+        ],
+      );
+      await made.app.writeDraft('e5');
+      await leave(made);
+      await settled();
+      const from = made.world.writings[0]?.answering.entry.id;
+      made.world.bank = bank.map((one) => (one.id === from ? { ...one, private: isHidden } : one));
+      await made.app.writeDraft('e6');
+      expect(made.world.writings).toHaveLength(2);
+      return made.world.writings[1]?.answering.shown?.beside;
+    };
+    expect(await beside(() => undefined)).toEqual(['I swapped the ferry rota round.']);
+    expect(await beside(({ app }) => app.fillDraft('e5', 'I swapped it, and asked.'))).toEqual([
+      'I swapped it, and asked.',
+    ]);
+    expect(await beside(({ app }) => app.fillDraft('e5', ' '))).toEqual([]);
+    expect(await beside(() => undefined, true)).toEqual([]);
+  });
+
   it('writes it their way: how they write, from the profile in use and the bank as it is then', async () => {
     const form = FORM();
     const made = panel(form, WRITER());

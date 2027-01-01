@@ -106,6 +106,31 @@ describe('a draft from the resume for now', () => {
     });
   });
 
+  it('is shown to the request for a story on the same form, though the bank has no entry for it', async () => {
+    const made = await filled((world) => {
+      world.heard = [];
+      world.bank = [
+        BankEntry.parse({
+          id: 'story-7',
+          createdAt: 1,
+          updatedAt: 1,
+          shelf: 'stories',
+          profileId: null,
+          where: { kind: 'job', name: 'Harbour Ferries' },
+          words: 'I disagreed with a teammate on sailing in fog, and we waited an hour.',
+          questionKinds: ['a-time-when', 'disagreement'],
+        }),
+      ];
+    });
+    await made.app.resume('e5');
+    await made.app.writeDraft('e5');
+    await made.app.writeDraft('e8');
+    expect(made.world.writings.at(-1)?.answering).toMatchObject({
+      entry: { id: 'story-7' },
+      shown: { beside: ['I swapped the ferry rota round.'] },
+    });
+  });
+
   it('keeps its fill in the application’s record naming no entry: a line of the resume isn’t the bank’s', async () => {
     const made = await filled();
     await made.app.resume('e5');

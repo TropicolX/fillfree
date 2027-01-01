@@ -98,6 +98,8 @@ interface Held {
    * a card keeps one change at most, of what's in the form now.
    */
   kept?: Promise<string | undefined>;
+  /** What they last filled in from its card, which is what the form has: the draft's is as it came. */
+  filled?: string;
   /** The reason given with "Not quite me" on the card (DESIGN 6): it takes no more after one. */
   reason?: NotQuite;
   /** What they found wrong with the last draft, where it's to be written again for it. */
@@ -171,8 +173,8 @@ export function drafting(
 
   /**
    * What a story is told beside here (SPEC 4.14): their other stories that fit the question and no
-   * other here has, and what the form's other drafts say. Each is as the bank has it now, so one
-   * made private or deleted since is in neither.
+   * other here has, and what the form's other drafts say, as they left them. Each is as the bank has
+   * it now: a story deleted since is in neither, and a draft from one made private isn't shown.
    */
   const shownWith = (one: Held, entries: readonly BankEntry[]): Shown => {
     const now = new Map(entries.map((entry) => [entry.id, entry]));
@@ -183,9 +185,9 @@ export function drafting(
         const story = now.get(id);
         return story?.shelf !== 'stories' || taken.has(id) ? [] : [story];
       }),
-      beside: others.flatMap(({ draft, entry }) =>
-        draft.words !== '' && (isPressed(entry) || now.get(entry.id)?.private === false)
-          ? [draft.box ?? draft.words]
+      beside: others.flatMap(({ draft, entry, filled = draft.box ?? draft.words }) =>
+        filled.trim() !== '' && (isPressed(entry) || now.get(entry.id)?.private === false)
+          ? [filled]
           : [],
       ),
     };
@@ -779,6 +781,7 @@ export function drafting(
     filled: (id: string, words: string): void => {
       const one = shown(id);
       if (one === undefined) return;
+      one.filled = words;
       if (one.application !== undefined) {
         const from = isPressed(one.entry) || words.trim() === '' ? undefined : one.entry.id;
         records
