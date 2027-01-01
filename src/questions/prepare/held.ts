@@ -39,7 +39,7 @@ const NOT_SAID = /https?:|www\.|@\w|[[\]{}<>]/u;
  * is said after it: "other teams see it first" is an answer.
  */
 const WAY_OUT =
-  /^(?:none of (?:these|the above)\b|(?:something else|other|not applicable|n\/?a|skip(?: this)?)(?=\s*(?:[^\p{L}\p{N}\s-]|$)))/iu;
+  /^(?:none of (?:these|the above)\b|(?:something else|other|not applicable|n\/?a|skip(?: this)?)(?=\s*(?:[^\p{L}\p{N}\s-]|-\s|$)))/iu;
 
 /** What's on a poster and in no mouth: a virtue, a benefit, or "why, not just what". */
 const ON_A_POSTER = any(

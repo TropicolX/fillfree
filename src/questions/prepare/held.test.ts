@@ -56,7 +56,12 @@ describe('the steps a card asks', () => {
       'all 28 crossings are on one list',
       GOOD,
     ]);
-    for (const counted of ['it cut late boats by 5%', 'the list loads in 2.5 seconds']) {
+    for (const counted of [
+      'it cut late boats by 5%',
+      'the list loads in 2.5 seconds',
+      'it took fifteen minutes off the turnaround',
+      'a dozen boats a day',
+    ]) {
       expect(names([counted, GOOD, ALSO]), counted).toEqual([GOOD, ALSO]);
     }
     expect(names(['two lists, one for each pier', '4 of us read it', GOOD])).toHaveLength(3);
@@ -71,6 +76,7 @@ describe('the steps a card asks', () => {
       'Something else',
       'Other',
       'Other (please say)',
+      'Other - please say',
       'N/A',
       'Skip this',
       '',
