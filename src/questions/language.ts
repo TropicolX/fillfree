@@ -155,6 +155,37 @@ export function languageOf(text: string): Language | undefined {
   return best[0];
 }
 
+/**
+ * The short words a story is told with, which a question seldom has: "I", "had", "it", "then". A word
+ * several of them use is on each one's list, as above. They're kept apart from those, as they tell a
+ * story's language from another's and would say too much of a label ("to", "a").
+ */
+const TOLD: Readonly<Record<Language, string>> = {
+  en: 'a an to it of in on at had got but then we our us me i he she them there when all is so',
+  de: 'der die das den dem ein einen zu im am auf an in habe hat haben war aber dann es er alles so da',
+  fr: 'le la un de du au à a il elle on que qui mais ai était pas dans sur ce lui tout les',
+  es: 'el la un de del al a que lo le se me mi fue pero cuando todo no sin les había yo',
+  nl: 'ik de dat niet was die te op er maar heb werd naar om van in is we zo alles toen',
+  pt: 'o a um que eu do da de no na ao à se me foi mas tudo lhe era ele ela',
+  it: 'la le lo un di del al a che ho ha non si mi ma i era tutto alla in da ci è',
+  sv: 'jag det den som på var inte av till är vi de så men i då allt fick han hon mig',
+  no: 'jeg det den som på var ikke av til er vi de så men i da alt fikk han hun meg',
+  da: 'jeg det den som på var ikke af til er vi de så men i da alt fik han hun mig',
+};
+/**
+ * Whether somebody told something in another language than this, as little as it may be: "un cliente
+ * recibió el pedido equivocado" has none of the words that tell a question's. What's too short to
+ * tell is taken for English.
+ */
+export function isToldInAnother(text: string, language: Language): boolean {
+  const words = new Set(text.toLowerCase().match(/\p{L}+/gu) ?? []);
+  const countOf = (one: Language) =>
+    new Set([...COMMON[one], ...TOLD[one].split(' ')]).intersection(words).size;
+  const its = countOf(language);
+  const others = Math.max(...LANGUAGES.filter((one) => one !== language).map(countOf));
+  return (others >= 2 && others > its) || (language !== 'en' && its < 2);
+}
+
 /** The language to answer a question in: its own, else its posting's, else English. */
 export const answerLanguage = (question: string, posting = ''): Language =>
   languageOf(question) ?? languageOf(posting) ?? 'en';
