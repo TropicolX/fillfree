@@ -145,7 +145,7 @@ describe('the habits that give an answer away', () => {
       'I learned a lot in lessons.',
       'I learned the guitar through lessons.',
       'I gave them a lesson in how to use the till.',
-      'One of them had learned the whole lesson by heart.',
+      'One of them had learned the lesson by heart.',
       'In that lesson we learned the knots.',
       'I learned how the tannoy works from the mate.',
     ])
