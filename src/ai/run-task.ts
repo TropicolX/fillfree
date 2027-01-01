@@ -1,6 +1,6 @@
 import { logger } from '../lib/logger';
 import { ProviderError, toProviderError } from './errors';
-import type { Provider, Usage } from './provider';
+import type { Provider, TextAnswer, Usage } from './provider';
 import { withRetry, type RetryOptions } from './retry';
 import { route, type Needs, type NoRoute } from './router';
 import { usedUpUntil, type Spent } from './spent';
@@ -11,11 +11,19 @@ export interface Task<T> {
   /** Names the task in the usage log ("tailor resume"). */
   name: string;
   needs: Needs;
-  run(
-    provider: Provider,
-    signal?: AbortSignal,
-  ): Promise<{ value: T; model: string; usage?: Usage }>;
+  run(provider: Provider, signal?: AbortSignal): Promise<Ran<T>>;
 }
+
+/** Which model answered, and what its request used. */
+type Used = Pick<TextAnswer, 'model' | 'usage'>;
+
+/**
+ * What a task gives back. One that has what it needs before its request has ended, as some of an
+ * answer can be enough, gives that at once, and what the request used once it ends (`ends`).
+ */
+export type Ran<T> = { value: T } & (
+  (Used & { ends?: never }) | { ends: Promise<Used>; model?: never; usage?: never }
+);
 
 export interface TaskContext {
   connected: readonly Provider[];
@@ -126,7 +134,13 @@ async function runOn<T>(provider: Provider, task: Task<T>, context: TaskContext)
         },
       },
     );
-    await note('ok', answer.model, answer.usage);
+    if (answer.ends !== undefined) {
+      // Nobody waits for it, and it's a request all the same: it's logged as it ends.
+      void answer.ends.then(
+        ({ model, usage }) => note('ok', model, usage),
+        (error: unknown) => note(toProviderError(error, context.signal).kind),
+      );
+    } else await note('ok', answer.model, answer.usage);
     return answer.value;
   } catch (thrown) {
     const error = toProviderError(thrown, context.signal);

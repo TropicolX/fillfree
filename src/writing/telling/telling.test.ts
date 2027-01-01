@@ -3,7 +3,15 @@ import { runTask } from '../../ai/run-task';
 import { scriptedProvider } from '../../ai/scripted-provider';
 import { EXAMPLES } from '../examples';
 import { SHAPES } from './shapes';
-import { endsBadly, FITS, isTold, tellTask, type Fact, type Telling } from './telling';
+import {
+  endsBadly,
+  FITS,
+  isTold,
+  tellTask,
+  type Fact,
+  type Telling,
+  type Version,
+} from './telling';
 
 /* The one request that tells a story three ways (SPEC 4.14), on a made-up deckhand's night. */
 
@@ -330,6 +338,99 @@ describe('the request that tells a story', () => {
     const late = (await sent({ facts: [inTheirWords, ...ended('it sailed an hour late')] })).user;
     expect(late).toContain('the honest one about how it ended');
     expect(late).not.toContain('joined to what they chose to do');
+  });
+
+  it('gives back the first version that’s enough as the last of it is typed, and not before', async () => {
+    const one = (text: string) => ({ sentences: [{ ...SENTENCE, text }] });
+    const json = JSON.stringify({
+      versions: [one('Late.'), one('It sailed.'), one('In the end.')],
+    });
+    const at = json.indexOf(',{"sentences":[{"text":"In');
+    const [rest, used] = [
+      Promise.withResolvers<undefined>(),
+      { inputTokens: 900, outputTokens: 3 },
+    ];
+    const asked: string[] = [];
+    const isEnough = ({ sentences: [first] }: Version) => {
+      asked.push(first?.text ?? '');
+      return first?.text !== 'Late.';
+    };
+    const typing = (...typed: (string | Promise<unknown>)[]) =>
+      tellTask(TELLING, isEnough).run(scriptedProvider([{ typed, usage: used }]));
+
+    const early = await typing(...json.slice(0, at).split(/(?<=,)/u), rest.promise, json.slice(at));
+    expect(early.value).toEqual({ versions: [one('Late.'), one('It sailed.')] });
+    // Each was read once, and the third's for nobody to wait for.
+    expect(asked).toEqual(['Late.', 'It sailed.']);
+    rest.resolve(undefined);
+    expect(await early.ends).toMatchObject({ model: 'scripted', usage: used });
+
+    // Nothing's given back early where none is enough, or none's in the shape asked for.
+    asked.length = 0;
+    const none = { versions: [one('Late.'), one('Late.')] };
+    expect(await typing(JSON.stringify(none))).toEqual({
+      value: none,
+      model: 'scripted',
+      usage: used,
+    });
+    const other = typing('{"versions":[{"sentences":"It sailed."}', ']}');
+    await expect(other).rejects.toMatchObject({ kind: 'invalid-output' });
+    expect(asked).toEqual(['Late.']);
+  });
+
+  it('gives none back early where it says the facts are no answer, or hasn’t said they are', async () => {
+    const asked: string[] = [];
+    const isEnough = ({ sentences: [first] }: Version) => {
+      asked.push(first?.text ?? '');
+      return true;
+    };
+    const { versions } = VERSIONS;
+    for (const said of [
+      { fits: false, versions },
+      { versions, fits: true },
+    ]) {
+      const json = JSON.stringify(said);
+      const provider = scriptedProvider([{ typed: [json.slice(0, -1), json.slice(-1)] }]);
+      const { value } = await tellTask({ ...TELLING, asksFit: true }, isEnough).run(provider);
+      expect(value.versions).toEqual(versions);
+      expect(value.fits).not.toBe(!said.fits);
+    }
+    // The second's only once it has said so, last of all.
+    expect(asked).toEqual(['It sailed.']);
+  });
+
+  it('reads one that’s typed again from its start', async () => {
+    const isEnough = ({ sentences }: Version) => sentences.length === 2;
+    const provider = scriptedProvider([]);
+    const json = (count: number) =>
+      JSON.stringify({ versions: [{ sentences: Array.from({ length: count }, () => SENTENCE) }] });
+    const again = await tellTask(TELLING, isEnough).run({
+      ...provider,
+      structured: ({ onText }) => {
+        for (const soFar of [json(1), '{', json(2)]) onText?.(soFar);
+        return new Promise(() => undefined);
+      },
+    });
+    expect(again.value.versions).toEqual([{ sentences: [SENTENCE, SENTENCE] }]);
+  });
+
+  it('reads none early that lacks which part a sentence answers, where there are two', async () => {
+    const asked: Version[] = [];
+    const isEnough = (version: Version) => {
+      asked.push(version);
+      return true;
+    };
+    const two = { ...TELLING, parts: ['What happened?', 'What did you do?'] };
+    const typing = (sentence: object) =>
+      tellTask(two, isEnough).run(
+        scriptedProvider([
+          { typed: [JSON.stringify({ versions: [{ sentences: [sentence] }] }).slice(0, -1), '}'] },
+        ]),
+      );
+    await expect(typing(SENTENCE)).rejects.toMatchObject({ kind: 'invalid-output' });
+    expect(asked).toEqual([]);
+    const { value } = await typing({ ...SENTENCE, part: 1 });
+    expect(asked).toEqual(value.versions);
   });
 
   it('is in the question’s language', async () => {

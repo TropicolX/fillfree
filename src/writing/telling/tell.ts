@@ -24,10 +24,10 @@ import {
   whenWords,
   type Answering,
 } from '../write';
-import { chosen, type Judged, type Refused } from './choose';
+import { chosen, isGoodAsIs, type Judged, type Refused } from './choose';
 import { lengthFor } from './length';
 import { nextShape } from './shapes';
-import { isTold, tellTask, type Fact, type Telling, type Versions } from './telling';
+import { isTold, tellTask, type Fact, type Telling, type Version, type Versions } from './telling';
 
 /*
  * A story they've told, written as an answer (SPEC 4.14, "Answers that sound like a person wrote
@@ -216,7 +216,8 @@ const wrongWith = (all: readonly Judged[]): string[] =>
   ].slice(0, MOST_WRONG);
 
 /**
- * A story as an answer, from the person's AI (`ask` runs each request): the best of three, or of
+ * A story as an answer, from the person's AI (`ask` runs each request): the first of three that's
+ * good as it is, which is all anybody waits for, or the best of them where none is, or of
  * three more. Where every one still breaks a rule of the question's and nothing else, the best of
  * those, with the rule for the card to say. Nothing where the first request fails, and the card
  * then offers their own words.
@@ -224,12 +225,13 @@ const wrongWith = (all: readonly Judged[]): string[] =>
 export async function tellStory(answering: Answering, ask: Ask): Promise<Checked | undefined> {
   const first = tellingOf(answering);
   const shape = first.shape.id;
+  const isEnough = (version: Version) => isGoodAsIs(version, first);
   const turnedDown: Judged[] = [];
   let telling = first;
   for (let tried = 1; tried <= MOST_TRIES; tried += 1) {
     let answer: Versions;
     try {
-      answer = await ask(tellTask(telling));
+      answer = await ask(tellTask(telling, isEnough));
     } catch {
       if (tried === 1) return undefined;
       break;
