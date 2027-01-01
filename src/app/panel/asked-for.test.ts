@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Profile } from '../../profiles/profile';
 import { jobReads } from '../job-reads';
-import { askedForIn } from './asked-for';
+import { askedForIn, suggestFrom } from './asked-for';
 
 /* What a question their AI sorts is read with, for a made-up employer's posting and person. */
 
@@ -77,4 +77,23 @@ describe('what a question is read with', () => {
     expect([asked.job, asked.company, asked.posting]).toEqual([undefined, undefined, undefined]);
     expect(asked.resume).toContain('Radar plotting');
   });
+});
+
+it('suggests what to tap from all of it, and from nothing with no resume', async () => {
+  const QUESTION = 'Tell us about a time you disagreed with a teammate.';
+  const asked = await given()(HERE);
+  expect(suggestFrom(QUESTION, 'Deck Officer at Kelp Ferries', asked)).toEqual({
+    question: QUESTION,
+    where: 'Deck Officer at Kelp Ferries',
+    resume: asked.resume,
+    job: { title: 'Harbour Pilot', company: 'Harbour Ferries', posting: asked.posting },
+  });
+  // What isn't known of the job is left out of the request.
+  expect(suggestFrom(QUESTION, undefined, { resume: 'Deck Officer' })?.job).toEqual({
+    title: '',
+    company: '',
+    posting: '',
+  });
+  const nobody = await given({ inUse: () => Promise.resolve(undefined) })(HERE);
+  expect(suggestFrom(QUESTION, undefined, nobody)).toBeUndefined();
 });

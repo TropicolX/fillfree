@@ -32,8 +32,8 @@ const MOMENT = {
   did: ['I rang it', 'I asked the mate to', 'I waited with them', 'I let it go'],
   ended: ['We sailed on time', 'We sailed late', 'We swapped berths', 'Nobody rang'],
 } as const;
-const withTheirs = choicesAt(QUESTION, PROFILE, { theirs: [MOMENT] });
-const suggested = (about?: string) => withTheirs({ where: AT, about });
+const suggested = (about?: string, isLate = false) =>
+  choices({ where: AT, about, theirs: [MOMENT], isLate });
 
 const tap = (words: string): Step => ({ words, by: 'tap' });
 const theirs = (words: string): Step => ({ words, by: 'them' });
@@ -57,6 +57,9 @@ describe('a story told in three taps', () => {
     );
     // Their AI's, where it suggested any.
     expect(suggested().started.first[0]).toBe(MOMENT.about);
+    // Behind "Something else" where the card was up before they came.
+    expect(suggested(undefined, true).started.first).toEqual(software.about.first);
+    expect(suggested(undefined, true).started.other[0]).toBe(MOMENT.about);
     expect(suggested().did).toEqual(software.did);
     // And what goes with one of those, once it's tapped.
     expect(suggested(MOMENT.about).did.first).toEqual(MOMENT.did);

@@ -177,6 +177,7 @@ export function FormCard({
               begun={story.begun}
               onBegun={onHoldStory}
               choicesAt={story.choicesAt}
+              theirs={story.theirs}
               writes={story.writes}
               takeFocus={dealt}
               onDone={(steps, where) => {

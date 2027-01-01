@@ -1,10 +1,12 @@
 import type { Steps, Where } from '../../bank/entry';
 import type { Answers } from '../../engine/plan';
+import type { Moment } from '../../questions/choices/suggested';
 import { namedOn } from '../../writing/people';
 import type { Card } from './cards';
 import type { Desk } from './desk';
-import type { Applying, PanelServices } from './seen';
+import type { Applying, PanelServices, Seen } from './seen';
 import { tappedFields, wheresFrom } from './story';
+import { applicationAt } from './drafts';
 import { choicesAt, type Begun } from './three-taps';
 
 /** What the story card's question is chosen from: the answer bank, and the kinds turned off. */
@@ -27,6 +29,9 @@ interface Told {
 
 const NOT_YET: Told = { words: '', closed: false };
 
+/** The application a request is logged against, where there's one. */
+type Application = ReturnType<typeof applicationAt>;
+
 /** Where a story was told: the tab, the application's title there, and the question. */
 const placeOf = (tabId: number, title: string, question: string): string =>
   JSON.stringify([tabId, title, question]);
@@ -35,7 +40,7 @@ const placeOf = (tabId: number, title: string, question: string): string =>
  * The story card in the side panel (SPEC 4.14): what it shows, and keeping what it's told. What
  * came of each is held for the panel's life by where it was told, so a card closed stays closed
  * after a fresh look at the same form, and another application asking the same question has a card
- * of its own.
+ * of its own. Their AI is asked once for each what could be tapped, as its form is read.
  */
 export function telling(
   desk: Pick<Desk, 'seen' | 'show'>,
@@ -45,6 +50,8 @@ export function telling(
   const told = new Map<string, Told>();
   /** Each card not done yet as they left it, for it to be as it was after a look at another tab. */
   const begun = new Map<string, Begun>();
+  /** What their AI suggests could be tapped, asked once for each: none until it comes. */
+  const suggested = new Map<string, readonly Moment[]>();
   /** The story the panel shows now, and where it's told. */
   const shown = () => {
     const seen = desk.seen();
@@ -62,7 +69,36 @@ export function telling(
     }
   };
 
+  /**
+   * The panel with what their AI suggested for the story card on it, which whatever waited on the
+   * page as it came didn't see. The same object where it has that already.
+   */
+  const latest = (seen: Seen): Seen => {
+    if (seen.is !== 'application' || seen.story?.writes !== true) return seen;
+    const { story } = seen;
+    const theirs = suggested.get(placeOf(seen.tabId, seen.title, story.question)) ?? [];
+    return theirs.length === 0 || theirs === story.theirs
+      ? seen
+      : { ...seen, story: { ...story, theirs } };
+  };
+
+  /** Asks their AI what could be tapped for a card, once, and offers it where the card still is. */
+  const ask = (at: string, question: string, where: string | undefined, by: Application): void => {
+    if (stories?.suggest === undefined || suggested.has(at)) return;
+    suggested.set(at, []);
+    void stories
+      .suggest(question, where, by)
+      .catch(() => [])
+      .then((moments) => {
+        suggested.set(at, moments);
+        const now = shown();
+        if (now?.at === at) desk.show(latest(now.seen));
+      });
+  };
+
   return {
+    latest,
+
     /** Read beside the look's other reads; nothing where it can't be read, and no card then. */
     asking: (): Promise<StoryAsking | undefined> =>
       stories?.asking().catch(() => undefined) ?? Promise.resolve(undefined),
@@ -73,7 +109,7 @@ export function telling(
      * what was told here before.
      */
     storyOf: (
-      { tabId, title }: { tabId: number; title: string },
+      { tabId, title, address }: { tabId: number; title: string; address?: string | undefined },
       card: Card,
       { profile }: Answers,
       asking: StoryAsking | undefined,
@@ -81,14 +117,20 @@ export function telling(
       if (stories === undefined) return null;
       const at = placeOf(tabId, title, card.question);
       const { words, closed } = told.get(at) ?? NOT_YET;
+      const wheres = wheresFrom(profile);
+      const writes = asking?.canHear === true;
+      // Asked as the form is read, for its choices to be there by the time the card is.
+      if (writes && !closed)
+        ask(at, card.question, wheres.firstWords, applicationAt(address, title));
       return {
         id: card.id,
         question: card.question,
         choicesAt: choicesAt(card.question, profile),
-        wheres: wheresFrom(profile),
+        theirs: writes ? (suggested.get(at) ?? []) : [],
+        wheres,
         // What the profile names, and its skills: nobody, where they say one themselves.
         known: [...namedOn(profile), ...(profile?.skills ?? []).map(({ name }) => name)],
-        writes: asking?.canHear === true,
+        writes,
         begun: begun.get(at),
         closed,
         told: words,

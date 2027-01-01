@@ -125,6 +125,8 @@ export interface Wheres {
   whereOf: (id: string) => Where | undefined;
   /** Where it's taken to be until they say: none where the resume has no job or school. */
   first?: string;
+  /** The same in words, for their AI: "Fleet planner at Kelpline Ports". */
+  firstWords?: string;
 }
 
 /** The places a story can have happened that aren't a job on the resume. */
@@ -149,15 +151,28 @@ export function wheresFrom(profile: Profile | undefined): Wheres {
     (company) => company !== '',
   );
   const jobs = companies.map((company) => ({ id: `job:${company}`, words: company }));
-  const first = jobs[0]?.id ?? ((profile?.education ?? []).length > 0 ? 'school' : undefined);
+  const [last] = latest.filter(({ company }) => company.trim() !== '');
   return {
-    ...(first === undefined ? {} : { first }),
+    ...firstOf(last, (profile?.education ?? []).length > 0),
     choices: [...jobs, ...PLACES.map(({ id, words }) => ({ id, words }))],
     whereOf: (id) => {
       if (id.startsWith('job:')) return { kind: 'job', name: id.slice('job:'.length) };
       const place = PLACES.find((each) => each.id === id);
       return place === undefined ? undefined : { kind: place.kind, name: place.words };
     },
+  };
+}
+
+/** Where a story is taken to be until they say, known by its choice, and in words. */
+function firstOf(
+  job: Profile['experience'][number] | undefined,
+  hasSchool: boolean,
+): Pick<Wheres, 'first' | 'firstWords'> {
+  if (job === undefined) return hasSchool ? { first: 'school', firstWords: 'school' } : {};
+  const [title, company] = [job.title.trim(), job.company.trim()];
+  return {
+    first: `job:${company}`,
+    firstWords: title === '' ? company : `${title} at ${company}`,
   };
 }
 

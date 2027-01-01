@@ -83,7 +83,12 @@ describe('a question whose wording doesn’t say its kind', () => {
     await settled();
 
     expect(world.sortsAsked).toEqual([UNCLEAR]);
-    expect(world.askedFor).toEqual([['sort', { address: ADDRESS, title: TITLE }]]);
+    // And then once more, as a story, for what could be tapped to tell it.
+    const here = { address: ADDRESS, title: TITLE };
+    expect(world.askedFor).toEqual([
+      ['sort', here],
+      ['moments', here],
+    ]);
     expect(application(app.seen()).story).toMatchObject({ id: 'e5', question: UNCLEAR });
   });
 

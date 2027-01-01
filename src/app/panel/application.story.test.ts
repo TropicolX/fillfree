@@ -142,9 +142,14 @@ describe('the story card in the side panel', () => {
   it('holds the card as they left it, for when they’re back from another tab', async () => {
     const { app, world } = await filled();
     const begun = {
-      telling: { kind: 'disagreement', given: { started: TAPPED.started ?? undefined }, passed: [] },
+      telling: {
+        kind: 'disagreement',
+        given: { started: TAPPED.started ?? undefined },
+        passed: [],
+      },
       typed: { did: 'I rang' },
       place: 'school',
+      isLate: false,
     } as Begun;
     const story = () => application(app.seen()).story;
     expect(story()?.begun).toBeUndefined();

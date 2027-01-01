@@ -43,13 +43,17 @@ describe('where a story could have happened', () => {
   });
 
   it('is taken to be at the latest job, or at school where there’s none', () => {
-    expect(wheresFrom(profile).first).toBe('job:Harbour Ferries');
+    expect(wheresFrom(profile)).toMatchObject({
+      first: 'job:Harbour Ferries',
+      firstWords: 'Deck officer at Harbour Ferries',
+    });
     const student = Profile.parse({
       ...profile,
       experience: [],
       education: [{ id: 's1', institution: 'Harbour College' }],
     });
-    const { first, whereOf } = wheresFrom(student);
+    const { first, firstWords, whereOf } = wheresFrom(student);
+    expect(firstWords).toBe('school');
     expect(whereOf(first ?? '')).toEqual({ kind: 'school', name: 'School' });
     expect(wheresFrom(Profile.parse({ ...profile, experience: [] })).first).toBeUndefined();
   });

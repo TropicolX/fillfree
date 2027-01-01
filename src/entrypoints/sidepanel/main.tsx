@@ -11,7 +11,7 @@ import type { TemplateId } from '../../documents/template-ids';
 import { KeptLetters } from '../../letters/kept-letters';
 import { answersOf, answersWithKept, profileInUse } from '../../app/answers';
 import { sessionOpenedTabs } from '../../app/opened-for';
-import { askedForIn } from '../../app/panel/asked-for';
+import { askedForIn, suggestFrom } from '../../app/panel/asked-for';
 import { FinishSetupInPanel } from '../../app/onboarding/FinishSetup';
 import { searchView } from '../../app/panel/search-glance';
 import { newJobFits } from '../../app/panel/new-job-fits';
@@ -26,6 +26,7 @@ import { chatGptAccount } from '../../ai/chatgpt/browser-account';
 import { Connections, forWork, providerFor } from '../../ai/connections';
 import { UsageLog } from '../../ai/usage-log';
 import { runOnYourAi, yourAis } from '../../ai/your-ai';
+import { momentsFor } from '../../questions/choices/suggested';
 import { matchKept } from '../../questions/match-kept';
 import { sortQuestion } from '../../questions/sort';
 import { viewsFor } from '../../questions/views';
@@ -95,6 +96,12 @@ const HEARING_TAKES_AT_MOST = 20_000;
  * the pages they read take longer than a request on a posting, and the card says it's searching.
  */
 const SEARCHING_TAKES_AT_MOST = 60_000;
+/**
+ * How long a story's choices wait for the person's AI, in ms: it's asked for them as the form is
+ * read, and they're still of use once the card is up, behind "Something else".
+ */
+const SUGGESTING_TAKES_AT_MOST = 45_000;
+
 /**
  * How long the draft on a question's card waits for their AI, in ms (DESIGN 6): the card says it's
  * writing meanwhile, and offers their own words after.
@@ -258,6 +265,22 @@ async function start() {
       keep: (story, id) => sources.bank.keepStory(story, id),
       // What a question's one tap question was told, kept on the entry it asked about.
       settle: (id, settled) => sources.bank.update(id, (entry) => settle(entry, settled)),
+      // What could be tapped to tell one, in one request logged against the application.
+      suggest: async (question, where, application) => {
+        const from = suggestFrom(question, where, await askedFor(application));
+        if (from === undefined) return [];
+        return momentsFor(from, (task) =>
+          runOnYourAi(task, {
+            connections,
+            build: (connection) => providerFor(connection, working),
+            onDevice: () => readyOnDevice(deps.languageModel),
+            log: usage,
+            ...(application === undefined ? {} : { application }),
+            // The card has fillfree's own choices meanwhile, and after.
+            signal: AbortSignal.timeout(SUGGESTING_TAKES_AT_MOST),
+          }),
+        );
+      },
     },
     // What a how-you-work card gave, kept on the how-I-work shelf under the profile in use until
     // they share it (SPEC 4.14).

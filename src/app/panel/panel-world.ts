@@ -9,6 +9,7 @@ import type { CompanyHere } from '../../companies/here';
 import type { NoAiChoice } from '../../companies/no-ai-choice';
 import type { Theirs } from '../../companies/leftover';
 import type { FieldOption } from '../../page/snapshot/fields';
+import type { Moment } from '../../questions/choices/suggested';
 import type { QuestionKind } from '../../questions/kind-names';
 import type { Sorted } from '../../questions/sort';
 import type { PostingHooks } from '../../research/ai-hooks';
@@ -175,6 +176,12 @@ export interface World {
   shareFails: boolean;
   /** Each kind they said not to ask about again. */
   turnedOff: QuestionKind[];
+  /** What their AI suggests could be tapped to tell a story, or that it fails. */
+  moments: readonly Moment[] | 'fails';
+  /** Each question their AI was asked that for, and where the story was taken to be. */
+  momentsAsked: [question: string, where: string | undefined][];
+  /** Where a test holds those back: how to let each go, in the order they were asked. */
+  momentsHeld: (() => void)[] | null;
   /** The views their AI suggests for an opinion question, or that it fails. */
   views: readonly string[] | 'fails';
   /** Each opinion question their AI was asked for views on. */
@@ -246,11 +253,11 @@ export interface World {
   /** Where a test holds the searches back: how to let each go. */
   searchesHeld: (() => void)[] | null;
   /**
-   * The application each tap card's request to their AI was for, in turn: views, a sort, hooks, a
-   * site read or a search, and the application, none where it wasn't known.
+   * The application each capture card's request to their AI was for, in turn: a story's choices,
+   * views, a sort, hooks, a site read or a search, and the application, none where it wasn't known.
    */
   askedFor: [
-    'views' | 'ways' | 'sort' | 'match' | 'hooks' | 'site' | 'search',
+    'moments' | 'views' | 'ways' | 'sort' | 'match' | 'hooks' | 'site' | 'search',
     UsageApplication | undefined,
   ][];
   /** What the person's AI writes for a question's draft, checked, or that the request fails. */

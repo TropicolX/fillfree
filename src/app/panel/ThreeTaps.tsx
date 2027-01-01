@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Button as PlainButton, Form } from 'react-aria-components';
 import type { Steps, Where } from '../../bank/entry';
 import { STEPS } from '../../bank/steps';
+import type { Moment } from '../../questions/choices/suggested';
 import { Asked, ForYou } from '../../ui/components/Asked';
 import { Button } from '../../ui/components/Button';
 import card from '../../ui/components/card.module.css';
@@ -33,6 +34,9 @@ const ELSE = 'else';
 /** What a step shows: its four choices, the four quieter ones, or only the line for their own. */
 type View = 'first' | 'other' | 'own';
 
+/** What their AI suggests where it suggests nothing. */
+const NONE: readonly Moment[] = [];
+
 /** Where something was, as its line says it. */
 const atPlace = ({ kind, name }: Where) => (kind === 'job' ? `At ${name}` : name);
 
@@ -49,6 +53,8 @@ const check = (
  * their own words are a line under the taps at every step, typed or said, which a whole story can
  * be told in at once. What they've tapped stays over the step they're at, and is the way back.
  * Where it was isn't asked: it's the job they're in or had last, unless they say somewhere else.
+ * What their AI suggests is for that job alone. Where it comes with the card up, the choices on
+ * show stay as they are, and it's behind "Something else".
  */
 export function ThreeTaps({
   question,
@@ -56,6 +62,7 @@ export function ThreeTaps({
   begun,
   onBegun,
   choicesAt,
+  theirs = NONE,
   writes,
   onDone,
   onSkip,
@@ -73,6 +80,8 @@ export function ThreeTaps({
   /** Each change to it, for it to be there again when they're back. */
   onBegun?: (begun: Begun) => void;
   choicesAt: ChoicesAt;
+  /** What their AI suggests for where it's taken to be, once that's come. */
+  theirs?: readonly Moment[];
   /** Whether their AI writes the answer from it: without one, it's what they tapped. */
   writes: boolean;
   /**
@@ -102,6 +111,9 @@ export function ThreeTaps({
   // What's in the line at each step, kept where a choice was tapped over it or they went elsewhere.
   const [typed, setTyped] = useState(begun?.typed ?? {});
   const [done, setDone] = useState(false);
+  const [isLate] = useState(begun?.isLate ?? theirs.length === 0);
+  // What their AI suggests as they last asked for other choices: none changes while it's on show.
+  const [suggested, setSuggested] = useState(theirs);
   const heading = useRef<HTMLHeadingElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const line = useRef<HTMLTextAreaElement>(null);
@@ -113,8 +125,8 @@ export function ThreeTaps({
     keeps.current = onBegun;
   }, [onBegun]);
   useEffect(() => {
-    keeps.current?.({ telling, typed, place });
-  }, [telling, typed, place]);
+    keeps.current?.({ telling, typed, place, isLate });
+  }, [telling, typed, place, isLate]);
 
   const words = typed[at] ?? '';
   const setWords = (said: string) => {
@@ -122,7 +134,9 @@ export function ThreeTaps({
   };
   const where = place === undefined ? undefined : places.whereOf(place);
   const about = telling.given.started?.words;
-  const choices = choicesAt({ where, about });
+  const choicesFrom = (now: string | undefined) =>
+    choicesAt({ where, about: now, theirs: place === places.first ? suggested : NONE, isLate });
+  const choices = choicesFrom(about);
   const given = telling.given[at];
   const four = view === 'other' ? choices[at].other : choices[at].first;
 
@@ -164,7 +178,7 @@ export function ThreeTaps({
   };
 
   const give = (said: string, by: 'tap' | 'them') => {
-    onward(withStep(telling, at, { words: said, by }, (now) => choicesAt({ where, about: now })));
+    onward(withStep(telling, at, { words: said, by }, choicesFrom));
   };
 
   const pick = (id: string) => {
@@ -174,6 +188,7 @@ export function ThreeTaps({
       return;
     }
     setWay('onward');
+    setSuggested(theirs);
     setView(view === 'first' && choices[at].other.length > 0 ? 'other' : 'own');
   };
 
@@ -197,11 +212,7 @@ export function ThreeTaps({
     setDone(true);
     const said = words.trim();
     const now =
-      said === ''
-        ? telling
-        : withStep(telling, at, { words: said, by: 'them' }, (each) =>
-            choicesAt({ where, about: each }),
-          );
+      said === '' ? telling : withStep(telling, at, { words: said, by: 'them' }, choicesFrom);
     const isTheirs = Object.values(now.given).some((step) => step.by === 'them');
     onType(isTheirs ? storyFrom(now) : undefined, where);
   };

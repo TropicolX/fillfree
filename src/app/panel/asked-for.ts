@@ -2,6 +2,7 @@ import type { UsageApplication } from '../../ai/usage-log';
 import { jobOfTitle } from '../../companies/job-named';
 import { profileText } from '../../jobs/fit/profile-text';
 import type { Profile } from '../../profiles/profile';
+import type { SuggestFrom } from '../../questions/choices/suggested';
 import type { SortFor } from '../../questions/sort';
 import { postingText } from '../../research/ai-hooks';
 import type { JobReads } from '../job-reads';
@@ -48,4 +49,17 @@ function resumeOf(profile: Profile, now: Date): string {
   const skills = profile.skills.map(({ name }) => name).join(', ');
   const text = profileText(profile, now);
   return skills === '' ? text : `Skills: ${skills}\n${text}`;
+}
+
+/**
+ * What the choices to tell a story with are suggested from (SPEC 4.14), for a question, where the
+ * story is taken to be: none with no resume, as they'd be anybody's.
+ */
+export function suggestFrom(
+  question: string,
+  where: string | undefined,
+  { job = '', company = '', posting = '', resume = '' }: SortFor,
+): SuggestFrom | undefined {
+  if (resume.trim() === '') return undefined;
+  return { question, where, resume, job: { title: job, company, posting } };
 }
