@@ -231,12 +231,6 @@ const PAIRS: [string, string, number][] = [
   ]),
   // The AI's words until they've been read.
   ['--on-coming', '--coming', TEXT],
-  // The record on "you're set", in the brand fields' slab: its words, a done row's yellow disc, and
-  // an empty ring for a row passed over.
-  ['--brand-text', '--mark-caret', TEXT],
-  ['--slab-muted', '--mark-caret', TEXT],
-  ['--highlighter', '--mark-caret', NON_TEXT],
-  ['--slab-ring', '--mark-caret', NON_TEXT],
 ];
 
 /** fillfree's own marks on the practice form, which is light in both themes, and so are they. */

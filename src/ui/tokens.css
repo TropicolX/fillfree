@@ -101,8 +101,6 @@
   --mark-caret: #0e0f1a; /* also the bottom field */
   --mark-field: #ffffff;
   --mark-fill: #ffe45c; /* also the top field */
-  --slab-muted: #a3a7c7; /* added: quieter words on the bottom field's ink, 8:1 */
-  --slab-ring: #5d6285; /* added: an empty ring on it, 3.2:1 */
   --logo-tile: #2b3bff;
 
   /* Added: the app icon's tile, cobalt in every theme, as the browser shows it (DESIGN.md section 3).
@@ -201,8 +199,6 @@
   --type-choice-title: 700 19px / normal var(--font-display); /* added: a card on the AI step */
   --type-choice-title-tracking: -0.01em;
   --type-choice-line: 400 14px / 1.45 var(--font-text); /* added: what the card offers */
-  --type-promise: 700 27px / 1.25 var(--font-display);
-  --type-promise-tracking: -0.02em;
   --type-wordmark-lg: 800 32px / 1 var(--font-display);
   --type-wordmark-sm: 800 21px / normal var(--font-display);
   --type-wordmark-tracking: -0.04em;
@@ -212,7 +208,6 @@
   --type-job-title-tracking: -0.015em;
   --type-initials: 800 15px / 1 var(--font-display); /* added: a company's initials on its tile */
   --type-initials-small: 800 12px / 1 var(--font-display); /* added: on a card's smaller tile */
-  --type-stat: 800 48px / 1 var(--font-display); /* added: a number on practice done, as its reference sets it */
   --type-title: 800 26px / 1.05 var(--font-display);
   --type-trouble: 800 34px / 1.08 var(--font-display); /* added: why a page didn't come */
   --type-none-found: 800 44px / 1 var(--font-display); /* added: what was asked for, not found */
@@ -222,7 +217,6 @@
   --type-button-primary: 700 17px / normal var(--font-display);
   --type-button-tracking: -0.01em;
   --type-card-title: 700 15px / normal var(--font-display);
-  --type-answers-count: 700 15px / 1 var(--font-display); /* added: "answer once"'s count, a card title's type on one line */
   --type-field-value: 700 18px / 1.2 var(--font-display); /* added: what a restore's field has in it */
   --type-lead: 400 19px / 1.5 var(--font-text);
   --type-link: 600 16px / normal var(--font-text);
@@ -256,10 +250,7 @@
   --type-code: 500 13px / normal var(--font-code);
   --measure: 66ch;
   --measure-lead: 540px;
-  --measure-step: 560px; /* added: an onboarding step's lead, as its reference sets it */
   --measure-list: 720px; /* added: a list in settings, with room for a model's name beside its row's links */
-  --step-column: 1160px; /* added: the onboarding column, its longest title one line at 1440 */
-  --step-title-rise: 7px; /* added: how far a step title's highlighter rises above the title's line */
   --profile-label: 150px; /* added: the label column on onboarding's profile step */
   --chip-height: 32px; /* added: a skill on onboarding's profile step */
   --chip-column: 180px; /* added: a tap card's chips, at least two to a row, more where they fit */
@@ -285,17 +276,11 @@
   --coverage-strip: 141px; /* added: Stories' common questions, seven 15px segments */
   --said-mark: 16px; /* added: the check beside "Kept.", a step's marker at the small type's size */
   --strip-segment: 15px; /* added: a segment where a bar has one for each of a round's questions */
-  --welcome-copy: 780px; /* added: the welcome's copy, as its reference sets it */
 
   /* added: under about 800px tall the welcome's edges, gaps and fields shrink with the window's
      height, so it fits whole on a 600px laptop (DESIGN 8, moment 1) */
   --welcome-edge: clamp(var(--space-8), 10vh - var(--space-6), var(--space-14));
   --welcome-gap: clamp(var(--space-6), 8vh - var(--space-6), var(--space-10));
-  --welcome-drawing: clamp(
-    360px,
-    min(39vw, 100vh - 2 * var(--welcome-edge) - var(--logo-mark-lg) - var(--welcome-gap)),
-    560px
-  );
 
   /* A restore's form that fills in, and the words over it. */
   --welcome-back-say: min(26vw, 440px); /* added: the words beside "welcome back" */
@@ -352,8 +337,6 @@
   --stamp-size: 112px; /* added: practice done's stamp, its sheet's eyebrow one line beside it */
   --stamp-size-panel: 40px; /* added: the side panel's finish, beside its status line */
   --stamp-size-card: 64px; /* added: "answer once" finished, beside its card's heading */
-  --stat-min: 160px; /* added: a step's number's narrowest column, as practice done sets it */
-  --stat-min-card: 64px; /* added: in "answer once"'s card, so three stay in a row on a phone */
   --target-inner: 36px; /* a button inside a 44px field, whose box is the target */
   --header-pill: 36px; /* added: a pill in a panel's 64px header, drawn short of its 44px target */
   --button-big-height: 64px; /* added: a screen's one big press */
@@ -362,9 +345,6 @@
   --answer-height: 56px; /* added: a pill answer on "answer once", as its reference draws it */
   --answer-number: 28px; /* added: the ring holding a pill answer's number */
   --answer-check: 18px; /* added: the check on the picked pill answer */
-  --answers-saved-min: 300px; /* added: "answer once"'s columns, as its reference sets them */
-  --answers-saved-max: 380px;
-  --answers-card-min: 440px;
   --panel-header-height: 64px;
   --panel-width: 380px;
   --rail-width: 240px;
@@ -406,11 +386,6 @@
   --time-left-height: 4px; /* added: the time left to undo, along its foot */
   --step-marker: 22px;
   --step-dot: 6px;
-  --so-far-marker: 16px; /* added: a row's marker in onboarding's So far */
-  --so-far-check: 10px; /* added: the check in a So far row's done disc */
-  --recap-marker: 24px; /* added: a row's marker in the record on "you're set" */
-  --recap-check: 14px; /* added: its check */
-  --recap-width: 520px; /* added: the record's card, the drawing's slab as wide */
   --switch-width: 44px;
   --switch-height: 26px;
   --switch-thumb: 20px;
@@ -426,7 +401,6 @@
   --logo-mark-favicon: 20px; /* added: the mark on a 24px tile, in the 30px tile's proportions */
 
   /* The corner of a browser drawn on "pin it" (added), at one and a half times a toolbar's size. */
-  --pin-window-max: 820px;
   --pin-toolbar: 96px;
   --pin-address: 52px;
   --pin-slot: 60px;
@@ -471,8 +445,6 @@
   --piece-mark: 16px; /* added: a piece of a story, ticked or not, in the story card */
   --piece-mark-check: 10px;
   --piece-mark-dot: 6px;
-  --connect-badge: 26px; /* added: the check on a connected card */
-  --connect-badge-check: 14px;
   --connect-card-min: 300px; /* added: the narrowest a card gets before the cards wrap */
   --theme-min: 220px; /* added: the narrowest a common question's card gets before they wrap */
   --icon-chatgpt: 18px;
@@ -555,7 +527,6 @@
   --moment-pulse: 900ms; /* added: a ring pulsing out once from where something landed */
   --moment-travel: 600ms; /* added: fillfree's icon travelling from the menu to the toolbar */
   --moment-beckon: 1200ms; /* added: a ring going out from where to press (900ms), then a rest */
-  --moment-breathe: 1000ms; /* added: a waiting dot fading down, then back up as long again */
   --moment-flash: 300ms; /* added: the highlighter's flash over a field as the practice run fills it */
 
   --line-step: 900ms; /* added: the welcome's jobs each taking a step forward */
