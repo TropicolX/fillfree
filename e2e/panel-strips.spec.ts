@@ -19,7 +19,7 @@ import {
   skipTo,
   type StandIn,
 } from './sites';
-import { LED, toldToItsEnd, withTheirAi } from './story-with-ai';
+import { LED, TOLD, toldToItsEnd, withTheirAi } from './story-with-ai';
 import { live, moment, type Strip } from './strips';
 import { PRESSABLE_ICON, pressIcon } from './toolbar';
 
@@ -310,7 +310,7 @@ test.describe('with their AI', () => {
       ANSWERED,
     );
     await live(strip(panel, 'story-ai-written'), answered, WRITTEN);
-    await expect(card.getByRole('textbox', { name: LED })).not.toHaveValue('');
+    await expect(card.getByRole('textbox', { name: LED })).toHaveValue(TOLD);
   });
 });
 

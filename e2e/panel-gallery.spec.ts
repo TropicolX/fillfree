@@ -34,7 +34,7 @@ import {
   skipTo,
   type StandIn,
 } from './sites';
-import { LED, toldToItsEnd, withTheirAi } from './story-with-ai';
+import { LED, TOLD, toldToItsEnd, withTheirAi } from './story-with-ai';
 import { PRESSABLE_ICON, pressIcon } from './toolbar';
 
 /*
@@ -345,7 +345,7 @@ for (const scheme of SCHEMES) {
       await expect(card.getByText('Writing it from your story…')).toBeVisible();
       await shoot(panel, scheme, 'story-ai-writing');
       answers();
-      await expect(card.getByRole('textbox', { name: LED })).not.toHaveValue('');
+      await expect(card.getByRole('textbox', { name: LED })).toHaveValue(TOLD);
       await shoot(panel, scheme, 'story-ai-written');
     });
 

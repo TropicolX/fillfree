@@ -3,6 +3,7 @@ import { connectAnthropic, message } from './anthropic-stand-in';
 import { expect } from './fixtures';
 import { giveResume } from './onboarding-steps';
 import { cardIn, runStatus, skipTo } from './sites';
+import { asksToTell, toldAs } from './told';
 
 /*
  * The story card with their AI connected, for the walks that show what's on screen while it works
@@ -12,8 +13,9 @@ import { cardIn, runStatus, skipTo } from './sites';
 /** The question on the stand-in's form that a story answers. */
 export const LED = 'Tell us about a time you took the lead on a crossing.';
 const HEARD = ['route screen kept crashing', 'a short call each morning', 'two engineers'];
-const WRITTEN =
-  'A week before the holiday rush, our driver app’s route screen kept crashing, and the lead who owned it was off sick. I ran a short call each morning with the two engineers and redrew the screen so it loaded one stop at a time. It shipped on time, and the drivers had a screen they could trust for the busiest week of the year.';
+/** What the best of their AI's versions says. */
+export const TOLD =
+  'A week before the holiday rush our driver app’s route screen kept crashing, and the lead who owned it was off sick. I ran a short call each morning with the two engineers, because I thought we’d lose track of it otherwise. I redrew the screen so it loaded one stop at a time. It shipped on time.';
 
 /** Alex Rivera's resume read and their Anthropic key connected, with no AI in the browser. */
 export async function withTheirAi(context: BrowserContext, page: Page, extensionId: string) {
@@ -37,7 +39,11 @@ export async function toldToItsEnd(panel: Page): Promise<{ card: Locator; answer
       (route.request().postDataJSON() as { output_config?: unknown }).output_config ?? {},
     );
     await asked.promise;
-    const answer = format.includes('"facts"') ? { facts: HEARD } : { parts: [WRITTEN] };
+    const answer = format.includes('"facts"')
+      ? { facts: HEARD }
+      : asksToTell(format)
+        ? toldAs(TOLD)
+        : {};
     await route.fulfill({ json: message([{ type: 'text', text: JSON.stringify(answer) }]) });
   });
   await panel.getByRole('button', { name: 'Fill it' }).click();

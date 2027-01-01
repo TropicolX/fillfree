@@ -280,6 +280,18 @@ describe('a queued run’s drafts', () => {
     expect(await write([{ id: 'q1', question: ADAPT }], AT)).toEqual([]);
   });
 
+  it('fills nothing with a part of the question left out, as nobody’s there to add it', async () => {
+    const rota = story('I swapped the ferry rota round in a day when two crews were off sick.');
+    const answered = (left: readonly string[]) =>
+      drafts([rota], () => ({ ok: true, words: 'I swapped it.', broken: [], left })).write(
+        [{ id: 'q1', question: ADAPT }],
+        AT,
+      );
+
+    expect(await answered(['What would you do differently now?'])).toEqual([]);
+    expect(await answered([])).toMatchObject([{ id: 'q1', words: 'I swapped it.' }]);
+  });
+
   it('lets go of what it’s writing at the run’s stop, and asks nothing more', async () => {
     const rota = story('I swapped the ferry rota round in a day when two crews were off sick.');
     const howIWork = entry('how-i-work', { words: 'I write the plan down before the shift.' });
