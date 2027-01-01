@@ -39,9 +39,9 @@ const fixed = <T>(value: T): Live<T> => ({
 const unused = () => Promise.reject(new Error('Not asked here.'));
 const control: QueueControl = {
   on: fixed(false),
-  start: () => undefined,
+  start: () => Promise.resolve(),
   resume: () => undefined,
-  stop: () => undefined,
+  stop: () => Promise.resolve(),
   keptAwake: unused,
 };
 const actions: QueueActions = {
@@ -68,7 +68,7 @@ const CARD: Card = {
 };
 
 /** The page over `cards`, its CSV made by `csv`, each file it hands over kept in `saved`. */
-function show(csv: () => Promise<string>, cards: readonly Card[] = [CARD]) {
+function show(csv: () => Promise<string>, cards: readonly Card[] | 'unread' = [CARD]) {
   const saved: { name: string; text: string }[] = [];
   const host = document.createElement('main');
   document.body.append(host);
@@ -161,6 +161,12 @@ describe('the CSV of applications', () => {
   it('isn’t offered with no applications', async () => {
     show(unused, []);
     await expect.element(page.getByText('no applications yet.')).toBeVisible();
+    expect(download().elements()).toHaveLength(0);
+  });
+
+  it('isn’t offered where the applications couldn’t be read, as the file would fail as well', async () => {
+    show(unused, 'unread');
+    await expect.element(page.getByText('fillfree couldn’t read your applications.')).toBeVisible();
     expect(download().elements()).toHaveLength(0);
   });
 });

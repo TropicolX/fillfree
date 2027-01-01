@@ -16,14 +16,14 @@ import type { KeptPosting } from '../../jobs/postings';
 import { PageBody } from '../PageHead';
 import type { ProfileName } from '../profile/changes';
 import { useOpen, usePart } from '../router';
-import type { ForAJob, Tailorings } from './tailorings';
+import type { Tailorings } from './tailorings';
 import styles from './documents-page.module.css';
 import { everyFaces } from './every-faces';
 import { ForJobs } from './ForJobs';
 import { JobLetter } from './JobLetter';
 import { JobResume } from './JobResume';
 import { type JobRow, rowsOf } from './job-rows';
-import type { LetterForAJob, Letters } from './letters';
+import type { Letters } from './letters';
 import {
   Controls,
   isBlank,
@@ -78,7 +78,7 @@ export interface DocumentServices {
 interface Resume {
   readonly profile: Profile;
   readonly faces: FacesByTypeface;
-  readonly forJobs: readonly JobRow[];
+  readonly forJobs: readonly JobRow[] | 'unread';
 }
 
 /** Undefined while it's read; null with no profile; "unread" where it can't be read or set. */
@@ -91,24 +91,22 @@ interface Listed {
 }
 
 /**
- * The jobs a profile has a tailored resume or a letter for; none of either where they can't be
- * read, as the resume is whole.
+ * The jobs a profile has a tailored resume or a letter for, `unread` where either can't be read: a
+ * list with half of it gone would say there were no others.
  */
 async function jobsOf(
   { tailorings, letters }: Pick<DocumentServices, 'tailorings' | 'letters'>,
   profile: Profile,
-): Promise<JobRow[]> {
-  const [resumes, written] = await Promise.all([
-    tailorings.forJobs(profile).catch((error: unknown): ForAJob[] => {
-      logger.warn('Documents: the jobs a resume is tailored to couldn’t be read', error);
-      return [];
-    }),
-    letters.forJobs(profile).catch((error: unknown): LetterForAJob[] => {
-      logger.warn('Documents: the jobs a cover letter is written for couldn’t be read', error);
-      return [];
-    }),
-  ]);
-  return rowsOf(resumes, written);
+): Promise<JobRow[] | 'unread'> {
+  try {
+    return rowsOf(...(await Promise.all([tailorings.forJobs(profile), letters.forJobs(profile)])));
+  } catch (error) {
+    logger.warn(
+      'Documents: the jobs with a resume or a letter of their own couldn’t be read',
+      error,
+    );
+    return 'unread';
+  }
 }
 
 /**

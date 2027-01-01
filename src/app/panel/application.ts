@@ -104,6 +104,7 @@ export function createApplication({
   profileCount,
   formIn,
   reload,
+  typedIn,
   go,
   keepResume,
   keepAnswer,
@@ -377,11 +378,16 @@ export function createApplication({
     changingAt = undefined;
     if (choice === 'myself') aiHeld = true;
     chosenHere.set(at.key, choice);
+    let kept = true;
     if (at.company !== undefined && noAi !== undefined) {
-      const kept = await noAi.keep(at.company, choice).catch(() => false);
+      kept = await noAi.keep(at.company, choice).catch(() => false);
       if (kept) chosenHere.delete(at.key);
     }
     await lookNow();
+    // It holds here either way: not kept for the company, its next application asks again.
+    if (!kept && seen.is === 'application' && noAiAt?.key === at.key) {
+      show({ ...seen, said: { id: '', what: 'choice-unkept' } });
+    }
   };
 
   /** One thing done on the page at a time, and a fresh look if the page changed under it. */
@@ -1186,6 +1192,8 @@ export function createApplication({
     reload: () => {
       if (seen.is === 'unread' || seen.is === 'application') reload(seen.tabId);
     },
+    /** Whether the page beside the panel holds anything they put in. */
+    isTypedIn: () => (seen.is === 'unread' ? typedIn(seen.tabId) : Promise.resolve(false)),
     /**
      * Opens the job's form in the tab, from its posting on a board where the form is a page of its
      * own (DESIGN 7, "A posting with its form elsewhere"). The tab's new page is looked at as any is.

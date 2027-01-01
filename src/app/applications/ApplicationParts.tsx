@@ -1,5 +1,8 @@
-import { type ReactNode, type Ref, useEffect, useId, useRef } from 'react';
+import { type ReactNode, type Ref, useContext, useEffect, useId, useRef } from 'react';
 import type { KeptInterview } from '../../calendars/kept-interviews';
+import { ERRORS } from '../../errors/errors';
+import { ShownAt } from '../../errors/Failure';
+import { Trouble } from '../../errors/Trouble';
 import type { ApplicationRecord } from '../../tracker/record';
 import { Button } from '../../ui/components/Button';
 import { Skeleton } from '../../ui/components/Skeleton';
@@ -27,13 +30,15 @@ import styles from './application.module.css';
  * what happened to it, beside the rest from 1280px (DESIGN 7, "Use the width").
  */
 
+const NO_INTERVIEWS: readonly KeptInterview[] = [];
+
 /** Its parts, or a skeleton row in each while it's read. */
 export function ApplicationParts({
   record,
   of,
   now,
   changes,
-  interviews,
+  interviews: kept,
   found,
   look,
   writing,
@@ -47,8 +52,8 @@ export function ApplicationParts({
   of: Pick<Card, 'title' | 'company'> | undefined;
   now: number;
   changes: ApplicationChanges;
-  /** The interviews found in their calendars for it. */
-  interviews: readonly KeptInterview[];
+  /** The interviews found in their calendars for it, where they could be read. */
+  interviews: readonly KeptInterview[] | 'unread';
   /** What changes an interview's card ("Get ready", "How did it go?"), where its cards offer it. */
   interviewChanges?: CardChanges | undefined;
   /**
@@ -67,6 +72,7 @@ export function ApplicationParts({
   /** Takes the whole application off the board, with "Undo" after. */
   onDelete?: (() => void) | undefined;
 }) {
+  const shown = useContext(ShownAt);
   const next = useRef<HTMLHeadingElement>(null);
   const told = useRef<HTMLHeadingElement>(null);
   const toTold = () => {
@@ -81,9 +87,13 @@ export function ApplicationParts({
   }, [opened, read]);
   const here: CardsHere | undefined =
     interviewChanges === undefined ? undefined : { told: toTold, changes: interviewChanges };
+  const interviews = kept === 'unread' ? NO_INTERVIEWS : kept;
   const coming = interviews.some(({ end }) => end > now);
+  // Not said to have gone quiet where there may be an interview nobody could read.
   const since =
-    record && quietSince({ stage: record.stage, came: cameAt(record), interviews }, now);
+    record && kept !== 'unread'
+      ? quietSince({ stage: record.stage, came: cameAt(record), interviews }, now)
+      : undefined;
   const steps = (
     <Part key="steps" title="Next steps" heading={next}>
       {record === undefined ? (
@@ -111,17 +121,24 @@ export function ApplicationParts({
       )}
     </Part>
   );
-  const meetings = record !== undefined && of !== undefined && interviews.length > 0 && (
-    <Part key="interviews" title="Interviews">
-      <Interviews
-        interviews={interviews}
-        of={of}
-        contacts={record.contacts}
-        now={now}
-        here={here}
-      />
-    </Part>
-  );
+  const meetings =
+    kept === 'unread' ? (
+      <Trouble key="interviews" error={ERRORS.interviewsUnread} {...shown} />
+    ) : (
+      record !== undefined &&
+      of !== undefined &&
+      interviews.length > 0 && (
+        <Part key="interviews" title="Interviews">
+          <Interviews
+            interviews={interviews}
+            of={of}
+            contacts={record.contacts}
+            now={now}
+            here={here}
+          />
+        </Part>
+      )
+    );
   return (
     <GlideScope className={styles['parts']} ready={record !== undefined}>
       <div className={styles['partsMain']}>

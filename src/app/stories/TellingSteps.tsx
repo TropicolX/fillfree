@@ -12,7 +12,8 @@ import { KeptThisTime } from './KeptThisTime';
 import { ListenFor } from './ListenFor';
 import styles from './stories.module.css';
 import { ERRORS } from '../../errors/errors';
-import { ErrorCode } from '../../errors/Failure';
+import { ErrorCode, Failure } from '../../errors/Failure';
+import { logger } from '../../lib/logger';
 import { figure } from '../../lib/written-in';
 
 /** A step of a way in: what's asked, and how a story told for it is kept. */
@@ -39,8 +40,15 @@ const AGAIN = {
 
 /** Where a step's telling stands: told (again, and why), read back as chips, or not kept. */
 type Telling =
-  | { step: 'tell'; again?: keyof typeof AGAIN }
-  | { step: 'check'; words: string; heard?: readonly string[]; hears: Promise<readonly string[]> }
+  | { step: 'tell'; again?: keyof typeof AGAIN | 'failed' }
+  | {
+      step: 'check';
+      words: string;
+      heard?: readonly string[];
+      hears: Promise<readonly string[]>;
+      /** Why nothing was heard, once `hears` is over: nothing in it, or the hearing failed. */
+      none: () => 'unheard' | 'failed';
+    }
   | { step: 'failed'; fields: StoryFields; tries: number };
 
 /** How far into a step each is, for it to come in from the right going on, or the left going back. */
@@ -139,16 +147,27 @@ export function TellingSteps({
     if (listening.current !== undefined) return;
     const mine = Symbol('telling');
     listening.current = mine;
-    // Hearing that fails has heard nothing.
-    const hears = hear(told).catch((): readonly string[] => []);
+    let none: 'unheard' | 'failed' = 'unheard';
+    const hears = hear(told).catch((error: unknown): readonly string[] => {
+      logger.error('Stories: what a story told says couldn’t be looked for', error);
+      none = 'failed';
+      return [];
+    });
     const waited = new Promise<undefined>((over) => {
       setTimeout(over, AT_ONCE);
     });
     void Promise.race([hears, waited]).then((heard) => {
       if (listening.current !== mine) return;
       listening.current = undefined;
-      if (heard?.length === 0) setTelling({ step: 'tell', again: 'unheard' });
-      else setTelling({ step: 'check', words: told, hears, ...(heard && { heard }) });
+      if (heard?.length === 0) setTelling({ step: 'tell', again: none });
+      else
+        setTelling({
+          step: 'check',
+          words: told,
+          hears,
+          none: () => none,
+          ...(heard && { heard }),
+        });
     });
   };
 
@@ -245,10 +264,18 @@ export function TellingSteps({
                   >
                     {hint ?? PARTS}
                   </p>
-                  {telling.again !== undefined && (
-                    <p role="alert" className={styles['again']}>
-                      {AGAIN[telling.again]}
-                    </p>
+                  {telling.again === 'failed' ? (
+                    <Failure
+                      error={ERRORS.storyUnheard}
+                      className={styles['failed']}
+                      step="stories"
+                    />
+                  ) : (
+                    telling.again !== undefined && (
+                      <p role="alert" className={styles['again']}>
+                        {AGAIN[telling.again]}
+                      </p>
+                    )
                   )}
                   {/* Telling it out loud is the big button, and the box under it an equal way in,
                       as on the story card; but a box that comes full is read and changed, not
@@ -301,7 +328,10 @@ export function TellingSteps({
                       else {
                         // Chips heard and none kept: they took them all off.
                         void telling.hears.then(({ length }) => {
-                          setTelling({ step: 'tell', again: length > 0 ? 'removed' : 'unheard' });
+                          setTelling({
+                            step: 'tell',
+                            again: length > 0 ? 'removed' : telling.none(),
+                          });
                         });
                       }
                     }}

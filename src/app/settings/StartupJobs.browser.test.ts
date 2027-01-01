@@ -17,7 +17,12 @@ const COUNTS = { jobs: 1, places: { SE: 1 } };
 
 let root: Root;
 let now: StartupJobsNow | undefined;
-let changed: () => void;
+/** Whether it couldn't be read. */
+let isUnread: boolean;
+const listeners = new Set<() => void>();
+const changed = () => {
+  for (const each of listeners) each();
+};
 /** The keys pasted, and what comes of each. */
 let tried: string[];
 let comes: () => ReturnType<StartupJobsKey['keep']>;
@@ -30,7 +35,7 @@ const stands = (at: StartupJobsNow) => {
 };
 beforeEach(() => {
   now = NONE;
-  changed = () => undefined;
+  isUnread = false;
   tried = [];
   comes = () => {
     stands(KEPT);
@@ -65,10 +70,11 @@ function show({ places = ['SE'], opened = false }: { places?: string[]; opened?:
   const startupJobs: StartupJobsKey = {
     now: {
       subscribe: (tell) => {
-        changed = tell;
-        return () => undefined;
+        listeners.add(tell);
+        return () => listeners.delete(tell);
       },
       value: () => now,
+      isUnread: () => isUnread,
     },
     keep: (key) => {
       tried.push(key);
@@ -278,6 +284,22 @@ describe('Settings’ key for Startup Jobs', () => {
     await expect.element(page.getByText(words)).not.toBeInTheDocument();
     await save().click();
     await expect.element(page.getByText(/^Your key is saved/)).toBeVisible();
+  });
+
+  it('says under its name where it can’t be read, until it can', async () => {
+    now = undefined;
+    isUnread = true;
+    show();
+    await expect
+      .element(part().getByRole('alert'))
+      .toMatchTextContent(/^fillfree couldn’t read these settings\./);
+    await expectReportIt('E108', 'settings');
+    // The countries were read, and can still be changed.
+    await expect.element(page.getByRole('button', { name: 'Change countries' })).toBeVisible();
+    isUnread = false;
+    stands(NONE);
+    await expect.element(field()).toBeVisible();
+    expect(part().getByRole('alert').elements()).toHaveLength(0);
   });
 
   it('removes one that isn’t taken any more', async () => {

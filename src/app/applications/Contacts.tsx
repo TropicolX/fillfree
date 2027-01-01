@@ -196,7 +196,7 @@ export function Contacts({
       } catch (error) {
         logger.error('Applications: a deleted contact couldn’t be put back', error);
         follow.current = undefined;
-        showToast({ text: withCode(ERRORS.contactUnreturned), undo });
+        showToast({ text: withCode(ERRORS.contactUnreturned), undo, back: 'They’re back.' });
       }
     };
     showToast({ text: 'Contact deleted.', undo, back: 'They’re back.' });

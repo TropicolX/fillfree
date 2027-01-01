@@ -30,6 +30,7 @@ import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { sayPressed } from '../router';
 import { jobBoard, type JobBoard } from './job-board';
+import { backOnline, goOnline } from '../../ui/components/offline.fixture';
 import { JobsPage } from './JobsPage';
 import { employerLookUp } from './look-for';
 import { jobsReader, type ReadBoard } from './read-jobs';
@@ -1038,6 +1039,8 @@ describe('the job board on the Jobs page', () => {
     await expect.element(page.getByText('We sail every night.')).toBeVisible();
     await expect.element(page.getByRole('link', { name: 'Read it there' })).not.toBeInTheDocument();
     await expect.element(page.getByText(/The whole posting is on/)).not.toBeInTheDocument();
+    // The button went with what it said, so the keyboard goes to the heading over it.
+    await expect.element(page.getByRole('heading', { name: 'What fits' })).toHaveFocus();
   });
 
   it('shows the posting of one on its employer’s own site here once they allow it', async () => {
@@ -1710,6 +1713,31 @@ describe('the job board on the Jobs page', () => {
     await expect.element(page.getByText('0 jobs', { exact: true })).toBeVisible();
     await expect.element(page.getByText(/right now|match this/)).not.toBeInTheDocument();
     await expect.element(page.getByRole('button', { name: 'Change countries' })).toBeVisible();
+  });
+
+  it('says it’s the computer that has no room for them, where it’s that, and offers fewer countries', async () => {
+    const background = new BroadcastChannel('fillfree-room');
+    const places = { SE: [job('1')], NO: [job('3')] };
+    await settings.set('boardPlaces', ['SE']);
+    await kept(2000, places, ['SE']);
+    came = () => Promise.resolve(false);
+    show();
+    await expect.element(page.getByText('1 job', { exact: true })).toBeVisible();
+    try {
+      // As the background says, whose write of the country's file it is.
+      background.postMessage(['shelves']);
+      await settings.set('boardPlaces', ['SE', 'NO']);
+      await expect
+        .element(page.getByText(/^This computer has no room for these jobs/))
+        .toBeVisible();
+      await expectReportIt('E719', 'jobs');
+      await expect.element(page.getByText(/^The job board couldn/)).not.toBeInTheDocument();
+      await expect.element(page.getByRole('button', { name: 'Change countries' })).toBeVisible();
+    } finally {
+      background.postMessage([]);
+      background.close();
+      await new Promise((done) => setTimeout(done, 20));
+    }
   });
 
   it('has what a refresh brings as “Jobs” is pressed, and says which are new', async () => {
@@ -2542,6 +2570,34 @@ describe('a company fillfree doesn’t know, on the Jobs page', () => {
     expect(where().elements()).toEqual([]);
   });
 
+  it('says what goes in the field where “Look there” is pressed with nothing in it', async () => {
+    await showWith(job('1'));
+    await notFound();
+    await press('Look there').click();
+
+    await expect.element(where()).toHaveFocus();
+    await expect
+      .element(where())
+      .toHaveAccessibleDescription('Paste its address as your browser shows it.');
+    expect(asked).toEqual([]);
+  });
+
+  it('keeps the field its width with no connection, and says over it that the look needs one', async () => {
+    await showWith(job('1'));
+    await notFound();
+    const wide = () => where().element().getBoundingClientRect().width;
+    const before = wide();
+    try {
+      goOnline(false);
+      await expect
+        .element(press('Look there'))
+        .toHaveAccessibleDescription('This works once you’re back online.');
+      expect(wide()).toBe(before);
+    } finally {
+      backOnline();
+    }
+  });
+
   it('is looked for by its page on a job board with nothing asked of the browser', async () => {
     await showWith(job('1'));
     await notFound();
@@ -2586,8 +2642,6 @@ describe('a company fillfree doesn’t know, on the Jobs page', () => {
   it('says so where what they paste is no site, and asks nothing', async () => {
     await showWith(job('1'));
     await notFound();
-    await press('Look there').click();
-    expect(page.getByRole('alert').elements()).toEqual([]);
     await userEvent.fill(where(), 'Kelpline Ports');
     await press('Look there').click();
     const wrong = 'That isn’t a company’s website. Paste its address as your browser shows it.';
@@ -3049,6 +3103,7 @@ describe('the countries their jobs are in, on the Jobs page', () => {
     await page.getByRole('button', { name: 'Try again' }).click();
     await expect.poll(titles).toEqual(['Software Engineer 1']);
     await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+    expect(document.activeElement?.tagName).toMatch(/^H[1-3]$/u);
   });
 
   it('stay off where they turned the board off, which it says where to undo', async () => {

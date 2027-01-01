@@ -10,7 +10,8 @@ import {
 } from 'react';
 import { Button as AriaButton } from 'react-aria-components';
 import { Failure, ShownAt } from '../../errors/Failure';
-import { ERRORS } from '../../errors/errors';
+import { ERRORS, type ErrorEntry } from '../../errors/errors';
+import { logger } from '../../lib/logger';
 import type { Profile } from '../../profiles/profile';
 import type { Unsure } from '../../resume/parse';
 import { Button } from '../../ui/components/Button';
@@ -119,12 +120,13 @@ function FixEditor({
   onDone: (values: Record<string, string>) => Promise<void>;
   onCancel: () => void;
   /** "Remove this role", for an editor whose entry can be taken out of the profile. */
-  removal?: { label: string; onRemove: () => void };
+  removal?: { label: string; onRemove: () => Promise<void> };
 }) {
   const [values, setValues] = useState(start);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [failed, setFailed] = useState<ErrorEntry>();
   // Setup or the Profiles page, for the report a failed save opens.
   const shown = useContext(ShownAt);
   const form = useRef<HTMLFormElement>(null);
@@ -241,7 +243,7 @@ function FixEditor({
       data-depth={1}
       onSubmit={(event) => {
         event.preventDefault();
-        if (saving) return;
+        if (saving || removing) return;
         const found = checkFix(field, values);
         setErrors(found);
         if (Object.keys(found).length > 0) {
@@ -249,11 +251,11 @@ function FixEditor({
           return;
         }
         setSaving(true);
-        setFailed(false);
+        setFailed(undefined);
         // The profile may have gone meanwhile, as a restore in another tab would do it.
         onDone(values).catch(() => {
           setSaving(false);
-          setFailed(true);
+          setFailed(ERRORS.profileUnsaved);
         });
       }}
     >
@@ -268,7 +270,7 @@ function FixEditor({
           ),
         )}
       </div>
-      {failed && <Failure error={ERRORS.profileUnsaved} className={styles['problem']} {...shown} />}
+      {failed && <Failure error={failed} className={styles['problem']} {...shown} />}
       <div className={styles['editorActions']}>
         <Button variant="secondary" type="submit" isPending={saving} working="Saving">
           Done
@@ -279,7 +281,21 @@ function FixEditor({
         {/* Apart from keeping and leaving: it takes the whole entry away, with "Undo" after. */}
         {removal !== undefined && (
           <span className={styles['removeEntry']}>
-            <Button variant="link" onPress={removal.onRemove} isDisabled={saving}>
+            <Button
+              variant="link"
+              isDisabled={saving}
+              isPending={removing}
+              working="Removing"
+              onPress={() => {
+                setRemoving(true);
+                setFailed(undefined);
+                // Taken out, these fields go with it.
+                removal.onRemove().catch(() => {
+                  setRemoving(false);
+                  setFailed(ERRORS.lineUnremoved);
+                });
+              }}
+            >
               {removal.label}
             </Button>
           </span>
@@ -366,9 +382,8 @@ function EntryLine({ entry, fixing }: { entry: Entry; fixing?: Fixing | undefine
           : {
               removal: {
                 label: `Remove ${removal}`,
-                onRemove: () => {
-                  void remove({ field, line: entry.field ?? field, name: entry.name ?? 'it' });
-                },
+                onRemove: () =>
+                  remove({ field, line: entry.field ?? field, name: entry.name ?? 'it' }),
               },
             })}
       />
@@ -950,7 +965,15 @@ export function ProfilePanel({
                   const after = edit !== undefined ? { edit } : fix !== undefined ? { fix } : {};
                   focusAfter.current = after;
                   setRemoved(target.field);
-                  await onRemove(target);
+                  try {
+                    await onRemove(target);
+                  } catch (error) {
+                    logger.error('Profile: a line couldn’t be removed', error);
+                    // Still there, its fields open and the keyboard where it was.
+                    focusAfter.current = undefined;
+                    setRemoved(undefined);
+                    throw error;
+                  }
                   // Focus has moved with the entry, unless it was gone already.
                   if (waiting()) close(after);
                   else setOpen(undefined);

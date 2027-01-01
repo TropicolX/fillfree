@@ -22,3 +22,8 @@
   gap: var(--space-5);
   align-items: center;
 }
+
+/* What didn't save, on a line of its own under the buttons. */
+.problem {
+  color: var(--error-text);
+}

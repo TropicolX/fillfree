@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 import { STRONG_FIT, WEAK_FIT } from '../../jobs/fit/fit';
 import type { RowOf } from '../../job-board/job-list';
 import type { ListedJob, Said } from '../../job-board/listed';
@@ -215,7 +215,7 @@ export function FeedList({
       ref={list}
       className={`${styles['list'] ?? ''} ${picking ? (styles['picking'] ?? '') : ''}`.trim()}
       aria-label="Jobs"
-      style={{ height: rows.length * height + taller }}
+      style={{ '--rows': `${String(rows.length * height + taller)}px` } as CSSProperties}
     >
       {rows.map(({ job, isNew, score, asksFor, others }, index) => {
         const gone = sent.get(job.id);
@@ -233,7 +233,11 @@ export function FeedList({
             ]
               .filter(Boolean)
               .join(' ')}
-            style={{ top: index * height + (bestAt !== -1 && index > bestAt ? more : 0) }}
+            style={
+              {
+                '--over': `${String(index * height + (bestAt !== -1 && index > bestAt ? more : 0))}px`,
+              } as CSSProperties
+            }
             data-glide
             data-fades-out
             aria-setsize={count}

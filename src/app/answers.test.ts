@@ -3,7 +3,7 @@ import type { Standing } from '../bank/standing';
 import type { KeptFile } from '../files/kept-file';
 import { Profile } from '../profiles/profile';
 import { heardOn } from '../questions/heard';
-import { answersOf, answersWithKept, queuedAnswers, withOwn } from './answers';
+import { answersOf, answersWithKept, profileInUse, queuedAnswers, withOwn } from './answers';
 
 /* What the engine is given to fill a form with, read from where a made-up person's answers are kept. */
 
@@ -107,6 +107,22 @@ describe('what the person has told fillfree', () => {
       saved,
       workIn: ['SE'],
     });
+  });
+
+  it('says the profile couldn’t be read, as it isn’t one still to add, and has the rest', async () => {
+    const shut = () => Promise.reject(new Error('The database is shut.'));
+    const { settings, profiles, bank } = sources();
+
+    expect(await answersOf({ settings, profiles: { ...profiles, get: shut }, bank })).toEqual({
+      profile: undefined,
+      profileUnread: true,
+      profiles: [profile, another],
+      saved,
+      workIn: ['SE'],
+    });
+    // Alone it's none, for what only reads a profile where there is one.
+    expect(await profileInUse({ settings, profiles: { ...profiles, get: shut } })).toBeUndefined();
+    expect(await profileInUse({ settings, profiles })).toEqual(profile);
   });
 
   it('has the answers they kept from forms too, for their AI’s runs, and none where those can’t be read', async () => {

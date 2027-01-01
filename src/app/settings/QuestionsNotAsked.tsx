@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { QUESTION_KINDS, type QuestionKind } from '../../questions/kind-names';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
+import { Trouble } from '../../errors/Trouble';
 import { Button } from '../../ui/components/Button';
 import { useGlide } from '../../ui/components/Glide';
 import shell from '../shell.module.css';
@@ -11,7 +12,7 @@ import { SettingsSection } from './SettingsSection';
 /*
  * Settings' "Questions fillfree leaves to you" (SPEC 4.14's "don't ask me this kind again";
  * DESIGN 6's capture cards): the kinds the person turned off on a card, each with "Ask again".
- * Shown only where one is off: there's nothing to say otherwise.
+ * Shown only where one is off, or where that can't be read: there's nothing to say otherwise.
  */
 
 export interface NotAskedServices {
@@ -36,8 +37,15 @@ const KIND_WORDS: Readonly<Record<QuestionKind, string>> = {
   factual: 'Facts about you',
 };
 
+const SECTION = {
+  id: 'settings-not-asked',
+  title: 'Questions fillfree leaves to you',
+  lead: 'You said not to ask about these on a card. fillfree leaves them for you to answer on the form.',
+};
+
 export function QuestionsNotAsked({ read, askAgain }: NotAskedServices) {
   const [kinds, setKinds] = useState<readonly QuestionKind[]>();
+  const [unread, setUnread] = useState(false);
   // The list as it is now, so a press that fails puts back only what it took.
   const latest = useRef<readonly QuestionKind[] | undefined>(undefined);
   const [unsaved, setUnsaved] = useState(false);
@@ -47,7 +55,6 @@ export function QuestionsNotAsked({ read, askAgain }: NotAskedServices) {
 
   useEffect(() => {
     const gone = new AbortController();
-    // Where it can't be read, there's nothing to show: the section is only for kinds turned off.
     read().then(
       (kept) => {
         if (gone.signal.aborted) return;
@@ -56,7 +63,9 @@ export function QuestionsNotAsked({ read, askAgain }: NotAskedServices) {
         setKinds(shown);
         setHadSome(shown.length > 0);
       },
-      () => undefined,
+      () => {
+        if (!gone.signal.aborted) setUnread(true);
+      },
     );
     return () => {
       gone.abort();
@@ -64,6 +73,13 @@ export function QuestionsNotAsked({ read, askAgain }: NotAskedServices) {
   }, [read]);
 
   useGlide();
+  if (unread) {
+    return (
+      <SettingsSection id={SECTION.id} title={SECTION.title}>
+        <Trouble error={ERRORS.settingsRead} step="settings" />
+      </SettingsSection>
+    );
+  }
   if (kinds === undefined || !hadSome) return null;
 
   const ask = (kind: QuestionKind) => {
@@ -84,11 +100,7 @@ export function QuestionsNotAsked({ read, askAgain }: NotAskedServices) {
   };
 
   return (
-    <SettingsSection
-      id="settings-not-asked"
-      title="Questions fillfree leaves to you"
-      lead="You said not to ask about these on a card. fillfree leaves them for you to answer on the form."
-    >
+    <SettingsSection {...SECTION}>
       {kinds.length === 0 ? (
         <p data-glide className={shell['sectionText']} role="status">
           fillfree asks about every kind again.

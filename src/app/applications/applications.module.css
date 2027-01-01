@@ -361,6 +361,13 @@
   font: var(--type-small);
 }
 
+.problem {
+  max-width: var(--measure-lead);
+  margin: 0;
+  color: var(--error-text);
+  font: var(--type-small);
+}
+
 .gone {
   margin: 0;
   color: var(--panel-muted);

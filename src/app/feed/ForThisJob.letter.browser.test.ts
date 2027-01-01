@@ -68,11 +68,9 @@ const WRITTEN: ModelLetter = {
 interface World {
   noAi?: boolean;
   posting?: KeptPosting;
-  /** Where the way in can't be read. */
-  unread?: boolean;
 }
 
-function world({ noAi = false, posting = POSTING, unread = false }: World = {}) {
+function world({ noAi = false, posting = POSTING }: World = {}) {
   const db = new AppDb(crypto.randomUUID());
   dbs.push(db);
   const store = new KeptLetters(db);
@@ -97,10 +95,7 @@ function world({ noAi = false, posting = POSTING, unread = false }: World = {}) 
     takesAtMost: 60_000,
     kept: store,
   });
-  const shown: Letters = unread
-    ? { ...made, wayIn: () => Promise.reject(new Error('Not read.')) }
-    : made;
-  const render = () => {
+  const render = (wayIn: Letters['wayIn'] = (jobId) => made.wayIn(jobId)) => {
     const host = document.createElement('div');
     host.style.width = '640px';
     document.body.append(host);
@@ -108,7 +103,7 @@ function world({ noAi = false, posting = POSTING, unread = false }: World = {}) 
     root = mounted;
     flushSync(() => {
       mounted.render(
-        createElement(ForThisJob, { jobId: 'job-1', tailorings: undefined, letters: shown }),
+        createElement(ForThisJob, { jobId: 'job-1', tailorings: undefined, letters: { wayIn } }),
       );
     });
   };
@@ -168,17 +163,25 @@ describe('the way to a job’s cover letter, under its ways', () => {
     expect(link().query()).toBeNull();
   });
 
-  it('is left out where it can’t be read, and logs why', async () => {
-    world({ unread: true }).render();
-    await vi.waitFor(() => {
-      expect(logged).toContainEqual({
-        level: 'warn',
-        message: 'Jobs: the way to a job’s cover letter couldn’t be read',
-      });
+  it('says it couldn’t be read, and reads it again at “Try again”', async () => {
+    const { made, render } = world();
+    let fails = true;
+    render(() => (fails ? Promise.reject(new Error('Not read.')) : made.wayIn('job-1')));
+    await expect
+      .element(page.getByText('fillfree couldn’t read what’s made for this job.'))
+      .toBeVisible();
+    expect(logged).toContainEqual({
+      level: 'warn',
+      message: 'Jobs: the way to a job’s cover letter couldn’t be read',
     });
-    await vi.waitFor(() => {
-      expect(document.querySelector('p')).toBeNull();
-    });
+    fails = false;
+    const job = document.createElement('h2');
+    job.textContent = 'Dock Scheduler';
+    document.body.prepend(job);
+    await userEvent.click(page.getByRole('button', { name: 'Try again' }));
+    await expect.element(link()).toBeVisible();
+    await expect.element(page.getByRole('heading', { name: 'Dock Scheduler' })).toHaveFocus();
+    expect(page.getByRole('button', { name: 'Try again' }).elements()).toEqual([]);
   });
 });
 

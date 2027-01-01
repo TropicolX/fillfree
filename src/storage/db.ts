@@ -18,6 +18,7 @@ import type { SentReport } from '../totals/send';
 import type { CountedOnce, DayTotals } from '../totals/totals';
 import type { ApplicationRecord } from '../tracker/record';
 import type { DraftChange } from '../writing/draft-change';
+import { room } from './room';
 import { applyMigrations, MIGRATIONS, type Migration } from './migrations';
 
 /** The one IndexedDB database every extension page and the background share. */
@@ -62,6 +63,9 @@ let shared: AppDb | undefined;
 
 /** The database for this extension context, opened on first use. */
 export function getDb(): AppDb {
-  shared ??= new AppDb();
+  if (shared === undefined) {
+    shared = new AppDb();
+    room.watch(shared);
+  }
   return shared;
 }

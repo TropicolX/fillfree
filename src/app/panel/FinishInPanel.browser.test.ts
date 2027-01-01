@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import type { Field } from '../../page/snapshot/fields';
@@ -83,7 +83,18 @@ const sentToday = (id: string): Card => ({
  * The sends as fillfree keeps them: `sent` applications this week against `goal`, and the page's
  * application as `kept` says; "I sent it" sends it, and the week counts it.
  */
-function sendsOf({ sent, goal, kept }: { sent: number; goal: number | null; kept: Kept }) {
+function sendsOf({
+  sent,
+  goal,
+  kept,
+  before = () => Promise.resolve(),
+}: {
+  sent: number;
+  goal: number | null;
+  kept: Kept;
+  /** What happens first as "I sent it" is kept: it waits, or fails. */
+  before?: () => Promise<void>;
+}) {
   const cards = Array.from({ length: sent }, (_, at) => sentToday(`a${String(at)}`));
   const search = held<Search | 'unread' | undefined>({ cards, goal });
   const page = held<Kept | undefined>(kept);
@@ -91,11 +102,11 @@ function sendsOf({ sent, goal, kept }: { sent: number; goal: number | null; kept
   const sends: Sends = {
     search: search.view,
     keptAt: (address) => (address === ADDRESS ? page.view : held<Kept | undefined>('none').view),
-    sentByThem: (address) => {
+    sentByThem: async (address) => {
       pressed.push(address);
+      await before();
       page.set('sent');
       search.set({ cards: [...cards, sentToday('here')], goal });
-      return Promise.resolve();
     },
   };
   return { sends, pressed };
@@ -218,6 +229,43 @@ describe('the week on the finish card', () => {
     expect(segmentsOf()).toEqual(['done', 'filling', 'upcoming', 'upcoming', 'upcoming']);
     // The pill went as it was pressed: focus is on the page's name, not lost.
     expect(document.activeElement).toBe(page.getByRole('heading', { level: 1 }).element());
+  });
+
+  it('says under “I sent it” where that couldn’t be kept, the keyboard still on it to try again', async () => {
+    const goes: PromiseWithResolvers<undefined>[] = [];
+    const { sends, pressed } = sendsOf({
+      sent: 1,
+      goal: 5,
+      kept: 'kept',
+      before: () => {
+        const go = Promise.withResolvers<undefined>();
+        goes.push(go);
+        return go.promise;
+      },
+    });
+    const made = await beside([field('e1', 'First name'), field('e2', 'Email')], sends);
+    await made.app.fill();
+    await settled();
+
+    await sentIt().click();
+    const saving = page.getByRole('button', { name: 'Saving' });
+    await expect.element(saving).toBeVisible();
+    await saving.click({ force: true });
+    expect(pressed).toHaveLength(1);
+    goes[0]?.reject(new Error('The disk is full.'));
+
+    const said = page.getByText('Couldn’t mark it sent. Try again.');
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('Couldn’t mark it sent. Try again.');
+    expect(card().contains(page.getByRole('alert').element())).toBe(true);
+    await expect.element(sentIt()).toHaveFocus();
+
+    await userEvent.keyboard('{Enter}');
+    await expect.element(said).not.toBeInTheDocument();
+    goes[1]?.resolve(undefined);
+    await expect.element(status()).toHaveTextContent('Sent. It counts toward this week.');
+    await expect.element(page.getByRole('heading', { level: 1 })).toHaveFocus();
   });
 
   it('where the page’s application has gone, or there’s none kept, shows the week with no pill', async () => {

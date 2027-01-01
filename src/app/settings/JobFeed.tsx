@@ -7,6 +7,7 @@ import { Trouble } from '../../errors/Trouble';
 import { type Employer, isSameEmployer } from '../../feed/employer-board';
 import { sourceName } from '../../feed/names';
 import { Button } from '../../ui/components/Button';
+import { NeedsInternet } from '../../ui/components/Offline';
 import { Field } from '../../ui/components/Field';
 import { landOnceIn, useGlide } from '../../ui/components/Glide';
 import landed from '../../ui/components/landed.module.css';
@@ -37,6 +38,7 @@ export interface JobFeedServices {
 
 const NOT_A_BOARD =
   'That isn’t a jobs page on Greenhouse, Lever, Ashby, Workable, Recruitee, Teamtailor or Personio.';
+const MISSING = 'Paste the address of their jobs page.';
 const NO_ANSWER = 'No jobs board answered at that address. Check it, then try again.';
 const ALREADY = 'That employer’s already in your feed.';
 
@@ -182,9 +184,13 @@ export function JobFeed({
 
   const add = async () => {
     const asked = typed;
-    if (adding || latest.current === undefined || asked.trim() === '') return;
+    if (adding || latest.current === undefined) return;
     // The field keeps the focus, so the next one can follow: "Add" can't be pressed meanwhile.
     form.current?.querySelector('input')?.focus();
+    if (asked.trim() === '') {
+      setWrong(MISSING);
+      return;
+    }
     setAdded(undefined);
     setUnsaved(false);
     setAdding(true);
@@ -299,9 +305,11 @@ export function JobFeed({
               }}
               {...(wrong === undefined ? {} : { error: wrong })}
             />
-            <Button variant="secondary" type="submit" isPending={adding} working="Adding">
-              Add
-            </Button>
+            <NeedsInternet>
+              <Button variant="secondary" type="submit" isPending={adding} working="Adding">
+                Add
+              </Button>
+            </NeedsInternet>
           </form>
           {/* The field's error, read out as it comes, as the focus stays in the field. */}
           {wrong !== undefined && (

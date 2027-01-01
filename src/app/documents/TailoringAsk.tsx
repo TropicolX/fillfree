@@ -8,6 +8,7 @@ import { Failure } from '../../errors/Failure';
 import { logger } from '../../lib/logger';
 import type { KeptTailoring } from '../../tailoring/kept-tailorings';
 import { Button, ButtonLink } from '../../ui/components/Button';
+import { NeedsInternet } from '../../ui/components/Offline';
 import { askButton } from '../feed/read-words';
 import { hrefOf } from '../router';
 import { WrittenForAnAI } from '../WrittenForAnAI';
@@ -174,15 +175,17 @@ export function TailoringAsk({
           <p id={why} className={styles['said']}>
             {offerWords(offered)}
           </p>
-          <Button
-            variant="secondary"
-            aria-describedby={why}
-            onPress={() => {
-              press(offered);
-            }}
-          >
-            {askButton(offered)}
-          </Button>
+          <NeedsInternet ai>
+            <Button
+              variant="secondary"
+              aria-describedby={why}
+              onPress={() => {
+                press(offered);
+              }}
+            >
+              {askButton(offered)}
+            </Button>
+          </NeedsInternet>
         </>
       );
     }
@@ -196,15 +199,17 @@ export function TailoringAsk({
             step="documents"
           />
           {action === undefined || action.kind === 'retry' ? (
-            <Button
-              ref={again}
-              variant="secondary"
-              onPress={() => {
-                press(offered);
-              }}
-            >
-              {askButton(offered, 'Try again')}
-            </Button>
+            <NeedsInternet ai>
+              <Button
+                ref={again}
+                variant="secondary"
+                onPress={() => {
+                  press(offered);
+                }}
+              >
+                {askButton(offered, 'Try again')}
+              </Button>
+            </NeedsInternet>
           ) : action.kind === 'link' ? (
             <ButtonLink
               ref={away}

@@ -74,7 +74,7 @@ export const QueueItem = z.object({
    */
   code: z
     .string()
-    .regex(/^E[1-6]\d{2}$/u)
+    .regex(/^E[1-7]\d{2}$/u)
     .optional(),
   /**
    * Where the agent paused for questions only the person can answer, for the queue's page to show:

@@ -15,6 +15,7 @@ import { saveRead } from '../app/panel/saving';
 import { keepAwake, type PowerApi } from '../background/awake';
 import { startCalendarReads } from '../background/calendar-reads';
 import { BoardNews, startBoard } from '../background/board';
+import { showAgentOnClick } from '../background/agent-notices';
 import { boardCounts, boardFiles } from '../background/board-files';
 import { FeedNews, startFeed } from '../background/feed';
 import { openOnboardingOnInstall } from '../background/first-run';
@@ -250,8 +251,10 @@ export default defineBackground(() => {
   // looks at the queue as the background starts, carrying on what was running, as a page says
   // it's changed, and at the alarm each minute while it has work.
   const queue = new QueueRepository(getDb());
-  // A click on one of the queue's notifications opens the Applications page.
+  // A click on one of the queue's notifications opens the Applications page, and on one of the
+  // agent's the application it's about.
   openQueueOnClick();
+  showAgentOnClick();
   const servicesFor = queueServices();
   // The computer kept awake while the queue has work, where the browser can and the person let
   // it (SPEC 4.9). WXT's types are Chrome's; Firefox has no power API.

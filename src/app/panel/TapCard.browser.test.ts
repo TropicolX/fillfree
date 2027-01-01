@@ -20,6 +20,7 @@ import {
 } from '../../ui/components/draft-landing.fixture';
 import { fakeRecognition } from '../../speech/fake-recognition';
 import type { Hook } from '../../research/hooks';
+import { backOnline, goOnline } from '../../ui/components/offline.fixture';
 import type { Speech } from '../../ui/components/SayIt';
 import type { Hooks, SiteStep } from './HookTicks';
 import type { TapKind } from './seen';
@@ -32,6 +33,7 @@ import { expectMenuCoversLine, fromMenu, inMenu, more } from './more-menu.fixtur
 let root: Root | undefined;
 
 afterEach(() => {
+  backOnline();
   root?.unmount();
   root = undefined;
   document.body.replaceChildren();
@@ -939,6 +941,9 @@ describe('a why card’s look at the company’s site', () => {
     render([], { domain: DOMAIN, step: 'failed' });
     await expect.element(page.getByRole('status')).toHaveTextContent(`${DOMAIN} couldn’t be read.`);
     await expectReportIt('E601', 'form');
+    await expect
+      .element(page.getByRole('button', { name: 'Try again' }))
+      .toHaveAccessibleDescription(`${DOMAIN} couldn’t be read.`);
     render([], { domain: DOMAIN, step: 'read', hooks: [], planted: [] });
     await expect
       .element(page.getByRole('status'))
@@ -1007,5 +1012,12 @@ describe('a why card’s look at the company’s site', () => {
       .toBeVisible();
     await expect.element(page.getByText(`“${sentence}”`)).toBeVisible();
     expect(page.getByText('Which of these matter to you?').all()).toEqual([]);
+  });
+
+  it('says nothing of the connection where no AI writes it', async () => {
+    show();
+    goOnline(false);
+    await expect.element(page.getByRole('button', { name: 'Write it' })).toBeVisible();
+    expect(page.getByText(/back online/u).elements()).toEqual([]);
   });
 });

@@ -1,6 +1,7 @@
 import { Failure } from '../../errors/Failure';
 import type { Pointed } from '../../feed/pointed-at';
 import { Button } from '../../ui/components/Button';
+import { NeedsInternet } from '../../ui/components/Offline';
 import styles from './feed.module.css';
 import { asksWhere, lookFailure, lookWords, type LookingFor, whereWords } from './look-for-words';
 import { LookThere } from './LookThere';
@@ -43,9 +44,11 @@ export function LookForThem({
     <>
       <div className={styles['elsewhere']} data-glide data-fades-out>
         <p className={styles['range']}>{lookWords(looking)}</p>
-        <Button variant="link" isPending={pending} working={working} onPress={onPress}>
-          {label}
-        </Button>
+        <NeedsInternet>
+          <Button variant="link" isPending={pending} working={working} onPress={onPress}>
+            {label}
+          </Button>
+        </NeedsInternet>
       </div>
       {error && <Failure error={error} step="jobs" className={styles['problem']} />}
     </>

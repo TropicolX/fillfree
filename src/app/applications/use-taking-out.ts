@@ -64,7 +64,11 @@ export function useTakingOut({
     } catch (error) {
       logger.error('Applications: a job taken out of the queue couldn’t be put back', error);
       follow.current = undefined;
-      showToast({ text: withCode(ERRORS.queueUnreturned), undo: () => putBack(item) });
+      showToast({
+        text: withCode(ERRORS.queueUnreturned),
+        undo: () => putBack(item),
+        back: 'It’s back in your queue.',
+      });
     }
   };
 

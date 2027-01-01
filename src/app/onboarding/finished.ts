@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { logger } from '../../lib/logger';
 import type { SettingsRepository } from '../../storage/settings';
 import type { Totals } from '../../totals/totals';
 import type { StepId } from './steps';
@@ -39,8 +40,9 @@ export function useFinishedSteps(
       );
       setDone((shown) => withShown(stored, shown));
       await totals?.countOnce(`setup finished: ${step}`);
-    } catch {
+    } catch (error) {
       // Progress that can't be saved only costs the person a step in "finish setting up".
+      logger.warn('Onboarding: a step wasn’t kept as finished', error);
     }
   };
   return { done, finish };

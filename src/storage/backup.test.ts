@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UsageLog } from '../ai/usage-log';
 import { Shelf } from '../bank/entry';
 import { everyShelf } from '../bank/every-shelf.fixture';
@@ -21,6 +21,8 @@ import { SecretStore } from '../secrets/secret-store';
 import { CURRENT_SCHEMA_VERSION, exportData, ImportError, importData, readBackup } from './backup';
 import { AppDb } from './db';
 import { MIGRATIONS } from './migrations';
+import { room } from './room';
+import { requestsFailWith, writesStopWith } from './room.fixture';
 import { ROW_SCHEMAS } from './row-schemas';
 import { SettingsRepository } from './settings';
 
@@ -504,6 +506,30 @@ describe('export and import', () => {
       const source = freshDb();
       const file = asFile(await exportData(source)) as { tables: object };
       await expectRefused({ ...file, tables: { ...file.tables, spaceships: [{}] } }, 'invalid');
+    });
+
+    it.each([
+      ['stops the write', writesStopWith],
+      ['fails it', requestsFailWith],
+    ])('the computer has no room for it, and says so, where the browser %s', async (_, fails) => {
+      const source = freshDb();
+      await seed(source);
+      const file = asFile(await exportData(source));
+      const target = freshDb();
+      await new ProfilesRepository(target).create({ name: 'Keep me' });
+
+      const back = fails('QuotaExceededError');
+      await expect(importData(target, file)).rejects.toThrow(ImportError);
+      await vi.waitFor(() => {
+        expect(room.isFull()).toBe(true);
+      });
+      back();
+      expect((await target.profiles.toArray()).map(({ name }) => name)).toEqual(['Keep me']);
+
+      await importData(target, file);
+      await vi.waitFor(() => {
+        expect(room.isFull()).toBe(false);
+      });
     });
   });
 });

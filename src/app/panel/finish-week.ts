@@ -1,4 +1,4 @@
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { logger } from '../../lib/logger';
 import type { RecordsRepository } from '../../tracker/records-repository';
 import { firstDayOf, sentInWeek } from '../applications/weekly-goal';
@@ -37,6 +37,9 @@ export interface FinishSends {
   week?: Week | undefined;
   /** "I sent it", where the page's application is kept and not yet sent. */
   onSent?: (() => void) | undefined;
+  /** While that's being kept, and where it couldn't be. */
+  sending?: boolean;
+  unsent?: boolean;
   /** Sent at their press on this card. */
   sent: boolean;
 }
@@ -89,22 +92,43 @@ export function useFinishSends(
     [sends, address],
   );
   const kept = useSyncExternalStore(keptView.subscribe, keptView.value);
-  // The page pressed at: the pill goes at once, and the card says so once it's kept.
+  // The page pressed at, and the last where it wasn't kept: the card says it went once it's kept.
   const [pressed, setPressed] = useState<string>();
+  const [failed, setFailed] = useState<string>();
   const week =
     search === undefined || search === 'unread'
       ? undefined
       : { sent: sentInWeek(search.cards, now(), firstDay), goal: search.goal };
   const onSent =
-    sends !== undefined && address !== undefined && kept === 'kept' && pressed !== address
+    sends !== undefined && address !== undefined && kept === 'kept'
       ? () => {
           setPressed(address);
+          setFailed(undefined);
           sends.sentByThem(address).catch((error: unknown) => {
-            // The pill is back to press again.
             setPressed(undefined);
+            setFailed(address);
             logger.error('Side panel: “I sent it” wasn’t kept', error);
           });
         }
       : undefined;
-  return { week, onSent, sent: pressed !== undefined && pressed === address && kept === 'sent' };
+  const here = pressed !== undefined && pressed === address;
+  return {
+    week,
+    onSent,
+    sending: here && kept === 'kept',
+    unsent: failed !== undefined && failed === address,
+    sent: here && kept === 'sent',
+  };
+}
+
+/**
+ * Once "I sent it" is kept, its pill goes and the card's line says it went, so the keyboard goes
+ * to the page's name (`to`), unless it's somewhere else by then.
+ */
+export function useFocusOnceSent(sent: boolean, to: RefObject<HTMLElement | null>): void {
+  const was = useRef(sent);
+  useEffect(() => {
+    if (sent && !was.current && document.activeElement === document.body) to.current?.focus();
+    was.current = sent;
+  }, [sent, to]);
 }

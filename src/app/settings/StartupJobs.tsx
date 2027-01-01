@@ -1,9 +1,11 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { ERRORS, type ErrorEntry } from '../../errors/errors';
 import { ErrorCode, Failure } from '../../errors/Failure';
+import { Trouble } from '../../errors/Trouble';
 import { logger } from '../../lib/logger';
 import { figure } from '../../lib/written-in';
 import { Button, ButtonLink } from '../../ui/components/Button';
+import { NeedsInternet } from '../../ui/components/Offline';
 import { Field } from '../../ui/components/Field';
 import { useGlide } from '../../ui/components/Glide';
 import { showToast } from '../../ui/components/Toast';
@@ -44,6 +46,10 @@ export function StartupJobs({
   opened?: boolean;
 }) {
   const now = useSyncExternalStore(startupJobs.now.subscribe, startupJobs.now.value);
+  const isUnread = useSyncExternalStore(
+    startupJobs.now.subscribe,
+    () => startupJobs.now.isUnread?.() ?? false,
+  );
   const part = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const named = useId();
@@ -116,7 +122,17 @@ export function StartupJobs({
     }
   };
 
-  if (now === undefined) return null;
+  if (now === undefined) {
+    if (!isUnread) return null;
+    return (
+      <div role="group" aria-labelledby={named} className={styles['part']}>
+        <h3 id={named} className={styles['title']}>
+          Startup Jobs
+        </h3>
+        <Trouble error={ERRORS.settingsRead} step="settings" />
+      </div>
+    );
+  }
   // With no country it's read for, it's here only for a key they have or came to add: that still
   // brings the posting of a job they've kept. One just removed leaves it where the keyboard is.
   if (!now.isRead && now.key === 'none' && !opened && !removed) return null;
@@ -184,9 +200,11 @@ export function StartupJobs({
               )}
             </div>
             <div className={styles['ways']}>
-              <Button variant="secondary" type="submit" isPending={trying} working="Trying it">
-                Save key
-              </Button>
+              <NeedsInternet>
+                <Button variant="secondary" type="submit" isPending={trying} working="Trying it">
+                  Save key
+                </Button>
+              </NeedsInternet>
               <ButtonLink variant="link" href={KEYS_AT} target="_blank" rel="noreferrer">
                 Get a key
               </ButtonLink>

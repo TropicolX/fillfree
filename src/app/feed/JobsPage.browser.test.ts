@@ -40,11 +40,14 @@ import type { SavedSearchServices } from './SavedSearches';
 
 let root: Root | undefined;
 
-afterEach(() => {
+// A window as the dashboard's is: a row is set out another way in one as narrow as the tests'.
+beforeEach(() => page.viewport(1_280, 900));
+afterEach(async () => {
   root?.unmount();
   root = undefined;
   document.body.replaceChildren();
   scrollTo(0, 0);
+  await page.viewport(414, 896);
 });
 
 /** A made-up job, first kept at `at`. */
@@ -425,6 +428,28 @@ describe('the feed’s page', () => {
     } finally {
       await page.viewport(414, 896);
     }
+  });
+
+  it('puts a row’s ways under its job at 200% zoom, each row as tall as what’s in it', async () => {
+    await page.viewport(512, 400);
+    const title = 'Lead Coordinator for Night Crossings, Berths and Passenger Information';
+    show(() => Promise.resolve([job(2, 200, { title, company: 'Harbour Pilots' }), job(1, 100)]));
+    const long = rows().first();
+    const named = long.getByRole('link', { name: title });
+    await expect.element(named).toBeVisible();
+
+    const box = (element: Element) => element.getBoundingClientRect();
+    const words = named.element().closest('div');
+    const ways = long.getByRole('button', { name: /^Find where to apply/ }).element();
+    expect(words !== null && box(words).width > 250).toBe(true);
+    expect(box(ways).top).toBeGreaterThanOrEqual(words === null ? Infinity : box(words).bottom);
+    expect(box(ways).right).toBeLessThanOrEqual(box(long.element()).right);
+    // The next follows it, and the list is as tall as the two.
+    const next = rows().nth(1).element();
+    expect(box(next).top).toBeCloseTo(box(long.element()).bottom, 0);
+    const list = page.getByRole('list', { name: 'Jobs' }).element();
+    expect(box(list).bottom).toBeCloseTo(box(next).bottom, 0);
+    expect(document.documentElement.scrollWidth).toBe(innerWidth);
   });
 
   it('adds a job to the queue at the person’s press where its page is known, and says so once it’s in', async () => {
@@ -4136,7 +4161,7 @@ describe('the feed’s list as a press changes it', () => {
     tokens.setProperty('--duration-quick', '30s');
     history.replaceState(null, '', '#/jobs');
     // Wide enough that what to do with a search is one line over the list, not two.
-    await page.viewport(700, 900);
+    await page.viewport(900, 900);
   });
   afterEach(async () => {
     tokens.removeProperty('--duration-base');

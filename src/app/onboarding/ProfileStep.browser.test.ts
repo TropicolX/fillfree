@@ -8,8 +8,10 @@ import { ShownAt } from '../../errors/Failure';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { Profile } from '../../profiles/profile';
 import type { Unsure } from '../../resume/parse';
+import type { ResumeSummary } from '../../resume/summary';
 import { withMotion } from '../../ui/browser-test-motion';
-import { ProfileStep } from './ProfileStep';
+import { saidOnceUndone } from '../../ui/components/undone.fixture';
+import { CheckProfile, ProfileStep } from './ProfileStep';
 
 /*
  * Setup's "check your profile" on its own, as a person changes a line in place.
@@ -30,6 +32,18 @@ const profile = Profile.parse({
   name: 'Linnea Haverkamp',
   contact: { fullName: 'Linnea Haverkamp', email: 'linnea@example.com' },
 });
+
+const ROLE = { id: 'experience-1', company: 'Harbour Ferries', title: 'Deck officer' };
+
+/** What the import left behind, with nothing in doubt. */
+const SUMMARY: ResumeSummary = {
+  profileId: 'profile-1',
+  fileName: 'resume.pdf',
+  size: 1,
+  readAt: 0,
+  counts: { roles: 0, degrees: 0, skills: 0 },
+  unsure: [],
+};
 
 function show(
   onFix: (field: string, values: Record<string, string>) => Promise<void>,
@@ -170,5 +184,109 @@ describe('the profile step', () => {
     accent.style.color = 'var(--accent)';
     document.body.append(accent);
     expect(colour(more.element())).not.toBe(colour(accent));
+  });
+});
+
+describe('“check your profile” on setup’s page', () => {
+  /** The page with the profile read, and each press of "Looks right" answered by `keep`. */
+  async function check(keep: () => Promise<unknown>) {
+    const host = document.createElement('div');
+    document.body.append(host);
+    root = createRoot(host);
+    root.render(
+      createElement(CheckProfile, {
+        profiles: { get: () => Promise.resolve(profile) },
+        summary: SUMMARY,
+        bar: null,
+        onLooksRight: keep,
+        onLater: vi.fn(),
+        missing: null,
+        onFix: () => Promise.resolve(profile),
+        onRemove: () => Promise.resolve(undefined),
+        onRestore: () => Promise.resolve(profile),
+      }),
+    );
+    await expect.element(looksRight()).toBeVisible();
+  }
+  const looksRight = () => page.getByRole('button', { name: 'Looks right' });
+
+  it('says under “Looks right” where it can’t be kept, and keeps it at the next press', async () => {
+    const keep = vi
+      .fn<() => Promise<unknown>>()
+      .mockRejectedValueOnce(new Error('The disk is full.'))
+      .mockResolvedValue(undefined);
+    await check(keep);
+    await userEvent.click(looksRight());
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('fillfree couldn’t save that to your profile. Try again.');
+    await expectReportIt('E127', 'onboarding');
+    await expect.element(looksRight()).toHaveFocus();
+    await userEvent.click(looksRight());
+    await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+    expect(keep).toHaveBeenCalledTimes(2);
+  });
+
+  it('is saved once, whatever’s pressed while it’s on its way', async () => {
+    const keep = vi.fn(() => new Promise(() => undefined));
+    await check(keep);
+    (document.activeElement as HTMLElement | null)?.blur();
+    await userEvent.keyboard('{Enter}');
+    await expect.element(page.getByRole('button', { name: 'Saving' })).toBeVisible();
+    await userEvent.keyboard('{Enter}');
+    expect(keep).toHaveBeenCalledOnce();
+  });
+
+  /** The page over `profiles`, with a role to take out and `restore` as putting it back. */
+  function over(get: () => Promise<Profile>, restore: () => Promise<Profile>) {
+    const host = document.createElement('div');
+    document.body.append(host);
+    root = createRoot(host);
+    root.render(
+      createElement(CheckProfile, {
+        profiles: { get },
+        summary: SUMMARY,
+        bar: null,
+        onLooksRight: () => Promise.resolve(),
+        onLater: vi.fn(),
+        missing: null,
+        onFix: () => Promise.resolve(profile),
+        onRemove: () =>
+          Promise.resolve({
+            profile,
+            removed: { list: 'experience' as const, entry: ROLE, index: 0 },
+          }),
+        onRestore: restore,
+      }),
+    );
+  }
+
+  it('says so where the profile can’t be read, rather than stay empty', async () => {
+    over(() => Promise.reject(new Error('Closed.')), vi.fn());
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('fillfree couldn’t read your profile.fillfree hasn’t deleted anything.');
+    await expectReportIt('E128', 'onboarding');
+    expect(looksRight().elements()).toEqual([]);
+  });
+
+  it('says so where Undo can’t put a line back, its own Undo tries again, and then it’s back', async () => {
+    const whole = Profile.parse({ ...profile, experience: [ROLE] });
+    const restore = vi
+      .fn<() => Promise<Profile>>()
+      .mockRejectedValueOnce(new Error('The disk is full.'))
+      .mockResolvedValue(whole);
+    over(() => Promise.resolve(whole), restore);
+    const edit = page.getByRole('button', { name: 'Edit Deck officer, Harbour Ferries' });
+    await userEvent.click(edit);
+    await userEvent.click(page.getByRole('button', { name: 'Remove this role' }));
+    await expect.element(page.getByText('Removed Deck officer, Harbour Ferries.')).toBeVisible();
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+    await expect
+      .element(page.getByText('fillfree couldn’t put that line back. Try again. Code E717.'))
+      .toBeVisible();
+    expect(edit.elements()).toEqual([]);
+    expect(await saidOnceUndone()).toContain('It’s back.');
+    await expect.element(edit).toHaveFocus();
   });
 });

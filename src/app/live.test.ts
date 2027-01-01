@@ -47,6 +47,40 @@ describe('a value kept read', () => {
     stop();
   });
 
+  it('says it couldn’t be read until a read first succeeds, and not where a later one fails', async () => {
+    let broken = true;
+    const db = new AppDb(crypto.randomUUID());
+    opened.push(db);
+    const counted = live(
+      async () => {
+        const count = await db.table('records').count();
+        if (broken) throw new Error('The database is closed.');
+        return count;
+      },
+      undefined,
+      { retry: 10, failed: { value: -2 } },
+    );
+    expect(counted.isUnread?.()).toBe(false);
+    const told: [number | undefined, boolean | undefined][] = [];
+    const stop = counted.subscribe(() => told.push([counted.value(), counted.isUnread?.()]));
+    await vi.waitFor(() => {
+      expect(counted.isUnread?.()).toBe(true);
+    });
+    // Each try after the first has nothing new to say.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(told).toEqual([[-2, true]]);
+
+    broken = false;
+    await vi.waitFor(() => {
+      expect(told.at(-1)).toEqual([0, false]);
+    });
+    broken = true;
+    await db.table('records').put({ id: 'r1', updatedAt: 1 });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(counted.isUnread?.()).toBe(false);
+    stop();
+  });
+
   it('leaves a save beside it whole, as it’s first read while the database opens', async () => {
     const db = new AppDb(crypto.randomUUID());
     opened.push(db);

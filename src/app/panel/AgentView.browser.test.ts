@@ -189,7 +189,6 @@ describe('the agent’s run in the side panel', () => {
 
     await sentIt().click();
     expect(pressed).toEqual(['sent it']);
-    expect(document.activeElement).toBe(page.getByRole('heading', { level: 1 }).element());
 
     // Kept so: the card says it went, and the week has it.
     draw(READY, { week: { sent: 2, goal: 5 }, sent: true });
@@ -197,6 +196,8 @@ describe('the agent’s run in the side panel', () => {
     await expect.element(status).toHaveTextContent('Sent. It counts toward this week.');
     expect(shownOf(status.element())).toEqual({ line: 'sent.', marked: 'sent.' });
     expect(sentIt().elements()).toHaveLength(0);
+    // The pill has gone, so the keyboard is on the page's name.
+    expect(document.activeElement).toBe(page.getByRole('heading', { level: 1 }).element());
     await expect.element(page.getByText('2 of 5 sent this week')).toBeVisible();
 
     // Sent by the run: the page said so, and there's nothing to press.

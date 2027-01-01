@@ -15,6 +15,7 @@ const RELOAD = 'Reload the page to try again.';
 export function Trouble({
   error: { words, code },
   page = false,
+  again = 'Try again',
   onAgain,
   after,
   lines,
@@ -23,6 +24,8 @@ export function Trouble({
   error: ErrorEntry;
   /** A whole page's, as big as its own words. */
   page?: boolean;
+  /** The button's words, where what it does is more than trying again. */
+  again?: string;
   /** Tries again, where that's less than the page loaded again. */
   onAgain?: () => void;
   /** A quieter way on. */
@@ -38,7 +41,7 @@ export function Trouble({
         title={first}
         page={page}
         action={{
-          label: 'Try again',
+          label: again,
           onPress:
             onAgain ??
             (() => {

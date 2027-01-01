@@ -1,5 +1,6 @@
 import { Dexie, type Table } from 'dexie';
 import { forgetSecret, registerSecret } from '../lib/redact';
+import { room } from '../storage/room';
 
 /** Separate from the main database, so exporting data can never include a key or token. */
 export const SECRETS_DB_NAME = 'fillfree-secrets';
@@ -27,6 +28,7 @@ export class SecretStore {
 
   constructor(name: string = SECRETS_DB_NAME) {
     this.db = new SecretsDb(name);
+    room.watch(this.db);
   }
 
   async get(name: string): Promise<string | undefined> {

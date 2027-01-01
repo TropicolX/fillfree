@@ -31,6 +31,8 @@ export interface ApplicationActions {
   onGoToForm?: () => void;
   /** Loads the page again, which clears whatever was typed into it. */
   onReload: () => void;
+  /** Whether the page beside the panel holds anything they put in, which loading it again clears. */
+  isTypedIn: () => Promise<boolean>;
   onAddResume: () => void;
   /** Puts the person's answer to a card into its field on the page. */
   onAnswer: (id: string, answer: string | FieldOption) => Promise<void>;

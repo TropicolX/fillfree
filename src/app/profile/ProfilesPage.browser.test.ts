@@ -14,6 +14,7 @@ import { UNSURE } from '../panel/WhatGoesIn';
 import { ROUTES, type Route } from '../router';
 import { Shell } from '../Shell';
 import type { ProfileWithDoubts } from './changes';
+import { saidOnceUndone } from '../../ui/components/undone.fixture';
 import { applyFix, removeEntry, restoreEntry, SKILL_TOO_LONG, type Removed } from './fix-profile';
 import { FORMS_GET, KEEP_ONE_EACH, NO_PROFILE, NOTHING_FILLED, TO_CHECK } from './head-words';
 import { PARTS } from './missing';
@@ -596,6 +597,65 @@ describe('the Profiles page', () => {
       .element(page.getByRole('button', { name: 'Edit Deck officer, Harbour Ferries' }))
       .toHaveFocus();
     expect(profile.restore).toHaveBeenCalledOnce();
+  });
+
+  it('says so where an entry can’t be taken out, its fields still open, and takes it out at the next press', async () => {
+    const profile = services({ profile: linnea, unsure: [] });
+    vi.mocked(profile.remove).mockRejectedValueOnce(new Error('The disk is full.'));
+    show(profile);
+    await userEvent.click(page.getByRole('button', { name: 'Edit Deck officer, Harbour Ferries' }));
+    const remove = page.getByRole('button', { name: 'Remove this role' });
+    await userEvent.click(remove);
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('fillfree couldn’t remove that line. Try again.');
+    await expectReportIt('E716', 'profiles');
+    await expect.element(remove).toHaveFocus();
+    await expect.element(page.getByRole('button', { name: 'Done' })).toBeVisible();
+
+    await userEvent.click(remove);
+    await expect.element(page.getByText('Removed Deck officer, Harbour Ferries.')).toBeVisible();
+    await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('saves nothing at Enter while an entry’s being taken out, and saves it as usual where it couldn’t be', async () => {
+    const profile = services({ profile: linnea, unsure: [] });
+    const taken = Promise.withResolvers<never>();
+    vi.mocked(profile.remove).mockReturnValueOnce(taken.promise);
+    show(profile);
+    const edit = page.getByRole('button', { name: 'Edit Deck officer, Harbour Ferries' });
+    await userEvent.click(edit);
+    const title = page.getByRole('textbox', { name: 'Role' });
+    await userEvent.click(page.getByRole('button', { name: 'Remove this role' }));
+    await expect.element(page.getByRole('button', { name: 'Removing' })).toBeVisible();
+    await userEvent.click(title);
+    await userEvent.keyboard('{Enter}');
+    expect(profile.fix).not.toHaveBeenCalled();
+
+    taken.reject(new Error('The disk is full.'));
+    await expect.element(page.getByRole('alert')).toBeVisible();
+    await userEvent.fill(title, 'First officer');
+    await userEvent.click(page.getByRole('button', { name: 'Done' }));
+    await expect
+      .element(page.getByRole('button', { name: 'Edit First officer, Harbour Ferries' }))
+      .toHaveFocus();
+    expect(profile.fix).toHaveBeenCalledOnce();
+  });
+
+  it('says so where Undo can’t put an entry back, and its own Undo tries again', async () => {
+    const profile = services({ profile: linnea, unsure: [] });
+    vi.mocked(profile.restore).mockRejectedValueOnce(new Error('The disk is full.'));
+    show(profile);
+    await userEvent.click(page.getByRole('button', { name: 'Edit Deck officer, Harbour Ferries' }));
+    await userEvent.click(page.getByRole('button', { name: 'Remove this role' }));
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+    await expect
+      .element(page.getByText('fillfree couldn’t put that line back. Try again. Code E717.'))
+      .toBeVisible();
+    expect(await saidOnceUndone()).toContain('It’s back.');
+    await expect
+      .element(page.getByRole('button', { name: 'Edit Deck officer, Harbour Ferries' }))
+      .toHaveFocus();
   });
 
   it('takes a removed entry’s Undo away once a doubt’s fix is opened, and keeps both', async () => {

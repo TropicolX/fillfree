@@ -18,24 +18,27 @@ export interface AnswerSources {
   files?: Pick<FilesRepository, 'resumeOf'>;
 }
 
-/** The profile in use, the one forms get; none where there's none, or it can't be read. */
-export const profileInUse = ({
-  settings,
-  profiles,
-}: {
+/** Where the profile in use is read from. */
+interface ProfileSources {
   settings: AnswerSources['settings'];
   profiles: Pick<ProfilesRepository, 'get'>;
-}): Promise<Profile | undefined> =>
-  settings
-    .get('profileInUse')
-    .then((id) => (id === null ? undefined : profiles.get(id)))
-    .catch(() => undefined);
+}
+
+const readInUse = async ({ settings, profiles }: ProfileSources): Promise<Profile | undefined> => {
+  const id = await settings.get('profileInUse');
+  return id === null ? undefined : profiles.get(id);
+};
+
+/** The profile in use, the one forms get; none where there's none, or it can't be read. */
+export const profileInUse = (from: ProfileSources): Promise<Profile | undefined> =>
+  readInUse(from).catch(() => undefined);
 
 /**
  * What the person has told fillfree, for the engine to fill a form with: the profile their resume
  * was read into, that resume's own file where it was kept, every profile they have (what a years
  * question counts from), the answers they saved on "answer once", and where they can already
- * work. What can't be read is left out, so a form still gets whatever there is.
+ * work. What can't be read is left out, so a form still gets whatever there is; a profile that
+ * couldn't be is said to be (`profileUnread`), as one they have isn't one still to add.
  */
 export async function answersOf({
   settings,
@@ -43,18 +46,22 @@ export async function answersOf({
   bank,
   files,
 }: AnswerSources): Promise<Answers> {
-  const [profile, every, saved, workIn] = await Promise.all([
-    profileInUse({ settings, profiles }),
+  const [inUse, every, saved, workIn] = await Promise.all([
+    readInUse({ settings, profiles }).then(
+      (profile) => ({ profile }),
+      () => ({ profile: undefined, profileUnread: true }),
+    ),
     profiles.list().catch(() => []),
     bank.standingAnswers().catch(() => []),
     settings.get('workIn').catch(() => null),
   ]);
+  const { profile } = inUse;
   // The profile's own resume, as the file it was read from, for a form that asks for one.
   const kept =
     profile === undefined ? undefined : await files?.resumeOf(profile.id).catch(() => undefined);
   const resume =
     kept === undefined ? {} : { resume: { name: kept.name, type: kept.type, data: kept.data } };
-  return { profile, profiles: every, saved, workIn, ...resume };
+  return { ...inUse, profiles: every, saved, workIn, ...resume };
 }
 
 /**

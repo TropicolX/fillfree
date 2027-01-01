@@ -4,6 +4,7 @@ import { Failure } from '../../errors/Failure';
 import type { KeptParagraph } from '../../letters/kept-letters';
 import { standing } from '../../letters/held';
 import { Button, ButtonLink } from '../../ui/components/Button';
+import { NeedsInternet } from '../../ui/components/Offline';
 import { WaitWords } from '../../ui/components/Waiting';
 import { hrefOf } from '../router';
 import { FlagList } from './FlagList';
@@ -114,14 +115,16 @@ export function ParagraphAgain({
         {offer !== undefined && (
           // With Undo beside it, it's there for the eye too.
           <span className={undo ? styles['write'] : [styles['write'], styles['quiet']].join(' ')}>
-            <Button
-              variant="link"
-              onPress={() => {
-                write(offer);
-              }}
-            >
-              Write this again
-            </Button>
+            <NeedsInternet ai>
+              <Button
+                variant="link"
+                onPress={() => {
+                  write(offer);
+                }}
+              >
+                Write this again
+              </Button>
+            </NeedsInternet>
           </span>
         )}
         {undo && (

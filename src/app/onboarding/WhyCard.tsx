@@ -7,6 +7,7 @@ import { Button } from '../../ui/components/Button';
 import { LandsOver, useDraftLanding } from '../../ui/components/DraftLanding';
 import { ERRORS } from '../../errors/errors';
 import { ErrorCode } from '../../errors/Failure';
+import { DraftNote, type DraftBy } from '../panel/DraftNote';
 import card from '../../ui/components/card.module.css';
 import moment from '../../ui/components/moment.module.css';
 import { SayIt, type Speech } from '../../ui/components/SayIt';
@@ -69,7 +70,7 @@ export function WhyCard({
         taps: string[],
         line: string,
         signal: AbortSignal,
-      ) => Promise<{ words: string; byAi: boolean; forJob?: string | undefined }>)
+      ) => Promise<{ words: string; by: DraftBy; forJob?: string | undefined }>)
     | undefined;
   /** How long the card waits for a written draft before writing its own, in milliseconds. */
   wait?: number;
@@ -93,7 +94,7 @@ export function WhyCard({
   const [draft, setDraft] = useState<{
     words: string;
     written: string;
-    byAi: boolean;
+    by: DraftBy;
     forJob?: string | undefined;
   }>();
   // A draft being written, by the person's AI: the card says so in words while it waits, and the
@@ -181,18 +182,16 @@ export function WhyCard({
   const writeIt = (words: string) => {
     moved.current = true;
     if (write === undefined) {
-      setDraft({ words, written: words, byAi: false });
+      setDraft({ words, written: words, by: 'taps' });
       landing.start();
       return;
     }
     // Whichever comes first: the draft, the person stopping it, the wait running out, or a
-    // failure. All but the draft leave the card to write it itself, and stop the request.
+    // failure. All but the draft leave the card to write it itself, and stop the request; the last
+    // two are said.
     const stop = new AbortController();
-    const timer = setTimeout(() => {
-      stop.abort();
-    }, wait);
     let settled = false;
-    const settle = (drafted: { words: string; byAi: boolean; forJob?: string | undefined }) => {
+    const settle = (drafted: { words: string; by: DraftBy; forJob?: string | undefined }) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
@@ -201,21 +200,24 @@ export function WhyCard({
       setDraft({
         words: drafted.words,
         written: drafted.words,
-        byAi: drafted.byAi,
+        by: drafted.by,
         forJob: drafted.forJob,
       });
       landing.start();
     };
-    const own = { words, byAi: false };
+    const timer = setTimeout(() => {
+      settle({ words, by: 'taps, not the AI' });
+      stop.abort();
+    }, wait);
     stop.signal.addEventListener('abort', () => {
-      settle(own);
+      settle({ words, by: 'taps' });
     });
     stopWriting.current = () => {
       stop.abort();
     };
     setWriting(true);
     void write(tapped, line, stop.signal).then(settle, () => {
-      settle(own);
+      settle({ words, by: 'taps, not the AI' });
     });
   };
   // While the person's AI writes: words where the button was, and the way to stop waiting.
@@ -456,11 +458,18 @@ export function WhyCard({
           }}
         />
         <LandsOver landing={landing} box={draftBox} words={draft.words} look={styles['box']} />
-        <p className={styles['note']}>
-          {draft.byAi
-            ? 'Your AI wrote this from your taps. Change anything before you use it.'
-            : 'From your taps. Change anything before you use it.'}
-        </p>
+        <DraftNote
+          by={draft.by}
+          className={styles['note']}
+          again={
+            draft.words === draft.written
+              ? () => {
+                  setDraft(undefined);
+                  writeIt(draft.written);
+                }
+              : undefined
+          }
+        />
         <div className={styles['actions']} inert={landing.writing}>
           {empty && (
             <p role="alert" className={styles['error']}>

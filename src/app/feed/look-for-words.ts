@@ -76,6 +76,9 @@ export function whereWords({ is, on }: LookingFor): string {
   return 'Its own site may lead to its jobs. Paste the address, and fillfree will look there.';
 }
 
+/** What goes in the field, where "Look there" is pressed with nothing in it. */
+export const NO_SITE = 'Paste its address as your browser shows it.';
+
 /** Where what's pasted isn't an address of its own. */
 export const NOT_A_SITE =
   'That isn’t a company’s website. Paste its address as your browser shows it.';

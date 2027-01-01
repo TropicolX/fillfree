@@ -82,6 +82,19 @@ describe('a file chosen on a card in the side panel', () => {
     expect(card(app)).toMatchObject({ question: LETTER, why: '' });
   });
 
+  it('says the resume is in this form alone where it couldn’t be kept', async () => {
+    const { app, world, fields } = await filled();
+    world.cannotKeepResume = true;
+
+    await attach(app, world, 'e2', pdf('linnea-haverkamp.pdf'));
+
+    expect(fields.find(({ id }) => id === 'e2')?.value).toEqual(['linnea-haverkamp.pdf']);
+    expect(application(app.seen())).toMatchObject({
+      said: { id: 'e2', what: 'unkept' },
+      aside: [],
+    });
+  });
+
   it('plans the form once the site has stopped writing to it: what the site read from the resume isn’t asked for', async () => {
     // As Lever does: it reads the file itself and writes what it finds, a moment after.
     const made = await opened(

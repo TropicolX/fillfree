@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { VisuallyHidden } from 'react-aria-components';
 import {
   type KeptInterview,
   type KeptInterviews,
@@ -19,6 +20,7 @@ import { hrefOf } from '../router';
 import { EditMenu } from './EditMenu';
 import type { ReadyStep } from './get-ready';
 import { type OwnDraft, OwnStepEdit } from './OwnStepEdit';
+import { STEP_MISSING } from './step-missing';
 import styles from './application.module.css';
 
 /*
@@ -102,6 +104,8 @@ export function GetReady({
 }) {
   const [failed, setFailed] = useState<ErrorEntry | undefined>(undefined);
   const [words, setWords] = useState('');
+  /** They pressed "Add" with nothing written: what goes there is said, and it's theirs to write. */
+  const [missing, setMissing] = useState(false);
   /** The step of their own being edited, and what's written in it. */
   const [editing, setEditing] = useState<OwnDraft | undefined>(undefined);
   const part = useRef<HTMLDivElement>(null);
@@ -143,7 +147,11 @@ export function GetReady({
    */
   const add = async () => {
     const written = words.trim();
-    if (written === '') return;
+    if (written === '') {
+      setMissing(true);
+      field()?.focus();
+      return;
+    }
     setWords('');
     if (ready.own.length + 1 >= OWN_STEPS_MOST) {
       follow.current = {
@@ -184,7 +192,7 @@ export function GetReady({
   const save = async (step: OwnStep, draft: OwnDraft) => {
     const written = draft.words.trim();
     if (written === '') {
-      setEditing({ ...draft, error: 'Write the step.' });
+      setEditing({ ...draft, error: STEP_MISSING });
       return;
     }
     if (written === step.words) {
@@ -247,7 +255,7 @@ export function GetReady({
           error,
         );
         follow.current = undefined;
-        showToast({ text: withCode(ERRORS.interviewStepUnreturned), undo });
+        showToast({ text: withCode(ERRORS.interviewStepUnreturned), undo, back: 'It’s back.' });
       }
     };
     showToast({ text: 'Step deleted.', undo, back: 'It’s back.' });
@@ -335,13 +343,19 @@ export function GetReady({
             grows
             value={words}
             maxLength={OWN_WORDS_MOST}
-            onChange={setWords}
+            onChange={(next) => {
+              setWords(next);
+              setMissing(false);
+            }}
+            {...(missing && { error: STEP_MISSING })}
             action={
               <Button variant="secondary" type="submit">
                 Add
               </Button>
             }
           />
+          {/* Read out as it comes, as the focus can have been there already. */}
+          {missing && <VisuallyHidden role="alert">{STEP_MISSING}</VisuallyHidden>}
         </form>
       )}
       {failed !== undefined && (

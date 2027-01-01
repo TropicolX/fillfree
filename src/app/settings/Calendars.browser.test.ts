@@ -241,6 +241,42 @@ describe('settings’ “Calendars”', () => {
     await expect.element(page.getByRole('button', { name: `Remove ${AMA.shown}` })).toHaveFocus();
   });
 
+  it('says so where a calendar allowed again couldn’t be kept, “Allow” there to try again', async () => {
+    show([calendar('ama', AMA.shown, { allowed: false, failed: 'refused' })], {
+      allow: () => Promise.reject(new Error('The disk is full.')),
+    });
+    const allow = rows().first().getByRole('button', { name: 'Allow' });
+    await allow.click();
+    await expect
+      .element(rows().first().getByRole('status'))
+      .toHaveTextContent('That didn’t save. Try again.E109 · Report it');
+    await expect.element(allow).toHaveFocus();
+  });
+
+  it('says that of the calendar pressed alone, and no longer once the browser has said no', async () => {
+    const refused = { allowed: false, failed: 'refused' } as const;
+    const allow = vi
+      .fn<Calendars['allow']>()
+      .mockRejectedValueOnce(new Error('The disk is full.'))
+      .mockResolvedValue(false);
+    show(
+      [
+        { ...AMA, ...refused },
+        { ...WORK, ...refused },
+      ],
+      { allow },
+    );
+    const first = rows().first();
+    await first.getByRole('button', { name: 'Allow' }).click();
+    await expect.element(first.getByRole('status')).toMatchTextContent(/^That didn’t save\./u);
+    await expect.element(rows().nth(1)).not.toMatchTextContent(/didn’t save/u);
+
+    await first.getByRole('button', { name: 'Allow' }).click();
+    await expect
+      .element(first.getByRole('status'))
+      .toMatchTextContent(/^fillfree can’t read it without your OK/u);
+  });
+
   it('says so with its code where the browser says no again, “Allow” there to ask once more', async () => {
     const service = show([calendar('ama', AMA.shown, { allowed: false, failed: 'refused' })], {
       allow: () => Promise.resolve(false),

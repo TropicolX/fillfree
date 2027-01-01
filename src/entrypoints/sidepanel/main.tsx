@@ -2,6 +2,8 @@ import { browser } from 'wxt/browser';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { InUiLanguage } from '../../ui/InUiLanguage';
+import { aiIsHereIn } from '../../app/ai-is-here';
+import { clearableIn } from '../../app/clearable';
 import { fitInUse } from '../../app/feed/fit-scores';
 import { jobReads } from '../../app/job-reads';
 import { fitHere, fitOfKept } from '../../app/panel/fit-here';
@@ -32,6 +34,7 @@ import { sortQuestion } from '../../questions/sort';
 import { viewsFor } from '../../questions/views';
 import { waysFor } from '../../questions/ways';
 import { followAgent } from '../../app/panel/agent-notice';
+import { notifyOfAgent } from '../../background/agent-notices';
 import { agentPanel, countWhenPut, holdWhenAsked, lookWhenOver } from '../../app/panel/agent-panel';
 import { endAtSubmit } from '../../app/panel/at-the-submit';
 import { agentPolicy } from '../../app/panel/agent-policy';
@@ -46,7 +49,7 @@ import { createClient } from '../../messaging/protocol';
 import { listen, tabTransport } from '../../messaging/transports';
 import { IconNews } from '../../background/icon-press';
 import { iconHeard } from '../../app/panel/icon-heard';
-import { formToAllowIn } from '../../app/panel/page-script';
+import { formToAllowIn, typedInPage } from '../../app/panel/page-script';
 import { PageContract } from '../../page/contract';
 import { siteService } from '../../app/panel/site-service';
 import { tapEntry } from '../../app/panel/tap-facts';
@@ -58,7 +61,9 @@ import { RecordsRepository } from '../../tracker/records-repository';
 import { toldTo } from '../../tracker/told';
 import { formIn, lookBeside, ringLine, watchBeside, watchOpened } from '../../app/panel/beside';
 import { holdRings } from '../../app/panel/rings';
-import { SidePanel } from '../../app/SidePanel';
+import { PanelSaid, SidePanel } from '../../app/SidePanel';
+import { Boundary } from '../../errors/Boundary';
+import { ClearableHere } from '../../errors/MakeRoom';
 import { DashboardAddress } from '../../errors/Failure';
 import { ThemeProvider } from '../../app/theme';
 import { categoryOf } from '../../bank/kept';
@@ -88,6 +93,7 @@ import { whereIsJob } from '../../boards/where';
 import { writeAnswer } from '../../writing/checked';
 import { openingsFor } from '../../writing/openings';
 import { inTurn } from '../../writing/telling/in-turn';
+import { AiIsHere } from '../../ui/components/Offline';
 
 /** How long a capture card waits for the person's AI (to suggest views, say), in ms. */
 const HEARING_TAKES_AT_MOST = 20_000;
@@ -246,6 +252,7 @@ async function start() {
     profileCount: () => sources.profiles.count(),
     formIn: (tabId, frame) => formIn(tabId, frame),
     reload: (tabId) => void browser.tabs.reload(tabId),
+    typedIn: (tabId) => typedInPage(tabId),
     go: (tabId, address) => void browser.tabs.update(tabId, { url: address }),
     keepResume: (profileId, file) => sources.files.keepResume(profileId, file),
     keepAnswer: ({ question, topic, words, company }) =>
@@ -578,14 +585,9 @@ async function start() {
   holdWhenAsked(agent, application.hold);
   endAtSubmit(agent, application);
   followAgent(agent, {
-    notify: ({ title, message }) => {
-      void browser.notifications.create({
-        type: 'basic',
-        // The manifest's own icon, by its path in the build: drawn there from the brand's SVGs.
-        iconUrl: browser.runtime.getManifest().icons?.['128'] ?? '',
-        title,
-        message,
-      });
+    // Its press is answered in the background, which outlives the panel.
+    notify: (notice) => {
+      notifyOfAgent(notice, agent.shown().tabId);
     },
     mark: (on) => {
       const yellow = getComputedStyle(document.documentElement).getPropertyValue('--highlighter');
@@ -606,6 +608,7 @@ async function start() {
       };
     },
   });
+  const aiIsHere = aiIsHereIn(settings);
   const root = document.getElementById('root');
   if (root) {
     createRoot(root).render(
@@ -615,37 +618,57 @@ async function start() {
             {/* "Report it" opens the report on the dashboard: the panel's own page has none. */}
             <DashboardAddress.Provider value={browser.runtime.getURL('/dashboard.html')}>
               <CountedIn.Provider value={totals}>
-                <SidePanel
-                  notice={(alone) => (
-                    <FinishSetupInPanel settings={settings} open={openOnboarding} alone={alone} />
-                  )}
-                  search={search}
-                  fresh={<NewJobs kept={fresh} search={search} />}
-                  kept={kept}
-                  application={application}
-                  agent={agent}
-                  onAddResume={() => {
-                    openOnboarding(addressOf('resume'));
-                  }}
-                  onConnectAi={() => {
-                    openOnboarding(addressOf('ai'));
-                  }}
-                  onAllowSite={(url) => access.request(url)}
-                  saving={saving}
-                  people={people}
-                  linkedIn={linkedIn}
-                  formUse={formUse}
-                  agentUse={agentUse}
-                  menu={menu}
-                  handSent={handSent}
-                  sends={sends}
-                  onAllowMicrophone={() => {
-                    // Settings, at its "Microphone": the browser can ask there, as it can't here.
-                    void browser.tabs.create({
-                      url: `${browser.runtime.getURL('/dashboard.html')}?focus=microphone${settingsAt('privacy')}`,
-                    });
-                  }}
-                />
+                <AiIsHere.Provider value={aiIsHere}>
+                  <ClearableHere.Provider
+                    value={clearableIn(getDb(), browser.runtime.getURL('/dashboard.html'))}
+                  >
+                    <Boundary
+                      step="form"
+                      around={(said) => <PanelSaid>{said}</PanelSaid>}
+                      onFail={() => {
+                        // A run's "Stop" went with the panel.
+                        application.stop();
+                        agent.stop();
+                      }}
+                    >
+                      <SidePanel
+                        notice={(alone) => (
+                          <FinishSetupInPanel
+                            settings={settings}
+                            open={openOnboarding}
+                            alone={alone}
+                          />
+                        )}
+                        search={search}
+                        fresh={<NewJobs kept={fresh} search={search} />}
+                        kept={kept}
+                        application={application}
+                        agent={agent}
+                        onAddResume={() => {
+                          openOnboarding(addressOf('resume'));
+                        }}
+                        onConnectAi={() => {
+                          openOnboarding(addressOf('ai'));
+                        }}
+                        onAllowSite={(url) => access.request(url)}
+                        saving={saving}
+                        people={people}
+                        linkedIn={linkedIn}
+                        formUse={formUse}
+                        agentUse={agentUse}
+                        menu={menu}
+                        handSent={handSent}
+                        sends={sends}
+                        onAllowMicrophone={() => {
+                          // Settings, at its "Microphone": the browser can ask there, as it can't here.
+                          void browser.tabs.create({
+                            url: `${browser.runtime.getURL('/dashboard.html')}?focus=microphone${settingsAt('privacy')}`,
+                          });
+                        }}
+                      />
+                    </Boundary>
+                  </ClearableHere.Provider>
+                </AiIsHere.Provider>
               </CountedIn.Provider>
             </DashboardAddress.Provider>
           </ThemeProvider>

@@ -50,6 +50,7 @@ function beside(
     answers: () => Promise.resolve(answers),
     formIn: () => ({ read: () => Promise.resolve([]), fill: () => Promise.reject(new Error()) }),
     reload: () => undefined,
+    typedIn: () => Promise.resolve(false),
     ...(whereIs === undefined
       ? {}
       : {

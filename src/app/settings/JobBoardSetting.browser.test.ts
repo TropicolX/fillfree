@@ -15,8 +15,11 @@ const AT = { files: 1000, startupJobs: 0 };
 const COUNTS = { jobs: 1_400, places: { DE: 1140, SE: 260 } };
 
 let root: Root;
-let now: BoardNow;
-let changed: () => void;
+let now: BoardNow | undefined;
+const listeners = new Set<() => void>();
+const changed = () => {
+  for (const each of listeners) each();
+};
 let chosen: (readonly string[])[];
 beforeEach(() => {
   chosen = [];
@@ -29,19 +32,20 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-function show(at: BoardNow, ask: JobBoard['ask'] = () => Promise.resolve(true)) {
-  now = at;
+function show(at: BoardNow | 'unread', ask: JobBoard['ask'] = () => Promise.resolve(true)) {
+  now = at === 'unread' ? undefined : at;
   const board = {
     now: {
       subscribe: (tell: () => void) => {
-        changed = tell;
-        return () => undefined;
+        listeners.add(tell);
+        return () => listeners.delete(tell);
       },
       value: () => now,
+      isUnread: () => now === undefined,
     },
     choose: (places: readonly string[]) => {
       chosen.push(places);
-      now = { ...now, places };
+      if (now !== undefined) now = { ...now, places };
       changed();
       return Promise.resolve();
     },
@@ -96,6 +100,18 @@ describe('Settings’ “Job board”', () => {
     await expect.element(page.getByText('Places they don’t name')).toBeVisible();
   });
 
+  it('says where it can’t be read, until it can', async () => {
+    show('unread');
+    await expect
+      .element(page.getByRole('alert'))
+      .toMatchTextContent(/^fillfree couldn’t read these settings\./);
+    await expectReportIt('E108', 'settings');
+    now = { places: ['SE'], counts: COUNTS, here: 1, at: AT };
+    changed();
+    await expect.element(page.getByText('Sweden', { exact: true })).toBeVisible();
+    expect(page.getByRole('alert').elements()).toHaveLength(0);
+  });
+
   it('says where the countries couldn’t be had, and tries again', async () => {
     let comes = false;
     const asked = new Set<unknown>();
@@ -114,6 +130,7 @@ describe('Settings’ “Job board”', () => {
     comes = true;
     await page.getByRole('button', { name: 'Try again' }).click();
     await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+    await expect.element(page.getByRole('heading').first()).toHaveFocus();
     await page.getByRole('button', { name: 'Change countries' }).click();
     await expect.element(page.getByRole('option', { name: /^Sweden/ })).toBeVisible();
     // Opening Settings downloads no jobs.

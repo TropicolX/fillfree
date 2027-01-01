@@ -133,6 +133,7 @@
 
 .write {
   display: flex;
+  flex-wrap: wrap;
 }
 
 /* Quiet till its paragraph is hovered or has the keyboard, and always there for the keyboard. */

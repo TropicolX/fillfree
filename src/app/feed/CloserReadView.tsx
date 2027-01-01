@@ -1,9 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { describeError, type ErrorAction } from '../../ai/error-messages';
 import { toProviderError } from '../../ai/errors';
+import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
+import { Trouble } from '../../errors/Trouble';
+import { logger } from '../../lib/logger';
 import { nothingHeld, type CloserRead } from '../../jobs/fit/closer-read';
 import { Button, ButtonLink } from '../../ui/components/Button';
+import { NeedsInternet } from '../../ui/components/Offline';
 import { hrefOf } from '../router';
 import { OfferChanged, type Offer } from '../../ai/offer';
 import type { CloserReads } from './closer-reads';
@@ -32,7 +36,9 @@ type Step =
       action?: ErrorAction | undefined;
     }
   /** No AI of theirs could read it by the press. */
-  | { step: 'gone' };
+  | { step: 'gone' }
+  /** Whether one can, or has, couldn't be read. */
+  | { step: 'unread' };
 
 export function CloserReadView({
   jobId,
@@ -47,6 +53,7 @@ export function CloserReadView({
   const heading = useId();
   const why = useId();
   const [here, setHere] = useState<{ jobId: string } & Step>();
+  const [looks, setLooks] = useState(0);
   useEffect(() => {
     let live = true;
     reads.of(jobId).then(
@@ -58,13 +65,15 @@ export function CloserReadView({
             : { jobId, step: 'ask', offer: found.offer },
         );
       },
-      // A read that can't be offered is left out: the fit above is whole without it.
-      () => undefined,
+      (error: unknown) => {
+        logger.warn('Jobs: an AI’s read of a job couldn’t be looked for', error);
+        if (live) setHere({ jobId, step: 'unread' });
+      },
     );
     return () => {
       live = false;
     };
-  }, [reads, jobId]);
+  }, [reads, jobId, looks]);
 
   // Where the press left the keyboard, the next step takes it: the line, the read, or the way on.
   const pressed = useRef(false);
@@ -75,17 +84,30 @@ export function CloserReadView({
   const away = useRef<HTMLAnchorElement>(null);
   const step = here?.jobId === jobId ? here : undefined;
   useEffect(() => {
-    if (!pressed.current || step === undefined) return;
+    if (!pressed.current || step === undefined || step.step === 'unread') return;
     if (step.step !== 'reading') pressed.current = false;
     if (document.activeElement !== null && document.activeElement !== document.body) return;
     const next =
       step.step === 'failed'
         ? (again.current ?? away.current)
         : { ask: note, gone: note, reading: line, read: title }[step.step].current;
-    next?.focus();
+    (next ?? title.current)?.focus();
   }, [step]);
 
   if (step === undefined) return null;
+  if (step.step === 'unread') {
+    return (
+      <Trouble
+        error={ERRORS.closerReadUnread}
+        step="jobs"
+        onAgain={() => {
+          // The button goes once it's read, so the keyboard goes to what comes in its place.
+          pressed.current = true;
+          setLooks((count) => count + 1);
+        }}
+      />
+    );
+  }
 
   const ask = (offer: Offer) => {
     pressed.current = true;
@@ -172,14 +194,16 @@ export function CloserReadView({
         </p>
         {offer !== undefined && (
           <div>
-            <Button
-              variant="secondary"
-              onPress={() => {
-                ask(offer);
-              }}
-            >
-              {askButton(offer, 'Ask again')}
-            </Button>
+            <NeedsInternet ai alone>
+              <Button
+                variant="secondary"
+                onPress={() => {
+                  ask(offer);
+                }}
+              >
+                {askButton(offer, 'Ask again')}
+              </Button>
+            </NeedsInternet>
           </div>
         )}
       </section>
@@ -189,7 +213,7 @@ export function CloserReadView({
   if (step.step === 'gone') {
     return (
       <section className={styles['closer']} aria-labelledby={heading}>
-        <h3 id={heading} className={styles['heading']}>
+        <h3 id={heading} ref={title} tabIndex={-1} className={styles['heading']}>
           A closer read
         </h3>
         <p ref={note} role="status" tabIndex={-1} className={styles['said']}>
@@ -202,7 +226,7 @@ export function CloserReadView({
   const { offer } = step;
   return (
     <section className={styles['closer']} aria-labelledby={heading}>
-      <h3 id={heading} className={styles['heading']}>
+      <h3 id={heading} ref={title} tabIndex={-1} className={styles['heading']}>
         A closer read
       </h3>
       {step.step === 'ask' && step.changed === true && (
@@ -215,15 +239,17 @@ export function CloserReadView({
       </p>
       {step.step === 'ask' && (
         <div>
-          <Button
-            variant="secondary"
-            aria-describedby={why}
-            onPress={() => {
-              ask(offer);
-            }}
-          >
-            {askButton(offer)}
-          </Button>
+          <NeedsInternet ai alone>
+            <Button
+              variant="secondary"
+              aria-describedby={why}
+              onPress={() => {
+                ask(offer);
+              }}
+            >
+              {askButton(offer)}
+            </Button>
+          </NeedsInternet>
         </div>
       )}
       {step.step === 'reading' && (
@@ -240,15 +266,17 @@ export function CloserReadView({
           />
           <div>
             {step.action === undefined || step.action.kind === 'retry' ? (
-              <Button
-                ref={again}
-                variant="secondary"
-                onPress={() => {
-                  ask(offer);
-                }}
-              >
-                {askButton(offer, 'Try again')}
-              </Button>
+              <NeedsInternet ai alone>
+                <Button
+                  ref={again}
+                  variant="secondary"
+                  onPress={() => {
+                    ask(offer);
+                  }}
+                >
+                  {askButton(offer, 'Try again')}
+                </Button>
+              </NeedsInternet>
             ) : step.action.kind === 'link' ? (
               <ButtonLink
                 ref={away}

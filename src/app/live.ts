@@ -19,6 +19,8 @@ export interface Live<T> {
   subscribe: (listener: () => void) => () => void;
   /** The value as last read: `initial` until it's first read. */
   value: () => T;
+  /** Whether it couldn't be read, before a read has first succeeded. */
+  isUnread?: () => boolean;
 }
 
 /**
@@ -42,6 +44,7 @@ export function live<T>(
 ): Live<T> {
   let value = initial;
   let readOnce = false;
+  let isUnread = false;
   const listeners = new Set<() => void>();
   const read = readLive(query);
   let watching: { unsubscribe: () => void } | undefined;
@@ -50,12 +53,14 @@ export function live<T>(
       next: (next) => {
         value = next;
         readOnce = true;
+        isUnread = false;
         for (const each of listeners) each();
       },
       error: () => {
         watching = undefined;
-        if (failed !== undefined && !readOnce && value !== failed.value) {
-          value = failed.value;
+        if (!readOnce && !isUnread) {
+          isUnread = true;
+          if (failed !== undefined) value = failed.value;
           for (const each of listeners) each();
         }
         setTimeout(() => {
@@ -77,5 +82,6 @@ export function live<T>(
       };
     },
     value: () => value,
+    isUnread: () => isUnread,
   };
 }

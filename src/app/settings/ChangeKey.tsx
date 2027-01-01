@@ -2,7 +2,9 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { pastedKey } from '../../ai/change-key';
 import type { Connection } from '../../ai/connection';
 import { toProviderError } from '../../ai/errors';
+import { PROVIDERS } from '../../ai/providers';
 import { Button } from '../../ui/components/Button';
+import { NeedsInternet } from '../../ui/components/Offline';
 import { Field } from '../../ui/components/Field';
 import { Dialog, OverlayActions } from '../../ui/components/Overlay';
 import { KEY_FIRST } from '../onboarding/connect-first';
@@ -154,9 +156,16 @@ function Paste({ connection, changeKey, limit, onChanged, onClose }: PasteProps)
         <Failure error={problem} step="settings" className={styles['failed']} />
       )}
       <OverlayActions>
-        <Button variant="primary" isPending={trying} working="Trying it" onPress={() => void use()}>
-          Test and keep it
-        </Button>
+        <NeedsInternet where={!PROVIDERS[connection.kind].local}>
+          <Button
+            variant="primary"
+            isPending={trying}
+            working="Trying it"
+            onPress={() => void use()}
+          >
+            Test and keep it
+          </Button>
+        </NeedsInternet>
         <Button variant="link" onPress={onClose}>
           Cancel
         </Button>

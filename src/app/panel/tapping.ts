@@ -3,6 +3,7 @@ import type { BankEntry } from '../../bank/entry';
 import { typedOf } from '../../bank/new-facts';
 import type { Answers } from '../../engine/plan';
 import type { PostingHooks } from '../../research/ai-hooks';
+import { logger } from '../../lib/logger';
 import type { Hook } from '../../research/hooks';
 import type { Why } from '../../tracker/record';
 import { stepsLeft } from '../../engine/run';
@@ -520,8 +521,8 @@ export function tapping(
       if (now === undefined || site === undefined || address === undefined) return;
       const at = slot(address);
       const step = sites.get(at);
-      // Asked again after a no at the browser, as the question stays.
-      if (step?.step !== 'ask' && step?.step !== 'refused') return;
+      // Asked again after a no at the browser, as the question stays, and after it couldn't be read.
+      if (step?.step !== 'ask' && step?.step !== 'refused' && step?.step !== 'failed') return;
       const { domain } = step;
       const read = site.read(address, applicationAt(address, now.seen.title));
       siteNow(address, at, { domain, step: 'reading' });
@@ -550,8 +551,8 @@ export function tapping(
       if (now === undefined || webSearch === undefined || address === undefined) return;
       const at = slot(address);
       const step = searches.get(at);
-      if (step?.step !== 'ask') return;
-      const { name } = step;
+      if (step?.step !== 'ask' && step?.step !== 'failed') return;
+      const { name, account, price } = step;
       searchNow(address, at, { name, step: 'searching' });
       void webSearch
         .run(address, applicationAt(address, now.seen.title))
@@ -562,7 +563,7 @@ export function tapping(
             at,
             result.read
               ? { name, step: 'read', hooks: result.hooks, planted: result.planted }
-              : { name, step: 'failed' },
+              : { name, step: 'failed', account, price },
           );
         });
     },
@@ -577,11 +578,25 @@ export function tapping(
       close();
     },
 
-    /** "Don't ask me this kind again": kept as a setting, and the question's own card asks it. */
+    /**
+     * "Don't ask me this kind again": kept as a setting, and the question's own card asks it. Where
+     * it can't be kept, the card stays, and says it'll ask again.
+     */
     turnOff: async (): Promise<void> => {
-      const now = close();
+      const now = shown();
       if (now === undefined) return;
-      await turnOffKind?.(now.tap.kind).catch(() => undefined);
+      try {
+        await turnOffKind?.(now.tap.kind);
+      } catch (error) {
+        logger.error('Panel: “Don’t ask me this kind again” wasn’t kept', error);
+        const after = shown();
+        if (after?.at === now.at) {
+          desk.show({ ...after.seen, said: { id: now.tap.id, what: 'still-asked' } });
+        }
+        return;
+      }
+      if (shown()?.at === now.at) close();
+      else closed.add(now.at);
     },
   };
 }

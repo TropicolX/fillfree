@@ -286,15 +286,34 @@ describe('an answer given on a card, kept for the next form', () => {
     expect(world.keptAnswers).toEqual([]);
   });
 
-  it('puts the answer in the form though it can’t be kept', async () => {
+  it('puts the answer in the form though it can’t be kept, and says it wasn’t', async () => {
     const { app, world, fields } = await filled();
     world.cannotKeep = true;
 
     await app.answer('e3', NO);
 
     expect(fields.find(({ id }) => id === 'e3')?.value).toBe('No');
-    expect(application(app.seen())).toMatchObject({ said: null, aside: [] });
+    expect(application(app.seen())).toMatchObject({
+      said: { id: 'e3', what: 'unkept' },
+      aside: [],
+    });
     expect(asking(app)).toBe(HEARD);
+  });
+
+  it('notes no entry in the application’s record where the answer couldn’t be kept', async () => {
+    const fields = ASKED();
+    const { app, world } = panel(fields);
+    const address = 'https://jobs.example.com/practice-studio/apply/3';
+    world.beside = { is: 'application', tabId: 7, frame: 'board', title: TITLE, fields, address };
+    world.cannotKeep = true;
+    app.start();
+    await settled();
+    await app.fill();
+
+    await app.answer('e3', NO);
+
+    expect(fields.find(({ id }) => id === 'e3')?.value).toBe('No');
+    expect(world.answersKept).toEqual([]);
   });
 
   it('keeps the new answer when one is gone back to and changed', async () => {

@@ -1892,6 +1892,20 @@ describe('“Get ready”', () => {
       expect(store.done).toEqual([]);
     });
 
+    it('says what goes in the field where “Add” is pressed with nothing in it, and puts them there', async () => {
+      const store = readying([OWN]);
+      open(store);
+      const adding = card().getByRole('textbox', { name: 'Add a step' });
+
+      await card().getByRole('button', { name: 'Add', exact: true }).click();
+      await expect.element(adding).toHaveFocus();
+      await expect.element(adding).toHaveAccessibleDescription('Write the step.');
+      expect(store.done).toEqual([]);
+
+      await userEvent.type(adding, 'Iron');
+      await expect.element(card().getByText('Write the step.').first()).not.toBeInTheDocument();
+    });
+
     it('deletes one, focus going to the one after it, “Undo” putting it back where it stood, ticked as it was, with focus on it', async () => {
       const store = readying([OWN]);
       open(store);

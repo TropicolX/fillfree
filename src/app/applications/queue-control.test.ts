@@ -40,7 +40,7 @@ describe('starting and stopping the queue', () => {
     const { settings, browser, did } = standIns();
     const control = queueControl(settings, browser);
 
-    control.start();
+    void control.start();
     // Asked first, before anything was awaited, while the press still counts as the person's.
     expect(did[0]).toBe('asked to keep the computer awake');
     await vi.waitFor(() => {
@@ -52,11 +52,45 @@ describe('starting and stopping the queue', () => {
       ]);
     });
 
-    control.stop();
+    void control.stop();
     await vi.waitFor(() => {
       expect(did.slice(4)).toEqual(['queueOn: false', 'told the background']);
     });
     expect(await control.keptAwake()).toBe(true);
+  });
+
+  /** A background that never hears what it's told. */
+  const unheard = (browser: ControlBrowser): ControlBrowser => ({
+    ...browser,
+    tell: () => Promise.reject(new Error('No one’s there.')),
+  });
+
+  it('fails where “start” isn’t heard by the background, off again as it was', async () => {
+    const { settings, browser, did } = standIns();
+    await expect(queueControl(settings, unheard(browser)).start()).rejects.toThrow(
+      'No one’s there.',
+    );
+    expect(await settings.get('queueOn')).toBe(false);
+    expect(did.slice(2)).toEqual(['queueOn: true', 'queueOn: false']);
+
+    // Already on, as where an application is carried on while others are made, it's left on.
+    await settings.set('queueOn', true);
+    await expect(queueControl(settings, unheard(browser)).start()).rejects.toThrow();
+    expect(await settings.get('queueOn')).toBe(true);
+  });
+
+  it('stays off after “stop”, heard by the background or not', async () => {
+    const { settings, browser } = standIns();
+    await settings.set('queueOn', true);
+    await queueControl(settings, unheard(browser)).stop();
+    expect(await settings.get('queueOn')).toBe(false);
+  });
+
+  it.each(['start', 'stop'] as const)('fails where “%s” isn’t kept', async (way) => {
+    const { settings, browser, did } = standIns();
+    const unkept = { ...settings, set: () => Promise.reject(new Error('The disk is full.')) };
+    await expect(queueControl(unkept, browser)[way]()).rejects.toThrow('The disk is full.');
+    expect(did).not.toContain('told the background');
   });
 
   it('turns it on again once what comes first is done, without asking again, and not where that fails', async () => {
@@ -86,7 +120,7 @@ describe('starting and stopping the queue', () => {
     const { settings, browser, did } = standIns({ power: false });
     const control = queueControl(settings, browser);
 
-    control.start();
+    void control.start();
 
     await vi.waitFor(() => {
       expect(did).toEqual(['kept when it started', 'queueOn: true', 'told the background']);

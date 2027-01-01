@@ -23,6 +23,7 @@ import type { Profile } from '../../profiles/profile';
 import { AppDb } from '../../storage/db';
 import '../../ui/base.css';
 import '../../ui/tokens.css';
+import { backOnline, goOnline } from '../../ui/components/offline.fixture';
 import { centsOf } from '../feed/read-words';
 import { DocumentsPage, type DocumentServices } from './DocumentsPage';
 import { KEEP_AFTER } from './LetterEditor';
@@ -637,6 +638,21 @@ describe('their AI writing a paragraph of a job’s cover letter again', () => {
     (part('Paragraph 2').element() as HTMLTextAreaElement).focus();
     await expect.poll(() => quiet(2).opacity).toBe('1');
     expect(quiet(1).opacity).toBe('0');
+  });
+
+  it('keeps its place with no connection, under the line that says it needs one', async () => {
+    await written({ script: [WRITTEN, AGAIN] });
+    const box = () => paragraphAgain(2).element().getBoundingClientRect();
+    const { left } = box();
+    try {
+      goOnline(false);
+      await expect
+        .element(paragraphAgain(2))
+        .toHaveAccessibleDescription('Your AI answers once you’re back online.');
+      expect(box().left).toBe(left);
+    } finally {
+      backOnline();
+    }
   });
 
   it('writes one again in its place, that one still and the rest not till it’s here', async () => {

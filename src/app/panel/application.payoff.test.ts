@@ -166,4 +166,50 @@ describe('the story card’s payoff', () => {
     expect(application(made.app.seen()).story).toMatchObject({ closed: true, told: TOLD });
     expect(draftOf(made)).toMatchObject({ state: 'waiting' });
   });
+
+  it('says nothing on the other tab’s card where the story couldn’t be kept', async () => {
+    const made = await asking((world) => {
+      world.storiesHeld = [];
+    });
+    const closing = made.app.tellStory(STORY, undefined);
+    made.world.beside = { ...HERE, tabId: 8, title: 'Purser at Berth 7 Ferries', fields: FORM() };
+    made.world.changed();
+    await settled();
+    // The store gives out as it's saved.
+    made.world.cannotKeepStory = true;
+    for (const go of made.world.storiesHeld ?? []) go();
+    await closing;
+
+    expect(application(made.app.seen())).toMatchObject({
+      tabId: 8,
+      story: { closed: false, told: '' },
+      said: null,
+    });
+  });
+
+  it('turns stories off on the card it was said on, with what they’d said, where the panel moved to another tab meanwhile', async () => {
+    for (const [steps, told] of [
+      [STORY, TOLD],
+      [undefined, ''],
+    ] as const) {
+      const made = await asking((world) => {
+        world.turningOffHeld = [];
+      });
+      const turning = made.app.turnOffStory(steps, undefined);
+      made.world.beside = { ...HERE, tabId: 8, title: 'Purser at Berth 7 Ferries', fields: FORM() };
+      made.world.changed();
+      await settled();
+      for (const go of made.world.turningOffHeld ?? []) go();
+      await turning;
+
+      expect(application(made.app.seen())).toMatchObject({
+        tabId: 8,
+        story: { closed: false, told: '' },
+      });
+      made.world.beside = { ...HERE, fields: FORM() };
+      made.world.changed();
+      await settled();
+      expect(application(made.app.seen()).story).toMatchObject({ closed: true, told });
+    }
+  });
 });

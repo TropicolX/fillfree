@@ -10,7 +10,9 @@ import {
 import { Highlighter } from '../../ui/components/Brand';
 import { TargetBar } from '../../ui/components/Progress';
 import { Tally } from '../../ui/components/Tally';
+import { ERRORS } from '../../errors/errors';
 import { DashboardAddress } from '../../errors/Failure';
+import { Trouble } from '../../errors/Trouble';
 import { DOT } from '../../lib/text';
 import { OfferLine } from '../applications/OfferLine';
 import { firstDayOf } from '../applications/weekly-goal';
@@ -50,9 +52,10 @@ export function YourSearch({
   now?: () => number;
 }) {
   const heading = useId();
-  // Nothing while it's read, or where it can't be (logged as it's read): it holds no room, so
-  // nothing shows only to change.
+  const read = useSyncExternalStore(view.subscribe, view.value);
   const glance = useGlance(view, now);
+  if (read === 'unread') return <Trouble error={ERRORS.applicationsUnread} step="applications" />;
+  // Nothing while it's read: it holds no room, so nothing shows only to change.
   if (glance === undefined) return null;
   return (
     <section className={styles['search']} aria-labelledby={heading}>

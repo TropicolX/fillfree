@@ -23,13 +23,20 @@ const contract = {
   },
 };
 
-type Listener = ReturnType<typeof createListener<typeof contract>>;
+/** What Chrome makes of a message, or of its answer, on the way. */
+const sent = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
 
 /** Delivers like the browser does: to each listener in turn, and the first reply wins. */
-function memoryTransport(listeners: Listener[], sender: Sender = ME): Transport {
+function memoryTransport(
+  listeners: ReturnType<typeof createListener>[],
+  sender: Sender = ME,
+): Transport {
   return (envelope) =>
     new Promise((resolve) => {
-      const willReply = listeners.map((listener) => listener(envelope, sender, resolve));
+      const answer = (reply: unknown) => {
+        resolve(sent(reply));
+      };
+      const willReply = listeners.map((listener) => listener(sent(envelope), sender, answer));
       if (!willReply.includes(true)) resolve(undefined);
     });
 }
@@ -43,6 +50,15 @@ describe('messaging', () => {
   it('delivers a valid request and returns the validated reply', async () => {
     const { send } = setup({ fitScore: ({ jobId }) => ({ score: jobId === 'j1' ? 82 : 0 }) });
     await expect(send('fitScore', { jobId: 'j1' })).resolves.toEqual({ score: 82 });
+  });
+
+  it('hears an answer of nothing, which isn’t the same as no answer', async () => {
+    const news = { changed: { request: z.object({}), response: z.undefined() } };
+    const heard = vi.fn(() => undefined);
+    const listener = createListener(news, { changed: heard }, EXTENSION_ID);
+    const send = createClient(news, memoryTransport([listener]));
+    await expect(send('changed', {})).resolves.toBeUndefined();
+    expect(heard).toHaveBeenCalledOnce();
   });
 
   it('refuses a bad request before it leaves the sender', async () => {

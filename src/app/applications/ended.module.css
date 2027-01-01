@@ -28,6 +28,13 @@
   background: var(--panel);
 }
 
+/* At 200% zoom they'd cover most of the cards: they're after the board there. */
+@media (width < 880px) or (height < 480px) {
+  .ends[data-at-foot] {
+    position: static;
+  }
+}
+
 /* A line: the stage's name, whose cards are put away on it, and "Show"; opened, its cards under
    that. The list is as big as the well, so a card can be let go anywhere on it, its line too. */
 .end {

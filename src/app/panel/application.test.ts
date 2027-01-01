@@ -303,6 +303,7 @@ describe('the side panel beside a page', () => {
       answers: () => Promise.resolve(PERSON),
       formIn: () => ({ read: () => Promise.resolve([]), fill: () => Promise.reject(new Error()) }),
       reload: () => undefined,
+      typedIn: () => Promise.resolve(false),
     };
     const late = createApplication(services);
     late.start();
@@ -329,6 +330,7 @@ describe('the side panel beside a page', () => {
       answers: () => Promise.resolve(PERSON),
       formIn: () => ({ read: () => Promise.resolve([]), fill: () => Promise.reject(new Error()) }),
       reload: () => undefined,
+      typedIn: () => Promise.resolve(false),
     });
     failing.start();
     await settled();

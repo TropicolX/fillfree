@@ -177,3 +177,41 @@
   font-weight: 600;
   text-underline-offset: var(--link-underline-offset);
 }
+
+/* A window this narrow is a wider one at 200% zoom: the rail goes over the page, as a row that
+   wraps, so the page has the window's whole width. */
+@media (width < 880px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .side {
+    position: static;
+    max-block-size: none;
+    overflow-y: visible;
+  }
+
+  .rail {
+    gap: var(--space-3);
+    padding: var(--space-4) var(--space-4) 0;
+  }
+
+  .links {
+    flex-flow: row wrap;
+  }
+
+  .link {
+    gap: var(--space-2);
+    padding-inline: var(--space-4);
+  }
+
+  /* Its chip marks it among pills in a row: the bar is for a column's edge. */
+  .link[aria-current]::before {
+    content: none;
+  }
+
+  .headed {
+    margin-inline-start: var(--space-4);
+  }
+}

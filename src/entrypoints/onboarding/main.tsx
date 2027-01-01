@@ -8,6 +8,8 @@ import { UsageLog } from '../../ai/usage-log';
 import { NoRouteError } from '../../ai/run-task';
 import { runOnYourAi } from '../../ai/your-ai';
 import { browser } from 'wxt/browser';
+import { aiIsHereIn } from '../../app/ai-is-here';
+import { clearableIn } from '../../app/clearable';
 import { profileInUse } from '../../app/answers';
 import { listAsLeft } from '../../app/feed/as-left';
 import { placesSeen, theirCountries } from '../../app/feed/board-for';
@@ -16,6 +18,9 @@ import { withJobsInWorker } from '../../app/feed/jobs-worker';
 import { listAhead } from '../../app/feed/list-ahead';
 import { comingNow } from '../../job-board/coming';
 import { Onboarding } from '../../app/onboarding/Onboarding';
+import { SetupPage } from '../../app/onboarding/SetupPage';
+import { Boundary } from '../../errors/Boundary';
+import { ClearableHere } from '../../errors/MakeRoom';
 import { DashboardAddress, ShownAt } from '../../errors/Failure';
 import { whichBrowser } from '../../app/onboarding/pin-words';
 import { restoreBackup } from '../../app/onboarding/restore';
@@ -41,6 +46,7 @@ import '../../ui/fonts.css';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import '../../ui/between-pages.css';
+import { AiIsHere } from '../../ui/components/Offline';
 
 /** Onboarding. The saved theme is applied before the first paint, as on the dashboard. */
 async function start() {
@@ -92,6 +98,7 @@ async function start() {
     return came;
   };
   const jobsComing = comingNow();
+  const aiIsHere = aiIsHereIn(settings);
   const root = document.getElementById('root');
   if (root) {
     createRoot(root).render(
@@ -100,61 +107,75 @@ async function start() {
           <ThemeProvider initial={theme} settings={settings}>
             <DashboardAddress.Provider value={browser.runtime.getURL('/dashboard.html')}>
               <CountedIn.Provider value={totals}>
-                <ShownAt.Provider value={{ step: 'onboarding' }}>
-                  <Onboarding
-                    connections={connections}
-                    settings={settings}
-                    restore={(file) => restoreBackup(db, file)}
-                    importResume={(file, into) =>
-                      importResume(file, {
-                        profiles,
-                        settings,
-                        files,
-                        ...(into !== undefined && { into }),
-                      })
-                    }
-                    profiles={profiles}
-                    bank={bank}
-                    toolbar={browser.action}
-                    browserName={whichBrowser()}
-                    totals={totals}
-                    startJobs={() => void wantJobs()}
-                    getJobs={getJobs}
-                    jobsComing={jobsComing}
-                    draftWhy={(request, signal) =>
-                      runOnYourAi(whyDraftTask(request), {
-                        connections,
-                        build: (connection) => providerFor(connection, working),
-                        onDevice: () => readyOnDevice(deps.languageModel),
-                        log,
-                        signal,
-                      }).then(checkedDraft, (error: unknown) => {
-                        // No AI connected, or the card stopped waiting, is no failure: the card
-                        // writes the draft itself.
-                        if (!(error instanceof NoRouteError) && !signal.aborted) {
-                          logger.warn(
-                            'Onboarding: the AI could not write the why card draft',
-                            error,
-                          );
-                        }
-                        return undefined;
-                      })
-                    }
-                    fillResume={(onSending) =>
-                      fillWithAi({
-                        profiles,
-                        settings,
-                        run: (task) =>
-                          runOnYourAi(task, {
-                            connections,
-                            build: (connection) => providerFor(connection, working),
-                            log,
-                            onSending,
-                          }),
-                      })
-                    }
-                  />
-                </ShownAt.Provider>
+                <AiIsHere.Provider value={aiIsHere}>
+                  <ClearableHere.Provider
+                    value={clearableIn(getDb(), browser.runtime.getURL('/dashboard.html'))}
+                  >
+                    <ShownAt.Provider value={{ step: 'onboarding' }}>
+                      <Boundary step="onboarding" around={(said) => <SetupPage>{said}</SetupPage>}>
+                        <Onboarding
+                          connections={connections}
+                          settings={settings}
+                          restore={(file) => restoreBackup(db, file)}
+                          importResume={(file, into) =>
+                            importResume(file, {
+                              profiles,
+                              settings,
+                              files,
+                              ...(into !== undefined && { into }),
+                            })
+                          }
+                          profiles={profiles}
+                          bank={bank}
+                          toolbar={browser.action}
+                          browserName={whichBrowser()}
+                          totals={totals}
+                          startJobs={() => void wantJobs()}
+                          getJobs={getJobs}
+                          jobsComing={jobsComing}
+                          draftWhy={(request, signal) =>
+                            runOnYourAi(whyDraftTask(request), {
+                              connections,
+                              build: (connection) => providerFor(connection, working),
+                              onDevice: () => readyOnDevice(deps.languageModel),
+                              log,
+                              signal,
+                            })
+                              .then((written) => {
+                                const draft = checkedDraft(written);
+                                if (draft === undefined) throw new Error('It had no answer in it.');
+                                return draft;
+                              })
+                              .catch((error: unknown) => {
+                                // No AI connected, or the card stopped waiting, is no failure: the card
+                                // writes the draft itself.
+                                if (error instanceof NoRouteError || signal.aborted)
+                                  return undefined;
+                                logger.warn(
+                                  'Onboarding: the AI could not write the why card draft',
+                                  error,
+                                );
+                                throw error;
+                              })
+                          }
+                          fillResume={(onSending) =>
+                            fillWithAi({
+                              profiles,
+                              settings,
+                              run: (task) =>
+                                runOnYourAi(task, {
+                                  connections,
+                                  build: (connection) => providerFor(connection, working),
+                                  log,
+                                  onSending,
+                                }),
+                            })
+                          }
+                        />
+                      </Boundary>
+                    </ShownAt.Provider>
+                  </ClearableHere.Provider>
+                </AiIsHere.Provider>
               </CountedIn.Provider>
             </DashboardAddress.Provider>
           </ThemeProvider>

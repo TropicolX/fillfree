@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { BankEntry } from '../../bank/entry';
 import { ERRORS, withCode } from '../../errors/errors';
+import { Trouble } from '../../errors/Trouble';
 import type { Profile } from '../../profiles/profile';
 import { practiceRound } from '../../questions/practice';
 import type { StoryTheme } from '../../questions/themes';
@@ -11,7 +12,8 @@ import { useSpeech } from '../../ui/components/use-speech';
 import { namedOn } from '../../writing/people';
 import type { Live } from '../live';
 import { whichBrowser } from '../onboarding/pin-words';
-import { PageBody } from '../PageHead';
+import { Back } from '../Back';
+import { PageBody, PageHead } from '../PageHead';
 import { hrefOf, useOpen } from '../router';
 import { linesOf } from './behind';
 import { coveredOnes } from './next-to-tell';
@@ -33,20 +35,29 @@ import { figure } from '../../lib/written-in';
  * does a story opened whole, at its own address ("#/stories/<id>") so back and bookmarks work.
  */
 
+/** The stories' rows as they're read, and standing still where they can't be. */
+const LINES = (
+  <div className={styles['loading']}>
+    <Skeleton type="body" width="long" />
+    <Skeleton type="small" width="medium" />
+  </div>
+);
+
 export function StoriesPage({
   stories,
   stocking,
   applications,
   changes,
 }: {
-  stories: Live<readonly BankEntry[] | undefined>;
+  stories: Live<readonly BankEntry[] | 'unread' | undefined>;
   stocking: Stocking;
   /** What names the applications a story was used in. */
   applications: Applications;
   /** Saves what the person changes in a story. */
   changes: StoryChanges;
 }) {
-  const kept = useSyncExternalStore(stories.subscribe, stories.value);
+  const read = useSyncExternalStore(stories.subscribe, stories.value);
+  const kept = typeof read === 'object' ? read : undefined;
   // One for the page, so a yes to the browser hearing them holds for every way in on it.
   const speech = useSpeech(whichBrowser());
   const base = useId();
@@ -104,7 +115,7 @@ export function StoriesPage({
         await changes.restore(story);
       } catch {
         restored.current = undefined;
-        showToast({ text: withCode(ERRORS.deleteUndone), undo });
+        showToast({ text: withCode(ERRORS.deleteUndone), undo, back: 'It’s back.' });
       }
     };
     showToast({ text: 'Story deleted.', undo, back: 'It’s back.' });
@@ -188,6 +199,22 @@ export function StoriesPage({
     setSaid(words);
   }, [way, base]);
 
+  // Where they can't be read, the page says so in their place, and over a story's own page the
+  // way back is kept.
+  if (read === 'unread') {
+    const trouble = <Trouble page error={ERRORS.storiesUnread} step="stories" lines={LINES} />;
+    return open === undefined ? (
+      <>
+        <PageHead title="Stories" band />
+        <PageBody>{trouble}</PageBody>
+      </>
+    ) : (
+      <PageBody one="Stories">
+        <Back to={hrefOf('stories')}>Back to your stories</Back>
+        {trouble}
+      </PageBody>
+    );
+  }
   const alone = open !== undefined || way !== undefined;
   return (
     <>
@@ -246,12 +273,7 @@ export function StoriesPage({
                 )}
               </h2>
               {kept === undefined ? (
-                <Loading label="Loading your stories">
-                  <div className={styles['loading']}>
-                    <Skeleton type="body" width="long" />
-                    <Skeleton type="small" width="medium" />
-                  </div>
-                </Loading>
+                <Loading label="Loading your stories">{LINES}</Loading>
               ) : kept.length === 0 ? (
                 <p className={styles['none']}>
                   None yet. Stories you keep above, or in the side panel, show up here.

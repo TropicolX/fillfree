@@ -83,15 +83,20 @@ export function answering(desk: Desk, settle: (had: readonly Step[]) => Promise<
       // An answer that can't be kept is still in this form. Kept, it's in its application's
       // record too, and the entry notes that application as one that used it (SPEC 4.14).
       const question = keptUnder(step, asked.steps);
+      let unkept = false;
       if (took && question !== undefined) {
         const words = typeof given === 'string' ? given.trim() : given.label;
         // Where it names the company it's for, that's marked, to swap on reuse (SPEC 4.14).
         const company = markedIn(words, answers.company);
         const entry = await desk
           .keepAnswer?.({ question, topic: step.topic, words, company })
-          .catch(() => undefined);
+          .catch((error: unknown) => {
+            logger.error('Panel: a card’s answer wasn’t kept for later forms', error);
+            return 'unkept' as const;
+          });
+        unkept = entry === 'unkept';
         const application = applicationAt(asked.address, asked.title);
-        if (entry !== undefined && application !== undefined) {
+        if (entry !== undefined && entry !== 'unkept' && application !== undefined) {
           await desk.records
             ?.keep(application, { question, answer: words }, entry.id)
             .catch((error: unknown) => {
@@ -112,7 +117,7 @@ export function answering(desk: Desk, settle: (had: readonly Step[]) => Promise<
           steps,
           found: null,
           changing: null,
-          said: result.done ? null : { id, what: 'unchanged' },
+          said: !result.done ? { id, what: 'unchanged' } : unkept ? { id, what: 'unkept' } : null,
           run: filledRun(asked.filled, asked, steps),
         });
       } else {
@@ -130,7 +135,7 @@ export function answering(desk: Desk, settle: (had: readonly Step[]) => Promise<
           found: null,
           changeable: desk.answered.length > 0,
           aside: took ? asked.aside : [...asked.aside, id],
-          said: took ? null : { id, what: 'refused' },
+          said: !took ? { id, what: 'refused' } : unkept ? { id, what: 'unkept' } : null,
           run: filledRun(filled, asked, steps),
         });
       }
@@ -182,11 +187,21 @@ export function answering(desk: Desk, settle: (had: readonly Step[]) => Promise<
         : left;
       const took = result.done && !stepsLeft(steps).some((each) => each.field.id === id);
       let resumeKept = answers.resume !== undefined;
+      let unkept = false;
       if (took && step.topic === 'resume' && answers.resume === undefined) {
         // Kept for the next form, where there's a profile to keep it for. A file that can't be
         // kept is still in this form.
         const { profile } = answers;
-        if (profile !== undefined) await desk.keepResume?.(profile.id, file).catch(() => undefined);
+        if (profile !== undefined) {
+          const kept = await desk.keepResume?.(profile.id, file).then(
+            () => true,
+            (error: unknown) => {
+              logger.error('Panel: a resume attached wasn’t kept for later forms', error);
+              return false;
+            },
+          );
+          unkept = kept === false;
+        }
         desk.held = { ...answers, resume: sent };
         resumeKept = true;
       }
@@ -199,7 +214,7 @@ export function answering(desk: Desk, settle: (had: readonly Step[]) => Promise<
         filled,
         resumeKept,
         aside: took ? asked.aside : [...asked.aside, id],
-        said: took ? null : { id, what: 'unattached' },
+        said: !took ? { id, what: 'unattached' } : unkept ? { id, what: 'unkept' } : null,
         run: filledRun(filled, asked, steps),
       });
     });

@@ -5,10 +5,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import type { Answers } from '../../engine/plan';
+import { ERRORS } from '../../errors/errors';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import type { Field } from '../../page/snapshot/fields';
 import { SidePanel } from '../SidePanel';
-import { field, panel, settled } from './application-world';
+import { field, panel, PERSON, settled } from './application-world';
 
 /*
  * What the side panel says when the page beside it doesn't do what fillfree asked of it, each
@@ -218,5 +220,72 @@ describe('the side panel’s errors on the page', () => {
       .element(page.getByRole('alert'))
       .toHaveTextContent('fillfree couldn’t keep it. Try again.');
     await expectReportIt('E106', 'form', 'Greenhouse');
+  });
+
+  const LED = 'Tell us about a time you took the lead on a project.';
+  const asksAStory = () => [
+    field('e1', 'First name'),
+    field('e5', LED, { kind: 'longText', required: true }),
+  ];
+
+  it('says a story told on its card isn’t kept for next time, and that it’s here for this one', async () => {
+    const { app } = await besideAForm(
+      asksAStory(),
+      (world) => {
+        world.cannotKeepStory = true;
+      },
+      ADDRESS,
+    );
+    const words = 'The ferry rota left the harbour short, so I swapped the shifts round.';
+    await app.tellStory({ started: { words, by: 'them' }, did: null, ended: null }, undefined);
+
+    await expect
+      .element(
+        page.getByText(
+          'fillfree couldn’t keep that story for next time. Your words are still here for this answer.',
+        ),
+      )
+      .toBeVisible();
+    await expectReportIt('E713', 'form', 'Greenhouse');
+  });
+
+  it('says it’ll ask for stories again, where that they said not to wasn’t kept', async () => {
+    const { app } = await besideAForm(
+      asksAStory(),
+      (world) => {
+        world.cannotTurnOff = true;
+      },
+      ADDRESS,
+    );
+    await app.turnOffStory(undefined, undefined);
+
+    await expect
+      .element(page.getByText('fillfree couldn’t save that, so it’ll ask again. Try again.'))
+      .toBeVisible();
+    await expectReportIt('E714', 'form', 'Greenhouse');
+  });
+
+  it('says their profile couldn’t be read, and looks again at “Try again”', async () => {
+    const answers: Answers = { ...PERSON, profile: undefined, profileUnread: true };
+    const made = panel([field('e1', 'First name')], answers);
+    const host = document.createElement('div');
+    document.body.append(host);
+    root = createRoot(host);
+    flushSync(() => {
+      root?.render(
+        createElement(SidePanel, { application: made.app, onAddResume: () => undefined }),
+      );
+    });
+    await expect
+      .element(page.getByText(ERRORS.profileUnread.words.split('. ')[0] ?? '', { exact: false }))
+      .toBeVisible();
+    await expectReportIt(ERRORS.profileUnread.code, 'form');
+    // Nothing to fill it with is known, so nothing offers to.
+    expect(page.getByRole('button', { name: /^Fill/u }).elements()).toEqual([]);
+
+    Object.assign(answers, PERSON, { profileUnread: undefined });
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect.element(page.getByRole('button', { name: /^Fill/u })).toBeVisible();
+    await expect.element(page.getByRole('heading').first()).toHaveFocus();
   });
 });

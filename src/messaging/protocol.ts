@@ -52,7 +52,8 @@ export interface Address {
 }
 
 const Reply = z.discriminatedUnion('ok', [
-  z.object({ ok: z.literal(true), value: z.unknown() }),
+  // An answer of nothing has no `value` by the time it's here: Chrome sends messages as JSON.
+  z.object({ ok: z.literal(true), value: z.unknown().optional() }),
   z.object({ ok: z.literal(false), error: z.object({ name: z.string(), message: z.string() }) }),
 ]);
 

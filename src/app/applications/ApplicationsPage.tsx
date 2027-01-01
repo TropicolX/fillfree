@@ -9,6 +9,7 @@ import { GlideScope } from '../../ui/components/Glide';
 import { Loading, Skeleton } from '../../ui/components/Skeleton';
 import { useBriefly } from '../../ui/components/briefly';
 import { showToast, Toasts } from '../../ui/components/Toast';
+import { useLongWait } from '../../ui/components/long-wait';
 import type { Live } from '../live';
 import { PageBody } from '../PageHead';
 import { hrefOf, useOpen } from '../router';
@@ -33,7 +34,7 @@ import type { PostingPeople, SiteLook } from './people-reads';
 import type { WritingToThem } from './writing-to-them';
 import type { Site } from '../../research/site';
 import styles from './applications.module.css';
-import { QueueSection } from './QueueSection';
+import { QueueSection, QueueUnread } from './QueueSection';
 import type { Lined } from './queue-view';
 import type { CardChanges } from './Interviews';
 import { useTakingOut } from './use-taking-out';
@@ -55,8 +56,8 @@ export interface Deleting {
 export const STARTED_IN_QUEUE =
   'fillfree has started on this one in your queue. Delete it once that’s over.';
 
-/** The queue before it's read: nothing to take out. */
-const UNREAD: readonly Lined[] = [];
+/** The queue before it's read, or where it can't be: nothing to take out. */
+const NONE: readonly Lined[] = [];
 
 export function ApplicationsPage({
   queue,
@@ -84,13 +85,13 @@ export function ApplicationsPage({
   },
   now = Date.now,
 }: {
-  queue: Live<readonly Lined[] | undefined>;
+  queue: Live<readonly Lined[] | 'unread' | undefined>;
   /** Every application as its card on the board, read again as they change (`boardView`). */
   board: Live<readonly Card[] | 'unread' | undefined>;
   /** Each application on its own page, kept read by its id (`applicationView`). */
   application: (id: string) => Live<Reading>;
   /** Each application's interviews on its page, kept read by its id (`interviewsView`). */
-  interviews?: ((id: string) => Live<readonly KeptInterview[] | undefined>) | undefined;
+  interviews?: ((id: string) => Live<readonly KeptInterview[] | 'unread' | undefined>) | undefined;
   /** What changes an interview's card on an application's page ("Get ready", "How did it go?"). */
   interviewChanges?: CardChanges | undefined;
   /** Moving an application on the board, and putting it back with "Undo". */
@@ -127,7 +128,8 @@ export function ApplicationsPage({
   save?: (name: string, text: string) => void;
   now?: () => number;
 }) {
-  const lined = useSyncExternalStore(queue.subscribe, queue.value);
+  const read = useSyncExternalStore(queue.subscribe, queue.value);
+  const lined = typeof read === 'object' ? read : NONE;
   const cards = useSyncExternalStore(board.subscribe, board.value);
   const on = useSyncExternalStore(control.on.subscribe, control.on.value);
   const open = useOpen();
@@ -185,7 +187,7 @@ export function ApplicationsPage({
         await putBack(back);
       } catch (error) {
         logger.error('Applications: a deleted application couldn’t be put back', error);
-        showToast({ text: withCode(ERRORS.applicationUnreturned), undo });
+        showToast({ text: withCode(ERRORS.applicationUnreturned), undo, back: 'It’s back.' });
         return;
       }
       setReturning(id);
@@ -206,7 +208,7 @@ export function ApplicationsPage({
     };
   }, [control, on]);
   // Read again each time the queue stops: what it used is gone from what's left.
-  const [allowance, setAllowance] = useState<AllowanceToday>();
+  const [allowance, setAllowance] = useState<AllowanceToday | 'unread'>();
   useEffect(() => {
     if (on || readAllowance === undefined) return;
     let gone = false;
@@ -214,8 +216,10 @@ export function ApplicationsPage({
       (today) => {
         if (!gone) setAllowance(today);
       },
-      // What can't be read isn't said: the queue starts all the same.
-      () => undefined,
+      (error: unknown) => {
+        logger.error('Applications: what’s left of today’s allowance couldn’t be read', error);
+        if (!gone) setAllowance('unread');
+      },
     );
     return () => {
       gone = true;
@@ -226,7 +230,7 @@ export function ApplicationsPage({
   // A rate limit's "carries on at" is true until then, and nothing in the queue changes when it
   // passes, so the page shows itself again at the earliest such time ahead.
   useEffect(() => {
-    const ahead = (lined ?? []).map(({ item }) => item.notBefore ?? 0).filter((at) => at > current);
+    const ahead = lined.map(({ item }) => item.notBefore ?? 0).filter((at) => at > current);
     if (ahead.length === 0) return;
     const timer = setTimeout(
       () => {
@@ -298,7 +302,7 @@ export function ApplicationsPage({
     imports.choose(files);
   };
   const { section, takeOut } = useTakingOut({
-    lined: lined ?? UNREAD,
+    lined,
     actions,
     // The section's gone; the head keeps "Add an application" with or without any.
     onEmptied: () => {
@@ -307,9 +311,13 @@ export function ApplicationsPage({
   });
   const opened = open !== undefined;
   // All it shows is read first, the head's goal too: the head grows by its lines as it's read, and
-  // would push down whatever showed under it before.
-  const loading = lined === undefined || cards === undefined || headGoal.goal === undefined;
-  const empty = !loading && lined.length === 0 && typeof cards === 'object' && cards.length === 0;
+  // would push down whatever showed under it before. The queue is waited for a moment only, as it
+  // comes over the board: one that's slow, or can't be read, never holds up the board.
+  const queueIsLong = useLongWait(read === undefined);
+  const loading =
+    cards === undefined || headGoal.goal === undefined || (read === undefined && !queueIsLong);
+  const noCards = typeof cards === 'object' && cards.length === 0;
+  const empty = !loading && noCards && typeof read === 'object' && lined.length === 0;
   return (
     <>
       {/* An application's own page in the list's place, its head over its body; the list's body
@@ -361,6 +369,12 @@ export function ApplicationsPage({
           // Kept while an application is open, so the board is as they left it when they're back.
           // A section that grows or shrinks at a press moves the ones under it with it.
           <GlideScope className={shell['sections']} hidden={opened} ready>
+            {read === undefined && (
+              <Loading label="Loading your queue">
+                <Skeleton type="body" width="long" />
+              </Loading>
+            )}
+            {read === 'unread' && <QueueUnread />}
             {lined.length > 0 && (
               <QueueSection
                 lined={lined}
@@ -376,15 +390,18 @@ export function ApplicationsPage({
             {typeof cards === 'object' && (
               <DueSteps cards={cards} now={current} changes={changes} opensHere={stepsOpened} />
             )}
-            {(typeof cards !== 'object' || cards.length > 0) && (
+            {/* With a queue and nothing else, the queue is the page. */}
+            {(!noCards || lined.length === 0) && (
               <BoardSection
                 cards={cards}
                 now={current}
                 moving={moving}
                 titleRef={yours}
+                welcome={noCards}
+                alone={typeof read === 'object' && lined.length === 0}
                 returning={returning}
                 onReturned={returned}
-                {...(csv === undefined
+                {...(csv === undefined || noCards || cards === 'unread'
                   ? {}
                   : {
                       csv: {

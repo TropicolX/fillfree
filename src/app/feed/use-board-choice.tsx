@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Button as AriaButton } from 'react-aria-components';
 import { ERRORS } from '../../errors/errors';
+import { useNoRoom } from '../../errors/MakeRoom';
 import { Trouble } from '../../errors/Trouble';
 import { EVERYWHERE, firstToCome, leftOutOf } from '../../job-board/places';
 import { comingTo, SEVERAL } from '../../job-board/shelves';
@@ -83,6 +84,7 @@ export function useBoardChoice(
     isWhole ? (lacksFits ? 'fits' : '') : ['for', ...wanted].join(' '),
     onAnswer,
   );
+  const noRoom = useNoRoom();
   if (board === undefined || every === undefined || places.length === 0) return {};
   const isComing = files === 'coming';
   // The head names the ones whose jobs it counts: not one that couldn't be had.
@@ -108,8 +110,12 @@ export function useBoardChoice(
       if (isComing) return undefined;
       return (
         <>
-          <Trouble error={ERRORS.boardUnreached} step="jobs" onAgain={again} />
-          {(here.length === 0 || none) && change()}
+          <Trouble
+            error={noRoom ? ERRORS.boardNoRoom : ERRORS.boardUnreached}
+            step="jobs"
+            onAgain={again}
+          />
+          {(here.length === 0 || none || noRoom) && change()}
         </>
       );
     }

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Section } from '../../engine/sections';
+import { ERRORS } from '../../errors/errors';
+import { Trouble } from '../../errors/Trouble';
 import { PanelLogo } from '../../ui/components/Brand';
 import { Button } from '../../ui/components/Button';
 import { ActivityLog, type LogEntry } from '../../ui/components/ActivityLog';
@@ -89,11 +91,15 @@ export function PracticePanel({
         </div>
         <div className={styles['body']}>
           {/* At its finish, as the real panel's (DESIGN 7, "The finish"). */}
-          <RunSaid
-            said={finishOf(run) ?? statusOf(run)}
-            marked={markedOf(run)}
-            className={styles['status']}
-          />
+          {run.state === 'unread' ? (
+            <Trouble error={ERRORS.profileUnread} step="onboarding" />
+          ) : (
+            <RunSaid
+              said={finishOf(run) ?? statusOf(run)}
+              marked={markedOf(run)}
+              className={styles['status']}
+            />
+          )}
           <div className={styles['progress']}>
             {/* Each section's marker is its progress, as on the real panel (DESIGN 7, "The
                 form's steps carry its progress"). While a card waits on the person, the steps

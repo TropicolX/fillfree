@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
+import { expectReportIt } from '../../errors/report-it.fixture';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import type { HowAnswered } from '../onboarding/answer-once-questions';
@@ -67,5 +68,9 @@ describe('Settings’ saved answers', () => {
       .element(section.getByRole('link', { name: 'See and change them' }))
       .toHaveAttribute('href', ADDRESS);
     expect(section.element().textContent).not.toContain('answered');
+    await expect
+      .element(section.getByText('fillfree couldn’t count your saved answers.'))
+      .toBeVisible();
+    await expectReportIt('E710', 'settings');
   });
 });

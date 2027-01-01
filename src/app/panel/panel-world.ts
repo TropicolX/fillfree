@@ -38,6 +38,8 @@ export interface World {
   /** Which tab and frame each run's form was asked for. */
   forms: [number, string][];
   reloaded: number[];
+  /** Whether the page beside it holds anything they put in. */
+  typedIn: boolean;
   /** The addresses opened in a tab, as `go` was asked. */
   went: { tabId: number; address: string }[];
   changed: (turned?: Turned) => void;
@@ -93,6 +95,12 @@ export interface World {
   lettersAsked: [string, string][];
   /** Whether keeping an answer fails, as a store that can't be written to would. */
   cannotKeep: boolean;
+  /** Whether keeping a resume attached fails, as where the disk is full. */
+  cannotKeepResume: boolean;
+  /** Whether keeping that they don't want a kind of question any more fails. */
+  cannotTurnOff: boolean;
+  /** Each kind turned off, held until the test lets it go; none is held where it's `null`. */
+  turningOffHeld: (() => void)[] | null;
   /**
    * Whether an answer kept goes into `bank` too, as the real bank's does: a test that reads the
    * bank after an answer says so.

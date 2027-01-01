@@ -5,12 +5,15 @@ import { ActivityLog } from '../../ui/components/ActivityLog';
 import { isLinkedIn } from '../../page/layer/layer';
 import { formAway } from '../../boards/posting';
 import { Button } from '../../ui/components/Button';
+import { NeedsInternet } from '../../ui/components/Offline';
 import { FitScore } from '../../ui/components/Progress';
 import { ErrorState } from '../../ui/components/States';
 import keptLine from '../../ui/components/tap-card.module.css';
 import { WaitWords } from '../../ui/components/Waiting';
+import { LoadAgain } from './LoadAgain';
 import { ERRORS, NAMED_ERRORS, named } from '../../errors/errors';
 import { ErrorCode, Failure, ShownAt } from '../../errors/Failure';
+import { Trouble } from '../../errors/Trouble';
 import { clockTime } from '../clock';
 import { narrate } from '../onboarding/narrate';
 import { WrittenForAnAI } from '../WrittenForAnAI';
@@ -48,7 +51,7 @@ import { READ_EASY_APPLY } from './JobHere';
 import { RunSaid } from './RunSaid';
 import { StillFilledIn } from './StillFilledIn';
 import { FinishWeek } from './FinishWeek';
-import { SENT_BY_THEM } from './finish-week';
+import { SENT_BY_THEM, useFocusOnceSent } from './finish-week';
 import { useAsking } from './use-asking';
 import styles from './application.module.css';
 
@@ -73,6 +76,14 @@ function noticeOf(
       };
     case 'unchanged':
       return ERRORS.changeRefused;
+    case 'unkept':
+      return ERRORS.whyKept;
+    case 'story-unkept':
+      return ERRORS.storyUnkeptHere;
+    case 'still-asked':
+      return ERRORS.stillAsked;
+    case 'choice-unkept':
+      return ERRORS.noAiChoiceForgotten;
   }
 }
 
@@ -100,14 +111,7 @@ export function ApplicationView({
   seen: Exclude<Seen, { is: 'looking' | 'loading' | 'opened' | 'elsewhere' | 'ask' | 'allow' }>;
 }) {
   if (seen.is === 'unread') {
-    return (
-      <ErrorState
-        title="fillfree can’t read this page yet."
-        action={{ label: 'Load it again', onPress: actions.onReload }}
-      >
-        Load it again and fillfree can read it. Anything typed into it will be cleared.
-      </ErrorState>
-    );
+    return <LoadAgain key={seen.tabId} isTypedIn={actions.isTypedIn} onReload={actions.onReload} />;
   }
   if (seen.is === 'failed') {
     return (
@@ -189,6 +193,7 @@ function Run({
   // The form's own lines written for an AI, said over the card (SPEC 2.4).
   const planted = useMemo(() => plantedOnForm(steps), [steps]);
   const name = useRef<HTMLHeadingElement>(null);
+  useFocusOnceSent(sends?.sent === true, name);
   const rest = useRef<HTMLButtonElement>(null);
   // The button pressed goes as a run starts and ends, so focus goes to what took its place:
   // "Fill the rest" after a stop, and the page's name once a run has filled it, where what's
@@ -250,7 +255,6 @@ function Run({
   const filledAll = card === undefined ? finishOf(run) : undefined;
   // Once "I sent it" has kept it so, the card says it went.
   const finish = filledAll !== undefined && sends?.sent === true ? SENT_BY_THEM : filledAll;
-  const sentIt = sends?.onSent;
   // The view's way on, in its footer (DESIGN 7, "The panel's footer"): the fill, then the agent.
   const primary = run.state === 'ready' || run.state === 'stopped' || run.state === 'empty';
   // The agent goes on past what code knows, with the person's AI, and stops before the submit
@@ -261,6 +265,7 @@ function Run({
     run.state !== 'filling' &&
     !undoing &&
     run.state !== 'empty' &&
+    run.state !== 'unread' &&
     finish === undefined;
   // The line under the agent's button explains it until it's first pressed, on any form.
   const agentFirst = useExplainedBy(agentUse, address);
@@ -372,31 +377,28 @@ function Run({
         </>
       ) : (
         <>
-          {/* At a finish, what was done over what's theirs, with the stamp (DESIGN 7, "The
-              finish"); not while a card is back to change an answer. */}
-          <RunSaid
-            said={finish ?? statusOf(run)}
-            marked={finish === undefined ? markedOf(run) : undefined}
-            className={styles['status']}
-            heard={asking}
-          >
-            <FinishWeek
-              week={sends?.week}
-              onSent={
-                sentIt === undefined
-                  ? undefined
-                  : () => {
-                      // The pill goes as it's pressed, so focus goes to the page's name, and the
-                      // card's line says it went.
-                      sentIt();
-                      name.current?.focus();
-                    }
-              }
-            />
-          </RunSaid>
+          {run.state === 'unread' ? (
+            <Trouble error={ERRORS.profileUnread} step="form" site={site} onAgain={onAgain} />
+          ) : (
+            /* At a finish, what was done over what's theirs, with the stamp (DESIGN 7, "The
+               finish"); not while a card is back to change an answer. */
+            <RunSaid
+              said={finish ?? statusOf(run)}
+              marked={finish === undefined ? markedOf(run) : undefined}
+              className={styles['status']}
+              heard={asking}
+            >
+              <FinishWeek
+                week={sends?.week}
+                onSent={sends?.onSent}
+                sending={sends?.sending === true}
+                unsent={sends?.unsent === true}
+              />
+            </RunSaid>
+          )}
           {/* Where a run is, so only where there's one to follow (DESIGN 6: progress goes with a
               status line about it): not for a form fillfree has nothing to put in. */}
-          {run.state !== 'empty' && run.state !== 'nothing' && (
+          {run.state !== 'empty' && run.state !== 'unread' && run.state !== 'nothing' && (
             <FormSections sections={shownSections} asking={asking} cameBack={cameBack} />
           )}
           {said !== null && (
@@ -558,15 +560,17 @@ function Run({
         )}
         {applying && (
           <div className={styles['apply']}>
-            <Button
-              variant="secondary"
-              onPress={() => {
-                agentFirst.used();
-                onApply();
-              }}
-            >
-              {applyName(agentMode, address)}
-            </Button>
+            <NeedsInternet ai>
+              <Button
+                variant="secondary"
+                onPress={() => {
+                  agentFirst.used();
+                  onApply();
+                }}
+              >
+                {applyName(agentMode, address)}
+              </Button>
+            </NeedsInternet>
             {/* Until it's first pressed (DESIGN 7, "The agent's button, named for what it does"). */}
             {agentFirst.explain === true && (
               <p className={styles['applyCaption']}>{applyCaption(agentMode, address)}</p>

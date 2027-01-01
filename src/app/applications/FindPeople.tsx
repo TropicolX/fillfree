@@ -6,6 +6,7 @@ import { logger } from '../../lib/logger';
 import type { Site } from '../../research/site';
 import { MOST_CONTACTS, type Contact } from '../../tracker/record';
 import { Button, ButtonLink } from '../../ui/components/Button';
+import { NeedsInternet } from '../../ui/components/Offline';
 import { WaitWords } from '../../ui/components/Waiting';
 import { Refused } from '../../ui/components/States';
 import { focusOnceReachable } from '../../ui/focus-once-reachable';
@@ -194,15 +195,17 @@ export function FindPeople({
       {onSite !== undefined && look !== undefined && (
         <div className={styles['onSite']}>
           {(looked.step === 'idle' || looked.step === 'refused' || looked.step === 'failed') && (
-            <Button
-              variant="secondary"
-              data-site-look
-              onPress={() => {
-                lookOn(onSite, look);
-              }}
-            >
-              Look for people on {onSite.domain}
-            </Button>
+            <NeedsInternet>
+              <Button
+                variant="secondary"
+                data-site-look
+                onPress={() => {
+                  lookOn(onSite, look);
+                }}
+              >
+                Look for people on {onSite.domain}
+              </Button>
+            </NeedsInternet>
           )}
           {line !== undefined && (
             <p className={styles['siteLine']} data-site-line tabIndex={-1}>

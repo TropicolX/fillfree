@@ -172,7 +172,7 @@ describe('"From your resume", a line at a time', () => {
     expect(picky.kept).toEqual([]);
   });
 
-  it('says nothing was heard where hearing failed, after a line where something was', async () => {
+  it('says it couldn’t be read where hearing failed, never that there was nothing in it', async () => {
     let hearings = 0;
     const { kept } = show({
       heard: () => {
@@ -188,9 +188,8 @@ describe('"From your resume", a line at a time', () => {
     await tell();
     await expect
       .element(page.getByRole('alert'))
-      .toHaveTextContent(
-        'I couldn’t find anything to keep in that. Say what you did and how it ended.',
-      );
+      .toHaveTextContent('fillfree couldn’t read that. Try again.');
+    await expectReportIt('E718', 'stories');
     expect(kept.map(({ label }) => label)).toEqual([RADAR]);
   });
 

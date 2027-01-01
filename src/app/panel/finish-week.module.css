@@ -8,6 +8,14 @@
   margin-top: var(--space-2);
 }
 
+/* "I sent it", and under it that it wasn't kept, where it wasn't. */
+.sentIt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: flex-start;
+}
+
 /* The card's outline pill: the ground's own words and edge, nothing filled, so the card keeps one
    loud thing, its line. */
 .sentIt > button {

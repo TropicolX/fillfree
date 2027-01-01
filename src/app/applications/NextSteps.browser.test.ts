@@ -666,6 +666,19 @@ describe('an application’s next steps', () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
+  it('says what goes in the field where “Add” is pressed with nothing in it, and puts them there', async () => {
+    const { add } = show({});
+
+    await page.getByRole('button', { name: 'Add' }).click();
+    await expect.element(field()).toHaveFocus();
+    await expect.element(field()).toHaveAccessibleDescription('Write the step.');
+    await expect.element(page.getByRole('alert')).toHaveTextContent('Write the step.');
+    expect(add).not.toHaveBeenCalled();
+
+    await userEvent.type(field(), 'Call them');
+    await expect.element(page.getByText('Write the step.').first()).not.toBeInTheDocument();
+  });
+
   it('says what to do where an edit leaves no words, and keeps nothing', async () => {
     const { replace } = show({ steps: [step('call', 'Call the recruiter back')] });
 

@@ -637,6 +637,8 @@ describe('their choice where an employer asks for no AI (SPEC 2.4; DESIGN 6)', (
 
     expect(made.world.noAiKept).toEqual([]);
     expect(application(made.app.seen()).noAi?.chose).toBe('their-ai');
+    // That it holds here alone is said.
+    expect(application(made.app.seen()).said?.what).toBe('choice-unkept');
     expect(await toned(made)).toEqual(made.world.written);
   });
 

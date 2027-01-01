@@ -1,5 +1,7 @@
 import { useContext, useId, useSyncExternalStore } from 'react';
+import { ERRORS } from '../../errors/errors';
 import { DashboardAddress } from '../../errors/Failure';
+import { Trouble } from '../../errors/Trouble';
 import { STRONG_FIT, WEAK_FIT } from '../../jobs/fit/fit';
 import { DOT } from '../../lib/text';
 import { ButtonLink } from '../../ui/components/Button';
@@ -31,7 +33,11 @@ export function NewJobs({
   const dashboard = useContext(DashboardAddress);
   // Nothing while either is read, so nothing shows only to go; applications that can't be read
   // leave nothing out.
-  if (read === undefined || read === 'unread' || searched === undefined) return null;
+  if (read === undefined || searched === undefined) return null;
+  // Where neither can be, the search over it has said so.
+  if (read === 'unread') {
+    return searched === 'unread' ? null : <Trouble error={ERRORS.jobsUnread} step="jobs" />;
+  }
   const shown = newJobsOf(read, searched === 'unread' ? [] : searched.cards);
   if (shown === undefined) return null;
   const byFit = shown.jobs.some(({ id }) => read.fits?.has(id));

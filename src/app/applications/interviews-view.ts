@@ -9,15 +9,15 @@ import { live, type Live } from '../live';
 
 /**
  * Each application's interviews, kept read by its id: nothing until they're first read. A read that
- * fails shows none and is read again a moment later (`live`); each run of failures is logged once.
+ * fails says so and is read again a moment later (`live`); each run of failures is logged once.
  */
 export function interviewsView(
   kept: Pick<KeptInterviews, 'forRecord'>,
   retry?: number,
-): (id: string) => Live<readonly KeptInterview[] | undefined> {
+): (id: string) => Live<readonly KeptInterview[] | 'unread' | undefined> {
   return (id) => {
     let failing = false;
-    return live<readonly KeptInterview[] | undefined>(
+    return live<readonly KeptInterview[] | 'unread' | undefined>(
       async () => {
         try {
           const found = await kept.forRecord(id);
@@ -31,7 +31,7 @@ export function interviewsView(
         }
       },
       undefined,
-      { failed: { value: [] }, ...(retry === undefined ? {} : { retry }) },
+      { failed: { value: 'unread' }, ...(retry === undefined ? {} : { retry }) },
     );
   };
 }

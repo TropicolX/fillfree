@@ -36,6 +36,7 @@ export function BoardSection({
   csv,
   titleRef,
   welcome = false,
+  alone = true,
 }: {
   /** Every application as its card, or "unread" where they can't be read. */
   cards: readonly Card[] | 'unread';
@@ -57,6 +58,8 @@ export function BoardSection({
    * will be, the first two saying what lands in them and how.
    */
   welcome?: boolean;
+  /** Nothing else is on the page: where it can't be read, that's said as the page's own words. */
+  alone?: boolean;
 }) {
   const heading = useId();
   const shown = useContext(ShownAt);
@@ -143,7 +146,7 @@ export function BoardSection({
           {typeof cards === 'object' && more !== undefined && <Ways more={more} board={board} />}
         </div>
       </div>
-      {cards === 'unread' && <Trouble page error={ERRORS.applicationsUnread} {...shown} />}
+      {cards === 'unread' && <Trouble page={alone} error={ERRORS.applicationsUnread} {...shown} />}
       {typeof cards === 'object' && (
         <GlideScope className={styles['stages']} ready pace="slow">
           <div

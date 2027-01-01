@@ -142,6 +142,8 @@ export interface PanelServices {
   formIn: (tabId: number, frame: string) => FormPage;
   /** Loads a tab again. */
   reload: (tabId: number) => void;
+  /** Whether a tab's page holds anything a person put in (`holdsTyped`). */
+  typedIn: (tabId: number) => Promise<boolean>;
   /** Opens an address in a tab, as a link pressed there does; left out where it can't. */
   go?: (tabId: number, address: string) => void;
   /** Keeps a profile's resume as a file, for the forms to come; left out where nothing is kept. */
@@ -473,11 +475,22 @@ export type Seen =
       skipped: readonly string[];
       /**
        * What just went wrong with a question, until the next answer or skip: the page didn't take
-       * its answer, or its list gave no choices when opened.
+       * its answer, or its list gave no choices when opened; or it's in the form and wasn't kept,
+       * a story told for it wasn't, its kind wasn't turned off, or what they chose where the
+       * employer asks for no AI wasn't kept for the next time.
        */
       said: {
         id: string;
-        what: 'refused' | 'unread' | 'unattached' | 'too-big' | 'unchanged';
+        what:
+          | 'refused'
+          | 'unread'
+          | 'unattached'
+          | 'too-big'
+          | 'unchanged'
+          | 'unkept'
+          | 'story-unkept'
+          | 'still-asked'
+          | 'choice-unkept';
       } | null;
       /**
        * The question whose list is being opened on the page now, to read its choices. Its card
