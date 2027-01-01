@@ -3,6 +3,7 @@ import type { Step } from '../../bank/entry';
 import { ownChoices } from '../../questions/choices/choices';
 import {
   choicesAt,
+  mayBeWhole,
   nextStep,
   nothingYet,
   storyFrom,
@@ -110,10 +111,12 @@ describe('a story told in three taps', () => {
     );
     expect(toldAlready(going)).toEqual([]);
     expect(nextStep(going)).toBe('did');
-    // And a mistake is no answer to what they did about it.
+    // And a mistake is no answer to what they did about it, so that's asked, whatever they say.
     const wrong = theirs('I deleted the wrong table by accident and we lost a day of orders');
     const mistake = nothingYet('Tell us about a mistake you made.');
     expect(nextStep(give(mistake, 'started', wrong))).toBe('did');
+    expect(nextStep(give(mistake, 'started', theirs(WHOLE)))).toBe('did');
+    expect(toldAlready(give(mistake, 'did', theirs(WHOLE)))).toEqual(['ended']);
     expect(nextStep(give(withoutStep(mistake, 'did'), 'started', wrong))).toBe('ended');
     expect(nextStep(give(NOTHING_YET, 'started', wrong))).toBeUndefined();
     // So what they'd tapped for that stays, where they go back and say what went wrong.
@@ -121,6 +124,17 @@ describe('a story told in three taps', () => {
     expect(give(fixed, 'started', wrong).given.did).toEqual(tap(first('did')));
     // One given anyway isn't "told already".
     expect(toldAlready(give(all, 'ended', tap(first('ended'))))).toEqual(['did']);
+  });
+
+  it('may be told already where they’ve said it at length, at whatever step', () => {
+    const going = 'My mate wanted to sail on Friday and our checks weren’t finished yet';
+    expect(mayBeWhole(NOTHING_YET)).toBe(false);
+    expect(mayBeWhole(give(NOTHING_YET, 'started', theirs(going)))).toBe(true);
+    const tapped = give(NOTHING_YET, 'started', tap(first('started')));
+    expect(mayBeWhole(give(tapped, 'did', theirs(going)))).toBe(true);
+    // Not a few words, nor a tap, however long.
+    expect(mayBeWhole(give(NOTHING_YET, 'started', theirs('The ramp iced over')))).toBe(false);
+    expect(mayBeWhole(give(NOTHING_YET, 'started', tap(going)))).toBe(false);
   });
 
   it('asks nothing again that they passed, until they go back to it', () => {

@@ -67,7 +67,8 @@ export interface Request {
   /**
    * `'off'` asks for the answer straight away, for a task done as well without thinking it over.
    * OpenRouter takes it, as its free models may think for minutes, and so does Claude. A model that
-   * always thinks is asked to do less of it. The others are sent nothing, and think as they do.
+   * always thinks is asked to do less of it, and a Claude is told so in words as well. The others
+   * are sent nothing, and think as they do.
    */
   thinking?: 'off';
   signal?: AbortSignal;
