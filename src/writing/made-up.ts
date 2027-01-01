@@ -91,10 +91,12 @@ export function madeUpIn(answer: string, given: Given): MadeUp[] {
   const happened = text.replace(THOUGHTS, ' ');
   // An opinion claims nothing, unless it's of what they did: "I believe I led it well".
   const claimed = text.replace(THOUGHTS, (thought) => DOES_THEMSELVES.exec(thought)?.[0] ?? ' ');
+  const did = told.replace(NOT_DONE, ' ');
   const hold = (what: MadeUpKind, words: string, groups: readonly Group[]) => {
     for (const [said, from = said] of groups) {
       const one = said.exec(words)?.[0];
-      if (one !== undefined && !from.test(told)) found.push({ what, words: one });
+      if (one !== undefined && !from.test(what === 'something done' ? did : told))
+        found.push({ what, words: one });
     }
   };
   // The company's own people are nobody in the story: "how I’d treat your customers".
@@ -117,6 +119,10 @@ export function madeUpIn(answer: string, given: Given): MadeUp[] {
 /** Them again, inside what they thought, and what they did: "I believe I led it well". */
 const DOES_THEMSELVES = /(?<=\p{L}.* )(?:I|we)(?!\p{L}).*/isu;
 
+/** What they say they didn't do, but not "I didn’t ring until later". */
+const NOT_DONE =
+  /(?<!\p{L})(?:did(?:n’t| not)|never) (?:\p{L}+ly |even )?\p{L}+(?![^.!?]* until )/giu;
+
 /** What a unit of time can come from: "every month" from "a monthly review". */
 const saysUnit = (unit: string): string[] => [
   `${unit}s?`,
@@ -134,7 +140,7 @@ const STILL_ASKED = String.raw`(?<= to [^,;.]*)(?:\p{L}+ly |also |just )?(?:put|
 
 /** What somebody asked for, needed or let them do, up to what was then done: it's no doing of theirs. */
 const ASKED = new RegExp(
-  String.raw`(?<!\p{L})(?:(?:ask|tell|told|want|need)\p{L}*|(?:let|help\p{L}*|got|had|made) (?:me|us)(?!\p{L})|\p{L}+ (?:me|us) (?:how )?to(?! (?:the|an?|my|our|their|his|her|work)(?!\p{L}))(?!\p{L})|said to(?!\p{L}))(?:(?! (?:and|but|then|so) (?:then )?(?!${STILL_ASKED})${NEXT_DONE}(?!\p{L}))[^,;.])*`,
+  String.raw`(?<!\p{L})(?:(?:ask|tell|told|want|need)\p{L}*|(?:let|help\p{L}*|got|had|made) (?:me|us)(?!\p{L})|(?:(?:left|leav\p{L}*) (?:it|that) (?:up |down )?to|(?!(?:with|alongside|beside|to|join\p{L}*) )\p{L}+) (?:me|us) (?:how )?to(?! (?:the|an?|my|our|their|his|her|work)(?!\p{L}))(?!\p{L})|said to(?!\p{L}))(?:(?! (?:and|but|then|so) (?:then )?(?!${STILL_ASKED})${NEXT_DONE}(?!\p{L}))[^,;.])*`,
   'giu',
 );
 
@@ -149,6 +155,9 @@ const NEXT_CLAUSE = new RegExp(
   String.raw`(?<!^ \p{L}+),? (?:and|but|so|then) (?:then )?(?=${NEXT_DONE}(?!\p{L}))`,
   'u',
 );
+
+/** What was still to be done to it, or was: "it was dirty and had to be cleaned". */
+const DONE_TO_IT = /^(?:\p{L}+ly |also |just )?(?:had (?:to be|been)|got)(?!\p{L})/u;
 
 /** The words said of "I", of "we" and of anyone else, each by its stem: up to the next one doing something. */
 function saidOf(told: string): Record<'mine' | 'ours' | 'theirs', Set<string>> {
@@ -168,7 +177,13 @@ function saidOf(told: string): Record<'mine' | 'ours' | 'theirs', Set<string>> {
       if (who === undefined) continue;
       before = who;
       const rest = isIt
-        ? ['', ...part.split(NEXT_CLAUSE).slice(1)].join(' and ')
+        ? [
+            '',
+            ...part
+              .split(NEXT_CLAUSE)
+              .slice(1)
+              .filter((doing) => !DONE_TO_IT.test(doing)),
+          ].join(' and ')
         : part.slice(who.length);
       const isOurs = who.toLowerCase() === 'we';
       // "We asked them to stay" is still something they did together: the asking.
@@ -212,7 +227,7 @@ function toldAsMine(text: string, told: string): string[] {
 const THING_WITH = /^.* ([\p{L}’-]+) (?:with|alongside) /u;
 
 /** In "talked about the ramp with my mate" they're who it was talked about with, and it's no thing of theirs. */
-const NOT_TALKED_OF = String.raw`(?<!(?<!\p{L})(?:talk|sp[eo]ak|spoke|discuss|chat|plan|check|review|work|went|walk)\p{L}* (?:(?!(?:and|but|so|then) )[\p{L}’-]+ )*)`;
+const NOT_TALKED_OF = String.raw`(?<!(?<!\p{L})(?:talk|sp[eo]ak|spoke|discuss|chat|plan|check|review|work|went|walk)\p{L}* (?:(?:about|through|over|on|at) )?(?:(?:the|an?|my|our|this|that) (?:[\p{L}’-]+ ){0,2})?)`;
 
 /** Somebody as they told them, after a "with", or after some `thing` with one. */
 const withThem = (partner: string, thing?: string): RegExp =>

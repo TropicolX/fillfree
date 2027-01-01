@@ -15,7 +15,7 @@ export const any = (...words: readonly string[]) =>
 export const anyJoined = (...words: readonly string[]) =>
   new RegExp(
     // But "last-minute" and "day-to-day" say no length of time.
-    String.raw`(?<![\p{L}\p{N}])(?<!last[ -](?=min)|-to-)(?:${words.join('|')})${EDGE}(?!-to-)`,
+    String.raw`(?<![\p{L}\p{N}])(?<!last[ -](?=min(?:ute)?(?!\p{L}))|-to-)(?:${words.join('|')})${EDGE}(?!-to-)`,
     'iu',
   );
 
@@ -80,7 +80,7 @@ const done = (...words: readonly string[]) =>
 
 /** What a draft has somebody do on the way: a call, a check, a late night, a list. */
 /** Whose target or deadline it was, or of what: "the client’s", "our monthly sales". */
-const WHOSE_OR_WHAT = String.raw`(?:(?!(?:with|about|before|after|at|by|on|for|and|to|in|over) )[\p{L}’-]+ ){0,3}`;
+const WHOSE_OR_WHAT = String.raw`(?:(?!(?:with|about|before|after|at|by|on|for|and|to|in|over|of|from|when|while|because|as|if|whose|who|sure|it|us|past|under|near|around|miss) )[\p{L}’-]+ ){0,3}`;
 
 export const DONE: readonly Group[] = [
   [
@@ -88,7 +88,7 @@ export const DONE: readonly Group[] = [
       '(?:rang|phoned|on the phone)',
       'called (?:him|her|them|up|back|round)',
       // But not what a thing is called: "it’s called a muster".
-      String.raw`(?<!(?:is|are|was|were|’s|’re|(?:some)?things?|process(?:es)?|drills?|methods?|features?|schemes?|courses?|events?|(?<=(?:things?|tools?|systems?|apps?) )(?:we|they)|systems?|apps?|tools?|sites?|dish|games?|places?|projects?|program(?:me)?s?) )called (?:my|our|the|a)`,
+      String.raw`(?<!(?:is|are|was|were|’s|’re|(?:some)?things?|process(?:es)?|drills?|methods?|features?|schemes?|courses?|events?|(?<=(?:something|(?:an?|another) (?:\p{L}+ )?(?:thing|tool|system|app)) )(?:we|they)|systems?|apps?|tools?|sites?|dish|games?|places?|projects?|program(?:me)?s?) )called (?:my|our|the|a)`,
       String.raw`(?:gave|had) (?:\p{L}+ ){0,2}a (?:call|ring)`,
       'had to (?:call|ring|phone)',
     ),
@@ -204,7 +204,7 @@ export const RESULTS: readonly Group[] = [
   [unlessDenied('praised|promot(?:ed|ion)|awards?|bonus|congratulated|commended')],
   [
     unlessDenied('impressed|thrilled|delighted|over the moon|loved it'),
-    any(
+    unlessDenied(
       String.raw`impress\p{L}*|thrill\p{L}*|delight\p{L}*|over the moon`,
       'lov(?:e|ed|ing) (?:it|them|the|what|how|that|this)',
     ),
@@ -214,7 +214,7 @@ export const RESULTS: readonly Group[] = [
       'success(?:ful(?:ly)?)?|perfect(?:ly)?|flawless(?:ly)?|smoothly',
       'without (?:a|any) (?:hitch|issues?|problems?)',
     ),
-    any(
+    unlessDenied(
       String.raw`success\p{L}*|perfect\p{L}*|flawless\p{L}*|smooth\p{L}*`,
       '(?:no|without(?: an?| any)?) (?:fuss|hitch|trouble|issues?|problems?)',
     ),
@@ -224,17 +224,18 @@ export const RESULTS: readonly Group[] = [
       'ahead of (?:time|schedule)|(?:on|in) time|on schedule',
       String.raw`(?:met|made|hit) (?:an?|the|our|my|every|all) ${WHOSE_OR_WHAT}(?:deadline|date)s?`,
     ),
-    any(
+    unlessDenied(
       String.raw`ahead|(?:on|in) time|on schedule|before (?:the )?(?:deadline|time|\p{L}+day)`,
       String.raw`(?:met|made|hit) ${WHOSE_OR_WHAT}(?:deadline|date)s?|made it (?:in|on|for|by)`,
-      String.raw`by ${WHOSE_OR_WHAT}deadline|never (?:once )?missed ${WHOSE_OR_WHAT}deadline`,
+      String.raw`(?:finish|complet|submit|deliver|sen[dt]|done|ready|in|out)\p{L}* (?:\p{L}+ ){0,3}by ${WHOSE_OR_WHAT}deadline`,
+      String.raw`never (?:once )?missed ${WHOSE_OR_WHAT}deadline`,
     ),
   ],
   [
     unlessDenied(
       String.raw`(?:met|hit|beat) (?:an?|the|our|my|every|all) ${WHOSE_OR_WHAT}(?:target|goal|quota)s?`,
     ),
-    any(
+    unlessDenied(
       String.raw`(?:met|hit|beat|made|reached|passed|exceeded|smashed) ${WHOSE_OR_WHAT}(?:target|goal|quota)s?`,
     ),
   ],
@@ -243,7 +244,7 @@ export const RESULTS: readonly Group[] = [
       '(?:sales|numbers?|scores?|results?|revenue|bookings|sign-?ups) (?:went|were|had gone) up',
       'doubled|tripled|increased|grew|boosted',
     ),
-    any(
+    unlessDenied(
       String.raw`doubl\p{L}+|tripl\p{L}+|increas\p{L}+|gr[eo]w\p{L}*|boost\p{L}*`,
       '(?:went|gone|goes|go|going|were|was|are|is) (?:back |right |way )?up',
       '(?:sold|did|got|had|made|took|saw) (?:a lot |lots |many |far |even )?more',
@@ -257,7 +258,7 @@ export const RESULTS: readonly Group[] = [
  * saying when, and "day-to-day" is what it's usually like.
  */
 export const TIME =
-  /(?<![\p{L}\p{N}])(?<!(?:these|other|the end of the) )(?<!day[ -]to[ -])(?<!(?:one|that) (?=day(?!\p{L})))(seconds|minutes?|mins?|hours?|days?|weeks?|weekends?|months?|years?|mornings?|afternoons?|evenings?|nights?|yesterday|overnight)(?![\p{L}\p{N}]| \d|[ -]to[ -]day)/giu;
+  /(?<![\p{L}\p{N}])(?<!(?:these|other|the end of the) )(?<!day[ -]to[ -])(?<!last[ -](?=min(?:ute)?(?!\p{L})))(?<!(?:one|that) (?=day(?!\p{L})))(seconds|minutes?|mins?|hours?|days?|weeks?|weekends?|months?|years?|mornings?|afternoons?|evenings?|nights?|yesterday|overnight)(?![\p{L}\p{N}]| \d|[ -]to[ -]day)/giu;
 
 /** The units that are said more ways than one. */
 export const SAME_TIME: readonly RegExp[] = [
