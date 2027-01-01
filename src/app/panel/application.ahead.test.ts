@@ -353,6 +353,30 @@ describe('the draft written ahead of its card', () => {
     }
   });
 
+  it('that a story doesn’t answer gives it to a question still to come, not one they’re past', async () => {
+    const first = { ...DISAGREED, required: false };
+    const last = { ...SURPRISED, required: false };
+    for (const past of ['answered', 'skipped']) {
+      const made = await beside([first, NOTICE, ADAPTED, last], (world) => {
+        world.bank = [
+          BankEntry.parse({
+            ...story('story-3', 1, 'Had to adapt the rota quickly'),
+            questionKinds: ['a-time-when', 'disagreement'],
+          }),
+        ];
+      });
+      await made.app.fill();
+      expect(made.now().drafts.map(({ id }) => id)).toEqual(['e5']);
+      if (past === 'answered') await made.app.answer('e4', 'I asked what worried them.');
+      else made.app.skip('e4');
+
+      made.world.written = { ok: false, why: 'not an answer to it' };
+      await made.app.writeDraft('e5', true);
+      await settled();
+      expect(made.now().drafts.map(({ id }) => id)).toEqual(['e6']);
+    }
+  });
+
   it('that a story doesn’t answer leaves it to swap to on the card that’s up', async () => {
     const made = await beside([SURPRISED, ADAPTED]);
     await made.app.fill();

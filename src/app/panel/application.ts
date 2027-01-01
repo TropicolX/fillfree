@@ -603,9 +603,11 @@ export function createApplication({
        * The look's cards, from what their AI has matched here so far (DESIGN 7, "Earlier answers
        * to a question asked another way"): the answers kept before offered on their questions'
        * cards, those to questions asked here another way too; then the capture card, each
-       * question's draft and the one-tap questions, none on a question it's still matching.
+       * question's draft and the one-tap questions, none on a question it's still matching. And
+       * no draft is begun on a question they're past, answered or set aside, by its field's ID: a
+       * story is for one still to come.
        */
-      const deal = (like: Matched): Dealt => {
+      const deal = (like: Matched, past: readonly string[]): Dealt => {
         const offered: KeptOffer[] = [...earlier, ...like.offers];
         const captures = capturesOf(
           { ...where, why },
@@ -624,7 +626,7 @@ export function createApplication({
           asking?.entries ?? [],
           writing,
           asking?.canHear === true,
-          captures.story?.id,
+          [captures.story?.id, ...past],
           kindOf,
         );
         // A question an entry of theirs would answer but for one piece asks it in its box's
@@ -666,10 +668,14 @@ export function createApplication({
       let dealtWith = saidOf(like);
       dealAgain = (at) => {
         if (at.tabId !== tabId || at.title !== title) return undefined;
+        if (seen.is !== 'application') return undefined;
         const now = likes.matched(where, steps, earlier);
         if (saidOf(now) === dealtWith) return undefined;
         dealtWith = saidOf(now);
-        return deal(now);
+        const { steps: left, aside } = seen;
+        const open = new Set(cardsFor(left).map(({ id }) => id));
+        const past = cardsFor(steps).flatMap(({ id }) => (open.has(id) ? [] : [id]));
+        return deal(now, [...past, ...aside]);
       };
       // What the agent's runs put into this form and it still holds: filled, as a fill's would be.
       const putHere =
@@ -734,7 +740,7 @@ export function createApplication({
           storyOffer: null,
           hasRefusal: false,
           ...stands,
-          ...deal(like),
+          ...deal(like, stands?.aside ?? []),
         }),
       );
       if (looksAgain) lookSoon(sooner + 1);

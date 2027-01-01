@@ -365,10 +365,11 @@ export function drafting(
      * The drafts a look shows: for each open question the bank covers, its draft as it's held, or
      * a new one from the best fit. With an AI, it waits to be written until its card is next
      * (`aheadOf`) or shows; without one, it's the entry's own words, and an entry of taps alone
-     * gives none. The story card's question (`telling`, by its card) starts none: it's drafted from
-     * the story told there, as the card closes (`payoff`). Nor does the one whose card is up, as
-     * they may be typing in its box, which a draft would lock and then fill. A question's kind is
-     * `kindOf`'s: a question their AI sorted is drafted as one sorted from its wording is.
+     * gives none. Some cards start none (`none`): the story card's, as its question is drafted from
+     * the story told there as it closes (`payoff`), and those of questions they're past. Nor does
+     * the one that's up with no draft, as they may be typing in its box, which a draft would lock
+     * and then fill. A question's kind is `kindOf`'s: a question their AI sorted is drafted as one
+     * sorted from its wording is.
      */
     draftsOf: (
       where: { tabId: number; title: string; address?: string | undefined },
@@ -376,12 +377,14 @@ export function drafting(
       entries: readonly BankEntry[],
       asking: Asking & FromProfile,
       canWrite: boolean,
-      telling?: string,
+      none: readonly (string | undefined)[] = [],
       kindOf: KindOf = kindFromWording,
     ): Draft[] => {
       const look = { address: where.address, canWrite, ...fromProfile(asking) };
       looks.set(JSON.stringify([where.tabId, where.title]), look);
       const withAi = canWrite && write !== undefined;
+      const up = cards.find(({ id }) => id === cardUp(where.tabId, where.title));
+      const isBare = up !== undefined && !held.has(placeOf(where.tabId, where.title, up.question));
       // Where their AI was held or let go here since (SPEC 2.4), the application's drafts are made
       // again as it is now, a request on its way let go: none keeps what came before.
       for (const [at, one] of held) {
@@ -391,9 +394,9 @@ export function drafting(
         }
       }
       // Neither of these takes a story another question could have, but one it holds already.
-      const none = [telling, cardUp(where.tabId, where.title)];
+      const startsNone = [...none, isBare ? up.id : undefined];
       const each = storyEach(
-        drafted(cards, none),
+        drafted(cards, startsNone),
         entries,
         asking,
         storiesHeld(where),
@@ -405,7 +408,7 @@ export function drafting(
         const at = placeOf(where.tabId, where.title, card.question);
         byCard.set(placeOf(where.tabId, where.title, card.id), at);
         const known = held.get(at);
-        if (known === undefined && none.includes(card.id)) return [];
+        if (known === undefined && startsNone.includes(card.id)) return [];
         const fit = entriesFor(card.question, entries, asking, kindOf(card.question));
         if (known !== undefined) {
           // The stories to swap between are the bank's as it is now: one told or deleted since

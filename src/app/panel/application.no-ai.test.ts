@@ -406,29 +406,33 @@ describe('an employer that asks for no AI, on the panel (SPEC 2.4)', () => {
   });
 
   it('has their AI write a question’s draft once they choose it, and puts back the story’s own words once they write their own', async () => {
-    const { app, world } = await looked({
-      posting: RULE,
-      form: DISAGREED(),
-      set: (each) => {
-        each.bank = [STORY];
-      },
-    });
-    const draft = () => application(app.seen()).drafts.find(({ id }) => id === 'e5');
-    expect(draft()).toMatchObject({ state: 'own', words: TOLD });
+    // As the form is read, and with the question's own card up.
+    for (const isUp of [false, true]) {
+      const { app, world } = await looked({
+        posting: RULE,
+        form: DISAGREED(),
+        set: (each) => {
+          each.bank = [STORY];
+        },
+      });
+      const draft = () => application(app.seen()).drafts.find(({ id }) => id === 'e5');
+      if (isUp) await app.fill();
+      expect(draft()).toMatchObject({ state: 'own', words: TOLD });
 
-    world.noAiChosen['Harbour Ferries'] = 'their-ai';
-    world.changed();
-    await settled();
-    expect(draft()?.state).toBe('waiting');
-    await app.writeDraft('e5');
-    expect(draft()).toMatchObject({ state: 'written', words: 'I swapped the ferry rota round.' });
+      world.noAiChosen['Harbour Ferries'] = 'their-ai';
+      world.changed();
+      await settled();
+      expect(draft()?.state).toBe('waiting');
+      await app.writeDraft('e5');
+      expect(draft()).toMatchObject({ state: 'written', words: 'I swapped the ferry rota round.' });
 
-    world.noAiChosen['Harbour Ferries'] = 'myself';
-    world.changed();
-    await settled();
-    await app.writeDraft('e5');
-    expect(draft()).toMatchObject({ state: 'own', words: TOLD });
-    expect(world.writings).toHaveLength(1);
+      world.noAiChosen['Harbour Ferries'] = 'myself';
+      world.changed();
+      await settled();
+      await app.writeDraft('e5');
+      expect(draft()).toMatchObject({ state: 'own', words: TOLD });
+      expect(world.writings).toHaveLength(1);
+    }
   });
 
   it('lets go of a draft their AI is writing once they choose to write their own, and keeps what comes off the card', async () => {
