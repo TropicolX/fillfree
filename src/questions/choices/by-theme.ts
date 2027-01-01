@@ -25,28 +25,28 @@ export interface Steps {
 export const AFTER: Readonly<Record<StoryKind, Omit<Steps, 'about'>>> = {
   disagreement: {
     did: [
-      'I asked why it mattered to them, and let them finish',
-      'We’d been going round in circles, so I talked it through with just them',
-      'I showed them an example of what I was worried about',
-      'I asked somebody who’d been there longer what they thought',
+      'I asked them to go through it from their side, and let them finish',
+      'We’d been going round in circles, so I asked if we could sit down and talk',
+      'I waited until things were calmer, and brought it up again',
+      'I told them what I was worried about, and asked what I was missing',
     ],
     ended: [
       'We did it my way after that, and it went fine',
       'They were right about part of it, so we met in the middle',
       'We went with their way, and it turned out better than I’d thought',
-      'We never really agreed, but it got done',
+      'We never really agreed, but it worked out all right',
     ],
   },
   mistake: {
     did: [
       'I owned up straight away, before anybody had to ask',
       'I did what I could to put it right, then told the people it affected',
-      'I thought back over what I’d done, to see what else I should check',
+      'I went back over everything, to see if there was anything else',
       'I asked somebody who knew more than me to help me put it right',
     ],
     ended: [
       'It was put right the same day and didn’t cause much trouble',
-      'It got put right, but somebody had to do some of their work again',
+      'It got put right, but it took up somebody else’s time too',
       'It was sorted eventually, though it took up most of the day',
       'It was too late to put all of it right, and I had to say so',
     ],
@@ -54,7 +54,7 @@ export const AFTER: Readonly<Record<StoryKind, Omit<Steps, 'about'>>> = {
   lead: {
     did: [
       'I said I’d sort it out, and started with the bit causing the most trouble',
-      'I wrote down a simple way to do it and asked people what was wrong with it',
+      'I suggested one thing we could try, and asked people what they thought',
       'I asked the people it affected what they’d want, and wrote it down',
       'I said I’d have a go, and people seemed happy with that',
     ],
@@ -67,24 +67,24 @@ export const AFTER: Readonly<Record<StoryKind, Omit<Steps, 'about'>>> = {
   },
   learning: {
     did: [
-      'I asked somebody who knew it to go through it with me, and wrote down each step',
-      'I tried it on something that didn’t matter until I stopped getting it wrong',
+      'I asked somebody who knew to go through it with me, and wrote it all down',
+      'I took it slowly, and checked with somebody before I went on',
       'I read enough to start, and worked out the rest as I went',
       'I got it wrong a few times, and kept asking until it made sense',
     ],
     ended: [
-      'I could do it on my own by the end of the week',
-      'I got it done in time, though I was slow to begin with',
+      'I felt all right about it in the end',
+      'It went fine, though I was slow to begin with',
       'I knew enough for what I needed, and still had to look some things up',
-      'Somebody had to help me finish it, but I did the next one myself',
+      'It took me longer than I’d hoped, and I still don’t find it easy',
     ],
   },
   deadline: {
     did: [
       'I wrote down everything that was left and did what people were waiting for first',
-      'I kept telling the people who were waiting how it was going',
+      'I said early on that it’d be tight, and kept people posted',
       'I asked somebody to help with the part I was slowest at',
-      'I stayed later than usual and kept going',
+      'I worked through it and didn’t stop for much',
     ],
     ended: [
       'All of it was done in time, but only just',
@@ -97,11 +97,11 @@ export const AFTER: Readonly<Record<StoryKind, Omit<Steps, 'about'>>> = {
     did: [
       'I asked a few people what would help before I started',
       'I kept it small to begin with and added to it when people asked',
-      'I did it in the quiet bits between my usual work',
+      'I worked on it whenever things were quiet',
       'I got it wrong the first time and started again',
     ],
     ended: [
-      'People still use it, and nobody had to tell them to',
+      'It’s still in use, and nobody had to push for it',
       'A few people said it made their day easier',
       'It isn’t perfect, but it does what it needs to',
       'It was used for a while, and then something better came along',
@@ -109,15 +109,15 @@ export const AFTER: Readonly<Record<StoryKind, Omit<Steps, 'about'>>> = {
   },
   helping: {
     did: [
-      'I sat with them and let them do it, and only stepped in when they got stuck',
-      'I showed them how I do it, then we did the next bit together',
-      'I took something else off them so they had time',
-      'I asked how they were getting on, and mostly listened',
+      'I sat down with them and went through what was hard about it',
+      'I told them what’d worked for me, and we tried it together',
+      'I offered to help, and kept checking how they were getting on',
+      'I asked them what’d help most, and mostly listened',
     ],
     ended: [
-      'They were fine on their own after a week or so',
+      'They were a lot happier about it by the end',
       'It got easier for them, though they still came to me with questions',
-      'They got through it, and helped me with something later on',
+      'They got through it, and told me after that it’d helped',
       'It helped a bit, but they still found it hard',
     ],
   },
@@ -153,7 +153,7 @@ export const QUIETER: Readonly<Record<StoryKind, Steps>> = {
       'I said what I thought once, and left it there',
       'I didn’t push it, as I wasn’t completely sure myself',
       'I waited to see how it went before I said any more',
-      'I said we should try it and see',
+      'I said we could look at it again in a week or two',
     ],
     ended: [
       'It blew over, and we were fine after',
@@ -167,7 +167,7 @@ export const QUIETER: Readonly<Record<StoryKind, Steps>> = {
       'Somebody else spotted something I’d missed',
       'I got a small detail wrong in something other people used',
       'I got two things mixed up',
-      'I didn’t ask when I should have',
+      'I got something wrong because I didn’t like to ask',
     ],
     did: [
       'I said sorry and did what I could about it',
@@ -230,7 +230,7 @@ export const QUIETER: Readonly<Record<StoryKind, Steps>> = {
       'I’d left something later than I should have',
     ],
     did: [
-      'I did one thing at a time and didn’t stop for much',
+      'I did one thing at a time and tried not to panic',
       'I did the quick things first to get them out of the way',
       'I asked if some of it could wait',
       'I checked with somebody what mattered most',

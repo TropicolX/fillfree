@@ -46,7 +46,7 @@ export const ON_YOUR_FEET = {
     helping: [
       'A student was nervous about doing something for the first time',
       'A patient was learning to do something for themselves again',
-      'A colleague was behind with everything and hadn’t had a break',
+      'A colleague wasn’t sure how to use something new on the ward',
       'Somebody new kept being asked things they didn’t know yet',
     ],
     any: [
@@ -58,9 +58,9 @@ export const ON_YOUR_FEET = {
   },
   teaching: {
     disagreement: [
-      'A parent thought their child was being treated unfairly',
+      'A parent wanted more homework for their child and I didn’t think it’d help',
       'Another teacher and I wanted to deal with the same pupil differently',
-      'We had to change a lesson we all used and couldn’t agree how',
+      'We couldn’t agree how to teach something we all taught',
       'Somebody wanted to move a pupil to another group and I didn’t',
     ],
     mistake: [
@@ -83,7 +83,7 @@ export const ON_YOUR_FEET = {
     ],
     deadline: [
       'Reports were due and I still had lessons to plan',
-      'A visit was moved forward and we weren’t ready',
+      'A trip was coming up and half the forms weren’t back',
       'The school show was close and half of it wasn’t ready',
       'Somebody was off sick and their marking still had to be done',
     ],
@@ -94,7 +94,7 @@ export const ON_YOUR_FEET = {
       'I rewrote a lesson that never used to work',
     ],
     helping: [
-      'A pupil had stopped putting their hand up',
+      'A pupil had fallen behind and stopped trying',
       'A pupil was trying hard and still couldn’t get it',
       'A new teaching assistant wasn’t sure what they were meant to do',
       'Another teacher was having a hard time with a class I knew',
@@ -109,8 +109,8 @@ export const ON_YOUR_FEET = {
   service: {
     disagreement: [
       'A customer wanted a refund we weren’t supposed to give',
-      'I didn’t think the rota was fair on some of us',
-      'A colleague kept leaving jobs for the next shift',
+      'My manager did the rota in a way I didn’t think was fair',
+      'A colleague thought some jobs could wait for the next shift and I didn’t',
       'My manager wanted to move things round and I thought it’d slow us down',
     ],
     mistake: [
@@ -209,7 +209,7 @@ export const ON_YOUR_FEET = {
   student: {
     disagreement: [
       'We were doing a group project and wanted to take it different ways',
-      'Somebody in my group wasn’t doing their part',
+      'Somebody in my group wanted to split the work in a way I thought was unfair',
       'I thought we’d picked a topic that was too big and the others didn’t',
       'Somebody in my group wanted to start again near the end',
     ],

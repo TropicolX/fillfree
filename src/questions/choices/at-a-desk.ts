@@ -47,7 +47,7 @@ export const AT_A_DESK = {
       'Somebody new was stuck getting the project to run',
       'A teammate had been on the same bug all day',
       'Somebody didn’t understand the comments on their code review',
-      'Somebody who doesn’t code needed to understand how something worked',
+      'Somebody who doesn’t code had to change something on our site',
     ],
     any: [
       'Something broke late in the day and people were waiting on it',
@@ -90,7 +90,7 @@ export const AT_A_DESK = {
     proud: [
       'I redesigned a form that people kept giving up on',
       'I made a set of parts so we could stop drawing the same thing again',
-      'I made a page simpler by taking most of it out',
+      'I drew a simpler version of a page everybody complained about',
       'I made a short guide to how we write things on the screen',
     ],
     helping: [
@@ -195,7 +195,7 @@ export const AT_A_DESK = {
     ],
     helping: [
       'Somebody new was scared of picking up the phone',
-      'A customer couldn’t get something to work and was getting fed up',
+      'A colleague was stuck on a customer’s problem and getting fed up',
       'A colleague kept losing the same kind of sale',
       'A colleague had to give a talk and had never done one',
     ],
@@ -203,13 +203,13 @@ export const AT_A_DESK = {
       'A customer was angry about something from before my time',
       'A customer said they were thinking of leaving',
       'Something went out that we hadn’t all agreed on',
-      'A customer wanted an answer that nobody could give me',
+      'A customer had been passed around and nobody had given them an answer',
     ],
   },
   office: {
     disagreement: [
       'Somebody wanted to change a spreadsheet that everybody relied on',
-      'Two departments each said something was the other one’s job',
+      'Somebody in another department thought something was our job and I didn’t',
       'My manager wanted to send something I didn’t think was ready',
       'A supplier and I had different ideas about what we’d agreed',
     ],

@@ -1,3 +1,5 @@
+import type { Where } from '../../bank/entry';
+import type { Profile } from '../../profiles/profile';
 import { AT_A_DESK } from './at-a-desk';
 import { ON_YOUR_FEET } from './on-your-feet';
 
@@ -17,13 +19,13 @@ const any = (...words: readonly string[]) =>
  * has no till, so neither is here, and they're given `FOR_ANYONE`'s.
  */
 const SAYS: readonly (readonly [LineOfWork, RegExp])[] = [
-  ['teaching', any('(?:teaching|classroom|learning support) assistant', 'teacher', 'tutor')],
+  ['teaching', any('(?:teaching|classroom|learning support) assistant', '(?<!tuition )teacher')],
   [
     'service',
     any(
-      '(?:sales|shop|store|retail|counter|checkout) (?:assistant|associate|supervisor|worker|clerk|crew)',
+      '(?:sales|shop|store|retail|counter|checkout) (?:assistant|associate|supervisor|clerk|crew)',
       '(?:store|shop|restaurant|cafe|café|bar|kitchen|retail) (?:(?:assistant|deputy) )?(?:manager|supervisor|leader|porter|assistant|server|staff)',
-      'barista|bar ?tender|waiter|waitress|waiting staff|chef|cook|cashier|salesperson|key ?holder|front of house|kitchen staff|busser',
+      'barista|bar ?tender|waiter|waitress|waiting staff|chef(?! (?:de p(?!artie)|d[’\x27]))|cook|cashier|salesperson|key ?holder|front of house|kitchen staff|busser',
     ),
   ],
   [
@@ -37,7 +39,7 @@ const SAYS: readonly (readonly [LineOfWork, RegExp])[] = [
   [
     'hands',
     any(
-      'warehouse|driver|courier|fork ?lift|picker|packer|loader|labourer|laborer|material handler|(?:warehouse|production|machine|plant|crane|cnc|process) (?:operative|operator)',
+      'warehouse|(?<!bus )driver|courier|fork ?lift|picker|packer|loader|labourer|laborer|material handler|(?:warehouse|production|machine|plant|crane|cnc|process) (?:operative|operator)',
       'electrician|plumber|carpenter|joiner|welder|mechanic|machinist|fitter|roofer|bricklayer|builder|rigger|assembler|maintenance \\p{L}+',
       '(?:service|field|hvac|installation|automotive|electrical|production|manufacturing|assembly) (?:technician|worker)',
     ),
@@ -46,15 +48,15 @@ const SAYS: readonly (readonly [LineOfWork, RegExp])[] = [
     'design',
     any(
       '(?:product|ux|ui|web|graphic|visual|interaction|digital|(?:ux|ui) ?/ ?(?:ux|ui)) designer',
-      'product (?:manager|owner)|(?:head|director|vp) of (?:product|design)|art director',
+      'product (?:manager|owner)|(?:head|director|vp) of (?:product|design)(?! marketing)|art director',
     ),
   ],
   [
     'software',
     any(
-      'software|developer|programmer|dev ?ops|sre|site reliability|front ?-?end|back ?-?end|full ?-?stack',
-      '(?:data|machine learning|ml|ai|cloud|platform|security|systems?|network|infrastructure|qa|mobile|web|embedded|firmware|android|ios|integration) engineer',
-      '(?:systems?|network|database) administrator|qa (?:analyst|tester|lead)|software tester|(?:software|solutions?|cloud) architect',
+      'software (?:\\p{L}+ )?(?:engineer|engineering|developer|development|architect|tester)|developer|programmer|dev ?ops|sre|site reliability|front ?-?end|back ?-?end|full ?-?stack',
+      '(?:data|machine learning|ml|ai|cloud|platform|infrastructure|qa|mobile|web|embedded|firmware|android|ios|integration) engineer',
+      'qa (?:analyst|tester|lead)',
     ),
   ],
   [
@@ -76,14 +78,30 @@ const SAYS: readonly (readonly [LineOfWork, RegExp])[] = [
     any(
       'account(?:ant|ing|s)|book ?keeper|payroll|audit(?:or)?|treasury|admin|administrator|administrative|administration|controller',
       'finance|financial|secretary|receptionist|clerk|office (?:manager|assistant|coordinator|administrator)|(?:executive|personal|virtual|legal|programme|program|project) assistant|co-?ordinator',
-      'human resources|hr|recruiter|paralegal|(?:project|program|programme|operations|procurement|compliance|contracts?) (?:manager|officer|analyst|administrator|lead|associate|assistant|support)|buyer',
+      'human resources|hr (?:manager|officer|assistant|administrator|advisor|adviser|generalist|director|specialist|associate)|recruiter|paralegal|(?:project|program|programme|operations|procurement|compliance|contracts?) (?:manager|officer|analyst|administrator|lead|associate|assistant|support)|buyer',
       '(?:business|credit|risk|policy) analyst',
     ),
   ],
   ['data', any('analyst')],
-  ['student', /^(?:\p{L}+ )?(?:student|undergraduate)$/iu],
 ];
 
 /** The line of work a job's title says, or none where it says none of them. */
 export const lineOf = (title: string): LineOfWork | undefined =>
   SAYS.find(([, says]) => says.test(title))?.[0];
+
+/**
+ * The line of work at a place a story is from: what their jobs there say, the first on their resume
+ * that says any, or studying where it's a school. None for anywhere else, as what somebody does in
+ * their own time isn't told by their job.
+ */
+export function workAt(
+  where: Where | undefined,
+  profile: Pick<Profile, 'experience'> | undefined,
+): LineOfWork | undefined {
+  if (where?.kind === 'school') return 'student';
+  if (where?.kind !== 'job') return undefined;
+  return profile?.experience
+    .filter(({ company }) => company.trim() === where.name)
+    .map(({ title }) => lineOf(title))
+    .find((line) => line !== undefined);
+}
