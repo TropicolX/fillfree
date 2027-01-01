@@ -168,7 +168,7 @@ describe('whether an answer from taps is one to show', () => {
       .join('\n');
     expect(refused(list)).toContain('it was a list');
     expect(refused(list, { rules: [{ kind: 'bullets' }] })).toBe('');
-    for (const bullet of ['- Turned out it was a day old.', '4. Checked the board each day.']) {
+    for (const bullet of ['- Turned out it was a day old.', '4) Checked the board each day.']) {
       expect(refused(`${list}\n${bullet}`, { rules: [{ kind: 'bullets' }] }), bullet).toBe('');
     }
     expect(refused(`${GOOD} That was at [pier name].`)).toContain('words in brackets');
