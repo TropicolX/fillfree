@@ -1,6 +1,6 @@
 import type { BrowserContext, Page, Route } from '@playwright/test';
 import { API_SITES } from '../src/ai/sites';
-import { connectAnthropic, message } from './anthropic-stand-in';
+import { answerWith, connectAnthropic } from './anthropic-stand-in';
 import { expect, test } from './fixtures';
 import { giveResume, storedSetting } from './onboarding-steps';
 import { cardIn, GREENHOUSE_STORY, panelBeside, runStatus, skipTo } from './sites';
@@ -32,7 +32,7 @@ async function serveAnthropic(panel: Page, told: string) {
     const sent = route.request().postDataJSON() as { output_config?: unknown };
     asked.push(JSON.stringify(sent));
     const answer = asksToTell(JSON.stringify(sent.output_config ?? {})) ? toldAs(told) : {};
-    await route.fulfill({ json: message([{ type: 'text', text: JSON.stringify(answer) }]) });
+    await answerWith(route, [{ type: 'text', text: JSON.stringify(answer) }]);
   });
   return asked;
 }

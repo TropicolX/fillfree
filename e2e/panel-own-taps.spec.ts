@@ -1,7 +1,7 @@
 import type { Page, Route } from '@playwright/test';
 import { API_SITES } from '../src/ai/sites';
 import { violations } from './accessibility';
-import { connectAnthropic, message } from './anthropic-stand-in';
+import { answerWith, connectAnthropic } from './anthropic-stand-in';
 import { expect, test } from './fixtures';
 import { beside, card, CHARTS, SPONSORSHIP, withPilot } from './panel-page';
 import { applicationsWorkedOn, runStatus } from './sites';
@@ -29,7 +29,7 @@ async function serveAnthropic(panel: Page) {
     const kind = JSON.stringify(sent.output_config ?? {}).includes('"taps"') ? 'sort' : 'write';
     asked.push({ kind, words: JSON.stringify(sent.messages) });
     const answer = kind === 'sort' ? SORT : { parts: [WRITTEN] };
-    await route.fulfill({ json: message([{ type: 'text', text: JSON.stringify(answer) }]) });
+    await answerWith(route, [{ type: 'text', text: JSON.stringify(answer) }]);
   });
   return asked;
 }
