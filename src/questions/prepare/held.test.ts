@@ -112,10 +112,62 @@ describe('the steps a card asks', () => {
     expect(names(eight, { many: false })).toHaveLength(6);
     const scenes = eight.map((name): [string, string] => [name, 'It was a day old.']);
     expect(names(scenes, { many: false })).toHaveLength(3);
-    expect(names(scenes, { many: true })).toHaveLength(6);
+    expect(names(scenes, { many: true })).toHaveLength(3);
     expect(
       stepsHeld([step([GOOD, ALSO]), step([GOOD, ALSO]), step([GOOD, ALSO])], ''),
     ).toHaveLength(2);
+  });
+
+  it('has a scene tapped alone, as it’s read whole before it’s said to be true', () => {
+    const many = (...choices: Parameters<typeof step>[0]) =>
+      stepsHeld([step(choices, { many: true })], '')[0]?.many;
+    expect(many(GOOD, ALSO)).toBe(true);
+    expect(many(GOOD, ALSO, ['Late boats', 'The list was a day old.'])).toBe(false);
+    expect(stepsHeld([step([GOOD, ALSO], { many: false })], '')[0]?.many).toBe(false);
+  });
+
+  it('counts only the scenes it shows', () => {
+    const plain = Array.from({ length: 6 }, (_, at) => `the ${'abcdef'.charAt(at)} list`);
+    const scenes = ['Late boats', 'One berth', 'Old list', 'No skipper'].map(
+      (name): [string, string] => [name, 'It was a day old.'],
+    );
+    const held = (...choices: Parameters<typeof step>[0]) => stepsHeld([step(choices)], '')[0];
+    expect(held(...plain, ...scenes)).toMatchObject({ many: true, choices: { length: 6 } });
+    expect(held(...plain.slice(3), ...scenes)).toMatchObject({
+      many: false,
+      choices: { length: 6 },
+    });
+    expect(held(...scenes, ...plain)?.choices.map(({ name }) => name)).toEqual([
+      'Late boats',
+      'One berth',
+      'Old list',
+    ]);
+  });
+
+  it('has only the question in a prompt, as the card says how to tap', () => {
+    const prompt = (words: string) =>
+      stepsHeld([step([GOOD, ALSO], { prompt: words })], '')[0]?.prompt;
+    const asked = 'The crossing list: how was it put together?';
+    for (const how of [
+      'Tap everything that fits.',
+      'Pick the closest match.',
+      'Choose one',
+      'Tap all that apply, or skip if none.',
+      'Select all that apply.',
+      'Tap everything that fits. Pick at least one.',
+    ]) {
+      expect(prompt(`${asked} ${how}`), how).toBe(asked);
+    }
+    for (const whole of [
+      'How did you pick a berth for a late boat?',
+      'How do you choose which boat goes first?',
+      'How did the crew at Kelpline Inc. choose which boats went first?',
+      'The late boats. Pick one: what did you do about it?',
+      'How the crew at Kelpline Inc. choose a berth.',
+      'The crossings planned in Ropebook Pick',
+    ]) {
+      expect(prompt(whole)).toBe(whole);
+    }
   });
 
   it('asks nothing where fewer than two are left, or its own words can’t be shown', () => {

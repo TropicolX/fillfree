@@ -24,6 +24,13 @@ const nameOf = (words: string): string =>
     .replace(/^[-–•*]\s*/u, '')
     .replace(/(?<!\.)\.$/u, '');
 
+/**
+ * How to tap, which the card says itself: "Tap all that fits.", "Pick the closest match." Each is a
+ * sentence of its own, so "How did Northwind Inc. choose…" is left whole.
+ */
+const HOW_TO_TAP = /(?:(?<=[.?!])\s+(?:Tap|Pick|Choose|Select)\b[^.?!]*(?:[.!]+|$))+$/u;
+const promptOf = (words: string): string => lineOf(words).replace(HOW_TO_TAP, '');
+
 /** As compared: small letters and digits alone, and the marks that tell "C++" and "C#" from "C". */
 const plain = (words: string): string =>
   words
@@ -89,11 +96,15 @@ export function stepsHeld(steps: ModelPrepared['steps'], known: string): AskStep
           seen.add(key);
           return true;
         });
-      const isScenes = held.filter(({ scene }) => scene !== undefined).length * 2 > held.length;
+      // Counted over what's shown: one that's cut has no say in how the step is tapped.
+      const shown = held.slice(0, MOST_CHOICES);
+      const scenes = shown.filter(({ scene }) => scene !== undefined).length;
+      const isScenes = scenes * 2 > shown.length;
       return {
-        prompt: lineOf(prompt),
-        many,
-        choices: held.slice(0, isScenes && !many ? MOST_SCENES : MOST_CHOICES),
+        prompt: promptOf(prompt),
+        // A scene is read whole before it's said to be true, and tapped alone.
+        many: many && scenes === 0,
+        choices: isScenes ? shown.slice(0, MOST_SCENES) : shown,
       };
     })
     .filter(
