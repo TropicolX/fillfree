@@ -377,6 +377,24 @@ describe('the draft written ahead of its card', () => {
     }
   });
 
+  it('gives what they’ve told since to a question still to come, not one they skipped', async () => {
+    const first = { ...DISAGREED, required: false };
+    const last = { ...SURPRISED, required: false };
+    const made = await beside([first, NOTICE, PRIORITISE, last], (world) => {
+      world.bank = [HABIT];
+    });
+    await made.app.fill();
+    made.app.skip('e4');
+    const both = { ...BANK[0], questionKinds: ['a-time-when', 'disagreement'] };
+    made.world.bank = [HABIT, BankEntry.parse(both)];
+    // An answer overtakes the look that follows, so it's made again with what they did left as is.
+    made.world.changed();
+    await made.app.answer('e2', 'Two weeks');
+    await settled();
+    expect(made.now().aside).toEqual(['e4']);
+    expect(made.now().drafts.map(({ id }) => id)).toEqual(['e7', 'e6']);
+  });
+
   it('that a story doesn’t answer leaves it to swap to on the card that’s up', async () => {
     const made = await beside([SURPRISED, ADAPTED]);
     await made.app.fill();
