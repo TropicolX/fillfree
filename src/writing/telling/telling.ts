@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { buildMessages, type PageText } from '../../ai/prompt';
+import { itemsSoFar } from '../../ai/items-so-far';
 import type { Task } from '../../ai/run-task';
 import { writeIn, type Language } from '../../questions/language';
 import type { Rule } from '../../questions/rules';
@@ -95,11 +96,15 @@ export interface Versions {
   /** Whether the story answers the question: false only where it was asked and doesn't. */
   fits?: boolean;
 }
-const versionsOf = <T extends z.ZodType<Sentence>>(sentence: T) =>
-  z.object({ versions: z.array(z.object({ sentences: z.array(sentence) })) });
+const versionOf = <T extends z.ZodType<Sentence>>(sentence: T) =>
+  z.object({ sentences: z.array(sentence) });
+const OneVersion = versionOf(Sentence);
+const PartVersion = versionOf(PartSentence);
+const versionsOf = <T extends z.ZodType<Version>>(version: T) =>
+  z.object({ versions: z.array(version) });
 /** What comes back: a question with one part is never asked for its number, which gets misread. */
-export const OnePart = versionsOf(Sentence);
-export const SomeParts = versionsOf(PartSentence);
+export const OnePart = versionsOf(OneVersion);
+export const SomeParts = versionsOf(PartVersion);
 /** ... and, said first, whether the story answers the question, where that's asked. */
 const Fits = z.object({ fits: z.boolean() });
 const FitOnePart = Fits.extend(OnePart.shape);
@@ -318,8 +323,36 @@ function taskOf(telling: Telling): string {
     .join('\n\n');
 }
 
-/** The one request that tells it three ways, which a strong model writes. */
-export function tellTask(telling: Telling): Task<Versions> {
+/** Reads each version once the last of it is typed, and gives `found` them all at the first that's enough. */
+function untilEnough(
+  shape: z.ZodType<Version>,
+  isEnough: (version: Version) => boolean,
+  found: (versions: Version[]) => void,
+): (soFar: string) => void {
+  let read = 0;
+  return (soFar) => {
+    const typed = itemsSoFar(soFar, 'versions');
+    // One asked again starts over.
+    if (typed.length < read) read = 0;
+    const isNew = typed.length > read;
+    read = typed.length;
+    if (!isNew) return;
+    // One in some other shape is refused with the whole answer, as it always is.
+    const versions = z.array(shape).safeParse(typed).data ?? [];
+    const last = versions.at(-1);
+    if (last !== undefined && isEnough(last)) found(versions);
+  };
+}
+
+/**
+ * The one request that tells it three ways, which a strong model writes. Where one of them is good
+ * enough as it is (`isEnough`), the ones typed so far are given back at once, with the rest still
+ * on their way: whoever's waiting waits for one answer and not for three.
+ */
+export function tellTask(
+  telling: Telling,
+  isEnough?: (version: Version) => boolean,
+): Task<Versions> {
   const pages = pagesOf(telling);
   const isSplit = telling.parts.length > 1;
   const size = pages.reduce((sum, { text }) => sum + text.length, 0);
@@ -327,7 +360,8 @@ export function tellTask(telling: Telling): Task<Versions> {
     name: 'write an answer',
     needs: { strong: true, structured: true, inputTokens: 1_900 + Math.ceil(size / 3) },
     async run(provider, signal) {
-      const answer = await provider.structured({
+      const early = Promise.withResolvers<Version[]>();
+      const whole = provider.structured<Versions>({
         messages: buildMessages({ system: TELL_SYSTEM, task: taskOf(telling), pages }),
         name: 'answer_versions',
         schema: isSplit
@@ -340,12 +374,14 @@ export function tellTask(telling: Telling): Task<Versions> {
         // It tells three and reads them back, which is its thinking: more only makes it slow.
         thinking: 'off',
         ...(signal === undefined ? {} : { signal }),
+        ...(isEnough === undefined
+          ? {}
+          : { onText: untilEnough(isSplit ? PartVersion : OneVersion, isEnough, early.resolve) }),
       });
-      return {
-        value: answer.value,
-        model: answer.model,
-        ...(answer.usage ? { usage: answer.usage } : {}),
-      };
+      return Promise.race([
+        whole,
+        early.promise.then((versions) => ({ value: { versions }, ends: whole })),
+      ]);
     },
   };
 }

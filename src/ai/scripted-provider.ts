@@ -1,13 +1,25 @@
 import { ProviderError } from './errors';
-import type { Capabilities, Provider, Request, StreamEvent, Usage } from './provider';
+import type {
+  Capabilities,
+  Provider,
+  Request,
+  StreamEvent,
+  StructuredRequest,
+  Usage,
+} from './provider';
 import type { ProviderRef } from './providers';
 
 /** One answer the scripted provider gives, in the order the script lists them. */
 export type ScriptStep =
   | { text: string; usage?: Usage }
   | { value: unknown; usage?: Usage }
+  /** An answer in a shape as it's typed: each piece of its JSON, and a promise where it waits. */
+  | { typed: readonly (string | Promise<unknown>)[]; usage?: Usage }
   | { stream: readonly string[]; usage?: Usage }
   | { error: ProviderError };
+
+/** The steps that give one of these. */
+type StepOf<K extends string> = K extends unknown ? Extract<ScriptStep, Record<K, unknown>> : never;
 
 export interface ScriptedProvider extends Provider {
   /** Every request it was sent, in order, so a test can check what a model would have seen. */
@@ -40,16 +52,19 @@ export function scriptedProvider(
   const queue = [...steps];
   const requests: Request[] = [];
 
-  const next = <K extends 'text' | 'value' | 'stream'>(request: Request, kind: K) => {
+  const next = <K extends 'text' | 'value' | 'typed' | 'stream'>(
+    request: Request,
+    ...kinds: readonly K[]
+  ) => {
     throwIfCancelled(request.signal);
     requests.push(request);
     const step = queue.shift();
     if (!step) throw new Error(`The script ran out: answer ${requests.length} was asked for.`);
     if ('error' in step) throw step.error;
-    if (!(kind in step)) {
-      throw new Error(`Answer ${requests.length} in the script isn’t a ${kind} answer.`);
+    if (!kinds.some((kind) => kind in step)) {
+      throw new Error(`Answer ${requests.length} in the script isn’t a ${kinds[0]} answer.`);
     }
-    return step as Extract<ScriptStep, Record<K, unknown>>;
+    return step as StepOf<K>;
   };
 
   return {
@@ -71,19 +86,35 @@ export function scriptedProvider(
         return { text: step.text, model: MODEL, usage: step.usage };
       }),
 
-    structured: (request) =>
-      settle(() => {
-        const step = next(request, 'value');
-        const parsed = request.schema.safeParse(step.value);
-        if (!parsed.success) {
-          throw new ProviderError('invalid-output', `The answer didn’t match ${request.name}.`);
-        }
-        return { value: parsed.data, model: MODEL, usage: step.usage };
-      }),
+    structured: async (request) => {
+      const step = next(request, 'value', 'typed');
+      const value = 'typed' in step ? await typedOut(step.typed, request) : step.value;
+      const parsed = request.schema.safeParse(value);
+      if (!parsed.success) {
+        throw new ProviderError('invalid-output', `The answer didn’t match ${request.name}.`);
+      }
+      return { value: parsed.data, model: MODEL, usage: step.usage };
+    },
 
     // Like a real stream, nothing happens (not even a failure) until the caller starts reading.
     stream: (request) => streamSteps(() => next(request, 'stream'), request.signal),
   };
+}
+
+/** Types an answer's JSON out, telling the request all of it so far at each piece. */
+async function typedOut(
+  pieces: readonly (string | Promise<unknown>)[],
+  { onText, signal }: Pick<StructuredRequest<unknown>, 'onText' | 'signal'>,
+): Promise<unknown> {
+  let soFar = '';
+  for (const piece of pieces) {
+    await piece;
+    throwIfCancelled(signal);
+    if (typeof piece !== 'string') continue;
+    soFar += piece;
+    onText?.(soFar);
+  }
+  return JSON.parse(soFar);
 }
 
 async function* streamSteps(

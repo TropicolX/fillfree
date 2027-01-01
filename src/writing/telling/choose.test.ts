@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EXAMPLES } from '../examples';
-import { chosen, judged, wordsOf, type Refused } from './choose';
+import { chosen, isGoodAsIs, judged, wordsOf, type Refused } from './choose';
 import { SHAPES } from './shapes';
 import type { Sentence, Telling, Version } from './telling';
 
@@ -360,6 +360,24 @@ describe('the one that’s taken', () => {
     };
     expect(best([thin, GOOD])).toBe(1);
     expect(best([GOOD, thin])).toBe(0);
+  });
+
+  it('is good as it is where nothing’s turned down and little’s against it', () => {
+    expect(judged(GOOD, TELLING).refused).toEqual([]);
+    expect(isGoodAsIs(GOOD, TELLING)).toBe(true);
+    const madeUp: Version = {
+      sentences: [...GOOD.sentences, say('My manager was impressed by it.', [3])],
+    };
+    expect(isGoodAsIs(madeUp, TELLING)).toBe(false);
+    // One that can be shown, and has more wrong with it than one serious fault, waits for the others.
+    const looksBack: Version = {
+      sentences: [...GOOD.sentences, say('I wasn’t sure I was up to it, I think.', [])],
+    };
+    expect(judged(looksBack, TELLING).refused).toEqual([]);
+    expect(judged(looksBack, TELLING).against).toBeGreaterThan(3);
+    expect(isGoodAsIs(looksBack, TELLING)).toBe(false);
+    // What it keeps of what they gave is no excuse for it.
+    expect(judged(looksBack, TELLING).cost).toBeLessThan(3);
   });
 
   it('has no pleasure on the end that they never said', () => {

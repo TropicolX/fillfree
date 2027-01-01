@@ -24,7 +24,7 @@ import {
   whenWords,
   type Answering,
 } from '../write';
-import { chosen, type Judged, type Refused } from './choose';
+import { chosen, isGoodAsIs, type Judged, type Refused } from './choose';
 import { lengthFor } from './length';
 import { nextShape } from './shapes';
 import { isTold, tellTask, type Fact, type Telling, type Versions } from './telling';
@@ -216,7 +216,8 @@ const wrongWith = (all: readonly Judged[]): string[] =>
   ].slice(0, MOST_WRONG);
 
 /**
- * A story as an answer, from the person's AI (`ask` runs each request): the best of three, or of
+ * A story as an answer, from the person's AI (`ask` runs each request): the first of three that's
+ * good as it is, which is all anybody waits for, or the best of them where none is, or of
  * three more. Where every one still breaks a rule of the question's and nothing else, the best of
  * those, with the rule for the card to say. Nothing where the first request fails, and the card
  * then offers their own words.
@@ -229,7 +230,8 @@ export async function tellStory(answering: Answering, ask: Ask): Promise<Checked
   for (let tried = 1; tried <= MOST_TRIES; tried += 1) {
     let answer: Versions;
     try {
-      answer = await ask(tellTask(telling));
+      const now = telling;
+      answer = await ask(tellTask(now, (version) => isGoodAsIs(version, now)));
     } catch {
       if (tried === 1) return undefined;
       break;
