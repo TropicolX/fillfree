@@ -9,10 +9,10 @@ import type { Use } from './linkedin-use';
 import type { HandSent } from './hand-sent';
 import type { TypedAnswer } from './typed-answers';
 import type { OneTapAnswer } from './seen';
-import type { StoryDraft } from './story';
 import type { Tapped } from './TapCard';
+import type { Begun } from './three-taps';
 import type { PartWords } from './why-here';
-import type { Said } from '../../bank/entry';
+import type { Steps, Where } from '../../bank/entry';
 import type { NoAiChoice } from '../../companies/no-ai-choice';
 
 /** What the side panel beside an application page can do, each by the press that asks it. */
@@ -56,14 +56,16 @@ export interface ApplicationActions {
   onChange: () => void;
   /** Keeps the answer gone back to as it is. */
   onKeep: () => void;
-  /** Keeps what the story card has been told so far. */
-  onKeepStory: (story: StoryDraft) => void;
-  /** Closes the story card, for its question's own card to ask it. */
-  onCloseStory: () => void;
-  /** "I'll type it myself" on the story card: closed with no draft written from it. */
-  onTypeStory: () => void;
-  /** "Don't ask me this kind again" on the story card. */
-  onTurnOffStory: () => Promise<void>;
+  /** Keeps a story told in three steps, and closes its card with an answer on its way from it. */
+  onTellStory: (steps: Steps, where: Where | undefined) => void;
+  /** Holds the story card as it is now, for when they're back from another tab. */
+  onHoldStory: (begun: Begun) => void;
+  /** Closes the story card with nothing told, for its question's own card to ask it. */
+  onSkipStory: () => void;
+  /** "I'll write the answer myself" on the story card, with what they'd said themselves. */
+  onTypeStory: (steps: Steps | undefined, where: Where | undefined) => void;
+  /** "Don't ask me for stories again" on the story card, with the same. */
+  onTurnOffStory: (steps: Steps | undefined, where: Where | undefined) => Promise<void>;
   /** "Tell a story" or "Ask me a few questions" on a question's card: its capture card. */
   onTell: (id: string) => void;
   /** "Draft from my resume for now" on a question's card: its draft from the resume. */
@@ -72,8 +74,6 @@ export interface ApplicationActions {
   onAnswerOneTap: (id: string, answer: OneTapAnswer) => Promise<void>;
   /** "I'll type it myself" on a question's one tap question: the empty box in its place. */
   onTypeOneTap: (id: string) => void;
-  /** What the person's AI hears in a story, for the story card's check of the facts. */
-  onHearStory: (words: string, told: readonly Said[]) => Promise<readonly string[]>;
   /** Has their AI read an optional question as its card shows, for its taps. */
   onReadCard: (id: string) => void;
   /** "Write it" under a question's taps: its draft from what they tapped and typed. */

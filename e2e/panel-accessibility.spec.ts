@@ -17,6 +17,7 @@ import {
   skipTo,
   type StandIn,
 } from './sites';
+import { TAPS } from './three-taps';
 
 /*
  * The side panel against WCAG 2.2 A and AA (SPEC section 5: contrast in both themes, and a visible
@@ -209,24 +210,26 @@ for (const colorScheme of SCHEMES) {
     await withoutAI(context, page, extensionId);
     const story = await atTheCard(context, extensionId, colorScheme, GREENHOUSE_STORY, LED);
     await check(story.panel, `the story card, ${colorScheme}`);
-    await story.card.getByRole('button', { name: 'Someone was stuck and you stepped in' }).click();
-    await story.card.getByRole('button', { name: 'Parcel' }).click();
-    const told = story.card.getByLabel('Tell me what happened, like you’d tell a friend.');
-    await expect(told).toBeVisible();
-    await check(story.panel, `the story card, telling it, ${colorScheme}`);
-    await story.card.getByRole('button', { name: 'Back' }).click();
+    await story.card.getByRole('button', { name: 'Something else' }).click();
+    await expect(story.card.getByRole('button', { name: 'None of these' })).toBeVisible();
+    await check(story.panel, `the story card, its other choices, ${colorScheme}`);
+    await story.card.getByRole('button', { name: 'None of these' }).click();
+    await expect(story.card.getByRole('textbox')).toBeFocused();
+    await check(story.panel, `the story card, in their own words, ${colorScheme}`);
+    await story.card.getByRole('button', { name: 'Somewhere else' }).click();
+    await expect(story.card.getByRole('group', { name: 'Where was it?' })).toBeVisible();
+    await check(story.panel, `the story card, where it was, ${colorScheme}`);
+    await story.card.getByRole('button', { name: 'Parcel', exact: true }).click();
+    await story.card.getByRole('button', { name: TAPS.about, exact: true }).click();
+    await expect(story.card.getByText('2 of 3', { exact: true })).toBeVisible();
+    await story.card.getByRole('button', { name: TAPS.about }).click();
     await expect(story.card.getByRole('button', { name: 'Keep it' })).toBeVisible();
     await check(story.panel, `the story card, gone back on, ${colorScheme}`);
     await story.card.getByRole('button', { name: 'Keep it' }).click();
-    await told.fill('The crew was short on the night run and the skipper was stuck');
-    await story.card.getByRole('button', { name: 'Next' }).click();
-    await story.card
-      .getByRole('textbox', { name: 'What was your part?' })
-      .fill('I ran the handover');
-    await story.card.getByRole('button', { name: 'Next' }).click();
-    await expect(story.card.getByRole('button', { name: 'Shipped on time' })).toBeVisible();
+    await story.card.getByRole('button', { name: TAPS.did, exact: true }).click();
+    await expect(story.card.getByText('3 of 3', { exact: true })).toBeVisible();
     await check(story.panel, `the story card, how it ended, ${colorScheme}`);
-    await story.card.getByRole('button', { name: 'Shipped on time' }).click();
+    await story.card.getByRole('button', { name: TAPS.ended, exact: true }).click();
     await expect(story.card.getByRole('textbox', { name: LED })).not.toHaveValue('');
     await check(story.panel, `the story card’s answer, ${colorScheme}`);
   });

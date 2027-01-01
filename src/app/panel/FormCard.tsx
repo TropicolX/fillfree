@@ -5,11 +5,11 @@ import type { Seen } from './application';
 import type { ApplicationActions } from './application-actions';
 import { AskCard } from './AskCard';
 import { cardProblem, type Card } from './cards';
-import { StoryCard } from './StoryCard';
 import { StoryOffer } from './StoryOffer';
 import { TapCard } from './TapCard';
 import { longLineOf } from './tap-facts';
 import { tapDraft } from './tapping';
+import { ThreeTaps } from './ThreeTaps';
 import { boxesOf, leftLine } from './why-here';
 import styles from './application.module.css';
 
@@ -22,6 +22,8 @@ import styles from './application.module.css';
  */
 export function FormCard({
   seen: {
+    tabId,
+    title,
     opening,
     leftover,
     found,
@@ -50,11 +52,11 @@ export function FormCard({
   onUntick,
   onSearch,
   onKeep,
-  onKeepStory,
-  onCloseStory,
+  onTellStory,
+  onHoldStory,
+  onSkipStory,
   onTypeStory,
   onTurnOffStory,
-  onHearStory,
   onWriteDraft,
   onSwapDraft,
   onNotQuite,
@@ -102,7 +104,8 @@ export function FormCard({
     card === undefined
       ? undefined
       : telling
-        ? `story ${card.id}`
+        ? // Another application's is another story, where its question has the same place.
+          `story ${String(tabId)} ${title} ${card.id}`
         : tapping
           ? `taps ${card.id}`
           : card.id;
@@ -168,25 +171,29 @@ export function FormCard({
               speech={speech}
             />
           ) : telling ? (
-            <StoryCard
+            <ThreeTaps
               question={card.question}
-              sparks={story.sparks}
-              wheres={story.wheres}
-              known={story.known}
+              places={story.wheres}
+              begun={story.begun()}
+              onBegun={onHoldStory}
+              choicesAt={story.choicesAt}
+              writes={story.writes}
               takeFocus={dealt}
-              {...(story.canHear ? { hear: onHearStory } : {})}
-              onKeep={onKeepStory}
-              onClose={() => {
+              onDone={(steps, where) => {
                 onDealt();
-                onCloseStory();
+                onTellStory(steps, where);
               }}
-              onType={() => {
+              onSkip={() => {
                 onDealt();
-                onTypeStory();
+                onSkipStory();
               }}
-              onNotAsked={() => {
+              onType={(steps, where) => {
                 onDealt();
-                void onTurnOffStory();
+                onTypeStory(steps, where);
+              }}
+              onNotAsked={(steps, where) => {
+                onDealt();
+                void onTurnOffStory(steps, where);
               }}
               speech={speech}
             />

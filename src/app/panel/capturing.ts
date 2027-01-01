@@ -89,7 +89,7 @@ export function capturing(
     return {
       story:
         card !== undefined && chosen?.kind === 'a-time-when'
-          ? story.storyOf(where, card, read, asking, taps)
+          ? story.storyOf(where, card, read, asking)
           : null,
       tap:
         card !== undefined && chosen !== undefined && chosen.kind !== 'a-time-when'

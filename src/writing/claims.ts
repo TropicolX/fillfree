@@ -132,7 +132,7 @@ function claimsNothing(words: string, said: string, at: number, isOurs: boolean)
     (ELSE.test(before) || NAMED.test(before) || (!isOurs && TEAM.test(before)))
   )
     return true;
-  if (AT_IT.test(before)) return true;
+  if (/ing$/iu.test(said) && AT_IT.test(before)) return true;
   if (RAN.test(said) && !BESIDE.test(before) && !THEY_RAN.test(before) && GOING.test(after))
     return true;
   return NOT_CLAIMS.some(([word, next]) => word.test(said) && next.test(after));

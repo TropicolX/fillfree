@@ -143,8 +143,8 @@ const withThey = ({ sentences }: Version, told: string): Version => ({
 /** Being pleased with it, as they'd have to have said themselves. */
 const PLEASED = '(?:proud|proudest|pleased|happy|happiest|glad|chuffed|thrilled)';
 const PLEASING = '(?:nice|great|good|lovely|satisfying|rewarding)';
-/** How much, where it isn't how little: "really", "so very". */
-const VERY = String.raw`(?!not |never |less |least )(?:\p{L}+ ){0,2}`;
+/** How much, and nothing that turns it round: "really", "so very", never "still not". */
+const VERY = String.raw`(?:(?:really|very|so|pretty|quite|just|still|also|always|most|super|(?!(?:hard|bare|scarce|near|on)ly)\p{L}+ly) ){0,2}`;
 const I_WAS = `I(?:’m| am| was) ${VERY}${PLEASED}`;
 const WHICH = '(?:,? which|,? and (?:it|that)|^(?:it|that))';
 /**
@@ -153,7 +153,7 @@ const WHICH = '(?:,? which|,? and (?:it|that)|^(?:it|that))';
  */
 const PLEASED_AT_THE_END = new RegExp(
   `(?:${[
-    String.raw`(?:^|,? (?:and|which|so) )${I_WAS}(?: (?:about|of|with|that|it)(?: \p{L}+){0,4})?`,
+    String.raw`(?:^|,? (?:and|which|so) )${I_WAS}(?: (?:about|of|with)(?: \p{L}+){0,4})?`,
     `${WHICH} (?:still )?(?:makes|made) me ${VERY}${PLEASED}`,
     `${WHICH} (?:is|was) (?:the (?:bit|part|thing)|what) ${I_WAS}(?: (?:about|of|with))?`,
     `${WHICH} (?:is|was|felt) ${VERY}${PLEASING}(?: to (?:see|hear))?`,
@@ -172,7 +172,9 @@ function endingThere({ sentences }: Version, told: string): Version {
   const text = last.text.trim().replace(PLEASED_AT_THE_END, '');
   if (text === last.text.trim()) return { sentences };
   const before = sentences.slice(0, -1);
-  if (text !== '') return { sentences: [...before, { ...last, text: `${text}.` }] };
+  // A sentence before it in the same text has its full stop already.
+  const kept = text.replace(/[\s.!?]+$/u, '');
+  if (kept !== '') return { sentences: [...before, { ...last, text: `${kept}.` }] };
   // The only thing said for its part of the question stays.
   return { sentences: before.some(({ part }) => part === last.part) ? before : sentences };
 }

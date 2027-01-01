@@ -144,9 +144,9 @@ describe('the draft on a question’s card in the side panel', () => {
       // Nothing covers the question yet, so it gets the story card.
       each.bank = [];
     });
-    await expect.element(page.getByText('Which comes to mind?')).toBeVisible();
-    await made.app.keepStory({ words: TOLD });
-    await made.app.closeStory();
+    await expect.element(page.getByText('What was it about?')).toBeVisible();
+    const started = { words: TOLD, by: 'them' } as const;
+    await made.app.typeStory({ started, did: null, ended: null }, undefined);
     // The story is in the bank now, ready: a fresh look finds it covers the question.
     made.world.bank = [STORY];
     made.world.changed();

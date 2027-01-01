@@ -19,7 +19,8 @@ import {
   skipTo,
   type StandIn,
 } from './sites';
-import { LED, TOLD, toldToItsEnd, withTheirAi } from './story-with-ai';
+import { LED, tappedToItsEnd, withTheirAi } from './story-with-ai';
+import { TAPPED_TOLD, TAPS } from './three-taps';
 import { live, moment, type Strip } from './strips';
 import { PRESSABLE_ICON, pressIcon } from './toolbar';
 
@@ -237,46 +238,37 @@ test('strips of the panel answering the why and story cards', async ({
   );
   await story.panel.keyboard.press('Escape');
   await expect(story.panel.getByRole('menu')).toHaveCount(0);
-  await live(
-    strip(story.panel, 'story-kind'),
-    () => story.card.getByRole('button', { name: 'Someone was stuck and you stepped in' }).click(),
-    TAKEN,
+  await moment(
+    strip(story.panel, 'story-else'),
+    () => story.card.getByRole('button', { name: 'Something else' }).click(),
+    GLIDE,
   );
-  await live(
+  await moment(
     strip(story.panel, 'story-where'),
-    () => story.card.getByRole('button', { name: 'Parcel' }).click(),
+    () => story.card.getByRole('button', { name: 'Somewhere else' }).click(),
+    GLIDE,
+  );
+  await story.card.getByRole('button', { name: 'Parcel', exact: true }).click();
+  await live(
+    strip(story.panel, 'story-about'),
+    () => story.card.getByRole('button', { name: TAPS.about, exact: true }).click(),
     TAKEN,
   );
   await moment(
     strip(story.panel, 'story-back'),
-    () => story.card.getByRole('button', { name: 'Back' }).click(),
+    () => story.card.getByRole('button', { name: TAPS.about }).click(),
     GLIDE,
   );
   await story.card.getByRole('button', { name: 'Keep it' }).click();
-  await story.card
-    .getByLabel('Tell me what happened, like you’d tell a friend.')
-    .fill(
-      'A week before the holiday rush the driver app’s route screen kept crashing, and the lead who owned it was off sick',
-    );
-  await moment(
-    strip(story.panel, 'story-part'),
-    () => story.card.getByRole('button', { name: 'Next' }).click(),
-    GLIDE,
-  );
-  await story.card
-    .getByRole('textbox', { name: 'What was your part?' })
-    .fill(
-      'I ran a short call each morning with the two engineers and redrew the screen to load one stop at a time',
-    );
-  await moment(
-    strip(story.panel, 'story-ending'),
-    () => story.card.getByRole('button', { name: 'Next' }).click(),
-    GLIDE,
+  await live(
+    strip(story.panel, 'story-did'),
+    () => story.card.getByRole('button', { name: TAPS.did, exact: true }).click(),
+    TAKEN,
   );
   // In real time: a timer hands the last pick on, and the answer comes after it.
   await live(
     strip(story.panel, 'story-answer'),
-    () => story.card.getByRole('button', { name: 'Shipped on time' }).click(),
+    () => story.card.getByRole('button', { name: TAPS.ended, exact: true }).click(),
     ANSWERED,
   );
   await expect(story.card.getByRole('textbox', { name: LED })).not.toHaveValue('');
@@ -289,7 +281,7 @@ test.describe('with their AI', () => {
     test.setTimeout(240_000);
     await withTheirAi(context, page, extensionId);
     const { panel } = await panelWith(context, extensionId, GREENHOUSE_STORY);
-    const { card, answers } = await toldToItsEnd(panel);
+    const { card, answers } = await tappedToItsEnd(panel);
     /** Their AI's answer, timed as a press is. */
     const answered = async () => {
       await panel.evaluate(() => {
@@ -298,19 +290,12 @@ test.describe('with their AI', () => {
       answers();
     };
     await live(
-      strip(panel, 'story-ai-reading'),
-      () => card.getByRole('button', { name: 'Shipped on time' }).click(),
-      WRITTEN,
-    );
-    await live(strip(panel, 'story-ai-heard'), answered, TAKEN);
-    await expect(card.getByRole('list', { name: 'What I heard' })).toBeVisible();
-    await live(
       strip(panel, 'story-ai-writing'),
-      () => card.getByRole('button', { name: 'These are right' }).click(),
+      () => card.getByRole('button', { name: TAPS.ended, exact: true }).click(),
       ANSWERED,
     );
     await live(strip(panel, 'story-ai-written'), answered, WRITTEN);
-    await expect(card.getByRole('textbox', { name: LED })).toHaveValue(TOLD);
+    await expect(card.getByRole('textbox', { name: LED })).toHaveValue(TAPPED_TOLD);
   });
 });
 

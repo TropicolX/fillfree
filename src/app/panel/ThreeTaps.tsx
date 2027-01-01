@@ -8,10 +8,10 @@ import card from '../../ui/components/card.module.css';
 import { LineBox } from '../../ui/components/LineBox';
 import { MoreMenu } from '../../ui/components/Menu';
 import { Pills } from '../../ui/components/Pills';
-import type { PillChoice } from '../../ui/components/pill-choices';
 import { SayIt, type Speech } from '../../ui/components/SayIt';
 import { ComesIn, type Way } from './ComesIn';
 import { NOT_ASKED } from './not-asked';
+import type { Wheres } from './story';
 import {
   mayBeWhole,
   nothingYet,
@@ -21,6 +21,7 @@ import {
   toldAlready,
   withStep,
   withoutStep,
+  type Begun,
   type ChoicesAt,
   type StepName,
 } from './three-taps';
@@ -53,6 +54,8 @@ const check = (
 export function ThreeTaps({
   question,
   places,
+  begun,
+  onBegun,
   choicesAt,
   writes,
   onDone,
@@ -64,13 +67,12 @@ export function ThreeTaps({
 }: {
   /** The form's own words, in their own case. */
   question: string;
-  /** Where it could have been, the first where it's taken to be (`wheresFrom`). */
-  places: {
-    choices: readonly PillChoice[];
-    whereOf: (id: string) => Where | undefined;
-    /** Where it's taken to be until they say: none where the resume has no job or school. */
-    first?: string | undefined;
-  };
+  /** Where it could have been, and where it's taken to be until they say (`wheresFrom`). */
+  places: Wheres;
+  /** The card as they left it, where the panel had gone to another tab. */
+  begun?: Begun | undefined;
+  /** Each change to it, for it to be there again when they're back. */
+  onBegun?: (begun: Begun) => void;
   choicesAt: ChoicesAt;
   /** Whether their AI writes the answer from it: without one, it's what they tapped. */
   writes: boolean;
@@ -83,8 +85,8 @@ export function ThreeTaps({
   onSkip: () => void;
   /** "I'll write the answer myself", with what they'd said in their own words, where they had. */
   onType: (steps: Steps | undefined, where: Where | undefined) => void;
-  /** "Don't ask me for stories again"; left out where the kind can't be turned off. */
-  onNotAsked?: () => void;
+  /** "Don't ask me for stories again", with the same; left out where it can't be turned off. */
+  onNotAsked?: (steps: Steps | undefined, where: Where | undefined) => void;
   /** Whether its question takes the keyboard as it's shown, after a card just answered. */
   takeFocus?: boolean;
   speech?: Speech | undefined;
@@ -92,14 +94,14 @@ export function ThreeTaps({
   const title = useId();
   const asked = useId();
   const prompt = useId();
-  const [telling, setTelling] = useState(() => nothingYet(question));
-  const [at, setAt] = useState<StepName>('started');
+  const [telling, setTelling] = useState(() => begun?.telling ?? nothingYet(question));
+  const [at, setAt] = useState<StepName>(nextStep(telling) ?? 'started');
   const [way, setWay] = useState<Way>();
   const [view, setView] = useState<View>('first');
   const [placing, setPlacing] = useState(false);
-  const [place, setPlace] = useState(places.first);
+  const [place, setPlace] = useState(begun === undefined ? places.first : begun.place);
   // What's in the line at each step, kept where a choice was tapped over it or they went elsewhere.
-  const [typed, setTyped] = useState<Partial<Record<StepName, string>>>({});
+  const [typed, setTyped] = useState(begun?.typed ?? {});
   const [done, setDone] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -107,6 +109,13 @@ export function ThreeTaps({
   useEffect(() => {
     if (takeFocus) heading.current?.focus();
   }, [takeFocus]);
+  const keeps = useRef(onBegun);
+  useEffect(() => {
+    keeps.current = onBegun;
+  }, [onBegun]);
+  useEffect(() => {
+    keeps.current?.({ telling, typed, place });
+  }, [telling, typed, place]);
 
   const words = typed[at] ?? '';
   const setWords = (said: string) => {
@@ -196,14 +205,14 @@ export function ThreeTaps({
   };
 
   /**
-   * "I'll write the answer myself": what they'd said in their own words goes with them, and taps
-   * alone don't.
+   * Leaves the card by its menu, for the question's own: what they'd said in their own words goes
+   * with them, and taps alone don't.
    */
-  const typeIt = () => {
+  const leave = (by: typeof onType) => {
     setDone(true);
     const now = havingLine();
     const isTheirs = Object.values(now.given).some((step) => step.by === 'them');
-    onType(isTheirs ? storyFrom(now) : undefined, where);
+    by(isTheirs ? storyFrom(now) : undefined, where);
   };
 
   const leavePlaces = () => {
@@ -235,8 +244,8 @@ export function ThreeTaps({
             ...(onNotAsked === undefined ? [] : [{ id: 'not', label: NOT_ASKED['a-time-when'] }]),
           ]}
           onAction={(id) => {
-            if (id === 'type') typeIt();
-            else onNotAsked?.();
+            if (id === 'type') leave(onType);
+            else if (onNotAsked !== undefined) leave(onNotAsked);
           }}
         />
       </div>
