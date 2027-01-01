@@ -1,5 +1,6 @@
 import { errorFromResponse, toProviderError } from '../errors';
 import type { Capabilities, Provider, Request, StreamEvent } from '../provider';
+import { asTyped } from './as-typed';
 import {
   finished,
   readResponseStream,
@@ -80,6 +81,12 @@ export function openAi(config: OpenAiConfig): Provider {
       : { max_output_tokens: request.maxOutputTokens }),
   });
 
+  async function* events(asked: object, signal?: AbortSignal): AsyncGenerator<StreamEvent> {
+    const response = await post({ ...asked, stream: true }, signal);
+    if (!response.body) throw unknownShape();
+    yield* readResponseStream(response.body, { model: config.model, signal });
+  }
+
   return {
     id: config.id,
     ref: { kind: 'openai' },
@@ -117,21 +124,19 @@ export function openAi(config: OpenAiConfig): Provider {
     },
 
     async structured(request) {
+      const { name, signal, onText } = request;
       const schema = schemaFor(request.schema);
-      const answer = await respond(
-        {
-          ...body(request),
-          text: { format: { type: 'json_schema', name: request.name, schema, strict: true } },
-        },
-        request.signal,
-      );
+      const asked = {
+        ...body(request),
+        text: { format: { type: 'json_schema', name, schema, strict: true } },
+      };
+      const answer =
+        onText === undefined
+          ? await respond(asked, signal)
+          : await asTyped(events(asked, signal), { model: config.model, onText });
       return { value: valueFrom(answer.text, request), model: answer.model, usage: answer.usage };
     },
 
-    async *stream(request): AsyncGenerator<StreamEvent> {
-      const response = await post({ ...body(request), stream: true }, request.signal);
-      if (!response.body) throw unknownShape();
-      yield* readResponseStream(response.body, { model: config.model, signal: request.signal });
-    },
+    stream: (request) => events(body(request), request.signal),
   };
 }
