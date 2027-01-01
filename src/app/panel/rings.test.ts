@@ -67,7 +67,7 @@ const beside = (
   resumable: [],
   oneTaps: [],
   matching: [],
-  refusedEarly: false,
+  hasRefusal: false,
   storyOffer: null,
   drafts: [],
 });

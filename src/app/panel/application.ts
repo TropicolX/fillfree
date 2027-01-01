@@ -732,7 +732,7 @@ export function createApplication({
           ...(name === undefined ? {} : { company: name }),
           changing: null,
           storyOffer: null,
-          refusedEarly: false,
+          hasRefusal: false,
           ...stands,
           ...deal(like),
         }),

@@ -335,6 +335,24 @@ describe('the draft written ahead of its card', () => {
     ]);
   });
 
+  it('takes nothing for the card that’s up from what they’ve told since', async () => {
+    const open = [DISAGREED, PRIORITISE].map((each) => ({ ...each, required: false }));
+    for (const up of open) {
+      const made = await beside([up, { ...SURPRISED, required: false }], (world) => {
+        world.bank = [];
+      });
+      await made.app.fill();
+      expect(made.now().drafts).toEqual([]);
+      made.world.bank = [
+        BankEntry.parse({ ...BANK[0], questionKinds: ['a-time-when', 'disagreement'] }),
+        HABIT,
+      ];
+      made.world.changed();
+      await settled();
+      expect(made.now().drafts.map(({ id, from }) => [id, from.id])).toEqual([['e6', 'story-11']]);
+    }
+  });
+
   it('that a story doesn’t answer leaves it to swap to on the card that’s up', async () => {
     const made = await beside([SURPRISED, ADAPTED]);
     await made.app.fill();

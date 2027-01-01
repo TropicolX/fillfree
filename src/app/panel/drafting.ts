@@ -134,8 +134,6 @@ export function drafting(
   const refusedAt = (tabId: number, title: string) => (question: string) => [
     ...(refused.get(placeOf(tabId, title, question)) ?? []),
   ];
-  // The applications where a story was said not to answer its question with no card up yet.
-  const early = new Set<string>();
   // Each held draft by its card, as the last look found it: where its question was asked.
   const byCard = new Map<string, string>();
   // What the last look at each application found: its address, whether an AI writes, their jobs.
@@ -216,7 +214,7 @@ export function drafting(
 
   /**
    * The questions of a look that are drafted on their cards, a box of several lines for words, but
-   * the cards that start no draft (`none`).
+   * the cards that start none (`none`).
    */
   const drafted = (cards: readonly Card[], none: readonly (string | undefined)[] = []): string[] =>
     cards.flatMap(({ id, question, ask }) =>
@@ -268,8 +266,6 @@ export function drafting(
     const at = placeOf(one.tabId, one.title, one.question);
     const tried = refused.get(at) ?? new Set<string>();
     refused.set(at, tried.add(one.entry.id));
-    if (cardUp(one.tabId, one.title) === undefined)
-      early.add(JSON.stringify([one.tabId, one.title]));
     const nextNote = () =>
       one.notes.find((note) => !tried.has(note.id) && shows(draftOf(one, note)));
     const next = tried.size < MOST_TRIED ? (nextOf(one) ?? nextNote()) : leftOn(one);
@@ -344,8 +340,8 @@ export function drafting(
 
   /**
    * An application with its drafts as they're held: one written while something was done on the
-   * page isn't in what that shows after. And whether to write no more ahead until a card is up. The
-   * same object where nothing has come since.
+   * page isn't in what that shows after. And whether a story was said not to answer one of its
+   * questions. The same object where nothing has come since.
    */
   const latest = (seen: Seen): Seen => {
     if (seen.is !== 'application') return seen;
@@ -356,8 +352,10 @@ export function drafting(
     });
     const same =
       drafts.length === seen.drafts.length && drafts.every((each, n) => each === seen.drafts[n]);
-    const refusedEarly = early.has(JSON.stringify([seen.tabId, seen.title]));
-    return same && refusedEarly === seen.refusedEarly ? seen : { ...seen, drafts, refusedEarly };
+    const hasRefusal = seen.steps.some(({ field }) =>
+      refused.has(byCard.get(placeOf(seen.tabId, seen.title, field.id)) ?? ''),
+    );
+    return same && hasRefusal === seen.hasRefusal ? seen : { ...seen, drafts, hasRefusal };
   };
 
   return {
@@ -392,10 +390,8 @@ export function drafting(
           held.delete(at);
         }
       }
-      // Neither these nor the card that's up with no draft take a story another could have.
-      const up = cards.find(({ id }) => id === cardUp(where.tabId, where.title));
-      const isBare = up !== undefined && !held.has(placeOf(where.tabId, where.title, up.question));
-      const none = [telling, isBare ? up.id : undefined];
+      // Neither of these takes a story another question could have, but one it holds already.
+      const none = [telling, cardUp(where.tabId, where.title)];
       const each = storyEach(
         drafted(cards, none),
         entries,

@@ -612,10 +612,10 @@ export type Seen =
        */
       matching: readonly string[];
       /**
-       * Whether a story was said not to answer its question before any card was up: no more is
-       * written ahead until one is, as they may leave the form without one.
+       * Whether a story was said not to answer one of these questions: no more is written ahead then
+       * until a card is up, as they may leave the form before one is.
        */
-      refusedEarly: boolean;
+      hasRefusal: boolean;
       /**
        * The question that gets the tap card for how you work (SPEC 4.14), by its field's ID and
        * in the form's words, with its tap questions, its line's label, the tools it offered and
