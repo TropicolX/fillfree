@@ -11,6 +11,14 @@ const EDGE = String.raw`(?![\p{L}\p{N}])`;
 export const any = (...words: readonly string[]) =>
   new RegExp(String.raw`(?<![\p{L}\p{N}’-])(?:${words.join('|')})${EDGE}`, 'iu');
 
+/** ... or at the end of a joined one: "first-year", "ten-minute". */
+export const anyJoined = (...words: readonly string[]) =>
+  new RegExp(
+    // But "last-minute" and "day-to-day" say no length of time.
+    String.raw`(?<![\p{L}\p{N}])(?<!last[ -](?=min(?:ute)?(?!\p{L}))|-to-)(?:${words.join('|')})${EDGE}(?!-to-)`,
+    'iu',
+  );
+
 /** Words as they're compared: one kind of apostrophe, as an AI's answer and a person's may differ. */
 export const curled = (text: string) => text.replace(/['‘]/gu, '’');
 
@@ -71,11 +79,16 @@ const done = (...words: readonly string[]) =>
   );
 
 /** What a draft has somebody do on the way: a call, a check, a late night, a list. */
+/** Whose target or deadline it was, or of what: "the client’s", "our monthly sales". */
+const WHOSE_OR_WHAT = String.raw`(?:(?!(?:with|about|before|after|at|by|on|for|and|to|in|over|of|from|when|while|because|as|if|whose|who|sure|it|us|past|under|near|around|miss) )[\p{L}’-]+ ){0,3}`;
+
 export const DONE: readonly Group[] = [
   [
     done(
       '(?:rang|phoned|on the phone)',
-      'called (?:him|her|them|my|our|the|a|up|back|round)',
+      'called (?:him|her|them|up|back|round)',
+      // But not what a thing is called: "it’s called a muster".
+      String.raw`(?<!(?:is|are|was|were|’s|’re|(?:some)?things?|process(?:es)?|drills?|methods?|features?|schemes?|courses?|events?|(?<=(?:something|(?:an?|another) (?:\p{L}+ )?(?:thing|tool|system|app)) )(?:we|they)|systems?|apps?|tools?|sites?|dish|games?|places?|projects?|program(?:me)?s?) )called (?:my|our|the|a)`,
       String.raw`(?:gave|had) (?:\p{L}+ ){0,2}a (?:call|ring)`,
       'had to (?:call|ring|phone)',
     ),
@@ -90,7 +103,12 @@ export const DONE: readonly Group[] = [
     any(String.raw`e-?mail\p{L}*|messag\p{L}+|text\p{L}*|slack\p{L}*|sent|wrote|notes?`),
   ],
   [
-    done('met (?:with|up|him|her|them|my|our|the)', 'sat down(?: with)?', 'had a (?:meeting|chat)'),
+    done(
+      // A deadline met is how it went, and no meeting.
+      String.raw`met (?:with|up|him|her|them|(?:my|our|the)(?! ${WHOSE_OR_WHAT}(?:(?:deadline|date|target|goal|quota|budget|standard|need|demand|requirement|expectation)s?|criteria)(?!\p{L})))`,
+      'sat down(?: with)?',
+      'had a (?:meeting|chat)',
+    ),
     any(
       String.raw`met|meet\p{L}*|sat|chat\p{L}*|talk\p{L}*|sp(?:oke|eak)\p{L}*|discuss\p{L}*`,
       String.raw`call\p{L}*|ask\p{L}*|t(?:old|ell)\p{L}*|show\p{L}*|walked|explain\p{L}*|listen\p{L}*`,
@@ -168,11 +186,14 @@ export const DONE: readonly Group[] = [
 const DENIES = 'n’t|not|never|nobody|no one|none|hardly';
 const unless = (denies: string, words: readonly string[]) =>
   new RegExp(
-    String.raw`(?<!(?:${denies})(?: (?!(?:and|but|so) )\p{L}+){0,3} )${any(...words).source}`,
+    String.raw`(?<!(?:${denies})(?: (?!(?:and|but|so|just|only|(?<=(?:been|gone) )more) )\p{L}+){0,3} )${any(...words).source}`,
     'iu',
   );
 
-/** Something that went well, but not "it wasn’t perfect" nor "nobody was impressed". */
+/**
+ * Something that went well, but not "it wasn’t perfect" nor "nobody was impressed". "Not only a
+ * success" and "couldn’t have been more impressed" do say it went well.
+ */
 const unlessDenied = (...words: readonly string[]) => unless(DENIES, words);
 /**
  * Something that went badly, but not "there were no complaints" either. Of what went well, "no"
@@ -186,7 +207,7 @@ export const RESULTS: readonly Group[] = [
   [unlessDenied('praised|promot(?:ed|ion)|awards?|bonus|congratulated|commended')],
   [
     unlessDenied('impressed|thrilled|delighted|over the moon|loved it'),
-    any(
+    unlessDenied(
       String.raw`impress\p{L}*|thrill\p{L}*|delight\p{L}*|over the moon`,
       'lov(?:e|ed|ing) (?:it|them|the|what|how|that|this)',
     ),
@@ -196,16 +217,28 @@ export const RESULTS: readonly Group[] = [
       'success(?:ful(?:ly)?)?|perfect(?:ly)?|flawless(?:ly)?|smoothly',
       'without (?:a|any) (?:hitch|issues?|problems?)',
     ),
-    any(
+    unlessDenied(
       String.raw`success\p{L}*|perfect\p{L}*|flawless\p{L}*|smooth\p{L}*`,
       '(?:no|without(?: an?| any)?) (?:fuss|hitch|trouble|issues?|problems?)',
     ),
   ],
   [
-    unlessDenied('ahead of (?:time|schedule)|(?:on|in) time|on schedule'),
-    any(
+    unlessDenied(
+      'ahead of (?:time|schedule)|(?:on|in) time|on schedule',
+      String.raw`(?:met|made|hit) (?:an?|the|our|my|every|all) ${WHOSE_OR_WHAT}(?:deadline|date)s?`,
+    ),
+    unlessDenied(
       String.raw`ahead|(?:on|in) time|on schedule|before (?:the )?(?:deadline|time|\p{L}+day)`,
-      '(?:met|made|hit) (?:the |our |my |that )?(?:deadline|date)|made it (?:in|on|for|by)',
+      String.raw`(?:met|made|hit) ${WHOSE_OR_WHAT}(?:deadline|date)s?|made it (?:in|on|for|by)`,
+      String.raw`never (?:once )?missed ${WHOSE_OR_WHAT}deadline`,
+    ),
+  ],
+  [
+    unlessDenied(
+      String.raw`(?:met|hit|beat) (?:an?|the|our|my|every|all) ${WHOSE_OR_WHAT}(?:target|goal|quota)s?`,
+    ),
+    unlessDenied(
+      String.raw`(?:met|hit|beat|made|reached|passed|exceeded|smashed) ${WHOSE_OR_WHAT}(?:target|goal|quota)s?`,
     ),
   ],
   [
@@ -213,7 +246,7 @@ export const RESULTS: readonly Group[] = [
       '(?:sales|numbers?|scores?|results?|revenue|bookings|sign-?ups) (?:went|were|had gone) up',
       'doubled|tripled|increased|grew|boosted',
     ),
-    any(
+    unlessDenied(
       String.raw`doubl\p{L}+|tripl\p{L}+|increas\p{L}+|gr[eo]w\p{L}*|boost\p{L}*`,
       '(?:went|gone|goes|go|going|were|was|are|is) (?:back |right |way )?up',
       '(?:sold|did|got|had|made|took|saw) (?:a lot |lots |many |far |even )?more',
@@ -227,12 +260,12 @@ export const RESULTS: readonly Group[] = [
  * saying when, and "day-to-day" is what it's usually like.
  */
 export const TIME =
-  /(?<![\p{L}\p{N}])(?<!(?:these|other|the end of the) )(?<!day[ -]to[ -])(?<!(?:one|that) (?=day(?!\p{L})))(seconds|minutes?|mins?|hours?|days?|weeks?|weekends?|months?|years?|mornings?|afternoons?|evenings?|nights?|yesterday|overnight)(?![\p{L}\p{N}]| \d|[ -]to[ -]day)/giu;
+  /(?<![\p{L}\p{N}])(?<!(?:these|other|the end of the) )(?<!day[ -]to[ -])(?<!last[ -](?=min(?:ute)?(?!\p{L})))(?<!(?:one|that) (?=day(?!\p{L})))(seconds|minutes?|mins?|hours?|days?|weeks?|weekends?|months?|years?|mornings?|afternoons?|evenings?|nights?|yesterday|overnight)(?![\p{L}\p{N}]| \d|[ -]to[ -]day)/giu;
 
 /** The units that are said more ways than one. */
 export const SAME_TIME: readonly RegExp[] = [
-  any('min(?:ute)?s?'),
-  any('nights?|overnight|evenings?'),
+  anyJoined('min(?:ute)?s?'),
+  anyJoined('nights?|overnight|evenings?'),
 ];
 
 /** What says it didn't all end well. */
@@ -245,13 +278,23 @@ export const NOT_ALL_WELL = any(
 /** Who else could start the next thing that happened: "so a colleague tested it". */
 const NEXT = 'I|we|he|she|they|it|my|our|the|an?|another|some(?:one|body)|every(?:one|body)';
 /** What was done, as the next word after "and": "I was worried and rang them", not "and tired". */
-const NEXT_DONE = String.raw`(?:\p{L}+ly |also |just )?(?!(?:annoy|stress|tir|embarrass|frustrat|reliev|worri|scar|pleas|asham|confus|surpris|rush|pressur|bother|interest|excit|need)ed(?!\p{L}))(?:\p{L}+ed|rang|sent|wrote|met|sat|made|took|went|came|told|gave|had|got|stayed|spoke|read|ran|built|drew|put|taught)`;
+export const NEXT_DONE = String.raw`(?:\p{L}+ly |also |just )?(?!(?:annoy|stress|tir|embarrass|frustrat|reliev|worri|scar|pleas|asham|confus|surpris|rush|pressur|bother|interest|excit|need)ed(?!\p{L}))(?:\p{L}+ed|rang|sent|wrote|met|sat|made|took|went|came|told|gave|had|got|stayed|spoke|read|ran|built|rebuilt|rewrote|redid|drew|led|put|taught|found|chose|sold|bought|brought|paid|kept|won|began|caught|held|cut|set|left)`;
 const LIKELY = '(?:would|could|might|should|wouldn’t|couldn’t|’d)';
-/** A thought goes on until the next thing that happened, or a mark. */
+/** A comma in a list of single words: "customers, drivers and suppliers", not "worried, rang and emailed". */
+const LISTED = String.raw`,(?= (?!(?:${NEXT}|${NEXT_DONE})(?!\p{L}))(?:\p{L}+(?:, \p{L}+)*,? )?(?:and|or) \p{L}+[.,;!?])`;
+/** A verb that's the same in the past, in what they'd do: "I’ll listen and put customers first". */
+const STILL_MEANT = String.raw`(?<=(?<!\p{L})(?:I|we)(?:(?: \p{L}+)? (?:want|like|love|prefer|hope) to|(?:’m| am) (?:keen|looking|hoping|excited|happy|ready|eager) to|’ll| will| can| would|’d) [^.,;:!?()–—\n]*)(?:\p{L}+ly |also |just )?(?:put|read|set|cut)(?!\p{L})`;
+/** A thought goes on until the next thing that happened, or a mark that isn't inside a list. */
 const thought = (starts: string, ends: string) =>
-  String.raw`(?:${starts})(?!\p{L})(?:(?! ${ends}(?:so|and|but|then|because) (?:then )?(?:(?:${NEXT})(?!\p{L})(?!(?:(?: \p{L}+){0,2} |)${LIKELY})|${NEXT_DONE}(?!\p{L})))[^.,;!?])*`;
+  String.raw`(?:${starts})(?!\p{L})(?:(?! ${ends}(?:so|and|but|then|because) (?:then )?(?:(?:${NEXT})(?!\p{L})(?!(?:(?: \p{L}+){0,2} |)${LIKELY})|(?!${STILL_MEANT})${NEXT_DONE}(?!\p{L})))(?! - )(?:[^.,;:!?()–—\n]|${LISTED}))*`;
+/** What they'd do, by a verb that can't be the past: "I’d treat", not "I’d told" nor "I’d put". */
+const BY_WOULD = String.raw` would(?!(?:n’t| not)? have(?!\p{L}))|’d(?= (?:(?:also|always|never|still|just|first|then|\p{L}+ly) )*(?:be|bring|treat|help|make|take|keep|give|ask|tell|call|phone|listen|apologi[sz]e|work|do|get|go|start|try|use|look|show|offer|talk|speak|check|explain|thank|stay|answer|find|respect|remind|reassure|follow|handle|learn|wait|see|think|want|need|know|feel|step|greet|serve|welcome|support|focus|aim|share|suggest|reply|respond|move|raise|report)(?!\p{L}))`;
+/** What says it was so, after "will" or "can": "I’ll admit they praised me", "I can still picture it". */
+const SAYS_SO = String.raw`(?:(?:forget|remember)(?! to)|recall|admit|add that|tell you(?! (?:if|when|so)(?!\p{L}))|(?<=still )(?:see|hear|picture)|say(?! (?:no|yes|sorry|hello|thank\p{L}*|so|if|when)(?!\p{L}))|(?:show|see) (?:that|how))(?!\p{L})`;
+/** What they'd do in the job, but not "I’ll never forget when they praised me". */
+const WOULD_DO = String.raw`(?:(?:’ll| will| can|${BY_WOULD})(?!(?:n?’t)?(?: (?:\p{L}+ly|always|still|never))* ${SAYS_SO})| look forward)`;
 /** Glad or proud that it did happen: "I was proud that my manager praised me", "I’m glad I stayed". */
-const THAT_IT_DID = String.raw`(?<=(?:glad|proud|like|love|enjoy) )(?:of )?(?:that |how )?(?:I|we|he|she|they|(?:my|our|the|an?) \p{L}+) (?:(?:was|were|had|\p{L}+ly) )*(?:was|were|${NEXT_DONE})(?!\p{L})`;
+const THAT_IT_DID = String.raw`(?<=(?:glad|proud|like|love|enjoy) )(?:of )?(?:that |how )?(?:I|we|he|she|they|it|(?:some|every)(?:one|body)|(?<=(?:that|how) )\p{L}+|(?:my|our|the|an?)(?: \p{L}+){1,3}?|(?:customers|people|bookings|sales)) (?:(?:was|were|had|\p{L}+ly) )*(?:was|were|${NEXT_DONE})(?!\p{L})`;
 const HOW = '(?: (?:just|only|really|also|still|always))?';
 
 /**
@@ -261,17 +304,19 @@ const HOW = '(?: (?:just|only|really|also|still|always))?';
 export const THOUGHTS = new RegExp(
   String.raw`(?<!\p{L})(?:${[
     thought(
-      String.raw`(?:I|we)(?:${HOW} (?:thought|think|figured?|guess(?:ed)?|supposed?|assumed?|reckon(?:ed)?|believed?|hoped?|want(?:ed)?|(?:didn’t|don’t) (?:want|think))|(?:’d|${HOW} would)${HOW} (?:like|love|rather|prefer|want|hate)|(?:’m| am) (?:keen|looking|hoping|excited|interested)|(?:’ll| will| can| look forward))`,
+      String.raw`(?:I|we)(?:${HOW} (?:thought|think|figured?|guess(?:ed)?|supposed?|assumed?|reckon(?:ed)?|believed?|hoped?|want(?:ed)?|(?:didn’t|don’t) (?:want|think))|(?:’d|${HOW} would)${HOW} (?:like|love|rather|prefer|want|hate)|(?:’m| am) (?:keen|looking|hoping|excited|interested|passionate about|(?:happy|ready|eager)(?= to (?!(?:say|have|report|share|tell)(?!\p{L}))))|${WOULD_DO})`,
       '',
     ),
     thought(
-      String.raw`(?:I|we)(?:${HOW} (?:felt|feel|like|love|enjoy|w(?:as|ere) (?:worried|afraid|scared|nervous|proud|glad))|(?:’m|’re| am| are) (?:worried|afraid|proud|glad))`,
-      String.raw`(?:when|after|once|while|as soon as|until)(?!\p{L})|${THAT_IT_DID}| `,
+      String.raw`(?:I|we)(?:${HOW} (?:felt|feel|like|love|enjoy|care about|w(?:as|ere) (?:worried|afraid|scared|nervous|proud|glad))|(?:’m|’re| am| are) (?:worried|afraid|proud|glad))`,
+      String.raw`(?:when|after|once|while|as soon as|until)(?!\p{L})|(?<=(?:glad|proud) )(?:to (?:say|have(?! (?:you|an?|the|my|your)(?!\p{L})))|(?:of )?having)(?!\p{L})|${THAT_IT_DID}| `,
     ),
     thought(
       String.raw`so (?:that )?(?:(?!(?:and|but|then) )\p{L}+ ){1,4}(?:would|could|wouldn’t|couldn’t)`,
       '',
     ),
+    // What they'd do if it came up: "if a customer was upset, I’d listen".
+    String.raw`(?<!(?:ask|asked|asking|see|check|checked|know|wonder|wondered) )if [^.,;:!?()–—\n]+,? (?=(?:then )?(?:I|we)${WOULD_DO})`,
   ].join('|')})`,
   'giu',
 );
@@ -283,7 +328,8 @@ const NO_DOING = [
   'see|saw|hear|heard|mean|meant|expect|expected|prefer|preferred|trust|trusted|agree|agreed',
   'enjoy|enjoyed|learn|learned|learnt|believe|believed|understand|understood|appreciate|appreciated',
   'realised|realized|noticed|remember|remembered|guess|guessed|figured|worried|minded|cared',
-  'struggled|wait|waited|stay|stayed|stood|sat|come|came|arrived|leave|left',
+  // ... nor what they said, which makes their part no bigger.
+  'say|said|struggled|wait|waited|stay|stayed|stood|sat|come|came|arrived|leave|left',
   'not|never|and|or|to|of|in|on|at',
 ].join('|');
 
@@ -293,8 +339,10 @@ export const DOING = new RegExp(
   'gu',
 );
 
+/** When or where it was, before who did it: "that night my manager fixed it". */
+const OPENS = String.raw`(?:[Tt]hat|[Tt]his|[Ll]ast|[Oo]ne|[Oo]n|[Ii]n|[Aa]t|[Dd]uring|[Yy]esterday|[Ll]ater|[Ee]ventually|[Oo]nce|[Ff]irst|[Ff]inally)(?: (?!(?:I|we|they|he|she|it|and|or)(?!\p{L}))[\p{L}\p{N}’]+){0,3}`;
 /** Someone other than them, or them with others, where a clause starts: "and my manager fixed it". */
-const STARTS = String.raw`(?<=^|[.,;:!?–—\n]\s*|(?<!\p{L})(?:[Aa]nd|[Bb]ut|[Ss]o|[Tt]hen|[Bb]ecause|[Ww]hile|[Ww]hen|[Aa]s|that|where|[Aa]fter|[Bb]efore|[Uu]ntil|[Ii]f) )`;
+const STARTS = String.raw`(?<=^|[.,;:!?–—\n]\s*|(?<!\p{L})(?:[Aa]nd|[Bb]ut|[Ss]o|[Tt]hen|[Bb]ecause|[Ww]hile|[Ww]hen|[Aa]s|that|where|[Aa]fter|[Bb]efore|[Uu]ntil|[Ii]f) |(?:^|[.,;:!?–—\n]\s*|(?<!\p{L})(?:[Aa]nd|[Bb]ut|[Ss]o) )${OPENS} )`;
 const SOMEBODY = String.raw`(?:[Oo]ne of )?(?:[Mm]y|[Oo]ur|[Tt]he|[Aa]n?|[Aa]nother|[Hh]is|[Hh]er|[Tt]heir) (?:\p{L}+ ){0,2}?(?:${ROLE_WORDS}|${BOSS}|${COLLEAGUES}|${CUSTOMERS}|${CHILDREN}|team|crew|staff|company|others)s?`;
 /** Not the last of some they told: "I asked the crew and my manager about it". */
 const DOES = String.raw`(?! (?:and|or|about|to|for|then)(?!\p{L}))(?= \p{L})`;
@@ -306,8 +354,14 @@ export const SOMEONE_DOES = new RegExp(
 );
 /** Them and somebody else, which is "we": "Sam and I tested it", "me and my mate". */
 export const WITH_SOMEONE = new RegExp(
-  String.raw`${STARTS}(?:(?:${SOMEBODY}|${NAME}) and (?:I|me|myself)|(?:[Mm]e|[Mm]yself) and (?:${SOMEBODY}|${NAME}))(?= \p{L})`,
+  String.raw`${STARTS}(?:(?:${SOMEBODY}|${NAME}) and (?:I|me|myself)|(?:I|[Mm]e|[Mm]yself) and (?:${SOMEBODY}|${NAME}))(?= \p{L})`,
   'gu',
+);
+
+/** Who they did it with, later in the clause: "with my manager", not "with my manager watching". */
+export const ALONGSIDE = new RegExp(
+  String.raw`^(?: and ${NEXT_DONE}(?!\p{L}))?(?:(?! (?:(?:and|but|so) (?:then )?(?:I|we|they|he|she|${NEXT_DONE})|then|because|while|when)(?!\p{L}))[^.,;:!?()–—\n])* (?:with|alongside) (${SOMEBODY}|${NAME}|them|him|her)(?![\p{L}’]| \p{L}+ing(?!\p{L}))`,
+  'u',
 );
 
 /** Someone who has what a company makes, or likes it: "a big fan", "customers". */

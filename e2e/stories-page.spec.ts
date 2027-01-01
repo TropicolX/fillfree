@@ -124,10 +124,15 @@ test('every action on a story, end to end, and the coverage changing with a stor
   await expect(page.getByRole('region', { name: 'Facts' })).toHaveText(
     'Factstwo engines downbrought 40 people in on one engine',
   );
-  const day = await page.evaluate(
-    (at) => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }),
-    USED_AT,
-  );
+  // As the page says it, with its year where that was last year.
+  const day = await page.evaluate((at) => {
+    const then = new Date(at);
+    return then.toLocaleDateString(undefined, {
+      day: 'numeric',
+      month: 'short',
+      ...(then.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }),
+    });
+  }, USED_AT);
   await expect(page.getByRole('region', { name: 'Used in' })).toHaveText(
     `Used inFirst officer, Coastal Crossings${day}`,
   );
