@@ -630,7 +630,7 @@ describe('what a draft made up', () => {
     for (const asked of [
       'When did you last get hard feedback from a manager?',
       'Describe a conflict with a colleague or a manager.',
-      'As a nurse, when did you disagree with your line manager?',
+      'As a nurse, when did you disagree with your last manager?',
       'Tell us about a time you helped another manager.',
     ])
       expect(said(asked, BOSS), asked).toEqual([]);
@@ -659,7 +659,8 @@ describe('what a draft made up', () => {
     ) => madeUpIn(answer, { told, resume }).map(({ words }) => words);
     const WOMAN = 'A worried woman had the wrong chart. I checked it.';
     expect(said('The patient had the wrong chart.', WOMAN)).toEqual([]);
-    expect(said('The patient had the wrong chart.', 'Someone had the wrong chart.')).toEqual([]);
+    for (const told of ['Someone had the wrong chart.', 'A woman had the wrong chart.'])
+      expect(said('The patient had the wrong chart.', told), told).toEqual([]);
     // The question's own are in it, whatever their resume says.
     const asked = 'Tell us about a difficult patient.';
     const given = { told: WOMAN, asked, resume: 'Porter.' };
