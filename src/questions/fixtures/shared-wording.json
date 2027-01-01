@@ -137,44 +137,30 @@
     "usage": { "inputTokens": 1196, "outputTokens": 805 }
   },
   {
-    "sent": "24924c5e5a4c9b76b21929f8558ab20236ff33c72902ce813d90b99bbe763b80",
+    "sent": "bf19d0b14b26f15ee0e97a706b51e3c135bbc726590ce8b5cf884698e9f5cf4e",
     "name": "shared",
     "shape": "685c4cc6f6befb98fa2fc59d341961586e0bb5d26da184d5efdd356be987b43b",
     "value": { "shared": [] },
     "model": "claude-sonnet-5-5"
   },
   {
-    "sent": "66c53a191193d9640dcd2d46c5ae8ad4ab2f4e930a0b7a777257c1def61b6034",
+    "sent": "659afe1ddff08a3f5e185c3cf4da461bbf0d0c8710983a8a01da0a9c82b1ce6a",
     "name": "shared",
     "shape": "685c4cc6f6befb98fa2fc59d341961586e0bb5d26da184d5efdd356be987b43b",
     "value": { "shared": [] },
     "model": "claude-sonnet-5-5"
   },
   {
-    "sent": "c767958615c9d67320888c16c7ce6066292ba3fe8ac9432e2d036211bd5e7ad9",
-    "name": "shared",
-    "shape": "685c4cc6f6befb98fa2fc59d341961586e0bb5d26da184d5efdd356be987b43b",
-    "value": { "shared": [] },
-    "model": "claude-sonnet-5-5"
-  },
-  {
-    "sent": "70a25034f43da2bdad976ab98b3e0e211e7b7a789e43bc396cff0cc8a6d493dc",
+    "sent": "c4904b6e0809f7a45a15e43651ad6c00df3a5e88b1a163dcbea8094627a6f404",
     "name": "shared",
     "shape": "685c4cc6f6befb98fa2fc59d341961586e0bb5d26da184d5efdd356be987b43b",
     "value": {
       "shared": [
         {
-          "wording": "in one room",
+          "wording": "one room",
           "in": [
-            { "answer": "B", "written": "into one room" },
-            { "answer": "D", "written": "in one room" }
-          ]
-        },
-        {
-          "wording": "really belong to",
-          "in": [
-            { "answer": "B", "written": "really belong to" },
-            { "answer": "D", "written": "really belong to" }
+            { "answer": "B", "written": "one room" },
+            { "answer": "D", "written": "one room" }
           ]
         }
       ]
@@ -182,11 +168,18 @@
     "model": "claude-sonnet-5-5"
   },
   {
-    "sent": "b372b5334ca98e8f5ff0eba0bcf28cac34dba6c72bd3c80ba580f96b5378228c",
+    "sent": "7d0f4ed97d0e954a42fd79035a03b687d45cc7cf2a89ec2cd3d44e74b8117e39",
     "name": "shared",
     "shape": "685c4cc6f6befb98fa2fc59d341961586e0bb5d26da184d5efdd356be987b43b",
     "value": {
       "shared": [
+        {
+          "wording": "the first link",
+          "in": [
+            { "answer": "B", "written": "the first link" },
+            { "answer": "D", "written": "the first link" }
+          ]
+        },
         {
           "wording": "the same questions",
           "in": [
@@ -195,10 +188,27 @@
           ]
         },
         {
-          "wording": "the first link",
+          "wording": "kept getting",
           "in": [
-            { "answer": "B", "written": "the first link" },
-            { "answer": "D", "written": "the first link" }
+            { "answer": "A", "written": "kept getting" },
+            { "answer": "B", "written": "kept getting" }
+          ]
+        }
+      ]
+    },
+    "model": "claude-sonnet-5-5"
+  },
+  {
+    "sent": "a242ab0b67452ac7e10e6bca9b8e160bc890317698ff68e5f0bd563348c235eb",
+    "name": "shared",
+    "shape": "685c4cc6f6befb98fa2fc59d341961586e0bb5d26da184d5efdd356be987b43b",
+    "value": {
+      "shared": [
+        {
+          "wording": "still went to a person",
+          "in": [
+            { "answer": "A", "written": "still went to a person" },
+            { "answer": "D", "written": "still go to a person" }
           ]
         }
       ]
