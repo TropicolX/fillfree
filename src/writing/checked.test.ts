@@ -656,7 +656,7 @@ describe('writing an answer', () => {
     const given: Answering = {
       question,
       entry: typedOnCard('Only the name its draft is held by.'),
-      maxLength: 400,
+      maxLength: 240,
       hint: 'No more than 3 sentences.',
       resume: 'Fleet Planner at Kelpline.',
       voice: ['short sentences'],
@@ -689,8 +689,14 @@ describe('writing an answer', () => {
       expect(asked, words).toContain(words);
     }
     expect(asked).not.toContain('Only the name');
-    // As long as its box takes.
-    expect(asked).not.toContain('70 to 120 words');
+    // No longer than its box takes.
+    const roomy = theirAi([{ value: { versions: [{ answer: said }] } }]);
+    const { maxLength: _, ...boxless } = given;
+    await writeAnswer(boxless, roomy.ask);
+    const length = (from: string | undefined) => /Each is \d+ to (\d+) words/.exec(from ?? '')?.[1];
+    const inBox = Number(length(asked));
+    expect(inBox).toBeGreaterThan(0);
+    expect(inBox).toBeLessThan(Number(length(roomy.provider.requests[0]?.messages[1]?.content)));
 
     const failed = theirAi([{ error: new ProviderError('unavailable', 'The model was removed.') }]);
     expect(await writeAnswer(given, failed.ask)).toBeUndefined();

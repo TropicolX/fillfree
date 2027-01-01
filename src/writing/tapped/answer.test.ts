@@ -150,6 +150,7 @@ describe('what code decides of it', () => {
   it('is shorter than that where they found the last one too long, and not for its tone', () => {
     expect(lengthOf(QUESTION, [], 'long')).toEqual([46, 78]);
     expect(lengthOf(QUESTION, [], 'formal')).toEqual([70, 120]);
+    expect(tappedOf({ ...FROM, found: 'long' }).length).toEqual([46, 78]);
     // A rule of the form still counts.
     const [least] = lengthOf(QUESTION, [{ kind: 'fewest-words', count: 200 }], 'long');
     expect(least).toBeGreaterThanOrEqual(200);
