@@ -22,7 +22,7 @@ export const FOR_ANYONE: Readonly<Record<StoryKind, Four>> = {
   lead: [
     'Something kept going wrong and everybody just worked around it',
     'A job kept getting put off because it wasn’t anybody’s',
-    'Everybody was doing the same thing in a different way',
+    'We all did the same thing differently and it kept causing trouble',
     'Nobody had written down how something was done, so people kept asking',
   ],
   learning: [
@@ -41,11 +41,11 @@ export const FOR_ANYONE: Readonly<Record<StoryKind, Four>> = {
     'I wrote down how something was done so new people could follow it',
     'I set something up so nobody had to do it by hand any more',
     'I made a simpler version of something everybody found confusing',
-    'I made something for one person and then other people wanted it too',
+    'I made something small for a problem that kept coming up',
   ],
   helping: [
-    'Somebody new was lost and didn’t like to ask',
-    'Somebody had far too much to do and it was getting to them',
+    'Somebody new didn’t know how to do something and didn’t like to ask',
+    'Somebody had been given a job that was too big for them',
     'Somebody was stuck on something I’d been stuck on before',
     'Somebody was about to give up on something they’d nearly finished',
   ],
