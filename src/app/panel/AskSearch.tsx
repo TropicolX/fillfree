@@ -99,6 +99,7 @@ export function AskSearch({
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
+          if (going) return;
           if (words.trim() !== '') {
             onSearch(words);
             return;
@@ -119,8 +120,15 @@ export function AskSearch({
             setEarly(false);
           }}
         />
-        {/* Waiting only while a search is on its way: pressed with the box empty, it says so. */}
-        <Button variant="secondary" type="submit" isDisabled={going}>
+        {/* Waiting only while a search is on its way, or what it found goes in: pressed with the box
+            empty, it says so. */}
+        <Button
+          variant="secondary"
+          type="submit"
+          isDisabled={going && taken !== undefined}
+          isPending={going && taken === undefined}
+          working="Searching"
+        >
           Search
         </Button>
       </form>

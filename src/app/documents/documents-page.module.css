@@ -176,12 +176,6 @@
   max-width: var(--select-name-width);
 }
 
-.problem {
-  margin: 0;
-  color: var(--error-text);
-  font: var(--type-body);
-}
-
 .resume {
   display: flex;
   flex-direction: column;

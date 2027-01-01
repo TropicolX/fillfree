@@ -176,6 +176,24 @@ describe('what’s waiting, counted in the rail', () => {
   });
 });
 
+it('says over every page that the browser’s offline, and what still works, only while it is', async () => {
+  let online = true;
+  Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => online });
+  try {
+    show();
+    const line = page.getByText('You’re offline.', { exact: false }).first();
+    await expect.element(line).not.toBeInTheDocument();
+    online = false;
+    dispatchEvent(new Event('offline'));
+    await expect.element(line).toBeVisible();
+    expect(page.getByRole('main').element().firstElementChild?.textContent).toMatch(
+      /^You’re offline\. Everything kept on this computer still works\. New jobs come in/u,
+    );
+  } finally {
+    Reflect.deleteProperty(navigator, 'onLine');
+  }
+});
+
 describe('the rail’s look', () => {
   /** A colour token as the browser gives a computed colour. */
   const token = (name: string) => {
@@ -229,9 +247,7 @@ describe('the rail’s look', () => {
       });
       const main = page.getByRole('main');
       await expect.element(main).toBeInTheDocument();
-      // Only the line that says they're offline, which is empty while they aren't.
-      expect([route, main.element().textContent]).toEqual([route, '']);
-      expect(main.element().childElementCount).toBe(1);
+      expect([route, main.element().childElementCount]).toEqual([route, 0]);
     }
   });
 
@@ -254,14 +270,8 @@ describe('the rail’s look', () => {
       flushSync(() => {
         root?.render(createElement(Shell, { pages }));
       });
-      const main = page.getByRole('main').element();
-      const panel = main.lastElementChild;
+      const panel = page.getByRole('main').element().firstElementChild;
       if (panel === null) throw new Error('No body');
-      // At the top: the line that says they're offline takes no room while it's empty.
-      expect(panel.getBoundingClientRect().top).toBeCloseTo(
-        main.getBoundingClientRect().top + Number.parseFloat(getComputedStyle(main).paddingTop),
-        0,
-      );
       const last = panel.lastElementChild?.getBoundingClientRect().bottom ?? 0;
       const style = getComputedStyle(panel);
       const foot =

@@ -115,7 +115,7 @@ it('says the browser’s offline while it is, and no longer', async () => {
   let online = false;
   Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => online });
   try {
-    show(createElement(Offline));
+    show(createElement(Offline, null, 'Forms still fill.'));
     const line = page.getByText('You’re offline.', { exact: false });
     await expect.element(line).toBeVisible();
     online = true;
@@ -123,7 +123,9 @@ it('says the browser’s offline while it is, and no longer', async () => {
     await expect.element(line).not.toBeInTheDocument();
     online = false;
     dispatchEvent(new Event('offline'));
-    await expect.element(page.getByRole('status')).toMatchTextContent(/^You’re offline\./);
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('You’re offline. Forms still fill.');
   } finally {
     Reflect.deleteProperty(navigator, 'onLine');
   }

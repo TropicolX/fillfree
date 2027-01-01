@@ -102,8 +102,11 @@ describe('the card that searches a box', () => {
     await press('Search');
 
     expect(onSearch).toHaveBeenCalledExactlyOnceWith('Port');
-    // While the search is on the page, the card takes no other.
-    await expect.element(card().getByRole('button', { name: 'Search' })).toBeDisabled();
+    // While the search is on the page, the card says so and takes no other.
+    const searching = card().getByRole('button', { name: 'Searching' });
+    await expect.element(searching).toHaveTextContent('Searching');
+    await searching.click({ force: true });
+    expect(onSearch).toHaveBeenCalledOnce();
     searched();
     await expect.element(card().getByRole('button', { name: 'Search' })).toBeEnabled();
   });

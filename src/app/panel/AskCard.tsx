@@ -391,7 +391,7 @@ function Asking({
   };
   const fillIn = (event: { preventDefault: () => void }) => {
     event.preventDefault();
-    if (taps.writing) return;
+    if (going || taps.writing) return;
     if (ask.with === 'list') {
       const choice = picked === null ? undefined : ask.choices[Number(picked)];
       if (choice !== undefined) {
@@ -883,9 +883,9 @@ function Asking({
                   key={writes ? 'write' : 'fill'}
                   variant="primary"
                   type="submit"
-                  isDisabled={busy && !taps.writing}
-                  isPending={taps.writing}
-                  {...(writes && { working: 'Writing it' })}
+                  isDisabled={busy && !going && !taps.writing}
+                  isPending={going || taps.writing}
+                  working={writes ? 'Writing it' : 'Filling'}
                   inert={landingNow}
                 >
                   {writes ? 'Write it' : 'Fill it in'}

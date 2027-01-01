@@ -828,6 +828,26 @@ describe('an open answer said rather than typed', () => {
     expect(onAnswer).toHaveBeenCalledWith('The sea air, and the early starts.');
   });
 
+  it('says the answer is going in where that takes a while, and sends it once', async () => {
+    const taking = Promise.withResolvers<undefined>();
+    const onAnswer = vi.fn(async () => {
+      await taking.promise;
+    });
+    show(asking({ with: 'words', lines: 'one', type: 'text' }, { question: OPEN, why: '' }), {
+      onAnswer,
+    });
+    const box = card().getByRole('textbox');
+    await userEvent.fill(box, 'The sea air.');
+    await userEvent.keyboard('{Enter}');
+    const filling = card().getByRole('button', { name: 'Filling' });
+    await expect.element(filling).toHaveTextContent('Filling');
+    await expect.element(filling).toHaveAttribute('aria-disabled', 'true');
+    await filling.click({ force: true });
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith('The sea air.');
+    taking.resolve(undefined);
+    await expect.element(card().getByRole('button', { name: 'Fill it in' })).toBeEnabled();
+  });
+
   it('stops listening once the answer is going in, so nothing rewrites it', async () => {
     const { Class, hears } = fakeRecognition();
     // The form takes its time: the answer is going in for the rest of the test.

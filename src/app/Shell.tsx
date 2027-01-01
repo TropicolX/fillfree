@@ -164,7 +164,9 @@ export function Shell({
       {/* Each page draws its own head on the brand ground and its body under it (DESIGN 7, "The
           working pages"). */}
       <main className={styles['headed']}>
-        <Offline />
+        <Offline>
+          Everything kept on this computer still works. New jobs come in when you’re back.
+        </Offline>
         <PageFrameContext.Provider value={frame}>{page}</PageFrameContext.Provider>
       </main>
     </div>

@@ -860,17 +860,6 @@
   font: var(--type-body);
 }
 
-.showItSaid {
-  margin: 0;
-  color: var(--panel-text);
-  font: var(--type-small);
-}
-
-/* Still there for a screen reader to hear change, and out of the way. */
-.showItSaid:empty {
-  position: absolute;
-}
-
 .showItWhy {
   margin: 0;
   color: var(--panel-muted);

@@ -110,6 +110,7 @@ export function AskTicks({
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
+        if (going) return;
         // Named as the form orders them, whatever order they were ticked in.
         const chosen = ask.choices.filter((_, index) => ticked.has(index));
         if (chosen.length > 0) {
@@ -143,7 +144,7 @@ export function AskTicks({
       {why !== '' && <p className={card['caption']}>{why}</p>}
       <div className={styles['foot']}>
         {/* Waiting only while an answer is on its way: pressed with none ticked, it says so. */}
-        <Button variant="primary" type="submit" isDisabled={going}>
+        <Button variant="primary" type="submit" isPending={going} working="Filling">
           Fill it in
         </Button>
         {skip}

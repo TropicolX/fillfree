@@ -1,8 +1,3 @@
-/* There from the start, so it's read out as it's filled: out of the page's way while it's empty. */
-.said:empty {
-  position: absolute;
-}
-
 /* One line on the highlighter, over the page: it needs the person to know, and passes by itself. */
 .offline {
   margin: 0 0 var(--space-3);

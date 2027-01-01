@@ -387,5 +387,6 @@ export async function openPage(
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   if (filled) await expect(SHOWN[route](page)).toBeVisible();
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+  await expect(page.getByRole('status').filter({ hasText: /^Loading / })).toHaveCount(0);
   await settled(page);
 }

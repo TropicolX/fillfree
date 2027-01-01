@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import styles from './offline.module.css';
+import { Told } from './Told';
 
 /*
  * The browser without a connection (DESIGN.md section 6, "Offline"): one line at the top of the
@@ -18,17 +19,19 @@ const listen = (changed: () => void) => {
 /** Whether the browser has no connection at all. One it has may still lead nowhere. */
 export const useOffline = (): boolean => useSyncExternalStore(listen, () => !navigator.onLine);
 
-/** The line itself, in a region that's there from the start, so it's read out as it comes. */
-export function Offline() {
+/**
+ * The line itself, said aloud once as it comes: what still works, and what comes back with the
+ * connection.
+ */
+export function Offline({ children }: { children: string }) {
   const offline = useOffline();
+  if (!offline) return null;
   return (
-    <div role="status" className={styles['said']}>
-      {offline && (
-        <p className={styles['offline']}>
-          <b>You’re offline.</b> Everything kept on this computer still works. New jobs come in when
-          you’re back.
-        </p>
-      )}
+    <div>
+      <p className={styles['offline']}>
+        <b>You’re offline.</b> {children}
+      </p>
+      <Told>{`You’re offline. ${children}`}</Told>
     </div>
   );
 }

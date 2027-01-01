@@ -2564,7 +2564,7 @@ describe('a company fillfree doesn’t know, on the Jobs page', () => {
     // Said once, by itself: the line that says what the search found says nothing meanwhile.
     const aloud = `${no} fillfree hasn’t looked there. To look, try again and say yes when your browser asks.`;
     await expect.element(page.getByRole('status').filter({ hasText: aloud })).toBeInTheDocument();
-    expect(said()).toBe('');
+    await expect.poll(said).toBe('');
     expect(asked).toEqual([]);
     // What they pasted is there to try again with.
     await expect.element(where()).toHaveValue('klp.example');
