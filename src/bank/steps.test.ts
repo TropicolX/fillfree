@@ -44,6 +44,9 @@ describe('a story told by tapping', () => {
     expect(stepsOf(entry())).toEqual(STEPS);
     expect(stepsOf(entry({ words: `${TOLD} It was freezing.` }))).toBeUndefined();
     expect(stepsOf(entry({ steps: undefined }))).toBeUndefined();
+    // Nobody else says a step, so a file that has one saying so is refused.
+    const byTheirAI = { ...STEPS, did: { words: 'I salted it', by: 'their AI' } };
+    expect(() => entry({ steps: byTheirAI })).toThrow();
     expect(
       stepsOf(entry({ shelf: 'answers', question: 'Why?', category: 'general' })),
     ).toBeUndefined();
