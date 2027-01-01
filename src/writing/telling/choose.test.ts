@@ -449,6 +449,9 @@ describe('the one that’s taken', () => {
         'The thing I’m proudest of is',
         'The one thing that I’m proud of is',
         'Something I’m proud of is',
+        'One of the things I’m most proud of is',
+        'My proudest moment was',
+        'One of my proudest moments was',
       ].map((back): [string, number, number, number] => [
         `“${back}”`,
         cost({ sentences: [say('The ramp drill at Kelpline.'), ...GOOD.sentences] }),
