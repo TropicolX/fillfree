@@ -199,6 +199,8 @@ const NOT_ERRORS = new Map([
 const NEVER_SAID = new Map([
   ['src/entrypoints/gallery/main.tsx', 'the component gallery, for tests and screenshots only'],
   ['src/jobs/asked/asked.ts', 'the words people search for jobs in, read and never said'],
+  ['src/questions/choices/by-theme.ts', 'what somebody can tap of a story of theirs'],
+  ['src/questions/choices/for-anyone.ts', 'what somebody can tap of a story of theirs'],
   ['src/questions/made-up-people.ts', 'made-up people’s stories and answers, for practice'],
   ['src/writing/examples.ts', 'answers their AI is shown, to learn how one is told'],
   ['src/writing/figures.ts', 'what their AI is told of the figures they didn’t confirm'],

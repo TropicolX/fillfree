@@ -1,4 +1,4 @@
-import type { StoryTheme } from '../../questions/themes';
+import type { StoryKind } from '../../questions/themes';
 
 /*
  * The order a story is told in (SPEC 4.14: "Code picks a shape: the order things are told in, not
@@ -20,9 +20,6 @@ export interface Shape {
   id: string;
   steps: readonly Step[];
 }
-
-/** A kind of story: a question's theme, or any other. */
-export type StoryKind = StoryTheme | 'any';
 
 const step = (say: string, ...from: readonly Tells[]): Step =>
   from.length === 0 ? { say } : { say, from };
