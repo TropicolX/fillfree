@@ -657,10 +657,10 @@ describe('what a draft made up', () => {
     const WOMAN = 'A worried woman had the wrong chart. I checked it.';
     expect(said('The patient had the wrong chart.', WOMAN)).toEqual([]);
     expect(said('The patient had the wrong chart.', 'Someone had the wrong chart.')).toEqual([]);
-    // The question's own are in it as they are for anybody.
+    // The question's own are in it, whatever their resume says.
     const asked = 'Tell us about a difficult patient.';
-    const told = WOMAN;
-    expect(madeUpIn('The patient was upset.', { told, asked, resume: 'Porter.' })).toEqual([]);
+    const given = { told: WOMAN, asked, resume: 'Porter.' };
+    expect(madeUpIn('The patient had the wrong chart.', given)).toEqual([]);
     // With nobody in it, a story gains one.
     expect(said('The patient had the wrong chart.', 'I checked the chart.')).toEqual([
       'The patient',
