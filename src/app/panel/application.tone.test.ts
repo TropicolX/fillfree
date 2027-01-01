@@ -66,6 +66,7 @@ describe('a delicate question’s answer said again in a tone', () => {
           // Never sent in a tone: what the profile names keeps it from being said as people.
           jobs: { now: [], left: [] },
           named: [],
+          resume: '',
         },
         { address: 'https://jobs.example/harbourline/deck-officer', title: TITLE },
       ],

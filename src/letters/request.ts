@@ -165,6 +165,13 @@ export function resumeOf(profile: Profile, most = MOST_RESUME) {
   return fitted(lines, most);
 }
 
+/** The most characters of the resume a story's request sends: who's telling it, not what it says. */
+const MOST_BESIDE_A_STORY = 3_500;
+
+/** The resume in words, with no tags to name its parts by, for a story's request (`telling.ts`). */
+export const resumeWords = (profile: Profile): string =>
+  resumeOf(profile, MOST_BESIDE_A_STORY).text.replace(/^\[[JP]\d+\] /gm, '');
+
 /** A story's facts they confirmed: one their AI drew out and they haven't isn't theirs yet. */
 export const confirmedOf = (entry: BankEntry): string[] =>
   entry.facts.filter(({ confirmed }) => confirmed).map(({ text }) => text);

@@ -128,6 +128,28 @@ describe('“Use another story” on a question’s card', () => {
     });
   });
 
+  it('tells another question’s story beside what they left in the box before they swapped back', async () => {
+    const third = story('story-5', 3, 'The fog came in, so I moved the crossing.', [], '');
+    const made = await looked(
+      (world) => {
+        world.bank = [ON_THEME, ALSO_ON, third];
+      },
+      [
+        ...FORM,
+        field('e6', 'Tell us about a time you had to adapt quickly.', { kind: 'longText' }),
+      ],
+    );
+    await made.app.writeDraft('e5');
+    made.app.swapDraft('e5', 'I swapped the ferry rota round, and asked first.');
+    await made.app.writeDraft('e5');
+    made.app.swapDraft('e5', 'I ran the night handover myself.');
+    expect(draftOf(made)?.from.id).toBe('story-7');
+    await made.app.writeDraft('e6');
+    expect(made.world.writings.at(-1)?.answering.shown?.beside).toEqual([
+      'I swapped the ferry rota round, and asked first.',
+    ]);
+  });
+
   it('asks nothing more once a request fails or is given up: a swap puts the next story in as they told it', async () => {
     const failed = await looked((world) => {
       world.written = 'fails';

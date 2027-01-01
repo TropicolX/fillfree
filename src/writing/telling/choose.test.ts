@@ -440,11 +440,40 @@ describe('the one that’s taken', () => {
         cost({ sentences: [...GOOD.sentences, say('It sailed an hour late.', [3])] }),
         1.4,
       ],
+      ...[
+        'I’m proudest of',
+        'I am really proud of',
+        'I’m very proud of',
+        'What I’m most proud of is',
+        'The one I’m most proud of is',
+        'The thing I’m proudest of is',
+        'The one thing that I’m proud of is',
+        'Something I’m proud of is',
+        'One of the things I’m most proud of is',
+        'My proudest moment was',
+        'One of my proudest moments was',
+      ].map((back): [string, number, number, number] => [
+        `“${back}”`,
+        cost({ sentences: [say('The ramp drill at Kelpline.'), ...GOOD.sentences] }),
+        cost({ sentences: [say(`${back} the ramp drill at Kelpline.`), ...GOOD.sentences] }),
+        2,
+      ]),
       ['too many words', cost(GOOD, { length: [40, 90] }), cost(GOOD, { length: [10, 20] }), 2],
       ['too few', cost(GOOD, { length: [40, 90] }), cost(GOOD, { length: [90, 120] }), 2],
     ];
     for (const [what, better, worse, by] of cases)
       expect(worse - better, what).toBeGreaterThanOrEqual(by);
+    // Said after the thing is named, it's what they think of it.
+    expect(cost(withMore('That’s the one I’m proud of.'))).toBe(
+      cost(withMore('That’s the one I’m fond of.')),
+    );
+    const starting = (words: string) => cost({ sentences: [say(words), ...GOOD.sentences] });
+    expect(starting('I made a ramp drill that I’m really proud of.')).toBe(
+      starting('I made a ramp drill that I’m really fond of.'),
+    );
+    expect(starting('The ramp drill at Kelpline is the one I’m proud of.')).toBe(
+      starting('The ramp drill at Kelpline is the one I’m fond of.'),
+    );
   });
 
   it('is as they told it where they told it themselves, with no thought put in', () => {

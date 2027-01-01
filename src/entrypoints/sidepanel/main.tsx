@@ -87,6 +87,7 @@ import { hooksFor } from '../../research/ai-hooks';
 import { whereIsJob } from '../../boards/where';
 import { writeAnswer } from '../../writing/checked';
 import { openingsFor } from '../../writing/openings';
+import { inTurn } from '../../writing/telling/in-turn';
 import { namedOn } from '../../writing/people';
 
 /** How long a capture card waits for the person's AI (to hear a story, or suggest views), in ms. */
@@ -407,18 +408,28 @@ async function start() {
     }),
     // A question the bank covers, written from one entry on their AI and checked in code, with one
     // more request where a sentence trips a tell-tale (SPEC 4.14): each let go when its card is
-    // skipped, or after 20 seconds, and logged against the application it's for. A question too
-    // short to tell its language is answered in its posting's.
+    // skipped, or after 20 seconds, and logged against the application it's for. A story is told to
+    // whoever reads for the job, and in another shape than their last; a question too short to tell
+    // its language is answered in its posting's.
     write: async (answering, { signal, application }) =>
-      writeAnswer(await withPostingAt(answering, application?.address), (task) =>
-        runOnYourAi(task, {
-          connections,
-          build: (connection) => providerFor(connection, working),
-          onDevice: () => readyOnDevice(deps.languageModel),
-          log: usage,
-          ...(application === undefined ? {} : { application }),
-          signal: AbortSignal.any([signal, AbortSignal.timeout(WRITING_TAKES_AT_MOST)]),
-        }),
+      inTurn(
+        settings,
+        await withPostingAt(
+          answering,
+          application?.address,
+          application === undefined ? undefined : { page: application.title },
+        ),
+        (told) =>
+          writeAnswer(told, (task) =>
+            runOnYourAi(task, {
+              connections,
+              build: (connection) => providerFor(connection, working),
+              onDevice: () => readyOnDevice(deps.languageModel),
+              log: usage,
+              ...(application === undefined ? {} : { application }),
+              signal: AbortSignal.any([signal, AbortSignal.timeout(WRITING_TAKES_AT_MOST)]),
+            }),
+          ),
       ),
     // What "Not quite me" teaches, kept as Settings keeps their choices.
     reasons: {

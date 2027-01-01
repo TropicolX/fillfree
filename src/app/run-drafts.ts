@@ -7,11 +7,10 @@ import { kindFromWording } from '../questions/kinds';
 import type { Asking } from '../questions/missing';
 import type { Checked } from '../writing/checked';
 import { examplesFor, fromOpenEntries, type DraftChange } from '../writing/draft-change';
-import { namedOn } from '../writing/people';
-import { jobsOf } from '../writing/tense';
+import { knownOf } from '../writing/known';
 import { voiceFor, voiceLines, type Polish, type VoiceChoice } from '../writing/voice';
 import type { Answering, Told } from '../writing/write';
-import { entriesFor, storyEach } from './panel/drafts';
+import { entriesFor, storiesOf, storyEach } from './panel/drafts';
 
 /*
  * A queued run's drafts (SPEC 4.14, "Ask only what's missing"): an open question on its page that
@@ -72,6 +71,8 @@ export function runDrafts(sources: RunDrafting) {
   // with those the application's earlier runs wrote from, read once a run.
   const tried = new Set<string>();
   const stories = new Map<string, string>();
+  // What its drafts say, and the entry each came from, for a story on a later page to be told beside.
+  const said: { words: string; from: string }[] = [];
   let earlier: Promise<void> | undefined;
   const heldBefore = () => {
     earlier ??= (async () => {
@@ -114,7 +115,7 @@ export function runDrafts(sources: RunDrafting) {
       ),
       chosen,
     );
-    const known = profile === undefined ? {} : { jobs: jobsOf(profile), named: namedOn(profile) };
+    const known = knownOf(profile);
     const each = storyEach(
       asked.map(({ question }) => question),
       entries,
@@ -152,6 +153,13 @@ export function runDrafts(sources: RunDrafting) {
         ...(changes.length === 0 ? {} : { changes }),
         ...(openings.length === 0 ? {} : { openings }),
         ...known,
+        shown: {
+          stories: storiesOf(entry, fit),
+          // As the bank is now: one made private or deleted since isn't shown.
+          beside: said.flatMap(({ words, from }) =>
+            entries.find(({ id }) => id === from)?.private === false ? [words] : [],
+          ),
+        },
       });
       for (const entry of tries) {
         const checked = await sources.write(answering(entry), signal).catch(() => undefined);
@@ -159,6 +167,7 @@ export function runDrafts(sources: RunDrafting) {
         if (notAnAnswer(checked)) continue;
         if (checked?.ok === true && checked.broken.length === 0) {
           drafted.push({ id: one.id, words: checked.words, from: entry.id });
+          said.push({ words: checked.words, from: entry.id });
           if (entry.shelf === 'stories') {
             stories.set(one.question, entry.id);
             await sources.stories
