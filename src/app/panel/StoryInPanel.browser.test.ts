@@ -74,15 +74,33 @@ describe('the story card in the side panel', () => {
   it('is answered with three taps', async () => {
     const { world, fields } = await besideAForm();
     const { about, did, ended } = ownChoices(DISAGREED);
+    await userEvent.click(page.getByRole('button', { name: 'Say where it was' }));
+    await userEvent.click(page.getByRole('button', { name: 'Volunteering' }));
 
     for (const words of [about.first[0], did.first[0], ended.first[0]])
       await userEvent.click(page.getByRole('button', { name: words }));
 
     const told = `${about.first[0]}. ${did.first[0]}. ${ended.first[0]}.`;
     await expect.element(page.getByRole('textbox', { name: DISAGREED })).toHaveValue(told);
-    expect(world.stories.map(([story]) => story.words)).toEqual([told]);
+    expect(world.stories.map(([story]) => [story.words, story.where?.name])).toEqual([
+      [told, 'Volunteering'],
+    ]);
+    // The question's own card takes the keyboard from the card just done.
+    await expect.element(page.getByRole('heading', { level: 2, name: DISAGREED })).toHaveFocus();
     await userEvent.click(page.getByRole('button', { name: 'Fill it in' }));
     await expect.poll(() => fields.find(({ id }) => id === 'e5')?.value).toBe(told);
+  });
+
+  it('says what comes of the taps, with an AI to write from them and without', async () => {
+    await besideAForm();
+    await expect.element(page.getByText('Three taps, and there’s your answer.')).toBeVisible();
+    root?.unmount();
+    document.body.replaceChildren();
+
+    await besideAForm(undefined, (made) => {
+      made.hasAi = true;
+    });
+    await expect.element(page.getByText('Three taps, then I’ll write it.')).toBeVisible();
   });
 
   it('is as they left it when they’re back from another tab', async () => {
@@ -123,6 +141,7 @@ describe('the story card in the side panel', () => {
     await userEvent.click(page.getByRole('button', { name: 'Skip' }));
 
     await expect.element(page.getByRole('textbox', { name: DISAGREED })).toHaveValue('');
+    await expect.element(page.getByRole('heading', { level: 2, name: DISAGREED })).toHaveFocus();
     expect(document.body.textContent).not.toContain('Your story is in the box.');
     expect(world.stories).toEqual([]);
   });
