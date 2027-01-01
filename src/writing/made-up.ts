@@ -242,7 +242,7 @@ function toldAsMine(text: string, told: string): string[] {
  */
 const SET_ABOUT = /^(?:decided|chose|opted|managed|pushed|started|began)$/u;
 const THEN_DOING =
-  /^ (?:to (?:\p{L}+ly )?(\p{L}+)|(?:\p{L}+ly )?(?!(?:\p{L}*thing|morning|evening)(?!\p{L}))(\p{L}+ing))(?!\p{L})/u;
+  /^ (?:to (?:(?!(?:(?:re|ap|sup|com|multi)ply|rely|fly|rally|tally) )\p{L}+ly )?(\p{L}+)|(?:\p{L}+ly )?(?!(?:\p{L}*thing|during|morning|evening)(?!\p{L}))(\p{L}+ing))(?!\p{L})/u;
 
 /**
  * What's no doing in any of its forms, as "I started to worry" makes them do no more than "I was

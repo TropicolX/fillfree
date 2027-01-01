@@ -567,11 +567,12 @@ describe('what a draft made up', () => {
       'I offered to swap two breaks.',
     ])
       expect(said(fair), fair).toEqual([]);
+    expect(madeUpIn('I decided to rely on her.', { told: 'We relied on her.' })).toHaveLength(1);
     // What's no doing after "I" is none after "I decided to" either, in any of its forms.
     const hers =
       'She could see the queue, was worried and had to be quick. They waited and had to stand by the gate. ' +
       'She realised it was late. She said something. She wondered why. We had to keep it moving. ' +
-      'The crew cover mornings. I rang her.';
+      'The crew cover mornings. They had a form for it, with a list, and we were short during the rush. I rang her.';
     for (const fair of [
       'I decided to see it from her side.',
       'I decided to be quick about it.',
@@ -584,6 +585,10 @@ describe('what a draft made up', () => {
       'I managed to keep it moving.',
       'I started something new.',
       'I started morning shifts.',
+      'I started during the rush.',
+      // A word that ends as "quickly" does, and is the doing itself.
+      'I decided to apply for it.',
+      'I decided to reply with a list.',
     ])
       expect(madeUpIn(fair, { told: hers }), fair).toEqual([]);
     // They said that themselves, whoever did it after.
