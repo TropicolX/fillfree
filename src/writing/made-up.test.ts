@@ -636,7 +636,7 @@ describe('what a draft made up', () => {
     const said = (added: string, known: string) => madeUp(added, { known });
     const LATE = 'It’s what catches you out at 3am.';
     for (const known of [
-      'Led 3 crews of 10.',
+      'Led 3 crews of 30.',
       'Led about three crews.',
       'I left after 3 years.',
       'Worked at 3 sites, and cut waste by 3%.',
