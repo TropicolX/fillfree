@@ -185,7 +185,7 @@ describe('what a story is told from', () => {
   });
 
   it('shows no story with nothing said in it', () => {
-    const empty = (id: string) => entry({ id, words: ' ', taps: ['It worked'] });
+    const empty = (id: string) => entry({ id, words: '', taps: ['It worked'] });
     const desk = entry({ id: 'c', words: 'I fixed the desk.' });
     expect(
       tellingOf(answering({ shown: { stories: [empty('a'), empty('b'), desk] } })).stories,
@@ -312,11 +312,13 @@ describe('what a story is told from', () => {
       return [telling.facts[0]?.text, telling.resume];
     };
     const asked = 'The ramp stuck, so I asked our Duty Manager for help.';
-    expect(from('Operations Manager', asked)).toEqual([asked, resume('Operations Manager')]);
-    expect(from('Femi Bello', 'The ramp stuck, and only Femi had the key.')).toEqual([
-      'The ramp stuck, and only someone had the key.',
-      resume('someone'),
-    ]);
+    for (const title of ['Operations Manager', 'Kelp Desk Supervisor'])
+      expect(from(title, asked)).toEqual([asked, resume(title)]);
+    for (const name of ['Femi Bello', 'Officer Bello'])
+      expect(from(name, `The ramp stuck, and only ${name} had the key.`)).toEqual([
+        'The ramp stuck, and only someone had the key.',
+        resume('someone'),
+      ]);
   });
 
   it('never takes the company it’s for for a person', () => {
