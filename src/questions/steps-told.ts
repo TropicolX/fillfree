@@ -25,7 +25,7 @@ const THEY_DID = theyDid(DONE);
 
 /** That there was a mistake, and not what it was: "I made a mistake in my first month." */
 const NAMED =
-  /(?<!\p{L})(?:made (?:\p{L}+ ){0,3}(?:mistake|error|mess)|(?:messed|screwed|slipped) up|got (?:it|this|something) wrong)(?!\p{L})/iu;
+  /(?<!\p{L})(?:made (?:\p{L}+ ){0,3}(?:mistake|error|mess)|(?:messed|screwed|slipped) up)(?!\p{L})/iu;
 /** The mistake itself: the first thing they did, or didn't. */
 const WENT_WRONG = theyDid(
   String.raw`(?:${DONE}|(?:forgot|missed|lost|broke|left|misread|misheard)(?!\p{L}))`,
