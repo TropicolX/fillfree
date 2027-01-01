@@ -192,7 +192,6 @@ export function isToldInAnother(told: string, language: Language): boolean {
       .map(heldBy)
       .some(
         (others) =>
-          others.length >= 2 &&
           others.length > its.length &&
           others.filter((word) => !its.includes(word)).length >= fewest,
       ) ||
