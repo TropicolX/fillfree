@@ -165,16 +165,12 @@
 }
 
 /* A sentence that's a name, and what it's about under it: the name is what's found at a glance. */
-.name,
-.more {
-  display: block;
-}
-
 .name {
   font-weight: 600;
 }
 
 .more {
+  display: block;
   margin-top: var(--space-0-5);
   color: var(--panel-muted);
   font: var(--type-body-wrap);
