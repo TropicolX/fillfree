@@ -123,7 +123,7 @@ describe('the parts a story answers', () => {
       'Tell us a few things about yourself. What drives you?',
       'Tell us about a few crossings you led. What went well?',
       'Tell us about any problem with our boats. What would you change?',
-      'Tell us about some problem with our boats. What would you change?',
+      'Tell us about some problem you had. What did you learn?',
       'Describe any crossing you led. What went well?',
       'Describe some work you did. What went well?',
       'Describe a tool for project work. What would you change?',
