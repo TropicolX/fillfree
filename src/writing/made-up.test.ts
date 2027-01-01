@@ -661,7 +661,7 @@ describe('what a draft made up', () => {
       '3am',
       '3 a.m.',
       'at 3',
-      'at 3 my manager came by the docks',
+      'at 3 my boxes came',
       'at 3 everyone left',
       'at 3 exactly',
       'by 03:30',

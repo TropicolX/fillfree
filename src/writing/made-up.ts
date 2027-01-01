@@ -74,8 +74,8 @@ const TWO = any('twice|both|second|couple|pair|another');
 
 const HOURS = 'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve'.split('|');
 
-/** What can follow an hour and never a count, or not at once: "at 3 we left", "a las 3 de la tarde". */
-const NO_THING = String.raw`(?:[ap]\.?m|h|uhr|heures|o’clock|in|on|at|by|to|till|until|from|before|after|and|or|but|so|then|when|while|as|because|if|for|with|every|most|each|an?|the|that|this|my|our|his|her|their|last|next|i|we|they|he|she|it|is|was|were|de)(?!\p{L})`;
+/** What can follow an hour and never a count: "at 3 we had customers", "à 3 heures". */
+const NO_THING = String.raw`(?:[ap]\.?m|h|heures|in|on|at|by|to|till|until|from|before|after|and|or|but|so|then|when|while|as|because|if|for|with|every|most|each|an?|the|that|this|my|our|his|her|their|last|next|i|we|they|he|she|it|is|was|were)(?!\p{L})`;
 
 /** What makes a number plainly a count: "3 crews", "3 new starters", "a 3-day course", "3%". */
 const OF_THINGS = String.raw`(?:[%+]|-\p{L}|(?!${NO_THING})\p{L}| (?!${NO_THING})(?:[\p{L}’-]+ ){0,2}(?:people|men|women|children|staff|[\p{L}’-]*[^s\P{L}]s)(?!\p{L}))`;
