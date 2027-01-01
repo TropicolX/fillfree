@@ -169,7 +169,9 @@ describe('the way to a job’s resume, under its ways', () => {
     await expect
       .element(page.getByText('fillfree couldn’t read what’s made for this job.'))
       .toBeVisible();
-    await expect.element(page.getByRole('link', { name: 'Write the cover letter it asks for' })).toBeVisible();
+    await expect
+      .element(page.getByRole('link', { name: 'Write the cover letter it asks for' }))
+      .toBeVisible();
     expect(tailor().elements()).toEqual([]);
     expect(logged).toContainEqual({
       level: 'warn',
