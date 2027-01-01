@@ -53,7 +53,7 @@ const HAPPENED: Readonly<Record<Language, string>> = {
 
 /** What somebody did, after "you": "built", "have led", "’ve really changed", but not "a boat you used" or "a boss you had". */
 const DID =
-  "(?: have| had|[’']ve|[’']d)? (?:\\p{L}+ly )?(?:(?!(?:used|liked|loved|admired|enjoyed|wanted|needed|expected|earned|attended|completed|received)(?!\\p{L}))\\p{L}{2,}ed|had(?= to)|built|led|made|ran|took|gave|held|won|lost|wrote|taught|found|set|put|kept|brought|dealt|drove|fought|fell|got|grew|laid|left|overcame|overcome|saw|sold|spent|stood|thought|told|went|did|done|began|broke|chose|caught|cut|felt|heard)";
+  "(?: have| had|[’']ve|[’']d)? (?:personally owned|(?:\\p{L}+ly )?(?:(?!(?:used|liked|loved|admired|enjoyed|wanted|needed|expected|earned|attended|completed|received|respected|trusted|owned|lived)(?!\\p{L}))\\p{L}{2,}ed|had(?= to)|built|led|made|ran|took|gave|held|won|lost|wrote|taught|found|set|put|kept|brought|dealt|drove|fought|fell|got|grew|laid|left|overcame|overcome|saw|sold|spent|stood|thought|told|went|did|done|began|broke|chose|caught|cut|felt|heard))";
 
 /** In "a crossing you led", what may come between: anything but what asks, or what no story is of. */
 const BETWEEN =
@@ -77,13 +77,29 @@ const WHAT = "ce qu(?:e|i|(?=[’']))|lo que|quello che|ciò che|det (?:du|ni|so
 /** "An example of your work", "ein Beispiel Ihrer Arbeit": it's theirs they're to tell about, and no story. */
 const THEIRS = ` (?:(?:of|von|aus|für|de|di|van|av|af|på) (?:${WHOSE})|ihrer|deiner|eurer)(?!\\p{L})`;
 
-/** What they'd do is no story: "a situation in which you would …". */
-const WOULD =
-  "(?: [\\p{L}’'-]+)* (?:you|we)(?:[’'](?:d|ll)| (?:would|could|can|will|might|may|should|want|hope|plan|need|expect))(?!\\p{L})(?! have)";
+/** ... nor is a kind of person or thing: "a project manager". */
+const KIND_OF = ' (?:managers?|management|levels?|plans?|tools?)(?!\\p{L})';
 
-/** ... nor is what's the employer's, or a kind of person or thing: "a problem in our industry", "a project manager". */
-const NOT_THEIRS =
-  '(?: \\p{L}+){0,3} (?:our|this)(?!\\p{L})| (?:managers?|management|levels?|plans?|tools?)(?!\\p{L})';
+/**
+ * Said in the past, as what's asked of a story is: "What did you do?", "How was it?". "How would you
+ * fix it?" and "What do you do first?" ask about what they're told of, which an answer has to name.
+ */
+const PAST: Readonly<Record<Language, string>> = {
+  en: `did|was|were|had|happened|went|came|got|made|you${DID}`,
+  de: 'war|waren|haben|hast|habt|hat|hatten?|sind|bist|wurden?|lief|ging|kam|endete|geschah|passierte',
+  fr: "avez|as|a|ont|étai(?:t|ent)|êtes|es|est-il arrivé|s[’']est",
+  es: '\\p{L}+(?:aste|iste|asteis|isteis|ó)|fue|fueron|era|has|ha|habéis|hizo|hubo',
+  nl: 'heb|hebt|hebben|heeft|was|waren|deed|ging|liep|had|hadden|werd|gebeurde|kwam',
+  pt: '\\p{L}+(?:aste|este|iste|ou|eu|iu)|foi|foram|era|fez|teve',
+  it: 'hai|ha|hanno|avete|è|era|erano|sei|fu|successe',
+  sv: 'gjorde|var|hände|gick|har|hade|blev|slutade|lärde|kom',
+  no: 'gjorde|var|skjedde|gikk|har|hadde|ble|endte|lærte|kom',
+  da: 'gjorde|var|skete|gik|har|havde|blev|endte|lærte|kom',
+};
+
+/** What's asked about the employer, and not of a story: "Where did you hear about us?". */
+const ABOUT_US =
+  '(?<!(?:tell|with|show|give|walk) )us|our|this (?:role|job|position|post|company|team)|uns|unser\\p{L}*|nous|notre|nos|nosotr[oa]s|nuestr[oa]s?|ons|onze?|nós|noss[oa]s?|noi|nostr[oaie]|oss|vår\\p{L}*|vores?';
 
 /** Words that join a clause to what's told as often as they ask: "en situation, hvor …". */
 const WHERE_OR_WHEN = new Set(
@@ -96,7 +112,7 @@ const WHY = new RegExp(
   'iu',
 );
 
-const word = (one: string) => `(?:${one})(?!${LETTER})`;
+const word = (one: string) => `(?:${one})(?!-?${LETTER})`;
 
 /** A part that asks for a story and nothing of it yet: "Tell us about a time …", "Describe a project …". */
 function asksForStory(asked: string, language: Language): boolean {
@@ -120,7 +136,7 @@ function asksForStory(asked: string, language: Language): boolean {
           'describe|explain|tell|share|outline|say|give|include|discuss|list|name|its|any',
           'and',
         ] as const);
-  const plain = `(?:${ONE[read]})(?: |(?<=[’']))(?:(?!${word(`${SMALL}|for|and|ideal|perfect|typical|normal`)})[\\p{L}’'-]+,? ){0,5}${word(HAPPENED[read])}(?!${WOULD}|${THEIRS}|${NOT_THEIRS})`;
+  const plain = `(?:${ONE[read]})(?: |(?<=[’']))(?:(?!${word(`${SMALL}|for|and`)})[\\p{L}’'-]+,? ){0,5}${word(HAPPENED[read])}(?!${THEIRS}|${KIND_OF})`;
   const didIt = `(?:(?:an?|one|something|${MOST})(?!${LETTER})${BETWEEN}|(?<=about )when) you${DID}(?!${LETTER})`;
   const story = new RegExp(
     `(?:${telling})(?:[ -](?:${SMALL})(?!${LETTER}))* (?:${read === 'en' ? `${plain}|${didIt}` : plain})`,
@@ -131,18 +147,28 @@ function asksForStory(asked: string, language: Language): boolean {
   const more = `${asks}|${WHOSE}|${tell}|${WHAT}`;
   // After a comma "die" or "la" may only start a clause, so "the" counts there in English alone.
   const listed = read === 'en' ? `${more}|the` : more;
+  // "And" may go on to ask for anything. In English what they did goes on with the story.
+  const goesOn = read === 'en' ? `(?! you(?!${LETTER})|${DID}(?!${LETTER}))` : '';
   return !new RegExp(
-    `(?:[,:;(–—]|\\s-)\\s*${word(listed)}|(?<!(?<!${LETTER})(?:${THEM})) (?:${and}|${TAKING_IN}) ${word(`${more}|${THE}`)}`,
+    `(?:[,:;(–—]|\\s-)\\s*${word(listed)}|(?<!(?<!${LETTER})(?:${THEM})) (?:(?:${and}|ed|&)(?!${LETTER})${goesOn}|(?:${TAKING_IN}) ${word(`${more}|${THE}`)})`,
     'iu',
   ).test(part.slice(story.index + story[0].length));
 }
 
+/** A part that asks for more of a story: in the past, not about the employer, and not only why. */
+const asksOfIt = (part: string, language: Language): boolean =>
+  new RegExp(`(?<!${LETTER})(?:${PAST[language]}|${PAST.en})(?!${LETTER})`, 'iu').test(part) &&
+  !new RegExp(`(?<!${LETTER})(?:${ABOUT_US})(?!${LETTER})`, 'iu').test(part) &&
+  !WHY.test(part);
+
 /**
  * The parts a story answers one at a time: all of them but a first that only asks for the story
  * ("Tell us about a time a plan fell through. What did you do, and how did it end?"), as telling it
- * is what answers that. Where all that's left is why, it's all of them.
+ * is what answers that. Where nothing after it asks for more of the story, it's all of them.
  */
 export function partsOfStory(parts: readonly string[], language: Language = 'en'): string[] {
   const [first = '', ...rest] = parts;
-  return rest.some((part) => !WHY.test(part)) && asksForStory(first, language) ? rest : [...parts];
+  return rest.some((part) => asksOfIt(part, language)) && asksForStory(first, language)
+    ? rest
+    : [...parts];
 }

@@ -33,8 +33,10 @@ describe('the parts a story answers', () => {
       'Tell us about a time you could have done better.',
       'Describe a decision you made that you would make differently now.',
       'Tell us about a time you failed (200 words at most).',
+      'Tell us about a time you failed and had to start again.',
       'Tell us about your last project.',
       'Describe a keel you laid.',
+      'Describe one launch where you personally owned the ramp.',
     ])
       expect(answered(`${asks} What did you do, and how did it end?`), asks).toEqual([
         'What did you do',
@@ -62,6 +64,12 @@ describe('the parts a story answers', () => {
       ['it', 'Parlaci di un’esperienza difficile.', 'Cosa hai fatto?'],
     ] as const)
       expect(answered(`${asks} ${first}`, language), asks).toEqual([first]);
+  });
+
+  it('are what’s asked of it with no “did” either', () => {
+    expect(answered('Describe a hard crossing you led and how you planned it.')).toEqual([
+      'How you planned it.',
+    ]);
   });
 
   it('are all of them where the first asks something of its own', () => {
@@ -142,6 +150,14 @@ describe('the parts a story answers', () => {
       'Describe a plan for a project. What would you do first?',
       'Describe a crossing you led, highlighting your role. What was the result?',
       'Describe a crossing you led and explain your role. What was the result?',
+      'Tell us about a time you failed and one thing it taught you. How did it end?',
+      'Describe a crossing you led & your role. How did it end?',
+      'Describe a crossing you led. What interests you about this role?',
+      'Describe a crossing you led. Where did you hear about us?',
+      'Describe a crossing you led. When can you start?',
+      'Describe a decision-making habit. How did it help?',
+      'Describe a harbour you lived in. What did it have?',
+      'Describe a project manager you had. What did they do well?',
       'Describe a crossing you led, and explain how you planned it. What was the result?',
       'Tell us when you learned to sail. What did you learn?',
       'Describe a boat you used. What did you like?',
@@ -185,6 +201,12 @@ describe('the parts a story answers', () => {
       ['it', 'Raccontaci quando puoi iniziare.', 'Cosa sai fare?'],
       ['sv', 'Beskriv din roll i ett projekt.', 'Vad gjorde du?'],
       ['de', 'Nennen Sie eine Stärke.', 'Wie setzen Sie sie ein?'],
+      ['de', 'Beschreiben Sie ein Problem in unserem Hafen.', 'Wie würden Sie es lösen?'],
+      ['de', 'Beschreiben Sie ein Projekt.', 'Wie haben Sie von uns gehört?'],
+      ['fr', 'Décrivez un problème que vous aimeriez résoudre.', 'Que feriez-vous ?'],
+      ['es', 'Describe un problema de nuestro puerto.', '¿Cómo lo resolverías?'],
+      ['fr', 'Décrivez un projet et précisez votre rôle.', 'Quel était le résultat ?'],
+      ['pt', 'Descreva um projeto e os resultados.', 'O que aprendeu?'],
       ['de', 'Geben Sie uns ein Beispiel Ihrer Arbeit.', 'Was war schwierig?'],
       ['es', 'Danos un ejemplo de tu trabajo.', '¿Qué fue difícil?'],
       ['fr', 'Citez une qualité.', 'Comment vous aide-t-elle ?'],
