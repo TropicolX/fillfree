@@ -210,6 +210,9 @@ describe('what a draft made up', () => {
       ['My manager forgot to ring the office, so I did the next day.', 'I rang the office.'],
       ['My manager didn’t ring the office, so I did the next day.', 'I rang the office.'],
       ['My manager didn’t ring the office, so I did it.', 'I rang the office.'],
+      ['My manager didn’t ring the office, so I did in the end.', 'I rang the office.'],
+      ['My manager didn’t ring the office, so I did later that day.', 'I rang the office.'],
+      ['My manager didn’t ring the office, so I did at lunch.', 'I rang the office.'],
       ['If I hadn’t apologised they’d have left.', 'I apologised.'],
     ];
     for (const [more, added] of cases) {
@@ -314,6 +317,9 @@ describe('what a draft made up', () => {
       ['I didn’t ring the office, so I did the rota.', 'I rang the office.'],
       ['I didn’t ring the office, but I did email them.', 'I rang the office.'],
       ['I didn’t ring the office, so I did what I could.', 'I rang the office.'],
+      ['I didn’t ring the office, but I did eventually email them.', 'I rang the office.'],
+      ['I didn’t ring the office, but I did in the end email them.', 'I rang the office.'],
+      ['I didn’t ring the office, but I did at least email them.', 'I rang the office.'],
       [
         'When we couldn’t open the app we left.',
         'When we couldn’t open the app we called the office.',
