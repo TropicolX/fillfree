@@ -695,7 +695,7 @@ describe('what a draft made up', () => {
     for (const hours of [
       'the 3 to 11 shifts',
       '3-11 weekdays',
-      '3pm-11 most weeks',
+      '3pm-11 jobs',
       '3-to-11 jobs',
     ])
       expect(said('It was quiet by 11pm.', `Led 11 crews. I had ${hours}.`), hours).toEqual([]);
