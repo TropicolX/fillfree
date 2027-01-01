@@ -20,7 +20,7 @@ const SMALL =
   'us|me|a|bit|little|more|briefly|in|detail|about|of|with|through|sie|uns|mir|bitte|kurz|von|über|nous|moi|brièvement|détail|de|sobre|brevemente|detalle|detalhe|di|ci|ons|over|kort|oss|os|om|gärna|gjerne|gerne';
 
 /** "Your hardest", "the most difficult", "my worst". */
-const MOST = '(?:your|the) (?:most \\p{L}+|\\p{L}+est|best|worst|last)';
+const MOST = '(?:your|the) (?:most (?!relevant|recent)\\p{L}+|\\p{L}+est|best|worst|last)';
 
 /** One of something, in each language. */
 const ONE: Readonly<Record<Language, string>> = {
@@ -51,9 +51,9 @@ const HAPPENED: Readonly<Record<Language, string>> = {
   da: '\\p{L}*(?:situation|lejlighed|eksempel|erfaring|oplevelse|projekt|problem|udfordring|fejl|konflikt|beslutning|uenighed|succes|gang|hændelse|krise)',
 };
 
-/** What somebody did, after "you": "built", "have led", "’ve really changed". */
+/** What somebody did, after "you": "built", "have led", "’ve really changed", but not "a boat you used" or "a boss you had". */
 const DID =
-  "(?: have| had|[’']ve|[’']d)? (?:\\p{L}+ly )?(?:\\p{L}{2,}ed|built|led|made|ran|took|gave|held|won|lost|wrote|taught|found|set|put|kept|brought|dealt|drove|fought|fell|got|grew|had|knew|laid|left|met|overcame|overcome|saw|sold|spent|stood|thought|told|went|did|done|began|broke|chose|caught|cut|felt|heard)";
+  "(?: have| had|[’']ve|[’']d)? (?:\\p{L}+ly )?(?:(?!(?:used|liked|loved|admired|enjoyed|wanted|needed|expected|earned|attended|completed|received)(?!\\p{L}))\\p{L}{2,}ed|had(?= to)|built|led|made|ran|took|gave|held|won|lost|wrote|taught|found|set|put|kept|brought|dealt|drove|fought|fell|got|grew|laid|left|overcame|overcome|saw|sold|spent|stood|thought|told|went|did|done|began|broke|chose|caught|cut|felt|heard)";
 
 /** In "a crossing you led", what may come between: anything but what asks, or what no story is of. */
 const BETWEEN =
@@ -69,14 +69,21 @@ const THEM = 'you|sie|du|ihr|vous|toi|tú|usted|você|tu|lei|u|jij|je|dere|i';
 
 /** What goes on to ask more: "…, including your role", "… and explaining how". */
 const TAKING_IN =
-  'including|highlighting|explaining|describing|outlining|detailing|covering|noting|stating|showing|focusing on|along with|as well as|plus';
+  'including|highlighting|explaining|describing|outlining|detailing|covering|noting|stating|showing|focusing on|along with|as well as|plus|sowie|samt|inklusive|einschließlich|ainsi que|y compris|incluyendo|así como|incluindo|assim como|incluso|compreso|inclusief|evenals|inkludert|herunder';
+
+/** "What", said with no question word: "ce que vous avez fait". */
+const WHAT = "ce qu(?:e|i|(?=[’']))|lo que|quello che|ciò che|det (?:du|ni|som|i)";
 
 /** "An example of your work", "ein Beispiel Ihrer Arbeit": it's theirs they're to tell about, and no story. */
 const THEIRS = ` (?:(?:of|von|aus|für|de|di|van|av|af|på) (?:${WHOSE})|ihrer|deiner|eurer)(?!\\p{L})`;
 
 /** What they'd do is no story: "a situation in which you would …". */
 const WOULD =
-  "(?: [\\p{L}’'-]+)* you(?:[’'](?:d|ll)| (?:would|could|can|will|might|may|should|want|hope|plan|need|expect))(?!\\p{L})(?! have)";
+  "(?: [\\p{L}’'-]+)* (?:you|we)(?:[’'](?:d|ll)| (?:would|could|can|will|might|may|should|want|hope|plan|need|expect))(?!\\p{L})(?! have)";
+
+/** ... nor is what's the employer's, or a kind of person or thing: "a problem in our industry", "a project manager". */
+const NOT_THEIRS =
+  '(?: \\p{L}+){0,3} (?:our|this)(?!\\p{L})| (?:managers?|management|levels?|plans?|tools?)(?!\\p{L})';
 
 /** Words that join a clause to what's told as often as they ask: "en situation, hvor …". */
 const WHERE_OR_WHEN = new Set(
@@ -110,10 +117,10 @@ function asksForStory(asked: string, language: Language): boolean {
           'en',
           ASKS.source,
           'what|why|how|which|who',
-          'describe|explain|tell|share|outline|say',
+          'describe|explain|tell|share|outline|say|give|include|discuss|list|name|its|any',
           'and',
         ] as const);
-  const plain = `(?:${ONE[read]})(?: |(?<=[’']))(?:(?!${word(`${SMALL}|for|and`)})[\\p{L}’'-]+,? ){0,5}${word(HAPPENED[read])}(?!${WOULD}|${THEIRS})`;
+  const plain = `(?:${ONE[read]})(?: |(?<=[’']))(?:(?!${word(`${SMALL}|for|and|ideal|perfect|typical|normal`)})[\\p{L}’'-]+,? ){0,5}${word(HAPPENED[read])}(?!${WOULD}|${THEIRS}|${NOT_THEIRS})`;
   const didIt = `(?:(?:an?|one|something|${MOST})(?!${LETTER})${BETWEEN}|(?<=about )when) you${DID}(?!${LETTER})`;
   const story = new RegExp(
     `(?:${telling})(?:[ -](?:${SMALL})(?!${LETTER}))* (?:${read === 'en' ? `${plain}|${didIt}` : plain})`,
@@ -121,9 +128,11 @@ function asksForStory(asked: string, language: Language): boolean {
   ).exec(part);
   if (story === null) return false;
   // Anything of theirs it goes on to ask for: ": what happened", ", your role in it", "and explain".
-  const more = `${asks}|${WHOSE}|${tell}`;
+  const more = `${asks}|${WHOSE}|${tell}|${WHAT}`;
+  // After a comma "die" or "la" may only start a clause, so "the" counts there in English alone.
+  const listed = read === 'en' ? `${more}|the` : more;
   return !new RegExp(
-    `(?:[,:;(–—]|\\s-)\\s*${word(more)}|(?<!(?<!${LETTER})(?:${THEM})) (?:${and}|${TAKING_IN}) ${word(`${more}|${THE}`)}`,
+    `(?:[,:;(–—]|\\s-)\\s*${word(listed)}|(?<!(?<!${LETTER})(?:${THEM})) (?:${and}|${TAKING_IN}) ${word(`${more}|${THE}`)}`,
     'iu',
   ).test(part.slice(story.index + story[0].length));
 }

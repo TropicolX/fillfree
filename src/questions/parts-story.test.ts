@@ -144,6 +144,16 @@ describe('the parts a story answers', () => {
       'Describe a crossing you led and explain your role. What was the result?',
       'Describe a crossing you led, and explain how you planned it. What was the result?',
       'Tell us when you learned to sail. What did you learn?',
+      'Describe a boat you used. What did you like?',
+      'Tell us about the best skipper you had. What did they do well?',
+      'Tell us about a problem in our harbour. How would you fix it?',
+      'Describe the most important problem we should solve. How would you start?',
+      'Tell us about a project manager you look up to. What do they do well?',
+      'Describe a typical project. What do you do first?',
+      'Describe your most relevant experience. What did you learn?',
+      'Describe a crossing you led, the boat you took, and what you learned.',
+      'Describe a crossing you led and discuss the risks. What did you learn?',
+      'Describe a project and its cost. What did you learn?',
     ])
       expect(answered(question), question).toEqual(partsOf(question));
     expect(answered('Beschreiben Sie, was Sie gebaut haben. Warum war es wichtig?', 'de')).toEqual([
@@ -184,7 +194,9 @@ describe('the parts a story answers', () => {
       ['es', 'Describe un proyecto y tu papel.', '¿Cuál fue el resultado?'],
       ['fr', 'Décrivez un projet et votre rôle.', 'Quel était le résultat ?'],
       ['it', 'Descrivi un progetto e la tua parte.', 'Cosa hai fatto?'],
-      ['fr', 'Présentez-nous un projet et ce que vous avez fait.', 'Pourquoi ?'],
+      ['fr', 'Présentez-nous un projet et ce que vous avez fait.', 'Quel était le résultat ?'],
+      ['de', 'Beschreiben Sie ein Projekt sowie Ihre Rolle.', 'Was war das Ergebnis?'],
+      ['es', 'Describe un proyecto, incluyendo tu papel.', '¿Cuál fue el resultado?'],
       ['sv', 'Beskriv ett projekt och din roll.', 'Vad gjorde du?'],
     ] as const)
       expect(answered(`${asks} ${next}`, language), asks).toEqual([asks, next]);
