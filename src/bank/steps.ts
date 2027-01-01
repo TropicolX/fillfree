@@ -18,7 +18,10 @@ export const given = (steps: Steps): (Step & { step: keyof Steps })[] =>
   });
 
 /** A step's words as a sentence: a tap has no full stop. */
-const asSentence = (words: string) => (/[.!?…]$/u.test(words) ? words : `${words}.`);
+const asSentence = (words: string) => {
+  const said = words.trim();
+  return /[.!?…]$/u.test(said) ? said : `${said}.`;
+};
 
 /** The steps as one telling: what the story's entry keeps as its words. */
 export const asTold = (steps: Steps): string =>
