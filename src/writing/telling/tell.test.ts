@@ -113,6 +113,38 @@ describe('what a story is told from', () => {
     expect(facts).toEqual([{ tells: 'ended', text: 'It worked' }]);
   });
 
+  it('is each step they tapped, and says which is in their own words', () => {
+    const steps = {
+      started: { words: 'The ramp was iced over and the ferry was due', by: 'tap' },
+      did: { words: 'I asked Femi to salt it', by: 'them' },
+      ended: { words: 'They held it, and nobody minded', by: 'tap' },
+    };
+    const words =
+      'The ramp was iced over and the ferry was due. I asked Femi to salt it. They held it, and nobody minded.';
+    const people = [{ name: 'Femi', as: 'someone' }];
+    const facts = [
+      { tells: 'started', text: 'The ramp was iced over and the ferry was due' },
+      { tells: 'did', text: 'I asked someone to salt it', isTheirs: true },
+      { tells: 'ended', text: 'They held it, and nobody minded' },
+    ];
+    expect(tellingOf(answering({}, { words, steps, people })).facts).toEqual(facts);
+    expect(
+      tellingOf(
+        answering(
+          {},
+          {
+            words: words.replace(' I asked Femi to salt it.', ''),
+            steps: { ...steps, did: null },
+          },
+        ),
+      ).facts,
+    ).toEqual([facts[0], facts[2]]);
+    // Once they've written over it, it's a story in their own words.
+    expect(tellingOf(answering({}, { words: WORDS, steps })).facts).toEqual([
+      { tells: 'said', text: WORDS },
+    ]);
+  });
+
   it('runs about as long as they told it, and longer where they only tapped', () => {
     const thirty = (word: string) => Array.from({ length: 30 }, () => word).join(' ');
     const ninety = ['rope', 'deck', 'buoy'].map(thirty);

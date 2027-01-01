@@ -20,6 +20,20 @@ export interface Fact {
   /** What of the story it is, or `said` where they told it in their own words. */
   tells: Tells | 'said' | 'detail';
   text: string;
+  /** Whether a step of a story they tapped is in their own words. */
+  isTheirs?: boolean;
+}
+
+/**
+ * Whether a story is told in their own words: all of it, and not only a step among their taps. A
+ * fact they confirmed beside it says nothing of how it's told.
+ */
+export function isTold(facts: readonly Fact[]): boolean {
+  const steps = facts.filter(({ tells }) => tells !== 'detail');
+  return (
+    steps.some(({ tells }) => tells === 'said') ||
+    (steps.length > 0 && steps.every(({ isTheirs }) => isTheirs === true))
+  );
 }
 
 /** What a story is told from: all of it already fit to send, with no name, pay or private entry. */
@@ -161,7 +175,12 @@ function pagesOf(telling: Telling): PageText[] {
     ...page('the question, split into its parts', parts.length > 1 ? numbered(parts) : undefined),
     ...page(
       'the facts: what happened, as they told it',
-      numbered(facts.map(({ tells, text }) => `${SAID_AS[tells]}: ${text}`)),
+      numbered(
+        facts.map(
+          ({ tells, text, isTheirs }) =>
+            `${SAID_AS[tells]}${isTheirs === true ? ', in their own words' : ''}: ${text}`,
+        ),
+      ),
     ),
     ...page('their answers already on this form', beside.join('\n\n')),
     ...page('how they write, from their own writing and their choices', voice.join('\n')),
@@ -179,7 +198,8 @@ function pagesOf(telling: Telling): PageText[] {
 /** The numbers of the facts a step is told from: theirs in their own words tell any of it. */
 const numbersFor = (facts: readonly Fact[], tells: readonly Tells[]): number[] =>
   facts.flatMap((fact, at) =>
-    tells.some((one) => one === fact.tells) || (tells.length > 0 && fact.tells === 'said')
+    tells.some((one) => one === fact.tells) ||
+    (tells.length > 0 && (fact.tells === 'said' || fact.isTheirs === true))
       ? [at + 1]
       : [],
   );
@@ -229,7 +249,7 @@ const ONE_THOUGHT = {
 
 /** How the facts go in: a tap is fillfree's words, so said in others; their own are the best there are. */
 const factsIn = (facts: readonly Fact[], length: Length): string =>
-  facts.some(({ tells }) => tells === 'said')
+  isTold(facts)
     ? [
         'Use every fact that matters to the question, down to the small particulars. Where they told it in their own words, those are the best there are: keep the ones that sound like them, start where they start, and only put right what’s wrong.',
         ONE_THOUGHT[endsBadly(facts) ? 'ended badly' : 'ended well'],
@@ -240,7 +260,14 @@ const factsIn = (facts: readonly Fact[], length: Length): string =>
           ? 'Every other sentence is theirs, told once.'
           : 'Every other sentence is theirs, told once and no longer than they told it.',
       ].join(' ')
-    : 'Use every fact, down to the small particulars, in other plain words than theirs where you can do it without making it neater or vaguer.';
+    : [
+        'Use every fact, down to the small particulars, in other plain words than theirs where you can do it without making it neater or vaguer.',
+        ...(facts.some(({ isTheirs }) => isTheirs)
+          ? [
+              'But what’s in their own words is the best there is: keep the ones that sound like them.',
+            ]
+          : []),
+      ].join(' ');
 
 /** A rule of the question's that how many words it runs to doesn't carry. */
 function ruleWords({ kind, ...rule }: Rule): string | undefined {
@@ -257,7 +284,6 @@ function taskOf(telling: Telling): string {
   const { parts, facts, shape, length, examples, beside = [], changes = [], language } = telling;
   const { where, also = [], isClose = false, asksFit = false, wrong = [] } = telling;
   const [least, most] = length;
-  const isToldByThem = facts.some(({ tells }) => tells === 'said');
   const order = shape.steps.flatMap(({ say, from = [] }) => {
     const used = numbersFor(facts, from);
     // A step told from what they never gave would read as one to make up.
@@ -274,7 +300,7 @@ function taskOf(telling: Telling): string {
       ? undefined
       : 'The answers by other people are theirs. Take from them only how they are told: none of their words, phrases or facts can appear in yours.',
     // What they tapped is in fillfree's words, so there's no wording of theirs to keep to.
-    isClose && isToldByThem
+    isClose && isTold(facts)
       ? 'Tell it in the order they did, and keep it close to how they said it: their words and their sentences, with only what’s wrong put right.'
       : `Tell it in this order. It’s an order, not a list to tick off, so leave out a step with nothing true to say:\n${order.join('\n')}`,
     parts.length > 1

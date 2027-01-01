@@ -1,4 +1,5 @@
 import { isNamed } from '../../bank/entry';
+import { given, stepsOf } from '../../bank/steps';
 import { numbersIn } from '../../questions/facts';
 import { partsOfStory } from '../../questions/parts-story';
 import { brokenBy } from '../../questions/rules';
@@ -26,7 +27,7 @@ import {
 import { chosen, type Judged, type Refused } from './choose';
 import { lengthFor } from './length';
 import { nextShape } from './shapes';
-import { tellTask, type Fact, type Telling, type Versions } from './telling';
+import { isTold, tellTask, type Fact, type Telling, type Versions } from './telling';
 
 /*
  * A story they've told, written as an answer (SPEC 4.14, "Answers that sound like a person wrote
@@ -70,18 +71,31 @@ function isSaid(fact: string, words: string): boolean {
   return shareOf(fact, words) >= SAID_ALREADY && [...numbersIn(fact)].every((one) => said.has(one));
 }
 
-/** A story's facts: their words, what they confirmed that those don't say, and how it ended. */
+/**
+ * A story's facts: their words, or each step they tapped, what they confirmed that those don't say,
+ * and how it ended.
+ */
 function factsOf(answering: Answering): Fact[] {
-  const { facts, taps } = answering.entry;
+  const { entry } = answering;
+  const { facts, taps } = entry;
   const theirs = sayingOf(answering);
   const told = confirmedIn(answering);
   const words = theirs(told);
+  const steps = stepsOf(entry);
   // Told apart as they gave them: a sum said by how big it is has no number left to tell it by.
   const details = facts
     .filter(({ confirmed, text }) => confirmed && !isSaid(text, told))
     .map(({ text }) => theirs(text));
   return [
-    ...(words === '' ? [] : [{ tells: 'said' as const, text: words }]),
+    ...(steps === undefined
+      ? words === ''
+        ? []
+        : [{ tells: 'said' as const, text: words }]
+      : given(steps).map(({ step, words: one, by }) => ({
+          tells: step,
+          text: theirs(confirmedIn({ ...answering, entry: { ...entry, words: one } })),
+          ...(by === 'them' ? { isTheirs: true } : {}),
+        }))),
     ...details.map((text) => ({ tells: 'detail' as const, text })),
     ...taps.map((tap) => ({ tells: 'ended' as const, text: asItEnded(tap) })),
   ];
@@ -133,7 +147,7 @@ export function tellingOf(answering: Answering): Telling {
     length: lengthFor(
       facts.map(({ text }) => text),
       rules,
-      facts.some(({ tells }) => tells === 'said'),
+      isTold(facts),
     ),
     examples: EXAMPLES,
     ...(shown.job === undefined ? {} : { job: shown.job }),
