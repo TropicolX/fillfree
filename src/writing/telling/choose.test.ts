@@ -106,6 +106,12 @@ describe('a version', () => {
     ).toContain('their product');
   });
 
+  it('has in it who the question says is', () => {
+    const boss = withMore('My manager came down to look.');
+    expect(why(boss)).toEqual(['a person']);
+    expect(why(boss, { question: 'When did you disagree with your manager?' })).toEqual([]);
+  });
+
   it('has nobody a he or a she that they never said was one', () => {
     const { words, refused } = judged(withMore('One of them said she was happy to stay.'), TELLING);
     expect(words).toContain('One of them said they were happy to stay.');

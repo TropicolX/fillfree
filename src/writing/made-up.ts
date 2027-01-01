@@ -13,6 +13,7 @@ import {
   HE_OR_SHE,
   NEXT_DONE,
   NO_DOING,
+  NOT_IN_THE_STORY,
   NOT_ALL_WELL,
   PEOPLE,
   RESULTS,
@@ -59,6 +60,8 @@ export interface Given {
   told: string;
   /** How it ended, as they gave it, where the draft tells a story. */
   ending?: string;
+  /** The question, for who it says is in the story: "a difficult customer". */
+  asked?: string;
   /** What else is known: their resume, the question, the job. It accounts for names and numbers. */
   known?: string;
   /** The company applied to. */
@@ -111,7 +114,7 @@ const timesOfDayBeyond = (text: string, known: string, numbers: ReadonlySet<stri
 
 /** What a draft says that nothing they gave accounts for, each kind of thing once. */
 export function madeUpIn(answer: string, given: Given): MadeUp[] {
-  const { known = '', company = '', isEnglish = true, sums = '' } = given;
+  const { known = '', asked = '', company = '', isEnglish = true, sums = '' } = given;
   const text = curled(answer);
   const told = curled(given.told).replace(SO_I_DID, ' $2 $1');
   const all = [told, curled(known), curled(company)].join('\n');
@@ -131,15 +134,20 @@ export function madeUpIn(answer: string, given: Given): MadeUp[] {
   // An opinion claims nothing, unless it's of what they did: "I believe I led it well".
   const claimed = text.replace(THOUGHTS, (thought) => DOES_THEMSELVES.exec(thought)?.[0] ?? ' ');
   const did = told.replace(NOT_DONE, ' ');
-  const hold = (what: MadeUpKind, words: string, groups: readonly Group[]) => {
-    for (const [said, from = said] of groups) {
+  const hold = (what: MadeUpKind, words: string, groups: readonly Group[], question = '') => {
+    for (const [said, from = said, named = said] of groups) {
       const one = said.exec(words)?.[0];
-      if (one !== undefined && !from.test(what === 'something done' ? did : told))
-        found.push({ what, words: one });
+      if (one === undefined || named.test(question)) continue;
+      if (!from.test(what === 'something done' ? did : told)) found.push({ what, words: one });
     }
   };
   // The company's own people are nobody in the story: "how I’d treat your customers".
-  hold('a person', happened.replace(/(?<!\p{L})your (?:\p{L}+ )?\p{L}+/giu, ' '), PEOPLE);
+  hold(
+    'a person',
+    happened.replace(/(?<!\p{L})your (?:\p{L}+ )?\p{L}+/giu, ' '),
+    PEOPLE,
+    curled(asked).replace(NOT_IN_THE_STORY, ' '),
+  );
   hold('he or she', text, HE_OR_SHE);
   hold('something done', claimed, DONE);
   hold('a length of time', happened, timesIn(happened));

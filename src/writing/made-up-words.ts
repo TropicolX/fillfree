@@ -22,10 +22,13 @@ export const anyJoined = (...words: readonly string[]) =>
 /** Words as they're compared: one kind of apostrophe, as an AI's answer and a person's may differ. */
 export const curled = (text: string) => text.replace(/['‘]/gu, '’');
 
-/** What a draft says, and what they said that it can come from, where that's more than itself. */
-export type Group = readonly [said: RegExp, from?: RegExp];
+/**
+ * What a draft says, what they said that it can come from, and how a question says it, each where
+ * that's more than itself.
+ */
+export type Group = readonly [said: RegExp, from?: RegExp, asked?: RegExp];
 
-const BOSS = String.raw`(?:line )?managers?|boss(?:es)?|supervisors?|team leads?|head of \p{L}+|directors?|the CEO`;
+const BOSS = String.raw`(?:line )?managers?|boss(?:es)?|supervisors?|team leads?|head of \p{L}+|directors?|CEO`;
 const COLLEAGUES = 'colleagues?|co-?workers?|team-?mates?|workmates?';
 const CUSTOMERS = 'customers?|clients?|guests?|shoppers?|buyers?|visitors?|diners?|passengers?';
 const CHILDREN = 'kids?|child(?:ren)?|pupils?|boys?|girls?';
@@ -37,6 +40,9 @@ const AT_WORK = [
   String.raw`(?:the|an?|another|one of the) (?:\p{L}+ )?(?:developer|designer|engineer|nurse|operative|student|chef|mate|member|person|guy|girl|man|woman|lad)s?`,
 ].join('|');
 
+/** How a question says a patient, and not how somebody is: "a patient approach". */
+const A_PATIENT = String.raw`(?:an?|the|your|another|each|every|one) (?:(?:very|really|particularly|most|\p{L}+ (?:or|and)) )?(?:\p{L}+ )?patient(?! (?:(?:and|but) \p{L}+ )?(?:person|people|listener|teacher|manager|leader|nurse|colleague|approach|way|manner|attitude|style|tone|voice)(?!\p{L}))`;
+
 /** Who a draft brings in. A kind of person that isn't here is one a story seldom gains. */
 export const PEOPLE: readonly Group[] = [
   [any(BOSS)],
@@ -45,7 +51,11 @@ export const PEOPLE: readonly Group[] = [
   [any(CUSTOMERS), any(CUSTOMERS, 'users?', 'people', 'patients?')],
   [any(CHILDREN), any(CHILDREN, 'students?', 'class', 'group')],
   // "I was patient" is how they were.
-  [any('patients', '(?:an?|the|my|our|another|each|every|one) patient'), any('patients?')],
+  [
+    any('patients', '(?:an?|the|my|our|another|each|every|one) patient'),
+    any('patients?'),
+    any('patients', 'patient (?:care|safety|experience)', A_PATIENT),
+  ],
   [any('parents?', 'mum', 'mom', 'mother', 'dad', 'father')],
   [any('friends?', '(?:flat|house|room)mates?')],
   [any('doctors?', 'consultants?', 'surgeons?')],
@@ -55,6 +65,23 @@ export const PEOPLE: readonly Group[] = [
   [any('mentors?'), any(String.raw`mentor\p{L}*`)],
   [any('recruiters?', 'interns?', 'investors?')],
 ];
+
+const A_ROLE = '(?:manager|supervisor|team lead|director)';
+const ANY_OF_THEM = `(?:${PEOPLE.map(([said]) => said.source).join('|')})`;
+
+/**
+ * Where a question names somebody who isn't in the story: who they were themselves ("as a manager",
+ * "your manager role"), or a word made with it ("client-side").
+ */
+export const NOT_IN_THE_STORY = new RegExp(
+  [
+    String.raw`(?<!\p{L})(?:(?<!such )as|like|you(?:’re| are| were)?|be|being|been|become|became) (?:an?|the) (?:or an? |(?!(?:an?|the|your|with|to|from|by|for|of|you|who|how|when)(?!\p{L}))\p{L}+ ){0,3}?${ANY_OF_THEM}(?!’s| (?:services?|success|support|care|\p{L}+ ${A_ROLE})(?!\p{L}))(?:(?:,(?= (?:an? )?${ANY_OF_THEM}(?:,| or| and))| or| and)(?: an?)? ${ANY_OF_THEM})*`,
+    // With no article before it, or none of theirs, only what somebody is made: "as manager".
+    String.raw`(?<!\p{L})(?:(?<!such )as|promoted to|makes? an?) (?:(?!(?:an?|the|your)(?!\p{L}))\p{L}+ ){0,2}${A_ROLE}(?!\p{L})`,
+    String.raw`${ANY_OF_THEM} (?:role|position|job|title)(?!\p{L})|clients?-(?:side|server)`,
+  ].join('|'),
+  'giu',
+);
 
 /** A man or a woman, which only they can say: "my manager" is neither. */
 export const HE_OR_SHE: readonly Group[] = [

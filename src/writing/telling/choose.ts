@@ -196,6 +196,7 @@ export function judged(written: Version, telling: Telling): Judged {
   const refused: { why: Refused; words: string }[] = [
     ...madeUpIn(words, {
       told,
+      asked: question,
       known,
       // Their words and the answer's are held together only where they're one language's.
       isEnglish: isEnglish && isTheirs,

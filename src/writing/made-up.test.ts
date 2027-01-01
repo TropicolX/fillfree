@@ -619,6 +619,76 @@ describe('what a draft made up', () => {
       expect(madeUpIn(answer, { told }), told).toEqual([]);
   });
 
+  it('is nobody the question says is in the story', () => {
+    const TOLD_ONE = 'The boots were torn. I got new ones.';
+    const said = (asked: string, who: string) =>
+      madeUpIn(`${who} came back.`, { told: TOLD_ONE, asked }).map(({ words }) => words);
+    for (const [asked, who] of [
+      ['Tell us about a time you dealt with a difficult customer.', 'The customer'],
+      ['Tell us about a time you worked with difficult customers.', 'One customer'],
+      ['When did you last give great customer service?', 'The customer'],
+      ['Tell us about a time you went out of your way for a guest.', 'The guest'],
+      ['Describe a time you supported a patient or customer.', 'A customer'],
+      ['Describe a time you supported a patient or customer.', 'The patient'],
+      ['Tell us about a difficult patient.', 'The patient'],
+      ['How did you help a patient who was upset?', 'The patient'],
+      ['Tell us about a very difficult patient.', 'The patient'],
+      ['Who was the most difficult patient you’ve cared for?', 'The patient'],
+      ['How did you deal with an angry or upset patient?', 'The patient'],
+      ['When did you improve patient safety?', 'The patient'],
+      ['Tell us about a time a patient complained.', 'The patient'],
+      ['How do you calm somebody down, such as a customer?', 'The customer'],
+      ['When did you help somebody at work, such as a manager?', 'My manager'],
+      ['Who was the most difficult customer you’ve served?', 'The customer'],
+      ['What’s the best customer experience you’ve given?', 'The customer'],
+      ['What went wrong in your last customer-facing role?', 'The customer'],
+      ['What did you learn as a customer service assistant?', 'The customer'],
+      ['How do you stay calm as customers get impatient?', 'The customer'],
+      ['What makes a customer come back?', 'The customer'],
+      ['What did you do as your manager left?', 'My manager'],
+      ['When were you the customer’s main contact?', 'The customer'],
+      ['When were you an advocate for a patient?', 'The patient'],
+      ['As a manager, a colleague comes to you upset. What do you do?', 'A colleague'],
+      ['When did you disagree with your last manager?', 'My manager'],
+      ['As a nurse, when did you disagree with your manager?', 'My manager'],
+      ['Tell us about a time you persuaded a manager.', 'My manager'],
+      ['Tell us about a time a colleague let you down.', 'A colleague'],
+      ['Tell us about a conflict between you and a teammate.', 'A teammate'],
+      ['Tell us about a time you disagreed with your professor.', 'My professor'],
+      ['Tell us about a time you presented to your CEO.', 'The CEO'],
+    ] as const) {
+      expect(said(asked, who), asked).toEqual([]);
+      expect(said('Tell us about a mistake.', who), who).toHaveLength(1);
+    }
+    for (const [asked, who] of [
+      // Somebody else than it names.
+      ['Tell us about a time you dealt with a difficult customer.', 'My manager'],
+      // Who they were themselves.
+      ['Describe a time you solved a problem as a manager.', 'My manager'],
+      ['As a senior nurse or manager, how do you handle conflict?', 'My manager'],
+      ['As a nurse or a manager, when were you wrong?', 'My manager'],
+      ['How did you do as acting line manager?', 'My manager'],
+      ['Tell us about your time as a supervisor, a team lead or a manager.', 'My manager'],
+      ['What makes you a good manager?', 'My manager'],
+      ['What makes a good manager?', 'My manager'],
+      ['Describe a challenge in your role as manager.', 'My manager'],
+      ['What did you learn as a customer success manager?', 'My manager'],
+      ['What did you learn as a guest relations manager?', 'My manager'],
+      ['Tell us about a problem you solved as a client services director.', 'My director'],
+      ['Tell us about a time you were promoted to manager.', 'My manager'],
+      ['Tell us about a mistake you made when you were a manager.', 'My manager'],
+      ['What would you change if you were the manager?', 'My manager'],
+      ['What did you own in your last manager role?', 'My manager'],
+      // What only sounds like somebody.
+      ['Tell us about a time you had to be patient.', 'The patient'],
+      ['Tell us about a time you stayed patient.', 'The patient'],
+      ['Tell us about a time a patient approach paid off.', 'The patient'],
+      ['How do you cope, as a patient and caring nurse?', 'The patient'],
+      ['Tell us about a client-side bug you fixed.', 'The client'],
+    ] as const)
+      expect(said(asked, who), asked).toHaveLength(1);
+  });
+
   it('is no name or number that’s known, but what happened is only what they told', () => {
     const known = 'Deckhand at Harbour Ferries, 12 crew. I phoned customers and led a shift.';
     expect(madeUp('There were 12 of us at Harbour Ferries.')).toEqual([
