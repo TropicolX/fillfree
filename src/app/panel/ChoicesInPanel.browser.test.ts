@@ -89,7 +89,7 @@ async function asked(
   bank: BankEntry[] = [],
   before: (world: ReturnType<typeof panel>['world']) => void = (world) => {
     // They have an AI.
-    world.heard = [];
+    world.hasAi = true;
   },
 ) {
   const made = panel(
@@ -182,7 +182,7 @@ describe('the one-for-you card’s choices', () => {
 
   it('without an AI, never the resume', async () => {
     await asked('Tell us about a time you changed how a rota worked.', [], (world) => {
-      world.heard = undefined;
+      world.hasAi = false;
     });
     expect(main()).toBe('Tell a story');
     expect(links()).toEqual(['Skip']);

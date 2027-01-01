@@ -20,6 +20,7 @@ import {
   toldAlready,
   withStep,
   withoutStep,
+  type Begun,
   type ChoicesAt,
   type StepName,
 } from './three-taps';
@@ -52,6 +53,8 @@ const check = (
 export function ThreeTaps({
   question,
   places,
+  begun,
+  onBegun,
   choicesAt,
   writes,
   onDone,
@@ -65,6 +68,10 @@ export function ThreeTaps({
   question: string;
   /** Where it could have been, and where it's taken to be until they say (`wheresFrom`). */
   places: Wheres;
+  /** The card as they left it, where the panel had gone to another tab. */
+  begun?: Begun | undefined;
+  /** Each change to it, for it to be there again when they're back. */
+  onBegun?: (begun: Begun) => void;
   choicesAt: ChoicesAt;
   /** Whether their AI writes the answer from it: without one, it's what they tapped. */
   writes: boolean;
@@ -86,14 +93,14 @@ export function ThreeTaps({
   const title = useId();
   const asked = useId();
   const prompt = useId();
-  const [telling, setTelling] = useState(NOTHING_YET);
-  const [at, setAt] = useState<StepName>('started');
+  const [telling, setTelling] = useState(begun?.telling ?? NOTHING_YET);
+  const [at, setAt] = useState<StepName>(nextStep(telling) ?? 'started');
   const [way, setWay] = useState<Way>();
   const [view, setView] = useState<View>('first');
   const [placing, setPlacing] = useState(false);
-  const [place, setPlace] = useState(places.first);
+  const [place, setPlace] = useState(begun === undefined ? places.first : begun.place);
   // What's in the line at each step, kept where a choice was tapped over it or they went elsewhere.
-  const [typed, setTyped] = useState<Partial<Record<StepName, string>>>({});
+  const [typed, setTyped] = useState(begun?.typed ?? {});
   const [done, setDone] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -101,6 +108,13 @@ export function ThreeTaps({
   useEffect(() => {
     if (takeFocus) heading.current?.focus();
   }, [takeFocus]);
+  const keeps = useRef(onBegun);
+  useEffect(() => {
+    keeps.current = onBegun;
+  }, [onBegun]);
+  useEffect(() => {
+    keeps.current?.({ telling, typed, place });
+  }, [telling, typed, place]);
 
   const words = typed[at] ?? '';
   const setWords = (said: string) => {

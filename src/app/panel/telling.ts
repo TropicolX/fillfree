@@ -5,7 +5,7 @@ import type { Card } from './cards';
 import type { Desk } from './desk';
 import type { Applying, PanelServices } from './seen';
 import { tappedFields, wheresFrom } from './story';
-import { choicesAt } from './three-taps';
+import { choicesAt, type Begun } from './three-taps';
 
 /** What the story card's question is chosen from: the answer bank, and the kinds turned off. */
 export type StoryAsking = Awaited<ReturnType<NonNullable<PanelServices['stories']>['asking']>>;
@@ -43,6 +43,8 @@ export function telling(
   turnOffKind: PanelServices['turnOffKind'],
 ) {
   const told = new Map<string, Told>();
+  /** Each card not done yet as they left it, for it to be as it was after a look at another tab. */
+  const begun = new Map<string, Begun>();
   /** The story the panel shows now, and where it's told. */
   const shown = () => {
     const seen = desk.seen();
@@ -53,6 +55,7 @@ export function telling(
   /** Closes a story card where it was, whatever the panel has moved on to, with what it was told. */
   const closeAt = (at: string, words: string): void => {
     told.set(at, { words, closed: true });
+    begun.delete(at);
     const now = shown();
     if (now?.at === at) {
       desk.show({ ...now.seen, story: { ...now.story, closed: true, told: words } });
@@ -76,7 +79,8 @@ export function telling(
       asking: StoryAsking | undefined,
     ): Applying['story'] => {
       if (stories === undefined) return null;
-      const { words, closed } = told.get(placeOf(tabId, title, card.question)) ?? NOT_YET;
+      const at = placeOf(tabId, title, card.question);
+      const { words, closed } = told.get(at) ?? NOT_YET;
       return {
         id: card.id,
         question: card.question,
@@ -85,6 +89,7 @@ export function telling(
         // What the profile names, and its skills: nobody, where they say one themselves.
         known: [...namedOn(profile), ...(profile?.skills ?? []).map(({ name }) => name)],
         writes: asking?.canHear === true,
+        begun: begun.get(at),
         closed,
         told: words,
       };
@@ -122,6 +127,12 @@ export function telling(
       closeAt(at, fields.words);
     },
 
+    /** Holds the card shown as it is now. */
+    hold: (now: Begun): void => {
+      const open = shown();
+      if (open !== undefined && !open.story.closed) begun.set(open.at, now);
+    },
+
     /** Closes the story card with nothing told: the question's own card asks it. */
     skip: (): void => {
       const now = shown();
@@ -133,7 +144,9 @@ export function telling(
      * card: what's told next is a new story, and one told there before stays as it was kept.
      */
     restart: (tabId: number, title: string, question: string): void => {
-      told.delete(placeOf(tabId, title, question));
+      const at = placeOf(tabId, title, question);
+      told.delete(at);
+      begun.delete(at);
     },
 
     /**

@@ -69,7 +69,7 @@ async function looked(
   before(made.world);
   const { beside } = made.world;
   if (beside.is === 'application') made.world.beside = { ...beside, address: ADDRESS };
-  if (ai) made.world.heard = [];
+  if (ai) made.world.hasAi = true;
   if (said !== undefined) made.world.sorts[question] = said;
   if (held) made.world.sortsHeld = [];
   made.app.start();
@@ -94,14 +94,6 @@ describe('a question whose wording doesn’t say its kind', () => {
     const seen = application(app.seen());
     expect(seen.story).toBeNull();
     expect(seen.tap).toMatchObject({ id: 'e5', kind: 'how-you-work' });
-  });
-
-  it('offers their AI’s taps as the story card’s sparks, where the question is on no theme', async () => {
-    const question = 'What will you bring to the crossings?';
-    const { app } = await looked(asking(question), STORY, { question });
-    await settled();
-
-    expect(application(app.seen()).story).toMatchObject({ id: 'e5', sparks: MOMENTS });
   });
 
   it('offers their AI’s taps as what a tool on the resume is used for', async () => {
@@ -198,8 +190,8 @@ describe('a question whose wording doesn’t say its kind', () => {
     await settled();
     expect(application(app.seen()).story).toMatchObject({ id: 'e5' });
 
-    await app.keepStory({ spark: MOMENTS[0] ?? '', words: 'The ferry rota left us short.' });
-    await app.closeStory();
+    const started = { words: 'The ferry rota left us short.', by: 'them' } as const;
+    await app.tellStory({ started, did: null, ended: null }, undefined);
     await app.writeDraft('e5');
     await app.fillDraft('e5', 'The rota left us short, so I swapped the shifts myself.');
     await settled();

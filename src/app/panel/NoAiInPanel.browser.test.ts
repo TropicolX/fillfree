@@ -64,7 +64,7 @@ async function beside({ company = true, chose }: { company?: boolean; chose?: No
     made.world.companies[ADDRESS] = { name: 'Harbour Ferries', names: ['Harbour Ferries'] };
   made.world.noAiSaid[ADDRESS] = RULE;
   if (chose !== undefined) made.world.noAiChosen['Harbour Ferries'] = chose;
-  made.world.heard = [];
+  made.world.hasAi = true;
   const host = document.createElement('div');
   host.style.width = '380px';
   document.body.append(host);

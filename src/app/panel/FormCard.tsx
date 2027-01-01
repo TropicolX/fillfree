@@ -22,6 +22,8 @@ import styles from './application.module.css';
  */
 export function FormCard({
   seen: {
+    tabId,
+    title,
     opening,
     leftover,
     found,
@@ -51,6 +53,7 @@ export function FormCard({
   onSearch,
   onKeep,
   onTellStory,
+  onHoldStory,
   onSkipStory,
   onTypeStory,
   onTurnOffStory,
@@ -101,7 +104,8 @@ export function FormCard({
     card === undefined
       ? undefined
       : telling
-        ? `story ${card.id}`
+        ? // Another application's is another story, where its question has the same place.
+          `story ${String(tabId)} ${title} ${card.id}`
         : tapping
           ? `taps ${card.id}`
           : card.id;
@@ -170,6 +174,8 @@ export function FormCard({
             <ThreeTaps
               question={card.question}
               places={story.wheres}
+              begun={story.begun}
+              onBegun={onHoldStory}
               choicesAt={story.choicesAt}
               writes={story.writes}
               takeFocus={dealt}

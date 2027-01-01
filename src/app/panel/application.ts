@@ -970,6 +970,8 @@ export function createApplication({
     /** Keeps a story as it was told, its question's card drafted from it (the payoff). */
     tellStory: (steps: Steps, where: Where | undefined): Promise<void> =>
       story.tell(steps, where, draft.payoff),
+    /** Holds the story card as it is now, for when they're back from another tab. */
+    holdStory: story.hold,
     /** "Skip" on the story card, with nothing told: its question's card asks it. */
     skipStory: story.skip,
     /**

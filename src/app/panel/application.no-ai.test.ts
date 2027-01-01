@@ -98,7 +98,7 @@ async function looked({
   made.world.companies[ADDRESS] = { name: 'Harbour Ferries', names: ['Harbour Ferries'] };
   if (posting !== undefined) made.world.noAiSaid[ADDRESS] = posting;
   if (chose !== undefined) made.world.noAiChosen['Harbour Ferries'] = chose;
-  if (ai) made.world.heard = [];
+  if (ai) made.world.hasAi = true;
   set?.(made.world);
   made.app.start();
   await settled();
@@ -210,25 +210,23 @@ describe('an employer that asks for no AI, on the panel (SPEC 2.4)', () => {
     expect(await pressed('their-ai')).toEqual([[true], [ADDRESS], [ADDRESS]]);
   });
 
-  it('asks their AI for no views and hears no story until they choose', async () => {
+  it('asks their AI for no views until they choose', async () => {
     const asked = async (chose?: NoAiChoice) => {
       const { app, world } = await looked({
         posting: RULE,
         form: OPINION(),
         set: (each) => {
           each.views = ['For it, with limits'];
-          each.heard = ['rewrote the rota'];
         },
         ...(chose === undefined ? {} : { chose }),
       });
       await app.fill();
       await settled();
-      const heard = await app.hearStory('I rewrote the ferry rota in a week.', []);
-      return [world.viewsAsked.length, heard, world.hearings.length];
+      return world.viewsAsked.length;
     };
 
-    expect(await asked()).toEqual([0, [], 0]);
-    expect(await asked('their-ai')).toEqual([1, ['rewrote the rota'], 1]);
+    expect(await asked()).toBe(0);
+    expect(await asked('their-ai')).toBe(1);
   });
 
   it('asks for the why card’s hooks, site and search once they choose their AI, and offers none of what it found once they write their own', async () => {
@@ -496,8 +494,8 @@ describe('an employer that asks for no AI, on the panel (SPEC 2.4)', () => {
       },
     });
     expect(application(app.seen()).story).toMatchObject({ id: 'e5' });
-    await app.keepStory({ words: TOLD });
-    await app.closeStory();
+    const started = { words: TOLD, by: 'them' } as const;
+    await app.tellStory({ started, did: null, ended: null }, undefined);
 
     world.changed();
     await settled();

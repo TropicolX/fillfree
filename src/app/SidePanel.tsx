@@ -240,6 +240,7 @@ export function SidePanel({
     onChange: application.change,
     onKeep: application.keep,
     onTellStory: (steps, where) => void application.tellStory(steps, where),
+    onHoldStory: application.holdStory,
     onSkipStory: application.skipStory,
     onTypeStory: (steps, where) => void application.typeStory(steps, where),
     onTell: (id) => void application.tell(id),

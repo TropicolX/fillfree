@@ -36,7 +36,7 @@ import type { FitHere } from './fit-here';
 import type { Proposed } from './proposed';
 import type { Adding, RunState } from './run-words';
 import type { Wheres } from './story';
-import type { ChoicesAt } from './three-taps';
+import type { Begun, ChoicesAt } from './three-taps';
 import type { AboutFacts } from './about-you';
 import type { SkillFacts } from './skill-check';
 import type { WhyParts } from './why-here';
@@ -561,6 +561,8 @@ export type Seen =
         writes: boolean;
         /** What the profile in use names, and its skills: nobody, where they say one themselves. */
         known: readonly string[];
+        /** The card as they left it, where they've begun. */
+        begun: Begun | undefined;
         closed: boolean;
         told: string;
       } | null;

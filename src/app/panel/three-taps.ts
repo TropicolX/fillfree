@@ -50,6 +50,13 @@ export interface Telling {
 
 export const NOTHING_YET: Telling = { given: {}, passed: [] };
 
+/** A card as they left it: the story so far, what's in the line at each step, and where it was. */
+export interface Begun {
+  telling: Telling;
+  typed: Readonly<Partial<Record<StepName, string>>>;
+  place: string | undefined;
+}
+
 /**
  * The fewest words of their own that can tell more than the step they're at: "I told her we'd sort
  * it" is what they did, and the end of no story.

@@ -10,6 +10,7 @@ import type { HandSent } from './hand-sent';
 import type { TypedAnswer } from './typed-answers';
 import type { OneTapAnswer } from './seen';
 import type { Tapped } from './TapCard';
+import type { Begun } from './three-taps';
 import type { PartWords } from './why-here';
 import type { Steps, Where } from '../../bank/entry';
 import type { NoAiChoice } from '../../companies/no-ai-choice';
@@ -57,6 +58,8 @@ export interface ApplicationActions {
   onKeep: () => void;
   /** Keeps a story told in three steps, and closes its card with an answer on its way from it. */
   onTellStory: (steps: Steps, where: Where | undefined) => void;
+  /** Holds the story card as it is now, for when they're back from another tab. */
+  onHoldStory: (begun: Begun) => void;
   /** Closes the story card with nothing told, for its question's own card to ask it. */
   onSkipStory: () => void;
   /** "I'll write the answer myself" on the story card, with what they'd said themselves. */

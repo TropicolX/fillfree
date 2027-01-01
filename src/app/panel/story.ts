@@ -1,6 +1,7 @@
 import {
   UNNAMED_PLACES,
   type Said,
+  type Step,
   type Steps,
   type StoryFields,
   type Where,
@@ -201,6 +202,10 @@ export function storyFields(story: StoryDraft, question?: string): StoryFields {
   };
 }
 
+/** How a step starts: a tap's all of it, and the first clause of what they said, which can be long. */
+const startOf = ({ words, by }: Step): string =>
+  (by === 'them' ? clausesOf(words)[0] : undefined) ?? words;
+
 /**
  * What a story told by tapping keeps in the answer bank (SPEC 4.14, "Taps first, and the answer
  * straight after"): its three steps as one telling, and apart. It's named by the first of them. A
@@ -213,8 +218,9 @@ export function tappedFields(
 ): StoryFields {
   const all = stepsGiven(steps);
   const theirs = all.filter(({ by }) => by === 'them').map(({ words }) => words);
+  const [first] = all;
   return {
-    label: labelOf(all[0]?.words ?? ''),
+    label: labelOf(first === undefined ? '' : startOf(first)),
     words: asTold(steps),
     where: where ?? null,
     taps: [],

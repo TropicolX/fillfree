@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { ownChoices } from '../../questions/choices/choices';
 import { SidePanel } from '../SidePanel';
 import { field, panel, settled } from './application-world';
 import { fromMenu } from './more-menu.fixture';
@@ -22,6 +23,9 @@ afterEach(() => {
 const DISAGREED = 'Tell us about a time you disagreed with a teammate.';
 const TOLD =
   'Three of the crew were off sick, so I rewrote the rota and in the end every crossing ran.';
+
+/** The line for their own words, at the first step. */
+const line = () => page.getByRole('textbox', { name: 'What was it about? In your own words' });
 
 /** The side panel beside a form whose one question for the person is a "time when", run. */
 async function besideAForm(
@@ -48,19 +52,14 @@ describe('the story card in the side panel', () => {
   it('asks for a story first, keeps it, then offers it on the question’s own card to put in', async () => {
     const { world, fields } = await besideAForm();
 
-    await expect.element(page.getByText('Which comes to mind?')).toBeVisible();
+    await expect.element(page.getByText('What was it about?')).toBeVisible();
     // The question is the card's heading, as on the question's own card, which takes its place.
     const heading = page.getByRole('heading', { level: 2, name: DISAGREED });
     await expect.element(heading).toBeVisible();
-    await userEvent.click(page.getByRole('button', { name: 'Skip' }));
-    await userEvent.click(page.getByRole('button', { name: 'Skip' }));
-    await userEvent.fill(
-      page.getByLabelText('Tell me what happened, like you’d tell a friend.'),
-      TOLD,
-    );
+    await userEvent.fill(line(), TOLD);
     await userEvent.click(page.getByRole('button', { name: 'Next' }));
 
-    // The story has every piece, so there are no gaps to ask about, and the card closes.
+    // It's all told, so nothing more is asked, and the card closes.
     await expect
       .element(page.getByText('Your story is in the box. Change it, or fill it in as it is.'))
       .toBeVisible();
@@ -72,35 +71,74 @@ describe('the story card in the side panel', () => {
     await expect.poll(() => fields.find(({ id }) => id === 'e5')?.value).toBe(TOLD);
   });
 
-  it('asks the question as it always has where every step was skipped', async () => {
+  it('is answered with three taps', async () => {
+    const { world, fields } = await besideAForm();
+    const { about, did, ended } = ownChoices(DISAGREED);
+
+    for (const words of [about.first[0], did.first[0], ended.first[0]])
+      await userEvent.click(page.getByRole('button', { name: words }));
+
+    const told = `${about.first[0]}. ${did.first[0]}. ${ended.first[0]}.`;
+    await expect.element(page.getByRole('textbox', { name: DISAGREED })).toHaveValue(told);
+    expect(world.stories.map(([story]) => story.words)).toEqual([told]);
+    await userEvent.click(page.getByRole('button', { name: 'Fill it in' }));
+    await expect.poll(() => fields.find(({ id }) => id === 'e5')?.value).toBe(told);
+  });
+
+  it('is as they left it when they’re back from another tab', async () => {
+    const { world } = await besideAForm();
+    const here = world.beside;
+    const { about, did } = ownChoices(DISAGREED);
+    await userEvent.click(page.getByRole('button', { name: 'Say where it was' }));
+    await userEvent.click(page.getByRole('button', { name: 'Volunteering' }));
+    await userEvent.click(page.getByRole('button', { name: about.first[0] }));
+    await userEvent.fill(page.getByRole('textbox', { name: /^What did you do/ }), 'I rang');
+
+    world.beside = {
+      is: 'application',
+      tabId: 8,
+      frame: 'board',
+      title: 'Purser at Kelp Ferries',
+      fields: [field('e5', DISAGREED, { kind: 'longText', required: true })],
+    };
+    world.changed();
+    // The same question on another application is another story.
+    await expect.element(line()).toHaveValue('');
+    await expect.element(page.getByText('1 of 3')).toBeVisible();
+
+    world.beside = here;
+    world.changed();
+    await expect.element(page.getByText('2 of 3')).toBeVisible();
+    await expect.element(page.getByRole('textbox')).toHaveValue('I rang');
+    await userEvent.click(page.getByRole('button', { name: new RegExp(about.first[0]) }));
+    await expect.element(page.getByText('Volunteering')).toBeVisible();
+    await userEvent.click(page.getByRole('button', { name: about.first[0] }));
+    await userEvent.click(page.getByRole('button', { name: did.first[0] }));
+    await expect.element(page.getByText('3 of 3')).toBeVisible();
+  });
+
+  it('asks the question as it always has where it’s skipped', async () => {
     const { world } = await besideAForm();
 
-    for (let step = 1; step <= 3; step += 1) {
-      await userEvent.click(page.getByRole('button', { name: 'Skip' }));
-    }
+    await userEvent.click(page.getByRole('button', { name: 'Skip' }));
 
     await expect.element(page.getByRole('textbox', { name: DISAGREED })).toHaveValue('');
     expect(document.body.textContent).not.toContain('Your story is in the box.');
     expect(world.stories).toEqual([]);
   });
 
-  it('puts what they told in the question’s box, writing nothing from it, where they’d rather type it', async () => {
+  it('puts what they told in the question’s box, writing nothing from it, where they’d rather write it', async () => {
     const told = 'The rota was short in the busy season and the crossings were at risk.';
     const { world } = await besideAForm(undefined, (made) => {
       // They have an AI, which would write the question from the story at the card's end.
-      made.heard = [];
+      made.hasAi = true;
       made.storiesInBank = true;
     });
-    await userEvent.click(page.getByRole('button', { name: 'Skip' }));
-    await userEvent.click(page.getByRole('button', { name: 'Skip' }));
-    await userEvent.fill(
-      page.getByLabelText('Tell me what happened, like you’d tell a friend.'),
-      told,
-    );
+    await userEvent.fill(line(), told);
     await userEvent.click(page.getByRole('button', { name: 'Next' }));
-    // It says nothing of their part, so the card asks: they leave it there.
-    await expect.element(page.getByLabelText('What was your part?')).toBeVisible();
-    await fromMenu('I’ll type it myself');
+    // It says nothing of what they did, so the card asks: they leave it there.
+    await expect.element(page.getByText('What did you do?')).toBeVisible();
+    await fromMenu('I’ll write the answer myself');
 
     await expect
       .element(page.getByText('Your story is in the box. Change it, or fill it in as it is.'))
@@ -125,30 +163,6 @@ describe('the story card in the side panel', () => {
     await userEvent.click(page.getByRole('button', { name: /No/ }));
 
     await expect.element(page.getByRole('heading', { level: 2, name: DISAGREED })).toHaveFocus();
-    await expect.element(page.getByText('Which comes to mind?')).toBeVisible();
-  });
-
-  it('checks the facts their AI heard, and keeps what they keep as confirmed', async () => {
-    const { world } = await besideAForm(undefined, (each) => {
-      each.heard = ['3 of the crew off sick', 'rewrote the rota'];
-    });
-
-    await expect.element(page.getByText('Step 1 of 6', { exact: true })).toBeVisible();
-    await userEvent.click(page.getByRole('button', { name: 'Skip' }));
-    await userEvent.click(page.getByRole('button', { name: 'Skip' }));
-    await userEvent.fill(
-      page.getByLabelText('Tell me what happened, like you’d tell a friend.'),
-      TOLD,
-    );
-    await userEvent.click(page.getByRole('button', { name: 'Next' }));
-    await expect.element(page.getByText('Step 6 of 6', { exact: true })).toBeVisible();
-    await userEvent.click(page.getByRole('button', { name: 'Remove rewrote the rota' }));
-    await userEvent.click(page.getByRole('button', { name: 'These are right' }));
-
-    await expect.element(page.getByRole('textbox', { name: DISAGREED })).toHaveValue(TOLD);
-    expect(world.hearings).toEqual([TOLD]);
-    expect(world.stories.at(-1)?.[0].facts).toEqual([
-      { id: 'heard-1', text: '3 of the crew off sick', confirmed: true },
-    ]);
+    await expect.element(page.getByText('What was it about?')).toBeVisible();
   });
 });

@@ -50,7 +50,7 @@ async function looked(
   };
   made.world.bank = [ON_THEME, ALSO_ON];
   // They have an AI.
-  made.world.heard = [];
+  made.world.hasAi = true;
   before(made.world);
   made.app.start();
   await settled();
@@ -198,7 +198,7 @@ describe('“Use another story” on a question’s card', () => {
 
   it('swaps between the stories as they told them without an AI, asking nothing', async () => {
     const made = await looked((world) => {
-      world.heard = undefined;
+      world.hasAi = false;
     });
     expect(draftOf(made)).toMatchObject({ state: 'own', words: ROTA, swap: 'best' });
     made.app.swapDraft('e5', ROTA);

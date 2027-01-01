@@ -209,9 +209,9 @@ describe('what a story told by tapping keeps', () => {
     });
   });
 
-  it('is named by the first step they gave, and is nowhere where they didn’t say', () => {
+  it('is named by how the first step they gave starts, and is nowhere where they didn’t say', () => {
     expect(tappedFields({ ...steps, started: null }, {})).toMatchObject({
-      label: 'I asked Femi to salt it, as Bo Lind was away',
+      label: 'I asked Femi to salt it',
       where: null,
     });
     // Nor is where it was anybody, wherever that is.

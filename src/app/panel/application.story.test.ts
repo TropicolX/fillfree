@@ -1,14 +1,36 @@
 import { describe, expect, it } from 'vitest';
+import type { Steps } from '../../bank/entry';
 import type { Field } from '../../page/snapshot/fields';
 import { Profile } from '../../profiles/profile';
+import { ownChoices } from '../../questions/choices/choices';
+import { workAt } from '../../questions/choices/line-of-work';
 import { application, field, panel, PERSON, settled, TITLE } from './application-world';
 import { cardNow } from './cards';
+import type { Begun } from './three-taps';
 
 /* The side panel asking for a story first, on a form's "time when" question (SPEC 4.14). */
 
 const DISAGREED = 'Tell us about a time you disagreed with a teammate.';
 const TOLD = 'The ferry rota left the harbour short, so I swapped the shifts round.';
-const ADDRESS = 'https://jobs.example/harbourline/deck-officer';
+
+/** A story in their own words, all of it in what was going on. */
+const said = (words: string): Steps => ({
+  started: { words, by: 'them' },
+  did: null,
+  ended: null,
+});
+/** And one from three taps. */
+const TAPPED: Steps = {
+  started: { words: 'I disagreed on how to build it', by: 'tap' },
+  did: { words: 'I rang him', by: 'tap' },
+  ended: { words: 'He was right', by: 'tap' },
+};
+
+const DECKHAND = Profile.parse({
+  ...PERSON.profile,
+  experience: [{ id: 'j1', company: 'Harbour Ferries', title: 'Backend Developer' }],
+  skills: [{ id: 'k1', name: 'Python' }],
+});
 
 /** A form the profile fills one field of, leaving a "time when" for the person. */
 const FORM = (): Field[] => [
@@ -30,98 +52,134 @@ async function filled(
 }
 
 describe('the story card in the side panel', () => {
-  it('asks for a story on the form’s “time when”, with sparks for it and where it could have been', async () => {
+  it('asks for a story on the form’s “time when”, with choices for it and where it could have been', async () => {
     const { app } = await filled();
     const seen = application(app.seen());
 
     expect(cardNow(seen.steps, seen.aside)?.question).toBe(DISAGREED);
     expect(seen.story).toMatchObject({ id: 'e5', question: DISAGREED, closed: false, told: '' });
-    expect(seen.story?.sparks).toHaveLength(3);
+    expect(seen.story?.choicesAt({ where: undefined, about: undefined })).toEqual({
+      started: ownChoices(DISAGREED).about,
+      did: ownChoices(DISAGREED).did,
+      ended: ownChoices(DISAGREED).ended,
+    });
     expect(seen.story?.wheres.choices.map(({ words }) => words)).toContain('Volunteering');
   });
 
-  it('keeps who the people in it are, as they said on the card', async () => {
-    const { app, world } = await filled();
-    const people = [{ name: 'Tunde', as: 'a colleague' }];
-    await app.keepStory({ words: TOLD, people });
-    expect(world.stories.at(-1)?.[0].people).toEqual(people);
+  it('takes it to be at the job they have, with that work’s choices', async () => {
+    const { app } = await filled(undefined, { ...PERSON, profile: DECKHAND });
+    const story = application(app.seen()).story;
+    expect(story?.wheres.first).toBe('job:Harbour Ferries');
+    const where = story?.wheres.whereOf('job:Harbour Ferries');
+    expect(story?.choicesAt({ where, about: undefined }).started).toEqual(
+      ownChoices(DISAGREED, { work: workAt(where, DECKHAND) }).about,
+    );
+    // What the profile names, and its skills: nobody, where they say one themselves.
+    expect(story?.known).toEqual(['Harbour Ferries', 'Python']);
   });
 
-  it('gives the card what the profile names, and its skills, as no one to ask about', async () => {
-    const profile = Profile.parse({
-      ...PERSON.profile,
-      experience: [{ id: 'j1', company: 'Harbour Ferries', title: 'Deckhand' }],
-      skills: [{ id: 'k1', name: 'Python' }],
+  it('says whether their AI writes it', async () => {
+    for (const hasAi of [true, false]) {
+      const { app } = await filled((world) => {
+        world.hasAi = hasAi;
+      });
+      expect(application(app.seen()).story?.writes).toBe(hasAi);
+    }
+  });
+
+  it('keeps what it’s told as one entry, its steps apart, and closes to the question’s own card', async () => {
+    const { app, world } = await filled();
+
+    await app.tellStory(TAPPED, { kind: 'job', name: 'Harbour Ferries' });
+
+    expect(world.stories).toEqual([
+      [
+        expect.objectContaining({
+          label: 'I disagreed on how to build it',
+          words: 'I disagreed on how to build it. I rang him. He was right.',
+          where: { kind: 'job', name: 'Harbour Ferries' },
+          steps: TAPPED,
+          // On the question's theme, for the Stories page's coverage.
+          questionKinds: ['a-time-when', 'disagreement'],
+        }),
+        undefined,
+      ],
+    ]);
+    expect(application(app.seen()).story).toMatchObject({
+      id: 'e5',
+      closed: true,
+      told: 'I disagreed on how to build it. I rang him. He was right.',
     });
-    const { app } = await filled(undefined, { ...PERSON, profile });
-    expect(application(app.seen()).story?.known).toEqual(['Harbour Ferries', 'Python']);
   });
 
-  it('keeps what it’s told as one entry, and closes to the question’s own card with the story', async () => {
-    const { app, world } = await filled();
-
-    await app.keepStory({ spark: 'A plan you pushed back on' });
-    await app.keepStory({ spark: 'A plan you pushed back on', words: TOLD });
-    await app.closeStory();
-
-    expect(world.stories.map(([story, id]) => [story.label, story.words, id])).toEqual([
-      // Named by the spark until it's told, then by what happened.
-      ['A plan you pushed back on', '', undefined],
-      ['The ferry rota left the harbour short', TOLD, 'story-1'],
-    ]);
-    // On the question's theme, for the Stories page's coverage.
-    expect(world.stories.at(-1)?.[0].questionKinds).toEqual(['a-time-when', 'disagreement']);
-    expect(application(app.seen()).story).toMatchObject({ id: 'e5', closed: true, told: TOLD });
+  it('says nobody’s name in what they said themselves, but for what their profile names', async () => {
+    const { app, world } = await filled(undefined, { ...PERSON, profile: DECKHAND });
+    const words = 'I rang Femi at Harbour Ferries about the Python script.';
+    await app.tellStory(said(words), undefined);
+    expect(world.stories.at(-1)?.[0]).toMatchObject({
+      words,
+      where: null,
+      people: [{ name: 'Femi', as: 'someone' }],
+    });
   });
 
-  it('takes out what they went back and took out, and who’s who with a name gone from it', async () => {
+  it('stays closed after a fresh look, with what it was told', async () => {
     const { app, world } = await filled();
-    const people = [{ name: 'Tunde', as: 'a colleague' }];
-    await app.keepStory({ spark: 'A plan you pushed back on', words: TOLD, people });
-    await app.keepStory({ words: TOLD, ending: 'Shipped on time' });
-    expect(world.stories.at(-1)?.[0]).toMatchObject({ taps: ['Shipped on time'], people });
+    await app.tellStory(said(TOLD), undefined);
 
-    await app.keepStory({ words: TOLD, ending: undefined, people: undefined });
-    expect(world.stories.at(-1)).toEqual([
-      expect.objectContaining({ words: TOLD, taps: [], people: [] }),
-      'story-1',
-    ]);
-  });
-
-  it('carries on with the same entry after a fresh look, and stays closed once closed', async () => {
-    const { app, world } = await filled();
-    await app.keepStory({ words: TOLD });
-
-    world.changed();
-    await settled();
-    await app.keepStory({ words: TOLD, ending: 'Shipped on time' });
-    expect(world.stories.map(([, id]) => id)).toEqual([undefined, 'story-1']);
-
-    await app.closeStory();
     world.changed();
     await settled();
     expect(application(app.seen()).story).toMatchObject({ closed: true, told: TOLD });
+    // And skipped, with nothing told.
+    const skipped = await filled();
+    skipped.app.skipStory();
+    skipped.world.changed();
+    await settled();
+    expect(application(skipped.app.seen()).story).toMatchObject({ closed: true, told: '' });
+    expect(skipped.world.stories).toEqual([]);
   });
 
-  it('never loses what was told to a card shown again from its start, after a tab away', async () => {
+  it('holds the card as they left it, for when they’re back from another tab', async () => {
     const { app, world } = await filled();
-    await app.keepStory({ words: TOLD, ending: 'Shipped on time' });
+    const begun = {
+      telling: { given: { started: TAPPED.started ?? undefined }, passed: [] },
+      typed: { did: 'I rang' },
+      place: 'school',
+    } as Begun;
+    const story = () => application(app.seen()).story;
+    expect(story()?.begun).toBeUndefined();
+    app.holdStory(begun);
 
-    // Back from another tab, the card starts again, and its first step gives only a spark.
+    world.beside = { is: 'application', tabId: 8, frame: 'board', title: 'Purser', fields: FORM() };
     world.changed();
     await settled();
-    await app.keepStory({ spark: 'A plan you pushed back on' });
+    // Another application's card is its own.
+    expect(story()).toMatchObject({ closed: false });
+    expect(story()?.begun).toBeUndefined();
+    world.beside = { is: 'application', tabId: 7, frame: 'board', title: TITLE, fields: FORM() };
+    world.changed();
+    await settled();
+    expect(story()?.begun).toEqual(begun);
 
-    expect(world.stories.at(-1)).toEqual([
-      expect.objectContaining({
-        label: 'The ferry rota left the harbour short',
-        words: TOLD,
-        taps: ['Shipped on time'],
-      }),
-      'story-1',
-    ]);
-    await app.closeStory();
-    expect(application(app.seen()).story).toMatchObject({ told: TOLD });
+    // Told, it's let go, and nothing of a card that's closed is held.
+    await app.tellStory(TAPPED, undefined);
+    app.holdStory(begun);
+    world.changed();
+    await settled();
+    expect(story()).toMatchObject({ closed: true });
+    expect(story()?.begun).toBeUndefined();
+  });
+
+  it('gives their own words to the question’s card where they’d rather write it', async () => {
+    const { app, world } = await filled();
+    await app.typeStory(said(TOLD), undefined);
+    expect(world.stories.map(([story]) => story.words)).toEqual([TOLD]);
+    expect(application(app.seen()).story).toMatchObject({ closed: true, told: TOLD });
+
+    const bare = await filled();
+    await bare.app.typeStory(undefined, undefined);
+    expect(bare.world.stories).toEqual([]);
+    expect(application(bare.app.seen()).story).toMatchObject({ closed: true, told: '' });
   });
 
   it('asks for none where the bank can’t be read, or the kind is turned off, and the card still asks', async () => {
@@ -162,47 +220,12 @@ describe('the story card in the side panel', () => {
     }
   });
 
-  it('can hear a story only where the person has an AI, with who’s who, and hears none where it fails', async () => {
-    const without = await filled();
-    expect(application(without.app.seen()).story?.canHear).toBe(false);
-
-    const { app, world } = await filled((each) => {
-      each.heard = ['rewrote the rota'];
-    });
-    expect(application(app.seen()).story?.canHear).toBe(true);
-    const told = [{ name: 'Tunde', as: 'a colleague' }];
-    expect(await app.hearStory(TOLD, told)).toEqual(['rewrote the rota']);
-    world.heard = 'fails';
-    expect(await app.hearStory(TOLD, [])).toEqual([]);
-    expect(world.hearings).toEqual([TOLD, TOLD]);
-    // With who the people in it are, as they said on the card.
-    expect(world.heardWho).toEqual([told, []]);
-    // No address was read here, so no application is named.
-    expect(world.heardFor).toEqual([undefined, undefined]);
-  });
-
-  it('hears a story for the application it’s told at, as its request counts toward it', async () => {
-    const { app, world } = await filled((each) => {
-      each.heard = ['rewrote the rota'];
-      if (each.beside.is === 'application') {
-        each.beside = { ...each.beside, address: `${ADDRESS}?utm_source=feed#apply` };
-      }
-    });
-
-    await app.hearStory(TOLD, []);
-
-    // The page as the tracker and the usage log key it, named by its title.
-    expect(world.heardFor).toEqual([{ address: ADDRESS, title: TITLE }]);
-  });
-
-  it('turns the kind off where they say not to ask again, keeping what was told', async () => {
+  it('turns the kind off where they say not to ask again', async () => {
     const { app, world } = await filled();
-    await app.keepStory({ words: TOLD });
 
     await app.turnOffStory();
 
     expect(world.turnedOff).toEqual(['a-time-when']);
-    expect(application(app.seen()).story).toMatchObject({ closed: true, told: TOLD });
-    expect(world.stories.map(([story]) => story.words)).toEqual([TOLD]);
+    expect(application(app.seen()).story).toMatchObject({ closed: true, told: '' });
   });
 });

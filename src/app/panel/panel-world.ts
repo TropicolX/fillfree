@@ -23,7 +23,6 @@ import type { Polish, VoiceChoice } from '../../writing/voice';
 import type { Answering } from '../../writing/write';
 import type { Beside, Turned } from './beside';
 import type { FitHere } from './fit-here';
-import type { Said } from '../../bank/entry';
 import type { Ways } from './how-you-work';
 
 /** What a test's stand-ins hold and were asked. */
@@ -158,14 +157,8 @@ export interface World {
   settled: [string, Settled][];
   /** Whether keeping what a one tap question was told fails, as a store that can't be written to. */
   cannotSettle: boolean;
-  /** What the person's AI hears in a story, that it fails, or that they have none (`undefined`). */
-  heard: readonly string[] | 'fails' | undefined;
-  /** Each story their AI was asked to hear. */
-  hearings: string[];
-  /** Who the people in each story heard were, as the person said, hearing by hearing. */
-  heardWho: (readonly Said[])[];
-  /** The application each story was heard for, hearing by hearing: none where it wasn't known. */
-  heardFor: (UsageApplication | undefined)[];
+  /** Whether the person has an AI signed in, which writes for them. */
+  hasAi: boolean;
   /** What each tap card gave, kept for the bank. */
   tapsKept: {
     kind: 'how-you-work' | 'about-you';

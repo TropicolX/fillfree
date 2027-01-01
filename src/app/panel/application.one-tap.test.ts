@@ -70,7 +70,7 @@ async function looked(
   };
   made.world.bank = bank;
   // They have an AI.
-  made.world.heard = [];
+  made.world.hasAi = true;
   before(made.world);
   made.app.start();
   await settled();

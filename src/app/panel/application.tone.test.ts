@@ -31,7 +31,7 @@ async function looked(ai: boolean) {
     fields: form,
     address: ADDRESS,
   };
-  if (ai) made.world.heard = [];
+  if (ai) made.world.hasAi = true;
   made.app.start();
   await settled();
   return made;

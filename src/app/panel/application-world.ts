@@ -122,7 +122,7 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
     storiesHeld: null,
     settled: [],
     cannotSettle: false,
-    heard: undefined,
+    hasAi: false,
     tapsKept: [],
     shares: [],
     shareFails: false,
@@ -385,7 +385,7 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
           : Promise.resolve({
               entries: world.bank,
               notAsked: world.notAsked,
-              canHear: world.heard !== undefined,
+              canHear: world.hasAi,
               chosen: world.chosen,
               polish: world.polish,
             }),
