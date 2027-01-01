@@ -168,7 +168,7 @@ export function madeUpIn(answer: string, given: Given): MadeUp[] {
 
 /** What a question says they were themselves, which is nobody else: "as a manager", "a teacher role". */
 const THEIR_ROLE =
-  /(?<!\p{L})(?:(?:as|be|being|been|become|becoming|became|makes) (?:an?|the)(?: (?!(?:your?|an?|the|who|that|when|where|and|or|to|for|with|in|at|of|on|by|from)(?!\p{L}))[\p{L}’'-]+){1,4}|[\p{L}’'-]+ (?:role|position|job)s?(?!\p{L}))/giu;
+  /(?<!\p{L})(?:(?:as|be|being|been|become|becoming|became|makes) (?:an?|the)(?: (?!(?:your?|an?|the|when|and|or|to|for|with|in|at|of)(?!\p{L}))[\p{L}’'-]+){1,4}|[\p{L}’'-]+ (?:role|position|job)s?(?!\p{L}))/giu;
 
 /** Them again, inside what they thought, and what they did: "I believe I led it well". */
 const DOES_THEMSELVES = /(?<=\p{L}.* )(?:I|we)(?!\p{L}).*/isu;
