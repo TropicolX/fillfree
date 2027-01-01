@@ -189,7 +189,7 @@ test("removes skills the AI filled in that aren't the person's, from the keyboar
   expect(await storedSetting(page, 'resumeImport')).toMatchObject({ unsure: [] });
 });
 
-test('a fix lands with the small moment: the highlight wipes away and the check pops', async ({
+test('a fix lands with the small moment: the highlight wipes away and the check draws itself', async ({
   page,
   extensionId,
 }) => {
@@ -201,7 +201,7 @@ test('a fix lands with the small moment: the highlight wipes away and the check 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('check these 2.');
   await expect(read(page).getByText('Fixed', { exact: true })).toBeVisible();
   expect(await playing(page, 'cleared-wipe')).toBe(1);
-  expect(await playing(page, '_pop_')).toBe(1);
+  expect(await playing(page, '_draw_')).toBe(1);
 });
 
 test('the title’s count turns as the highlight finishes wiping, not before', async ({
@@ -252,7 +252,7 @@ test('a fix pays off by 300 ms, and leaves its line spaced as any other', async 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('check these 2.');
 
   // The moment held at 300 ms: "Fixed" and its check are in.
-  const moment = /cleared|_pop_|_in_/;
+  const moment = /cleared|_draw_|_in_/;
   await page.evaluate((source) => {
     for (const animation of document.getAnimations()) {
       if (!(animation instanceof CSSAnimation) || !new RegExp(source).test(animation.animationName))
@@ -262,11 +262,14 @@ test('a fix pays off by 300 ms, and leaves its line spaced as any other', async 
     }
   }, moment.source);
   const fixed = read(page).getByText('Fixed', { exact: true });
-  for (const part of [fixed, fixed.locator('xpath=preceding-sibling::*[1]')]) {
-    expect(
-      await part.evaluate((element) => Number(getComputedStyle(element).opacity)),
-    ).toBeGreaterThanOrEqual(0.75);
-  }
+  expect(
+    await fixed.evaluate((element) => Number(getComputedStyle(element).opacity)),
+  ).toBeGreaterThanOrEqual(0.75);
+  // The check is drawn from the left: what's still to come of it is off its right.
+  const undrawn = await fixed
+    .locator('svg')
+    .evaluate((element) => /^inset\(0\S* ([\d.]+)%/.exec(getComputedStyle(element).clipPath)?.[1]);
+  expect(Number(undrawn)).toBeLessThanOrEqual(25);
 
   // Once it's done, the name sits as close to the dot after it as the email does to its own: no
   // room is left from its highlight, as a double space.

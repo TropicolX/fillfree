@@ -255,7 +255,8 @@ describe('“Add an interview”', () => {
 
     const release = hold();
     await submit().click();
-    await expect.element(submit()).toBeDisabled();
+    const adding = dialog().getByRole('button', { name: 'Adding' });
+    await expect.element(adding).toHaveAttribute('aria-disabled', 'true');
     expect(problem.elements()).toHaveLength(0);
     await field('Where (optional)').click();
     await userEvent.keyboard('{Enter}');

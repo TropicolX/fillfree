@@ -34,6 +34,7 @@ export function EditInterview({
         start={givenOf(interview, application.id)}
         applications={offeredFor(application, applications)}
         submit="Save"
+        working="Saving"
         save={async (given) => {
           const changed = interviewOf(given, given.application);
           await edit(interview.uid, changed);

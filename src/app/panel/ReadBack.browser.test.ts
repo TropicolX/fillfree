@@ -47,7 +47,7 @@ function show(words = TOLD, heard?: readonly string[]) {
 
 /** The story's marks, one a line. */
 const marks = () =>
-  [...document.querySelectorAll('p')]
+  [...document.querySelectorAll('p:not([role])')]
     .flatMap((each) => [...each.children])
     .filter((each) => each instanceof HTMLSpanElement);
 /** The highlighter's yellow, as the browser says it. */

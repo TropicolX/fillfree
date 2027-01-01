@@ -1064,9 +1064,7 @@ describe('the job board on the Jobs page', () => {
     await expect.element(showIt).toHaveAccessibleDescription(/asks once, about all websites/);
     showIt.element().focus();
     await userEvent.keyboard('{Enter}');
-    await expect
-      .element(page.getByText(/^You didn’t allow it, so fillfree hasn’t read it\./))
-      .toBeVisible();
+    await expect.element(page.getByText(/^You didn’t allow it\./)).toBeVisible();
     await expect.element(showIt).toHaveFocus();
     expect(asked).toEqual([]);
 
@@ -2275,7 +2273,7 @@ describe('a company fillfree doesn’t know, on the Jobs page', () => {
     await expect.element(text(looking)).toBeVisible();
     await expect.poll(said).toBe(`No jobs match this search. ${looking}`);
     const requests = asked.length;
-    await press('Look for them').click({ force: true });
+    await press('Looking').click({ force: true });
     expect(asked).toHaveLength(requests);
     // Jobs that come meanwhile are said to be new once it’s over, as its own come with them.
     await kept(5000, { SE: [job('1'), job('2')] });
@@ -2443,7 +2441,7 @@ describe('a company fillfree doesn’t know, on the Jobs page', () => {
     postings.set(its, { jobs: [{ id: '1', title: 'Purser', location: 'Ystad', isListed: true }] });
     await userEvent.type(where(), 'klp.example{Enter}');
     await expect.element(text('Looking on klp.example')).toBeVisible();
-    await expect.element(press('Look there')).toHaveAttribute('data-pending', 'true');
+    await expect.element(press('Looking')).toHaveAttribute('data-pending', 'true');
     // Once, though “Enter” still works in the field.
     await userEvent.type(where(), '{Enter}');
     expect(allowed).toEqual(['klp.example']);
@@ -2561,11 +2559,12 @@ describe('a company fillfree doesn’t know, on the Jobs page', () => {
     await notFound();
     await userEvent.fill(where(), 'klp.example');
     await press('Look there').click();
-    const no = 'You didn’t allow klp.example, so fillfree hasn’t looked there.';
+    const no = 'You didn’t allow klp.example.';
     await expect.element(text(no)).toBeVisible();
-    await expect
-      .poll(said)
-      .toBe(`${no} To look there, try again and say yes when your browser asks.`);
+    // Said once, by itself: the line that says what the search found says nothing meanwhile.
+    const aloud = `${no} fillfree hasn’t looked there. To look, try again and say yes when your browser asks.`;
+    await expect.element(page.getByRole('status').filter({ hasText: aloud })).toBeInTheDocument();
+    expect(said()).toBe('');
     expect(asked).toEqual([]);
     // What they pasted is there to try again with.
     await expect.element(where()).toHaveValue('klp.example');

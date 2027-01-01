@@ -620,6 +620,21 @@ describe('the Profiles page', () => {
     ).toHaveLength(0);
   });
 
+  it('saves a change once, whatever’s pressed while it’s on its way', async () => {
+    const kept = Promise.withResolvers<ProfileWithDoubts>();
+    const fix = vi.fn(() => kept.promise);
+    show(services({ profile: linnea, unsure: [] }, { fix }));
+    await userEvent.click(page.getByRole('button', { name: 'Edit contact details' }));
+    await userEvent.fill(page.getByRole('textbox', { name: 'Phone' }), '+44 20 7946 0000');
+    await userEvent.keyboard('{Enter}');
+    await expect.element(page.getByRole('button', { name: 'Saving' })).toBeVisible();
+    await userEvent.click(page.getByRole('textbox', { name: 'Phone' }));
+    await userEvent.keyboard('{Enter}');
+    expect(fix).toHaveBeenCalledTimes(1);
+    kept.resolve({ profile: linnea, unsure: [] });
+    await expect.element(page.getByRole('textbox', { name: 'Phone' })).not.toBeInTheDocument();
+  });
+
   it('keeps a change open and says so, with its code, where it can’t be saved', async () => {
     show(
       services({ profile: linnea, unsure: [] }, { fix: () => Promise.reject(new Error('Locked')) }),
@@ -640,7 +655,7 @@ describe('the Profiles page', () => {
     show(services(null, { read: () => Promise.reject(new Error('Unreadable')) }));
     await expect
       .element(page.getByRole('alert'))
-      .toHaveTextContent('fillfree couldn’t read your profile.');
+      .toHaveTextContent('fillfree couldn’t read your profile.fillfree hasn’t deleted anything.');
     await expectReportIt('E128', 'profiles');
   });
 
@@ -671,7 +686,7 @@ describe('the Profiles page', () => {
     );
     expect(labels).toEqual(['Contact', 'Experience', 'Education', 'Skills', 'Links']);
     // Nine lines of words and four skills, hidden from screen readers; nothing to press.
-    expect(document.querySelectorAll('[aria-hidden="true"][class*="slot"]')).toHaveLength(13);
+    expect(document.querySelectorAll('[aria-hidden="true"][data-blank]')).toHaveLength(13);
     expect(
       document.querySelector('[data-framed="false"]')?.querySelectorAll('button, a'),
     ).toHaveLength(0);
@@ -683,7 +698,7 @@ describe('the Profiles page', () => {
     await expect
       .element(page.getByRole('button', { name: 'Edit Deck officer, Harbour Ferries' }))
       .toBeVisible();
-    expect(document.querySelectorAll('[class*="slot"]')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-blank]')).toHaveLength(0);
     expect(page.getByText(/fills these in/u).elements()).toHaveLength(0);
   });
 });

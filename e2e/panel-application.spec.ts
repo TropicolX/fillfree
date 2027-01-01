@@ -388,7 +388,7 @@ test('a page that was open before fillfree says so, and “Load it again” gets
   await expect(alert).toContainText('Anything typed into it will be cleared.');
   await job.getByLabel('First Name').fill('Lex');
 
-  await alert.getByRole('button', { name: 'Load it again' }).click();
+  await panel.getByRole('button', { name: 'Load it again' }).click();
 
   await expect(runStatus(panel)).toHaveText('Ready to fill 5 of 7 fields.');
   // As the panel said it would be: the page loaded afresh.
@@ -431,7 +431,7 @@ test('when the page’s answer isn’t what fillfree expects, says so, and “Tr
   await panel.evaluate(() => {
     (window as unknown as { pageAnswers?: boolean }).pageAnswers = true;
   });
-  await alert.getByRole('button', { name: 'Try again' }).click();
+  await panel.getByRole('button', { name: 'Try again' }).click();
 
   await expect(runStatus(panel)).toHaveText('Ready to fill 5 of 7 fields.');
 });

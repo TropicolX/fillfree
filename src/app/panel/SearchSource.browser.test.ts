@@ -135,8 +135,8 @@ describe('a why card’s web search for the company', () => {
 
     // The button goes as it searches: its line takes the keyboard, and says each change.
     render({ name: NAME, step: 'searching' });
-    const line = page.getByText('Searching the web');
-    await expect.element(line).toHaveAttribute('role', 'status');
+    const line = page.getByRole('status').filter({ hasText: 'Searching the web' });
+    await expect.element(line).toBeVisible();
     expect(document.activeElement).toBe(line.element());
     // A question of its own, it stands apart from the site's line above it, well past the space
     // between the lines in one source.

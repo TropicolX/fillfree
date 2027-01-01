@@ -54,12 +54,12 @@ export function EmptyFeed({
       <div className={empty['rows']}>
         {[0, 1, 2].map((each) => (
           <div key={each} className={empty['row']}>
-            <Blank className={empty['mark']} />
+            <Blank is="mark" className={empty['mark']} />
             <span className={empty['job']}>
-              <Blank line className={empty['title']} />
-              <Blank line className={empty['meta']} />
+              <Blank is="line" className={empty['title']} />
+              <Blank is="line" className={empty['meta']} />
             </span>
-            <Blank className={empty['apply']} />
+            <Blank is="mark" className={empty['apply']} />
           </div>
         ))}
       </div>

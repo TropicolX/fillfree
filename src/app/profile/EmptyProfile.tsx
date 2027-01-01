@@ -25,7 +25,11 @@ export function EmptyProfile() {
         <Row label="Skills">
           <span className={panel['chips']}>
             {['skillShort', 'skill', 'skillLong', 'skillLonger'].map((each) => (
-              <Blank key={each} className={`${styles['skillSlot'] ?? ''} ${styles[each] ?? ''}`} />
+              <Blank
+                key={each}
+                is="mark"
+                className={`${styles['skillSlot'] ?? ''} ${styles[each] ?? ''}`}
+              />
             ))}
           </span>
         </Row>
@@ -53,7 +57,7 @@ function Entry({ lines }: { lines: readonly string[] }) {
   return (
     <span className={styles['entrySlots']}>
       {lines.map((each) => (
-        <Blank key={each} line className={styles[each]} />
+        <Blank key={each} is="line" className={styles[each]} />
       ))}
     </span>
   );

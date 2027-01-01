@@ -42,8 +42,8 @@ export interface Downloadable {
  */
 export function useDownloads({ set, pages, faces, title, fileName, failures, save }: Downloadable) {
   const [making, setMaking] = useState<ReadonlySet<FileKind>>(new Set());
-  const [isPdf, saidPdf] = useBriefly();
-  const [isDocx, saidDocx] = useBriefly();
+  const [isPdf, saidPdf] = useBriefly(set);
+  const [isDocx, saidDocx] = useBriefly(set);
 
   const download = async (kind: FileKind) => {
     setMaking((was) => new Set([...was, kind]));

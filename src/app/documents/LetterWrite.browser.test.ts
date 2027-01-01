@@ -649,7 +649,7 @@ describe('their AI writing a paragraph of a job’s cover letter again', () => {
       },
     });
     await userEvent.click(paragraphAgain(2));
-    await expect.element(writingAgain()).toHaveFocus();
+    expect(document.activeElement?.textContent).toContain('Writing it again');
     await expect.element(part('Paragraph 2')).toHaveAttribute('readonly');
     await expect.element(part('Paragraph 1')).not.toHaveAttribute('readonly');
     // The whole letter waits till the paragraph's here.

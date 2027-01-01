@@ -170,7 +170,7 @@ test("restores a backup and welcomes them back, or says why a file isn't one", a
     'that backup couldn’t be read, so nothing changed.',
   );
   const report = page.getByRole('link', { name: 'report it' });
-  await expect(report.locator('..')).toHaveText('code E401 · report it');
+  await expect(report.locator('..')).toHaveText('E401 · report it');
   await expect(report).toHaveAttribute(
     'href',
     `chrome-extension://${extensionId}/dashboard.html#/report?code=E401&step=onboarding`,

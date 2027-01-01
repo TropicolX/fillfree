@@ -107,46 +107,45 @@ function useFace({ working, done, isPending, isDone }: Working) {
 /**
  * What a button that works says: its words, what it's doing, and that it's done. The three share
  * one place, so it's as wide as the widest from the start and never jumps, and the next comes up
- * from under as the last leaves. Only the one it's named by is read.
+ * from under as the last leaves. Only the words it shows are the button's: the others are drawn for
+ * their room and nothing reads them, or finds them by their text.
  */
 function Faces(props: Working) {
   const { variant, children, working, done } = props;
   const { named, shown } = useFace(props);
-  const face = (is: typeof named, words: ReactNode) => (
-    <span
-      className={styles['said']}
-      aria-hidden={is === named ? undefined : true}
-      // Where it stands: what's been said goes up, and what's still to come waits under it.
-      data-at={is === shown ? 'here' : is === 'idle' || shown === 'done' ? 'gone' : 'next'}
-    >
-      {words}
-    </span>
-  );
+  const face = (is: typeof named, words: ReactNode, before?: ReactNode) => {
+    const isOnlyRoom = is !== shown && typeof words === 'string';
+    return (
+      <span
+        className={styles['said']}
+        aria-hidden={is === shown && is === named ? undefined : true}
+        data-room={isOnlyRoom ? words : undefined}
+        // Where it stands: what's been said goes up, and what's still to come waits under it.
+        data-at={is === shown ? 'here' : is === 'idle' || shown === 'done' ? 'gone' : 'next'}
+      >
+        {before}
+        {isOnlyRoom ? null : words}
+      </span>
+    );
+  };
   return (
     <span className={styles['faces']}>
       {face('idle', children)}
       {working !== undefined &&
         face(
           'working',
-          <>
-            {/* Out of sight, only its room: nothing runs that can't be seen. */}
-            {shown === 'working' ? (
-              <Filling on={markOn(variant)} />
-            ) : (
-              <span className={styles['markRoom']} />
-            )}
-            {working}
-          </>,
+          working,
+          // Out of sight, only its room: nothing runs that can't be seen.
+          shown === 'working' ? (
+            <Filling on={markOn(variant)} />
+          ) : (
+            <span className={styles['markRoom']} />
+          ),
         )}
       {done !== undefined &&
-        face(
-          'done',
-          <>
-            {/* A new one as it's done, so that's when it's drawn. */}
-            <DrawnCheck key={String(shown === 'done')} />
-            {done}
-          </>,
-        )}
+        // A new check as it's done, so that's when it's drawn.
+        face('done', done, <DrawnCheck key={String(shown === 'done')} />)}
+      {named !== shown && <VisuallyHidden>{working}</VisuallyHidden>}
     </span>
   );
 }

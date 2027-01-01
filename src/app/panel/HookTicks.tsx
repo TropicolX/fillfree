@@ -130,11 +130,9 @@ function SiteSource({
           </Button>
         </div>
         {refused && (
-          <div id={said}>
-            <Refused title={`You didn’t allow ${domain}.`}>
-              fillfree hasn’t read it. To read it, try again and say yes when your browser asks.
-            </Refused>
-          </div>
+          <Refused id={said} title={`You didn’t allow ${domain}.`}>
+            fillfree hasn’t read it. To read it, try again and say yes when your browser asks.
+          </Refused>
         )}
       </div>
     );

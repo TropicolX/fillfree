@@ -77,13 +77,13 @@ function Works() {
   return (
     <div className={styles['row']}>
       <Button variant="primary" {...how}>
-        Save
+        Keep this story
       </Button>
       <Button variant="secondary" {...how}>
-        Save this job
+        Keep this answer
       </Button>
       <Button variant="link" {...how}>
-        Save for later
+        Keep it for later
       </Button>
     </div>
   );

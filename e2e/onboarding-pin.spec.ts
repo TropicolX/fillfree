@@ -246,7 +246,7 @@ test('waiting, it rings what to click and breathes its dot, both gone with the p
 test('pinned while the step is open, the medium moment plays', async ({ page, extensionId }) => {
   await withMotion(page);
   await atPin(page, extensionId);
-  expect(await playing(page, '_travel|_pulse_|_pop_|sweep')).toBe(0);
+  expect(await playing(page, '_travel|_pulse_|_pop_|_draw_|sweep')).toBe(0);
   await pinNow(page);
   await expect(title(page)).toHaveText('fillfree is pinned.');
 
@@ -403,7 +403,7 @@ test('pinned already as the step opens, it says so with no moment', async ({
   await withMotion(page);
   await atPin(page, extensionId, { pinned: true });
   await expect(title(page)).toHaveText('fillfree is pinned.');
-  expect(await playing(page, '_drop_|_pulse_|_pop_|sweep')).toBe(0);
+  expect(await playing(page, '_drop_|_pulse_|_pop_|_draw_|sweep')).toBe(0);
 });
 
 test('with reduced motion the pin lands at once, with the same words', async ({
@@ -416,5 +416,5 @@ test('with reduced motion the pin lands at once, with the same words', async ({
   await pinNow(page);
   await expect(title(page)).toHaveText('fillfree is pinned.');
   await expect(page.getByRole('button', { name: 'Try it on a practice form' })).toBeVisible();
-  expect(await playing(page, '_drop_|_pulse_|_pop_|sweep')).toBe(0);
+  expect(await playing(page, '_drop_|_pulse_|_pop_|_draw_|sweep')).toBe(0);
 });

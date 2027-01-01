@@ -391,6 +391,7 @@ function Asking({
   };
   const fillIn = (event: { preventDefault: () => void }) => {
     event.preventDefault();
+    if (taps.writing) return;
     if (ask.with === 'list') {
       const choice = picked === null ? undefined : ask.choices[Number(picked)];
       if (choice !== undefined) {

@@ -145,8 +145,9 @@ describe('"From a letter or review"', () => {
     await expect.element(pasted()).toHaveAttribute('readonly');
     await expect.element(page.getByRole('button', { name: 'Done for now' })).toBeDisabled();
     // Pending, it keeps the keyboard, and pressing it again does nothing.
-    await expect.element(look()).toHaveAttribute('aria-disabled', 'true');
-    await expect.element(look()).toHaveFocus();
+    const looking = page.getByRole('button', { name: 'Looking for stories' });
+    await expect.element(looking).toHaveAttribute('aria-disabled', 'true');
+    await expect.element(looking).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     expect(looked).toHaveLength(1);
 

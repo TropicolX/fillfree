@@ -913,7 +913,7 @@ describe('a why card’s look at the company’s site', () => {
     await expect
       .element(again)
       .toHaveAccessibleDescription(
-        `Allow fillfree on ${DOMAIN}? To read their home page and the pages their posting links to, for more to tick. You didn’t allow ${DOMAIN}, so fillfree hasn’t read it. To read it, try again and say yes when your browser asks.`,
+        `Allow fillfree on ${DOMAIN}? To read their home page and the pages their posting links to, for more to tick. You didn’t allow ${DOMAIN}. fillfree hasn’t read it. To read it, try again and say yes when your browser asks.`,
       );
     await userEvent.click(again);
     expect(read).toEqual([true, true]);
@@ -930,7 +930,7 @@ describe('a why card’s look at the company’s site', () => {
     await expect
       .element(page.getByRole('status'))
       .toHaveTextContent(
-        `You didn’t allow ${DOMAIN}, so fillfree hasn’t read it. To read it, try again and say yes when your browser asks.`,
+        `You didn’t allow ${DOMAIN}. fillfree hasn’t read it. To read it, try again and say yes when your browser asks.`,
       );
     // The question stays, to ask again.
     await expect.element(page.getByText(`Allow fillfree on ${DOMAIN}?`)).toBeVisible();

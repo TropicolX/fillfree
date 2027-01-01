@@ -81,6 +81,7 @@ function Add({
       applications={applications}
       elsewhere
       submit="Add interview"
+      working="Adding"
       save={async (given) => {
         onAdded(await keep(given));
       }}

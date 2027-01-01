@@ -380,7 +380,7 @@ describe('the Interviews page', () => {
     show(fixed({ listed: [YESTERDAY], unplaced: [], applications: [], calendars: 1 }));
 
     await expect.element(part('Past')).toBeVisible();
-    expect(document.querySelectorAll('[class*="slot"]')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-blank]')).toHaveLength(0);
     expect(page.getByText(/lands here/u).elements()).toHaveLength(0);
   });
 
@@ -415,9 +415,7 @@ describe('the Interviews page', () => {
           'with a way to get ready for it.',
       );
     // A card's slot, its five lines in it, hidden from screen readers.
-    const slots = part('Coming up')
-      .element()
-      .querySelectorAll('[aria-hidden="true"][class*="slot"]');
+    const slots = part('Coming up').element().querySelectorAll('[aria-hidden="true"][data-blank]');
     expect(slots).toHaveLength(6);
     const add = page.getByRole('link', { name: 'Add a calendar' });
     await expect.element(add).toHaveAttribute('href', '#/settings/jobs?focus=calendars');
@@ -496,7 +494,9 @@ describe('the Interviews page', () => {
 
     await expect
       .element(page.getByRole('alert'))
-      .toHaveTextContent('fillfree couldn’t read your interviews.');
+      .toHaveTextContent(
+        'fillfree couldn’t read your interviews.fillfree hasn’t deleted anything.',
+      );
     await expectReportIt('E173', 'interviews');
   });
 });

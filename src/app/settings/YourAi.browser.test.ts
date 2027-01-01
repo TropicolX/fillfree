@@ -120,7 +120,7 @@ describe('settings’ “Your AI”', () => {
       test: () => answered.promise,
     });
     await userEvent.click(page.getByRole('button', { name: 'Test it' }));
-    await expect.element(rows().first()).toMatchTextContent(/Testing…/);
+    await expect.element(page.getByRole('button', { name: 'Testing' })).toBeVisible();
     answered.resolve(undefined);
     await expect.element(rows().first()).toMatchTextContent(/It answered in under a second\./);
     await expect
@@ -331,7 +331,7 @@ describe('settings’ “Your AI”', () => {
         }),
     });
     await userEvent.click(rows().first().getByRole('button', { name: 'Test it' }));
-    await expect.element(rows().first()).toMatchTextContent(/Testing…$/);
+    await expect.element(rows().first().getByRole('button', { name: 'Testing' })).toBeVisible();
     await userEvent.click(rows().first().getByRole('button', { name: 'Remove' }));
     await userEvent.click(page.getByRole('dialog').getByRole('button', { name: 'Remove' }));
     await expect.element(page.getByText('No AI connected.', { exact: false })).toBeVisible();

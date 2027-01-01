@@ -16,12 +16,12 @@ export function EmptyInterviews() {
           Coming up
         </h2>
         <Blank className={styles['cardSlot']}>
-          <Blank line className={styles['whenSlot']} />
-          <Blank line className={styles['whatSlot']} />
-          <Blank line className={styles['whereSlot']} />
+          <Blank is="line" className={styles['whenSlot']} />
+          <Blank is="line" className={styles['whatSlot']} />
+          <Blank is="line" className={styles['whereSlot']} />
           <span className={styles['waysSlot']}>
-            <Blank line className={styles['readySlot']} />
-            <Blank line className={styles['changeSlot']} />
+            <Blank is="line" className={styles['readySlot']} />
+            <Blank is="line" className={styles['changeSlot']} />
           </span>
         </Blank>
         <p className={styles['next']}>

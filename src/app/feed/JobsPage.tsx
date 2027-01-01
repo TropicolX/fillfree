@@ -716,7 +716,8 @@ export function JobsPage({
   // That it can be looked for comes with the list. The rest follows a press.
   const whereItStands = looking?.is === 'offered' ? undefined : looking?.is;
   const mayLook = found > 0 ? looking : undefined;
-  const lookLine = mayLook && whereItStands ? lookWords(mayLook) : undefined;
+  const lookLine =
+    mayLook && whereItStands && whereItStands !== 'refused' ? lookWords(mayLook) : undefined;
   const said = useSaidOnceSettled(
     awaited
       ? ''

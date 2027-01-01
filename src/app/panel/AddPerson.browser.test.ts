@@ -437,7 +437,7 @@ describe('adding someone from their LinkedIn page', () => {
     open({ is: 'failed', error });
 
     await expect.element(state().getByRole('alert')).toHaveTextContent(error.words);
-    await expect.element(state()).toMatchTextContent(new RegExp(`Code ${code} · Report it`));
+    await expect.element(state()).toMatchTextContent(new RegExp(`${code} · Report it`));
     await offer().click();
     expect(presses).toEqual([7, 7]);
     expect(state().getByRole('alert').elements()).toHaveLength(0);

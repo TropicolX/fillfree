@@ -5,7 +5,18 @@
   box-sizing: border-box;
   border-radius: var(--radius-paper);
   background: var(--blank);
-  box-shadow: var(--paper-shadow);
+
+  /* An edge too: it may lie on a page as white as it is. */
+  box-shadow:
+    0 0 0 var(--border-hairline) var(--blank-line),
+    var(--paper-shadow);
+}
+
+/* What isn't paper, in the lines' own colour. */
+.mark {
+  display: block;
+  box-sizing: border-box;
+  background: var(--blank-line);
 }
 
 /* A line of words: as tall as its line, so the lines sit as the words would, and no longer than
@@ -35,6 +46,7 @@
 /* Forced colours keep neither its ground nor its shadow, so an edge shows where it is. */
 @media (forced-colors: active) {
   .sheet,
+  .mark,
   .line::before {
     border: var(--border-hairline) solid canvastext;
   }

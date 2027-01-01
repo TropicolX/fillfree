@@ -111,7 +111,10 @@ it('says a no when the reader’s free, on a ground of its own, with no code', a
     .element(said)
     .toHaveTextContent('You didn’t allow kelpline.example. fillfree hasn’t read it.');
   expect(page.getByRole('alert').elements()).toEqual([]);
-  const ground = getComputedStyle(said.element().parentElement ?? document.body).backgroundColor;
+  const words = page.getByText('You didn’t allow kelpline.example.', { exact: true });
+  const ground = getComputedStyle(
+    words.element().closest('[data-calm]') ?? document.body,
+  ).backgroundColor;
   expect(ground).not.toBe(red);
   expect(ground).not.toBe('rgba(0, 0, 0, 0)');
 });

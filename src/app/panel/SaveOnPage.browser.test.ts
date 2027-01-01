@@ -140,8 +140,9 @@ describe('saving the job on a page fillfree reads by itself', () => {
 
     await saveButton().click();
     // Under way at once, and said only once it's taken a while, as most are done before then.
-    await expect.element(saveButton()).toHaveAttribute('data-pending', 'true');
-    await expect.element(page.getByRole('button', { name: 'Saving' })).toBeVisible();
+    await expect
+      .element(page.getByRole('button', { name: 'Saving' }))
+      .toHaveAttribute('data-pending', 'true');
     // Read in the frame the form is in.
     expect(asked).toEqual([[7, 'board']]);
 

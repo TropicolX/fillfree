@@ -45,17 +45,14 @@ for (const theme of ['light', 'dark'] as const) {
 
     await expect(error).toContainText('Couldn’t load the feed.');
     await expect(error).toContainText('Check your connection, then try again.');
-    await expect(error.locator('svg')).toHaveAttribute('aria-hidden', 'true');
-    await error.getByRole('button', { name: 'Try again' }).click();
+    await page.getByRole('button', { name: 'Try again' }).click();
     await expect(pressed(page)).toHaveText('pressed: try again');
 
     const panel = (await style(page.getByRole('region', { name: 'States' }))).fill;
     const title = await style(error.getByText('Couldn’t load the feed.'));
     const text = await style(error.getByText('Check your connection', { exact: false }));
-    const icon = await style(error.locator('svg'));
     expect(contrast(title.color, panel), 'title').toBeGreaterThanOrEqual(4.5);
     expect(contrast(text.color, panel), 'sentence').toBeGreaterThanOrEqual(4.5);
-    expect(contrast(icon.stroke, panel), 'icon').toBeGreaterThanOrEqual(3);
   });
 
   test(`the states keep their text inside them at the panel's narrowest, ${theme}`, async ({

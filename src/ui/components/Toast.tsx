@@ -207,6 +207,7 @@ export function Toasts() {
               <i
                 aria-hidden="true"
                 className={styles['left']}
+                data-time-left
                 style={{ '--up-for': `${String(UP_FOR.undo)}ms` } as CSSProperties}
               />
             </>

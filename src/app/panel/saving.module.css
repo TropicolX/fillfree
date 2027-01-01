@@ -21,7 +21,7 @@
 .menuTip {
   max-width: var(--measure);
   margin: 0;
-  color: var(--brand-muted);
+  color: var(--panel-muted);
   font: var(--type-small);
 }
 

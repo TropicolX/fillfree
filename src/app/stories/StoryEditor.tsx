@@ -123,6 +123,7 @@ export function StoryEditor({
       className={styles['editor']}
       onSubmit={(event) => {
         event.preventDefault();
+        if (saving) return;
         if (name.trim() === '') {
           setUnnamed(true);
           form.current?.querySelector('textarea')?.focus();

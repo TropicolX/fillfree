@@ -159,7 +159,7 @@ describe('settings’ “Calendars”', () => {
       .toEqual(
         failed.map(
           ([problem, words, code]) =>
-            `${problem} · calendar.google.com${words}Code ${code}\u00a0· Report it` + 'Remove',
+            `${problem} · calendar.google.com${words}${code}\u00a0· Report it` + 'Remove',
         ),
       );
     expect(page.getByText(failed[0][1]).element()).toHaveStyle({
@@ -230,7 +230,7 @@ describe('settings’ “Calendars”', () => {
     expect(service.allow).toHaveBeenCalledWith('calendar.google.com');
     await expect
       .element(rows().first())
-      .toHaveTextContent('Ama Mensah · calendar.google.comReading it…AllowRemove');
+      .toHaveTextContent('Ama Mensah · calendar.google.comReading itAllowRemove');
     // A second press while it's under way asks nothing more.
     await rows().first().getByRole('button', { name: 'Allow' }).click();
     expect(service.allow).toHaveBeenCalledTimes(1);

@@ -157,7 +157,7 @@ export const ERRORS = {
   queueAddUnkept: {
     code: 'E126',
     cause: 'A job couldn’t be added to the queue from its row on the Jobs page.',
-    words: 'Couldn’t add it. Try again',
+    words: 'Couldn’t add it. Try again.',
   },
   profileUnsaved: {
     code: 'E127',

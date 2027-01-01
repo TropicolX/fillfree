@@ -78,6 +78,17 @@ describe('a button at work', () => {
     expect(seen()).toBe('Save this job');
   });
 
+  it('has only the words it shows for its text, the others drawn for their room', async () => {
+    const { show } = saves();
+    const text = () => button().element().textContent;
+    expect(text()).toBe('Save this job');
+    show('working');
+    await wait(350);
+    expect(text()).toBe('Saving');
+    show('done');
+    expect(text()).toBe('Saved');
+  });
+
   it('shows nothing of a wait that’s over sooner', async () => {
     const { show } = saves();
     show('working');

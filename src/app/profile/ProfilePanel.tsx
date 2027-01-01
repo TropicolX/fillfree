@@ -241,6 +241,7 @@ function FixEditor({
       data-depth={1}
       onSubmit={(event) => {
         event.preventDefault();
+        if (saving) return;
         const found = checkFix(field, values);
         setErrors(found);
         if (Object.keys(found).length > 0) {

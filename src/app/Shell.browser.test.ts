@@ -229,7 +229,9 @@ describe('the rail’s look', () => {
       });
       const main = page.getByRole('main');
       await expect.element(main).toBeInTheDocument();
-      expect([route, main.element().childElementCount]).toEqual([route, 0]);
+      // Only the line that says they're offline, which is empty while they aren't.
+      expect([route, main.element().textContent]).toEqual([route, '']);
+      expect(main.element().childElementCount).toBe(1);
     }
   });
 
@@ -252,8 +254,14 @@ describe('the rail’s look', () => {
       flushSync(() => {
         root?.render(createElement(Shell, { pages }));
       });
-      const panel = page.getByRole('main').element().firstElementChild;
+      const main = page.getByRole('main').element();
+      const panel = main.lastElementChild;
       if (panel === null) throw new Error('No body');
+      // At the top: the line that says they're offline takes no room while it's empty.
+      expect(panel.getBoundingClientRect().top).toBeCloseTo(
+        main.getBoundingClientRect().top + Number.parseFloat(getComputedStyle(main).paddingTop),
+        0,
+      );
       const last = panel.lastElementChild?.getBoundingClientRect().bottom ?? 0;
       const style = getComputedStyle(panel);
       const foot =

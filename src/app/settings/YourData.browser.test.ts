@@ -193,7 +193,7 @@ describe('settings’ “Your data”', () => {
     await expect
       .element(page.getByRole('status'))
       .toHaveTextContent(
-        'Backup made: fillfree-backup-2026-11-30.json. Look for it in your browser’s downloads.',
+        'Backup made: fillfree-backup-2026-11-30.json, 1 kB. Look for it in your browser’s downloads.',
       );
     expect(saved).toHaveLength(1);
     expect(saved[0]?.name).toBe('fillfree-backup-2026-11-30.json');
@@ -209,8 +209,9 @@ describe('settings’ “Your data”', () => {
       return reading.promise;
     });
     await userEvent.click(download());
-    await expect.element(page.getByRole('status')).toHaveTextContent('Making your backup');
-    await userEvent.click(download());
+    const making = page.getByRole('button', { name: 'Making it' });
+    await expect.element(making).toHaveFocus();
+    await making.click({ force: true });
     expect(asked).toBe(1);
 
     reading.resolve(FILE);
@@ -253,7 +254,7 @@ describe('settings’ “Your data”', () => {
     await expect.element(dialog().getByRole('button', { name: 'Restoring' })).toBeVisible();
     expect(restored).toEqual([FILE]);
     // A second press while it's restored restores nothing more.
-    await userEvent.click(dialog().getByRole('button', { name: 'Restoring' }));
+    await dialog().getByRole('button', { name: 'Restoring' }).click({ force: true });
     expect(restored).toHaveLength(1);
     restoring.resolve(undefined);
   });

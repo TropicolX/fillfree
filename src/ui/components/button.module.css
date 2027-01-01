@@ -186,6 +186,10 @@
   transform: translateY(130%);
 }
 
+.said[data-room]::after {
+  content: attr(data-room);
+}
+
 /* The mark's own size (brand.module.css). */
 .markRoom {
   flex: none;

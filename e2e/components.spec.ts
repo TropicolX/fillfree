@@ -18,6 +18,9 @@ const ENABLED = [
   'Choose one',
   'browse jobs',
   'Try again',
+  'Keep this story',
+  'Keep this answer',
+  'Keep it for later',
   'Save an answer',
   'Review the answers',
   'Job actions',
@@ -32,7 +35,7 @@ const ENABLED = [
   'restore a backup',
 ];
 /** Buttons on a brand ground, whose focus ring is the brand's. */
-const ON_BRAND = new Set(['browse jobs', 'start applying', 'restore a backup']);
+const ON_BRAND = new Set(['start applying', 'restore a backup']);
 const DISABLED = ['Nothing to undo', 'Submitting'];
 
 for (const theme of ['light', 'dark'] as const) {

@@ -22,7 +22,7 @@ export const useOffline = (): boolean => useSyncExternalStore(listen, () => !nav
 export function Offline() {
   const offline = useOffline();
   return (
-    <div role="status">
+    <div role="status" className={styles['said']}>
       {offline && (
         <p className={styles['offline']}>
           <b>You’re offline.</b> Everything kept on this computer still works. New jobs come in when

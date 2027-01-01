@@ -135,7 +135,7 @@ describe('the CSV of applications', () => {
     );
 
     await userEvent.click(download());
-    await userEvent.click(download());
+    await page.getByRole('button', { name: 'Making it' }).click({ force: true });
     made('Title\r\n');
     await expect.element(page.getByText(/^CSV made:/u)).toBeVisible();
     expect(asked).toBe(1);

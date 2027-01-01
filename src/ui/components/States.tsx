@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { Button, ButtonLink } from './Button';
 import styles from './states.module.css';
+import { Told } from './Told';
 import { keptWhole } from './Whole';
 
 interface Action {
@@ -134,9 +135,11 @@ function Reason({
   code,
   page = false,
   calm = false,
+  id,
 }: {
   title: string;
   children?: ReactNode;
+  id?: string | undefined;
   action?: Action | undefined;
   after?: ReactNode;
   code?: ReactNode;
@@ -149,9 +152,8 @@ function Reason({
   return (
     <div className={styles['place']}>
       <div className={styles['reason']} data-calm={calm || undefined} data-page={page || undefined}>
-        {/* Said by itself: its ways and its code are found after it. A no is an answer to a press of
-            theirs, so it's told when the reader's free. */}
-        <div role={calm ? 'status' : 'alert'} className={styles['reasonWords']}>
+        {/* Said by itself: its ways and its code are found after it. */}
+        <div id={id} role={calm ? undefined : 'alert'} className={styles['reasonWords']}>
           {page ? (
             <>
               <h2 className={styles['reasonTitle']}>{keptWhole(title)}</h2>
@@ -218,13 +220,21 @@ export function Refused(props: {
   /** What isn't allowed: "You didn’t allow northwind.example." */
   title: string;
   /** What that means, and what still works. */
-  children?: ReactNode;
+  children?: string;
   /** The way to say yes. */
   action?: Action | undefined;
   /** What still works, as a link. */
   after?: ReactNode;
+  /** For the press it answers to be described by. */
+  id?: string;
 }) {
-  return <Reason {...props} calm />;
+  return (
+    <>
+      <Reason {...props} calm />
+      {/* It answers a press of theirs, so it's told when the reader's free. */}
+      <Told>{[props.title, props.children].filter(Boolean).join(' ')}</Told>
+    </>
+  );
 }
 
 /**
