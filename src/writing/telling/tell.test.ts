@@ -94,6 +94,7 @@ describe('what a story is told from', () => {
             { id: 'f1', text: 'swapped two of the breaks', confirmed: true },
             { id: 'f2', text: 'four deckhands stayed', confirmed: true },
             { id: 'f3', text: 'two of them were new', confirmed: false },
+            { id: 'f4', text: 'the cook helped too', confirmed: true },
           ],
           taps: ['It didn’t work and I learned something'],
         },
@@ -102,6 +103,7 @@ describe('what a story is told from', () => {
     expect(facts).toEqual([
       { tells: 'said', text: WORDS },
       { tells: 'detail', text: 'four deckhands stayed' },
+      { tells: 'detail', text: 'the cook helped too' },
       { tells: 'ended', text: 'It didn’t work' },
     ]);
   });
@@ -437,7 +439,8 @@ describe('what a story is told from', () => {
   });
 
   it('gives a sum they corrected, said by how big it is', () => {
-    const rest = 'on fuel by moving the late crossing over to the smaller ramp before the season';
+    const rest =
+      'on fuel by moving the late Friday crossing over to the smaller ramp before the summer season';
     const { facts } = tellingOf(
       answering(
         {},
