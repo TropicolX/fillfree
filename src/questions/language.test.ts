@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { answerLanguage, languageOf, writeIn, type Language } from './language';
+import {
+  answerLanguage,
+  isToldInAnother,
+  languageOf,
+  LANGUAGES,
+  writeIn,
+  type Language,
+} from './language';
 
 /** Questions in each language a form may ask in, in my own words. */
 const SET: readonly (readonly [question: string, language: Language])[] = [
@@ -111,6 +118,30 @@ const POSTINGS: readonly (readonly [posting: string, language: Language])[] = [
   ],
 ];
 
+/** What somebody did, told as shortly as a few taps or one line would. */
+const TOLD: readonly (readonly [told: string, language: Language])[] = [
+  ['a customer got the wrong order, asked a colleague to swap it', 'en'],
+  ['ramp stuck, rang the engineer, sailed late', 'en'],
+  ['Nobody was down to open up, so I did.', 'en'],
+  ['no van or a driver', 'en'],
+  ['ein Kunde bekam die falsche Bestellung, einen Kollegen gebeten, sie zu tauschen', 'de'],
+  ['Die Rampe klemmte. Den Techniker angerufen.', 'de'],
+  ['un client a reçu la mauvaise commande, j’ai demandé à un collègue de l’échanger', 'fr'],
+  ['Personne ne pouvait ouvrir, alors je l’ai fait.', 'fr'],
+  ['un cliente recibió el pedido equivocado, le pedí a un compañero que lo cambiara', 'es'],
+  ['perdí una reserva, se lo dije a mi jefa', 'es'],
+  ['een klant kreeg de verkeerde bestelling, een collega gevraagd om het te ruilen', 'nl'],
+  ['Niemand kon open doen, dus deed ik het.', 'nl'],
+  ['um cliente recebeu o pedido errado, pedi a um colega que o trocasse', 'pt'],
+  ['a rampa ficou presa, liguei para o técnico', 'pt'],
+  ['un cliente ha ricevuto l’ordine sbagliato, ho chiesto a un collega di cambiarlo', 'it'],
+  ['la rampa si è bloccata, ho chiamato il tecnico', 'it'],
+  ['en kund fick fel beställning, bad en kollega att byta den, det löste sig till slut', 'sv'],
+  ['Ingen kunde öppna, så jag gjorde det.', 'sv'],
+  ['en kunde fikk feil bestilling, ba en kollega om å bytte den', 'no'],
+  ['en kunde fik den forkerte bestilling, bad en kollega om at bytte den', 'da'],
+];
+
 describe('the language an answer is written in', () => {
   it('tells each question’s language from its words', () => {
     expect(SET.map(([question]) => [question, languageOf(question)])).toEqual(SET);
@@ -151,6 +182,43 @@ describe('the language an answer is written in', () => {
     expect(answerLanguage('Portfolio', posting)).toBe('de');
     expect(answerLanguage('Why us, and why now?', posting)).toBe('en');
     expect(answerLanguage('Portfolio')).toBe('en');
+  });
+
+  it.each(TOLD)('tells “%s” is %s, and none of the others', (told, language) => {
+    expect(LANGUAGES.filter((one) => !isToldInAnother(told, one))).toEqual([language]);
+  });
+
+  it('tells Norwegian and Danish from the rest, where either could say it', () => {
+    for (const told of [
+      'Ingen kunne åpne, så jeg gjorde det.',
+      'to var syge, jeg byttede vagter',
+    ]) {
+      expect(LANGUAGES.filter((one) => !isToldInAnother(told, one))).toEqual(['no', 'da']);
+    }
+  });
+
+  it('takes a story for English where too few words say', () => {
+    for (const told of ['men come late', 'Schichten getauscht, war gut', 'rota fixed', '']) {
+      expect(isToldInAnother(told, 'en')).toBe(false);
+      expect(isToldInAnother(told, 'de')).toBe(true);
+    }
+  });
+
+  it.each([
+    'Van was late. We unloaded by hand in rain.',
+    'op cancelled, rang family in',
+    'Started 5 am. Oven broke. Was alone',
+    'men come in late',
+    'in LA, a client left',
+    'het up client, we met, was fine',
+  ])('takes “%s” for English, as the words another language has are English too', (told) => {
+    expect(isToldInAnother(told, 'en')).toBe(false);
+  });
+
+  it('counts a word said twice once', () => {
+    // "was" is German's too, and "die" and "was" are two of its words against English's three.
+    expect(isToldInAnother('the die was cast and was cast', 'en')).toBe(false);
+    expect(isToldInAnother('la la la, rang them', 'en')).toBe(false);
   });
 
   it('says the language in the request, whatever their story was told in', () => {
