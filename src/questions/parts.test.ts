@@ -224,6 +224,11 @@ describe('the parts a story answers', () => {
       'Tell us about when you failed.',
       'Tell us in detail about a time a plan fell through.',
       'Describe your proudest crossing.',
+      'Describe your most difficult crossing.',
+      'Tell us about the hardest crossing you led.',
+      'Describe the most complex repair you have made.',
+      'Tell us about one crossing you led.',
+      'Tell us about a time you and your crew fell behind.',
     ])
       expect(answered(`${asks} What did you do, and how did it end?`), asks).toEqual([
         'What did you do',
@@ -280,6 +285,20 @@ describe('the parts a story answers', () => {
       'Describe skills that others say make you a leader. What did you learn?',
       'Tell us a little about your role on the crew. What went well?',
       'Give a brief overview of your last crossing. What went well?',
+      'Describe a crossing you led, your role in it, and what you learned.',
+      'Tell us about a time you failed, including what you did and what you learned.',
+      'Describe your hardest crossing, including how many people were on it and what you did.',
+      'Describe a crossing you led and your role. What was the result?',
+      'Describe a repair you led: kind of boat, your role, and how you checked it.',
+      'Tell us about your most recent role and what you are looking for next.',
+      'Describe your latest role. What are you looking for next?',
+      'Describe a typical day in your current job. What tools do you use?',
+      'Share a link to your portfolio. What are you proudest of?',
+      'Tell us one thing you would change about our boats, and how you would do it.',
+      'Tell us one of your strengths. How do you use it?',
+      'Describe any experience you have with ropes. What would you teach a new deckhand?',
+      'Tell us the best way to reach you. What hours suit you?',
+      'Tell us something about yourself. What drives you?',
     ])
       expect(answered(question), question).toEqual(partsOf(question));
     expect(answered('Beschreiben Sie, was Sie gebaut haben. Warum war es wichtig?', 'de')).toEqual([
@@ -304,6 +323,10 @@ describe('the parts a story answers', () => {
       ['fr', 'Décrivez un projet dont vous êtes fier.', 'Pourquoi ?'],
       ['de', 'Beschreiben Sie in einem Satz Ihre Rolle.', 'Was war das Ergebnis?'],
       ['it', 'Parlaci del tuo ruolo.', 'Cosa hai fatto?'],
+      ['de', 'Erzählen Sie uns etwas über sich.', 'Was treibt Sie an?'],
+      ['es', 'Cuéntanos algo sobre ti.', '¿Qué te motiva?'],
+      ['de', 'Geben Sie einen Überblick über Ihre Arbeit.', 'Was können Sie am besten?'],
+      ['sv', 'Ge en kort beskrivning av dig själv.', 'Vad driver dig?'],
       ['it', 'Raccontaci quando puoi iniziare.', 'Cosa sai fare?'],
       ['sv', 'Beskriv din roll i ett projekt.', 'Vad gjorde du?'],
     ] as const)

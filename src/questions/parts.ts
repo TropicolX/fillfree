@@ -214,7 +214,16 @@ const POLITELY =
  * asks for something of its own.
  */
 const ANY_ONE: Readonly<Record<Language, string>> = {
-  en: 'an?(?! (?:\\p{L}+ )?(?:bit|little|overview|summary|description|outline|list)(?!\\p{L}))|one|any|some(?:thing)?|(?<=about )when|your (?:most \\p{L}+|(?!interest|request)\\p{L}+est|best|worst)(?! (?:strengths?|weakness(?:es)?)(?!\\p{L}))',
+  en: [
+    'an?(?! (?:\\p{L}+ )?(?:bit|little|overview|summary|description|outline|list|link|typical|idea|estimate)(?!\\p{L}))',
+    'one(?! (?:of your|thing you would)(?!\\p{L}))',
+    'any(?! experience(?!\\p{L}))',
+    'some(?:thing)?',
+    '(?<=about )when',
+    'your (?:most (?!recent)\\p{L}+|(?!interest|request|latest)\\p{L}+est|best|worst)(?! (?:strengths?|weakness(?:es)?)(?!\\p{L}))',
+    // "The hardest project you led", but not "the best way to reach you".
+    'the (?:most (?!recent)\\p{L}+|(?!latest)\\p{L}+est|best|worst)(?= (?!way to)(?:[\\p{L}-]+ ){1,5}you(?!\\p{L}))',
+  ].join('|'),
   de: 'eine?[mnr]?|etwas',
   fr: "une?|quelque chose|l[’']une?",
   es: 'una?|algo|algún|alguna',
@@ -242,6 +251,10 @@ const WHOSE =
 const NOT_THE_STORY =
   '(?:in|en|em|i)(?! (?:detail|détail|detalle|detalhe))|if|whether|ob|si|\\p{L}+ing';
 
+/** After "a …" or "something", what asks about them and not for a story: "etwas über sich". */
+const ABOUT_THEM =
+  ' (?:(?:\\p{L}+ )?(?:introduction|explanation|überblick|einblick|beschreibung|zusammenfassung|aperçu|résumé|description|descripción|resumen|overzicht|beschrijving|samenvatting|resumo|descrição|descrizione|panoramica|riassunto|beskrivning|sammanfattning|översikt|beskrivelse|sammendrag|oversikt|resumé|oversigt)|about|über|sur|sobre|over|di|su|om)';
+
 /** What asks only for a reason, which nobody can give for a story that isn't told. */
 const WHY = new RegExp(
   `^[¿\\s]*(?:why|warum|wieso|weshalb|pourquoi|por qu[eé]|porquê|waarom|perché|varför|hvorfor)(?!${LETTER})`,
@@ -261,11 +274,16 @@ function asksForStory(asked: string, language: Language): boolean {
   const word = (words: readonly string[]) => `(?:${words.join('|')})(?!${LETTER})`;
   const asking = word(asks.filter((one) => !WHERE_OR_WHEN.has(one)));
   // A few small words on: "Tell us a bit about a time …", "Erzählen Sie uns von einer …".
-  const anyOne = `${telling.source}(?:[ -](?!${asking}|${word([WHOSE, NOT_THE_STORY])})\\p{L}+){0,4}[ -]${word([ANY_ONE[read]])}`;
+  const anyOne = `${telling.source}(?:[ -](?!${asking}|${word([WHOSE, NOT_THE_STORY])})\\p{L}+){0,4}[ -]${word([ANY_ONE[read]])}(?!${ABOUT_THEM}(?!${LETTER}))`;
   return (
     new RegExp(anyOne, 'iu').test(part) &&
     // "… a time you failed: what happened" asks something already.
-    !new RegExp(`(?:[:,;(–—]|\\s-)\\s*${asking}`, 'iu').test(part)
+    !new RegExp(`(?:[:,;(–—]|\\s-)\\s*${asking}`, 'iu').test(part) &&
+    // ... and so does "… a project you led, your role in it", or "…, including what you did".
+    !new RegExp(
+      `(?:,(?: and)?|(?<!\\byou) and|\\bincluding) (?:${asking}|how many|(?:your|the)(?!${LETTER}))`,
+      'iu',
+    ).test(part)
   );
 }
 
