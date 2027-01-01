@@ -1,4 +1,4 @@
-import type { Said, StoryFields, Where } from '../../bank/entry';
+import { UNNAMED_PLACES, type Said, type StoryFields, type Where } from '../../bank/entry';
 import { labelOf } from '../../bank/label';
 import type { Profile } from '../../profiles/profile';
 import { clausesOf } from '../../questions/clauses';
@@ -118,10 +118,10 @@ export interface Wheres {
 
 /** The places a story can have happened that aren't a job on the resume. */
 const PLACES: readonly (PillChoice & { kind: Where['kind'] })[] = [
-  { id: 'school', words: 'School', kind: 'school' },
-  { id: 'volunteering', words: 'Volunteering', kind: 'volunteering' },
-  { id: 'project', words: 'A side project', kind: 'project' },
-  { id: 'outside-work', words: 'Outside work', kind: 'outside-work' },
+  { id: 'school', words: UNNAMED_PLACES.school, kind: 'school' },
+  { id: 'volunteering', words: UNNAMED_PLACES.volunteering, kind: 'volunteering' },
+  { id: 'project', words: UNNAMED_PLACES.project, kind: 'project' },
+  { id: 'outside-work', words: UNNAMED_PLACES['outside-work'], kind: 'outside-work' },
 ];
 
 /**

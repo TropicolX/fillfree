@@ -251,7 +251,9 @@ describe('the people the story card asks about', () => {
     const names = (text: string) => unplaced([text]).map(({ name }) => name);
     expect(names('I redrew the rota with Store Manager Femi.')).toEqual(['Femi']);
     expect(names('I redrew the rota with Store Manager Femi Bello.')).toEqual(['Femi Bello']);
-    // A product's name still isn't one.
+    expect(names('I worked with Store Manager Femi and the Duty Manager.')).toEqual(['Femi']);
+    // A title alone is nobody's name, nor is a product's.
+    expect(names('I worked with the Duty Manager and Lead Developer on it.')).toEqual([]);
     expect(names('I moved it with GitHub Actions.')).toEqual([]);
   });
 
