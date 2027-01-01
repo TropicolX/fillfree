@@ -669,7 +669,9 @@ describe('what a draft made up', () => {
       ['I stayed for a few nights.', 'I stayed one night.', 'I stayed three evenings.'],
       ['I stayed for a few nights.', 'I stayed Friday night.', 'I stayed Friday and Sunday night.'],
       ['I stayed a few evenings.', 'I stayed one evening.', 'I stayed two nights.'],
+      ['I stayed for a few nights.', 'I stayed one evening.', 'I stayed two evenings.'],
       ['It took several minutes.', 'It took a minute.', 'It took 10 mins.'],
+      ['It took several minutes.', 'It took a min.', 'It took 10 minutes.'],
     ] as const) {
       expect(said(few, one), few).toHaveLength(1);
       expect(said(few, more), few).toEqual([]);
@@ -693,6 +695,7 @@ describe('what a draft made up', () => {
       'I did it every week.',
       'It took a week, and then another week.',
       'It was an eighteen-week wait.',
+      'The first took a week, and the others took weeks.',
     ])
       expect(said('A few weeks went by.', told), told).toEqual([]);
     // Said as they said it, or of one of them alone.
