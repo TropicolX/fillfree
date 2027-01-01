@@ -338,6 +338,20 @@ describe('what a story is told from', () => {
     }
   });
 
+  it('keeps no name a story does in what isn’t a story', () => {
+    const resume = 'Reported to Femi Bello.';
+    const beside = ['My manager Ruby asked me to stay late.'];
+    const people = [
+      { name: 'Ruby', as: null },
+      { name: 'Femi', as: 'Femi' },
+    ];
+    const words = 'I wrote it in Ruby and rang Femi.';
+    const telling = tellingOf(answering({ shown: { beside }, resume }, { words, people }));
+    expect(telling.facts[0]?.text).toBe(words);
+    expect(telling.beside).toEqual(['My manager asked me to stay late.']);
+    expect(telling.resume).toBe('Reported to someone.');
+  });
+
   it('hides a name on the resume, and never changes a story by what’s read as one there', () => {
     const resume = 'I coached Kelp pickers.\nReported to Femi Bello.\nCrew Manager, Harrow';
     const words = 'The ramp stuck, so I asked our Duty Manager and moved the Kelp cars.';

@@ -448,12 +448,12 @@ export const sayingOf = (
 ): ((text: string) => string) => saying(answering, story, story.exactFigures);
 
 /**
- * How it says what isn't a story's: never a sum as told. `alone` is a text with no story in it, as
+ * How it says what isn't a story's: never a sum as told, nor a name one keeps. `alone` is a text with no story in it, as
  * a resume is: who seems to be named there is somebody in that text only, as a skill or a title
  * reads as a name too easily to change a story by.
  */
 export const sayingElse = (answering: Answering, alone?: string): ((text: string) => string) =>
-  saying(answering, answering.entry, false, alone);
+  saying(answering, { ...answering.entry, people: [] }, false, alone);
 
 /**
  * Their words as the request sends them: where they have facts, a figure no fact they confirmed
