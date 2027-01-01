@@ -18,7 +18,7 @@ export type SceneKind = keyof typeof SCENES;
 
 /** Asking how they are with somebody: a question about people is answered with one of them. */
 const ABOUT_PEOPLE =
-  /\b(?:mentor|coach|onboard|motivat|delegat|junior|newly qualified|new starter|student|colleague|co-?worker|team ?mate|stakeholder|customer|client(?![- ]side)|patient|parent|pupil|guest|relative|famil(?:y|ies)\b|someone|somebody|people)/i;
+  /\b(?:mentor|coach|onboard|motivat|delegat|junior|newly qualified|new starter|student|colleague|co-?worker|team ?mate|stakeholder|customer|client(?![- ]?(?:side|librar))|patient|parents?\b(?! (?:component|class|node|element|process))|pupil|guest|relatives?\b(?! to\b)|famil(?:y|ies)\b|someone|somebody|people)/i;
 
 const IN_TURN = ['decision', 'wrong', 'changed'] as const satisfies readonly SceneKind[];
 

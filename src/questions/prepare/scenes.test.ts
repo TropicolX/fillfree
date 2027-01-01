@@ -24,6 +24,16 @@ describe('the kind of scene a question asks for', () => {
   });
 
   it('isn’t, where a word for people is part of a tool’s', () => {
-    expect(sceneFor('How do you handle client-side caching?', 1)).toBe('wrong');
+    for (const question of [
+      'How do you handle client-side caching?',
+      'Which client library do you use?',
+      'How do you pass a value from a parent component to a child?',
+      'How do you estimate tasks relative to each other?',
+      'How do you work in a relatively new codebase?',
+    ]) {
+      expect(sceneFor(question, 1), question).toBe('wrong');
+    }
+    expect(sceneFor('How do you talk to an angry parent?', 1)).toBe('person');
+    expect(sceneFor('How do you tell a relative the news?', 1)).toBe('person');
   });
 });

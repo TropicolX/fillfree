@@ -3,6 +3,7 @@ import { buildMessages, type PageText } from '../../ai/prompt';
 import type { Task } from '../../ai/run-task';
 import { logger } from '../../lib/logger';
 import { QUESTION_KINDS, type QuestionKind } from '../kind-names';
+import { kindFromWording } from '../kinds';
 import { answerLanguage, writeIn } from '../language';
 import { stepsHeld } from './held';
 import { SCENES, sceneFor } from './scenes';
@@ -139,14 +140,18 @@ export function prepareTask(question: string, about: PreparedFor = {}): Task<Mod
 const ASKED_ELSEWHERE: readonly QuestionKind[] = ['why', 'opinion', 'about-you', 'sensitive'];
 
 /**
- * A question made ready by the person's AI (`ask` runs the request), held in code. Nothing where
- * the request fails: the question's own card then asks it in its general way.
+ * A question made ready by the person's AI (`ask` runs the request), held in code. One whose
+ * wording says another card asks it is never sent, so what an AI calls a question on pay or the
+ * right to work doesn't matter. Nothing where the request fails: the question's own card then asks
+ * it in its general way.
  */
 export async function prepareQuestion(
   question: string,
   ask: (task: Task<ModelPrepared>) => Promise<ModelPrepared>,
   about: PreparedFor = {},
 ): Promise<Prepared | undefined> {
+  const worded = kindFromWording(question);
+  if (worded !== undefined && ASKED_ELSEWHERE.includes(worded)) return { kind: worded, steps: [] };
   const prepared = await ask(prepareTask(question, about)).catch((error: unknown) => {
     logger.warn('Panel: their AI couldn’t prepare a question', error);
     return undefined;

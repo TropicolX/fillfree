@@ -111,6 +111,19 @@ describe('a question made ready', () => {
     }
   });
 
+  it('never sends one whose wording says another card asks it', async () => {
+    for (const [question, kind] of [
+      ['What are your salary expectations?', 'sensitive'],
+      ['Will you now or in the future need sponsorship?', 'sensitive'],
+      ['Why do you want to work at Harbour Ferries?', 'why'],
+    ] as const) {
+      const { provider, ask } = theirAi([{ value: { ...MODEL, kind: 'factual' } }]);
+      const about = { resume: 'Fleet Planner at Kelpline.' };
+      expect(await prepareQuestion(question, ask, about), question).toEqual({ kind, steps: [] });
+      expect(provider.requests, question).toHaveLength(0);
+    }
+  });
+
   it('may offer a number the question or their resume has', async () => {
     const steps = [
       { ...STEP, choices: [...STEP.choices, { name: 'all 28 crossings on one list', scene: '' }] },
