@@ -75,7 +75,7 @@ function factsOf(answering: Answering): Fact[] {
   const { facts, taps } = answering.entry;
   const theirs = sayingOf(answering);
   const told = confirmedIn(answering);
-  const words = theirs(told).trim();
+  const words = theirs(told);
   // Told apart as they gave them: a sum said by how big it is has no number left to tell it by.
   const details = facts
     .filter(({ confirmed, text }) => confirmed && !isSaid(text, told))
@@ -111,7 +111,7 @@ export function tellingOf(answering: Answering): Telling {
   const stories = (shown.stories ?? [])
     .filter((story) => !story.private && story.id !== entry.id && story.words !== '')
     .slice(0, MOST_STORIES)
-    .map((story) => sayingOf(answering, story)(confirmedIn({ question, entry: story })).trim());
+    .map((story) => sayingOf(answering, story)(confirmedIn({ question, entry: story })));
   const said = facts.map(({ text }) => text).join('\n');
   const where = entry.where ?? undefined;
   const isPlace = where !== undefined && isNamed(where);
