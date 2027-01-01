@@ -83,6 +83,7 @@ describe('the steps a card asks', () => {
   it('has six choices at most, three where each is a scene to pick one of, and two steps', () => {
     const eight = Array.from({ length: 8 }, (_, at) => `the ${'abcdefgh'.charAt(at)} list`);
     expect(names(eight)).toHaveLength(6);
+    expect(names(eight, { many: false })).toHaveLength(6);
     const scenes = eight.map((name): [string, string] => [name, 'It was a day old.']);
     expect(names(scenes, { many: false })).toHaveLength(3);
     expect(names(scenes, { many: true })).toHaveLength(6);
