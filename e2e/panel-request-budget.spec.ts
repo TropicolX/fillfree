@@ -13,6 +13,7 @@ import {
   skipTo,
   type StandIn,
 } from './sites';
+import { asksToTell, toldAs } from './told';
 
 /*
  * The request budget, end to end (SPEC 4.14: "Reading a new story and finding its gaps is one
@@ -36,17 +37,16 @@ const AGAIN = 'I ran the handover the night the crew was short, and we sailed on
 /**
  * Their Anthropic key's stand-in as a side panel asks it, `written` being each answer it writes.
  * Gives back what each request asked for, in turn, by the shape of answer it wanted: "facts" heard
- * in a story, "parts" of an answer, and any other by its shape.
+ * in a story, an answer "told" from one, and any other by its shape.
  */
 async function serveAnthropic(panel: Page, written: string) {
   const asked: string[] = [];
   await panel.route('https://api.anthropic.com/**', async (route: Route) => {
     const sent = route.request().postDataJSON() as { output_config?: unknown };
     const shape = JSON.stringify(sent.output_config ?? {});
-    const kind = shape.includes('"facts"') ? 'facts' : shape.includes('"parts"') ? 'parts' : shape;
+    const kind = shape.includes('"facts"') ? 'facts' : asksToTell(shape) ? 'told' : shape;
     asked.push(kind);
-    const answer =
-      kind === 'facts' ? { facts: HEARD } : kind === 'parts' ? { parts: [written] } : {};
+    const answer = kind === 'facts' ? { facts: HEARD } : kind === 'told' ? toldAs(written) : {};
     await route.fulfill({ json: message([{ type: 'text', text: JSON.stringify(answer) }]) });
   });
   return asked;
@@ -97,14 +97,14 @@ test('takes two requests for a new story and one to reuse it, each logged agains
   await tell(first.card);
   await first.card.getByRole('button', { name: 'These are right' }).click();
   await expect(first.card.getByRole('textbox', { name: LED })).toHaveValue(WRITTEN);
-  expect(first.asked).toEqual(['facts', 'parts']);
+  expect(first.asked).toEqual(['facts', 'told']);
   await first.panel.close();
   await first.job.close();
 
   // Another, asking about taking the lead in other words: the story is reused, written once.
   const second = await atTheCard(context, extensionId, GREENHOUSE_LEAD, CHARGE, AGAIN);
   await expect(second.card.getByRole('textbox', { name: CHARGE })).toHaveValue(AGAIN);
-  expect(second.asked).toEqual(['parts']);
+  expect(second.asked).toEqual(['told']);
 
   // Each request in the usage log under its own application, the one worked on last first.
   await expect(await applicationsWorkedOn(page, extensionId)).toHaveText([

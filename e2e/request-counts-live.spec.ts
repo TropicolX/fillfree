@@ -57,11 +57,11 @@ async function count(panel: Page) {
   await panel.route('https://api.anthropic.com/**', async (route) => {
     const sent = route.request().postDataJSON() as { output_config?: unknown } | null;
     const shape = JSON.stringify(sent?.output_config ?? {});
-    // Named by what it asks for: "facts" heard in a story, "parts" of an answer, "sentences"
-    // rewritten where a draft tripped a tell-tale, an opinion's "views", what a person "does",
+    // Named by what it asks for: "facts" heard in a story, a story told in three "versions",
+    // "parts" of any other answer, "sentences" rewritten where one tripped a tell-tale, an opinion's "views", what a person "does",
     // a posting's "hooks"; any other by its answer's first property.
-    const named = ['facts', 'parts', 'views', 'does', 'hooks', 'sentences'].find((key) =>
-      shape.includes(`"${key}"`),
+    const named = ['facts', 'versions', 'parts', 'views', 'does', 'hooks', 'sentences'].find(
+      (key) => shape.includes(`"${key}"`),
     );
     asked.push(named ?? /"properties":\{"(\w+)"/.exec(shape)?.[1] ?? 'text');
     await route.continue();
@@ -71,15 +71,19 @@ async function count(panel: Page) {
 
 /**
  * What was asked, said in the run's output to be recorded, held to the budget: each of `exactly`
- * as many times as it says, a tell-tale rewrite at most once a draft, and nothing else.
+ * as many times as it says, a story told again at most once, a tell-tale rewrite at most once an
+ * answer, and nothing else.
  */
 function heldTo(what: string, asked: readonly string[], exactly: Record<string, number>) {
   const counted: Record<string, number> = {};
   for (const kind of asked) counted[kind] = (counted[kind] ?? 0) + 1;
   const requests = `${String(asked.length)} request${asked.length === 1 ? '' : 's'}`;
   console.log(`${what}: ${requests} ${JSON.stringify(counted)}`);
-  const { sentences = 0, ...rest } = counted;
-  expect(rest).toEqual(exactly);
+  const { sentences = 0, versions = 0, ...rest } = counted;
+  const { versions: told = 0, ...others } = exactly;
+  expect(rest).toEqual(others);
+  expect(versions).toBeGreaterThanOrEqual(told);
+  expect(versions).toBeLessThanOrEqual(told * 2);
   expect(sentences).toBeLessThanOrEqual(exactly['parts'] ?? 0);
 }
 
@@ -124,7 +128,7 @@ test('a new story takes two requests, three where its draft trips a tell-tale, a
   await expect(first.card.getByRole('textbox', { name: LED })).not.toHaveValue('', {
     timeout: 60_000,
   });
-  heldTo('A new story', first.asked, { facts: 1, parts: 1 });
+  heldTo('A new story', first.asked, { facts: 1, versions: 1 });
   await first.panel.close();
   await first.job.close();
 
@@ -132,7 +136,7 @@ test('a new story takes two requests, three where its draft trips a tell-tale, a
   await expect(second.card.getByRole('textbox', { name: CHARGE })).not.toHaveValue('', {
     timeout: 60_000,
   });
-  heldTo('A reused story', second.asked, { parts: 1 });
+  heldTo('A reused story', second.asked, { versions: 1 });
 
   // Each in the usage log under its own application, the one worked on last first.
   await expect(await applicationsWorkedOn(page, extensionId)).toHaveText([
