@@ -640,7 +640,10 @@ describe('what a draft made up', () => {
       'Led about three crews.',
       'I left after 3 years.',
       'Worked at 3 sites, and cut waste by 3%.',
-      'Trained 3+ people on 3 March.',
+      'Trained 3+ people.',
+      'Trained 3 new night starters.',
+      'Ran a 3-day course.',
+      'Came 3rd of 3,000, in 3.5 hours.',
     ])
       expect(said(LATE, known), known).toEqual(['a number: 3am']);
     expect(said('The ramp was bad by 10:30 p.m. most days.', 'A crew of 10 men.')).toContain(
@@ -651,12 +654,17 @@ describe('what a draft made up', () => {
     expect(said('It’s what catches you out at 5am.', 'Led 3 crews.')).toEqual(['a number: 5']);
     expect(said('It’s what catches you out at 1am.', 'Led 3 crews.')).toEqual(['a number: 1am']);
     expect(said('It’s what catches you out at 1am.', 'I rang at one.')).toEqual([]);
+    // Nor is a "both" a 2 that says when.
+    expect(said('It’s what catches you out at 2am.', 'Led both crews.')).toEqual(['a number: 2am']);
     // A time of theirs however they said it, with a count of as many beside it.
     for (const when of [
       '3am',
       '3 a.m.',
       'at 3',
-      'at 3 my manager came',
+      'at 3 my manager came by the docks',
+      'at 3 everyone left',
+      'at 3 exactly',
+      'by 03:30',
       'about three in the morning',
       '3 o’clock',
       'before the 3:30 ferry',
@@ -669,6 +677,7 @@ describe('what a draft made up', () => {
       'à 3 heures',
     ])
       expect(said(LATE, `Led 3 crews. I salted it ${when}`), when).toEqual([]);
+    expect(said('It was ready for 3pm.', 'Led 3 crews, and rang at 15:00.')).toEqual([]);
     // "Am" is a word of its own in German.
     const empfang = { told: 'Am Empfang waren wir 3 Leute.', isEnglish: false };
     expect(madeUpIn('Wir waren 3 am Empfang.', empfang)).toEqual([]);
