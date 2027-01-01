@@ -208,6 +208,8 @@ describe('what a draft made up', () => {
       ['I’d never double-checked one before.', 'I double-checked it.'],
       ['My manager didn’t ring. So I did.', 'I rang.'],
       ['My manager forgot to ring the office, so I did the next day.', 'I rang the office.'],
+      ['My manager didn’t ring the office, so I did the next day.', 'I rang the office.'],
+      ['My manager didn’t ring the office, so I did it.', 'I rang the office.'],
       ['If I hadn’t apologised they’d have left.', 'I apologised.'],
     ];
     for (const [more, added] of cases) {
