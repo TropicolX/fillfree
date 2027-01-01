@@ -104,6 +104,24 @@ export interface Answering {
   theirParts?: readonly TheirPart[];
   /** Parts of the question, as `partsOf` splits it, left for them to write: no passage is asked. */
   leftToThem?: readonly string[];
+  /** Their resume, in words, for a story's request to show who's telling it (`resumeWords`). */
+  resume?: string;
+  /** What else a story's request shows of the job, of them and of the form (`telling/tell.ts`). */
+  shown?: Shown;
+}
+
+/**
+ * What a story is told beside (SPEC 4.14: "It's shown the role, the company, what the posting asks
+ * for … the two or three stories that fit best, and the answers already on this form").
+ */
+export interface Shown {
+  job?: { title: string; company: string; posting: string };
+  /** Their other stories that fit the question, best first: a private one is never sent. */
+  stories?: readonly Told[];
+  /** The answers already on this form. */
+  beside?: readonly string[];
+  /** The shapes their earlier answers of this kind were told in, oldest first (`nextShape`). */
+  used?: readonly string[];
 }
 
 /** A part of the question, and what they said for it in their own words. */
@@ -249,7 +267,7 @@ export const TIMING_WORDS: Readonly<Record<Timing, string>> = {
 };
 
 /** When it happened, as the entry keeps it: "2023", "2021-04 to 2023", "from 2022". */
-function whenWords(when: Told['when']): string | undefined {
+export function whenWords(when: Told['when']): string | undefined {
   if (when === null) return undefined;
   const { start, end } = when;
   if (start !== null && end !== null) return start === end ? start : `${start} to ${end}`;
@@ -387,6 +405,7 @@ export function sayingOf(answering: Answering): (text: string) => string {
       ...(answering.theirParts ?? []).map(({ words }) => words),
       ...answering.entry.facts.map(({ text }) => text),
       ...(answering.changes ?? []).flatMap(({ drafted, filled }) => [drafted, filled]),
+      ...(answering.resume === undefined ? [] : [answering.resume]),
     ],
     known,
     answering.entry.people,
@@ -402,7 +421,7 @@ export function sayingOf(answering: Answering): (text: string) => string {
  * gives is held back (`UNCONFIRMED`), as the check would refuse a draft that said it (SPEC 4.14:
  * only confirmed chips reach an answer).
  */
-const confirmedIn = (answering: Answering): string =>
+export const confirmedIn = (answering: Answering): string =>
   answering.entry.facts.length === 0
     ? answering.entry.words
     : heldBack(answering.entry.words, figuresGiven(answering), UNCONFIRMED);
