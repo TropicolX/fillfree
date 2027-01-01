@@ -139,6 +139,22 @@ describe('the draft written ahead of its card', () => {
     expect(made.world.writings).toHaveLength(1);
   });
 
+  it('is none after a run where its story was deleted as it came', async () => {
+    const made = await beside(NOTICE, ADAPTED);
+    const page = Promise.withResolvers<undefined>();
+    made.world.fillHeld = page.promise;
+    const run = made.app.fill();
+    await settled();
+    made.world.bank = [];
+    await made.app.writeDraft('e5', true);
+    expect(made.now().drafts).toEqual([]);
+
+    page.resolve(undefined);
+    await run;
+    expect(made.now().drafts).toEqual([]);
+    expect(made.world.writings).toEqual([]);
+  });
+
   it('that no story of theirs answers leaves what they did there, and its card asks for one', async () => {
     const made = await beside(
       NOTICE,
