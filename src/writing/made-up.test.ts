@@ -629,6 +629,7 @@ describe('what a draft made up', () => {
       ['When did you last give great customer service?', 'The customer'],
       ['Tell us about a time you went out of your way for a guest.', 'The guest'],
       ['Describe a time you supported a patient or customer.', 'A customer'],
+      ['Describe a time you supported a patient or customer.', 'The patient'],
       ['Tell us about a difficult patient.', 'The patient'],
       ['How did you help a patient who was upset?', 'The patient'],
       ['When did you disagree with your last manager?', 'My manager'],
