@@ -339,6 +339,89 @@ describe('searching the web through OpenRouter', () => {
   });
 });
 
+describe('an answer without thinking', () => {
+  const OFF = { enabled: false };
+  const LOW = { effort: 'low' };
+  const refused = (message: string, status = 400) =>
+    json({ error: { code: status, message } }, { status });
+  const mandatory = () =>
+    refused('Reasoning is mandatory for this endpoint and cannot be disabled.');
+  const openRouter = (fakeFetch: typeof fetch, model: string) =>
+    provider(fakeFetch, { ref: { kind: 'openrouter', host: 'openrouter.ai' }, model });
+  const quick = { ...ask('Hi'), thinking: 'off' as const };
+  const askedFor = (sent: readonly Sent[]) => sent.map(({ body }) => body['reasoning']);
+
+  it('is asked of OpenRouter only where the request wants it, in every way it’s asked', async () => {
+    const { sent, fakeFetch } = server(
+      completion('ok'),
+      completion('{"ok":true}'),
+      new Response('data: [DONE]\n\n'),
+      completion('ok'),
+    );
+    const eight = openRouter(fakeFetch, 'lark/eight:free');
+
+    await eight.text({ ...quick, maxOutputTokens: 50 });
+    await eight.structured({ ...quick, name: 'ok', schema: z.object({ ok: z.boolean() }) });
+    await eight.stream(quick)[Symbol.asyncIterator]().next();
+    await eight.text(ask('Hi'));
+
+    expect(askedFor(sent)).toEqual([OFF, OFF, OFF, undefined]);
+    expect(sent[0]?.body).toMatchObject({ model: 'lark/eight:free', max_tokens: 50 });
+    expect(sent[1]?.body).toHaveProperty('response_format');
+    expect(sent[2]?.body).toMatchObject({ stream: true });
+  });
+
+  it('is never asked of another server, which may not know the setting', async () => {
+    const { sent, fakeFetch } = server(completion('ok'));
+
+    await provider(fakeFetch).text(quick);
+
+    expect(sent[0]?.body).not.toHaveProperty('reasoning');
+  });
+
+  it('is with less thinking from a model that can’t do without, which is turned down once', async () => {
+    const { sent, fakeFetch } = server(mandatory(), completion('one'), completion('two'));
+
+    await expect(openRouter(fakeFetch, 'lark/always:free').text(quick)).resolves.toMatchObject({
+      text: 'one',
+    });
+    // Another connection to the same model, as each task makes its own.
+    await openRouter(fakeFetch, 'lark/always:free').text(quick);
+
+    expect(askedFor(sent)).toEqual([OFF, LOW, LOW]);
+  });
+
+  it('is as the model thinks where it takes neither, and fails as any other then', async () => {
+    const { sent, fakeFetch } = server(
+      mandatory(),
+      refused('This model doesn’t take that reasoning effort.'),
+      completion('ok'),
+      refused('Something about reasoning.'),
+    );
+    const stubborn = openRouter(fakeFetch, 'lark/stubborn:free');
+
+    await expect(stubborn.text(quick)).resolves.toMatchObject({ text: 'ok' });
+    await expect(stubborn.text(quick)).rejects.toMatchObject({ kind: 'bad-request' });
+
+    expect(askedFor(sent)).toEqual([OFF, LOW, undefined, undefined]);
+  });
+
+  it('isn’t asked for again after any other failure', async () => {
+    const { sent, fakeFetch } = server(
+      refused('The messages are empty.'),
+      refused('Reasoning is busy.', 503),
+      completion('ok'),
+    );
+    const eight = openRouter(fakeFetch, 'lark/other:free');
+
+    await expect(eight.text(quick)).rejects.toMatchObject({ kind: 'bad-request' });
+    await expect(eight.text(quick)).rejects.toMatchObject({ kind: 'overloaded' });
+    await eight.text(quick);
+
+    expect(askedFor(sent)).toEqual([OFF, OFF, OFF]);
+  });
+});
+
 describe('OpenRouter’s own limits', () => {
   const NOW = new Date('2026-12-02T15:00:00Z').getTime();
   /** OpenRouter's rate-limit headers, with the reset it gives, if any. */

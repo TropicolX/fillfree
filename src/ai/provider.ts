@@ -64,6 +64,12 @@ export interface Request {
   messages: readonly Message[];
   /** A cap on the answer's length, where the provider takes one. */
   maxOutputTokens?: number;
+  /**
+   * `'off'` asks for the answer straight away, for a task done as well without thinking it over.
+   * Only OpenRouter takes it, as its free models may think for minutes, and one that always thinks
+   * is asked to do less of it. The others are sent nothing, and think as they do.
+   */
+  thinking?: 'off';
   signal?: AbortSignal;
 }
 
