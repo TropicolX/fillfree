@@ -111,6 +111,69 @@ describe('the Anthropic adapter', () => {
     expect(sent[1]?.headers['anthropic-beta'] ?? '').not.toContain('server-side-fallback');
   });
 
+  describe('an answer without thinking', () => {
+    const quick = { ...ask(), thinking: 'off' as const };
+    const claude = (fakeFetch: typeof fetch, model?: string) =>
+      anthropic({ id: 'claude', apiKey: KEY, fetch: fakeFetch, ...(model ? { model } : {}) });
+
+    it('is with the least Claude does, only where the request wants it, however it’s asked', async () => {
+      const { sent, fakeFetch } = api(
+        message('ok'),
+        message('{"ok":true}'),
+        new Response(''),
+        message('ok'),
+      );
+      const opus = claude(fakeFetch);
+
+      await opus.text({ ...quick, maxOutputTokens: 50 });
+      await opus.structured({ ...quick, name: 'ok', schema: z.object({ ok: z.boolean() }) });
+      await expect(opus.stream(quick)[Symbol.asyncIterator]().next()).rejects.toThrow();
+      await opus.text(ask());
+
+      const [text, structured, streamed, slow] = sent.map(({ body }) => body['output_config']);
+      expect(text).toEqual({ effort: 'low' });
+      expect(structured).toMatchObject({ effort: 'low', format: { type: 'json_schema' } });
+      expect(streamed).toEqual({ effort: 'low' });
+      expect(slow).toBeUndefined();
+      expect(sent[0]?.body['max_tokens']).toBe(50);
+    });
+
+    it('is never asked of a model that refuses the setting', async () => {
+      const older = [
+        'claude-haiku-4-5',
+        'claude-haiku-4-5-20251001',
+        'claude-sonnet-4-5',
+        'claude-sonnet-4-5-20250929',
+        'claude-sonnet-4-20250514',
+        'claude-sonnet-4-0',
+        'claude-opus-4-20250514',
+        'claude-opus-4-0',
+        'claude-opus-4-1',
+        'claude-opus-4-1-20250805',
+        'claude-3-5-haiku-20241022',
+      ];
+      const since = [
+        'claude-opus-4-5',
+        'claude-opus-4-5-20251101',
+        'claude-opus-4-6',
+        'claude-sonnet-4-6',
+        'claude-sonnet-5',
+        'claude-haiku-5-5',
+        'claude-opus-5-6',
+        'claude-fable-5-2',
+        // One that isn't out yet.
+        'claude-sonnet-6',
+      ];
+      const asked = async (model: string) => {
+        const { sent, fakeFetch } = api(message('ok'));
+        await claude(fakeFetch, model).text(quick);
+        return sent[0]?.body['output_config'];
+      };
+      for (const model of older) expect(await asked(model), model).toBeUndefined();
+      for (const model of since) expect(await asked(model), model).toEqual({ effort: 'low' });
+    });
+  });
+
   it("asks for the schema's shape and checks the answer against it", async () => {
     const Fit = z.object({ score: z.number().int(), gaps: z.array(z.string()) });
     const { sent, fakeFetch } = api(
