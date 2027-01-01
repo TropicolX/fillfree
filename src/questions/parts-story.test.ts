@@ -193,8 +193,9 @@ describe('the parts a story answers', () => {
       'Describe a decision you made. Explain why you made it.',
       'Describe a decision you made. And why did you make it?',
       'Tell us about a harbour whose success inspired you. What did they do well?',
-      'Tell us about a skipper who shaped your biggest decision. What did they teach you?',
-      'Describe a skill that helped your last project succeed. How did you learn it?',
+      'Tell us about a skipper who shaped one hard decision. What did they teach you?',
+      'Describe a skill that helped one hard project succeed. How did you learn it?',
+      'Describe a tool from your last project. What did it do?',
       'Describe a knot which saved one project. How did you learn it?',
     ])
       expect(answered(question), question).toEqual(partsOf(question));
