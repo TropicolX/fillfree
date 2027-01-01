@@ -1,5 +1,5 @@
 import { answerLanguage } from '../../questions/language';
-import { brokenBy, rulesOf, type Rule } from '../../questions/rules';
+import { rulesOf, type Rule } from '../../questions/rules';
 import type { Checked } from '../checked';
 import { EXAMPLES } from '../examples';
 import type { Ask } from '../rewrite';
@@ -88,8 +88,8 @@ export async function answerTapped(from: AnswerFrom, ask: Ask): Promise<Checked 
     }
     const fits = answers.versions.map(({ answer }) => fitOf(answer, first));
     const best = bestOf(fits);
-    if (best !== undefined)
-      return { ok: true, words: best.words, broken: brokenBy(best.words, first.rules) };
+    // One that breaks a rule of the form's is never the best: it can't be shown.
+    if (best !== undefined) return { ok: true, words: best.words, broken: [] };
     tapped = {
       ...first,
       wrong: [...new Set(fits.flatMap(({ refused }) => refused))].slice(0, MOST_WRONG),

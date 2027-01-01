@@ -126,6 +126,9 @@ describe('whether an answer from taps is one to show', () => {
     expect(
       fitOf(`"**At Kelpline**  it's all on\tthe board.\n\n\n\nBoth boats."`, ASKED).words,
     ).toBe('At Kelpline it’s all on the board.\n\nBoth boats.');
+    expect(fitOf("L'horaire est au mur.", { ...ASKED, language: 'fr' }).words).toBe(
+      'L’horaire est au mur.',
+    );
   });
 
   it('counts a line of the resume, a length that’s off and a thin answer against it', () => {
@@ -135,5 +138,22 @@ describe('whether an answer from taps is one to show', () => {
     expect(fitOf(GOOD, { ...ASKED, length: [20, 30] }).against).toBeGreaterThan(against + 1);
     expect(fitOf(GOOD, { ...ASKED, length: [90, 120] }).against).toBeGreaterThan(against + 4);
     expect(isGoodAsIs(GOOD, { ...ASKED, length: [90, 120] })).toBe(false);
+  });
+
+  it('counts a phrase only an AI would write against one that can still be shown', () => {
+    const said = `${GOOD} That’s when I knew the list had to change.`;
+    const plainly = `${GOOD} After that the list had to change for everyone.`;
+    expect(refused(said)).toBe('');
+    expect(fitOf(said, ASKED).against).toBeGreaterThan(fitOf(plainly, ASKED).against);
+  });
+
+  it('lets a short answer be short, where nothing happened to tell', () => {
+    const steps = ASKED.steps.slice(0, 1);
+    const short = 'The big crossings go on the board first.';
+    expect(fitOf(short, { ...ASKED, steps }).against).toBeLessThan(fitOf(short, ASKED).against - 1);
+  });
+
+  it('never is, as it is, where it can’t be shown', () => {
+    expect(isGoodAsIs(`${GOOD} We ran 45 crossings.`, ASKED)).toBe(false);
   });
 });

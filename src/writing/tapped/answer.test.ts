@@ -82,12 +82,14 @@ describe('an answer from what somebody tapped', () => {
         ...FROM,
         steps: [
           ...(first === undefined ? [] : [{ ...first, typed: ' I do the tides myself ' }]),
+          { prompt: 'Who reads it?', tapped: [], typed: 'the skippers' },
           { prompt: 'Which of these happened?', tapped: [] },
         ],
       },
       ask,
     );
     expect(sent()[1]).toContain('- in their own words: I do the tides myself\n');
+    expect(sent()[1]?.match(/they skipped this/g)).toHaveLength(1);
     expect(sent()[1]).toContain('Which of these happened?\n- (they skipped this)');
   });
 
@@ -104,7 +106,8 @@ describe('an answer from what somebody tapped', () => {
   });
 
   it('waits for the other where the first has something they never gave', async () => {
-    const { provider, ask } = theirAi([{ value: answers(MADE_UP, GOOD) }]);
+    const [first = '', second = ''] = [MADE_UP, GOOD].map((answer) => JSON.stringify({ answer }));
+    const { provider, ask } = theirAi([{ typed: [`{"versions":[${first},`, `${second}]}`] }]);
     expect(await answerTapped(FROM, ask)).toMatchObject({ ok: true, words: GOOD });
     expect(provider.requests).toHaveLength(1);
   });
@@ -184,5 +187,17 @@ describe('what code decides of it', () => {
     const german = 'Wie planst du die Überfahrten für eine volle Woche?';
     expect(tappedOf({ ...FROM, question: german }).language).toBe('de');
     expect(tappedOf(FROM).language).toBe('en');
+    const posting = 'Du planst die Überfahrten und sprichst jeden Tag mit der Mannschaft.';
+    const job = { title: '', company: '', posting };
+    expect(tappedOf({ ...FROM, question: 'Ropebook?', job }).language).toBe('de');
+  });
+
+  it('is said to their AI, which is sent no more than it can take and asked to think of nothing else', async () => {
+    const { provider, ask, sent } = theirAi([{ value: answers(GOOD) }]);
+    const question = 'Wie planst du die Überfahrten für eine volle Woche?';
+    await answerTapped({ ...FROM, question, resume: 'a'.repeat(50_000) }, ask);
+    expect(sent()[1]).toContain('German');
+    expect(sent()[1]?.length).toBeLessThan(12_000);
+    expect(provider.requests[0]?.thinking).toBe('off');
   });
 });
