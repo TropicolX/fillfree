@@ -7,7 +7,7 @@ import Anthropic, {
 } from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { errorFromResponse, ProviderError, toProviderError } from '../errors';
-import type { Capabilities, Message, Provider, Quoted, Source, Usage } from '../provider';
+import type { Capabilities, Message, Provider, Quoted, Request, Source, Usage } from '../provider';
 import { onceEach, quotedOnce } from '../sources';
 
 /** Claude Opus 5.5, unless the user picks another model from their account's list. */
@@ -53,6 +53,12 @@ const MAX_STREAMED_TOKENS = 64_000;
 const TAKES_FALLBACKS = /^claude-(?:(?:fable|mythos)-5(?:-[12])?|opus-5(?:-5)?|sonnet-5-5)$/;
 
 /**
+ * Models from before the effort setting, which refuse it (Anthropic's docs, read 2027-01-01). Every
+ * Claude since takes it, so no later one is missed.
+ */
+const NO_EFFORT = /^claude-(?:3|(?:haiku|sonnet)-4-5|(?:opus|sonnet)-4(?:-[01])?(?:-\d{8})?$)/;
+
+/**
  * Claude through the user's own API key and Anthropic's official SDK (SPEC 2.3, provider 5). fillfree's
  * own backoff retries (withRetry), so the SDK doesn't retry as well.
  */
@@ -69,11 +75,16 @@ export function anthropic(config: AnthropicConfig): Provider {
   const fallbacks = TAKES_FALLBACKS.test(model)
     ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const }
     : {};
-  const params = (messages: readonly Message[], maxTokens: number) => ({
+  const takesEffort = !NO_EFFORT.test(model);
+  const params = (request: Request, mostTokens: number) => ({
     model,
-    max_tokens: maxTokens,
-    ...split(messages),
+    max_tokens: request.maxOutputTokens ?? mostTokens,
+    ...split(request.messages),
     ...fallbacks,
+    // The newest Claudes can't do without thinking, so this asks for the least of it.
+    ...(request.thinking === 'off' && takesEffort
+      ? { output_config: { effort: 'low' as const } }
+      : {}),
   });
 
   return {
@@ -83,10 +94,9 @@ export function anthropic(config: AnthropicConfig): Provider {
 
     async text(request) {
       try {
-        const message = await client.beta.messages.create(
-          params(request.messages, request.maxOutputTokens ?? MAX_TOKENS),
-          { signal: request.signal },
-        );
+        const message = await client.beta.messages.create(params(request, MAX_TOKENS), {
+          signal: request.signal,
+        });
         throwIfRefused(message);
         throwIfCutOff(message);
         return {
@@ -103,12 +113,10 @@ export function anthropic(config: AnthropicConfig): Provider {
       // Sent with create, not parse: parse reads the JSON before the stop reason can be checked, so
       // a refusal partway through the JSON would come back as bad output.
       const format = betaZodOutputFormat(request.schema);
+      const asked = params(request, MAX_TOKENS);
       try {
         const message = await client.beta.messages.create(
-          {
-            ...params(request.messages, request.maxOutputTokens ?? MAX_TOKENS),
-            output_config: { format },
-          },
+          { ...asked, output_config: { ...asked.output_config, format } },
           { signal: request.signal },
         );
         throwIfRefused(message);
@@ -135,7 +143,7 @@ export function anthropic(config: AnthropicConfig): Provider {
         name: 'web_search' as const,
         max_uses: request.maxSearches,
       };
-      const asked = params(request.messages, request.maxOutputTokens ?? MAX_TOKENS);
+      const asked = params(request, MAX_TOKENS);
       try {
         const blocks: (typeof message)['content'] = [];
         const used: Usage = { inputTokens: 0, outputTokens: 0 };
@@ -181,10 +189,9 @@ export function anthropic(config: AnthropicConfig): Provider {
 
     async *stream(request) {
       try {
-        const stream = client.beta.messages.stream(
-          params(request.messages, request.maxOutputTokens ?? MAX_STREAMED_TOKENS),
-          { signal: request.signal },
-        );
+        const stream = client.beta.messages.stream(params(request, MAX_STREAMED_TOKENS), {
+          signal: request.signal,
+        });
         for await (const event of stream) {
           if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
             yield { type: 'text', text: event.delta.text };
