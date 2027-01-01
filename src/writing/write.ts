@@ -381,40 +381,49 @@ export const TICKED_WORDS =
 export const TAPPED_WORDS =
   'What they tapped names what drew them in fillfree’s words. Where their own words say what a tap names, say it once, in theirs, and never again in the tapped word or a phrase built on it.';
 
+/** Their other stories a request may show: never a private one. */
+const besideIt = (shown: Shown | undefined): readonly Told[] =>
+  (shown?.stories ?? []).filter((story) => !story.private);
+
 /**
- * What's named in a request that isn't a person: where the story happened, what their profile
- * names, its companies among it, and the names the question gives.
+ * What's named in a request that isn't a person: where the story happened, and the others shown with
+ * it, what their profile names, its companies among it, and the names the question gives.
  */
-const notPeople = ({ question, entry, jobs, named = [] }: Answering): string[] => [
+const notPeople = ({ question, entry, shown, jobs, named = [] }: Answering): string[] => [
   ...namesIn(question),
-  ...(entry.where === null ? [] : [entry.where.name]),
+  ...[entry, ...besideIt(shown)].flatMap(({ where }) => (where === null ? [] : [where.name])),
   ...(jobs?.now ?? []),
   ...(jobs?.left ?? []),
   ...named,
 ];
 
 /**
- * How a request says their words: the other people in what it sends of theirs (their words, their
- * facts and the drafts they changed) each said by who they are, never by name (SPEC 4.14), and
- * what's named that isn't a person left as it is.
+ * How a request says their words: the other people in all it sends of theirs each said by who they
+ * are, never by name (SPEC 4.14), and what's named that isn't a person left as it is. Somebody one
+ * part of it says who they are is known in every other. Their sums of money are said by how big they
+ * are, unless the story they're in keeps them as told (`isExact`).
  */
-export function sayingOf(answering: Answering): (text: string) => string {
+export function sayingOf(
+  answering: Answering,
+  isExact = answering.entry.exactFigures,
+): (text: string) => string {
+  const { entry, theirParts = [], changes = [], resume = '', shown } = answering;
+  const stories = [entry, ...besideIt(shown)];
   const known = notPeople(answering);
+  const told = stories.flatMap(({ people }) => people);
   const people = peopleIn(
     [
-      answering.entry.words,
-      ...(answering.theirParts ?? []).map(({ words }) => words),
-      ...answering.entry.facts.map(({ text }) => text),
-      ...(answering.changes ?? []).flatMap(({ drafted, filled }) => [drafted, filled]),
-      ...(answering.resume === undefined ? [] : [answering.resume]),
+      ...stories.flatMap(({ words, facts }) => [words, ...facts.map(({ text }) => text)]),
+      ...theirParts.map(({ words }) => words),
+      ...changes.flatMap(({ drafted, filled }) => [drafted, filled]),
+      ...(shown?.beside ?? []),
+      resume,
     ],
     known,
-    answering.entry.people,
+    told,
   );
-  const leave = [...known, ...keptIn(answering.entry.people)];
-  // Their sums of money said by how big they are, unless they keep them as told (SPEC 4.14).
-  const sums = answering.entry.exactFigures ? (text: string) => text : madeGeneral;
-  return (text) => saidByRole(sums(text), people, leave);
+  const leave = [...known, ...keptIn(told)];
+  return (text) => saidByRole(isExact ? text : madeGeneral(text), people, leave);
 }
 
 /**

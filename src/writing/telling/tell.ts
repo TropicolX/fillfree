@@ -1,3 +1,4 @@
+import { numbersIn } from '../../questions/facts';
 import { partsOfStory } from '../../questions/parts-story';
 import { brokenBy } from '../../questions/rules';
 import { themeOf } from '../../questions/themes';
@@ -17,10 +18,8 @@ import {
   sayingOf,
   theirWords,
   TIMING_WORDS,
-  typedOnCard,
   whenWords,
   type Answering,
-  type Told,
 } from '../write';
 import { chosen, type Judged, type Refused } from './choose';
 import { lengthFor } from './length';
@@ -63,32 +62,27 @@ export const tellsStory = (answering: Answering): boolean => {
 /** An ending as it happened: what came of it for them is theirs to say, and no part of a story. */
 const asItEnded = (tap: string): string => tap.replace(/,? and I learned something$/u, '');
 
+/** Whether their words say a fact already: most of its own words, and every number in it. */
+function isSaid(fact: string, words: string): boolean {
+  const said = numbersIn(words);
+  return shareOf(fact, words) >= SAID_ALREADY && [...numbersIn(fact)].every((one) => said.has(one));
+}
+
 /** A story's facts: their words, what they confirmed that those don't say, and how it ended. */
-function factsOf(answering: Answering, theirs: (text: string) => string): Fact[] {
+function factsOf(answering: Answering): Fact[] {
   const { facts, taps } = answering.entry;
+  const theirs = sayingOf(answering);
   const words = theirs(confirmedIn(answering)).trim();
   const details = facts
     .filter(({ confirmed }) => confirmed)
     .map(({ text }) => theirs(text))
-    .filter((text) => shareOf(text, words) < SAID_ALREADY);
+    .filter((text) => !isSaid(text, words));
   return [
     ...(words === '' ? [] : [{ tells: 'said' as const, text: words }]),
     ...details.map((text) => ({ tells: 'detail' as const, text })),
     ...taps.map((tap) => ({ tells: 'ended' as const, text: asItEnded(tap) })),
   ];
 }
-
-/** Another story of theirs, or an answer on the form, as a request may say it. */
-const saidOf = (answering: Answering, entry: Told): string => {
-  const { question, jobs, named } = answering;
-  const its: Answering = {
-    question,
-    entry,
-    ...(jobs === undefined ? {} : { jobs }),
-    ...(named === undefined ? {} : { named }),
-  };
-  return sayingOf(its)(confirmedIn(its)).trim();
-};
 
 /** What a story is told from: all of it fit to send, but what `unsent` keeps for code. */
 export function tellingOf(answering: Answering): Telling {
@@ -105,15 +99,18 @@ export function tellingOf(answering: Answering): Telling {
   // Never sent to any model (SPEC 4.14), whatever picked it.
   if (entry.private) throw new Error('A private entry is never sent to a model.');
   const { parts, rules, language } = askedOf(answering);
-  const theirs = sayingOf(answering);
-  const facts = factsOf(answering, theirs);
+  const facts = factsOf(answering);
+  // A story may keep its sums as told. What isn't that story never does.
+  const theirs = sayingOf(answering, false);
   const theme = themeOf(question)?.id ?? 'any';
   const when = whenWords(entry.when);
   const timing = timingOf(entry, jobs);
   const stories = (shown.stories ?? [])
     .filter((story) => !story.private && story.id !== entry.id)
     .slice(0, MOST_STORIES)
-    .map((story) => saidOf(answering, story))
+    .map((story) =>
+      sayingOf(answering, story.exactFigures)(confirmedIn({ question, entry: story })).trim(),
+    )
     .filter((story) => story !== '');
   const said = facts.map(({ text }) => text).join('\n');
   const also = [
@@ -138,9 +135,7 @@ export function tellingOf(answering: Answering): Telling {
     ...(shown.job === undefined ? {} : { job: shown.job }),
     ...(answering.resume === undefined ? {} : { resume: theirs(answering.resume) }),
     stories,
-    beside: (shown.beside ?? [])
-      .slice(-MOST_BESIDE)
-      .map((words) => saidOf(answering, typedOnCard(words))),
+    beside: (shown.beside ?? []).slice(-MOST_BESIDE).map(theirs),
     voice: voice.map(theirs),
     changes: changes.map(({ drafted, filled }) => ({
       drafted: theirs(drafted),

@@ -224,6 +224,115 @@ describe('what a story is told from', () => {
     expect(unsent?.theirs).toContain('£42,000');
   });
 
+  it('knows a person from any part of it in every other', () => {
+    const shown = {
+      stories: [entry({ id: 'b', words: 'Working beside Femi, I fixed the desk with Ada.' })],
+      beside: ['I covered the desk while Femi and Ada were away.'],
+    };
+    for (const from of [
+      answering({ shown }, { words: 'My manager Femi was off. My cousin Ada opened the ramp.' }),
+      answering(
+        { shown },
+        {
+          people: [
+            { name: 'Femi', as: 'my manager' },
+            { name: 'Ada', as: 'my cousin' },
+          ],
+        },
+      ),
+      answering(
+        { shown: { ...shown, beside: [...shown.beside, 'My manager Femi and my cousin Ada.'] } },
+        { words: 'Femi was off, so Ada opened the ramp.' },
+      ),
+      answering({ shown, resume: 'I worked with my manager Femi and my cousin Ada.' }),
+      answering(
+        { shown },
+        {
+          facts: [{ id: 'f1', text: 'asked my manager Femi and my cousin Ada', confirmed: true }],
+        },
+      ),
+      answering({
+        shown: {
+          ...shown,
+          stories: [
+            ...shown.stories,
+            entry({
+              id: 'c',
+              people: [
+                { name: 'Femi', as: 'my manager' },
+                { name: 'Ada', as: 'my cousin' },
+              ],
+            }),
+          ],
+        },
+      }),
+    ]) {
+      const { facts, stories, beside } = tellingOf(from);
+      expect(JSON.stringify([facts, stories, beside])).not.toMatch(/Femi|Ada/);
+    }
+  });
+
+  it('takes the place another story was in for a place, and nothing from a private one', () => {
+    const at = entry({
+      id: 'b',
+      words: 'I rang Harrow about it.',
+      where: { kind: 'job', name: 'Harrow' },
+    });
+    expect(tellingOf(answering({ shown: { stories: [at] } })).stories).toEqual([at.words]);
+    const hidden = entry({ id: 'c', words: 'My cousin Kelp was there.', private: true });
+    const { facts } = tellingOf(
+      answering({ shown: { stories: [hidden] } }, { words: 'I rang Kelp about the ramp.' }),
+    );
+    expect(facts[0]?.text).not.toContain('cousin');
+  });
+
+  it('keeps a story’s sums as told where it says to, and no other’s', () => {
+    const paid = 'I spent £42,000 on it.';
+    const from = (isFirst: boolean) =>
+      tellingOf(
+        answering(
+          {
+            shown: {
+              stories: [entry({ id: 'b', words: paid, exactFigures: !isFirst })],
+              beside: [paid],
+            },
+            resume: paid,
+            voice: [paid],
+            changes: [{ drafted: paid, filled: paid }],
+          },
+          { words: paid, exactFigures: isFirst },
+        ),
+      );
+    const first = from(true);
+    expect(first.facts[0]?.text).toBe(paid);
+    expect(JSON.stringify({ ...first, facts: [], unsent: {} })).not.toContain('42,000');
+    const other = from(false);
+    expect(other.stories).toEqual([paid]);
+    expect(JSON.stringify({ ...other, stories: [], unsent: {} })).not.toContain('42,000');
+  });
+
+  it('gives a number they corrected, where their words still have the old one', () => {
+    const { facts } = tellingOf(
+      answering(
+        {},
+        {
+          words: 'I trained 12 deckhands on the 2 new ramps before the season started.',
+          facts: [
+            {
+              id: 'f1',
+              text: 'trained 14 deckhands on the 2 new ramps before the season',
+              confirmed: true,
+            },
+          ],
+        },
+      ),
+    );
+    expect(facts.map(({ text }) => text)).toEqual([
+      expect.not.stringContaining('12'),
+      'trained 14 deckhands on the 2 new ramps before the season',
+    ]);
+  });
+
   it('says no name and no sum in what they confirmed, their resume, how they write or what they changed', () => {
     const paid = 'My manager Femi gave me £42,000 to spend.';
     const telling = tellingOf(
