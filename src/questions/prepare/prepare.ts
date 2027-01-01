@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { itemsSoFar } from '../../ai/items-so-far';
 import { buildMessages, type PageText } from '../../ai/prompt';
 import type { Task } from '../../ai/run-task';
 import { logger } from '../../lib/logger';
@@ -34,6 +35,8 @@ export interface AskStep {
 export interface Prepared {
   kind: QuestionKind;
   steps: readonly AskStep[];
+  /** Whether another step may be on its way still: this one's shown meanwhile. */
+  isMore?: true;
 }
 
 /** What's known of the job and the person: the more there is, the less is asked. */
@@ -51,23 +54,23 @@ export interface PreparedFor {
 }
 
 /** Plain, with no lengths or counts, as strict structured outputs want: code holds it after. */
+const Kind = z.enum(QUESTION_KINDS);
+const ModelStep = z.object({
+  prompt: z.string(),
+  many: z.boolean(),
+  choices: z.array(
+    z.object({
+      name: z.string().describe('the choice, or the scene’s name'),
+      scene: z.string().describe('what happened, or empty where the choice isn’t a scene'),
+    }),
+  ),
+});
 export const ModelPrepared = z.object({
-  kind: z.enum(QUESTION_KINDS),
+  kind: Kind,
   wants: z
     .array(z.string())
     .describe('what whoever reads the answer wants to find in it, part by part, a few words each'),
-  steps: z.array(
-    z.object({
-      prompt: z.string(),
-      many: z.boolean(),
-      choices: z.array(
-        z.object({
-          name: z.string().describe('the choice, or the scene’s name'),
-          scene: z.string().describe('what happened, or empty where the choice isn’t a scene'),
-        }),
-      ),
-    }),
-  ),
+  steps: z.array(ModelStep),
 });
 export type ModelPrepared = z.infer<typeof ModelPrepared>;
 
@@ -90,8 +93,12 @@ const OVERHEAD_TOKENS = 2_400;
 
 const cut = (text: string | undefined) => (text ?? '').trim().slice(0, MOST_SENT);
 
-/** The one request that makes a question ready. */
-export function prepareTask(question: string, about: PreparedFor = {}): Task<ModelPrepared> {
+/** The one request that makes a question ready. `onText` is told its answer as it's typed. */
+export function prepareTask(
+  question: string,
+  about: PreparedFor = {},
+  onText?: (soFar: string) => void,
+): Task<ModelPrepared> {
   const { others = [], at = 0 } = about;
   const job = [about.job, about.company].map((part) => cut(part)).filter((part) => part !== '');
   const pages: PageText[] = [
@@ -125,6 +132,7 @@ export function prepareTask(question: string, about: PreparedFor = {}): Task<Mod
         }),
         name: 'question_taps',
         schema: ModelPrepared,
+        ...(onText === undefined ? {} : { onText }),
         ...(signal === undefined ? {} : { signal }),
       });
       return {
@@ -139,25 +147,53 @@ export function prepareTask(question: string, about: PreparedFor = {}): Task<Mod
 /** The kinds of question whose own cards ask them: none has steps here. */
 const ASKED_ELSEWHERE: readonly QuestionKind[] = ['why', 'opinion', 'about-you', 'sensitive'];
 
+/** The kind and the first step of an answer still being typed, once both are there. */
+function firstOf(soFar: string): Pick<ModelPrepared, 'kind' | 'steps'> | undefined {
+  const kind = Kind.safeParse(/"kind"\s*:\s*"([^"]*)"/.exec(soFar)?.[1]);
+  const step = ModelStep.safeParse(itemsSoFar(soFar, 'steps')[0]);
+  return kind.success && step.success ? { kind: kind.data, steps: [step.data] } : undefined;
+}
+
 /**
  * A question made ready by the person's AI (`ask` runs the request), held in code. One whose
  * wording says another card asks it is never sent, so what an AI calls a question on pay or the
  * right to work doesn't matter. Nothing where the request fails: the question's own card then asks
  * it in its general way.
+ *
+ * `onFirst` is given its first step as soon as that's typed, to be tapped while the second still
+ * is. That step then stays as it was given, whatever comes after: somebody may have tapped it.
  */
 export async function prepareQuestion(
   question: string,
   ask: (task: Task<ModelPrepared>) => Promise<ModelPrepared>,
   about: PreparedFor = {},
+  onFirst?: (first: Prepared) => void,
 ): Promise<Prepared | undefined> {
   const worded = kindFromWording(question);
   if (worded !== undefined && ASKED_ELSEWHERE.includes(worded)) return { kind: worded, steps: [] };
-  const prepared = await ask(prepareTask(question, about)).catch((error: unknown) => {
+  const known = [question, about.resume ?? ''].join('\n');
+  const held = ({ kind, steps }: Pick<ModelPrepared, 'kind' | 'steps'>): Prepared => ({
+    kind,
+    steps: ASKED_ELSEWHERE.includes(kind) ? [] : stepsHeld(steps, known),
+  });
+  let shown: Prepared | undefined;
+  const onText = (soFar: string) => {
+    if (shown !== undefined) return;
+    const typed = firstOf(soFar);
+    const first = typed === undefined ? undefined : held(typed);
+    if (first === undefined || first.steps.length === 0) return;
+    shown = first;
+    onFirst?.({ ...first, isMore: true });
+  };
+  const prepared = await ask(
+    prepareTask(question, about, onFirst === undefined ? undefined : onText),
+  ).catch((error: unknown) => {
     logger.warn('Panel: their AI couldn’t prepare a question', error);
     return undefined;
   });
-  if (prepared === undefined) return undefined;
-  const { kind } = prepared;
-  const known = [question, about.resume ?? ''].join('\n');
-  return { kind, steps: ASKED_ELSEWHERE.includes(kind) ? [] : stepsHeld(prepared.steps, known) };
+  if (prepared === undefined) return shown;
+  if (shown === undefined) return held(prepared);
+  // What follows its own first, which may be another than the one shown, and one that isn't held.
+  const second = held({ kind: prepared.kind, steps: prepared.steps.slice(1) }).steps.slice(0, 1);
+  return { kind: shown.kind, steps: [...shown.steps, ...second] };
 }
