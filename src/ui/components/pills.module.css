@@ -114,12 +114,14 @@
   stroke-linejoin: round;
 }
 
-/* In the box at a sentence's start (`.tick`), as the system's own checkbox has it. */
+/* In the box at a sentence's start (`.tick`), as the system's own checkbox has it. It's the colour
+   that's set, and not the stroke, as forced colours change only the one: a stroke left white would
+   be lost on a box whose fill they've taken away. */
 .tick .check {
   width: var(--icon-check);
   height: var(--icon-check);
   margin: 0;
-  stroke: var(--on-done);
+  color: var(--on-done);
 }
 
 .pill[data-ticks] .check {

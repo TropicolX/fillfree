@@ -216,6 +216,10 @@ describe('pill answers, picked or ticked', () => {
     expect(pill.getAttribute('aria-pressed')).toBe('true');
     await expect.poll(() => ground(box)).not.toBe(unticked);
     await expect.poll(check).toBe('1');
+    // The check's drawn in a colour that forced colours change, and not its pill's.
+    const drawn = getComputedStyle(pill.querySelector('svg') ?? pill);
+    expect(drawn.stroke).toBe(drawn.color);
+    expect(drawn.stroke).not.toBe(getComputedStyle(pill).color);
     expect(ground(pill)).toBe(plain);
     await userEvent.click(pill);
     expect(onToggle).toHaveBeenLastCalledWith('hispanic');
