@@ -386,7 +386,7 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
         world.bank === 'unreadable'
           ? Promise.reject(new Error('The store can’t be read.'))
           : Promise.resolve({
-              entries: world.bank,
+              entries: [...world.bank],
               notAsked: world.notAsked,
               canHear: world.hasAi,
               chosen: world.chosen,

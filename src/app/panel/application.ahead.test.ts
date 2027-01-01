@@ -395,6 +395,34 @@ describe('the draft written ahead of its card', () => {
     expect(made.now().drafts.map(({ id }) => id)).toEqual(['e7', 'e6']);
   });
 
+  it('that a story doesn’t answer leaves one they’ve just told to swap back to', async () => {
+    const made = await beside([DISAGREED, ADAPTED], (world) => {
+      const both = { ...story('story-3', 1, 'Had to adapt the rota quickly') };
+      world.bank = [BankEntry.parse({ ...both, questionKinds: ['a-time-when', 'disagreement'] })];
+    });
+    await made.app.fill();
+    expect(made.now().story?.id).toBe('e4');
+    const mine = { by: 'them', words: 'We disagreed over the night rota' } as const;
+    await made.app.tellStory(
+      { started: mine, did: mine, ended: mine },
+      { kind: 'job', name: 'Kelpline' },
+    );
+    await made.app.writeDraft('e4');
+    const from = () => made.now().drafts.find(({ id }) => id === 'e4')?.from.id;
+    const told = from();
+    expect(told).not.toBe('story-3');
+
+    made.world.written = { ok: false, why: 'not an answer to it' };
+    await made.app.writeDraft('e5', true);
+    await settled();
+    made.app.swapDraft('e4', '');
+    expect(from()).toBe('story-3');
+    made.world.written = { ok: true, words: 'I swapped the rota.', broken: [] };
+    await made.app.writeDraft('e4');
+    made.app.swapDraft('e4', 'I swapped the rota.');
+    expect(from()).toBe(told);
+  });
+
   it('that a story doesn’t answer leaves it to swap to on the card that’s up', async () => {
     const made = await beside([SURPRISED, ADAPTED]);
     await made.app.fill();

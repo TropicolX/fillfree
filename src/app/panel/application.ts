@@ -1,5 +1,5 @@
 import { DEFAULT_POLICY } from '../../agent/policy';
-import type { Steps, Where } from '../../bank/entry';
+import type { BankEntry, Steps, Where } from '../../bank/entry';
 import { typedOf } from '../../bank/new-facts';
 import { leftoverFor, workedFor } from '../../companies/leftover';
 import { wordsFor } from '../../companies/here';
@@ -316,11 +316,13 @@ export function createApplication({
     })?.id;
   };
   // Their AI's sorts and matches for a form, and the stories it says don't answer a question, as
-  // they come: what comes while a run is on waits for its end.
+  // they come, with the bank as it is now: what comes while a run is on waits for its end.
   const late = (where: { tabId: number; title: string }) => {
-    void whenFree(() => {
-      dealLate(where);
-    });
+    void Promise.resolve(readAgain?.()).then(() =>
+      whenFree(() => {
+        dealLate(where);
+      }),
+    );
   };
   const capturesOf = capturing(
     story,
@@ -334,6 +336,8 @@ export function createApplication({
    * application; none where nothing has come, or the look was at another (`dealLate`).
    */
   let dealAgain: ((at: { tabId: number; title: string }) => Dealt | undefined) | undefined;
+  /** Reads the bank again for the next of those. */
+  let readAgain: (() => Promise<void>) | undefined;
   const likes = matching(ai.match, late, cardShown);
 
   /**
@@ -592,13 +596,17 @@ export function createApplication({
       // A question's kind here: its wording's, or their AI's where it sorted it.
       const kindOf = capturesOf.kindsAt({ tabId, title });
       const where = { tabId, title, address: beside.address };
-      const notFor = draft.notFor(
-        { tabId, title },
-        cardsFor(steps),
-        asking?.entries ?? [],
-        writing,
-        kindOf,
-      );
+      const notForOf = (entries: readonly BankEntry[]) =>
+        draft.notFor({ tabId, title }, cardsFor(steps), entries, writing, kindOf);
+      let bank = asking;
+      let notFor = notForOf(bank?.entries ?? []);
+      // A story told on its card since is in the bank, and not among what this look read of it.
+      readAgain = async () => {
+        const now = await story.asking();
+        if (now === undefined || bank === undefined) return;
+        bank = { ...bank, entries: now.entries };
+        notFor = notForOf(bank.entries);
+      };
       /**
        * The look's cards, from what their AI has matched here so far (DESIGN 7, "Earlier answers
        * to a question asked another way"): the answers kept before offered on their questions'
@@ -613,7 +621,7 @@ export function createApplication({
           { ...where, why },
           steps,
           read,
-          asking,
+          bank,
           notFor,
           offered,
           like.held,
@@ -623,9 +631,9 @@ export function createApplication({
         const drafts = draft.draftsOf(
           where,
           cardsFor(steps),
-          asking?.entries ?? [],
+          bank?.entries ?? [],
           writing,
-          asking?.canHear === true,
+          bank?.canHear === true,
           [captures.story?.id, ...past],
           kindOf,
         );
@@ -635,7 +643,7 @@ export function createApplication({
         const oneTaps = oneTap.of(
           { tabId, title },
           steps,
-          asking?.entries ?? [],
+          bank?.entries ?? [],
           writing,
           notFor,
           kindOf,
