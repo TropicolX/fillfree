@@ -192,8 +192,8 @@ export async function prepareQuestion(
     return undefined;
   });
   if (prepared === undefined) return shown;
-  const all = held(prepared);
-  return shown === undefined
-    ? all
-    : { kind: shown.kind, steps: [...shown.steps, ...all.steps.slice(1)] };
+  if (shown === undefined) return held(prepared);
+  // What follows its own first, which may be another than the one shown, and one that isn't held.
+  const second = held({ kind: prepared.kind, steps: prepared.steps.slice(1) }).steps.slice(0, 1);
+  return { kind: shown.kind, steps: [...shown.steps, ...second] };
 }
