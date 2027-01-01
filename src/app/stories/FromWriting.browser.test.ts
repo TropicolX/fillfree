@@ -69,6 +69,24 @@ const story = () => page.getByRole('textbox', { name: 'The story' });
 const asked = () => page.getByRole('heading', { name: 'Is this one of your stories?' });
 
 describe('"From a letter or review"', () => {
+  it('says it couldn’t be read where the look failed, and looks again at the next press', async () => {
+    let looks = 0;
+    show({
+      found: () => {
+        looks += 1;
+        return looks === 1 ? Promise.reject(new Error('Broken.')) : Promise.resolve([FLOOD]);
+      },
+    });
+    await pasted().fill(FLOOD);
+    await look().click();
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('fillfree couldn’t read that. Try again.');
+    await expect.element(pasted()).toHaveValue(FLOOD);
+    await look().click();
+    await expect.element(asked()).toBeVisible();
+  });
+
   it('asks for something first, and says when it finds no story, with what was pasted still there', async () => {
     const { looked } = show({ found: [] });
     await expect.element(pasted()).toHaveFocus();

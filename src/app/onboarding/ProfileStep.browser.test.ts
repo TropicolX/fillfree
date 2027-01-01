@@ -8,8 +8,9 @@ import { ShownAt } from '../../errors/Failure';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { Profile } from '../../profiles/profile';
 import type { Unsure } from '../../resume/parse';
+import type { ResumeSummary } from '../../resume/summary';
 import { withMotion } from '../../ui/browser-test-motion';
-import { ProfileStep } from './ProfileStep';
+import { CheckProfile, ProfileStep } from './ProfileStep';
 
 /*
  * Setup's "check your profile" on its own, as a person changes a line in place.
@@ -30,6 +31,16 @@ const profile = Profile.parse({
   name: 'Linnea Haverkamp',
   contact: { fullName: 'Linnea Haverkamp', email: 'linnea@example.com' },
 });
+
+/** What the import left behind, with nothing in doubt. */
+const SUMMARY: ResumeSummary = {
+  profileId: 'profile-1',
+  fileName: 'resume.pdf',
+  size: 1,
+  readAt: 0,
+  counts: { roles: 0, degrees: 0, skills: 0 },
+  unsure: [],
+};
 
 function show(
   onFix: (field: string, values: Record<string, string>) => Promise<void>,
@@ -170,5 +181,56 @@ describe('the profile step', () => {
     accent.style.color = 'var(--accent)';
     document.body.append(accent);
     expect(colour(more.element())).not.toBe(colour(accent));
+  });
+});
+
+describe('“check your profile” on setup’s page', () => {
+  /** The page with the profile read, and each press of "Looks right" answered by `keep`. */
+  async function check(keep: () => Promise<unknown>) {
+    const host = document.createElement('div');
+    document.body.append(host);
+    root = createRoot(host);
+    root.render(
+      createElement(CheckProfile, {
+        profiles: { get: () => Promise.resolve(profile) },
+        summary: SUMMARY,
+        bar: null,
+        onLooksRight: keep,
+        onLater: vi.fn(),
+        missing: null,
+        onFix: () => Promise.resolve(profile),
+        onRemove: () => Promise.resolve(undefined),
+        onRestore: () => Promise.resolve(profile),
+      }),
+    );
+    await expect.element(looksRight()).toBeVisible();
+  }
+  const looksRight = () => page.getByRole('button', { name: 'Looks right' });
+
+  it('says under “Looks right” where it can’t be kept, and keeps it at the next press', async () => {
+    const keep = vi
+      .fn<() => Promise<unknown>>()
+      .mockRejectedValueOnce(new Error('The disk is full.'))
+      .mockResolvedValue(undefined);
+    await check(keep);
+    await userEvent.click(looksRight());
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('fillfree couldn’t save that to your profile. Try again.');
+    await expectReportIt('E127', 'onboarding');
+    await expect.element(looksRight()).toHaveFocus();
+    await userEvent.click(looksRight());
+    await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+    expect(keep).toHaveBeenCalledTimes(2);
+  });
+
+  it('is saved once, whatever’s pressed while it’s on its way', async () => {
+    const keep = vi.fn(() => new Promise(() => undefined));
+    await check(keep);
+    (document.activeElement as HTMLElement | null)?.blur();
+    await userEvent.keyboard('{Enter}');
+    await expect.element(page.getByRole('button', { name: 'Saving' })).toBeVisible();
+    await userEvent.keyboard('{Enter}');
+    expect(keep).toHaveBeenCalledOnce();
   });
 });

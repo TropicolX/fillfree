@@ -49,7 +49,7 @@ import { READ_EASY_APPLY } from './JobHere';
 import { RunSaid } from './RunSaid';
 import { StillFilledIn } from './StillFilledIn';
 import { FinishWeek } from './FinishWeek';
-import { SENT_BY_THEM } from './finish-week';
+import { SENT_BY_THEM, useFocusOnceSent } from './finish-week';
 import { useAsking } from './use-asking';
 import styles from './application.module.css';
 
@@ -198,6 +198,7 @@ function Run({
   // The form's own lines written for an AI, said over the card (SPEC 2.4).
   const planted = useMemo(() => plantedOnForm(steps), [steps]);
   const name = useRef<HTMLHeadingElement>(null);
+  useFocusOnceSent(sends?.sent === true, name);
   const rest = useRef<HTMLButtonElement>(null);
   // The button pressed goes as a run starts and ends, so focus goes to what took its place:
   // "Fill the rest" after a stop, and the page's name once a run has filled it, where what's
@@ -259,7 +260,6 @@ function Run({
   const filledAll = card === undefined ? finishOf(run) : undefined;
   // Once "I sent it" has kept it so, the card says it went.
   const finish = filledAll !== undefined && sends?.sent === true ? SENT_BY_THEM : filledAll;
-  const sentIt = sends?.onSent;
   // The view's way on, in its footer (DESIGN 7, "The panel's footer"): the fill, then the agent.
   const primary = run.state === 'ready' || run.state === 'stopped' || run.state === 'empty';
   // The agent goes on past what code knows, with the person's AI, and stops before the submit
@@ -395,16 +395,9 @@ function Run({
             >
               <FinishWeek
                 week={sends?.week}
-                onSent={
-                  sentIt === undefined
-                    ? undefined
-                    : () => {
-                        // The pill goes as it's pressed, so focus goes to the page's name, and the
-                        // card's line says it went.
-                        sentIt();
-                        name.current?.focus();
-                      }
-                }
+                onSent={sends?.onSent}
+                sending={sends?.sending === true}
+                unsent={sends?.unsent === true}
               />
             </RunSaid>
           )}

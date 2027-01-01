@@ -598,6 +598,41 @@ describe('the Profiles page', () => {
     expect(profile.restore).toHaveBeenCalledOnce();
   });
 
+  it('says so where an entry can’t be taken out, its fields still open, and takes it out at the next press', async () => {
+    const profile = services({ profile: linnea, unsure: [] });
+    vi.mocked(profile.remove).mockRejectedValueOnce(new Error('The disk is full.'));
+    show(profile);
+    await userEvent.click(page.getByRole('button', { name: 'Edit Deck officer, Harbour Ferries' }));
+    const remove = page.getByRole('button', { name: 'Remove this role' });
+    await userEvent.click(remove);
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('fillfree couldn’t remove it. Try again.');
+    await expectReportIt('E716', 'profiles');
+    await expect.element(remove).toHaveFocus();
+    await expect.element(page.getByRole('button', { name: 'Done' })).toBeVisible();
+
+    await userEvent.click(remove);
+    await expect.element(page.getByText('Removed Deck officer, Harbour Ferries.')).toBeVisible();
+    await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('says so where Undo can’t put an entry back, and its own Undo tries again', async () => {
+    const profile = services({ profile: linnea, unsure: [] });
+    vi.mocked(profile.restore).mockRejectedValueOnce(new Error('The disk is full.'));
+    show(profile);
+    await userEvent.click(page.getByRole('button', { name: 'Edit Deck officer, Harbour Ferries' }));
+    await userEvent.click(page.getByRole('button', { name: 'Remove this role' }));
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+    await expect
+      .element(page.getByText('fillfree couldn’t put it back. Try again. Code E717.'))
+      .toBeVisible();
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+    await expect
+      .element(page.getByRole('button', { name: 'Edit Deck officer, Harbour Ferries' }))
+      .toHaveFocus();
+  });
+
   it('takes a removed entry’s Undo away once a doubt’s fix is opened, and keeps both', async () => {
     const doubt = { field: 'contact.fullName', reason: 'Changed from all capitals' };
     show(services({ profile: linnea, unsure: [doubt] }));

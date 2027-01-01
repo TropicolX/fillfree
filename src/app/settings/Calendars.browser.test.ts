@@ -241,6 +241,18 @@ describe('settings’ “Calendars”', () => {
     await expect.element(page.getByRole('button', { name: `Remove ${AMA.shown}` })).toHaveFocus();
   });
 
+  it('says so where a calendar allowed again couldn’t be kept, “Allow” there to try again', async () => {
+    show([calendar('ama', AMA.shown, { allowed: false, failed: 'refused' })], {
+      allow: () => Promise.reject(new Error('The disk is full.')),
+    });
+    const allow = rows().first().getByRole('button', { name: 'Allow' });
+    await allow.click();
+    await expect
+      .element(rows().first().getByRole('status'))
+      .toHaveTextContent('That didn’t save. Try again.E109 · Report it');
+    await expect.element(allow).toHaveFocus();
+  });
+
   it('says so with its code where the browser says no again, “Allow” there to ask once more', async () => {
     const service = show([calendar('ama', AMA.shown, { allowed: false, failed: 'refused' })], {
       allow: () => Promise.resolve(false),

@@ -21,7 +21,7 @@ import { PanelFooter } from './PanelFooter';
 import { FormSections, JobHead } from './JobHead';
 import { RunSaid } from './RunSaid';
 import { FinishWeek } from './FinishWeek';
-import { SENT_BY_THEM, type FinishSends } from './finish-week';
+import { SENT_BY_THEM, useFocusOnceSent, type FinishSends } from './finish-week';
 import { withLeft } from './sections-left';
 import { useAsking } from './use-asking';
 import styles from './application.module.css';
@@ -113,6 +113,7 @@ export function AgentView({
 }) {
   const heading = useId();
   const name = useRef<HTMLHeadingElement>(null);
+  useFocusOnceSent(sends?.sent === true, name);
   const busy = state.is === 'starting' || state.is === 'working';
   // As the run ends, focus goes to the application's name, where how it ended follows, as it
   // does when a fill ends: from the view's top, wherever the run's log was followed to.
@@ -244,15 +245,9 @@ export function AgentView({
         >
           <FinishWeek
             week={sends?.week}
-            onSent={
-              sentIt === undefined
-                ? undefined
-                : () => {
-                    // The pill goes as it's pressed, so focus goes to the page's name.
-                    sentIt();
-                    name.current?.focus();
-                  }
-            }
+            onSent={sentIt}
+            sending={sends?.sending === true}
+            unsent={sends?.unsent === true}
           />
         </RunSaid>
         {state.is === 'failed' && state.said.code !== undefined && (

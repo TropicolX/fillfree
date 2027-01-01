@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { ERRORS, withCode } from '../../errors/errors';
 import { Trouble } from '../../errors/Trouble';
+import { logger } from '../../lib/logger';
 import type { Profile } from '../../profiles/profile';
 import type { NewProfile as Made, TakenOut } from '../../profiles/profiles-repository';
 import { Loading, Skeleton } from '../../ui/components/Skeleton';
@@ -358,24 +359,29 @@ export function ProfilesPage({
                 const taken = await remove(profile.id, field);
                 if (taken === undefined) return;
                 setShown(withProfile(taken.profile));
-                showToast({
-                  text: `Removed ${name}.`,
-                  undo: async () => {
-                    const back = await restore(profile.id, taken.removed);
-                    flushSync(() => {
-                      setShown(withProfile(back));
-                    });
-                    // Put back after another profile was chosen, it's there when this one is again.
-                    if (chosen.current !== profile.id) return;
-                    // Back where it was, its "Edit" has focus, taken before the toast closes and the
-                    // region hands focus back.
-                    document
-                      .querySelector<HTMLElement>(
-                        `[data-edit="${CSS.escape(line)}"], [data-fix^="${CSS.escape(line)}."]`,
-                      )
-                      ?.focus();
-                  },
-                });
+                const undo = async () => {
+                  let back: Profile;
+                  try {
+                    back = await restore(profile.id, taken.removed);
+                  } catch (error) {
+                    logger.error('Profile: a line removed couldn’t be put back', error);
+                    showToast({ text: withCode(ERRORS.lineUnreturned), undo });
+                    return;
+                  }
+                  flushSync(() => {
+                    setShown(withProfile(back));
+                  });
+                  // Put back after another profile was chosen, it's there when this one is again.
+                  if (chosen.current !== profile.id) return;
+                  // Back where it was, its "Edit" has focus, taken before the toast closes and the
+                  // region hands focus back.
+                  document
+                    .querySelector<HTMLElement>(
+                      `[data-edit="${CSS.escape(line)}"], [data-fix^="${CSS.escape(line)}."]`,
+                    )
+                    ?.focus();
+                };
+                showToast({ text: `Removed ${name}.`, undo, back: 'It’s back.' });
               }}
             />
           </div>

@@ -1,6 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useGrow } from '../../ui/grow';
 import type { StoryFields } from '../../bank/entry';
+import { ERRORS } from '../../errors/errors';
+import { Failure } from '../../errors/Failure';
+import { logger } from '../../lib/logger';
 import { Button } from '../../ui/components/Button';
 import type { Speech } from '../../ui/components/SayIt';
 import story from '../panel/story-card.module.css';
@@ -51,7 +54,7 @@ export function FromWriting({
   const box = useId();
   const [text, setText] = useState('');
   const [finding, setFinding] = useState(false);
-  const [again, setAgain] = useState<keyof typeof AGAIN>();
+  const [again, setAgain] = useState<keyof typeof AGAIN | 'failed'>();
   const [found, setFound] = useState<readonly string[]>();
   const field = useRef<HTMLTextAreaElement>(null);
   useGrow(field, text);
@@ -96,16 +99,16 @@ export function FromWriting({
     }
     setAgain(undefined);
     setFinding(true);
-    // `storiesIn` doesn't fail, as it falls back to code when their AI does; this is in case.
     find(pasted).then(
       (stories) => {
         setFinding(false);
         if (stories.length === 0) setAgain('none');
         else setFound(stories);
       },
-      () => {
+      (error: unknown) => {
+        logger.error('Stories: something pasted couldn’t be looked through', error);
         setFinding(false);
-        setAgain('none');
+        setAgain('failed');
       },
     );
   };
@@ -125,10 +128,14 @@ export function FromWriting({
           A cover letter, a past answer, a reference or a review. fillfree finds the stories in it,
           and keeps nothing until you say.
         </p>
-        {again !== undefined && (
-          <p role="alert" className={styles['again']}>
-            {AGAIN[again]}
-          </p>
+        {again === 'failed' ? (
+          <Failure error={ERRORS.storyUnheard} className={styles['failed']} step="stories" />
+        ) : (
+          again !== undefined && (
+            <p role="alert" className={styles['again']}>
+              {AGAIN[again]}
+            </p>
+          )
         )}
         <textarea
           ref={field}

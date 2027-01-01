@@ -135,7 +135,7 @@ export const ERRORS = {
   sentUnkept: {
     code: 'E122',
     cause:
-      'Marking a queued application as sent by the person couldn’t be saved: to the tracker, or the queue.',
+      'Marking an application as sent by the person couldn’t be saved: a queued one, to the tracker or the queue, or the one open beside the side panel.',
     words: 'Couldn’t mark it sent. Try again.',
   },
   skipUnkept: {
@@ -567,6 +567,23 @@ export const ERRORS = {
       'What was chosen for an employer that asks for no AI holds for the application open, but wasn’t kept for the company.',
     words:
       'That’s set for this application. fillfree couldn’t save it for this company’s next one.',
+  },
+  lineUnremoved: {
+    code: 'E716',
+    cause:
+      'A line wasn’t taken out of the profile, on setup’s “check your profile” or the Profiles page.',
+    words: 'fillfree couldn’t remove it. Try again.',
+  },
+  lineUnreturned: {
+    code: 'E717',
+    cause: 'Undoing the removal of a line of the profile didn’t put it back.',
+    words: 'fillfree couldn’t put it back. Try again.',
+  },
+  storyUnheard: {
+    code: 'E718',
+    cause:
+      'Looking for the stories in something pasted, or for what a story told says, failed on the Stories page.',
+    words: 'fillfree couldn’t read that. Try again.',
   },
   draftNotTheirs: {
     code: 'E231',

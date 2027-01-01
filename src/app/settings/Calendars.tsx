@@ -117,6 +117,8 @@ export function CalendarsSetting({
   const broughtIn = useRef(false);
   // The site being asked for again and read, and those the browser's prompt said no for.
   const [allowing, setAllowing] = useState<string>();
+  /** The site whose "Allow" wasn't kept, at the last press. */
+  const [unallowed, setUnallowed] = useState<string>();
   const [refusedAgain, setRefusedAgain] = useState<ReadonlySet<string>>(new Set());
   const lines = useId();
   const arrives = useGlide();
@@ -261,6 +263,7 @@ export function CalendarsSetting({
     const { site } = calendar;
     const asked = allow(site);
     setAllowing(site);
+    setUnallowed(undefined);
     asked
       .then(
         (yes) => {
@@ -283,6 +286,7 @@ export function CalendarsSetting({
         },
         (error: unknown) => {
           logger.warn('Calendars: a site allowed again wasn’t read', site, error);
+          setUnallowed(site);
         },
       )
       .finally(() => {
@@ -302,6 +306,11 @@ export function CalendarsSetting({
             <span className={styles['asks']}>
               <WaitWords>{READING}</WaitWords>
             </span>
+          ) : unallowed === calendar.site ? (
+            <>
+              <span className={styles['failed']}>{ERRORS.settingSaved.words}</span>
+              <ErrorCode error={ERRORS.settingSaved} step="settings" />
+            </>
           ) : refusedAgain.has(calendar.site) ? (
             <>
               <span className={styles['failed']}>{refused.words}</span>

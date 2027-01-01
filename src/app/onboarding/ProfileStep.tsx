@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { ERRORS } from '../../errors/errors';
+import { ERRORS, withCode } from '../../errors/errors';
+import { Failure } from '../../errors/Failure';
 import { Trouble } from '../../errors/Trouble';
+import { logger } from '../../lib/logger';
 import type { Profile } from '../../profiles/profile';
 import type { ProfilesRepository } from '../../profiles/profiles-repository';
 import type { Unsure } from '../../resume/parse';
@@ -27,6 +29,8 @@ export function ProfileStep({
   profile,
   unsure,
   onLooksRight,
+  saving = false,
+  unsaved = false,
   onLater,
   onFix,
   onRemove,
@@ -34,6 +38,9 @@ export function ProfileStep({
   profile: Profile;
   unsure: readonly Unsure[];
   onLooksRight: () => void;
+  /** While "looks right" is being kept, and where it couldn't be. */
+  saving?: boolean;
+  unsaved?: boolean;
   onLater: () => void;
   /** Keeps the person's fix of a doubt; the profile and the doubts then come in fixed. */
   onFix?: (field: string, values: Record<string, string>) => Promise<void>;
@@ -53,13 +60,22 @@ export function ProfileStep({
         onwards={looksRight}
       />
       <div className={`${styles['actions'] ?? ''} ${moment['up'] ?? ''}`} {...at(2)}>
-        <Button variant="primary" onPress={onLooksRight} ref={looksRight}>
+        <Button
+          variant="primary"
+          isPending={saving}
+          working="Saving"
+          onPress={onLooksRight}
+          ref={looksRight}
+        >
           Looks right
         </Button>
         {count > 0 && (
           <Button variant="link" onPress={onLater}>
             Fix these later
           </Button>
+        )}
+        {unsaved && (
+          <Failure error={ERRORS.profileUnsaved} className={styles['problem']} step="onboarding" />
         )}
       </div>
     </div>
@@ -104,7 +120,8 @@ export function CheckProfile({
   bar: ReactNode;
   /** What setup has given fillfree so far, beside the title: first setup only. */
   beside?: ReactNode;
-  onLooksRight: () => void;
+  /** Keeps that what was read is right, and goes on; rejects where it can't be kept. */
+  onLooksRight: () => Promise<unknown>;
   onLater: () => void;
   /** What shows when the profile the resume filled is gone. */
   missing: ReactNode;
@@ -132,7 +149,21 @@ export function CheckProfile({
       shown = false;
     };
   }, [profiles, summary.profileId]);
-  useEnterToContinue(onLooksRight, Boolean(profile));
+  const [vouching, setVouching] = useState<'saving' | 'unsaved'>();
+  const looksRight = () => {
+    if (vouching === 'saving') return;
+    setVouching('saving');
+    onLooksRight().then(
+      () => {
+        setVouching(undefined);
+      },
+      (error: unknown) => {
+        logger.error('Onboarding: “Looks right” wasn’t kept', error);
+        setVouching('unsaved');
+      },
+    );
+  };
+  useEnterToContinue(looksRight, Boolean(profile));
   // As a fix lands, the title's old count fades out and the new one in (SPEC 4.1's small
   // moment), as the highlight finishes wiping off what was fixed (420 ms), so the number never
   // says it's fixed while it's still marked; the old one leaves
@@ -204,7 +235,9 @@ export function CheckProfile({
       <ProfileStep
         profile={profile}
         unsure={summary.unsure}
-        onLooksRight={onLooksRight}
+        onLooksRight={looksRight}
+        saving={vouching === 'saving'}
+        unsaved={vouching === 'unsaved'}
         onLater={onLater}
         onFix={async (field, values) => {
           setBefore(count);
@@ -215,22 +248,27 @@ export function CheckProfile({
           if (taken === undefined) return;
           setBefore(count);
           setProfile(taken.profile);
-          showToast({
-            text: `Removed ${name}.`,
-            undo: async () => {
-              const back = await onRestore(taken.removed);
-              // Back where it was, its "Edit" (or its "Fix") has focus. The line is drawn at once,
-              // so it takes focus before the toast closes and the region hands focus back.
-              flushSync(() => {
-                setProfile(back);
-              });
-              document
-                .querySelector<HTMLElement>(
-                  `[data-edit="${CSS.escape(line)}"], [data-fix^="${CSS.escape(line)}."]`,
-                )
-                ?.focus();
-            },
-          });
+          const undo = async () => {
+            let back: Profile;
+            try {
+              back = await onRestore(taken.removed);
+            } catch (error) {
+              logger.error('Profile: a line removed couldn’t be put back', error);
+              showToast({ text: withCode(ERRORS.lineUnreturned), undo });
+              return;
+            }
+            // Back where it was, its "Edit" (or its "Fix") has focus. The line is drawn at once,
+            // so it takes focus before the toast closes and the region hands focus back.
+            flushSync(() => {
+              setProfile(back);
+            });
+            document
+              .querySelector<HTMLElement>(
+                `[data-edit="${CSS.escape(line)}"], [data-fix^="${CSS.escape(line)}."]`,
+              )
+              ?.focus();
+          };
+          showToast({ text: `Removed ${name}.`, undo, back: 'It’s back.' });
         }}
       />
       <Toasts />

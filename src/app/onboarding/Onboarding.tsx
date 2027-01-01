@@ -820,9 +820,9 @@ export function Onboarding({
         summary={resume.summary}
         bar={<StepBar step="profile" done={done} {...outOfVisit} />}
         {...soFarBeside('profile', false)}
-        onLooksRight={() => {
+        onLooksRight={() =>
           // The person vouches for what was read, doubts and all.
-          void settings
+          settings
             .update('resumeImport', (stored) => stored && { ...stored, unsure: [] })
             .then((summary) => {
               if (summary) {
@@ -830,8 +830,8 @@ export function Onboarding({
               }
               return finish('profile');
             })
-            .then(goOn);
-        }}
+            .then(goOn)
+        }
         // The doubts stay, and so does the step in "finish setting up".
         onLater={goOn}
         // The profile the resume filled is gone (deleted, or replaced by a restore).
