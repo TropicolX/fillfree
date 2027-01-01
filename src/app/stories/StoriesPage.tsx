@@ -115,7 +115,7 @@ export function StoriesPage({
         await changes.restore(story);
       } catch {
         restored.current = undefined;
-        showToast({ text: withCode(ERRORS.deleteUndone), undo });
+        showToast({ text: withCode(ERRORS.deleteUndone), undo, back: 'It’s back.' });
       }
     };
     showToast({ text: 'Story deleted.', undo, back: 'It’s back.' });

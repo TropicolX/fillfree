@@ -320,7 +320,11 @@ export function ProfilesPage({
                   try {
                     await putBack(back);
                   } catch {
-                    showToast({ text: withCode(ERRORS.profileUnrestored), undo });
+                    showToast({
+                      text: withCode(ERRORS.profileUnrestored),
+                      undo,
+                      back: 'It’s back.',
+                    });
                     return;
                   }
                   await reread(gone).catch(() => {
@@ -365,7 +369,7 @@ export function ProfilesPage({
                     back = await restore(profile.id, taken.removed);
                   } catch (error) {
                     logger.error('Profile: a line removed couldn’t be put back', error);
-                    showToast({ text: withCode(ERRORS.lineUnreturned), undo });
+                    showToast({ text: withCode(ERRORS.lineUnreturned), undo, back: 'It’s back.' });
                     return;
                   }
                   flushSync(() => {

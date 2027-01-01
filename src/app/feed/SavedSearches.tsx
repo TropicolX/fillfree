@@ -69,7 +69,7 @@ export function YourSearches({
       try {
         why = await searches.restore(gone, back);
       } catch {
-        showToast({ text: withCode(ERRORS.searchUnrestored), undo });
+        showToast({ text: withCode(ERRORS.searchUnrestored), undo, back: 'It’s back.' });
         return;
       }
       if (why === undefined) {

@@ -254,7 +254,7 @@ export function CheckProfile({
               back = await onRestore(taken.removed);
             } catch (error) {
               logger.error('Profile: a line removed couldn’t be put back', error);
-              showToast({ text: withCode(ERRORS.lineUnreturned), undo });
+              showToast({ text: withCode(ERRORS.lineUnreturned), undo, back: 'It’s back.' });
               return;
             }
             // Back where it was, its "Edit" (or its "Fix") has focus. The line is drawn at once,

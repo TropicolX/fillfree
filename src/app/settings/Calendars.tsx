@@ -249,7 +249,11 @@ export function CalendarsSetting({
         );
       },
       () => {
-        showToast({ text: withCode(ERRORS.settingSaved), undo: () => putBack(removed) });
+        showToast({
+          text: withCode(ERRORS.settingSaved),
+          undo: () => putBack(removed),
+          back: 'It’s back.',
+        });
       },
     );
 

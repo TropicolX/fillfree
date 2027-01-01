@@ -255,7 +255,7 @@ export function GetReady({
           error,
         );
         follow.current = undefined;
-        showToast({ text: withCode(ERRORS.interviewStepUnreturned), undo });
+        showToast({ text: withCode(ERRORS.interviewStepUnreturned), undo, back: 'It’s back.' });
       }
     };
     showToast({ text: 'Step deleted.', undo, back: 'It’s back.' });

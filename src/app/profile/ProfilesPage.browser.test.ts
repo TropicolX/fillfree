@@ -14,6 +14,7 @@ import { UNSURE } from '../panel/WhatGoesIn';
 import { ROUTES, type Route } from '../router';
 import { Shell } from '../Shell';
 import type { ProfileWithDoubts } from './changes';
+import { saidOnceUndone } from '../../ui/components/undone.fixture';
 import { applyFix, removeEntry, restoreEntry, SKILL_TOO_LONG, type Removed } from './fix-profile';
 import { FORMS_GET, KEEP_ONE_EACH, NO_PROFILE, NOTHING_FILLED, TO_CHECK } from './head-words';
 import { PARTS } from './missing';
@@ -627,7 +628,7 @@ describe('the Profiles page', () => {
     await expect
       .element(page.getByText('fillfree couldn’t put that line back. Try again. Code E717.'))
       .toBeVisible();
-    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+    expect(await saidOnceUndone()).toContain('It’s back.');
     await expect
       .element(page.getByRole('button', { name: 'Edit Deck officer, Harbour Ferries' }))
       .toHaveFocus();

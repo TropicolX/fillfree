@@ -187,7 +187,7 @@ export function ApplicationsPage({
         await putBack(back);
       } catch (error) {
         logger.error('Applications: a deleted application couldn’t be put back', error);
-        showToast({ text: withCode(ERRORS.applicationUnreturned), undo });
+        showToast({ text: withCode(ERRORS.applicationUnreturned), undo, back: 'It’s back.' });
         return;
       }
       setReturning(id);

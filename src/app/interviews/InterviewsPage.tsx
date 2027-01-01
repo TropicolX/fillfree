@@ -375,7 +375,7 @@ export function InterviewsPage({
       } catch (error) {
         logger.error('Interviews: a dismissed event couldn’t be put back', error);
         follow.current = undefined;
-        showToast({ text: withCode(ERRORS.interviewUnreturned), undo });
+        showToast({ text: withCode(ERRORS.interviewUnreturned), undo, back: 'It’s back.' });
       }
     };
     showToast({ text: 'Dismissed.', undo, back: 'It’s back.' });
@@ -485,7 +485,7 @@ export function InterviewsPage({
       } catch (error) {
         logger.error('Interviews: a deleted interview couldn’t be put back', error);
         follow.current = undefined;
-        showToast({ text: withCode(ERRORS.interviewStillDeleted), undo });
+        showToast({ text: withCode(ERRORS.interviewStillDeleted), undo, back: 'It’s back.' });
       }
     };
     showToast({ text: 'Interview deleted.', undo, back: 'It’s back.' });

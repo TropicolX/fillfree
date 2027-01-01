@@ -347,7 +347,7 @@ export function NextSteps({
       } catch (error) {
         logger.error('Applications: a deleted next step couldn’t be put back', error);
         follow.current = undefined;
-        showToast({ text: withCode(ERRORS.stepUnreturned), undo });
+        showToast({ text: withCode(ERRORS.stepUnreturned), undo, back: 'It’s back.' });
       }
     };
     showToast({ text: 'Next step deleted.', undo, back: 'It’s back.' });
