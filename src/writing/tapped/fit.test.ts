@@ -1,0 +1,139 @@
+import { describe, expect, it } from 'vitest';
+import { EXAMPLES } from '../examples';
+import { fitOf, isGoodAsIs } from './fit';
+import type { Tapped } from './tapped';
+
+const SCENE =
+  'Two boats were down for the north berth and nobody had noticed. The list on the wall was a day old, so I rang the skipper and moved one of them.';
+const ASKED: Tapped = {
+  question: 'How do you plan the crossings for a busy week?',
+  rules: [],
+  language: 'en',
+  steps: [
+    {
+      prompt: 'At Kelpline, how did the week get planned?',
+      tapped: [
+        { name: 'the big crossings go on the board first' },
+        { name: 'the skippers see it before anyone else' },
+      ],
+    },
+    {
+      prompt: 'Which of these happened?',
+      tapped: [{ name: 'Two boats, one berth', scene: SCENE }],
+    },
+  ],
+  length: [30, 90],
+  resume: 'Fleet Planner at Kelpline. Planned 28 crossings a week across four piers with Ropebook.',
+  examples: EXAMPLES,
+};
+const GOOD =
+  'At Kelpline the big crossings went on the board first, and the skippers saw the plan before anyone else did. One week there were two boats down for the north berth and nobody had noticed. Turned out the list on the wall was a day old. I rang the skipper and moved one of them.';
+const refused = (answer: string, more: Partial<Tapped> = {}) =>
+  fitOf(answer, { ...ASKED, ...more }).refused.join(' / ');
+
+describe('whether an answer from taps is one to show', () => {
+  it('is, where it tells what they tapped the way they’d say it', () => {
+    expect(refused(GOOD)).toBe('');
+    expect(isGoodAsIs(GOOD, ASKED)).toBe(true);
+  });
+
+  it('may say what the resume does', () => {
+    expect(refused(`${GOOD} There were 28 crossings a week, all in Ropebook.`)).toBe('');
+  });
+
+  it('isn’t, with a number, a name, a length of time or a person nobody gave', () => {
+    expect(refused(`${GOOD} We ran 45 crossings.`)).toContain('“45”');
+    expect(refused(`${GOOD} It was all in Knotwise.`)).toContain('“Knotwise”');
+    expect(refused(`${GOOD} It took three hours.`)).toContain('how long it took');
+    expect(refused(`${GOOD} A customer had complained.`)).toContain('nobody like that');
+  });
+
+  it('isn’t, with a result they didn’t give, or a use of the company’s own product', () => {
+    expect(refused(`${GOOD} It all went smoothly after that.`)).toContain('came of it');
+    const job = { title: 'Dock Scheduler', company: 'Harbour Ferries', posting: '' };
+    expect(refused(`${GOOD} I use Harbour Ferries every week.`, { job })).toContain(
+      'what the company makes',
+    );
+  });
+
+  it('takes a name they gave, whatever word the sentence starts on', () => {
+    expect(refused(`${GOOD} Mostly Ropebook for the lists.`)).toBe('');
+  });
+
+  it('isn’t, where what happened is left out, unless it was one of several they tapped', () => {
+    const without =
+      'At Kelpline the big crossings went on the board first, and the skippers saw the plan before anyone else did.';
+    expect(refused(without)).toContain('it left this out: Two boats, one berth');
+    const [first, second] = ASKED.steps;
+    const steps = [
+      ...(first === undefined ? [] : [first]),
+      {
+        prompt: 'What have you used it for?',
+        tapped: [
+          ...(second?.tapped ?? []),
+          { name: 'Late boats', scene: 'The board showed who was late and by which tide.' },
+        ],
+      },
+    ];
+    expect(refused(without, { steps })).toBe('');
+  });
+
+  it('isn’t, where their own words are left out', () => {
+    const typed = 'I also keep a spare deckhand on call for Sundays because of the tides';
+    const steps = [...ASKED.steps, { prompt: 'Anything else?', tapped: [], typed }];
+    expect(refused(GOOD, { steps })).toContain(`it left this out: ${typed}`);
+    expect(
+      refused(`${GOOD} I keep a spare deckhand on call for Sundays too, because of the tides.`, {
+        steps,
+      }),
+    ).toBe('');
+  });
+
+  it('isn’t, in the words of another answer on the form or of an example', () => {
+    const beside = ['We keep a paper copy of the crossings in the harbour office drawer.'];
+    const said = `${GOOD} There’s a paper copy of the crossings in the harbour office drawer.`;
+    expect(refused(said)).toBe('');
+    expect(refused(said, { beside })).toContain('another answer’s words');
+    expect(refused(`${GOOD} It wasn’t a huge deal in the end.`)).toContain(
+      'another answer’s words',
+    );
+  });
+
+  it('isn’t, where it breaks the form’s rule, opens as a letter, is a list or has a gap', () => {
+    expect(refused(GOOD, { rules: [{ kind: 'most-words', count: 20 }] })).toContain(
+      'it broke what the form asks',
+    );
+    expect(refused(`Dear hiring manager,\n\n${GOOD}`)).toContain('as a letter does');
+    const list = GOOD.split('. ')
+      .map((one) => `- ${one}`)
+      .join('\n');
+    expect(refused(list)).toContain('it was a list');
+    expect(refused(list, { rules: [{ kind: 'bullets' }] })).not.toContain('it was a list');
+    expect(refused(`${GOOD} That was at [pier name].`)).toContain('words in brackets');
+    expect(refused('')).toContain('it was empty');
+  });
+
+  it('isn’t, where it reads as a machine’s', () => {
+    const said = `${GOOD} This taught me the importance of communication — and that’s why I always ensure efficient collaboration.`;
+    expect(refused(said)).toContain('it read as a machine’s');
+  });
+
+  it('has nobody a he or a she that they never said was one', () => {
+    expect(fitOf(`${GOOD} He was fine with it.`, ASKED).words).toContain('They were fine with it.');
+  });
+
+  it('is plain text, with curly apostrophes and one empty line between paragraphs', () => {
+    expect(
+      fitOf(`"**At Kelpline**  it's all on\tthe board.\n\n\n\nBoth boats."`, ASKED).words,
+    ).toBe('At Kelpline it’s all on the board.\n\nBoth boats.');
+  });
+
+  it('counts a line of the resume, a length that’s off and a thin answer against it', () => {
+    const { against } = fitOf(GOOD, ASKED);
+    const line = `${GOOD} I planned 28 crossings a week across four piers with Ropebook.`;
+    expect(fitOf(line, ASKED).against).toBeGreaterThan(against + 1);
+    expect(fitOf(GOOD, { ...ASKED, length: [20, 30] }).against).toBeGreaterThan(against + 1);
+    expect(fitOf(GOOD, { ...ASKED, length: [90, 120] }).against).toBeGreaterThan(against + 4);
+    expect(isGoodAsIs(GOOD, { ...ASKED, length: [90, 120] })).toBe(false);
+  });
+});

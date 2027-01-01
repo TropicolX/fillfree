@@ -48,8 +48,7 @@ export const asksForMore = ([least]: Length, facts: readonly string[]): boolean 
   least > wordsOf(facts) + A_THOUGHT;
 
 /**
- * The length for an answer from some facts, within what the question and its box ask: under a most,
- * with room to spare as an AI counts badly, and over a fewest.
+ * The length for an answer from some facts, within what the question and its box ask.
  * @param isTold Whether the facts are in their own words, and not fillfree's that they tapped.
  */
 export function lengthFor(
@@ -61,8 +60,18 @@ export function lengthFor(
   const longest = given > 90 ? LONGEST_TOLD : LONGEST;
   const room = isTold ? given + A_THOUGHT : given * MOST;
   const enough = given * (isTold ? LEAST_TOLD : LEAST);
-  let most = Math.min(longest, Math.max(SHORTEST * 1.4, toFive(room)));
-  let least = Math.min(most * 0.8, Math.max(SHORTEST, toFive(enough)));
+  const most = Math.min(longest, Math.max(SHORTEST * 1.4, toFive(room)));
+  const least = Math.min(most * 0.8, Math.max(SHORTEST, toFive(enough)));
+  return withinRules([least, most], rules);
+}
+
+/**
+ * A length as the question's rules and its box let it be: under a most, with room to spare as an AI
+ * counts badly, and over a fewest.
+ */
+export function withinRules([shortest, longest]: Length, rules: readonly Rule[]): Length {
+  let least = shortest;
+  let most = longest;
   let fewestWords = 0;
   let fewestSentences = 0;
   for (const rule of rules) {
