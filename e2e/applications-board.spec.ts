@@ -1042,8 +1042,10 @@ async function fromSavedToOffer(
   stages = ['saved', 'applied', 'screening', 'interviewing', 'offer'],
 ) {
   for (const stage of stages) {
-    const sent = stage === 'saved' ? {} : { sentAt: Date.now() - DAY, sentBy: 'agent' };
-    const at = record(`r-${stage}`, { title: 'Harbour Pilot', stage, ...sent });
+    // Today's, so no card's day has last year's with it, which takes a second line.
+    const now = { createdAt: Date.now(), updatedAt: Date.now() };
+    const sent = stage === 'saved' ? {} : { sentAt: Date.now(), sentBy: 'agent' };
+    const at = record(`r-${stage}`, { title: 'Harbour Pilot', stage, ...now, ...sent });
     await putRecord(page, 'fillfree', 'records', at);
   }
 }
