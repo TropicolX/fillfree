@@ -332,9 +332,8 @@ function untilEnough(
   let read = 0;
   return (soFar) => {
     const typed = itemsSoFar(soFar, 'versions');
-    // One asked again starts over.
-    if (typed.length < read) read = 0;
     const isNew = typed.length > read;
+    // Fewer than before where it was asked again and starts over.
     read = typed.length;
     if (!isNew) return;
     // One in some other shape is refused with the whole answer, as it always is.
