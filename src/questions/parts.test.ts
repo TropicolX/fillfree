@@ -289,6 +289,7 @@ describe('the parts a story answers', () => {
       'Tell us about a time you failed, including what you did and what you learned.',
       'Describe your hardest crossing, including how many people were on it and what you did.',
       'Describe a crossing you led and your role. What was the result?',
+      'Describe a crossing you led, and the boat you took. What was the result?',
       'Describe a repair you led: kind of boat, your role, and how you checked it.',
       'Tell us about your most recent role and what you are looking for next.',
       'Describe your latest role. What are you looking for next?',

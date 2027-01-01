@@ -281,7 +281,7 @@ function asksForStory(asked: string, language: Language): boolean {
     !new RegExp(`(?:[:,;(–—]|\\s-)\\s*${asking}`, 'iu').test(part) &&
     // ... and so does "… a project you led, your role in it", or "…, including what you did".
     !new RegExp(
-      `(?:,(?: and)?|(?<!\\byou) and|\\bincluding) (?:${asking}|how many|(?:your|the)(?!${LETTER}))`,
+      `(?:,|(?<!\\byou) and|\\bincluding) (?:${asking}|(?:your|the)(?!${LETTER}))`,
       'iu',
     ).test(part)
   );
