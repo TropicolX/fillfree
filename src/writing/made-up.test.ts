@@ -638,6 +638,7 @@ describe('what a draft made up', () => {
     // Said as they said it, or of one of them alone.
     expect(said('It took a week.', 'It took two weeks.')).toEqual([]);
     expect(said('I like weeks like that.', 'It took a week.')).toEqual([]);
+    expect(said('A few weeks went by, and it was a long week.', 'It took weeks.')).toEqual([]);
   });
 
   it('is an ending better than theirs', () => {

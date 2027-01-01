@@ -514,6 +514,16 @@ describe('the one that’s taken', () => {
     // What they tapped is in fillfree's words, and is to be said in others.
     const tapped = { facts: TELLING.facts };
     expect(cost(five, tapped) - cost(plain, tapped)).toBeLessThan(0.5);
+    // And none of an answer's words are theirs where they told it in another language.
+    const spanish = {
+      facts: [
+        {
+          tells: 'said' as const,
+          text: 'El ferry de la noche no tenía a nadie para abrir la rampa y pregunté a los compañeros quién podía quedarse.',
+        },
+      ],
+    };
+    expect(cost(five, spanish) - cost(plain, spanish)).toBeLessThan(0.5);
   });
 
   it('says where it was, past its first words', () => {
