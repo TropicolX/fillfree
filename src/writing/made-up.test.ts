@@ -643,6 +643,7 @@ describe('what a draft made up', () => {
       'Trained 3+ people.',
       'Trained 3 new night starters.',
       'Led 3 on-site engineers.',
+      'Covered 3 night shifts a week.',
       'Took a Level 3 Diploma, and was a Technician 3.',
       'Ran a 3-day course.',
       'Came 3rd of 3,000, in 3.5 hours.',
@@ -691,7 +692,14 @@ describe('what a draft made up', () => {
     ])
       expect(said(LATE, `Led 3 crews. I salted it ${when}`), when).toEqual([]);
     expect(said('It was ready for 3pm.', 'Led 3 crews, and had the 15:00 sailings.')).toEqual([]);
-    expect(said('It was quiet by 11pm.', 'Led 11 crews on the 3 to 11 shifts.')).toEqual([]);
+    for (const hours of [
+      'the 3 to 11 shifts',
+      '3-11 weekdays',
+      '3pm-11 most weeks',
+      '3-to-11 jobs',
+    ])
+      expect(said('It was quiet by 11pm.', `Led 11 crews. I had ${hours}.`), hours).toEqual([]);
+    expect(said('It’s bad by 03:30am.', 'Led 3 crews of 30.')).toEqual(['a number: 03:30am']);
     expect(said('It was late at 12:30am.', 'Led 12 crews, and rang at 00:30.')).toEqual([]);
     // "Am" is a word of its own in German.
     const empfang = { told: 'Am Empfang waren wir 3 Leute.', isEnglish: false };

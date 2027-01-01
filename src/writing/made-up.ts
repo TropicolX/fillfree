@@ -77,14 +77,17 @@ const HOURS = 'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve'.s
 /** What can follow an hour and never a count: "at 3 we had customers", "à 3 heures". */
 const NO_THING = String.raw`(?:[ap]\.?m|ish|h|heures|uhr|o’?clock|all|some|no|in|on|at|by|to|till|until|from|before|after|and|or|but|so|then|when|while|as|because|if|for|with|every|most|each|an?|the|that|this|my|our|his|her|their|last|next|i|we|they|he|she|it|is|was|were)(?!\p{L})`;
 
-/** What ends as a plural does, and is none, or says when: "nobody was left", "the 3 to 11 shifts". */
-const NO_PLURAL = String.raw`(?:was|is|has|does|this|us|always|sometimes|shifts)(?!\p{L})`;
+/** What ends as a plural does, and is none: "at 3 nobody was left". */
+const NO_PLURAL = String.raw`(?:was|is|has|does|this|us|always|sometimes)(?!\p{L})`;
 
 /** A word between a number and what it counts: "3 new starters", "3 on-site engineers". */
 const OF_WHICH = String.raw`(?!${NO_THING}(?!-\p{L}))`;
 
+/** A clock's minutes, and the end of a range, which can be hours worked: "9 to 5 weekdays". */
+const NO_COUNT = String.raw`(?<![:.]\p{N}{2}|\p{N}(?: ?[ap]\.?m)?(?:[-–]| to |-to-)\p{N}{1,2})`;
+
 /** What makes a number plainly a count: "3 crews", "3 new starters", "a 3-day course", "3%". */
-const OF_THINGS = String.raw`(?<![:.]\p{N}{2})(?:[%+]|-(?!(?:ish|to|till|until|o’?clock)(?!\p{L}))\p{L}|(?!${NO_THING})\p{L}| ${OF_WHICH}(?:${OF_WHICH}[\p{L}’-]+ ){0,2}(?:people|men|women|children|staff|(?!${NO_PLURAL})[\p{L}’-]*[^s\P{L}]s)(?!\p{L}))`;
+const OF_THINGS = String.raw`${NO_COUNT}(?:[%+]|-(?!(?:ish|to|till|until|o’?clock)(?!\p{L}))\p{L}|(?!${NO_THING})\p{L}| ${OF_WHICH}(?:${OF_WHICH}[\p{L}’-]+ ){0,2}(?:people|men|women|children|staff|(?!${NO_PLURAL})[\p{L}’-]*[^s\P{L}]s)(?!\p{L}))`;
 
 /** What a number after it says which of: "a Level 3 Diploma", "Technician 2". It's no time either. */
 const WHICH = String.raw`(?<!(?<!\p{L})(?:level|class|band|grade|tier|year|stage|phase|step|part|figure|type|engineer|technician|operator|analyst|specialist) )`;
@@ -95,7 +98,7 @@ const WHICH = String.raw`(?<!(?<!\p{L})(?:level|class|band|grade|tier|year|stage
  * whose number isn't known at all is a number made up already, but for a 1, which is never one.
  */
 const timesOfDayBeyond = (text: string, known: string, numbers: ReadonlySet<string>): string[] =>
-  [...text.matchAll(/(?<![\p{N}.:])(\p{N}{1,2})(?:[:.]\p{N}{2})? ?[ap]\.?m(?!\p{L})/giu)]
+  [...text.matchAll(/(?<![\p{N}.:])0?(\p{N}{1,2})(?:[:.]\p{N}{2})? ?[ap]\.?m(?!\p{L})/giu)]
     .filter(([, hour = '']) => {
       const word = HOURS[Number(hour) - 1] ?? hour;
       const late = `${hour === '12' ? '00' : String(Number(hour) + 12)}[:.]\\p{N}{2}`;
