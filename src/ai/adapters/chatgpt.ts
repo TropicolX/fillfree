@@ -6,7 +6,8 @@ import {
   toProviderError,
   type ProviderErrorKind,
 } from '../errors';
-import type { Capabilities, Provider, Request, StreamEvent, Usage } from '../provider';
+import type { Capabilities, Provider, Request, StreamEvent } from '../provider';
+import { asTyped } from './as-typed';
 import {
   failure,
   FailureDetails,
@@ -143,29 +144,20 @@ export function chatGpt(config: ChatGptConfig): Provider {
     });
   }
 
-  /** The whole answer, read from the stream every request on this route is. */
-  async function whole(request: Request, extra: object = {}) {
-    let text = '';
-    let model = config.model;
-    let usage: Usage | undefined;
-    for await (const event of events(request, extra)) {
-      if (event.type === 'text') text += event.text;
-      else ({ model, usage } = event);
-    }
-    return { text, model, ...(usage === undefined ? {} : { usage }) };
-  }
-
   return {
     id: config.id,
     ref: { kind: 'chatgpt' },
     capabilities: config.capabilities,
 
-    text: (request) => whole(request),
+    // Every request on this route is a stream, so a whole answer is one read to its end.
+    text: (request) => asTyped(events(request), { model: config.model }),
 
     async structured(request) {
       const schema = schemaFor(request.schema);
-      const answer = await whole(request, {
-        text: { format: { type: 'json_schema', name: request.name, schema, strict: true } },
+      const text = { format: { type: 'json_schema', name: request.name, schema, strict: true } };
+      const answer = await asTyped(events(request, { text }), {
+        model: config.model,
+        onText: request.onText,
       });
       return { value: valueFrom(answer.text, request), model: answer.model, usage: answer.usage };
     },

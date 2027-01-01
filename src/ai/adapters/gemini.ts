@@ -8,6 +8,7 @@ import {
 } from '../errors';
 import type { Capabilities, Message, Provider, Request, StreamEvent, Usage } from '../provider';
 import { parseSse } from '../sse';
+import { asTyped } from './as-typed';
 import { schemaFor } from './json-schema';
 
 export interface GeminiConfig {
@@ -220,6 +221,38 @@ export function gemini(config: GeminiConfig): Provider {
     },
   });
 
+  async function* events(asked: object, signal?: AbortSignal): AsyncGenerator<StreamEvent> {
+    const response = await post('streamGenerateContent?alt=sse', asked, signal);
+    if (!response.body) throw unknownShape();
+    let model = config.model;
+    let usage: Usage | undefined;
+    let finished = false;
+    try {
+      for await (const event of parseSse(response.body)) {
+        let json: unknown;
+        try {
+          json = JSON.parse(event.data);
+        } catch {
+          throw unknownShape();
+        }
+        const parsed = Answer.safeParse(json);
+        if (!parsed.success) throw unknownShape();
+        const chunk = read(parsed.data);
+        model = parsed.data.modelVersion ?? model;
+        usage = chunk.usage ?? usage;
+        if (chunk.text) yield { type: 'text', text: chunk.text };
+        finished ||= chunk.finished;
+      }
+    } catch (error) {
+      throw toProviderError(error, signal);
+    }
+    // Gemini's stream just closes; only a chunk that finished says the answer is whole.
+    if (!finished) {
+      throw new ProviderError('overloaded', 'The answer stopped before Gemini finished it.');
+    }
+    yield { type: 'done', model, usage };
+  }
+
   return {
     id: config.id,
     ref: { kind: 'gemini' },
@@ -228,11 +261,16 @@ export function gemini(config: GeminiConfig): Provider {
     text: (request) => generate(body(request), request.signal),
 
     async structured(request) {
+      const { signal, onText } = request;
       const schema = schemaFor(request.schema);
-      const answer = await generate(
-        body(request, { responseMimeType: 'application/json', responseJsonSchema: schema }),
-        request.signal,
-      );
+      const asked = body(request, {
+        responseMimeType: 'application/json',
+        responseJsonSchema: schema,
+      });
+      const answer =
+        onText === undefined
+          ? await generate(asked, signal)
+          : await asTyped(events(asked, signal), { model: config.model, onText });
       let json: unknown;
       try {
         json = JSON.parse(answer.text);
@@ -246,37 +284,7 @@ export function gemini(config: GeminiConfig): Provider {
       return { value: parsed.data, model: answer.model, usage: answer.usage };
     },
 
-    async *stream(request): AsyncGenerator<StreamEvent> {
-      const response = await post('streamGenerateContent?alt=sse', body(request), request.signal);
-      if (!response.body) throw unknownShape();
-      let model = config.model;
-      let usage: Usage | undefined;
-      let finished = false;
-      try {
-        for await (const event of parseSse(response.body)) {
-          let json: unknown;
-          try {
-            json = JSON.parse(event.data);
-          } catch {
-            throw unknownShape();
-          }
-          const parsed = Answer.safeParse(json);
-          if (!parsed.success) throw unknownShape();
-          const chunk = read(parsed.data);
-          model = parsed.data.modelVersion ?? model;
-          usage = chunk.usage ?? usage;
-          if (chunk.text) yield { type: 'text', text: chunk.text };
-          finished ||= chunk.finished;
-        }
-      } catch (error) {
-        throw toProviderError(error, request.signal);
-      }
-      // Gemini's stream just closes; only a chunk that finished says the answer is whole.
-      if (!finished) {
-        throw new ProviderError('overloaded', 'The answer stopped before Gemini finished it.');
-      }
-      yield { type: 'done', model, usage };
-    },
+    stream: (request) => events(body(request), request.signal),
   };
 }
 
