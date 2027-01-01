@@ -32,7 +32,7 @@ const openAiEvents: Typing['events'] = (pieces, cut) => [
         {
           type: 'response.completed',
           response: {
-            model: 'lark-1',
+            model: 'lark-1-001',
             status: 'completed',
             output: [
               { type: 'message', content: [{ type: 'output_text', text: pieces.join('') }] },
@@ -54,7 +54,7 @@ const AIS: Readonly<Record<string, Typing>> = {
           id: 'msg_1',
           type: 'message',
           role: 'assistant',
-          model: 'lark-1',
+          model: 'lark-1-001',
           content: [],
           stop_reason: null,
           stop_sequence: null,
@@ -82,7 +82,10 @@ const AIS: Readonly<Record<string, Typing>> = {
     asks: {
       stream: true,
       max_tokens: 16_000,
-      output_config: { format: { type: 'json_schema', schema: { required: ['score'] } } },
+      output_config: {
+        effort: 'low',
+        format: { type: 'json_schema', schema: { required: ['score'] } },
+      },
     },
   },
   OpenAI: {
@@ -115,7 +118,7 @@ const AIS: Readonly<Record<string, Typing>> = {
           },
         ],
         usageMetadata: { promptTokenCount: 40, candidatesTokenCount: 6 },
-        modelVersion: 'lark-1',
+        modelVersion: 'lark-1-001',
       })),
     asks: { generationConfig: { responseMimeType: 'application/json' } },
     url: ':streamGenerateContent?alt=sse',
@@ -131,7 +134,7 @@ const AIS: Readonly<Record<string, Typing>> = {
         fetch: fetched,
       }),
     events: (pieces, cut) => [
-      ...pieces.map((content) => ({ choices: [{ delta: { content } }] })),
+      ...pieces.map((content) => ({ model: 'lark-1-001', choices: [{ delta: { content } }] })),
       ...(cut
         ? []
         : [
@@ -173,6 +176,7 @@ async function asked(ai: Typing['ai'], response: Response) {
       messages: [{ role: 'user', content: 'How well does it fit?' }],
       name: 'job_fit',
       schema: Fit,
+      thinking: 'off',
       onText: (text) => soFar.push(text),
     })
     .then(
@@ -188,7 +192,7 @@ describe.each(Object.entries(AIS))('an answer %s types', (_, { ai, events, asks,
   it('is told so far as it comes, and read at its end as any other', async () => {
     const { answer, soFar, sent } = await asked(ai, sentAs(events(PIECES)));
     expect(soFar).toEqual(['{"score"', '{"score":8', '{"score":82}']);
-    expect(answer).toEqual({ ok: { value: { score: 82 }, model: 'lark-1', usage: USED } });
+    expect(answer).toEqual({ ok: { value: { score: 82 }, model: 'lark-1-001', usage: USED } });
     expect(sent?.body).toMatchObject(asks);
     expect(sent?.url).toContain(url);
   });
