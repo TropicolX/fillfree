@@ -70,6 +70,7 @@ describe('what their words for what was going on tell besides', () => {
       'The booking was for the wrong day and nobody saw it until the crane never came',
       'I made a mistake in my first month. I deleted the wrong table in production and we lost a day of orders',
       'I made a big mistake last year. I sent the wrong file to a customer and it went out to everyone',
+      'I messed up a release last spring. I pushed a bad config and the site went down for an hour',
       'I messed up a release last spring. I fixed a bug on the live site and it went down for an hour',
       'I got something wrong in May. I fixed a bug on the live site and it went down',
       'I made a silly mistake in May. I fixed a bug on the live site and it went down',
