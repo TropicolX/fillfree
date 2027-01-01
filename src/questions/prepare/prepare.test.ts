@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ProviderError } from '../../ai/errors';
 import { runTask, type Task } from '../../ai/run-task';
 import { scriptedProvider, type ScriptStep } from '../../ai/scripted-provider';
-import { prepareQuestion, prepareTask, type ModelPrepared } from './prepare';
+import { prepareQuestion, prepareTask, type ModelPrepared, type Prepared } from './prepare';
 
 /** The person's AI, as a script, and how a page asks it for a task. */
 function theirAi(steps: ScriptStep[]) {
@@ -146,5 +146,94 @@ describe('a question made ready', () => {
     expect(task.name).toBe('prepare a question');
     expect(task.needs).toMatchObject({ best: true, structured: true });
     expect(task.needs.inputTokens).toBeLessThan(8_000);
+  });
+});
+
+describe('a question’s first step, while the second is still being written', () => {
+  /** What the card has of the first: as it's tapped. */
+  const FIRST = {
+    prompt: STEP.prompt,
+    many: true,
+    choices: STEP.choices.map(({ name }) => ({ name })),
+  };
+  const opening = (kind: string, step: unknown = STEP) =>
+    `{"kind":"${kind}","wants":["how the week is planned"],"steps":[${JSON.stringify(step)}`;
+  const rest = (...steps: unknown[]) =>
+    `${steps.map((step) => `,${JSON.stringify(step)}`).join('')}]}`;
+
+  /** Prepares a question from an answer typed in these pieces, and what's given before its end. */
+  async function typing(...typed: string[]) {
+    const { ask } = theirAi([{ typed }]);
+    const given: Prepared[] = [];
+    const all = await prepareQuestion(QUESTION, ask, {}, (first) => given.push(first));
+    return { given, all };
+  }
+
+  it('is given as soon as it’s whole, once, with more on its way', async () => {
+    const start = opening('how-you-work');
+    const { given, all } = await typing(
+      start.slice(0, 90),
+      start.slice(90),
+      ',{"prompt":"Which of',
+      rest(SCENE).slice(',{"prompt":"Which of'.length),
+    );
+    expect(given).toEqual([{ kind: 'how-you-work', steps: [FIRST], isMore: true }]);
+    expect(all).toEqual({ kind: 'how-you-work', steps: [FIRST, SCENE] });
+  });
+
+  it('comes before the second is there at all', async () => {
+    const { ask } = theirAi([
+      { typed: [opening('how-you-work'), new Promise<string>(() => undefined)] },
+    ]);
+    const first = await new Promise<Prepared>((given) => {
+      void prepareQuestion(QUESTION, ask, {}, given);
+    });
+    expect(first.steps).toEqual([FIRST]);
+  });
+
+  it('isn’t given where it can’t be shown, another card asks it, or its kind isn’t one', async () => {
+    const poster = { ...STEP, choices: [{ name: 'I ensure quality', scene: '' }] };
+    const refused = await typing(opening('how-you-work', poster), rest(SCENE));
+    expect(refused).toEqual({ given: [], all: { kind: 'how-you-work', steps: [SCENE] } });
+    const why = await typing(opening('why'), rest(SCENE));
+    expect(why).toEqual({ given: [], all: { kind: 'why', steps: [] } });
+    const { ask } = theirAi([
+      { typed: [opening('how-they-work'), new Promise<string>(() => undefined)] },
+    ]);
+    const given: Prepared[] = [];
+    void prepareQuestion(QUESTION, ask, {}, (first) => given.push(first));
+    await new Promise((done) => setTimeout(done, 20));
+    expect(given).toEqual([]);
+  });
+
+  it('stays as it was given where the answer fails after it, or comes again another way', async () => {
+    /** Cut short once the first is whole, as it's asked again or not. */
+    const cut = (kind: 'overloaded' | 'refused') => {
+      const end = Promise.reject(new ProviderError(kind, 'Cut short.'));
+      end.catch(() => undefined);
+      return { typed: [opening('how-you-work'), end] };
+    };
+    const again = { ...STEP, prompt: 'Who sees the plan?' };
+    const { ask } = theirAi([
+      cut('overloaded'),
+      { value: { ...MODEL, kind: 'factual', steps: [again, SCENE] } },
+    ]);
+    const given: Prepared[] = [];
+    const all = await prepareQuestion(QUESTION, ask, {}, (first) => given.push(first));
+    expect(given).toHaveLength(1);
+    expect(all).toEqual({ kind: 'how-you-work', steps: [FIRST, SCENE] });
+
+    const fails = theirAi([cut('refused')]);
+    expect(await prepareQuestion(QUESTION, fails.ask, {}, () => undefined)).toEqual({
+      kind: 'how-you-work',
+      steps: [FIRST],
+    });
+  });
+
+  it('is asked for only where there’s somebody to show it to', async () => {
+    const { ask, provider } = theirAi([{ value: MODEL }, { value: MODEL }]);
+    await prepareQuestion(QUESTION, ask);
+    await prepareQuestion(QUESTION, ask, {}, () => undefined);
+    expect(provider.requests.map((request) => 'onText' in request)).toEqual([false, true]);
   });
 });
