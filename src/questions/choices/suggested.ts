@@ -116,12 +116,17 @@ const NAMES_NOBODY =
 const wordsIn = (text: string) =>
   text.match(/[\p{L}\p{N}](?:[\p{L}\p{N}’+#./-]*[\p{L}\p{N}+#])?/gu) ?? [];
 
-/** What a resume names, by each of its words, and by each part of a joined one: "Ropebook/Excel". */
+/** What a word names: each part of a joined one, without its "’s": "Ropebook/Excel", "Excel-based". */
+const partsOf = (word: string) => word.split(/[/-]/u).map((part) => part.replace(/’s$/u, ''));
+
+/** What a resume names, with every other word of it. */
 const namedIn = (resume: string): ReadonlySet<string> =>
-  new Set(
-    wordsIn(curled(resume)).flatMap((word) =>
-      [word, ...word.split(/[/-]/u)].flatMap((part) => [part, part.replace(/’s$/u, '')]),
-    ),
+  new Set(wordsIn(curled(resume)).flatMap(partsOf));
+
+/** Whether a line's word names nothing but what the resume does. */
+const isKnown = (word: string, known: ReadonlySet<string>) =>
+  partsOf(word).every(
+    (part) => !/^\p{Lu}/u.test(part) || NAMES_NOBODY.test(part) || known.has(part),
   );
 
 /**
@@ -148,9 +153,7 @@ function canShow(line: string, known: ReadonlySet<string>): boolean {
     line.length <= LONGEST &&
     words.length >= FEWEST_WORDS &&
     !/[\p{N}()[\]{}<>/]|[.!?] |\?$/u.test(line) &&
-    words
-      .slice(1)
-      .every((word) => !/^\p{Lu}/u.test(word) || NAMES_NOBODY.test(word) || known.has(word)) &&
+    words.slice(1).every((word) => isKnown(word, known)) &&
     habitsIn(`${line}.`).length === 0
   );
 }

@@ -197,6 +197,11 @@ describe('what of their AI’s suggestions can be tapped', () => {
       expect(shownAs(line, { resume }), resume).toBe(line);
     for (const resume of ['Deckhand', 'Wrote it in Ropebooks'])
       expect(shownAs(line, { resume }), resume).toBe(OWN);
+    // And in the line: every name in a joined word has to be one.
+    for (const word of ['Ropebook’s', 'Ropebook-based', 'non-Ropebook', 'Monday’s', 'HR’s'])
+      expect(shownAs(`I made the ${word} list again`), word).toBe(`I made the ${word} list again`);
+    for (const word of ['Knotwise’s', 'Knotwise-based', 'Ropebook-Knotwise'])
+      expect(shownAs(`I made the ${word} list again`), word).toBe(OWN);
     const inC = 'I wrote the whole thing in C++ that night';
     expect(shownAs(inC, { resume: 'Wrote C++.' })).toBe(inC);
     expect(shownAs(inC, { resume: 'Wrote C.' })).toBe(OWN);
