@@ -1,5 +1,5 @@
 /* The person's own paper, on setup's desk (DESIGN.md section 7): a white sheet in both themes, its
-   lines each cut at the sheet's edge, so what's on it is never taller than it. Where it lies and how
+   lines each cut at the sheet's edge, but for what's marked on it. Where it lies and how
    wide it is are its caller's. */
 
 .paper {
@@ -43,8 +43,7 @@
 }
 
 /* A rule in ink between two parts of it. */
-.block + .block,
-.nobody + .box {
+.block + .block {
   margin-top: var(--space-5);
 }
 
@@ -76,6 +75,7 @@
 .box {
   display: grid;
   gap: var(--space-1);
+  margin-top: var(--space-5);
   padding: var(--space-6) var(--space-5);
   border: var(--border-chosen) dashed var(--input-border);
   border-radius: var(--radius-input);
@@ -115,6 +115,11 @@
   white-space: nowrap;
 }
 
+/* But not what's marked: it's what there is to check, so all of it shows. */
+.words:has(mark) {
+  white-space: normal;
+}
+
 /* The name is cut lower than its line, or its tails would be. */
 .name .words {
   margin-bottom: calc(var(--space-2) * -1);
@@ -138,6 +143,7 @@
 .words mark {
   padding: var(--space-0-5) var(--space-1);
   border-radius: var(--radius-mark);
+  box-decoration-break: clone;
   background: var(--highlighter);
   color: var(--on-highlighter);
 }

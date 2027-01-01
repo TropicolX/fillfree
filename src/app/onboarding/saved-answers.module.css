@@ -51,7 +51,7 @@
   grid-template-columns: 9.4em minmax(0, 1fr) var(--space-6);
   gap: var(--space-3);
   align-items: center;
-  height: var(--row);
+  min-height: var(--row);
   font: var(--type-row);
 }
 
@@ -66,7 +66,7 @@
   white-space: nowrap;
 }
 
-/* What they said, on one line; a line is cut only at the sheet's edge. */
+/* What they said, all of it: on two lines where the sheet is narrow. */
 .field {
   display: flex;
   align-items: center;
@@ -75,12 +75,11 @@
 
 .field strong,
 .later {
-  overflow: hidden;
+  min-width: 0;
   padding: var(--space-0-5) var(--space-1-5);
   margin-left: calc(-1 * var(--space-1-5));
   border-radius: var(--radius-mark);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .field strong {
@@ -130,6 +129,18 @@
   background: var(--highlighter);
   color: var(--on-highlighter);
   animation: fills var(--wait-land) var(--ease-out) var(--at, 0s) backwards;
+}
+
+/* As wide as the desk in a narrow window, so an answer keeps to its line. */
+@media (width <= 1200px) {
+  .sheet {
+    width: 100%;
+    padding-inline: var(--space-5);
+  }
+
+  .row {
+    gap: var(--space-2);
+  }
 }
 
 @keyframes fills {
@@ -183,8 +194,9 @@
   box-shadow: inset 0 0 0 var(--border-hairline) var(--panel-muted);
 }
 
+/* The ring goes round the line, not the pencil alone. */
 .change[data-focus-visible] {
-  outline: none;
+  outline-color: transparent;
 }
 
 .change[data-focus-visible]::after {

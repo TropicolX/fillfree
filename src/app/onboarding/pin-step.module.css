@@ -72,6 +72,8 @@
 /* The toolbar runs off the window's right edge, as their own does, and its menu hangs over their
    paper. */
 .desk {
+  --own-paper-height: clamp(380px, 74vh - 110px, 530px);
+
   position: relative;
   min-height: min(620px, 66vh);
 }

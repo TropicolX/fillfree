@@ -16,8 +16,8 @@
   justify-content: space-between;
   box-sizing: border-box;
   width: min(var(--own-paper-width), 78%);
-  height: 148px;
-  margin: 0 0 calc(var(--space-14) - 148px) 12%;
+  height: var(--made-sheet-height);
+  margin: 0 0 calc(var(--space-14) - var(--made-sheet-height)) 12%;
   padding: var(--space-3) var(--space-6);
   border-radius: var(--radius-paper);
   background: var(--document-paper);
@@ -61,7 +61,10 @@
   }
 }
 
+/* Shorter in a short window, so its foot and the stamp on it stay in sight under the rest. */
 .front {
+  --own-paper-height: clamp(380px, min(660px, 74vh) - 130px, 530px);
+
   position: relative;
   width: min(var(--own-paper-width), 78%);
   margin-left: 6%;
@@ -79,6 +82,16 @@
   position: absolute;
   right: calc(var(--space-8) * -1);
   bottom: calc(var(--space-6) * -1);
+}
+
+/* Further off the corner where the paper ends with its words. */
+@media (height < 800px) {
+  .stamp {
+    --stamp-size: 96px;
+
+    right: calc(var(--space-10) * -1);
+    bottom: calc(var(--space-10) * -1);
+  }
 }
 
 /* What they passed over: a small blank sheet each. */

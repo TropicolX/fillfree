@@ -69,6 +69,12 @@
   margin: 0;
 }
 
+@media (height < 800px) {
+  .acts {
+    margin-top: var(--space-5);
+  }
+}
+
 /* What's new on a step comes up into its place, one part after another. */
 .comes,
 .words > * {
@@ -119,7 +125,7 @@
 
 .desk[data-as='picture'] {
   height: min(660px, 74vh);
-  margin-top: clamp(-60px, -5vh, -20px);
+  margin-top: var(--step-desk-rise);
 }
 
 /* Narrower, and at 200% zoom, it's one column: a picture goes, as the words say what it shows, and

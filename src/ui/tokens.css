@@ -267,6 +267,12 @@
   --step-gap: clamp(var(--space-8), 5vw, 84px); /* added: between its words and its desk */
   --highlight-setup: 0 0.14em 0.05em; /* added: the highlighter round a word of setup's title */
   --known-height: 60px; /* added: a field filling by what has come */
+  --step-desk-rise: clamp(
+    -60px,
+    -5vh,
+    -20px
+  ); /* added: how far what's on the desk starts over its title */
+  --made-sheet-height: 148px; /* added: what setup made, behind their paper on "you're set" */
   --own-paper-width: 400px; /* added: their paper on the desk */
   --own-paper-height: 530px;
   --app-paper-width: 168px; /* added: an application, small enough to fold and go */
