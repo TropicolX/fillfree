@@ -161,9 +161,9 @@ describe('the Anthropic adapter', () => {
         'claude-opus-4-5-20251101',
         'claude-opus-4-6',
         'claude-sonnet-4-6',
-        'claude-sonnet-5',
-        'claude-haiku-5-5',
+        'claude-opus-5-5',
         'claude-opus-5-6',
+        'claude-sonnet-5-6',
         'claude-fable-5-2',
         // One that isn't out yet.
         'claude-sonnet-6',
@@ -171,13 +171,32 @@ describe('the Anthropic adapter', () => {
       const asked = async (model: string) => {
         const { sent, fakeFetch } = api(message('ok'));
         await claude(fakeFetch, model).text(quick);
-        const { output_config: effort, system } = sent[0]?.body ?? {};
-        return { effort, isToldTo: String(system).includes('without deliberating') };
+        const { output_config: effort, system, thinking } = sent[0]?.body ?? {};
+        return { effort, thinking, isToldTo: String(system).includes('without deliberating') };
       };
-      for (const model of older)
-        expect(await asked(model), model).toEqual({ effort: undefined, isToldTo: false });
+      const low = { effort: 'low' };
+      for (const model of older) expect(await asked(model), model).toEqual({ isToldTo: false });
       for (const model of since)
-        expect(await asked(model), model).toEqual({ effort: { effort: 'low' }, isToldTo: true });
+        expect(await asked(model), model).toEqual({ effort: low, isToldTo: true });
+      // Some can do without it altogether, and need no telling.
+      for (const [model, type] of [
+        ['claude-haiku-5-5', 'disabled'],
+        ['claude-haiku-5-5-20261001', 'disabled'],
+        ['claude-opus-5', 'disabled'],
+        ['claude-sonnet-5', 'disabled'],
+        ['claude-sonnet-5-5', 'between_tools'],
+      ] as const)
+        expect(await asked(model), model).toEqual({
+          effort: low,
+          thinking: { type },
+          isToldTo: false,
+        });
+    });
+
+    it('is only where the request wants it on those too', async () => {
+      const { sent, fakeFetch } = api(message('ok'));
+      await claude(fakeFetch, 'claude-haiku-5-5').text(ask());
+      expect(sent[0]?.body['thinking']).toBeUndefined();
     });
   });
 
