@@ -45,9 +45,12 @@ const mentions = (name: string, flags = 'gu') =>
     flags,
   );
 
-/** Whether a mention at `at` starts a sentence: nothing before it but a sentence's end. */
+/**
+ * Whether a mention at `at` starts a sentence: nothing before it but a sentence's end, or the start
+ * of its line, with the mark of a bullet point or its number.
+ */
 const startsSentence = (text: string, at: number) =>
-  /(?:^|[.!?]["”’)]?\s+)$/u.test(text.slice(0, at));
+  /(?:^|\n|[.!?]["”’)]?\s+)(?:[ \t]*(?:[-•*]|\d+[.)])[ \t]+)?$/u.test(text.slice(0, at));
 
 /**
  * The names a draft gives that `given` doesn't (`namesIn`): a place, an employer or a person added.

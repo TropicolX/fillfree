@@ -63,21 +63,26 @@ const plain = (answer: string): string =>
 const givenAt = ({ tapped, typed = '' }: TappedStep): string =>
   [...tapped.flatMap(({ name, scene = '' }) => [name, scene]), typed].join('\n');
 
-/** What they gave that an answer leaves out: the thing that happened, or what they typed. */
+/**
+ * What they gave that an answer leaves out: the thing that happened, or what they typed. None of
+ * what was said in another language than the answer's, as none of its words are in it however well
+ * it's told.
+ */
 function leftOut(words: string, { steps, language }: Tapped): string[] {
+  const canLook = (said: string) => !isToldInAnother(said, language);
   const scenes = steps.flatMap(({ tapped }) =>
     tapped.flatMap(({ name, scene }) =>
-      scene !== undefined && shareOf(scene, words) < SCENE_TOLD ? [name] : [],
+      scene !== undefined && canLook(scene) && shareOf(scene, words) < SCENE_TOLD ? [name] : [],
     ),
   );
   const isManyScenes = steps.some(
     ({ tapped }) => tapped.filter(({ scene }) => scene !== undefined).length > 1,
   );
-  const typed = steps.flatMap(({ typed: said = '' }) => {
-    // Said in another language than the answer's, none of its words are in it however well it's told.
-    const canLook = stemsOf(said).size >= FEWEST_TYPED && !isToldInAnother(said, language);
-    return canLook && shareOf(said, words) < TYPED_TOLD ? [said.trim()] : [];
-  });
+  const typed = steps.flatMap(({ typed: said = '' }) =>
+    stemsOf(said).size >= FEWEST_TYPED && canLook(said) && shareOf(said, words) < TYPED_TOLD
+      ? [said.trim()]
+      : [],
+  );
   // Of several they tapped together, each may go by quickly.
   return [...(isManyScenes ? [] : scenes), ...typed];
 }
@@ -96,7 +101,10 @@ export function fitOf(answer: string, tapped: Tapped): Fit {
   const { question, rules, language, steps, resume = '', job, beside = [], examples } = tapped;
   const isEnglish = language === 'en';
   const given = steps.map(givenAt).join('\n');
-  const isTheirs = !isToldInAnother(given, language);
+  // A line typed in another language is outweighed by the taps, so each is looked at alone as well.
+  const isTheirs = [given, ...steps.map(({ typed = '' }) => typed)].every(
+    (said) => !isToldInAnother(said, language),
+  );
   const told = [given, resume].join('\n');
   const written = plain(answer);
   const words = isEnglish ? asThey(written, told) : written;

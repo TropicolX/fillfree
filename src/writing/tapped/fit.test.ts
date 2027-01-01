@@ -135,6 +135,16 @@ describe('whether an answer from taps is one to show', () => {
     const told =
       'A customer complained that the boat was late, so I rang the skipper and we moved it.';
     expect(refused(told, { steps: [{ prompt: 'What happened?', tapped: [], typed }] })).toBe('');
+    const tapped = [{ name: 'Un barco tarde', scene: typed }];
+    expect(refused(told, { steps: [{ prompt: 'What happened?', tapped }] })).toBe('');
+    // The taps beside it are in the answer's own language.
+    expect(refused(`${GOOD} ${told}`, typing(typed))).toBe('');
+    expect(
+      refused(
+        `${GOOD} I keep three spare deckhands on call for Sundays.`,
+        typing('También tengo tres marineros de guardia los domingos'),
+      ),
+    ).toBe('');
     expect(refused(GOOD, typing('Spare deckhand Sundays'))).toContain('it left this out');
   });
 
@@ -157,7 +167,10 @@ describe('whether an answer from taps is one to show', () => {
       .map((one) => `- ${one}`)
       .join('\n');
     expect(refused(list)).toContain('it was a list');
-    expect(refused(list, { rules: [{ kind: 'bullets' }] })).not.toContain('it was a list');
+    expect(refused(list, { rules: [{ kind: 'bullets' }] })).toBe('');
+    for (const bullet of ['- Turned out it was a day old.', '4. Checked the board each day.']) {
+      expect(refused(`${list}\n${bullet}`, { rules: [{ kind: 'bullets' }] }), bullet).toBe('');
+    }
     expect(refused(`${GOOD} That was at [pier name].`)).toContain('words in brackets');
     expect(refused('')).toContain('it was empty');
   });
