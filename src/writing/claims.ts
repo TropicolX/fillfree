@@ -71,6 +71,11 @@ const ELSE = new RegExp(
   String.raw`(?:${PRONOUN}|${STARTS}${PERSON}|${anybody(PERSON, 'who|that|which')})${BETWEEN}`,
   'iu',
 );
+/** ... or what somebody by a pronoun was at: "the pages they were building". */
+const AT_IT = new RegExp(
+  String.raw`(?<!\p{L})(?:he|she|they|you)(?:['’](?:s|re)|\s+(?:was|were|is|are))\s+(?:(?:also|still|always|just|\p{L}+ly)\s+)?$`,
+  'iu',
+);
 /** ... or their team, whose doing is "ours": "we built it" says no more than "our team built it". */
 const OUR_TEAM = somebody(GROUP, 'the|an?|my|our');
 const TEAM = new RegExp(
@@ -127,6 +132,7 @@ function claimsNothing(words: string, said: string, at: number, isOurs: boolean)
     (ELSE.test(before) || NAMED.test(before) || (!isOurs && TEAM.test(before)))
   )
     return true;
+  if (/ing$/i.test(said) && AT_IT.test(before)) return true;
   if (RAN.test(said) && !BESIDE.test(before) && !THEY_RAN.test(before) && GOING.test(after))
     return true;
   return NOT_CLAIMS.some(([word, next]) => word.test(said) && next.test(after));

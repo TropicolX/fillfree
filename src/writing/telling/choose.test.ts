@@ -375,6 +375,10 @@ describe('the one that’s taken', () => {
       ', which I am very glad of',
       ', which is really nice to see.',
       ', and it felt great.',
+      ', which still makes me really happy.',
+      ' and that made me so very happy!',
+      ', which was the bit I was proudest of.',
+      ', which is what I’m most pleased with.',
     ])
       expect(cut(ending(`${sailed.slice(0, -1)}${tail}`)), tail).toBe(sailed);
     // All there is of a sentence goes with it, unless a part of the question has nothing else.
@@ -387,6 +391,8 @@ describe('the one that’s taken', () => {
       'It sailed, and I was happy with it until the next one broke.',
       'It sailed late, and I was not very happy about that.',
       'It sailed late, which was not great.',
+      'It sailed late, which made me less happy.',
+      'It sailed late, which was the part I was least happy about.',
       'It sailed late, and the crossing was good enough for them.',
     ])
       expect(cut(ending(kept)), kept).toBe(kept);

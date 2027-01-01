@@ -26,14 +26,14 @@ const PASS_MARK = 0.8;
 
 /*
  * How many of each person's answers the judge named them for when it was recorded, of how many:
- * 49 of 51. The two it got wrong: Dana's opinion answer, two short sentences, for Nell's, who
- * writes short; and Nell's of the scanner guide, for Tomás's, who writes as plainly.
+ * 47 of 50. The three it got wrong are all opinion answers, of a sentence or two each: Dana's and
+ * Tomás's for Nell's, who writes short, and Ines's for Tomás's. It named everybody's stories right.
  */
 const RIGHT: Readonly<Record<string, readonly [number, number]>> = {
-  Nell: [12, 13],
-  Dana: [12, 13],
-  Ines: [12, 12],
-  Tomás: [13, 13],
+  Nell: [13, 13],
+  Dana: [11, 12],
+  Ines: [11, 12],
+  Tomás: [12, 13],
 };
 
 describe.runIf(RECORDED_ON_THIS_WORDING)('the blind judge of whose writing each answer is', () => {

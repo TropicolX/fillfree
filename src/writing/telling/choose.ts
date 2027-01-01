@@ -139,17 +139,23 @@ const withThey = ({ sentences }: Version, told: string): Version => ({
 });
 
 /** Being pleased with it, as they'd have to have said themselves. */
-const PLEASED = '(?:proud|pleased|happy|glad|chuffed|thrilled)';
+const PLEASED = '(?:proud|proudest|pleased|happy|happiest|glad|chuffed|thrilled)';
 const PLEASING = '(?:nice|great|good|lovely|satisfying|rewarding)';
+/** How much, where it isn't how little: "really", "so very". */
+const VERY = String.raw`(?!not |never |less |least )(?:\p{L}+ ){0,2}`;
+const I_WAS = `I(?:’m| am| was) ${VERY}${PLEASED}`;
+const WHICH = '(?:,? which|,? and (?:it|that)|^(?:it|that))';
 /**
  * ... and put on the end, where whoever hires reads it as filler: "which I was really happy about",
- * "which is nice to see".
+ * "which still makes me happy", "which was the bit I was proudest of", "which is nice to see".
  */
 const PLEASED_AT_THE_END = new RegExp(
-  [
-    String.raw`(?:^|,? (?:and|which|so) )I(?:’m| am| was) (?!not |never |less )(?:\p{L}+ ){0,2}${PLEASED}(?: (?:about|of|with|that|it)(?: \p{L}+){0,4})?[.!]?$`,
-    String.raw`(?:,? which|^(?:it|that)|,? and (?:it|that)) (?:is|was|felt) (?!not |never |less )(?:\p{L}+ ){0,2}${PLEASING}(?: to (?:see|hear))?[.!]?$`,
-  ].join('|'),
+  `(?:${[
+    String.raw`(?:^|,? (?:and|which|so) )${I_WAS}(?: (?:about|of|with|that|it)(?: \p{L}+){0,4})?`,
+    `${WHICH} (?:still )?(?:makes|made) me ${VERY}${PLEASED}`,
+    `${WHICH} (?:is|was) (?:the (?:bit|part|thing)|what) ${I_WAS}(?: (?:about|of|with))?`,
+    `${WHICH} (?:is|was|felt) ${VERY}${PLEASING}(?: to (?:see|hear))?`,
+  ].join('|')})[.!]?$`,
   'iu',
 );
 

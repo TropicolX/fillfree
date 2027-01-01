@@ -34,8 +34,9 @@ const JUDGED = read('fixtures/shared-wording.json') as readonly Recorded[];
  * though the judge didn't name it.
  */
 const FOUND: readonly Pick<Shared, 'between' | 'wording'>[] = [
-  { between: ['Tomás', 'Ines'], wording: 'still went to a person' },
-  { between: ['Nell', 'Dana'], wording: 'kept getting' },
+  { between: ['Dana', 'Tomás'], wording: 'We watched the' },
+  { between: ['Nell', 'Ines'], wording: 'been working towards' },
+  { between: ['Dana', 'Tomás'], wording: 'I figured' },
   { between: ['Ines', 'Tomás'], wording: 'me atraen' },
 ];
 

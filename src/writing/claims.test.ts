@@ -93,6 +93,8 @@ describe('the claims some words make beyond theirs', () => {
       'I heard their team had led it.',
       'After my supervisor’s call she’d quietly built it.',
       'I saw it was the skipper who led it.',
+      'I drew the ramps they were building.',
+      'I asked about the ramp she’s quietly building.',
     ])
       expect(claimsIn(others, THEIRS), others).toEqual([]);
     // But what they did to it, what they are, and what they did beside someone, is theirs.
@@ -108,6 +110,8 @@ describe('the claims some words make beyond theirs', () => {
     expect(claimsIn('I was one of the people who led the crossing.', THEIRS)).toEqual(['led']);
     expect(claimsIn('I’m proud to be the one who led it.', THEIRS)).toEqual(['led']);
     expect(claimsIn('I led it.', 'I was the one who led the crossing.')).toEqual([]);
+    expect(claimsIn('They were short, so I was building it.', THEIRS)).toEqual(['building']);
+    expect(claimsIn('It was me and they who were building it.', THEIRS)).toEqual(['building']);
     expect(claimsIn('I was the night lead.', THEIRS)).toEqual(['lead']);
     expect(claimsIn('I was ill. Then ran the crossing.', THEIRS)).toEqual(['ran']);
     expect(claimsIn('I helped the mate and ran the crossing.', THEIRS)).toEqual(['ran']);
