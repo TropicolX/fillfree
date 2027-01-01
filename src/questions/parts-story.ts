@@ -139,13 +139,12 @@ function asksForStory(asked: string, language: Language): boolean {
   ).exec(part);
   if (story === null) return false;
   // Anything of theirs it goes on to ask for: ": what happened", ", your role in it", "and explain".
-  const more = `${asks}|${WHOSE}|${tell}`;
   // After a comma "die" or "la" may only start a clause, so "the" counts there in English alone.
-  const listed = read === 'en' ? `${more}|the` : more;
+  const more = `${asks}|${WHOSE}|${tell}${read === 'en' ? '|the' : ''}`;
   // "And" may go on to ask for anything. In English what they did goes on with the story.
   const goesOn = read === 'en' ? `(?! you(?!${LETTER})|${DID}(?!${LETTER}))` : '';
   return !new RegExp(
-    `(?:[,:;(–—]|\\s-)\\s*${word(listed)}|(?<!(?<!${LETTER})(?:${THEM})) (?:(?:${and}|ed|&)(?!${LETTER})${goesOn}|(?:${TAKING_IN})(?!${LETTER}))`,
+    `(?:[,:;(–—]|\\s-)\\s*${word(more)}|(?<!(?<!${LETTER})(?:${THEM})) (?:(?:${and}|ed|&)(?!${LETTER})${goesOn}|(?:${TAKING_IN})(?!${LETTER}))`,
     'iu',
   ).test(part.slice(story.index + story[0].length));
 }

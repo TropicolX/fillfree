@@ -228,6 +228,7 @@ describe('the parts a story answers', () => {
       ['fr', 'Décrivez un projet et votre rôle.', 'Quel était le résultat ?'],
       ['fr', 'Décrivez un projet, votre rôle.', 'Quel était le résultat ?'],
       ['sv', 'Beskriv ett projekt, din roll.', 'Vad gjorde du?'],
+      ['de', 'Beschreiben Sie ein Projekt, Ihre Rolle.', 'Was war das Ergebnis?'],
       ['de', 'Beschreiben Sie ein Projekt, erläutern Sie die Lage.', 'Was war das Ergebnis?'],
       ['it', 'Descrivi un progetto e la tua parte.', 'Cosa hai fatto?'],
       ['fr', 'Présentez-nous un projet et ce que vous avez fait.', 'Quel était le résultat ?'],
