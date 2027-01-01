@@ -195,6 +195,7 @@ describe('what a draft made up', () => {
       ['I did ring the office.', 'I rang the office.'],
       ['I didn’t ring until later.', 'I rang later.'],
       ['I didn’t ring straight away.', 'I rang in the end.'],
+      ['I didn’t ring them on the first try.', 'I rang in the end.'],
       ['I didn’t only ring the office.', 'I rang the office.'],
       ['My manager didn’t ring the office, so I did.', 'I rang the office.'],
       ['Nobody rang the office, so I had to.', 'I rang the office.'],
@@ -295,6 +296,7 @@ describe('what a draft made up', () => {
       // Told that it didn't happen.
       ['We didn’t finish by the deadline.', 'We met the deadline.'],
       ['They weren’t impressed.', 'They were impressed.'],
+      ['We weren’t on time.', 'We were on time.'],
       ['It wasn’t a success.', 'It was a success.'],
       ['We didn’t hit our target.', 'We met our target.'],
       ['Bookings never went up.', 'Bookings went up.'],
@@ -303,6 +305,7 @@ describe('what a draft made up', () => {
       ['I couldn’t ring the office.', 'I rang the office.'],
       ['I didn’t ring the office, and they said to go home, so I did.', 'I rang the office.'],
       ['I didn’t ring the office, so I had to go there.', 'I rang the office.'],
+      ['I didn’t ring the office, they said to go home, so I did.', 'I rang the office.'],
       ['I didn’t ring the office, so I did the rota.', 'I rang the office.'],
       [
         'When we couldn’t open the app we left.',
@@ -338,6 +341,7 @@ describe('what a draft made up', () => {
       'My mate saw it was broken and got the ramp fixed.',
       'I didn’t fix the ramp. My manager fixed it.',
       'I couldn’t fix the ramp, so my manager fixed it.',
+      'My manager never fixed the ramp and told me to go, so I did. They fixed it after.',
       'I didn’t know how to fix the ramp, so my manager fixed it.',
       'We thought it had gone and fixed the ramp.',
       'My manager worked with me to fix the ramp.',
@@ -378,7 +382,8 @@ describe('what a draft made up', () => {
       'They said it was wet and had to be fixed, so I did.',
       'They said it was broken and got fixed.',
       'My manager didn’t fix the ramp, so I did.',
-      'Nobody fixed the ramp, so I had to.',
+      'My manager couldn’t fix the ramp, so I had to.',
+      'My manager forgot to fix the ramp, so I did.',
     ])
       expect(said('I fixed the ramp.', told), told).toEqual([]);
     // "Put" and "read" are the same asked for as done.

@@ -121,7 +121,7 @@ const DOES_THEMSELVES = /(?<=\p{L}.* )(?:I|we)(?!\p{L}).*/isu;
 
 /** What somebody else didn't do and they then did: "my manager didn’t ring the office, so I did". */
 const SO_I_DID =
-  /(?<!\p{L})(?:(?:did|had|could|would)(?:n’t| not)|never|(?:nobody|no one)(?: had)?|forgot to) ((?:(?! (?:and|but|so|because|as|when|while|then) )[^.,!?;])+)(?:,? (?:so|but)|\. So) (?:then )?(I|we) (?:did(?! (?:not|my|our|some|an?|the (?!next|same)\p{L}+)(?!\p{L}))|had to(?=[.,;!?]|$))/gimu;
+  /(?<!\p{L})(?:(?:did|had|could|would)(?:n’t| not)|never|forgot to) ((?:(?! (?:and|but|so|because|as|when|while|then) )[^.,!?;])+)(?:,? (?:so|but)|\. So) (?:then )?(I|we) (?:did(?! (?:not|my|our|some|an?|the (?!next|same)\p{L}+)(?!\p{L}))|had to(?=[.,;!?]|$))/gimu;
 
 /** What they say didn't happen, but not where it only says when or how: "I didn’t ring until later". */
 const NOT_DONE =
