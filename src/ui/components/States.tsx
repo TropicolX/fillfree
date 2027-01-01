@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { Button, ButtonLink } from './Button';
+import { useHandsOn } from './hand-on';
 import styles from './states.module.css';
 import { Told } from './Told';
 import { keptWhole } from './Whole';
@@ -149,8 +150,10 @@ function Reason({
 }) {
   const words = typeof children === 'string' ? keptWhole(children) : children;
   const ways = action !== undefined || after !== undefined;
+  const place = useRef<HTMLDivElement>(null);
+  useHandsOn(place);
   return (
-    <div className={styles['place']}>
+    <div ref={place} className={styles['place']}>
       <div className={styles['reason']} data-calm={calm || undefined} data-page={page || undefined}>
         {/* Said by itself: its ways and its code are found after it. */}
         <div id={id} role={calm ? undefined : 'alert'} className={styles['reasonWords']}>

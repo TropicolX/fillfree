@@ -175,8 +175,12 @@ describe('the way to a job’s cover letter, under its ways', () => {
       message: 'Jobs: the way to a job’s cover letter couldn’t be read',
     });
     fails = false;
+    const job = document.createElement('h2');
+    job.textContent = 'Dock Scheduler';
+    document.body.prepend(job);
     await userEvent.click(page.getByRole('button', { name: 'Try again' }));
     await expect.element(link()).toBeVisible();
+    await expect.element(page.getByRole('heading', { name: 'Dock Scheduler' })).toHaveFocus();
     expect(page.getByRole('button', { name: 'Try again' }).elements()).toEqual([]);
   });
 });

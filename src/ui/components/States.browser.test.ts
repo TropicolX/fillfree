@@ -1,4 +1,4 @@
-import { createElement } from 'react';
+import { createElement, useEffect, useRef, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, expect, it } from 'vitest';
@@ -140,4 +140,88 @@ it('keeps a hyphen-joined word on one line, at every width', async () => {
     split.push(...splitAtHyphens(host).map((word) => `${word} at ${String(width)}px`));
   }
   expect(split).toEqual([]);
+});
+
+/** A trouble under two headings, and what comes in its place at “Try again”. */
+function triedAgain(
+  instead: ReactNode,
+  nearest: ReactNode = createElement('h3', null, 'Its posting'),
+) {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const shown = createRoot(host);
+  root = shown;
+  const draw = (what: ReactNode) => {
+    flushSync(() => {
+      shown.render(
+        createElement(
+          'main',
+          null,
+          createElement('h2', null, 'Dock Scheduler'),
+          what,
+          createElement('h3', null, 'What’s under it'),
+        ),
+      );
+    });
+  };
+  const trouble = createElement(ErrorState, {
+    title: 'fillfree couldn’t get this job’s posting.',
+    action: {
+      label: 'Try again',
+      onPress: () => {
+        draw(instead);
+      },
+    },
+  });
+  draw(createElement('section', null, nearest, trouble));
+}
+
+const heading = (name: string) => page.getByRole('heading', { name });
+
+it('gives the keyboard to the heading it was under once “Try again” has taken its button away', async () => {
+  triedAgain(createElement('section', null, createElement('h3', null, 'Its posting'), 'We sail.'));
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect.element(heading('Its posting')).toHaveFocus();
+  // It's no stop of the Tab key's, and is left as it was.
+  const posting = heading('Its posting').element();
+  (posting as HTMLElement).blur();
+  expect(posting.hasAttribute('tabindex')).toBe(false);
+});
+
+it('gives it to the one before where that went too, or can’t be seen', async () => {
+  triedAgain('We sail every night.');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect.element(heading('Dock Scheduler')).toHaveFocus();
+  root?.unmount();
+  const hidden = createElement('h3', { style: { display: 'none' } }, 'Its posting');
+  triedAgain(createElement('section', null, hidden, 'We sail.'), hidden);
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect.element(heading('Dock Scheduler')).toHaveFocus();
+});
+
+it('leaves it with what came in its place, where that took it', async () => {
+  const Takes = () => {
+    const words = useRef<HTMLParagraphElement>(null);
+    useEffect(() => {
+      // As the app's own do: only where nothing has it.
+      if (document.activeElement === document.body) words.current?.focus();
+    }, []);
+    return createElement('p', { ref: words, tabIndex: -1 }, 'We sail every night.');
+  };
+  triedAgain(createElement(Takes));
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect.element(page.getByText('We sail every night.')).toHaveFocus();
+});
+
+it('takes nobody’s keyboard where it goes by itself', async () => {
+  show(true);
+  await expect.element(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+  const over = document.createElement('h2');
+  over.textContent = 'Dock Scheduler';
+  document.body.prepend(over);
+  flushSync(() => {
+    root?.render('We sail every night.');
+  });
+  await new Promise((done) => setTimeout(done, 50));
+  expect(document.activeElement).toBe(document.body);
 });

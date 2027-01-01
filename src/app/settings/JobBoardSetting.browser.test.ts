@@ -130,6 +130,7 @@ describe('Settings’ “Job board”', () => {
     comes = true;
     await page.getByRole('button', { name: 'Try again' }).click();
     await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+    await expect.element(page.getByRole('heading').first()).toHaveFocus();
     await page.getByRole('button', { name: 'Change countries' }).click();
     await expect.element(page.getByRole('option', { name: /^Sweden/ })).toBeVisible();
     // Opening Settings downloads no jobs.

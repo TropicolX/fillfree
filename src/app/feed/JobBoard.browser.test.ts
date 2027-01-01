@@ -1039,6 +1039,8 @@ describe('the job board on the Jobs page', () => {
     await expect.element(page.getByText('We sail every night.')).toBeVisible();
     await expect.element(page.getByRole('link', { name: 'Read it there' })).not.toBeInTheDocument();
     await expect.element(page.getByText(/The whole posting is on/)).not.toBeInTheDocument();
+    // The button went with what it said, so the keyboard goes to the heading over it.
+    await expect.element(page.getByRole('heading', { name: 'What fits' })).toHaveFocus();
   });
 
   it('shows the posting of one on its employer’s own site here once they allow it', async () => {
@@ -3101,6 +3103,7 @@ describe('the countries their jobs are in, on the Jobs page', () => {
     await page.getByRole('button', { name: 'Try again' }).click();
     await expect.poll(titles).toEqual(['Software Engineer 1']);
     await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+    expect(document.activeElement?.tagName).toMatch(/^H[1-3]$/u);
   });
 
   it('stay off where they turned the board off, which it says where to undo', async () => {
