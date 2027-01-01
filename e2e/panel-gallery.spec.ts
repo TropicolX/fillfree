@@ -4,7 +4,7 @@ import type { BrowserContext, Page, Route } from '@playwright/test';
 import { API_SITES } from '../src/ai/sites';
 import { SCHEMES } from './accessibility';
 import { idsOn, setUp, test } from './agent-setup';
-import { connectAnthropic, message } from './anthropic-stand-in';
+import { answerWith, connectAnthropic } from './anthropic-stand-in';
 import { expect } from './fixtures';
 import { giveResume, putSetting, settled, storedSetting } from './onboarding-steps';
 import {
@@ -364,14 +364,12 @@ for (const scheme of SCHEMES) {
             const sent = JSON.stringify(route.request().postDataJSON());
             const value = sent.includes('question_sort') || sent.includes('"taps"') ? READ : WROTE;
             const ok = await new Promise<boolean>((resolve) => waiting.push(resolve));
-            await route.fulfill(
-              ok
-                ? { json: message([{ type: 'text', text: JSON.stringify(value) }]) }
-                : {
-                    status: 400,
-                    json: { type: 'error', error: { type: 'invalid_request_error', message: '' } },
-                  },
-            );
+            if (ok) await answerWith(route, [{ type: 'text', text: JSON.stringify(value) }]);
+            else
+              await route.fulfill({
+                status: 400,
+                json: { type: 'error', error: { type: 'invalid_request_error', message: '' } },
+              });
           });
         },
       });

@@ -1,5 +1,5 @@
 import type { BrowserContext, Locator, Page, Route } from '@playwright/test';
-import { connectAnthropic, message } from './anthropic-stand-in';
+import { answerWith, connectAnthropic } from './anthropic-stand-in';
 import { expect } from './fixtures';
 import { giveResume } from './onboarding-steps';
 import { cardIn, runStatus, skipTo } from './sites';
@@ -39,7 +39,7 @@ export async function tappedToItsEnd(panel: Page): Promise<{ card: Locator; answ
     // What could be tapped is asked for as the form is read, and the story is told without it.
     if (tells) await asked.promise;
     const answer = tells ? toldAs(TAPPED_TOLD) : {};
-    await route.fulfill({ json: message([{ type: 'text', text: JSON.stringify(answer) }]) });
+    await answerWith(route, [{ type: 'text', text: JSON.stringify(answer) }]);
   });
   await panel.getByRole('button', { name: 'Fill it' }).click();
   await expect(runStatus(panel)).toHaveText(/^Filled/u);

@@ -1,6 +1,6 @@
 import type { BrowserContext, Page, Route } from '@playwright/test';
 import { API_SITES } from '../src/ai/sites';
-import { connectAnthropic, message } from './anthropic-stand-in';
+import { answerWith, connectAnthropic } from './anthropic-stand-in';
 import { expect, test } from './fixtures';
 import { giveResume, storedSetting } from './onboarding-steps';
 import { cardIn, GREENHOUSE_STORY, panelBeside, runStatus, skipTo } from './sites';
@@ -36,7 +36,7 @@ async function serveAnthropic(context: BrowserContext, told: string, suggests: u
     const isSought = asksWhatToTap(shape);
     (isSought ? sought : asked).push(JSON.stringify(sent));
     const answer = isSought ? suggests : asksToTell(shape) ? toldAs(told) : {};
-    await route.fulfill({ json: message([{ type: 'text', text: JSON.stringify(answer) }]) });
+    await answerWith(route, [{ type: 'text', text: JSON.stringify(answer) }]);
   });
   return { asked, sought };
 }
