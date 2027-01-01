@@ -71,16 +71,13 @@ const JOB =
 /** A name, with the title of their job where it comes first: "Store Manager Femi Bello". */
 const JOB_AND_NAME = String.raw`(?:(?:${WORD} ){0,2}(?:${JOB}) )?${NAME}`;
 
-/** What goes on about the one just named: "Priya and her son", "Tunde from the yard". */
-const STILL_THEM = 'of|who|whose|that|from|at|in|on|with|and|but|to|for|as';
-
 /**
  * Where their words say who someone is: before the name ("my manager, Priya," or "(Priya)"). "On
  * the client" is where code runs too, and what does something there is no one: "On the client, React
  * caches it".
  */
 const ROLE_BEFORE = new RegExp(
-  String.raw`(?<!\b[Oo]n (?=the client, ${NAME} (?!(?:${STILL_THEM})\b)\p{Ll}))(${ROLE})(?:(,? )((?:${TITLE})?${NAME})(,(?= ))?| \(((?:${TITLE})?${NAME})\))`,
+  String.raw`(?<!\bOn (?=the client, ${NAME} (?!\p{Ll}{2,3} \p{Lu})\p{Ll}))(${ROLE})(?:(,? )((?:${TITLE})?${NAME})(,(?= ))?| \(((?:${TITLE})?${NAME})\))`,
   'gu',
 );
 
@@ -124,25 +121,31 @@ const SOMEONE = [
   new RegExp(String.raw`(?<=\b(?:I|[Mm]e|[Uu]s) and )${NAME}`, 'gu'),
 ];
 
-/** What somebody is at where they work: "the team at", "I was at", "nights at", never "all night at". */
-const WORKS_THERE = String.raw`\b(?:${ROLE_WORDS}|team|crew|staff|[Ss]upport|nobody|everyone|worker|ward|office|job|role)s?|(?<!\b(?:all|every|each|whole) )\b(?:shift|night|day|week|month|year)s?|\b(?:was|were|is|am|are|been|work|worked|working|based|started)`;
+/** Who or what a place has: "the team at", "a customer at", "the ward at". */
+const THEY_ARE = `(?:${ROLE_WORDS}|team|crew|staff|[Ss]upport|nobody|everyone|worker|ward|office)s?`;
+
+/** Their own time at one: "I was at", "nights at", "a job at". Never "all night at". */
+const THEIR_TIME = String.raw`(?<!\b(?:all|every|each|whole) )\b(?:shift|night|day|week|month|year|job|role)s?|\b(?:was|were|am|are|been|work|worked|working|based|started)`;
 
 /** A thing, and what it's kept or made in: "it used to be in", "I built it in". */
 const KEPT =
   '(?:[Ii]t|[Tt]his|[Tt]hat|which|[Ee]verything|list|sheet|data)(?: (?:was|is|were|used to be|all|just|still|only))+|(?:built|rebuilt|made|wrote|written|kept|did|done|stored|saved|tracked)(?: (?:it|them|this|that|all|everything))*';
 
-/** Another before it: "at Kelp & Line", "at Kelpline or Pinemark". */
+/** Another before it: "at Kelp & Line", "in Kelpscript or Knotwise". */
 const ANOTHER = String.raw`(?:(?:\p{Lu}[\p{L}\p{N}’'-]* )+(?:&|or) )?`;
 
 /**
  * Where a name is a place or a tool, though what comes after it would say a person. Only where the
  * words before it plainly say so, as a name sent by mistake is worse than a tool's left out: "He
- * shouted at Tunde and I" and "I called in Priya, who" are of people.
+ * shouted at Tunde and I" and "I called in Priya, who" are of people. What they were at or used is
+ * one only where they go on to themselves: in "I was at Kelpline Priya asked", somebody did.
  */
 const NO_ONE = [
-  new RegExp(String.raw`(?<=(?:${WORKS_THERE}) at ${ANOTHER})${NAME}`, 'uy'),
-  new RegExp(String.raw`(?<=\b(?:${KEPT}) in ${ANOTHER})${NAME}(?= and I\b)`, 'uy'),
-  new RegExp(String.raw`(?<=\b(?:using|used) )${NAME}(?= and I\b)`, 'uy'),
+  new RegExp(String.raw`(?<=\b(?:${THEY_ARE}) at ${ANOTHER})${NAME}`, 'uy'),
+  new RegExp(
+    String.raw`(?<=(?:(?:${THEIR_TIME}) at|\b(?:${KEPT}) in|\b(?:using|used)) ${ANOTHER})${NAME}(?= and I\b)`,
+    'uy',
+  ),
   new RegExp(String.raw`(?<=\b(?:University|College|School|Bank|City|Port) of )${NAME}`, 'uy'),
 ];
 const isNoOne = (text: string, at: number) =>

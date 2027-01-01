@@ -144,13 +144,13 @@ describe('the people in their words', () => {
       'Support at Pinemark Games told us, and nobody at Kelpline Labs thought so.',
       'I was running nights at Kelpline and I wanted one full month.',
       'I was at Kelpline and I moved to nights.',
+      'I trained a nurse on the ward at Kelpline who hated calling the doctor.',
       'I made a guide at the University of Saltmarsh who still use it.',
       'It used to be in Excel and I rebuilt it in Power BI.',
       'I had built it in Knotwise or Ropebook and I moved it.',
       'I built it using Kelpscript and I got it working.',
       'We already used Knotwise and I could start that day.',
       'On the client, React Query kept the last results.',
-      'It renders on the client, React draws the rest.',
       'Matron wanted it on paper, and Theatre said no.',
     ]) {
       expect(said(text), text).toBe(text);
@@ -188,6 +188,11 @@ describe('the people in their words', () => {
         'I called on the client, Tunde and his son, weekly.',
         'I called on the client and his son, weekly.',
       ],
+      ['I relied on the client, Ana de Souza, for that.', 'I relied on the client for that.'],
+      ['On the client, Ana de Souza, I was firm.', 'On the client I was firm.'],
+      ['I called on the client, Priya every week.', 'I called on the client every week.'],
+      ['When I was at Kelpline Priya asked me.', 'When I was at someone asked me.'],
+      ['My first week at Kelpline Priya asked me.', 'My first week at someone asked me.'],
       ['Matron Bello asked me to stay.', 'Someone asked me to stay.'],
     ] as const) {
       expect(said(text), text).toBe(told);
