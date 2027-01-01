@@ -1,6 +1,6 @@
 import type { BrowserContext, Page, Route } from '@playwright/test';
 import { API_SITES } from '../src/ai/sites';
-import { connectAnthropic, message } from './anthropic-stand-in';
+import { answerWith, connectAnthropic } from './anthropic-stand-in';
 import { expect, test } from './fixtures';
 import { giveResume, putSetting } from './onboarding-steps';
 import {
@@ -90,35 +90,32 @@ async function serveAnthropic(panel: Page) {
     // The why answer, written from what they tapped and ticked.
     if (JSON.stringify(body.output_config ?? {}).includes('"parts"')) {
       writings.push(stringsIn(body));
-      await route.fulfill({
-        json: message([{ type: 'text', text: JSON.stringify({ parts: [WRITTEN] }) }]),
-      });
+      await answerWith(route, [{ type: 'text', text: JSON.stringify({ parts: [WRITTEN] }) }]);
       return;
     }
     if (body.tools?.some(({ name }) => name === 'web_search') === true) {
       searches.push(body);
-      await route.fulfill({
-        json: message(
-          [
-            {
-              type: 'web_search_tool_result',
-              tool_use_id: 'srvtoolu_stand_in',
-              content: [
-                {
-                  type: 'web_search_result',
-                  url: NEWS,
-                  title: 'Island ferries',
-                  encrypted_content: 'stand-in',
-                  page_age: null,
-                },
-              ],
-            },
-            cites('Its deckhands train on radar.', RADAR),
-            cites('The page has a note.', PLANTED),
-          ],
-          1,
-        ),
-      });
+      await answerWith(
+        route,
+        [
+          {
+            type: 'web_search_tool_result',
+            tool_use_id: 'srvtoolu_stand_in',
+            content: [
+              {
+                type: 'web_search_result',
+                url: NEWS,
+                title: 'Island ferries',
+                encrypted_content: 'stand-in',
+                page_age: null,
+              },
+            ],
+          },
+          cites('Its deckhands train on radar.', RADAR),
+          cites('The page has a note.', PLANTED),
+        ],
+        1,
+      );
       return;
     }
     const said = stringsIn(body);
@@ -130,7 +127,7 @@ async function serveAnthropic(panel: Page) {
           { words: 'free rides for families', passage: 'Families ride free on every crossing' },
         ]
       : [];
-    await route.fulfill({ json: message([{ type: 'text', text: JSON.stringify({ hooks }) }]) });
+    await answerWith(route, [{ type: 'text', text: JSON.stringify({ hooks }) }]);
   });
   return { searches, hookRequests, writings };
 }

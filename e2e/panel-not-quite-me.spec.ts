@@ -2,7 +2,7 @@ import type { BrowserContext, Page, Route } from '@playwright/test';
 import { API_SITES } from '../src/ai/sites';
 import { voiceLines } from '../src/writing/voice';
 import { FOUND_WORDS } from '../src/writing/write';
-import { connectAnthropic, message } from './anthropic-stand-in';
+import { answerWith, connectAnthropic } from './anthropic-stand-in';
 import { expect, test } from './fixtures';
 import { giveResume, storedSetting } from './onboarding-steps';
 import {
@@ -76,7 +76,7 @@ async function serveAnthropic(panel: Page, drafts: string[]) {
     const writes = asksToTell(JSON.stringify(sent.output_config ?? {}));
     if (writes) writings.push(textOf(sent));
     const answer = writes ? toldAs(drafts.shift() ?? '') : {};
-    await route.fulfill({ json: message([{ type: 'text', text: JSON.stringify(answer) }]) });
+    await answerWith(route, [{ type: 'text', text: JSON.stringify(answer) }]);
   });
   return writings;
 }

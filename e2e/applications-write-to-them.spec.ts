@@ -1,6 +1,6 @@
 import type { BrowserContext, Page, Route } from '@playwright/test';
 import { API_SITES } from '../src/ai/sites';
-import { connectAnthropic, message } from './anthropic-stand-in';
+import { answerWith, connectAnthropic } from './anthropic-stand-in';
 import { expect, test } from './fixtures';
 import { putSetting } from './onboarding-steps';
 import { putRecord, readStore } from './storage';
@@ -110,7 +110,7 @@ async function written(page: Page, extensionId: string) {
   const sent: string[] = [];
   await page.route('https://api.anthropic.com/**', async (route: Route) => {
     sent.push(route.request().postData() ?? '');
-    await route.fulfill({ json: message([{ type: 'text', text: JSON.stringify(NOTE) }]) });
+    await answerWith(route, [{ type: 'text', text: JSON.stringify(NOTE) }]);
   });
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
   await putRecord(page, 'fillfree', 'jobs', JOB);
