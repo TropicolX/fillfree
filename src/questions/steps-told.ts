@@ -39,7 +39,7 @@ const SAYS_WRONG =
  * they did may be the mistake still, as in "I ran the night rota. I booked the wrong day."
  */
 const PUT_RIGHT = theyDid(
-  String.raw`(?:(?:told|rang|called|phoned|emailed|messaged|asked|warned|let|wrote to|spoke to|went to) (?:my|our|them|him|her|both|every|everyone|everybody|the(?! whole))|owned up|apologi[sz]ed|explained|admitted|fixed|restored|corrected|replaced|refunded|swapped|sorted|repaired|reverted|rolled|cleaned|undid|redid|rewrote|rebuilt|resent|went back|(?:put|took) (?:it|them|that|things)|sent (?:(?:them|him|her|out|round) )?(?:a|the) (?:new|right|correct|short))(?!\p{L})(?![^.!?,;]* (?:(?:a|the) wrong|by (?:mistake|accident))(?!\p{L}))`,
+  String.raw`(?:(?:told|rang|called|phoned|emailed|messaged|asked|warned|let|wrote to|spoke to|went to) (?:my|our|them|him|her|both|every|everyone|everybody|the)|owned up|apologi[sz]ed|explained|admitted|fixed|restored|corrected|replaced|refunded|swapped|sorted|repaired|reverted|rolled|cleaned|undid|redid|rewrote|rebuilt|resent|went back|(?:put|took) (?:it|them|that|things)|sent (?:(?:them|him|her|out|round) )?(?:a|the) (?:new|right|correct|short))(?!\p{L})`,
 );
 
 const SOMEBODY = String.raw`(?:it|we|they|he|she|this|that|both|all of it|every(?:one|body|thing)|no(?:body| one|thing)|(?:the|our|my|his|her|their) \p{L}+)`;

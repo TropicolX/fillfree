@@ -90,6 +90,7 @@ describe('what their words for what was going on tell besides', () => {
       'I made a mistake and sent the wrong file to the whole list. I rang every one of them',
       'I forgot to book the crane for the night boat and I told my manager',
       'I booked the crane for Tuesday instead of Monday. I rang the yard to say so',
+      'I sent the wrong file to the whole list and it went badly, so I rang every one of them',
     ])
       expect(toldBesides(words, 'mistake'), words).toEqual(['did']);
     for (const words of [
