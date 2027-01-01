@@ -21,6 +21,7 @@
   height: var(--step-marker);
   border: var(--border-control) solid var(--input-border);
   background: var(--panel);
+  color: var(--on-done);
   transition:
     transform var(--duration-quick) var(--ease-out),
     background-color var(--duration-quick) var(--ease-out),
@@ -36,23 +37,23 @@
 }
 
 /* The check, measured as one length along its stroke (`pathLength`), so it can be drawn: hidden
-   past its end while the box is off. */
+   past its end while the box is off. In its box's colour, as forced colours change that and leave
+   alone what an svg sets of its own: left white, it was lost on a white box. */
 .check {
   width: var(--icon-check);
   height: var(--icon-check);
   fill: none;
-  stroke: var(--on-done);
+  stroke: currentcolor;
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
   opacity: 0;
 }
 
+/* All border, as forced colours keep one and no background. */
 .dot::after {
   content: '';
-  width: var(--step-dot);
-  height: var(--step-dot);
+  border: calc(var(--step-dot) / 2) solid currentcolor;
   border-radius: var(--radius-pill);
-  background: var(--on-done);
   opacity: 0;
 }
 
@@ -189,4 +190,34 @@
 .groupLabel {
   color: var(--panel-text);
   font: var(--type-field-label);
+}
+
+/* Forced colours leave out every background of ours, which is all a switch is: so it has an edge,
+   its thumb is in the text's colour, and on, it's filled as the system fills what's picked. */
+@media (forced-colors: active) {
+  .track {
+    border: var(--border-control) solid;
+  }
+
+  .thumb {
+    top: calc(var(--switch-inset) - var(--border-control));
+    left: calc(var(--switch-inset) - var(--border-control));
+    background: canvastext;
+  }
+
+  .choice[data-selected] .track {
+    background: highlight;
+  }
+
+  .choice[data-selected] .thumb {
+    background: highlighttext;
+  }
+
+  .choice[data-disabled] {
+    color: graytext;
+  }
+
+  .choice[data-disabled] .thumb {
+    background: graytext;
+  }
 }
