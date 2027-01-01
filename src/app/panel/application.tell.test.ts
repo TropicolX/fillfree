@@ -124,7 +124,7 @@ describe('a capture card asked for on a question’s card', () => {
     };
     app.holdStory(begun);
     await app.tell('e5');
-    expect(application(app.seen()).story?.begun).toBeUndefined();
+    expect(application(app.seen()).story?.begun()).toBeUndefined();
     expect(application(app.seen()).story).toMatchObject({ id: 'e5', closed: false, told: '' });
     await app.tellStory(said(AGAIN), undefined);
 

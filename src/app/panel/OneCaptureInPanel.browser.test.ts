@@ -85,16 +85,14 @@ describe('one new capture an application', () => {
       each.hasAi = true;
       each.storiesInBank = true;
     });
-    // What they say has nothing of what they did, nor how it ended, and they skip both.
+    // What they say has nothing of what they did, nor how it ended, and it's all they want to say.
     await userEvent.fill(
       page.getByRole('textbox', { name: 'What was it about? In your own words' }),
       told,
     );
     await userEvent.click(button('Next'));
     await expect.element(page.getByText('What did you do?')).toBeVisible();
-    await userEvent.click(button('Skip'));
-    await expect.element(page.getByText('How did it end?')).toBeVisible();
-    await userEvent.click(button('Skip'));
+    await userEvent.click(button('That’s the whole story'));
 
     await expect
       .element(page.getByText('Your AI wrote this. Change anything before you fill it in.'))

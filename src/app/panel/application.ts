@@ -978,12 +978,8 @@ export function createApplication({
      * "I'll write the answer myself" on the story card: its question's card drafts nothing, and
      * offers what they'd said in their own words, where they had.
      */
-    typeStory: (steps: Steps | undefined, where: Where | undefined): Promise<void> => {
-      if (steps !== undefined) return story.tell(steps, where);
-      story.skip();
-      return Promise.resolve();
-    },
-    /** "Don't ask me for stories again" on the story card. */
+    typeStory: story.type,
+    /** "Don't ask me for stories again" on the story card, which offers the same. */
     turnOffStory: story.turnOff,
     /** Writes the draft of a question the bank covers, once its card shows. */
     writeDraft: draft.write,

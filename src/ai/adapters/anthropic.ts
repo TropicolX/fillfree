@@ -59,6 +59,15 @@ const TAKES_FALLBACKS = /^claude-(?:(?:fable|mythos)-5(?:-[12])?|opus-5(?:-5)?|s
 const NO_EFFORT = /^claude-(?:3|(?:haiku|sonnet)-4-5|(?:opus|sonnet)-4(?:-[01])?(?:-\d{8})?$)/;
 
 /**
+ * What a request with no thinking says besides, in the words Anthropic's docs give for it (read
+ * 2027-01-01): at the lowest effort the newest Claudes still think for seconds before the first word.
+ */
+const STRAIGHT_AWAY: Message = {
+  role: 'system',
+  content: 'Answer directly without deliberating.',
+};
+
+/**
  * Claude through the user's own API key and Anthropic's official SDK (SPEC 2.3, provider 5). fillfree's
  * own backoff retries (withRetry), so the SDK doesn't retry as well.
  */
@@ -76,16 +85,17 @@ export function anthropic(config: AnthropicConfig): Provider {
     ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const }
     : {};
   const takesEffort = !NO_EFFORT.test(model);
-  const params = (request: Request, mostTokens: number) => ({
-    model,
-    max_tokens: request.maxOutputTokens ?? mostTokens,
-    ...split(request.messages),
-    ...fallbacks,
+  const params = (request: Request, mostTokens: number) => {
     // The newest Claudes can't do without thinking, so this asks for the least of it.
-    ...(request.thinking === 'off' && takesEffort
-      ? { output_config: { effort: 'low' as const } }
-      : {}),
-  });
+    const isQuick = request.thinking === 'off' && takesEffort;
+    return {
+      model,
+      max_tokens: request.maxOutputTokens ?? mostTokens,
+      ...split(isQuick ? [...request.messages, STRAIGHT_AWAY] : request.messages),
+      ...fallbacks,
+      ...(isQuick ? { output_config: { effort: 'low' as const } } : {}),
+    };
+  };
 
   return {
     id: config.id,
@@ -113,12 +123,29 @@ export function anthropic(config: AnthropicConfig): Provider {
       // Sent with create, not parse: parse reads the JSON before the stop reason can be checked, so
       // a refusal partway through the JSON would come back as bad output.
       const format = betaZodOutputFormat(request.schema);
-      const asked = params(request, MAX_TOKENS);
+      const { signal, onText } = request;
+      const { output_config: effort, ...rest } = params(request, MAX_TOKENS);
+      // Added up here: the SDK's own text so far is only the block being typed, and an answer another
+      // model goes on with has more than one.
+      let typed = '';
       try {
-        const message = await client.beta.messages.create(
-          { ...asked, output_config: { ...asked.output_config, format } },
-          { signal: request.signal },
-        );
+        const message =
+          onText === undefined
+            ? await client.beta.messages.create(
+                { ...rest, output_config: { ...effort, format } },
+                { signal },
+              )
+            : await finished(
+                client.beta.messages
+                  .stream(
+                    { ...rest, output_config: { ...effort, format: shapeAlone(format) } },
+                    { signal },
+                  )
+                  .on('text', (more) => {
+                    typed += more;
+                    onText(typed);
+                  }),
+              );
         throwIfRefused(message);
         throwIfCutOff(message);
         const value = readAnswer(format, message, request.name);
@@ -197,14 +224,7 @@ export function anthropic(config: AnthropicConfig): Provider {
             yield { type: 'text', text: event.delta.text };
           }
         }
-        // The SDK keeps the answer only once `message_stop` arrives. A body cut before it (a dropped
-        // connection) leaves none, and a cut-off draft must not pass as whole.
-        const message = await stream.finalMessage().catch((error: unknown) => {
-          if (error instanceof AnthropicError && !(error instanceof APIError)) {
-            throw new ProviderError('overloaded', 'The answer stopped before Claude finished it.');
-          }
-          throw error;
-        });
+        const message = await finished(stream);
         throwIfRefused(message);
         throwIfCutOff(message);
         yield { type: 'done', model: message.model, usage: usageOf(message.usage) };
@@ -214,6 +234,21 @@ export function anthropic(config: AnthropicConfig): Provider {
     },
   };
 }
+
+/**
+ * A stream's whole message. The SDK keeps it only once `message_stop` arrives: a body cut before it
+ * (a dropped connection) leaves none, and a cut-off draft must not pass as whole.
+ */
+const finished = <T>(stream: { finalMessage: () => Promise<T> }): Promise<T> =>
+  stream.finalMessage().catch((error: unknown) => {
+    if (error instanceof AnthropicError && !(error instanceof APIError)) {
+      throw new ProviderError('overloaded', 'The answer stopped before Claude finished it.');
+    }
+    throw error;
+  });
+
+/** The shape to answer in, with nothing for the SDK to read the JSON by as a stream ends. */
+const shapeAlone = ({ type, schema }: ReturnType<typeof betaZodOutputFormat>) => ({ type, schema });
 
 /** fillfree's system messages become the request's system prompt; the rest stay in order. */
 function split(messages: readonly Message[]) {

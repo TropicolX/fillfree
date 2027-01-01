@@ -71,6 +71,7 @@ function show({
 } = {}) {
   const done: [Steps, Where | undefined][] = [];
   const typed: (Steps | undefined)[] = [];
+  const notAsked: (Steps | undefined)[] = [];
   const said: string[] = [];
   const host = document.createElement('div');
   document.body.append(host);
@@ -93,7 +94,7 @@ function show({
           onDone: (steps, where) => done.push([steps, where]),
           onSkip: () => said.push('skipped'),
           onType: (steps) => typed.push(steps),
-          ...(canTurnOff ? { onNotAsked: () => said.push('not asked') } : {}),
+          ...(canTurnOff ? { onNotAsked: (steps: Steps | undefined) => notAsked.push(steps) } : {}),
         }),
       );
     });
@@ -103,7 +104,7 @@ function show({
   const comes = () => {
     draw(THEIRS);
   };
-  return { done, typed, said, kept, comes };
+  return { done, typed, notAsked, said, kept, comes };
 }
 
 const press = (name: string | RegExp) => userEvent.click(page.getByRole('button', { name }));
@@ -353,6 +354,32 @@ describe('a story told in three taps', () => {
     expect(said).toEqual([]);
   });
 
+  it('is the whole story at one press, where they’ve told it and it can’t tell', async () => {
+    const { done } = show();
+    const told = 'My mate wanted to sail on Friday and our checks weren’t finished yet';
+    await userEvent.fill(line(), told);
+    await press('Next');
+    // It asks what they did, as that's nowhere plain in it.
+    await expect.element(page.getByText('2 of 3')).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Skip' })).not.toBeInTheDocument();
+    await press('That’s the whole story');
+    expect(done).toEqual([[{ started: theirs(told), did: null, ended: null }, KELPLINE]]);
+    expect(document.querySelector('section')?.inert).toBe(true);
+    root?.unmount();
+
+    // What's in the line by then is the end of it.
+    const more = show();
+    await userEvent.fill(line(), told);
+    await press('Next');
+    await userEvent.fill(line(), 'We sailed on Saturday ');
+    await press('That’s the whole story');
+    expect(more.done[0]?.[0]).toEqual({
+      started: theirs(told),
+      did: theirs('We sailed on Saturday'),
+      ended: null,
+    });
+  });
+
   it('is no story with one tap alone', async () => {
     const { done, said } = show();
     await press(ABOUT);
@@ -368,8 +395,6 @@ describe('a story told in three taps', () => {
       'I’ll write the answer myself',
       'Don’t ask me for stories again',
     ]);
-    await fromMenu('Don’t ask me for stories again');
-    expect(taps.said).toEqual(['not asked']);
     await press(ABOUT);
     await press(DID);
     // Taps alone aren't the start of what they'd write.
@@ -382,7 +407,19 @@ describe('a story told in three taps', () => {
     await press(ABOUT);
     await userEvent.fill(line(), 'I rang him ');
     await fromMenu('I’ll write the answer myself');
-    expect(typed).toEqual([{ started: tap(ABOUT), did: theirs('I rang him'), ended: null }]);
+    const told = { started: tap(ABOUT), did: theirs('I rang him'), ended: null };
+    expect(typed).toEqual([told]);
+    root?.unmount();
+
+    // Never asked again, they have the same of it: what they'd said, and no taps alone.
+    const { notAsked } = show();
+    await press(ABOUT);
+    await userEvent.fill(line(), 'I rang him ');
+    await fromMenu('Don’t ask me for stories again');
+    root?.unmount();
+    const bare = show();
+    await fromMenu('Don’t ask me for stories again');
+    expect([...notAsked, ...bare.notAsked]).toEqual([told, undefined]);
   });
 
   it('says what the taps come to where no AI writes it, and takes the keyboard where asked', async () => {

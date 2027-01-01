@@ -67,7 +67,8 @@ export interface Request {
   /**
    * `'off'` asks for the answer straight away, for a task done as well without thinking it over.
    * OpenRouter takes it, as its free models may think for minutes, and so does Claude. A model that
-   * always thinks is asked to do less of it. The others are sent nothing, and think as they do.
+   * always thinks is asked to do less of it, and a Claude is told so in words as well. The others
+   * are sent nothing, and think as they do.
    */
   thinking?: 'off';
   signal?: AbortSignal;
@@ -77,6 +78,12 @@ export interface StructuredRequest<T> extends Request {
   /** Names the shape for providers that need a name for a schema or tool ("job_fit"). */
   name: string;
   schema: z.ZodType<T>;
+  /**
+   * Told the answer's text so far each time more of it comes, so nobody has to wait for all of it:
+   * the JSON as it's typed, with its end still missing. An AI that gives its answer all at once
+   * never tells it anything, and one asked again starts over.
+   */
+  onText?: (soFar: string) => void;
 }
 
 export interface Usage {

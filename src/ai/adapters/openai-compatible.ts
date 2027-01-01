@@ -1,9 +1,10 @@
 import { z } from 'zod';
 import { errorFromResponse, nextMidnight, ProviderError, toProviderError } from '../errors';
-import type { Capabilities, Provider, Request, StreamEvent, Usage } from '../provider';
+import type { Capabilities, Provider, Request, StreamEvent, TextAnswer, Usage } from '../provider';
 import type { ProviderRef } from '../providers';
 import { onceEach, quotedOnce } from '../sources';
 import { parseSse } from '../sse';
+import { asTyped } from './as-typed';
 import { schemaFor } from './json-schema';
 
 export interface CompatibleConfig {
@@ -174,6 +175,9 @@ const LESS_THINKING = [
 /** How far down that list each model has been, so only the first request to one is turned down. */
 const takes = new Map<string, number>();
 
+/** What asks for an answer as it's typed, with what it used at its end. */
+const STREAMED = { stream: true, stream_options: { include_usage: true } };
+
 const refusesToThinkLess = (error: unknown) =>
   error instanceof ProviderError &&
   error.details.status === 400 &&
@@ -236,9 +240,8 @@ export function openAiCompatible(config: CompatibleConfig): Provider {
     }
   }
 
-  async function complete(request: Request, extra?: object) {
-    const { signal } = request;
-    const response = await postFor(request, extra);
+  /** A response that came whole. */
+  async function whole(response: Response, signal?: AbortSignal) {
     let json: unknown;
     try {
       json = await response.json();
@@ -254,11 +257,66 @@ export function openAiCompatible(config: CompatibleConfig): Provider {
     const failure = failureIn(undefined, choices[0]?.finish_reason);
     if (failure) throw failure;
     return {
-      content: choices[0]?.message.content ?? '',
+      text: choices[0]?.message.content ?? '',
       cites: choices[0]?.message.annotations ?? [],
       model: model ?? config.model,
       usage: usageOf(usage),
     };
+  }
+
+  /** A streamed response's text as it comes, then its model and usage. */
+  async function* typed(response: Response, signal?: AbortSignal): AsyncGenerator<StreamEvent> {
+    if (!response.body) throw unknownShape();
+    let model = config.model;
+    let usage: Usage | undefined;
+    // Only `[DONE]` or a finished choice says the answer is whole. A body that just closes (a
+    // proxy dropping the line, a local server crashing) would pass a cut-off draft as whole.
+    let finished = false;
+    try {
+      for await (const event of parseSse(response.body)) {
+        if (event.data === '[DONE]') {
+          finished = true;
+          break;
+        }
+        let json: unknown;
+        try {
+          json = JSON.parse(event.data);
+        } catch {
+          throw unknownShape();
+        }
+        const chunk = Chunk.safeParse(json);
+        if (!chunk.success) throw unknownShape();
+        const finishReason = chunk.data.choices?.[0]?.finish_reason;
+        const failure = failureIn(chunk.data.error, finishReason);
+        if (failure) throw failure;
+        if (finishReason) finished = true;
+        model = chunk.data.model ?? model;
+        usage = usageOf(chunk.data.usage) ?? usage;
+        const text = chunk.data.choices?.[0]?.delta?.content;
+        if (text) yield { type: 'text', text };
+      }
+    } catch (error) {
+      throw toProviderError(error, signal);
+    }
+    if (!finished) {
+      throw new ProviderError('overloaded', 'The answer stopped before the provider finished it.');
+    }
+    yield { type: 'done', model, usage };
+  }
+
+  const complete = async (request: Request, extra?: object) =>
+    whole(await postFor(request, extra), request.signal);
+
+  /** An answer in a shape, told as it's typed: some servers stream words and send a shape whole. */
+  async function completeAsTyped(
+    request: Request,
+    extra: object,
+    onText: (soFar: string) => void,
+  ): Promise<TextAnswer> {
+    const response = await postFor(request, { ...extra, ...STREAMED });
+    return response.headers.get('content-type')?.includes('application/json')
+      ? whole(response, request.signal)
+      : asTyped(typed(response, request.signal), { model: config.model, onText });
   }
 
   const searches = config.ref.kind === 'openrouter';
@@ -285,7 +343,7 @@ export function openAiCompatible(config: CompatibleConfig): Provider {
                 : [],
             );
             return {
-              text: answer.content,
+              text: answer.text,
               sources: onceEach(pages.map(({ url, title }) => ({ url, title }))),
               quoted: quotedOnce(pages),
               searches: 1,
@@ -297,21 +355,25 @@ export function openAiCompatible(config: CompatibleConfig): Provider {
       : {}),
 
     async text(request) {
-      const { content, model, usage } = await complete(request);
-      return { text: content, model, usage };
+      const { text, model, usage } = await complete(request);
+      return { text, model, usage };
     },
 
     async structured(request) {
       const schema = schemaFor(request.schema);
-      const answer = await complete(request, {
+      const format = {
         response_format: {
           type: 'json_schema',
           json_schema: { name: request.name, schema, strict: true },
         },
-      });
+      };
+      const answer =
+        request.onText === undefined
+          ? await complete(request, format)
+          : await completeAsTyped(request, format, request.onText);
       let json: unknown;
       try {
-        json = JSON.parse(answer.content);
+        json = JSON.parse(answer.text);
       } catch {
         throw new ProviderError('invalid-output', `The answer for ${request.name} wasn’t JSON.`);
       }
@@ -323,49 +385,7 @@ export function openAiCompatible(config: CompatibleConfig): Provider {
     },
 
     async *stream(request): AsyncGenerator<StreamEvent> {
-      const response = await postFor(request, {
-        stream: true,
-        stream_options: { include_usage: true },
-      });
-      if (!response.body) throw unknownShape();
-      let model = config.model;
-      let usage: Usage | undefined;
-      // Only `[DONE]` or a finished choice says the answer is whole. A body that just closes (a
-      // proxy dropping the line, a local server crashing) would pass a cut-off draft as whole.
-      let finished = false;
-      try {
-        for await (const event of parseSse(response.body)) {
-          if (event.data === '[DONE]') {
-            finished = true;
-            break;
-          }
-          let json: unknown;
-          try {
-            json = JSON.parse(event.data);
-          } catch {
-            throw unknownShape();
-          }
-          const chunk = Chunk.safeParse(json);
-          if (!chunk.success) throw unknownShape();
-          const finishReason = chunk.data.choices?.[0]?.finish_reason;
-          const failure = failureIn(chunk.data.error, finishReason);
-          if (failure) throw failure;
-          if (finishReason) finished = true;
-          model = chunk.data.model ?? model;
-          usage = usageOf(chunk.data.usage) ?? usage;
-          const text = chunk.data.choices?.[0]?.delta?.content;
-          if (text) yield { type: 'text', text };
-        }
-      } catch (error) {
-        throw toProviderError(error, request.signal);
-      }
-      if (!finished) {
-        throw new ProviderError(
-          'overloaded',
-          'The answer stopped before the provider finished it.',
-        );
-      }
-      yield { type: 'done', model, usage };
+      yield* typed(await postFor(request, STREAMED), request.signal);
     },
   };
 }

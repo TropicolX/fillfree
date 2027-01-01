@@ -152,19 +152,22 @@ describe('the story card in the side panel', () => {
       isLate: false,
     } as Begun;
     const story = () => application(app.seen()).story;
-    expect(story()?.begun).toBeUndefined();
+    expect(story()?.begun()).toBeUndefined();
+    const before = story();
     app.holdStory(begun);
+    // At once, with no new look: another card can take its place for a while.
+    expect(before?.begun()).toEqual(begun);
 
     world.beside = { is: 'application', tabId: 8, frame: 'board', title: 'Purser', fields: FORM() };
     world.changed();
     await settled();
     // Another application's card is its own.
     expect(story()).toMatchObject({ closed: false });
-    expect(story()?.begun).toBeUndefined();
+    expect(story()?.begun()).toBeUndefined();
     world.beside = { is: 'application', tabId: 7, frame: 'board', title: TITLE, fields: FORM() };
     world.changed();
     await settled();
-    expect(story()?.begun).toEqual(begun);
+    expect(story()?.begun()).toEqual(begun);
 
     // Told, it's let go, and nothing of a card that's closed is held.
     await app.tellStory(TAPPED, undefined);
@@ -172,7 +175,7 @@ describe('the story card in the side panel', () => {
     world.changed();
     await settled();
     expect(story()).toMatchObject({ closed: true });
-    expect(story()?.begun).toBeUndefined();
+    expect(story()?.begun()).toBeUndefined();
   });
 
   it('gives their own words to the question’s card where they’d rather write it', async () => {
@@ -228,9 +231,20 @@ describe('the story card in the side panel', () => {
   it('turns the kind off where they say not to ask again', async () => {
     const { app, world } = await filled();
 
-    await app.turnOffStory();
+    await app.turnOffStory(undefined, undefined);
 
     expect(world.turnedOff).toEqual(['a-time-when']);
     expect(application(app.seen()).story).toMatchObject({ closed: true, told: '' });
+    expect(world.stories).toEqual([]);
+  });
+
+  it('keeps what they’d said in their own words as the kind’s turned off', async () => {
+    const { app, world } = await filled();
+
+    await app.turnOffStory(said(TOLD), undefined);
+
+    expect(world.turnedOff).toEqual(['a-time-when']);
+    expect(application(app.seen()).story).toMatchObject({ closed: true, told: TOLD });
+    expect(world.stories.map(([story]) => story.words)).toEqual([TOLD]);
   });
 });

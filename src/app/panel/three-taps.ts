@@ -72,12 +72,29 @@ export interface Begun {
  */
 const TELLS_IT = 12;
 
-/** What the words they said at a step tell besides, for the steps after it. */
-function toldBy({ words, by }: Step, at: StepName, kind: StoryKind): readonly StepName[] {
-  if (by === 'tap' || words.split(/\s+/u).length < TELLS_IT) return [];
-  if (at === 'started') return toldBesides(words, kind);
-  return saysItEnded(words) ? ['ended'] : [];
+/** Whether a step is a telling of their own, which can say more than the step they're at. */
+const isTelling = ({ words, by }: Step): boolean =>
+  by === 'them' && words.split(/\s+/u).length >= TELLS_IT;
+
+/**
+ * What the words they said at a step tell besides, for the steps after it. A mistake is something
+ * they did too, and their words for it say nothing plain of what they did about it, so it's asked.
+ */
+function toldBy(step: Step, at: StepName, kind: StoryKind): readonly StepName[] {
+  if (!isTelling(step)) return [];
+  if (at === 'started') return kind === 'mistake' ? [] : toldBesides(step.words);
+  return saysItEnded(step.words) ? ['ended'] : [];
 }
+
+/**
+ * Whether they've told enough in their own words for it to be the whole story, where nothing in
+ * them plainly says so: one press says it is, in place of a "Skip" for each step left.
+ */
+export const mayBeWhole = ({ given }: Telling): boolean =>
+  STEPS.some((step) => {
+    const one = given[step];
+    return one !== undefined && isTelling(one);
+  });
 
 /** The steps nothing was given for, as what they said at one before says them too. */
 export const toldAlready = ({ kind, given }: Telling): readonly StepName[] =>
