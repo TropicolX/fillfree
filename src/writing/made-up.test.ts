@@ -213,6 +213,13 @@ describe('what a draft made up', () => {
       ['My manager didn’t ring the office, so I did in the end.', 'I rang the office.'],
       ['My manager didn’t ring the office, so I did later that day.', 'I rang the office.'],
       ['My manager didn’t ring the office, so I did at lunch.', 'I rang the office.'],
+      ['My manager didn’t ring the office, so I did and they came.', 'I rang the office.'],
+      ['My manager didn’t ring the office so I did but it took ages.', 'I rang the office.'],
+      ['My manager didn’t ring, so I did because it was late.', 'I rang.'],
+      ['My manager didn’t ring, so I did in the end and they came.', 'I rang.'],
+      ['My manager didn’t ring, so I did in the end but it took ages.', 'I rang.'],
+      ['My manager didn’t ring, so I did in the end because it was late.', 'I rang.'],
+      ['My manager didn’t ring, so I did in the end so they came.', 'I rang.'],
       ['If I hadn’t apologised they’d have left.', 'I apologised.'],
     ];
     for (const [more, added] of cases) {

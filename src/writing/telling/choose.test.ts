@@ -162,6 +162,20 @@ describe('a version', () => {
     expect(why({ sentences: french.sentences.slice(0, 2) }, { language: 'fr' })).toEqual([
       'a fact left out',
     ]);
+    // Facts as short as taps are, which could be in any language, are taken for English.
+    const short = [
+      'a customer got the wrong order',
+      'asked a colleague to swap it',
+      'it got sorted',
+    ].map((text) => ({ tells: 'did' as const, text }));
+    const order = {
+      sentences: [
+        say('Un client a reçu la mauvaise commande.', [1]),
+        say('J’ai demandé à un collègue de l’échanger.', [2]),
+        say('Tout a été réglé.', [3]),
+      ],
+    };
+    expect(why(order, { facts: short, language: 'fr' })).toEqual([]);
     // And told in French for an English form.
     const facts = french.sentences.map(({ text }, at) => ({
       tells: (['started', 'did', 'ended'] as const)[at] ?? ('did' as const),

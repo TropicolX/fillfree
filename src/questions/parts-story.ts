@@ -70,14 +70,15 @@ const STORY = new RegExp(
  * "when you were new" or "such as a guide".
  */
 const COMMA =
-  ',(?! (?:that|such as|like|without|with no|(?:when|where) you)(?!\\p{L})| (?:(?!(?:your|the|its|what|why|how|when|where|which|who)(?!\\p{L}))[\\p{L}-]+,? ){0,3}or(?!\\p{L}))';
+  ',(?! (?:that|such as|like|without|with no|(?:when|where) you (?:were|had))(?!\\p{L})| (?:(?!(?:any|some|your|the|its|what|why|how|when|where|which|who)(?!\\p{L}))[\\p{L}-]+,? ){0,3}or(?!\\p{L}))';
 
 /**
  * What may ask for something more: anything after such a comma, a bracket or a dash, but a length in
- * brackets; and "and", but after "you", or where what they did goes on with the story.
+ * brackets; and "and", but after "you", in "something clear and useful for them", or where what they
+ * did goes on with the story.
  */
 const GOES_ON = new RegExp(
-  `${COMMA}|[:;–—]|\\s-|\\((?!\\d)|(?<!(?<!${LETTER})you) (?:(?:and|&)(?!${LETTER})(?! you(?!${LETTER})|${word(DID)})|${word(TAKING_IN)})`,
+  `${COMMA}|[:;–—]|\\s-|\\((?!\\d)|(?<!(?<!${LETTER})you) (?:(?:and|&)(?!${LETTER})(?! you(?!${LETTER})|${word(DID)}|(?<=something \\p{L}+ and) \\p{L}+ for(?!${LETTER}))|${word(TAKING_IN)})`,
   'iu',
 );
 
