@@ -59,6 +59,13 @@ const TAKES_FALLBACKS = /^claude-(?:(?:fable|mythos)-5(?:-[12])?|opus-5(?:-5)?|s
 const NO_EFFORT = /^claude-(?:3|(?:haiku|sonnet)-4-5|(?:opus|sonnet)-4(?:-[01])?(?:-\d{8})?$)/;
 
 /**
+ * The one of today's Claudes that can do without thinking (Anthropic's docs, read 2027-01-01). At
+ * the lowest effort it still thinks for most of the time an answer takes. Claude Sonnet 5.5 has a
+ * setting of its own for it, which the model a declined request goes on to would refuse.
+ */
+const CAN_STOP_THINKING = /^claude-haiku-5-5(?:-\d{8})?$/;
+
+/**
  * What a request with no thinking says besides, in the words Anthropic's docs give for it (read
  * 2027-01-01): at the lowest effort the newest Claudes still think for seconds before the first word.
  */
@@ -86,14 +93,16 @@ export function anthropic(config: AnthropicConfig): Provider {
     : {};
   const takesEffort = !NO_EFFORT.test(model);
   const params = (request: Request, mostTokens: number) => {
-    // The newest Claudes can't do without thinking, so this asks for the least of it.
+    // Most of the newest Claudes can't do without thinking, so this asks those for the least of it.
     const isQuick = request.thinking === 'off' && takesEffort;
+    const isOff = isQuick && CAN_STOP_THINKING.test(model);
     return {
       model,
       max_tokens: request.maxOutputTokens ?? mostTokens,
-      ...split(isQuick ? [...request.messages, STRAIGHT_AWAY] : request.messages),
+      ...split(isQuick && !isOff ? [...request.messages, STRAIGHT_AWAY] : request.messages),
       ...fallbacks,
       ...(isQuick ? { output_config: { effort: 'low' as const } } : {}),
+      ...(isOff ? { thinking: { type: 'disabled' as const } } : {}),
     };
   };
 
