@@ -302,16 +302,14 @@ export function peopleIn(
       sure(name ?? within ?? '', role);
     for (const [, role = '', name = ''] of text.matchAll(CALLED)) sure(name, role);
     // A name the profile names before a role is the place, not the person: in "At Tola Foods, my
-    // manager, Tola, showed me round", the manager is Tola.
-    // So is one that's plainly where it was, where who comes after it goes on to do something: "At
-    // Kelpline, a customer gets an email".
+    // manager, Tola, showed me round", the manager is Tola. So is one that's plainly where it was,
+    // where who comes after it goes on to do something: "At Kelpline, a customer gets an email".
     for (const { 0: all, 1: found = '', 2: after = '', 3: within, index } of text.matchAll(
       ROLE_AFTER,
     )) {
       const name = nameIn(found);
       const rest = text.slice(index + all.length);
       const isWhere =
-        /^(?:[Aa]n?|[Tt]he) /.test(after) &&
         !all.endsWith(',') &&
         /^(?: \p{Ll}|[’']s )/u.test(rest) &&
         !STILL_THEM.test(rest) &&
