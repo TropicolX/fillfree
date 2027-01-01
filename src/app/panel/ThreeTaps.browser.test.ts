@@ -329,6 +329,19 @@ describe('a story told in three taps', () => {
     expect(said).toEqual([]);
   });
 
+  it('is the whole story at one press, where they’ve told it and it can’t tell', async () => {
+    const { done } = show();
+    const told = 'My mate wanted to sail on Friday and our checks weren’t finished yet';
+    await userEvent.fill(line(), told);
+    await press('Next');
+    // It asks what they did, as that's nowhere plain in it.
+    await expect.element(page.getByText('2 of 3')).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Skip' })).not.toBeInTheDocument();
+    await press('That’s the whole story');
+    expect(done).toEqual([[{ started: theirs(told), did: null, ended: null }, KELPLINE]]);
+    expect(document.querySelector('section')?.inert).toBe(true);
+  });
+
   it('is no story with one tap alone', async () => {
     const { done, said } = show();
     await press(ABOUT);

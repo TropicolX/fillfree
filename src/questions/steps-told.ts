@@ -1,5 +1,3 @@
-import type { StoryKind } from './themes';
-
 /*
  * What a person's own words tell besides the step they're said at (SPEC 4.14, "Taps first, and the
  * answer straight after"): what they did, and how it ended. A step told already isn't asked, so
@@ -16,27 +14,9 @@ const DONE = String.raw`(?:${DID}|(?!(?:${STOOD})ed(?!\p{L}))\p{L}{2,}ed)(?!\p{L
 const ADVERB = String.raw`(?:(?:\p{L}+ly|also|just|then|even|both|all|still) )?`;
 
 /** "I rang him", "we quickly swapped", and "I was worried and rang him". */
-const theyDid = (done: string, who = '(?:I|we)') =>
-  new RegExp(
-    String.raw`(?<!\p{L})${who} (?:${ADVERB}|(?:(?!(?:who|which|that|when|because|and|but|so)(?!\p{L}))[\p{L}\p{N}’-]+ ){1,8}(?:and|but|so|then) (?:then )?${ADVERB})${done}`,
-    'iu',
-  );
-const THEY_DID = theyDid(DONE);
-
-/** The mistake itself: the first thing they did, or didn't. */
-const WENT_WRONG = theyDid(
-  String.raw`(?:${DONE}|(?:forgot|missed|lost|broke|left|misread|misheard)(?!\p{L}))`,
-  '(?:I|we)(?:’d|’ve)?',
-);
-/** What had gone wrong, without which there's nothing yet to put right: "a mistake" isn't what. */
-const SAYS_WRONG =
-  /(?<!\p{L})(?:wrong|by (?:mistake|accident)|forgot|missed|lost|broke|misread|misheard|left (?:it|the|a|my|our)|instead|too|late|badly|went down|failed|never)(?!\p{L})|n’t(?!\p{L})/iu;
-/**
- * What somebody does about a mistake: puts it right, or tells someone it touches. Any other thing
- * they did may be the mistake still, as in "I ran the night rota. I booked the wrong day."
- */
-const PUT_RIGHT = theyDid(
-  String.raw`(?:(?:told|rang|called|phoned|emailed|messaged|asked|warned|let|wrote to|spoke to|went to) (?:my|our|them|him|her|both|every|everyone|everybody|the)|owned up|apologi[sz]ed|explained|admitted|fixed|restored|corrected|replaced|refunded|swapped|sorted|repaired|reverted|rolled|cleaned|undid|redid|rewrote|rebuilt|resent|went back|(?:put|took) (?:it|them|that|things)|sent (?:(?:them|him|her|out|round) )?(?:a|the) (?:new|right|correct|short))(?!\p{L})`,
+const THEY_DID = new RegExp(
+  String.raw`(?<!\p{L})(?:I|we) (?:${ADVERB}|(?:(?!(?:who|which|that|when|because|and|but|so)(?!\p{L}))[\p{L}\p{N}’-]+ ){1,8}(?:and|but|so|then) (?:then )?${ADVERB})${DONE}`,
+  'iu',
 );
 
 const SOMEBODY = String.raw`(?:it|we|they|he|she|this|that|both|all of it|every(?:one|body|thing)|no(?:body| one|thing)|(?:the|our|my|his|her|their) \p{L}+)`;
@@ -59,36 +39,13 @@ const CAME_OF_IT =
   /(?<!\p{L})(?:now|ended|on time|fewer|less|faster|quicker|easier|better|saves|saved|dropped|fell|halved|doubled)(?!\p{L})/iu;
 const NOT_SO = /(?:n’t|(?<!\p{L})(?:not|never|if|unless|would))(?!\p{L})/iu;
 
-/** What their words go on to say after the first thing they did, where they say one. */
-function afterDoing(said: string): string | undefined {
-  const did = THEY_DID.exec(said);
-  return did === null ? undefined : said.slice(did.index + did[0].length);
-}
-
-/**
- * The same in a story of a mistake, where what they did is what they did about it: after the
- * mistake itself, which is the first thing they did, and after they've said something went wrong.
- */
-function afterPuttingRight(said: string): string | undefined {
-  const mistake = WENT_WRONG.exec(said);
-  if (mistake === null) return undefined;
-  const from = mistake.index + mistake[0].length;
-  const did = PUT_RIGHT.exec(said.slice(from));
-  if (did === null) return undefined;
-  const end = from + did.index + did[0].length;
-  return SAYS_WRONG.test(said.slice(0, end)) ? said.slice(end) : undefined;
-}
-
-/**
- * Which of what they did and how it ended their words for what was going on tell too, for the kind
- * of story they're telling.
- */
-export function toldBesides(words: string, kind: StoryKind): readonly ('did' | 'ended')[] {
+/** Which of what they did and how it ended their words for what was going on tell too. */
+export function toldBesides(words: string): readonly ('did' | 'ended')[] {
   const said = words.replaceAll('\x27', '’');
-  const after = kind === 'mistake' ? afterPuttingRight(said) : afterDoing(said);
+  const did = THEY_DID.exec(said);
   // An ending comes after what they did about it: "the tests weren’t finished" is how it stood.
-  if (after === undefined) return [];
-  return saysItEnded(after) ? ['did', 'ended'] : ['did'];
+  if (did === null) return [];
+  return saysItEnded(said.slice(did.index + did[0].length)) ? ['did', 'ended'] : ['did'];
 }
 
 /** Whether their words for what they did say how it ended too. */

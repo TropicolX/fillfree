@@ -13,6 +13,7 @@ import { SayIt, type Speech } from '../../ui/components/SayIt';
 import { ComesIn, type Way } from './ComesIn';
 import { NOT_ASKED } from './not-asked';
 import {
+  mayBeWhole,
   nothingYet,
   PROMPTS,
   nextStep,
@@ -138,6 +139,14 @@ export function ThreeTaps({
     setView(was?.by === 'tap' && !now.first.includes(was.words) ? 'other' : 'first');
   };
 
+  /** The story's told: what there is of it is kept and written from. */
+  const finish = (told: typeof telling) => {
+    setDone(true);
+    const steps = storyFrom(told);
+    if (steps === undefined) onSkip();
+    else onDone(steps, where);
+  };
+
   /** Goes on with the story as it now is: to the next step asked, or its end. */
   const onward = (next: typeof telling) => {
     setTelling(next);
@@ -148,10 +157,7 @@ export function ThreeTaps({
       setView('first');
       return;
     }
-    setDone(true);
-    const steps = storyFrom(next);
-    if (steps === undefined) onSkip();
-    else onDone(steps, where);
+    finish(next);
   };
 
   const give = (said: string, by: 'tap' | 'them') => {
@@ -168,12 +174,15 @@ export function ThreeTaps({
     setView(view === 'first' && choices[at].other.length > 0 ? 'other' : 'own');
   };
 
+  const isWhole = mayBeWhole(telling);
   /**
    * "Skip": the step, or the card where nothing's told yet, as there's nothing to write from. A
-   * step they've come back to is kept as it is.
+   * step they've come back to is kept as it is, and where they've told it in their own words,
+   * "That's the whole story" is its end.
    */
   const pass = () => {
     if (given !== undefined) onward(telling);
+    else if (isWhole) finish(telling);
     else if (at === 'started') {
       setDone(true);
       onSkip();
@@ -375,7 +384,7 @@ export function ThreeTaps({
             </Form>
             <div className={story['ways']} data-links>
               <Button variant="link" onPress={pass}>
-                {given === undefined ? 'Skip' : 'Keep it'}
+                {given !== undefined ? 'Keep it' : isWhole ? 'That’s the whole story' : 'Skip'}
               </Button>
               {view === 'own' && (
                 <Button
