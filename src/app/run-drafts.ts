@@ -165,7 +165,12 @@ export function runDrafts(sources: RunDrafting) {
         const checked = await sources.write(answering(entry), signal).catch(() => undefined);
         if (stoppedBy(signal)) break;
         if (notAnAnswer(checked)) continue;
-        if (checked?.ok === true && checked.broken.length === 0) {
+        // Nor one with a part of the question left for them: a queue has nobody there to add it.
+        if (
+          checked?.ok === true &&
+          checked.broken.length === 0 &&
+          (checked.left ?? []).length === 0
+        ) {
           drafted.push({ id: one.id, words: checked.words, from: entry.id });
           said.push({ words: checked.words, from: entry.id });
           if (entry.shelf === 'stories') {

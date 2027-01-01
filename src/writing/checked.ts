@@ -8,6 +8,7 @@ import { claiming } from './claims';
 import { withoutLetter } from './as-a-letter';
 import { leftAsNow } from './still-there';
 import { theirsIn, withoutTellTales, type Ask } from './rewrite';
+import { tellsStory, tellStory } from './telling/tell';
 
 /*
  * A draft as code takes it (SPEC 4.14, with 2.4: enforced in code, not prompts): a passage for
@@ -167,6 +168,7 @@ async function toldPlainly(checked: Checked, answering: Answering, ask: Ask): Pr
  * nothing where the request to write it fails, and the card then offers their own words.
  */
 export async function writeAnswer(answering: Answering, ask: Ask): Promise<Checked | undefined> {
+  if (tellsStory(answering)) return tellStory(answering, ask);
   // Checked and rewritten against what their AI was sent, and no more.
   const sent = sentOf(answering);
   let checked: Checked;

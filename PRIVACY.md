@@ -19,11 +19,15 @@ questions with the parts of your profile and your saved answers that answer them
 questions with the job's posting and your resume (without your name or contact details) to suggest
 what you could answer, the questions you answered on earlier forms (not your answers) to find one a
 form asks in other words, a job posting's text, or your resume's text where fillfree can't read part
-of it by itself. Before one of your stories goes, the people in it are named by who they are to you
-("my manager"), not by name, and sums of money by how big they are, unless you choose to send them
-exactly. A story you keep private is never sent. Settings, "Usage", lists what fillfree has asked
-your AI to do. With Chrome's built-in AI, or a model server on your own computer, what your AI is
-sent never leaves your device.
+of it by itself. To write an answer from one of your stories, it gets the story, two more of them at
+most, the job's posting, your resume (without your name or contact details), the answers already
+drafted on that form, as you left them, notes on how you write, and drafts you changed for questions
+like it on other forms, so the answer fits the job, sounds like you and says nothing twice. Before
+one of your stories goes, the people in it are named by who they are to you ("my manager"), not by
+name, and sums of money by how big they are, unless you choose to send them exactly. A story you
+keep private is never sent. Settings, "Usage", lists what fillfree has asked your AI to do. With
+Chrome's built-in AI, or a model server on your own computer, what your AI is sent never leaves your
+device.
 
 **Signing in to your AI.** "Continue with ChatGPT" signs in on OpenAI's own site, and "Connect with
 OpenRouter" on OpenRouter's. What they give back is kept with your other keys.

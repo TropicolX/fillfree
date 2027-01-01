@@ -6,6 +6,7 @@ import { expect, test } from './fixtures';
 import { giveResume } from './onboarding-steps';
 import { cardIn, GREENHOUSE, panelBeside, runStatus, siteSaw, skipTo, type StandIn } from './sites';
 import { putRecord } from './storage';
+import { asksToTell, toldAs } from './told';
 
 /*
  * An open question's answer, drafted and put in (SPEC 4.8, with 4.14's "How fillfree writes"),
@@ -45,9 +46,9 @@ const STORY = {
 
 /** What their AI's stand-in writes, and the draft as they changed it before filling it in. */
 const DRAFTED =
-  'Handoffs kept slipping, so I set up a weekly review with the engineers. We hit every date.';
+  'Handoffs kept slipping, so I set up a weekly review with the engineers. I wanted us all to see the same thing.';
 const CHANGED =
-  'Handoffs kept slipping, so I started a weekly review with the engineers. We hit every date.';
+  'Handoffs kept slipping, so I started a weekly review with the engineers. I wanted us all to see the same thing.';
 
 /** Every piece of text in a request, a line each. */
 const textOf = (value: unknown): string =>
@@ -62,9 +63,9 @@ async function serveAnthropic(panel: Page, drafted: string) {
   const writings: string[] = [];
   await panel.route('https://api.anthropic.com/**', async (route: Route) => {
     const sent = route.request().postDataJSON() as { output_config?: unknown };
-    const writes = JSON.stringify(sent.output_config ?? {}).includes('"parts"');
+    const writes = asksToTell(JSON.stringify(sent.output_config ?? {}));
     if (writes) writings.push(textOf(sent));
-    const answer = writes ? { fits: true, parts: [drafted] } : {};
+    const answer = writes ? toldAs(drafted) : {};
     await route.fulfill({ json: message([{ type: 'text', text: JSON.stringify(answer) }]) });
   });
   return writings;
@@ -93,14 +94,17 @@ test('drafts an open question’s answer from their story, as their resume and t
   await expect(box).toHaveValue(DRAFTED);
   await expect(job.getByLabel(LED)).toHaveValue('');
   // One request, from the story, in the tense their resume gives it, within the form's rule and
-  // under its box's limit, a tenth kept back.
+  // of a length that fits its box.
   expect(writings).toHaveLength(1);
   const [asked = ''] = writings;
   expect(asked).toContain(STORY.words);
-  expect(asked).toContain('their job at Tessel');
+  expect(asked).toContain('Where it happened: Tessel.');
   expect(asked).toContain(TIMING_WORDS.left);
-  expect(asked).toContain('At most 3 sentences in all.');
-  expect(asked).toContain('At most 540 characters in all, spaces included.');
+  expect(asked).toContain('The form asks for 3 sentences at most, in all.');
+  expect(asked).toMatch(/Between \d+ and \d+ words/u);
+  // With the job it's for and their resume, which say what to tell of it.
+  expect(asked).toContain('Harbour Pilot, at Practice Studio');
+  expect(asked).toContain('Senior Product Designer, Parcel');
 
   // Changed, then in at their press: as they left it, and nothing sent.
   await box.fill(CHANGED);

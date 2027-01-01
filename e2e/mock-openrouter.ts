@@ -4,6 +4,7 @@ import { createServer } from 'node:https';
 import type { AddressInfo } from 'node:net';
 import { challengeFor } from '../src/ai/pkce';
 import { throwawayTls } from './tls';
+import { toldAs } from './told';
 
 /*
  * A stand-in for openrouter.ai, over HTTPS on a local port, for a browser that resolves the
@@ -363,10 +364,13 @@ export async function startMockOpenRouter(): Promise<MockOpenRouter> {
           choices: [{ message: { role: 'assistant', content }, finish_reason: 'stop' }],
         });
       }
-      // An answer written from one of their entries, as one passage that fits.
-      if (format?.json_schema?.name === 'answer' && mock.written !== undefined) {
+      // An answer written from one of their entries, as one passage that fits, or told from a story.
+      const writes = format?.json_schema?.name;
+      if ((writes === 'answer' || writes === 'answer_versions') && mock.written !== undefined) {
         mock.seen.writeRequests.push(messages);
-        const content = JSON.stringify({ fits: true, parts: [mock.written] });
+        const content = JSON.stringify(
+          writes === 'answer' ? { fits: true, parts: [mock.written] } : toldAs(mock.written),
+        );
         return json(200, {
           model,
           choices: [{ message: { role: 'assistant', content }, finish_reason: 'stop' }],
