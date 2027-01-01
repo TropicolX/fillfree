@@ -40,7 +40,7 @@ const ONE: Readonly<Record<Language, string>> = {
 const HAPPENED: Readonly<Record<Language, string>> = {
   en: 'time|moment|occasion|situation|example|instance|incident|event|experience|project|problem|challenge|obstacle|setback|mistake|failure|conflict|disagreement|decision|achievement|accomplishment|success|crisis',
   // Nouns run together: "Softwareprojekt", "Konfliktsituation".
-  de: '\\p{L}*(?:situation|moment|beispiel|projekt|problem|herausforderung|fehler|misserfolg|konflikt|entscheidung|erfolg|erlebnis|erfahrung|gelegenheit|ereignis|vorfall|panne|krise)e?[sn]?',
+  de: '\\p{L}*(?:situation|moment|beispiel|projekt|problem|herausforderung|fehler|misserfolg|konflikt|entscheidung|erfolg|erlebnis|erfahrung|gelegenheit|ereignis|vorfall|panne|krise)',
   fr: 'situation|moment|exemple|occasion|expérience|projet|problème|défi|obstacle|erreur|échec|conflit|désaccord|décision|réussite|succès|incident|fois|crise',
   es: 'situación|momento|ejemplo|ocasión|experiencia|proyecto|problema|reto|desafío|obstáculo|error|fracaso|conflicto|desacuerdo|decisión|logro|éxito|incidente|vez|crisis',
   nl: '\\p{L}*(?:situatie|moment|voorbeeld|gelegenheid|ervaring|project|probleem|uitdaging|fout|mislukking|conflict|beslissing|succes|incident|keer|crisis)',
@@ -76,7 +76,7 @@ const THEIRS = ` (?:(?:of|von|aus|für|de|di|van|av|af|på) (?:${WHOSE})|ihrer|d
 
 /** What they'd do is no story: "a situation in which you would …". */
 const WOULD =
-  "(?: (?!you(?!\\p{L}))[\\p{L}’'-]+)* you(?:[’'](?:d|ll)| (?:would|could|can|will|might|may|should|want|hope|plan|need|expect))(?!\\p{L})(?! have)";
+  "(?: [\\p{L}’'-]+)* you(?:[’'](?:d|ll)| (?:would|could|can|will|might|may|should|want|hope|plan|need|expect))(?!\\p{L})(?! have)";
 
 /** Words that join a clause to what's told as often as they ask: "en situation, hvor …". */
 const WHERE_OR_WHEN = new Set(
@@ -113,7 +113,7 @@ function asksForStory(asked: string, language: Language): boolean {
           'describe|explain|tell|share|outline|say',
           'and',
         ] as const);
-  const plain = `(?:${ONE[read]})(?: |(?<=[’']))(?:(?!${word(`${WHOSE}|${SMALL}|you|for|to|from|and`)})[\\p{L}’'-]+,? ){0,5}${word(HAPPENED[read])}(?!${WOULD}|${THEIRS})`;
+  const plain = `(?:${ONE[read]})(?: |(?<=[’']))(?:(?!${word(`${SMALL}|for|and`)})[\\p{L}’'-]+,? ){0,5}${word(HAPPENED[read])}(?!${WOULD}|${THEIRS})`;
   const didIt = `(?:(?:an?|one|something|${MOST})(?!${LETTER})${BETWEEN}|(?<=about )when) you${DID}(?!${LETTER})`;
   const story = new RegExp(
     `(?:${telling})(?: (?:${SMALL})(?!${LETTER}))* (?:${read === 'en' ? `${plain}|${didIt}` : plain})`,
@@ -123,7 +123,7 @@ function asksForStory(asked: string, language: Language): boolean {
   // Anything of theirs it goes on to ask for: ": what happened", ", your role in it", "and explain".
   const more = `${asks}|${WHOSE}|${tell}`;
   return !new RegExp(
-    `(?:[,:;(–—]|\\s-)\\s*(?:${and} )?${word(more)}|(?<!(?<!${LETTER})(?:${THEM})) (?:${and}|${TAKING_IN}) ${word(`${more}|${THE}`)}`,
+    `(?:[,:;(–—]|\\s-)\\s*${word(more)}|(?<!(?<!${LETTER})(?:${THEM})) (?:${and}|${TAKING_IN}) ${word(`${more}|${THE}`)}`,
     'iu',
   ).test(part.slice(story.index + story[0].length));
 }
