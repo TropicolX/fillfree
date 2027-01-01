@@ -50,6 +50,46 @@ describe('runTask', () => {
     });
   });
 
+  it('hands back what’s enough before the request ends, and logs the request as it does', async () => {
+    const early: Task<string> = {
+      ...tailor,
+      run: (provider) =>
+        Promise.resolve({
+          value: 'enough',
+          ends: provider.text({ messages: [{ role: 'user', content: 'tailor' }] }),
+        }),
+    };
+    const rest = Promise.withResolvers<undefined>();
+    const provider = gemini([{ text: 'done', usage: { inputTokens: 900, outputTokens: 120 } }]);
+    const { record, context: ctx } = context({
+      ...provider,
+      text: async (request) => {
+        await rest.promise;
+        return provider.text(request);
+      },
+    });
+
+    expect(await runTask(early, ctx)).toBe('enough');
+    expect(record).not.toHaveBeenCalled();
+    rest.resolve(undefined);
+    await vi.waitFor(() => {
+      expect(record).toHaveBeenCalledOnce();
+    });
+    expect(record.mock.calls[0]?.[0]).toMatchObject({
+      model: 'scripted',
+      inputTokens: 900,
+      outputTokens: 120,
+      outcome: 'ok',
+    });
+
+    // One that fails after what it gave was enough is logged as it ended, and nobody's told.
+    const cut = context(gemini([{ error: new ProviderError('overloaded', 'Cut off') }]));
+    expect(await runTask(early, cut.context)).toBe('enough');
+    await vi.waitFor(() => {
+      expect(cut.record.mock.calls.map(([entry]) => entry.outcome)).toEqual(['overloaded']);
+    });
+  });
+
   it('retries a rate limit, and logs the failed try as well as the answer', async () => {
     const onRetry = vi.fn();
     const { record, context: ctx } = context(

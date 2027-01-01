@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EXAMPLES } from '../examples';
-import { chosen, judged, wordsOf, type Refused } from './choose';
+import { chosen, isGoodAsIs, judged, wordsOf, type Refused } from './choose';
 import { SHAPES } from './shapes';
 import type { Sentence, Telling, Version } from './telling';
 
@@ -382,6 +382,39 @@ describe('the one that’s taken', () => {
     };
     expect(best([thin, GOOD])).toBe(1);
     expect(best([GOOD, thin])).toBe(0);
+  });
+
+  it('is good as it is where nothing’s turned down and little’s against it', () => {
+    expect(judged(GOOD, TELLING).refused).toEqual([]);
+    expect(isGoodAsIs(GOOD, TELLING)).toBe(true);
+    const madeUp: Version = {
+      sentences: [
+        ...GOOD.sentences,
+        say('My manager was impressed that it still sailed on the hour.', [3]),
+      ],
+    };
+    expect(judged(madeUp, TELLING).against).toBeLessThanOrEqual(3);
+    expect(isGoodAsIs(madeUp, TELLING)).toBe(false);
+    // One that can be shown, and has more wrong with it than one serious fault, waits for the others.
+    const looksBack: Version = {
+      sentences: [...GOOD.sentences, say('I wasn’t sure I was up to it, I think.', [])],
+    };
+    expect(judged(looksBack, TELLING).refused).toEqual([]);
+    expect(judged(looksBack, TELLING).against).toBeGreaterThan(3);
+    expect(isGoodAsIs(looksBack, TELLING)).toBe(false);
+    // What it keeps of what they gave is no excuse for it.
+    expect(judged(looksBack, TELLING).cost).toBeLessThan(3);
+    // One with a part of the question left out waits too, as another may have answered it.
+    const parts = ['What happened?', 'What did you do?'];
+    const owned = say(`I should have asked sooner. ${DID.text}`, [2]);
+    const saidFor = (...of: number[]): Version => ({
+      sentences: [START, owned, END].map((one, at) => ({ ...one, part: of[at] ?? 1 })),
+    });
+    const half = judged(saidFor(1, 1, 1), { ...TELLING, parts });
+    expect(half).toMatchObject({ refused: [], left: ['What did you do?'] });
+    expect(half.against).toBeLessThanOrEqual(3);
+    expect(isGoodAsIs(saidFor(1, 1, 1), { ...TELLING, parts })).toBe(false);
+    expect(isGoodAsIs(saidFor(1, 2, 1), { ...TELLING, parts })).toBe(true);
   });
 
   it('has no pleasure on the end that they never said', () => {

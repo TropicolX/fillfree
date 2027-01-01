@@ -42,7 +42,9 @@ export interface Judged {
   refused: readonly { why: Refused; words: string }[];
   /** The parts of the question it says nothing for, as nothing they gave does: theirs to add. */
   left: readonly string[];
-  /** What counts against it, less what it keeps: the lowest is the best. */
+  /** What counts against it, each fault by how much it matters. */
+  against: number;
+  /** ... less what it keeps of what they gave: the lowest is the best. */
   cost: number;
 }
 
@@ -247,14 +249,14 @@ export function judged(written: Version, telling: Telling): Judged {
   if (readsAsMachine(habits)) {
     turnDown('an AI’s habits', habits.map(({ habit }) => habit).join(', '));
   }
-  const cost = habitsCost(habits) + 2 * left.length + costOf(version, words, telling);
-  return { version, words, refused, left, cost };
+  const against = habitsCost(habits) + 2 * left.length + costOf(version, words, telling);
+  return { version, words, refused, left, against, cost: against - 6 * shareOf(told, words) };
 }
 
 /** The words of its own that one short thought brings to a story told in theirs. */
 const WORDS_OF_A_THOUGHT = 3;
 
-/** What counts against a version beside its habits, less what it keeps of what they gave. */
+/** What counts against a version, beside its habits. */
 function costOf({ sentences }: Version, words: string, telling: Telling): number {
   const { facts, length } = telling;
   const told = facts.map(({ text }) => text).join('\n');
@@ -284,10 +286,21 @@ function costOf({ sentences }: Version, words: string, telling: Telling): number
     (isToldByThem && telling.language === 'en' && !isTranslated(telling)
       ? 0.5 * Math.max(0, wordsBeyond(words, known) - WORDS_OF_A_THOUGHT)
       : 0) +
-    0.1 * over -
-    6 * shareOf(told, words)
+    0.1 * over
   );
 }
+
+/** The most that can count against one that's shown without waiting for another: one serious fault. */
+const LITTLE = 3;
+
+/**
+ * Whether a version is one to show as it is: nothing in it turned down, every part of the question
+ * answered, and little against it.
+ */
+export const isGoodAsIs = (version: Version, telling: Telling): boolean => {
+  const { refused, left, against } = judged(version, telling);
+  return refused.length === 0 && left.length === 0 && against <= LITTLE;
+};
 
 /** The version to show: the best of those not turned down, or none. */
 export function chosen(

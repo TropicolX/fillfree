@@ -1,5 +1,5 @@
 import { API_SITES } from '../src/ai/sites';
-import { connectAnthropic, message } from './anthropic-stand-in';
+import { answerWith, connectAnthropic } from './anthropic-stand-in';
 import { expect, test } from './fixtures';
 import { beside, card, NEVER_GUESSED, withResume } from './panel-page';
 import { runStatus } from './sites';
@@ -23,7 +23,7 @@ test('asks the person each question on the wider list, with no saved answers, an
   const asked: string[] = [];
   await context.route('https://api.anthropic.com/**', async (route) => {
     asked.push(route.request().postData() ?? '');
-    await route.fulfill({ json: message([{ type: 'text', text: '{}' }]) });
+    await answerWith(route, [{ type: 'text', text: '{}' }]);
   });
   const { panel, job } = await beside(context, extensionId, {
     path: '/practice-studio/jobs/4100/never',

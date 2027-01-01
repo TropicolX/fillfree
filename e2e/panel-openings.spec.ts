@@ -1,6 +1,6 @@
 import type { BrowserContext, Page, Route } from '@playwright/test';
 import { API_SITES } from '../src/ai/sites';
-import { connectAnthropic, message } from './anthropic-stand-in';
+import { answerWith, connectAnthropic } from './anthropic-stand-in';
 import { expect, test } from './fixtures';
 import { giveResume } from './onboarding-steps';
 import {
@@ -76,7 +76,7 @@ async function serveAnthropic(panel: Page, versions: string[]) {
     if (writes) asked.writes.push(textOf(sent));
     else if (schema.includes('"sentences"')) asked.rewrites += 1;
     const answer = writes ? toldAs(...versions) : {};
-    await route.fulfill({ json: message([{ type: 'text', text: JSON.stringify(answer) }]) });
+    await answerWith(route, [{ type: 'text', text: JSON.stringify(answer) }]);
   });
   return asked;
 }

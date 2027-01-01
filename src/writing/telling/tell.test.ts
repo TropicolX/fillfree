@@ -549,6 +549,17 @@ describe('a story as an answer', () => {
     expect(asked).toHaveLength(1);
   });
 
+  it('is the first that’s good as it is, with nobody waiting for the others', async () => {
+    const never = new Promise(() => undefined);
+    const typed = JSON.stringify({ fits: true, versions: [MADE_UP, GOOD] });
+    const provider = scriptedProvider([{ typed: [typed.slice(0, -2), never] }]);
+    const answer = await tellStory(answering(), async (task) => (await task.run(provider)).value);
+    expect(answer).toMatchObject({
+      ok: true,
+      words: GOOD.sentences.map(({ text }) => text).join(' '),
+    });
+  });
+
   it('is asked for once more where none can be taken, saying what was wrong', async () => {
     const { answer, asked } = await told(
       answering(),

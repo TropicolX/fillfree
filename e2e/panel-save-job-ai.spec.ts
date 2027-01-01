@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { API_SITES } from '../src/ai/sites';
-import { connectAnthropic, message } from './anthropic-stand-in';
+import { answerWith, connectAnthropic } from './anthropic-stand-in';
 import { expect, test } from './fixtures';
 import { giveResume } from './onboarding-steps';
 import { GREENHOUSE, panelBeside } from './sites';
@@ -32,7 +32,7 @@ async function serveAnthropic(panel: Page) {
         },
       ],
     };
-    await route.fulfill({ json: message([{ type: 'text', text: JSON.stringify(read) }]) });
+    await answerWith(route, [{ type: 'text', text: JSON.stringify(read) }]);
   });
   return asked;
 }
