@@ -40,8 +40,8 @@ const AT_WORK = [
   String.raw`(?:the|an?|another|one of the) (?:\p{L}+ )?(?:developer|designer|engineer|nurse|operative|student|chef|mate|member|person|guy|girl|man|woman|lad)s?`,
 ].join('|');
 
-/** With no noun after it that it's said of, as in "a patient approach". */
-const NOTHING_OF_IT = String.raw`(?! (?!(?:who|whose|that|or|and|with|in|on|at|to|from|when|was|were|had|you|for|of|during|as)(?!\p{L}))\p{L})`;
+/** How a question says a patient, and not how somebody is: "a patient approach". */
+const A_PATIENT = String.raw`(?:an?|the|your|another|each|every|one) (?:\p{L}+ )?patient(?! (?:(?:and|but) \p{L}+ )?(?:person|people|listener|teacher|manager|leader|nurse|colleague|approach|way|manner|attitude|style|tone|voice)(?!\p{L}))`;
 
 /** Who a draft brings in. A kind of person that isn't here is one a story seldom gains. */
 export const PEOPLE: readonly Group[] = [
@@ -54,10 +54,7 @@ export const PEOPLE: readonly Group[] = [
   [
     any('patients', '(?:an?|the|my|our|another|each|every|one) patient'),
     any('patients?'),
-    any(
-      'patients',
-      String.raw`(?:an?|the|your|another|each|every|one) (?:\p{L}+ )?patient${NOTHING_OF_IT}`,
-    ),
+    any('patients', A_PATIENT),
   ],
   [any('parents?', 'mum', 'mom', 'mother', 'dad', 'father')],
   [any('friends?', '(?:flat|house|room)mates?')],
@@ -77,8 +74,8 @@ const ANY_OF_THEM = `(?:${PEOPLE.map(([said]) => said.source).join('|')})`;
  */
 export const NOT_IN_THE_STORY = new RegExp(
   [
-    String.raw`(?<!\p{L})(?:as|like|you|be|being|been|become|became|are|were|was) (?:an?|the) (?:(?!(?:an?|the|your|with|to|from|by)(?!\p{L}))\p{L}+ ){0,3}?${ANY_OF_THEM}(?:(?:,| or| and)(?: an?)? ${ANY_OF_THEM})*`,
-    String.raw`${ANY_OF_THEM}(?:-| (?:role|position|job|title|experience|skills?)(?!\p{L}))`,
+    String.raw`(?<!\p{L})(?:(?<!such )as|like|you(?:’re| are| were)?|be|being|been|become|became) (?:an?|the) (?:(?!(?:an?|the|your|with|to|from|by)(?!\p{L}))\p{L}+ ){0,3}?${ANY_OF_THEM}(?:(?:,| or| and)(?: an?)? ${ANY_OF_THEM})*`,
+    String.raw`${ANY_OF_THEM} (?:role|position|job|title)(?!\p{L})|clients?-(?:side|server)`,
   ].join('|'),
   'giu',
 );

@@ -632,6 +632,12 @@ describe('what a draft made up', () => {
       ['Describe a time you supported a patient or customer.', 'The patient'],
       ['Tell us about a difficult patient.', 'The patient'],
       ['How did you help a patient who was upset?', 'The patient'],
+      ['Tell us about a time a patient complained.', 'The patient'],
+      ['How do you calm somebody down, such as a customer?', 'The customer'],
+      ['When did you help somebody at work, such as a manager?', 'My manager'],
+      ['Who was the most difficult customer you’ve served?', 'The customer'],
+      ['What’s the best customer experience you’ve given?', 'The customer'],
+      ['What went wrong in your last customer-facing role?', 'The customer'],
       ['When did you disagree with your last manager?', 'My manager'],
       ['As a nurse, when did you disagree with your manager?', 'My manager'],
       ['Tell us about a time you persuaded a manager.', 'My manager'],
@@ -652,10 +658,12 @@ describe('what a draft made up', () => {
       ['Tell us about your time as a supervisor, a team lead or a manager.', 'My manager'],
       ['What makes you a good manager?', 'My manager'],
       ['Tell us about a mistake you made when you were a manager.', 'My manager'],
+      ['What would you change if you were the manager?', 'My manager'],
       ['What did you own in your last manager role?', 'My manager'],
       // What only sounds like somebody.
       ['Tell us about a time you had to be patient.', 'The patient'],
       ['Tell us about a time a patient approach paid off.', 'The patient'],
+      ['How do you cope, as a patient and caring nurse?', 'The patient'],
       ['Tell us about a client-side bug you fixed.', 'The client'],
     ] as const)
       expect(said(asked, who), asked).toHaveLength(1);
