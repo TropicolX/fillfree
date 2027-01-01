@@ -48,8 +48,8 @@ const PAST = `did|was|were|had|happened|went|came|got|made|you${DID}`;
 const ABOUT_US =
   '(?<!(?:tell|with|show|give|walk) )us|our|here|appl(?:y|ied|ying)|(?:this|the) (?:role|job|position|post|vacancy|opening|company|team|opportunity)';
 
-/** What asks only for a reason, which nobody can give for a story that isn't told, or for what else they've done. */
-const NOT_OF_IT = /^\s*(?:why|have you)(?!\p{L})/iu;
+/** What asks for a reason, which nobody can give for a story that isn't told, or for what else they've done. */
+const NOT_OF_IT = 'why|(?:have|are) you';
 
 const word = (one: string) => `(?:${one})(?!-?${LETTER})`;
 /** ... from its first letter. */
@@ -57,7 +57,7 @@ const said = (one: string) => new RegExp(`(?<!${LETTER})${word(one)}`, 'iu');
 
 const STORY = new RegExp(
   `(?:${ASKS.source})(?: ${word(SMALL)})* (?:${[
-    `(?:an?|one|${MOST}) (?:(?!${word(`${SMALL}|for|and`)})[\\p{L}’'-]+,? ){0,5}${word(HAPPENED)}(?!${NOT_THAT})`,
+    `(?:an?|one|${MOST}) (?:(?!${word(`${SMALL}|for|and|who|whose|that|which|your`)})[\\p{L}’'-]+,? ){0,5}${word(HAPPENED)}(?!${NOT_THAT})`,
     `${word(`an?|one|something|${MOST}`)}${BETWEEN} you${word(DID)}`,
     `(?<=about )when you${word(DID)}`,
   ].join('|')})`,
@@ -66,11 +66,11 @@ const STORY = new RegExp(
 
 /**
  * A comma, but not one that only says more of what it was: in a list ("roles, reporting lines or
- * promotions", and not "your role or the boat"), or before "that you solved", "with no clear owner"
- * or "when you were new".
+ * promotions", and not "your role or the boat"), or before "that you solved", "with no clear owner",
+ * "when you were new" or "such as a guide".
  */
 const COMMA =
-  ',(?! (?:that|without|with no|(?:when|where) you)(?!\\p{L})| (?:(?!(?:your|the|its|what|why|how|when|where|which|who)(?!\\p{L}))[\\p{L}-]+,? ){0,3}or(?!\\p{L}))';
+  ',(?! (?:that|such as|like|without|with no|(?:when|where) you)(?!\\p{L})| (?:(?!(?:your|the|its|what|why|how|when|where|which|who)(?!\\p{L}))[\\p{L}-]+,? ){0,3}or(?!\\p{L}))';
 
 /**
  * What may ask for something more: anything after such a comma, a bracket or a dash, but a length in
@@ -90,7 +90,7 @@ function asksForStory(asked: string): boolean {
 
 /** A part that asks for more of a story: in the past, not about the job or what else they've done, and not only why. */
 const asksOfIt = (part: string): boolean =>
-  said(PAST).test(part) && !said(ABOUT_US).test(part) && !NOT_OF_IT.test(part);
+  said(PAST).test(part) && !said(ABOUT_US).test(part) && !said(NOT_OF_IT).test(part);
 
 /**
  * The parts a story answers one at a time: all of them but a first that only asks for the story

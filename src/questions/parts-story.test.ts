@@ -41,6 +41,9 @@ describe('the parts a story answers', () => {
       'Describe a hard problem that took several crews, with no clear owner or plan, that you solved.',
       'Tell us about a time you failed, when you were new to a job.',
       'Describe a crossing you led, without naming anyone.',
+      'Describe a time you made something clear, such as a chart, a sign or a talk.',
+      'Describe a time you made something clear, like a chart.',
+      'Describe a situation that tested your patience.',
       'Describe a crossing you led for tourists, day trippers, commuters, or both.',
       'Share an example of a problem, tool or habit you had to learn.',
       'Tell us about a time you calmed somebody who was cold, lost or sea-sick.',
@@ -185,6 +188,14 @@ describe('the parts a story answers', () => {
       'Describe a crossing you led - with dates. What was the result?',
       'Describe a crossing you led – with dates. What was the result?',
       'Describe a crossing you led. Have you worked on ferries?',
+      'Describe a crossing you led. How many years have you worked on ferries?',
+      'Describe a crossing you led. Are you licensed to sail at night?',
+      'Describe a decision you made. Explain why you made it.',
+      'Describe a decision you made. And why did you make it?',
+      'Tell us about a harbour whose success inspired you. What did they do well?',
+      'Tell us about a skipper who shaped your biggest decision. What did they teach you?',
+      'Describe a skill that helped your last project succeed. How did you learn it?',
+      'Describe a knot which saved one project. How did you learn it?',
     ])
       expect(answered(question), question).toEqual(partsOf(question));
   });
