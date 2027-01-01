@@ -632,6 +632,21 @@ describe('what a draft made up', () => {
     ]);
   });
 
+  it('is a time of day whose number they gave only as how many of something', () => {
+    const known = 'Led 3 crews of 10. I salted the ramp.';
+    const said = (added: string, told = known) => madeUp(added, { known: told });
+    expect(said('It’s what catches you out at 3am.')).toEqual(['a number: 3am']);
+    expect(said('The ramp was bad by 10:30 p.m. most days.')).toContain('a number: 10:30 p.m');
+    expect(said('It was bad for 3 crews.')).toEqual([]);
+    // Never given at all, it's a number made up, and is said once.
+    expect(said('It’s what catches you out at 5am.')).toEqual(['a number: 5']);
+    // Theirs however they said it.
+    for (const when of ['3am', '3 a.m.', 'at 3', 'about three in the morning', '3 o’clock'])
+      expect(said('It was ready for 3am.', `I salted it ${when}.`), when).toEqual([]);
+    // "I am" and "3 amps" are no times.
+    expect(said('With 3 crews I am fine, and 3 amps is enough.')).toEqual([]);
+  });
+
   it('is no sum of theirs said by its size, and one of another size still is', () => {
     const sums = 'It saved £42,000.';
     const said = (added: string) => madeUp(added, { sums });

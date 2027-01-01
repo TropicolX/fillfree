@@ -72,6 +72,21 @@ export interface Given {
 /** Two of something, with no number in it. */
 const TWO = any('twice|both|second|couple|pair|another');
 
+/** A number said as a time of day: "3am", "at 3", "three in the morning". */
+const WHEN =
+  /(?<!\p{L})(?:at|by|till|until|from|before|after|around|about|past) \S+|\S+ ?(?:[ap]\.?m|o’clock|in the (?:morning|afternoon|evening)|at night)(?!\p{L})/giu;
+
+/**
+ * The times of day a text says whose number is known, and never as a time: "at 3am", of someone
+ * who had 3 new starters. One whose number isn't known at all is a number made up already.
+ */
+function timesOfDayBeyond(text: string, known: string, numbers: ReadonlySet<string>): string[] {
+  const times = numbersIn([...known.matchAll(WHEN)].map(([when]) => when).join('\n'));
+  return [...text.matchAll(/(?<![\p{N}.:])(\p{N}{1,2})(?:[:.]\p{N}{2})? ?[ap]\.?m(?!\p{L})/giu)]
+    .filter(([, hour = '']) => numbers.has(hour) && !times.has(hour))
+    .map(([said]) => said);
+}
+
 /** What a draft says that nothing they gave accounts for, each kind of thing once. */
 export function madeUpIn(answer: string, given: Given): MadeUp[] {
   const { known = '', company = '', isEnglish = true, sums = '' } = given;
@@ -86,6 +101,7 @@ export function madeUpIn(answer: string, given: Given): MadeUp[] {
     ...figuresIn(withoutPointingBack(withoutSizes(text, sums)))
       .filter(({ value }) => value !== '1' && !numbers.has(value))
       .map(({ said }) => ({ what: 'a number' as const, words: said })),
+    ...timesOfDayBeyond(text, all, numbers).map((words) => ({ what: 'a number' as const, words })),
     ...namesBeyond(text, all).map((words) => ({ what: 'a name' as const, words })),
   ];
   if (!isEnglish) return found;
