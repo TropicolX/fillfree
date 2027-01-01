@@ -56,12 +56,20 @@ const DOES =
 /**
  * What's done only to a person, said before a name: "asked Tunde", "covered for Priya". Not
  * "looked after" or "cared for", which a work answer says of a system as often ("I looked after
- * Salesforce").
+ * Salesforce"). A line of a resume starts with the last.
  */
 const DONE_TO =
   'asked|told|thanked|emailed|rang|phoned|messaged|texted|hired|fired|promoted|mentored|' +
   'coached|reminded|warned|persuaded|convinced|interviewed|onboarded|covered for|' +
-  'paired with|sat with|spoke to|spoke with|talked to|talked with|reported to';
+  'paired with|sat with|spoke to|spoke with|talked to|talked with|[Rr]eported to';
+
+/** A job's title as a resume writes one: with a capital, and no "the". */
+const JOB =
+  'Manager|Supervisor|Director|Coordinator|Administrator|Lead|Engineer|Designer|Developer|' +
+  'Architect|Analyst|Consultant|Specialist|Technician|Officer|Executive|President|Editor|Recruiter';
+
+/** A name, with the title of their job where it comes first: "Store Manager Femi Bello". */
+const JOB_AND_NAME = String.raw`(?:(?:${WORD} ){0,2}(?:${JOB}) )?${NAME}`;
 
 /** Where their words say who someone is: before the name ("my manager, Priya," or "(Priya)"). */
 const ROLE_BEFORE = new RegExp(
@@ -103,7 +111,7 @@ const TITLED_NAME = new RegExp(String.raw`${TITLE}${NAME}`, 'gu');
 
 /** Where something else says it's a person: what was done to them, "who", "and I". */
 const SOMEONE = [
-  new RegExp(String.raw`(?<=\b(?:${DONE_TO}) )${NAME}`, 'gu'),
+  new RegExp(String.raw`(?<=\b(?:${DONE_TO}) )${JOB_AND_NAME}`, 'gu'),
   new RegExp(String.raw`${NAME}(?=,? who\b)`, 'gu'),
   new RegExp(String.raw`${NAME}(?= and (?:I|me)\b)`, 'gu'),
   new RegExp(String.raw`(?<=\b(?:I|[Mm]e|[Uu]s) and )${NAME}`, 'gu'),
@@ -149,12 +157,19 @@ const escaped = (words: string) => words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const TITLED = new RegExp(String.raw`^${TITLE}`, 'u');
 
+/** The title of their job before a name: "Store Manager " of "Store Manager Femi". */
+const JOB_FIRST = new RegExp(String.raw`^(?:.* )?(?:${JOB}) (?=\S)`, 'u');
+
+/** A job's title with no name after it: "reported to Operations Manager". */
+const ONLY_A_TITLE = new RegExp(String.raw`(?:^| )(?:${JOB})$`, 'u');
+
 /**
  * The name in words found as one, without a title or a word with a capital that isn't a name
- * before or after it: "Then Tunde" is "Tunde", "Mrs Bello" is "Bello". Empty where none is left.
+ * before or after it: "Then Tunde" is "Tunde", "Mrs Bello" and "Store Manager Bello" are "Bello".
+ * Empty where none is left.
  */
 function nameIn(found: string): string {
-  const words = found.replace(TITLED, '').split(' ');
+  const words = found.replace(TITLED, '').replace(JOB_FIRST, '').split(' ');
   while (words.length > 0 && NOT_NAMES.has(words[0] ?? '')) words.shift();
   while (words.length > 0 && NOT_NAMES.has(words.at(-1) ?? '')) words.pop();
   return words.join(' ');
@@ -236,7 +251,7 @@ export function peopleIn(
   /** Someone a role or a title says is a person: never taken for what the profile names. */
   const sure = (words: string, role?: string) => {
     const name = nameIn(words);
-    if (name === '') return;
+    if (name === '' || ONLY_A_TITLE.test(name)) return;
     // A name they keep is theirs to send in any form: "Tunde" and "Tunde Bakare" are one person.
     if (kept.some((one) => partOf(one, name) || partOf(name, one))) return;
     // A name they said is no one is only that: "Ruby" the language, never Ruby Okafor.
@@ -402,6 +417,9 @@ export const namedOn = (profile: Profile | undefined): string[] =>
 /** Words before a name that make it a place: "in Portsmouth", "at the port in Lagos". */
 const PLACE = /\b(?:in|at|near|across|around|outside|inside|throughout|via|into|onto)\s+$/i;
 
+/** The title of their job just before a name: "Store Manager " of "with Store Manager Femi". */
+const JOB_BEFORE = new RegExp(String.raw`(?:${WORD} ){0,2}(?:${JOB}) $`, 'u');
+
 /** A word with a capital just before a name, as a product's has: "GitHub Actions", "AWS Lambda". */
 const PART_OF = /(?:^|\s)(?!I\s)\p{Lu}[\p{L}\p{N}]*\s+$/u;
 
@@ -418,7 +436,7 @@ export interface Unplaced {
  * "unless the person says otherwise"), each once by their whole name, in the order they come:
  * those said as "someone", and a name mid-sentence with nothing around it ("I redrew it with
  * Tunde"), never one after "in" or "at", a place, nor the end of a longer name ("GitHub Actions"),
- * nor what the profile names. None the person has answered, by their name or a part of it.
+ * nor what the profile names, nor a job's title alone. None the person has answered, by their name or a part of it.
  * `texts` are what a request sends of the story, as `peopleIn`'s are: its words, and its facts.
  */
 export function unplaced(
@@ -442,13 +460,13 @@ export function unplaced(
     }
   };
   const found = texts.flatMap((words) =>
-    [...words.matchAll(new RegExp(String.raw`(?:${TITLE})?${NAME}`, 'gu'))].map(
+    [...words.matchAll(new RegExp(String.raw`(?:${TITLE})?${JOB_AND_NAME}`, 'gu'))].map(
       (match) => [words, match] as const,
     ),
   );
   for (const [words, match] of found) {
     const name = nameIn(match[0]);
-    if (name === '' || answered(name)) continue;
+    if (name === '' || ONLY_A_TITLE.test(name) || answered(name)) continue;
     const title = TITLED.exec(match[0])?.[0] ?? '';
     const person = people.find((one) => partOf(name, one.name));
     if (person !== undefined) {
@@ -457,7 +475,7 @@ export function unplaced(
       continue;
     }
     const at = match.index + match[0].indexOf(name);
-    const before = words.slice(0, at);
+    const before = words.slice(0, at).replace(JOB_BEFORE, '');
     if (isKnown(name, names, words, at)) continue;
     if (startsSentence(words, at) || PLACE.test(before) || PART_OF.test(before)) continue;
     ask(name, name, false);

@@ -303,6 +303,8 @@ export function tellTask(telling: Telling): Task<Versions> {
           : telling.asksFit === true
             ? FitOnePart
             : OnePart,
+        // It tells three and reads them back, which is its thinking: more only makes it slow.
+        thinking: 'off',
         ...(signal === undefined ? {} : { signal }),
       });
       return {

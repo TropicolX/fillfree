@@ -36,14 +36,21 @@ export type Refusal =
   /** In a tone, a name their answer and the question don't give: a place, an employer, a person. */
   | 'a name they never gave'
   /** Words in brackets left for them to fill: "[your role]", "[Aquí falta un reto…]". */
-  | 'a gap left for them';
+  | 'a gap left for them'
+  /** A story told three ways, twice, with none that's true, theirs and fit to send. */
+  | 'none good enough';
 
 /** What a draft is where their AI says its story doesn't answer the question. */
 const NOT_AN_ANSWER: Checked = { ok: false, why: 'not an answer to it' };
 
 export type Checked =
-  /** Its words, and the question's rules it breaks, for the card to say. */
-  { ok: true; words: string; broken: Broken[] } | { ok: false; why: Refusal };
+  /**
+   * Its words and the question's rules it breaks, for the card to say. A story's has the shape it
+   * was told in, for the next to have another, and the parts of the question that nothing they gave
+   * answers, which are theirs to add.
+   */
+  | { ok: true; words: string; broken: Broken[]; shape?: string; left?: readonly string[] }
+  | { ok: false; why: Refusal };
 
 /**
  * A passage as plain text: no bold, its spaces as one, and no quotes round the whole of it. Bold is

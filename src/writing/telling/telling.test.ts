@@ -57,8 +57,10 @@ const block = (source: string, text: string) =>
 
 describe('the request that tells a story', () => {
   it('asks a strong model once, with the question and each fact by its number, as data', async () => {
-    const { task, user, versions } = await sent();
+    const { task, user, all, versions } = await sent();
     expect(task.needs).toMatchObject({ strong: true, structured: true });
+    // It reads its three back itself, so none is thought over first.
+    expect(all).toContain('"thinking":"off"');
     expect(user).toContain(block('the question on the form', TELLING.question));
     expect(user).toContain(
       block(
