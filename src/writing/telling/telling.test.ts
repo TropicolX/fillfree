@@ -393,6 +393,25 @@ describe('the request that tells a story', () => {
     expect(again.value.versions).toEqual([{ sentences: [SENTENCE, SENTENCE] }]);
   });
 
+  it('reads none early that lacks which part a sentence answers, where there are two', async () => {
+    const asked: Version[] = [];
+    const isEnough = (version: Version) => {
+      asked.push(version);
+      return true;
+    };
+    const two = { ...TELLING, parts: ['What happened?', 'What did you do?'] };
+    const typing = (sentence: object) =>
+      tellTask(two, isEnough).run(
+        scriptedProvider([
+          { typed: [JSON.stringify({ versions: [{ sentences: [sentence] }] }).slice(0, -1), '}'] },
+        ]),
+      );
+    await expect(typing(SENTENCE)).rejects.toMatchObject({ kind: 'invalid-output' });
+    expect(asked).toEqual([]);
+    const { value } = await typing({ ...SENTENCE, part: 1 });
+    expect(asked).toEqual(value.versions);
+  });
+
   it('is in the question’s language', async () => {
     expect((await sent({ language: 'de' })).user).toContain('German');
   });

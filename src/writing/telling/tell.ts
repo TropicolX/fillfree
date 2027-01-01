@@ -27,7 +27,7 @@ import {
 import { chosen, isGoodAsIs, type Judged, type Refused } from './choose';
 import { lengthFor } from './length';
 import { nextShape } from './shapes';
-import { isTold, tellTask, type Fact, type Telling, type Versions } from './telling';
+import { isTold, tellTask, type Fact, type Telling, type Version, type Versions } from './telling';
 
 /*
  * A story they've told, written as an answer (SPEC 4.14, "Answers that sound like a person wrote
@@ -225,13 +225,13 @@ const wrongWith = (all: readonly Judged[]): string[] =>
 export async function tellStory(answering: Answering, ask: Ask): Promise<Checked | undefined> {
   const first = tellingOf(answering);
   const shape = first.shape.id;
+  const isEnough = (version: Version) => isGoodAsIs(version, first);
   const turnedDown: Judged[] = [];
   let telling = first;
   for (let tried = 1; tried <= MOST_TRIES; tried += 1) {
     let answer: Versions;
     try {
-      const now = telling;
-      answer = await ask(tellTask(now, (version) => isGoodAsIs(version, now)));
+      answer = await ask(tellTask(telling, isEnough));
     } catch {
       if (tried === 1) return undefined;
       break;

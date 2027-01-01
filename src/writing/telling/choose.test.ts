@@ -366,8 +366,12 @@ describe('the one that’s taken', () => {
     expect(judged(GOOD, TELLING).refused).toEqual([]);
     expect(isGoodAsIs(GOOD, TELLING)).toBe(true);
     const madeUp: Version = {
-      sentences: [...GOOD.sentences, say('My manager was impressed by it.', [3])],
+      sentences: [
+        ...GOOD.sentences,
+        say('My manager was impressed that it still sailed on the hour.', [3]),
+      ],
     };
+    expect(judged(madeUp, TELLING).against).toBeLessThanOrEqual(3);
     expect(isGoodAsIs(madeUp, TELLING)).toBe(false);
     // One that can be shown, and has more wrong with it than one serious fault, waits for the others.
     const looksBack: Version = {
