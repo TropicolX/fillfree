@@ -1,0 +1,56 @@
+/* A written question asked in taps (DESIGN 6, "Two steps for a written question"), inside the "one
+   for you" card. Its count, its foot and its line are the story card's. */
+
+/* What the form says under its question. */
+.hint {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-body-wrap);
+}
+
+.ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* On the first step too, what they answer is this, and the form's question over it is why. */
+.prompt {
+  font: var(--type-asked-long);
+}
+
+/* How many to tap, close under what they answer. */
+.all {
+  margin: calc(-1 * var(--space-1-5)) 0 0;
+  color: var(--panel-muted);
+  font: var(--type-body);
+}
+
+/* The choices' room while they're made ready: as tall as a short list of them. */
+.coming {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: var(--target);
+  padding-inline: var(--space-4);
+  border: var(--border-control) solid var(--attention-rule);
+  border-radius: calc(var(--target) / 2);
+}
+
+/* A scene's: its name over a few lines. */
+.coming[data-scenes] .row {
+  align-items: flex-start;
+  min-height: calc(2 * var(--target));
+  padding-block: var(--space-3);
+}
+
+.error {
+  margin: 0;
+  color: var(--error-text);
+  font: var(--type-small);
+}
