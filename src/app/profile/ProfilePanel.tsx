@@ -1,4 +1,5 @@
 import {
+  createContext,
   type Ref,
   type RefObject,
   useContext,
@@ -13,6 +14,7 @@ import { Failure, ShownAt } from '../../errors/Failure';
 import { ERRORS, type ErrorEntry } from '../../errors/errors';
 import { logger } from '../../lib/logger';
 import type { Profile } from '../../profiles/profile';
+import { FILLED_BY_AI } from '../../resume/ai-fill';
 import type { Unsure } from '../../resume/parse';
 import { Button } from '../../ui/components/Button';
 import { Checkbox } from '../../ui/components/Choice';
@@ -73,6 +75,11 @@ interface Fixing {
   remove?: (target: Removing) => Promise<void>;
 }
 
+/** Told what's in an open editor's fields as they're typed in, and nothing once it closes. */
+const Typing = createContext<
+  ((field: string, values: Record<string, string> | undefined) => void) | undefined
+>(undefined);
+
 /** An entry to remove: a field that names it, its line's field, and what the line calls it. */
 export interface Removing {
   field: string;
@@ -123,6 +130,16 @@ function FixEditor({
   removal?: { label: string; onRemove: () => Promise<void> };
 }) {
   const [values, setValues] = useState(start);
+  const typing = useContext(Typing);
+  useEffect(() => {
+    typing?.(field, values);
+  }, [typing, field, values]);
+  useEffect(
+    () => () => {
+      typing?.(field, undefined);
+    },
+    [typing, field],
+  );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -430,6 +447,8 @@ function EntryLine({ entry, fixing }: { entry: Entry; fixing?: Fixing | undefine
           {/* What was edited or added with no doubt on it had no highlight, so it keeps no
               highlight's room, and none wipes. */}
           <span
+            // What their AI filled in is in the colour of its words they've yet to read.
+            data-added={doubt === FILLED_BY_AI ? '' : undefined}
             className={
               doubt !== undefined
                 ? styles['mark']
@@ -590,7 +609,7 @@ function Row({
   adds,
 }: {
   label: string;
-  count?: number;
+  count?: number | undefined;
   entries: readonly Entry[];
   /** Short entries side by side, why fillfree doubts them all, if it does, and the doubt's field. */
   chips?: {
@@ -646,7 +665,11 @@ function Row({
       >
         {shown.map(({ key, parts, ...rest }) =>
           chips ? (
-            <span key={key} className={styles['chip']} data-doubted={chips.doubt !== undefined}>
+            <span
+              key={key}
+              className={styles['chip']}
+              data-doubted={chips.doubt === FILLED_BY_AI ? 'added' : chips.doubt !== undefined}
+            >
               {parts.map(({ text }) => text).join(' ')}
             </span>
           ) : (
@@ -759,6 +782,8 @@ export function ProfilePanel({
   onwards,
   framed = true,
   whole = false,
+  onlyDoubts = false,
+  onTyping,
   handle,
 }: {
   profile: Profile;
@@ -770,6 +795,13 @@ export function ProfilePanel({
    * entries ending with a way to add one more.
    */
   whole?: boolean;
+  /** Only what fillfree doubts, and what was fixed on this visit, as their own paper has the rest. */
+  onlyDoubts?: boolean;
+  /**
+   * The profile as it would be with what's being typed, at each change; nothing once what's typed
+   * is kept or left. Kept the same between renders.
+   */
+  onTyping?: (profile: Profile | undefined) => void;
   /** Keeps the person's fix of a doubt; the profile and the doubts then come in fixed. */
   onFix?: (field: string, values: Record<string, string>) => Promise<void>;
   /** Takes an entry out of the profile; the profile then comes in without it. */
@@ -994,6 +1026,18 @@ export function ProfilePanel({
     ...line(`${list}.${id}`, text),
     parts: [{ text, address: list === 'links' }],
   });
+  const atTyping = useRef({ profile, onTyping });
+  useEffect(() => {
+    atTyping.current = { profile, onTyping };
+  });
+  const [typing] = useState(() => (field: string, values: Record<string, string> | undefined) => {
+    const { profile: kept, onTyping: tell } = atTyping.current;
+    tell?.(values === undefined ? undefined : applyFix(kept, field, values));
+  });
+  /** A row's entries: every one, or with `onlyDoubts` the ones with something to check. */
+  const shownOf = <T extends Entry>(entries: readonly T[]): readonly T[] =>
+    onlyDoubts ? entries.filter(standsOut) : entries;
+  const skillsStand = about('skills').doubt !== undefined || about('skills').fixed;
   /** A list's "Add a role" and the like, on the whole profile. */
   const addsTo = (list: AddableList) =>
     whole ? ADDABLE_LISTS.find((each) => each.list === list) : undefined;
@@ -1019,6 +1063,43 @@ export function ProfilePanel({
     ['Links', 'links', profile.links.map(({ id, url }) => single('links', id, url))],
   ] as const;
 
+  // One line each, where there's anything on it. A summary's start only: the whole of it is the
+  // editor's to show.
+  const alone: readonly { label: string; entry: Entry }[] = [
+    ...(contactParts.length === 0
+      ? []
+      : [
+          {
+            label: 'Contact',
+            entry: { key: 'contact', ...line('contact', 'contact details'), parts: contactParts },
+          },
+        ]),
+    ...(profile.headline === ''
+      ? []
+      : [
+          {
+            label: 'Headline',
+            entry: {
+              key: 'headline',
+              ...line('headline', 'headline'),
+              parts: [{ text: profile.headline, ...about('headline') }],
+            },
+          },
+        ]),
+    ...(profile.summary === ''
+      ? []
+      : [
+          {
+            label: 'Summary',
+            entry: {
+              key: 'summary',
+              ...line('summary', 'summary'),
+              parts: [{ text: preview(profile.summary), prose: true, ...about('summary') }],
+            },
+          },
+        ]),
+  ];
+
   return (
     <section
       ref={panel}
@@ -1030,85 +1111,59 @@ export function ProfilePanel({
       data-edged={framed ? '' : undefined}
       {...at(1)}
     >
-      {contactParts.length > 0 && (
-        <Row
-          label="Contact"
-          entries={[{ key: 'contact', ...line('contact', 'contact details'), parts: contactParts }]}
-          fixing={fixing}
-        />
-      )}
-      {profile.headline !== '' && (
-        <Row
-          label="Headline"
-          entries={[
-            {
-              key: 'headline',
-              ...line('headline', 'headline'),
-              parts: [{ text: profile.headline, ...about('headline') }],
-            },
-          ]}
-          fixing={fixing}
-        />
-      )}
-      {/* Its start only: the whole of it is the editor's to show. */}
-      {profile.summary !== '' && (
-        <Row
-          label="Summary"
-          entries={[
-            {
-              key: 'summary',
-              ...line('summary', 'summary'),
-              parts: [{ text: preview(profile.summary), prose: true, ...about('summary') }],
-            },
-          ]}
-          fixing={fixing}
-        />
-      )}
-      {roles.length > 0 && (
-        <Row
-          label="Experience"
-          count={roles.length}
-          entries={roles}
-          fixing={fixing}
-          whole={whole}
-          adds={addsTo('experience')}
-        />
-      )}
-      {degrees.length > 0 && (
-        <Row
-          label="Education"
-          count={degrees.length}
-          entries={degrees}
-          fixing={fixing}
-          whole={whole}
-          adds={addsTo('education')}
-        />
-      )}
-      {skills.length > 0 && (
-        <Row
-          label="Skills"
-          count={skills.length}
-          entries={plain(skills)}
-          chips={{ ...about('skills') }}
-          fixing={fixing}
-          whole={whole}
-        />
-      )}
-      {others.map(
-        ([label, list, entries]) =>
-          entries.length > 0 && (
-            <Row
-              key={label}
-              label={label}
-              count={entries.length}
-              entries={entries}
-              fixing={fixing}
-              whole={whole}
-              adds={addsTo(list)}
-            />
-          ),
-      )}
-      <Missing profile={profile} fixing={fixing} removed={removed} />
+      <Typing.Provider value={typing}>
+        {alone.map(
+          ({ label, entry }) =>
+            shownOf([entry]).length > 0 && (
+              <Row key={label} label={label} entries={[entry]} fixing={fixing} />
+            ),
+        )}
+        {shownOf(roles).length > 0 && (
+          <Row
+            label="Experience"
+            count={onlyDoubts ? undefined : roles.length}
+            entries={shownOf(roles)}
+            fixing={fixing}
+            whole={whole || onlyDoubts}
+            adds={addsTo('experience')}
+          />
+        )}
+        {shownOf(degrees).length > 0 && (
+          <Row
+            label="Education"
+            count={onlyDoubts ? undefined : degrees.length}
+            entries={shownOf(degrees)}
+            fixing={fixing}
+            whole={whole || onlyDoubts}
+            adds={addsTo('education')}
+          />
+        )}
+        {skills.length > 0 && (!onlyDoubts || skillsStand) && (
+          <Row
+            label="Skills"
+            count={skills.length}
+            entries={plain(skills)}
+            chips={{ ...about('skills') }}
+            fixing={fixing}
+            whole={whole}
+          />
+        )}
+        {others.map(
+          ([label, list, entries]) =>
+            shownOf<Entry>(entries).length > 0 && (
+              <Row
+                key={label}
+                label={label}
+                count={onlyDoubts ? undefined : entries.length}
+                entries={shownOf<Entry>(entries)}
+                fixing={fixing}
+                whole={whole || onlyDoubts}
+                adds={addsTo(list)}
+              />
+            ),
+        )}
+        {!onlyDoubts && <Missing profile={profile} fixing={fixing} removed={removed} />}
+      </Typing.Provider>
     </section>
   );
 }

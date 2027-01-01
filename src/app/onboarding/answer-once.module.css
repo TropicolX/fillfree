@@ -1,247 +1,10 @@
-/* "Answer once" (SPEC 4.1, step 5), as the onboarding reference lays it out: the saved answers in a
-   column beside one question's card. Every value comes from tokens.css. */
+/* "Your answers" (SPEC 4.1, step 5; DESIGN.md section 7, "Setup on their own paper"): one question at
+   a time, straight on setup's wall. The queue's start screen asks with the same cards. Every value
+   comes from tokens.css. */
 
-/* Reversed, a line starts at the right; the column, shown on its own while the card's answers are
-   read, packs to the left, where it stays once the card comes in beside it. */
-.columns {
-  display: flex;
-  flex-flow: row-reverse wrap;
-  gap: var(--space-6);
-  align-items: flex-start;
-  justify-content: flex-end;
-}
-
-/* Beside the card, on its left, the column keeps its own width. Once the two can't sit side by
-   side, the max is far past the line and the column goes under the card, as wide as it is: the sum
-   is where they wrap. The card comes first in the page, so it's on top then, the question in view
-   where the column's rows would have pushed it under the fold. */
-.saved {
-  display: flex;
-  flex: 1 1 var(--answers-saved-min);
-  flex-direction: column;
-  gap: var(--space-2-5);
-  max-width: max(
-    var(--answers-saved-max),
-    (var(--answers-saved-min) + var(--space-6) + var(--answers-card-min) - 100%) * 999
-  );
-}
-
-/* What's saved, its count over its rows; what's still to come follows it in the same rhythm. */
-.savedGroup {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2-5);
-}
-
-/* The step's count, its one number, at the head of the column that is its progress. */
-.count {
-  margin: 0;
-  color: var(--panel-text);
-  font: var(--type-answers-count);
-}
-
-/*
- * The saved rows and the rows still to answer are one card: every row the same shape, a target
- * high, a hairline rule between them and no gap. Its two lists join where one ends and the other
- * starts, so a question's row and the answer that takes its place sit at the same height.
- */
-.list {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  border: var(--border-hairline) solid var(--control-border);
-  border-radius: var(--radius-card);
-  background: var(--panel);
-  list-style: none;
-}
-
-.list > li + li {
-  border-top: var(--border-hairline) solid var(--control-border);
-}
-
-/* Under saved rows, the rows still to answer close up on them: no gap, and the rule where they meet
-   is the first row's own, as between any two rows, so every row is a target apart. */
-.savedGroup:has(> .list) + .list {
-  margin-top: calc(-1 * var(--space-2-5));
-  border-top: 0;
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
-}
-
-.savedGroup:has(> .list) + .list > li:first-child {
-  border-top: var(--border-hairline) solid var(--control-border);
-}
-
-.saved:has(> .list) .savedGroup > .list {
-  border-bottom: 0;
-  border-bottom-right-radius: 0;
-  border-bottom-left-radius: 0;
-}
-
-.row {
-  display: flex;
-  gap: var(--space-2-5);
-  align-items: center;
-  min-height: var(--target);
-  box-sizing: border-box;
-  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-3);
-  font: var(--type-body);
-}
-
-/* An answer's words stay together: a row too long for one line breaks before them, never inside
-   them ("No / sponsorship needed"), unless they alone are wider than the row. */
-.row strong {
-  display: inline-block;
-  max-width: 100%;
-  font-weight: 600;
-}
-
-/*
- * What's still to come on this step, under what's saved: a row a question, the saved rows' size and
- * its words where theirs start, so each answer lands where its question was. Quiet words after a
- * dot where the tick will be; the one the card asks now has its words on the highlighter, as the
- * step's own key words are, swept on as its card comes in.
- */
-.pending {
-  display: flex;
-  gap: var(--space-2-5);
-  align-items: center;
-  min-height: var(--target);
-  box-sizing: border-box;
-  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-3);
-  color: var(--panel-muted);
-  font: var(--type-body);
-}
-
-/* A bullet, not a ring: nothing here to tap. Drawn, not a background, so forced colours keep it. */
-.toCome {
-  display: inline-flex;
-  flex: none;
-  justify-content: center;
-  width: var(--step-marker);
-}
-
-.toCome > svg {
-  width: var(--piece-mark-dot);
-  height: var(--piece-mark-dot);
-  fill: currentcolor;
-}
-
-/* The highlighter reaches out before the words, so they start where every row's words do. */
-.asked {
-  display: flex;
-  margin-left: calc(-1 * var(--space-2));
-}
-
-/* A saved row's way to change it: a pencil at the row's end, quiet as the countries card's ×, its
-   target the full 44px. It reaches into the row's padding rather than adding to its height, so a
-   saved row is as tall as a row still to answer, and each answer lands where its question was. */
-.change {
-  position: relative;
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: var(--target-inner);
-  height: var(--target-inner);
-  margin-block: calc(-1 * var(--space-2));
-  margin-left: auto;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-pill);
-  background: none;
-  color: var(--panel-muted);
-  cursor: pointer;
-}
-
-.change::after {
-  position: absolute;
-  inset: calc((var(--target-inner) - var(--target)) / 2);
-  content: '';
-}
-
-.change svg {
-  width: var(--icon-state);
-  height: var(--icon-state);
-  fill: none;
-  stroke: currentcolor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 2;
-}
-
-.change[data-hovered],
-.change[data-pressed] {
-  background: var(--upcoming-segment);
-  color: var(--panel-text);
-}
-
-.change[data-focus-visible] {
-  outline: var(--focus-width) solid var(--focus);
-  outline-offset: var(--focus-offset);
-}
-
-/* The check in a filled disc, as a finished step's marker is drawn. */
-.check {
-  flex: none;
-  box-sizing: border-box;
-  width: var(--step-marker);
-  height: var(--step-marker);
-  padding: calc((var(--step-marker) - var(--icon-check)) / 2);
-  border-radius: var(--radius-pill);
-  background: var(--done);
-  fill: none;
-  stroke: var(--on-done);
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-/* Said to screen readers when an answer is saved; the list shows it to everyone else. */
-.said {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  clip-path: inset(50%);
-}
-
-/* The card, and where its answer goes, right under it. */
 .asking {
-  display: flex;
-  flex: 2 1 var(--answers-card-min);
-  flex-direction: column;
-  gap: var(--space-3-5);
-  min-width: 0;
-}
-
-/* As a step's foot line is, its words in line with the card's. */
-.private {
-  display: flex;
-  gap: var(--space-2);
-  align-items: flex-start;
-  margin: 0;
-  padding: 0 var(--space-7);
-  color: var(--panel-muted);
-  font: var(--type-small);
-}
-
-.private > svg {
-  flex: none;
-  height: 1lh;
-}
-
-.card {
   display: grid;
-  box-sizing: border-box;
-  min-width: 0;
-  padding: var(--space-7);
-  border: var(--border-hairline) solid var(--card-edge);
-  border-radius: var(--radius-panel);
-  background: var(--panel);
+  margin-top: var(--space-8);
 }
 
 /* What the card shows: one question, or, for a moment as an answer lands, the one just answered
@@ -254,15 +17,6 @@
   min-width: 0;
 }
 
-/* The count's old number fading over its new one, in one place, so the line doesn't move. */
-.turn {
-  display: inline-grid;
-}
-
-.turn > * {
-  grid-area: 1 / 1;
-}
-
 .label {
   color: var(--panel-muted);
   font: var(--type-small-strong);
@@ -273,43 +27,6 @@
   font: var(--type-card-question);
   letter-spacing: var(--type-card-question-tracking);
   overflow-wrap: anywhere;
-}
-
-/* "That's all of them." and its numbers, with the stamp beside them both where the step finished
-   on this visit. */
-.finished {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4-5);
-  margin-bottom: var(--space-2);
-  container-type: inline-size;
-}
-
-.done {
-  display: flex;
-  gap: var(--space-4);
-  align-items: flex-start;
-  justify-content: space-between;
-}
-
-.doneStamp {
-  --stamp-size: var(--stamp-size-card);
-  --radius-stamp: var(--radius-stamp-card);
-
-  flex: none;
-}
-
-/* Wide enough for the last number to clear the stamp, it takes no height of its own, so the
-   numbers come up under the title. */
-@container (width >= 440px) {
-  .doneStamp {
-    margin-bottom: calc(-1 * var(--stamp-size));
-  }
-}
-
-/* Its numbers stay in one row however narrow the card, their words wrapping under them. */
-.doneStats {
-  --stat-min: var(--stat-min-card);
 }
 
 .sectionQuestion {
@@ -346,14 +63,12 @@
   gap: var(--space-3);
 }
 
-/* "Ask me when it comes up" and the keys, as the reference sets them under the pills: the keys on
-   the right, with the link or without it. */
+/* A card's "Save", its ways out and its keys, the keys on the right with a link or without one. */
 .foot {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-4);
+  gap: var(--space-2-5) var(--space-5);
   align-items: center;
-  justify-content: space-between;
 }
 
 .keys {
@@ -362,16 +77,19 @@
   font: var(--type-small);
 }
 
-.actions {
-  display: flex;
-  gap: var(--space-4);
-  align-items: center;
+/* The way past every question still open, a step further off than the one asked. */
+.rest {
+  margin-top: var(--space-6);
 }
 
-/* The ethnicity card's "Save", its own width, with its error under it. */
-.save {
+/* As a step's foot line is, with a lock before it. */
+.private {
   display: flex;
-  flex-direction: column;
   gap: var(--space-2);
   align-items: flex-start;
+}
+
+.private > svg {
+  flex: none;
+  height: 1lh;
 }

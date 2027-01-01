@@ -13,6 +13,11 @@
     calc(var(--space-7) + var(--border-hairline));
 }
 
+/* With only what's doubted shown (`onlyDoubts`), and nothing doubted, there's no card. */
+.panel:empty {
+  display: none;
+}
+
 /* The card itself, behind its rows, so its foot moves with them as a line opens (`glideRows`). */
 .panel::before {
   position: absolute;
@@ -132,6 +137,15 @@
   content: '';
 }
 
+/* What their AI filled in, until they've read it. */
+.mark[data-added] {
+  color: var(--on-coming);
+}
+
+.mark[data-added]::before {
+  background: var(--coming);
+}
+
 /* As its fix lands, the highlight wipes away to the right (SPEC 4.1's small moment), and with
    reduced motion it's simply gone. */
 .clearing {
@@ -178,6 +192,10 @@
 
 .prose .mark {
   background: var(--highlighter);
+}
+
+.prose .mark[data-added] {
+  background: var(--coming);
 }
 
 .prose .mark::before,
@@ -411,6 +429,11 @@
 .chip[data-doubted='true'] {
   background: var(--highlighter);
   color: var(--on-highlighter);
+}
+
+.chip[data-doubted='added'] {
+  background: var(--coming);
+  color: var(--on-coming);
 }
 
 /* "2 more": unfolds the rest of a row, and folds it away again; quiet, as "Edit" beside it is. */

@@ -5,7 +5,7 @@
 /* Beside the form, it's as tall as what's in it, up to the height its column allows. */
 .panel {
   display: flex;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
@@ -14,6 +14,8 @@
   background: var(--panel);
   color: var(--panel-text);
   box-shadow: var(--panel-shadow);
+  width: min(460px, 100%);
+  margin-top: var(--space-6);
 }
 
 .header {
@@ -24,6 +26,15 @@
   height: var(--panel-header-height);
   padding: 0 var(--space-4);
   border-bottom: var(--border-hairline) solid var(--panel-divider);
+}
+
+/* How far it is, beside the way to stop it. */
+.going {
+  display: flex;
+  gap: var(--space-3-5);
+  align-items: center;
+  font: var(--type-body-strong);
+  font-variant-numeric: tabular-nums;
 }
 
 .heading {
@@ -144,6 +155,11 @@
   margin: 0;
   color: var(--status-text);
   font: var(--type-body);
+}
+
+/* As it fills, how far it is is beside "Stop": its line keeps its room, and is heard. */
+.unseen {
+  opacity: 0;
 }
 
 /* The log, under the steps, with a divider, as the reference sets it. It grows as the run goes, so

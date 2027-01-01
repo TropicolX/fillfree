@@ -45,7 +45,7 @@ export function StartDate({ onSave }: { onSave: (date: string) => void }) {
           setError(undefined);
         }}
         action={
-          <Button variant="secondary" type="submit">
+          <Button variant="primary" type="submit">
             Save
           </Button>
         }

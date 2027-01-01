@@ -116,7 +116,7 @@ async function start() {
                         <Onboarding
                           connections={connections}
                           settings={settings}
-                          restore={(file) => restoreBackup(db, file)}
+                          restore={(file, tell) => restoreBackup(db, file, tell)}
                           importResume={(file, into) =>
                             importResume(file, {
                               profiles,

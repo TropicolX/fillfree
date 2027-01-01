@@ -170,6 +170,7 @@ export function ResumeStep({
         }
         lead="That’s what your resume says. You’ll check it in step 3."
         desk={paper}
+        says={`Your resume is read${counts.length === 0 ? '' : `: ${counts.join(', ')}`}.`}
       >
         <Acts>
           {onwards}

@@ -6,10 +6,20 @@ import styles from './stamp.module.css';
  * it shows (`--moment-stamp`). Where it sits is the caller's, by `className`. Screen readers skip
  * it: the words beside it say what's done.
  */
-export function Stamp({ className, startAt }: { className?: string; startAt?: Stagger }) {
+export function Stamp({
+  className,
+  startAt,
+  isStill = false,
+}: {
+  className?: string | undefined;
+  startAt?: Stagger;
+  /** There already, as where it landed on an earlier visit. */
+  isStill?: boolean;
+}) {
   return (
     <span
       className={`${styles['stamp'] ?? ''} ${className ?? ''}`}
+      data-still={isStill ? '' : undefined}
       aria-hidden="true"
       {...(startAt === undefined ? {} : at(startAt))}
     >

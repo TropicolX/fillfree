@@ -1,11 +1,13 @@
 import { type ReactNode, useEffect, useRef } from 'react';
+import { VisuallyHidden } from 'react-aria-components';
 import { Offline } from '../../ui/components/Offline';
 import styles from './step.module.css';
 
 /**
  * One step of setup (DESIGN.md section 7, "Setup on their own paper"): the bar, then the step's
  * words and its one action at the left and a desk at the right, on one lit wall. Focus moves to the
- * title when the step shows, so the keyboard starts there and screen readers announce the step.
+ * title when the step shows, so the keyboard starts there and screen readers announce the step; and
+ * again where the step moves on under a press whose button has gone.
  */
 export function StepPage({
   bar,
@@ -15,6 +17,8 @@ export function StepPage({
   footer,
   desk,
   deskAs = 'picture',
+  says,
+  isHeld = false,
   children,
 }: {
   /** The bar across the top: how far they are, and the ways out. */
@@ -33,30 +37,40 @@ export function StepPage({
    * with something in it to use, which a narrow one has under the words.
    */
   deskAs?: 'picture' | 'part';
+  /** What's said aloud as it comes, where the words that say it come in without a press. */
+  says?: string | undefined;
+  /** Whether the words stay in view, no taller than the window, as a tall desk scrolls by. */
+  isHeld?: boolean;
   children?: ReactNode;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
+  const isOpen = useRef(false);
   useEffect(() => {
+    // Later, only where what had the keyboard has gone: a press that moves the step on takes its
+    // own button with it.
+    const at = document.activeElement;
+    if (isOpen.current && at !== null && at !== document.body) return;
+    isOpen.current = true;
     heading.current?.focus();
-  }, []);
+  }, [state]);
   return (
     <div className={styles['page']}>
       <Offline>Everything here works without it, except connecting an AI.</Offline>
       {bar}
       <main className={styles['two']}>
-        <div className={styles['words']}>
+        <div className={styles['words']} data-held={isHeld ? '' : undefined}>
           <h1 ref={heading} tabIndex={-1} className={styles['title']}>
             <span key={state} className={styles['comes']}>
               {title}
             </span>
           </h1>
           {lead !== undefined && (
-            <p
+            <div
               key={`lead ${state ?? ''}`}
               className={`${styles['lead'] ?? ''} ${styles['comes'] ?? ''}`}
             >
               {lead}
-            </p>
+            </div>
           )}
           {children}
           {footer !== undefined && (
@@ -78,6 +92,7 @@ export function StepPage({
           </div>
         )}
       </main>
+      <VisuallyHidden role="status">{says}</VisuallyHidden>
     </div>
   );
 }

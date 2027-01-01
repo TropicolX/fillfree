@@ -111,6 +111,7 @@ export function PracticeForm({
     <form
       ref={ref}
       className={styles['form']}
+      data-theme="light"
       aria-labelledby={title}
       // The practice checks nothing: what's in it is the person's to judge, as on a real form.
       noValidate

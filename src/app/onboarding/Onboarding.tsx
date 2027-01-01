@@ -11,29 +11,29 @@ import type { ResumeSummary } from '../../resume/summary';
 import { ERRORS } from '../../errors/errors';
 import { ResumeError } from '../../resume/text';
 import type { SettingsRepository } from '../../storage/settings';
-import { Highlighter } from '../../ui/components/Brand';
 import { Button } from '../../ui/components/Button';
+import { Waiting } from '../../ui/components/Waiting';
 import { AiStep, type AiRead } from './AiStep';
 import { ConnectKey } from './ConnectKey';
 import { ConnectServer, isServerKind } from './ConnectServer';
 import { profileInUse } from '../answers';
 import { placesSeen } from '../feed/board-for';
 import { fixProfile, removeFromProfile, restoreToProfile } from '../profile/changes';
-import { CheckProfile } from './ProfileStep';
+import desk from './desk.module.css';
+import { OwnPaper } from './OwnPaper';
+import { CheckProfile, NoDetails } from './ProfileStep';
 import { isKeyKind } from './key-providers';
 import styles from './onboarding.module.css';
 import { ResumeStep, type ResumeState } from './ResumeStep';
 import { LARGEST_RESUME, TOO_BIG, unreadBy, WRONG_KIND } from './resume-words';
 import { keepBasics } from './basics';
-import { SoFar, type SoFarStep } from './SoFar';
 import { settingsAt } from '../router';
 import { connectionName } from '../settings/connection-name';
 import { StepBar } from './StepBar';
 import { Opening, SetupPage } from './SetupPage';
-import { StepPage } from './StepPage';
+import { Acts, StepPage } from './StepPage';
 import { AnswerOnce } from './AnswerOnce';
 import { useFinishedSteps } from './finished';
-import { lockIcon } from './lock-icon';
 import type { Browser } from './pin-words';
 import type { ToolbarApi } from './pinned';
 import { PinStep } from './PinStep';
@@ -51,11 +51,9 @@ import { Welcome } from './Welcome';
 import {
   addressOf,
   isAfter,
-  nextStep,
   profilesShowing,
   stepBefore,
   stepOf,
-  STEPS,
   visitFrom,
   visitInto,
   type StepId,
@@ -65,8 +63,8 @@ import {
 const connecting = (hash: string) => /^#\/connect\/([a-z-]+)$/.exec(hash)?.[1];
 
 /**
- * How long "you're set" waits for a resume read still going, so its record plays whole; a read
- * takes under a second, and past this the screen comes up with the read shown as it goes.
+ * How long "you're set" waits for a resume read still going before it says what setup made: a read
+ * takes under a second, and past this it's shown on their paper as it goes.
  */
 const READ_WAIT_MS = 2000;
 
@@ -104,12 +102,6 @@ class SetupWrites {
 
 /** Whether the address names nothing yet, as when onboarding opens by itself. */
 const isBare = (hash: string) => hash === '' || hash === '#' || hash === '#/';
-
-/** A step's name, as a step with no screen of its own shows it: "Answer once". */
-const nameOf = (step: StepId) => {
-  const found = STEPS.find(({ id }) => id === step);
-  return found && 'name' in found ? found.name : step;
-};
 
 /**
  * Onboarding (SPEC 4.1): from install to a filled practice application, one step at a time. Every
@@ -190,9 +182,6 @@ export function Onboarding({
   // Leaving the step ends the visit, so coming back later shows them still.
   const [freshAi, setFreshAi] = useState<readonly string[]>([]);
   const [aiJustFinished, setAiJustFinished] = useState(false);
-  // Whether any AI is connected, for the AI step's title, on a visit from settings too. Read again
-  // on each step; the AI step waits for the first read, so its title never changes as it opens.
-  const [aiConnected, setAiConnected] = useState<boolean>();
   // Every question done on this visit to "answer once": its segment fills, as every finished step's.
   const [answersJustFinished, setAnswersJustFinished] = useState(false);
   // Pinned on this visit to "pin it": the bar's segment plays the medium moment, as the AI step's.
@@ -387,104 +376,31 @@ export function Onboarding({
     },
     [importResume, into, readWithAi, totals, visit, profiles, writes],
   );
-  // What setup has given fillfree so far, for the summary beside the steps' titles: the AI in use
-  // and how many answers are saved, read again on each step. First setup only: a visit has none.
-  const [soFar, setSoFar] = useState<{ ai: string | undefined; answers: number }>({
-    ai: undefined,
-    answers: 0,
-  });
-  const readSoFar = useCallback(
-    () =>
-      Promise.all([connections.default(), bank.onShelf('answers'), bank.onShelf('why')]).then(
-        ([connection, standing, why]) => ({
-          ai: connection === undefined ? undefined : connectionName(connection),
-          answers: standing.length + why.length,
-        }),
-      ),
-    [connections, bank],
-  );
-  useEffect(() => {
-    let open = true;
-    connections.connected().then(
-      (found) => {
-        if (open) setAiConnected(found.length > 0);
-      },
-      () => {
-        if (open) setAiConnected(false);
-      },
-    );
-    return () => {
-      open = false;
-    };
-  }, [connections, current]);
-  useEffect(() => {
-    if (visit !== undefined) return;
-    let open = true;
-    void readSoFar().then((read) => {
-      if (open) setSoFar(read);
-    });
-    return () => {
-      open = false;
-    };
-  }, [visit, readSoFar, current]);
   /**
-   * What setup has so far, beside the title of `step`, for StepPage or a step's own page: the step
-   * finished on this visit, `fresh`, takes the highlighter; `shown`, the resume and the steps done
-   * as the step shows them, where its moment hasn't yet said so. First setup only: a visit has none.
-   */
-  const soFarBeside = (
-    step: SoFarStep,
-    fresh: boolean,
-    shown: { resume?: ResumeState; done?: readonly string[] } = {},
-  ) =>
-    visit === undefined
-      ? {
-          beside: (
-            <SoFar
-              step={step}
-              resume={shown.resume ?? resume}
-              ai={soFar.ai}
-              answers={soFar.answers}
-              done={shown.done ?? done}
-              fresh={fresh ? step : undefined}
-            />
-          ),
-        }
-      : {};
-  /**
-   * The record whole for "you're set", from what's stored rather than this visit's state, so it's
-   * read all at once before the screen shows: the resume read into the profile in use, the steps
-   * finished, the AI and the answers. A resume read still going is waited for first, so the record
-   * says what it found, or that it couldn't read it; but only for a while, so the screen always
-   * comes up, with the read then shown as it goes.
+   * What setup made, for "you're set", from what's stored rather than this visit's state, so it's read
+   * all at once. A resume read still going is waited for first, but only for a while, so what's said
+   * of it is what was found.
    */
   const readRecord = useCallback(async (): Promise<SetRecord> => {
-    const settled = await Promise.race([
+    await Promise.race([
       // Never rejects: each read catches its own failure.
-      reads.current.queue.then(() => true),
-      new Promise<false>((resolve) => {
-        setTimeout(() => {
-          resolve(false);
-        }, READ_WAIT_MS);
+      reads.current.queue,
+      new Promise((resolve) => {
+        setTimeout(resolve, READ_WAIT_MS);
       }),
     ]);
-    const [given, finished, summary, inUse] = await Promise.all([
-      readSoFar().catch(() => ({ ai: undefined, answers: 0 })),
-      settings.get('onboardingDone').catch(() => []),
-      settings.get('resumeImport').catch(() => null),
-      settings.get('profileInUse').catch(() => null),
+    const [connection, standing, why, finished] = await Promise.all([
+      connections.default().catch(() => undefined),
+      bank.onShelf('answers').catch(() => []),
+      bank.onShelf('why').catch(() => []),
+      settings.get('onboardingDone'),
     ]);
-    const stored = (): ResumeState =>
-      summary?.profileId === inUse
-        ? { status: 'read', fileName: summary.fileName, summary }
-        : (reads.current.failed ?? { status: 'empty' });
     return {
-      ...(settled && { resume: stored() }),
-      ai: given.ai,
-      answers: given.answers,
+      ai: connection === undefined ? undefined : connectionName(connection),
+      answers: standing.length + why.length,
       done: finished,
     };
-  }, [readSoFar, settings]);
+  }, [connections, bank, settings]);
   const fromSettings = visit === 'settings';
   const forResume = visit === 'profiles' || visit === 'documents';
   const backWords = visit === 'documents' ? 'Back to documents' : 'Back to profiles';
@@ -649,139 +565,123 @@ export function Onboarding({
     );
   }
   if (current === 'ai') {
-    if (aiConnected === undefined) return null;
     // On a visit from settings, the step leads back there, not on through setup.
     const goOn = () => {
       if (fromSettings) toSettings();
       else location.assign(addressOf('profile'));
     };
     return (
-      <StepPage
+      <AiStep
         key="ai"
-        bar={
-          <StepBar
-            step="ai"
-            done={done}
-            justFinished={aiJustFinished}
-            onSkip={fromSettings ? goOn : openDashboard}
-            {...(fromSettings ? { skipWords: 'Back to settings' } : {})}
-          />
-        }
-        // Once an AI is connected, the title says so, as the pin step's does once pinned (DESIGN,
-        // "The AI step's title, once connected"): swept in when it's connected on this visit, on a
-        // highlighter of its own, as the one "ai." was drawn on has finished its sweep.
-        title={
-          !aiConnected ? (
-            <>
-              pick your{' '}
-              <Highlighter key="pick" size="step" sweepAt={0}>
-                ai.
-              </Highlighter>
-            </>
-          ) : (
-            <>
-              your ai is{' '}
-              <Highlighter key="connected" size="step" {...(aiJustFinished ? { sweepAt: 0 } : {})}>
-                connected.
-              </Highlighter>
-            </>
-          )
-        }
-        // What an AI is for, in the practice run's own question; which one to pick is on the cards
-        // it names.
-        lead="Your AI writes the answers that need words, like what you’re looking for in your next role. You can change it any time."
-        {...soFarBeside('ai', aiJustFinished)}
-        footer={
-          <>
-            {lockIcon}
-            Your AI reads your resume once, then only what each question needs.
-          </>
-        }
-      >
-        <AiStep
-          connections={connections}
-          settings={settings}
-          fresh={freshAi}
-          aiRead={aiRead}
-          onConnected={(here) => {
-            if (here !== undefined) {
-              if (visit === undefined) writes.keep(totals.countOnce(`AI connected: ${here.kind}`));
-              setSoFar((was) => ({ ...was, ai: connectionName(here) }));
-              setAiConnected(true);
-              setFreshAi((ids) => [...ids, here.id]);
-              if (!done.includes('ai')) setAiJustFinished(true);
-              readWithAi();
-            }
-            void finish('ai');
-          }}
-          onWithoutAi={() => {
-            void finish('ai').then(goOn);
-          }}
-          onContinue={() => {
-            void finish('ai').then(goOn);
-          }}
-          {...(fromSettings ? { continueWords: 'Back to settings' } : {})}
-        />
-      </StepPage>
+        bar={bar('ai', { justFinished: aiJustFinished })}
+        own={own}
+        resume={resume}
+        connections={connections}
+        settings={settings}
+        fresh={freshAi}
+        aiRead={aiRead}
+        startsOpen={fromSettings}
+        onConnected={(here) => {
+          if (here !== undefined) {
+            if (visit === undefined) writes.keep(totals.countOnce(`AI connected: ${here.kind}`));
+            setFreshAi((ids) => [...ids, here.id]);
+            if (!done.includes('ai')) setAiJustFinished(true);
+            readWithAi();
+          }
+          void finish('ai');
+        }}
+        onWithoutAi={() => {
+          void finish('ai').then(goOn);
+        }}
+        onContinue={() => {
+          void finish('ai').then(goOn);
+        }}
+        {...(fromSettings ? { continueWords: 'Back to settings' } : {})}
+      />
     );
   }
-  /**
-   * A step with no screen of its own: its name, and "continue". On a visit to add a resume, as
-   * "check your profile" is with no resume read, nothing on it was done, and both ways out lead
-   * back where it came from.
-   */
-  const plainStep = (step: StepId) => {
-    const next = nextStep(step);
-    return (
-      <StepPage
-        key={step}
-        bar={step === 'set' ? undefined : <StepBar step={step} done={done} {...outOfVisit} />}
-        {...(step === 'profile' && soFarBeside('profile', false))}
-        // The title is the step's display headline, which stays lowercase (DESIGN 4).
-        title={`${nameOf(step).toLowerCase()}.`}
-      >
-        <form
-          className={styles['actions']}
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (forResume) {
-              backFromVisit();
-              return;
-            }
-            // Saved before moving on, so leaving straight away never loses the step.
-            void finish(step).then(() => {
-              if (next === undefined) openDashboard();
-              else location.assign(addressOf(next));
-            });
-          }}
-        >
-          <Button variant="primary" type="submit">
-            {forResume ? backWords : 'Continue'}
-          </Button>
-        </form>
-      </StepPage>
-    );
-  };
-  if (current === 'profile' && resume.status === 'read') {
+  if (current === 'profile') {
     const goOn = forResume
       ? backFromVisit
       : () => {
           location.assign(addressOf('answers'));
         };
+    const toResume = () => {
+      location.assign(addressOf('resume'));
+    };
+    /** The ways on where there's none of theirs to check: a resume, or on without one. */
+    const ways = (
+      <>
+        <Button variant="primary" big onPress={toResume}>
+          Add a resume
+        </Button>
+        <Button
+          variant="link"
+          big
+          onPress={() => {
+            if (forResume) goOn();
+            else void finish('profile').then(goOn);
+          }}
+        >
+          {forResume ? backWords : 'Go on without one'}
+        </Button>
+      </>
+    );
+    if (resume.status === 'reading') {
+      return (
+        <StepPage
+          key="profile"
+          bar={bar('profile')}
+          title="still reading."
+          lead={<Waiting>{`Reading ${resume.fileName} on this device`}</Waiting>}
+          desk={<OwnPaper className={desk['own']} isComing />}
+          footer={forResume ? undefined : 'You don’t have to wait. You can check it later.'}
+        >
+          {!forResume && (
+            <Acts>
+              <Button variant="primary" big onPress={goOn}>
+                Continue
+              </Button>
+            </Acts>
+          )}
+        </StepPage>
+      );
+    }
+    // Read from a resume, or typed: with neither there's nothing of theirs to check.
+    const summary =
+      resume.status === 'read'
+        ? resume.summary
+        : own === undefined
+          ? undefined
+          : { profileId: own.id, unsure: [] };
+    if (summary === undefined) {
+      return (
+        <NoDetails
+          key="profile"
+          bar={bar('profile')}
+          title="no details yet."
+          lead="Your name, your jobs and where you live come from your resume, and fill most of a form."
+        >
+          {ways}
+        </NoDetails>
+      );
+    }
     return (
       <CheckProfile
         key="profile"
         profiles={profiles}
-        summary={resume.summary}
-        bar={<StepBar step="profile" done={done} {...outOfVisit} />}
-        {...soFarBeside('profile', false)}
+        own={own}
+        summary={summary}
+        bar={bar('profile')}
         onLooksRight={() =>
           // The person vouches for what was read, doubts and all.
           settings
             .update('resumeImport', (stored) => stored && { ...stored, unsure: [] })
-            .then((summary) => {
-              if (summary) {
-                setResume((shown) => (shown.status === 'read' ? { ...shown, summary } : shown));
+            .then((stored) => {
+              if (stored) {
+                setResume((shown) =>
+                  shown.status === 'read' ? { ...shown, summary: stored } : shown,
+                );
               }
               return finish('profile');
             })
@@ -790,21 +690,29 @@ export function Onboarding({
         // The doubts stay, and so does the step in "finish setting up".
         onLater={goOn}
         // The profile the resume filled is gone (deleted, or replaced by a restore).
-        missing={plainStep('profile')}
+        missing={
+          <NoDetails
+            bar={bar('profile')}
+            title="that profile isn’t here any more."
+            lead="It was deleted, or a backup took its place. Your resume fills it in again."
+          >
+            {ways}
+          </NoDetails>
+        }
         onFix={async (field, values) => {
-          const { profile, summary } = await fixProfile(
+          const { profile, summary: fixed } = await fixProfile(
             { settings, profiles },
-            resume.summary.profileId,
+            summary.profileId,
             field,
             values,
           );
-          if (summary) {
-            setResume((shown) => (shown.status === 'read' ? { ...shown, summary } : shown));
+          if (fixed) {
+            setResume((shown) => (shown.status === 'read' ? { ...shown, summary: fixed } : shown));
           }
           return profile;
         }}
-        onRemove={(field) => removeFromProfile({ profiles }, resume.summary.profileId, field)}
-        onRestore={(removed) => restoreToProfile({ profiles }, resume.summary.profileId, removed)}
+        onRemove={(field) => removeFromProfile({ profiles }, summary.profileId, field)}
+        onRestore={(removed) => restoreToProfile({ profiles }, summary.profileId, removed)}
       />
     );
   }
@@ -815,26 +723,11 @@ export function Onboarding({
         bank={bank}
         settings={settings}
         profiles={profiles}
-        bar={
-          <StepBar
-            step="answers"
-            done={done}
-            justFinished={answersJustFinished}
-            onSkip={fromSettings ? toSettings : openDashboard}
-            {...(fromSettings ? { skipWords: 'Back to settings' } : {})}
-          />
-        }
-        {...soFarBeside('answers', answersJustFinished)}
+        bar={bar('answers', { justFinished: answersJustFinished })}
+        own={own}
         onFinished={(now) => {
-          const news = now && !done.includes('answers');
-          // The count first, so the summary's row says the step's own when it comes in, not the
-          // one read as the step opened. A count it couldn't read never holds up the step.
-          const counted =
-            visit === undefined ? readSoFar().then(setSoFar, () => undefined) : Promise.resolve();
-          void counted.then(() => {
-            if (news) setAnswersJustFinished(true);
-            return finish('answers');
-          });
+          if (now && !done.includes('answers')) setAnswersJustFinished(true);
+          void finish('answers');
         }}
         onContinue={(all) => {
           // Finished once each question is answered or left for a form; else "finish setting up" keeps it.
@@ -848,26 +741,19 @@ export function Onboarding({
     );
   }
   if (current === 'pin') {
-    // Pinned on this visit, the bar and what setup has so far say so with the step, once its
-    // moment has landed (DESIGN 5.4, "Pin it").
+    // Pinned on this visit, the bar says so with the step, once its moment has landed (DESIGN 5.4,
+    // "Pin it").
     const shownDone = pinLanding ? done.filter((step) => step !== 'pin') : done;
     return (
       <PinStep
         key="pin"
-        bar={
-          <StepBar
-            step="pin"
-            done={shownDone}
-            justFinished={pinJustFinished}
-            onSkip={openDashboard}
-          />
-        }
-        {...soFarBeside('pin', pinJustFinished && !pinLanding, { done: shownDone })}
+        bar={bar('pin', { justFinished: pinJustFinished, shownDone })}
+        own={own}
         toolbar={toolbar}
         browser={browserName}
         onPinned={(now) => {
-          // Only the pin that finishes the step holds the bar and So far back; one after an
-          // earlier visit's leaves them done.
+          // Only the pin that finishes the step holds the bar back; one after an earlier visit's
+          // leaves it done.
           if (now && !done.includes('pin')) {
             setPinJustFinished(true);
             setPinLanding(true);
@@ -890,7 +776,7 @@ export function Onboarding({
     return (
       <PracticeStep
         key="practice"
-        bar={<StepBar step="practice" done={done} onSkip={openDashboard} />}
+        bar={bar('practice')}
         settings={settings}
         profiles={profiles}
         bank={bank}
@@ -913,14 +799,8 @@ export function Onboarding({
     return (
       <PracticeDone
         key="practice-done"
-        bar={
-          <StepBar
-            step="practice-done"
-            done={done}
-            justFinished={practiceJustFinished}
-            onSkip={openDashboard}
-          />
-        }
+        bar={bar('practice-done', { justFinished: practiceJustFinished })}
+        own={own}
         outcome={practiceOutcome}
         onFinish={() => {
           location.assign(addressOf('set'));
@@ -932,10 +812,10 @@ export function Onboarding({
     return (
       <YouAreSet
         key="set"
-        settings={settings}
-        profiles={profiles}
+        bar={<StepBar step="set" done={done} />}
+        own={own}
+        isComing={resume.status === 'reading'}
         readRecord={readRecord}
-        resume={resume}
         onDashboard={() => {
           // Saved before leaving, so leaving straight away never loses the step.
           void finish('set').then(openDashboard);
@@ -943,7 +823,6 @@ export function Onboarding({
       />
     );
   }
-  if (current !== undefined) return plainStep(current);
   const kind = connecting(hash) ?? '';
   // Each connect page is a way in from the AI step, so connecting there finishes the step and
   // goes back to it, where the card shows what's connected. A connect page's connection is named
@@ -975,7 +854,7 @@ export function Onboarding({
   }
   return (
     <SetupPage>
-      <h1 className={styles['title']}>This step isn’t here.</h1>
+      <h1 className={styles['title']}>That step isn’t here.</h1>
       <p className={styles['lead']}>
         The address may be from an older fillfree. The dashboard has everything.
       </p>

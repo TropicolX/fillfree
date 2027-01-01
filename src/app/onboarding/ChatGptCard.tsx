@@ -12,19 +12,10 @@ import styles from './ai-step.module.css';
 import { MoreInfo } from './MoreInfo';
 import { SignInAction } from './SignInAction';
 
-const TITLE = 'Your ChatGPT plan';
-/** What it is, once it's the AI in use. */
-const LINE = 'Uses the Plus or Pro plan you already pay for.';
-/** While it's a choice, who it's for leads: the step's rule, as a question on the tile it names. */
-const QUESTION = ['Paying for', 'ChatGPT?'] as const;
-const CHOOSING = 'Use the Plus or Pro plan you already have.';
-/**
- * What sending costs, before the button that sends it, in the shape of OpenRouter's note (SPEC
- * 2.3), so the two cards' rows match: a short line, then "How this works".
- */
-const NOTE = (
+/** Who it's for, while it's a choice. What sending costs is said before the button that sends. */
+const CHOOSING = (
   <>
-    What you send counts toward your plan’s limits.{' '}
+    Use your Plus or Pro plan. What’s written counts toward its limits.{' '}
     <MoreInfo label="How this works">
       fillfree signs in with your ChatGPT account, so what it sends goes to OpenAI and counts toward
       your plan’s usage limits. You can see and manage that usage in your ChatGPT settings. fillfree
@@ -43,18 +34,12 @@ export function ChatGptCard({
   connections,
   settings,
   connected,
-  beside,
-  celebrate,
   onConnected,
   say,
 }: {
   connections: Connections;
   settings: Pick<SettingsRepository, 'get' | 'set'>;
   connected: boolean;
-  /** Whether the other answer's tile is beside it, whose sizes it then takes once connected. */
-  beside: boolean;
-  /** Connected just now, on this visit: the card plays the medium moment. */
-  celebrate: boolean;
   onConnected: (connection: Connection) => void;
   say: (words: string) => void;
 }) {
@@ -79,20 +64,15 @@ export function ChatGptCard({
 
   const card = connected ? (
     <ConnectCard
-      title={TITLE}
-      line={LINE}
+      title="Your ChatGPT plan"
+      line="Uses the Plus or Pro plan you already pay for."
       look="connected"
-      shape={beside ? 'tile' : 'card'}
       inUse="on your ChatGPT plan"
-      celebrate={celebrate}
     />
   ) : (
     <ConnectCard
-      title={TITLE}
-      question={QUESTION}
-      connecting={signIn.doing !== undefined}
+      title="Paying for ChatGPT?"
       line={CHOOSING}
-      note={NOTE}
       action={
         <SignInAction signIn={signIn}>
           <ChatGptButton onPress={signIn.start} ref={button} />

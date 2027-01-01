@@ -1,9 +1,9 @@
-import { useState, type RefObject } from 'react';
+import { useState, type ReactNode, type RefObject } from 'react';
 import { CHOICES, Standing, type StandingTopic } from '../../bank/standing';
-import { Button } from '../../ui/components/Button';
 import { Pills } from '../../ui/components/Pills';
 import { SalaryRangeFields, StartDate } from './AnswerFields';
 import { SELF_ID, SELF_ID_WHY } from './answer-once-questions';
+import { CardFoot } from './CardFoot';
 import styles from './answer-once.module.css';
 
 /*
@@ -33,9 +33,10 @@ export function AnswerCard({
   question,
   onAnswer,
   onLater,
-  laterWords = 'Ask me when it comes up',
+  laterWords,
   current,
   onDeclineAll,
+  unsaved,
   still = false,
   heading: Heading = 'h2',
 }: {
@@ -55,6 +56,8 @@ export function AnswerCard({
   current?: { choice: string; words: string } | undefined;
   /** Only on the self-ID cards: "prefer not to say to all of these". */
   onDeclineAll: (() => void) | undefined;
+  /** That the answer picked wasn't saved, and the way to try again: under what was picked. */
+  unsaved?: ReactNode;
   still?: boolean;
   /**
    * The question's heading, by its place on the page: onboarding's step, where the card is the
@@ -76,7 +79,8 @@ export function AnswerCard({
   };
   return (
     <>
-      <span className={styles['label']}>{label}</span>
+      {/* On setup, the sheet of saved answers names the question's line. */}
+      {Heading !== 'h2' && <span className={styles['label']}>{label}</span>}
       {still ? (
         <p className={styles['question']}>{asked}</p>
       ) : (
@@ -100,6 +104,7 @@ export function AnswerCard({
         keys={!still}
         onPick={pick}
       />
+      {unsaved}
       {topic === 'salary' && (
         <p className={styles['note']}>Only filled in when a form asks for it.</p>
       )}
@@ -118,21 +123,12 @@ export function AnswerCard({
         />
       )}
       {SELF_ID.includes(topic) && <p className={styles['note']}>{SELF_ID_WHY}</p>}
-      {onDeclineAll !== undefined && (
-        <div>
-          <Button variant="link" onPress={onDeclineAll}>
-            Prefer not to say to all of these
-          </Button>
-        </div>
-      )}
-      <div className={styles['foot']}>
-        {onLater !== undefined && (
-          <Button variant="link" onPress={onLater}>
-            {laterWords}
-          </Button>
-        )}
-        <span className={styles['keys']}>{keysFor(choices.length)}</span>
-      </div>
+      <CardFoot
+        onLater={onLater}
+        laterWords={laterWords}
+        onDeclineAll={onDeclineAll}
+        keys={keysFor(choices.length)}
+      />
     </>
   );
 }

@@ -26,8 +26,8 @@ export function StepBar({
   justFinished?: boolean;
   /** Back to the step before; none on a visit from the dashboard, whose way out is the way back. */
   onBack?: (() => void) | undefined;
-  /** Leaves setup, once where they got to is kept. */
-  onSkip: () => unknown;
+  /** Leaves setup, once where they got to is kept; none once it's all done. */
+  onSkip?: (() => unknown) | undefined;
   /** The way out's words: "Back to settings" when settings opened the step. */
   skipWords?: string;
 }) {
@@ -52,20 +52,22 @@ export function StepBar({
             Back
           </Button>
         )}
-        <Button
-          variant="link"
-          big
-          isPending={leaving}
-          working="Saving where you got to"
-          onPress={() => {
-            setLeaving(true);
-            void Promise.resolve(onSkip()).finally(() => {
-              setLeaving(false);
-            });
-          }}
-        >
-          {skipWords}
-        </Button>
+        {onSkip !== undefined && (
+          <Button
+            variant="link"
+            big
+            isPending={leaving}
+            working="Saving where you got to"
+            onPress={() => {
+              setLeaving(true);
+              void Promise.resolve(onSkip()).finally(() => {
+                setLeaving(false);
+              });
+            }}
+          >
+            {skipWords}
+          </Button>
+        )}
       </div>
     </header>
   );

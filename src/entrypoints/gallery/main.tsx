@@ -290,10 +290,8 @@ function Gallery() {
         </h2>
         <div className={styles['cardGrid']}>
           <ConnectCard
-            title="Your ChatGPT plan"
-            question={['Paying for', 'ChatGPT?']}
-            line="Use the Plus or Pro plan you already have."
-            note="What you send counts toward your plan’s limits."
+            title="Paying for ChatGPT?"
+            line="Use your Plus or Pro plan. What’s written counts toward its limits."
             action={
               <Button variant="secondary" onPress={press('connect your plan')}>
                 Connect your plan
@@ -301,44 +299,26 @@ function Gallery() {
             }
           />
           <ConnectCard
+            small
             title="A free Gemini key"
-            line="Free from Google. You copy a key from Google’s site."
+            line="Make one on Google’s page and paste it here."
             action={
-              <Button variant="secondary" onPress={press('set it up')}>
-                Set it up
+              <Button variant="secondary" onPress={press('use a gemini key')}>
+                Use a Gemini key
               </Button>
             }
           />
           <ConnectCard
             title="Free AI with OpenRouter"
-            line="Free models with a free OpenRouter account. No card needed."
+            line="Free models may keep what you send."
             look="connected"
             inUse="using its free models"
-            note="Free models may keep what you send."
           />
           <ConnectCard
+            small
             title="Chrome’s built-in AI"
             look="unavailable"
             line="This computer can’t run it. fillfree checked for you."
-          />
-          <ConnectCard
-            title="No AI for now"
-            line="fillfree still fills everything it knows and asks you the rest."
-            action={
-              <Button variant="secondary" onPress={press('go on without ai')}>
-                Go on without AI
-              </Button>
-            }
-          />
-          <ConnectCard
-            title="More ways"
-            line="A model on this computer, or your own key."
-            look="quiet"
-            action={
-              <Button variant="secondary" onPress={press('choose one')}>
-                Choose one
-              </Button>
-            }
           />
         </div>
       </section>

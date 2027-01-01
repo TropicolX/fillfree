@@ -88,13 +88,18 @@ export function sentRows(form: HTMLFormElement): { label: string; value: string 
 export const secondsWords = (seconds: number): string =>
   `${String(seconds)} ${seconds === 1 ? 'second' : 'seconds'}.`;
 
-/** The words after each of practice done's numbers, which read on from the number. */
-export const statWords = {
-  filled: (count: number) => (count === 1 ? 'field filled for you' : 'fields filled for you'),
-  fromYou: (count: number) =>
-    count === 1 ? 'answer from you, saved for next time' : 'answers from you, saved for next time',
-  sent: 'sent anywhere: it was practice.',
-};
+/**
+ * What came of it, in numbers that are all real: "9 fields filled for you, and 1 answer from you.
+ * Nothing was sent: it was practice."
+ */
+export function outcomeWords({
+  filled,
+  fromYou,
+}: Pick<PracticeOutcome, 'filled' | 'fromYou'>): string {
+  const fields = `${String(filled)} ${filled === 1 ? 'field' : 'fields'} filled for you`;
+  const yours = `, and ${String(fromYou)} ${fromYou === 1 ? 'answer' : 'answers'} from you, kept for next time`;
+  return `${fields}${fromYou === 0 ? '' : yours}. Nothing was sent: it was practice.`;
+}
 
 /** Whole seconds between two `performance.now()` readings, one at the least. */
 export const secondsBetween = (from: number, to: number): number =>

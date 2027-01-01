@@ -29,8 +29,7 @@ const CONTROLS: Readonly<Record<Browser, { name: string; drawing: ReactNode }>> 
 };
 
 /**
- * The corner of a browser on "pin it", close up: the toolbar's right end, its address bar running
- * in from a faded edge. Before fillfree is pinned, its place is empty, the extensions menu's
+ * The corner of a browser on "pin it", close up: the toolbar's right end. Before fillfree is pinned, its place is empty, the extensions menu's
  * puzzle piece is open, and the menu hangs from it over the page's ground, no page drawn, with
  * fillfree's row, the control that pins it
  * ringed: step 2, where people get lost, in `browser`'s own control, a ring going out from it
@@ -44,10 +43,13 @@ export function PinDrawing({
   pinned,
   landing,
   browser,
+  className,
 }: {
   pinned: boolean;
   landing: boolean;
   browser: Browser;
+  /** Where it hangs, which is the caller's. */
+  className?: string | undefined;
 }) {
   const control = CONTROLS[browser];
   const travels = pinned && landing;
@@ -71,7 +73,11 @@ export function PinDrawing({
     route.setProperty('--travel-y', `${String(start.top - end.top)}px`);
   }, [travels]);
   return (
-    <div ref={drawing} className={styles['drawing']} aria-hidden="true">
+    <div
+      ref={drawing}
+      className={`${styles['drawing'] ?? ''} ${className ?? ''}`.trim()}
+      aria-hidden="true"
+    >
       <div className={styles['window']}>
         <div className={styles['toolbar']}>
           <span className={styles['address']} />

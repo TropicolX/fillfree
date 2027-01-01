@@ -3,7 +3,8 @@
 .fields {
   display: flex;
   gap: var(--space-1-5);
-  width: min(var(--step-segments-width), 100%);
+  width: var(--step-segments-width);
+  max-width: 100%;
 }
 
 .fields > i {

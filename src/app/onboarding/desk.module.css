@@ -22,3 +22,10 @@
   width: min(440px, 88%);
   rotate: 2.4deg;
 }
+
+/* Under a part of the step, which has the narrow column to itself. */
+@media (width <= 1000px) {
+  .under {
+    display: none;
+  }
+}

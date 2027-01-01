@@ -113,7 +113,7 @@ export function Welcome({
         <div className={styles['start']}>
           {problem.isNewer ? (
             <>
-              <ButtonLink variant="primary" href={NEWEST} target="_blank">
+              <ButtonLink variant="primary" big href={NEWEST} target="_blank">
                 update fillfree
               </ButtonLink>
               {chooser('choose another file', 'link')}

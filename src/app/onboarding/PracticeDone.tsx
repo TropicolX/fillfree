@@ -1,40 +1,35 @@
 import type { ReactNode } from 'react';
+import type { Profile } from '../../profiles/profile';
 import { Highlighter } from '../../ui/components/Brand';
 import { Button } from '../../ui/components/Button';
-import { at } from '../../ui/components/moment';
-import moment from '../../ui/components/moment.module.css';
 import { Stamp } from '../../ui/components/Stamp';
+import desk from './desk.module.css';
 import { useEnterToContinue } from './enter';
+import { OwnPaper } from './OwnPaper';
 import { PRACTICE_EMPLOYER } from './practice';
-import { secondsWords, statWords, type PracticeOutcome } from './practice-done';
+import { outcomeWords, secondsWords, type PracticeOutcome } from './practice-done';
 import styles from './practice-done.module.css';
-import { Stat, Stats } from './Stats';
-import { StepPage } from './StepPage';
+import { Acts, StepPage } from './StepPage';
 
 /**
- * The practice application as it went, a picture of it, with the stamp landing on its corner (SPEC
- * 4.1's big moment: "a yellow check tile, scale 1.7 to 1 with a slight turn"). Only a picture:
- * the numbers beside it say what it shows.
+ * The practice application as it went, a picture of it over their own paper, with the stamp landing
+ * on its corner (SPEC 4.1's big moment).
  */
-function Stamped({ sent }: { sent: PracticeOutcome['sent'] }) {
-  return (
-    <div className={styles['stamped']} aria-hidden="true">
-      <div className={`${styles['sheet'] ?? ''} ${moment['up'] ?? ''}`}>
-        <span className={styles['employer']}>{PRACTICE_EMPLOYER}</span>
-        <span className={styles['job']}>{sent.job}</span>
-        {sent.rows.map(({ label, value }) => (
-          <span key={label} className={styles['row']}>
-            <span className={styles['label']}>{label}</span>
-            <span className={styles['value']}>
-              <span className={styles['text']}>{value}</span>
-            </span>
-          </span>
-        ))}
-      </div>
-      <Stamp className={styles['stamp']} startAt={2} />
-    </div>
-  );
-}
+const Stamped = ({ sent }: { sent: PracticeOutcome['sent'] }) => (
+  <div className={`${desk['front'] ?? ''} ${styles['sheet'] ?? ''}`} data-theme="light">
+    <span className={styles['employer']}>{PRACTICE_EMPLOYER}</span>
+    <span className={styles['job']}>{sent.job}</span>
+    {sent.rows.map(({ label, value }) => (
+      <span key={label} className={styles['row']}>
+        <span className={styles['label']}>{label}</span>
+        <span className={styles['value']}>
+          <span className={styles['text']}>{value}</span>
+        </span>
+      </span>
+    ))}
+    <Stamp className={styles['stamp']} startAt={4} />
+  </div>
+);
 
 /**
  * Practice done (SPEC 4.1, step 8): the real result of the practice run. How long it took, from
@@ -45,55 +40,47 @@ function Stamped({ sent }: { sent: PracticeOutcome['sent'] }) {
  */
 export function PracticeDone({
   bar,
+  own,
   outcome,
   onFinish,
 }: {
   bar: ReactNode;
+  own: Profile | undefined;
   outcome: PracticeOutcome | undefined;
   onFinish: () => void;
 }) {
   useEnterToContinue(onFinish, true);
   const seconds = outcome?.seconds;
+  const isTold = outcome !== undefined && seconds !== undefined;
   return (
     <StepPage
       bar={bar}
-      aside={
-        outcome === undefined || seconds === undefined ? undefined : <Stamped sent={outcome.sent} />
-      }
-      // The step's display headline, lowercase (DESIGN 4).
       title={
-        seconds === undefined ? (
-          'practice done.'
-        ) : (
+        isTold ? (
           <>
             done in{' '}
-            <Highlighter size="step" sweepAt={0}>
+            <Highlighter size="setup" sweepAt={3}>
               {secondsWords(seconds)}
             </Highlighter>
           </>
+        ) : (
+          'practice done.'
         )
       }
+      lead={isTold ? outcomeWords(outcome) : undefined}
+      footer="On a real form it’s the same: fillfree fills it, you check it, then you send it."
+      desk={
+        <>
+          <OwnPaper className={desk['own']} profile={own} />
+          {isTold && <Stamped sent={outcome.sent} />}
+        </>
+      }
     >
-      {outcome !== undefined && seconds !== undefined && (
-        <Stats className={moment['up']} {...at(1)}>
-          <Stat count={outcome.filled} words={statWords.filled} startAt={1} />
-          {outcome.fromYou > 0 && (
-            <Stat count={outcome.fromYou} words={statWords.fromYou} startAt={2} />
-          )}
-          <Stat count={0} words={() => statWords.sent} startAt={3} />
-        </Stats>
-      )}
-      <p className={`${styles['line'] ?? ''} ${moment['up'] ?? ''}`} {...at(2)}>
-        {/* The welcome's "applies for you.", then what it means: a line each. */}
-        That’s how fillfree applies for you: <br />
-        it fills the form, you check it, then you submit.
-      </p>
-      {/* Everything on it, the way on too, is in by 400 ms. */}
-      <div className={`${styles['actions'] ?? ''} ${moment['up'] ?? ''}`} {...at(2)}>
-        <Button variant="primary" onPress={onFinish}>
+      <Acts>
+        <Button variant="primary" big onPress={onFinish}>
           Finish setup
         </Button>
-      </div>
+      </Acts>
     </StepPage>
   );
 }

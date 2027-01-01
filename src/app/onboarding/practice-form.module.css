@@ -1,7 +1,7 @@
-/* The practice run's application (SPEC 4.1, step 7): a card of plain fields, the employer's, with
-   fillfree's tag saying it's practice. It's someone else's page, so it isn't drawn in fillfree's
-   look: its title in the text face, not fillfree's display face, and its corners a plain form's,
-   not the panel's. Its colours are a site's own too, neutral greys with no navy in them. */
+/* The practice run's application (SPEC 4.1, step 7): a sheet of plain fields, the employer's, white
+   in both themes, with fillfree's tag saying it's practice. It's someone else's, so it isn't drawn
+   in fillfree's look: its title in the text face, not fillfree's display face, and its colours a
+   site's own, neutral greys with no navy in them. */
 
 .form {
   display: flex;
@@ -9,10 +9,10 @@
   gap: var(--space-4-5);
   box-sizing: border-box;
   padding: var(--space-6) var(--space-7) var(--space-7);
-  border: var(--border-hairline) solid var(--site-edge);
-  border-radius: var(--radius-input);
+  border-radius: var(--radius-paper);
   background: var(--site);
   color: var(--site-text);
+  box-shadow: var(--paper-shadow-high);
 }
 
 .head {

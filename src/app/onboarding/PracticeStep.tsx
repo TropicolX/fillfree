@@ -6,8 +6,8 @@ import { withTheirs } from '../panel/sections-left';
 import { fill } from '../../page/fill/fill';
 import type { ProfilesRepository } from '../../profiles/profiles-repository';
 import type { SettingsRepository } from '../../storage/settings';
-import { Highlighter } from '../../ui/components/Brand';
 import { fillPace } from '../../ui/components/moment';
+import { Fold, send } from '../../ui/components/Plane';
 import { answersOf } from '../answers';
 import { PRACTICE_EMPLOYER, PRACTICE_POSTING, practiceJob } from './practice';
 import { narrate, type Filled } from './narrate';
@@ -22,6 +22,7 @@ import { whichBrowser } from './pin-words';
 import { sentenceOf } from './why';
 import { draftWords, historyOf, type WhyDraft, type WhyRequest } from './why-draft';
 import { WhyCard, type WhyAnswer } from './WhyCard';
+import styles from './practice-step.module.css';
 
 interface Sources {
   settings: Pick<SettingsRepository, 'get'>;
@@ -39,6 +40,20 @@ const isControl = (element: Element | null): element is Control =>
   element instanceof HTMLInputElement ||
   element instanceof HTMLTextAreaElement ||
   element instanceof HTMLSelectElement;
+
+/** How much bigger than a small application's plane a whole form's is. */
+const PLANE = 2;
+
+/**
+ * The form folds into a plane and goes, from the middle of what's seen of it: it can be taller than
+ * the window.
+ */
+function sendOff(form: HTMLFormElement, fold: HTMLElement): Promise<void> {
+  const { top, bottom } = form.getBoundingClientRect();
+  const middle = (Math.max(top, 0) + Math.min(bottom, innerHeight)) / 2 - top;
+  fold.style.top = `${String(middle - fold.offsetHeight / 2)}px`;
+  return send(form, fold, { size: PLANE });
+}
 
 /** Empties a control as a person would, so the form hears it. */
 function empty(control: Control) {
@@ -65,9 +80,10 @@ const before = (steps: readonly Step[], read: Answers): PracticeRun => {
 
 /**
  * "watch it work." (SPEC 4.1, step 7): the practice run, a made-up employer's application for the
- * job the person does, with fillfree's side panel beside it. "Fill it" runs the real engine on it
- * with what the person has told fillfree. It all shows once that's read, so the job title and the
- * panel's count never change under them.
+ * job the person does, a sheet on setup's desk, with fillfree's side panel beside it. "Fill it" runs
+ * the real engine on it with what the person has told fillfree; submitted, it folds into a plane and
+ * goes. It all shows once what they've told is read, so the job title and the panel's count never
+ * change under them.
  */
 export function PracticeStep({
   bar,
@@ -95,6 +111,8 @@ export function PracticeStep({
   const [planned, setPlanned] = useState<readonly Step[]>([]);
   const [whyControl, setWhyControl] = useState<string>();
   const form = useRef<HTMLFormElement>(null);
+  const fold = useRef<HTMLDivElement>(null);
+  const isSent = useRef(false);
   // The controls filled on this visit, each shown filling as it's added.
   const [filled, setFilled] = useState<ReadonlySet<string>>(new Set());
   // The field being written now, which alone has fillfree's ring (DESIGN 7).
@@ -196,11 +214,13 @@ export function PracticeStep({
     running.current = true;
     stopping.current = false;
     startedAt.current ??= performance.now();
-    setRun({ state: 'filling' });
+    const fieldsOn = planned.length;
+    setRun({ state: 'filling', at: filledSoFar() + 1, total: fieldsOn });
     void fillPractice(shown, answers, {
       pace: fillPace(),
       onFilling: (element) => {
         setWriting(element.id);
+        setRun({ state: 'filling', at: filledSoFar() + 1, total: fieldsOn });
       },
       onFilled: (element, step) => {
         remember(element);
@@ -313,103 +333,103 @@ export function PracticeStep({
   const asking = answered?.question ?? why?.field.label;
   const left = planned.filter((step) => step.by !== 'nobody').length;
   const job = answers === undefined ? undefined : practiceJob(answers.profile);
+  const submit = () => {
+    const shown = form.current;
+    if (shown === null || job === undefined || isSent.current) return;
+    isSent.current = true;
+    const started = startedAt.current;
+    const outcome = {
+      seconds: started === undefined ? undefined : secondsBetween(started, performance.now()),
+      filled: filledSoFar(),
+      fromYou: answered?.saved === true ? 1 : 0,
+      sent: { job, rows: sentRows(shown) },
+    };
+    const gone = fold.current === null ? Promise.resolve() : sendOff(shown, fold.current);
+    void gone.then(() => {
+      onSubmit(outcome);
+    });
+  };
   return (
     <StepPage
       bar={bar}
-      // The step's display headline, lowercase (DESIGN 4).
-      title={
-        <>
-          watch it{' '}
-          <Highlighter size="step" sweepAt={0}>
-            work.
-          </Highlighter>
-        </>
-      }
-      asideAs="panel"
-      aside={
-        job === undefined || run === undefined ? undefined : (
-          <PracticePanel
-            job={job}
-            // What's left is counted as it stands: an answer given in the card or the form counts.
-            run={run.state === 'filled' ? { ...run, yours: left } : run}
-            // The steps mark where the card asks, while it asks. Once its answer is in, the card
-            // stays only to say it was saved, and the steps follow what's left.
-            sections={
-              phase === 'ready'
-                ? withTheirs(sectionsOf(planned, phase, why?.topic, byCode))
-                : sectionsOf(planned, phase, why?.topic, byCode)
-            }
-            card={
-              asking === undefined ? undefined : (
-                <WhyCard
-                  key={asks}
-                  question={asking}
-                  speech={speech}
-                  write={
-                    draftWhy &&
-                    (async (taps, line, signal) => {
-                      // Their work and the job, so the answer can say where a want comes from.
-                      const byAi = await draftWhy(
-                        {
-                          taps,
-                          line,
-                          history:
-                            answers?.profile === undefined
-                              ? undefined
-                              : historyOf(answers.profile.experience),
-                          job,
-                          company: PRACTICE_EMPLOYER,
-                          posting: PRACTICE_POSTING,
-                        },
-                        signal,
-                      );
-                      return byAi === undefined
-                        ? { words: sentenceOf(taps, line), by: 'taps' }
-                        : { words: draftWords(byAi), by: 'ai', forJob: byAi.forJob };
-                    })
-                  }
-                  takeFocus={cardFocus}
-                  saved={answered?.saved}
-                  onUse={putWhy}
-                  onSkip={() => {
-                    setSkipped(true);
-                    if (whyControl !== undefined) document.getElementById(whyControl)?.focus();
-                  }}
-                />
-              )
-            }
-            entries={narrate(log, clockTime)}
-            onFill={fillIt}
-            onStop={() => {
-              stopping.current = true;
-            }}
-            onUndo={undoFill}
-            onAddResume={onAddResume}
-          />
+      title="watch it work."
+      isHeld
+      deskAs="part"
+      desk={
+        job !== undefined && (
+          <div className={styles['sheet']}>
+            <PracticeForm
+              ref={form}
+              job={job}
+              filled={filled}
+              writing={writing}
+              asked={asked}
+              onInput={replan}
+              onSubmit={submit}
+            />
+            <Fold ref={fold} />
+          </div>
         )
       }
     >
-      {job !== undefined && (
-        <PracticeForm
-          ref={form}
+      {job !== undefined && run !== undefined && (
+        <PracticePanel
           job={job}
-          filled={filled}
-          writing={writing}
-          asked={asked}
-          onInput={replan}
-          onSubmit={() => {
-            const started = startedAt.current;
-            onSubmit({
-              seconds:
-                started === undefined ? undefined : secondsBetween(started, performance.now()),
-              filled: filledSoFar(),
-              fromYou: answered?.saved === true ? 1 : 0,
-              sent: {
-                job,
-                rows: form.current === null ? [] : sentRows(form.current),
-              },
-            });
+          // What's left is counted as it stands: an answer given in the card or the form counts.
+          run={run.state === 'filled' ? { ...run, yours: left } : run}
+          // The steps mark where the card asks, while it asks. Once its answer is in, the card
+          // stays only to say it was saved, and the steps follow what's left.
+          sections={
+            phase === 'ready'
+              ? withTheirs(sectionsOf(planned, phase, why?.topic, byCode))
+              : sectionsOf(planned, phase, why?.topic, byCode)
+          }
+          card={
+            asking === undefined ? undefined : (
+              <WhyCard
+                key={asks}
+                question={asking}
+                speech={speech}
+                write={
+                  draftWhy &&
+                  (async (taps, line, signal) => {
+                    // Their work and the job, so the answer can say where a want comes from.
+                    const byAi = await draftWhy(
+                      {
+                        taps,
+                        line,
+                        history:
+                          answers?.profile === undefined
+                            ? undefined
+                            : historyOf(answers.profile.experience),
+                        job,
+                        company: PRACTICE_EMPLOYER,
+                        posting: PRACTICE_POSTING,
+                      },
+                      signal,
+                    );
+                    return byAi === undefined
+                      ? { words: sentenceOf(taps, line), by: 'taps' }
+                      : { words: draftWords(byAi), by: 'ai', forJob: byAi.forJob };
+                  })
+                }
+                takeFocus={cardFocus}
+                saved={answered?.saved}
+                onUse={putWhy}
+                onSkip={() => {
+                  setSkipped(true);
+                  if (whyControl !== undefined) document.getElementById(whyControl)?.focus();
+                }}
+              />
+            )
+          }
+          entries={narrate(log, clockTime)}
+          onFill={fillIt}
+          onStop={() => {
+            stopping.current = true;
           }}
+          onUndo={undoFill}
+          onAddResume={onAddResume}
         />
       )}
     </StepPage>

@@ -1,110 +1,58 @@
-/* Onboarding's AI step (SPEC 4.1, step 2), as its reference lays it out. Every value is a token. */
+/* Setup's AI step (SPEC 4.1, step 2; DESIGN.md section 7, "Setup on their own paper"): the ways to
+   give fillfree an AI. Every value is a token. */
 
-/* The ways in: the two SPEC 2.3 recommends, then the list of the others under them. */
+/* Their plan, or else free models, and under them the way to the rest. */
 .ways {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
-}
-
-/* The plan they pay for, or else free models: side by side, one under the other where there isn't
-   room for both. */
-.lead {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(var(--connect-card-min), 100%), 1fr));
-  gap: var(--space-4);
+  gap: var(--space-3-5);
+  margin-top: var(--space-8);
 }
 
-/* "Other ways", a ruled list, each way a row with its button at its end. */
-.others {
-  display: flex;
-  flex-direction: column;
-}
-
-.othersTitle {
-  margin: 0;
-  padding-bottom: var(--space-3);
-  border-bottom: var(--border-hairline) solid var(--card-edge);
-  color: var(--panel-muted);
-  font: var(--type-field-label);
-}
-
-.othersTitle[hidden] {
+.ways[hidden],
+.few[hidden] {
   display: none;
 }
 
-/* A way in's place, the card filling it; folded away once another is chosen. It's the card's
-   container, so a card can lay itself out for the room it's given. */
+/* A card's container, so it can lay itself out for the room it's given. */
 .cell {
   display: grid;
   container-type: inline-size;
 }
 
-.cell[hidden] {
-  display: none;
-}
-
-/* Either part, once everything in it has folded away, takes no room, so what's in use leads. */
-.lead:not(:has(> .cell:not([hidden]))),
-.others:not(:has(> .cell:not([hidden]), > .fold:not([hidden]))) {
-  display: none;
-}
-
-/* Under the two answers, "Other ways to connect", which opens the rest under it. Opened, it's the
-   list's title, ruled as the title was. Its words sit on the line the title's did, its target
-   reaching into the space round, so opening it doesn't push the list down. */
-.fold {
-  display: flex;
-}
-
-.foldTitle > button {
-  margin-block: calc(-1 * var(--target-line-inset));
-}
-
-.fold:has([aria-expanded='true']) {
-  padding-bottom: var(--space-3);
-  border-bottom: var(--border-hairline) solid var(--card-edge);
-}
-
-.fold[hidden] {
-  display: none;
-}
-
-.foldTitle {
-  margin: 0;
-  font: inherit;
-}
-
-/* The one in use, once the others fold away: the row is its own, so it never stands alone in half
-   of it, the rest empty. */
-.ways[data-folded] .lead > .cell:not([hidden]) {
-  grid-column: 1 / -1;
-}
-
-.actions {
+.or {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-6);
+  gap: var(--space-2-5);
   align-items: center;
+  margin-top: var(--space-1);
+  font: var(--type-link);
 }
 
-/* With nothing connected, the way on: who it's for, what still works and the link, one line in
-   the cards' voice ("Not paying?"). */
-.without {
-  margin: 0;
-  color: var(--panel-muted);
-  font: var(--type-choice-line);
-  text-wrap: pretty;
+.or > span {
+  margin-right: var(--space-1-5);
 }
 
-.without strong {
-  color: var(--panel-text);
-  font-weight: 600;
+/* The other ways, two by two. */
+.few {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--connect-card-min), 100%), 1fr));
+  gap: var(--space-3-5);
+  margin-top: var(--space-8);
 }
 
-/* Its target reaches into the lines round, so a line it wraps onto keeps the paragraph's leading. */
-.without > button {
-  margin-block: calc(-1 * var(--target-line-inset));
+/* What their AI is given, and what it's doing with their resume. */
+.private {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+}
+
+.private svg {
+  flex-shrink: 0;
+}
+
+.read {
+  min-height: 1lh;
 }
 
 /* What a card is doing while it connects, on a line of its own above "stop". */
@@ -112,21 +60,6 @@
   flex: 1 1 100%;
   margin: 0;
   color: var(--panel-text);
-  font: var(--type-choice-line);
-}
-
-/* The read's line, and its code under it where the read failed. */
-.read {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-/* What the person's AI is doing with their resume, under the cards: quiet, as background work is,
-   even when it didn't work out, since fillfree tries again by itself. */
-.reading {
-  margin: 0;
-  color: var(--panel-muted);
   font: var(--type-choice-line);
 }
 
@@ -167,11 +100,9 @@
   height: var(--icon-chatgpt-mark);
 }
 
-/* "how this works", a link-like button inside a card's note, with room above it for its focus
-   ring, which would otherwise cross the line before. */
+/* "How this works", a link-like button at the end of a card's line. */
 .more {
   display: inline-block;
-  margin-top: var(--space-1);
   padding: 0;
   border: none;
   background: none;
@@ -201,15 +132,4 @@
 
 .moreText[hidden] {
   display: none;
-}
-
-/* Heard, not seen: the live region that says each change aloud. */
-.spoken {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  clip-path: inset(50%);
 }

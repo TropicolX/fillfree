@@ -10,7 +10,7 @@ import moment from '../../ui/components/moment.module.css';
 import { Paper } from '../../ui/components/Paper';
 import { Steps, type Step } from '../../ui/components/Progress';
 import { overJob } from '../panel/job-named';
-import { finishOf, markedOf, statusOf, type RunState } from '../panel/run-words';
+import { fillingWords, finishOf, markedOf, statusOf, type RunState } from '../panel/run-words';
 import { RunSaid } from '../panel/RunSaid';
 import { PRACTICE_EMPLOYER } from './practice';
 import styles from './practice-panel.module.css';
@@ -73,9 +73,15 @@ export function PracticePanel({
       <header className={styles['header']}>
         <PanelLogo />
         {run.state === 'filling' && (
-          <Button variant="stop" compact onPress={onStop} ref={stop}>
-            Stop
-          </Button>
+          <span className={styles['going']}>
+            {/* The line under it says once, to screen readers, that it's filling. */}
+            {run.at !== undefined && run.total !== undefined && (
+              <span aria-hidden="true">{fillingWords({ at: run.at, total: run.total })}</span>
+            )}
+            <Button variant="stop" compact onPress={onStop} ref={stop}>
+              Stop
+            </Button>
+          </span>
         )}
         {/* Where "Stop" was, once there's nothing to stop: the fill, taken back (SPEC 5's trust). */}
         {(run.state === 'filled' || run.state === 'stopped') && (
@@ -97,7 +103,7 @@ export function PracticePanel({
             <RunSaid
               said={finishOf(run) ?? statusOf(run)}
               marked={markedOf(run)}
-              className={styles['status']}
+              className={`${styles['status'] ?? ''} ${run.state === 'filling' ? (styles['unseen'] ?? '') : ''}`}
             />
           )}
           <div className={styles['progress']}>

@@ -1,10 +1,9 @@
 /* The person's own paper, on setup's desk (DESIGN.md section 7): a white sheet in both themes, its
-   lines each cut at the sheet's edge, so what's on it is never taller than it. */
+   lines each cut at the sheet's edge, so what's on it is never taller than it. Where it lies and how
+   wide it is are its caller's. */
 
 .paper {
-  position: relative;
   box-sizing: border-box;
-  width: var(--own-paper-width);
   min-height: var(--own-paper-height);
   padding: var(--space-8);
   border-radius: var(--radius-paper);

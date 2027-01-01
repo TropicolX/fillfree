@@ -352,6 +352,12 @@
   line-height: normal;
 }
 
+/* Setup's word is a box as tall as its line, not as its letters. */
+.highlight[data-size='setup'] .inked::after,
+.highlight[data-size='setup'] .ahead::after {
+  line-height: inherit;
+}
+
 /* What the yellow has reached, in its ink: it comes in from the left with it, and stays. */
 .inked {
   animation: inked-window var(--moment-sweep) var(--ease-out) var(--at, 0s) backwards;
