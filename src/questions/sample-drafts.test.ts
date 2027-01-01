@@ -29,8 +29,9 @@ const NOT_IT = 'not an answer to it';
 /*
  * What code made of each draft their AI wrote live, in the set's order. The first five are told
  * from a story, the best of three versions (`telling/`). Q2 asks for a workflow moved to
- * automation, and Q4 for an obstacle on the way to a goal: the nearest Dana has to either is a
- * plugin that checks contrast, and her AI tells both from it. Tomás's Q4 is told in Spanish, whose
+ * automation, and the nearest Dana has is a plugin that checks contrast, which her AI tells it
+ * from. Q4 asks for an obstacle on the way to a goal, and her AI says that neither that story nor
+ * her next has one, so the capture card asks. Tomás's Q4 is told in Spanish, whose
  * "dos semanas" and "cinco días" his answer says in English, and only a figure in digits is held
  * against what somebody told in another language. Q7, Q9 to Q11, Q13 and Q14 ask what no note of
  * theirs says (cold outreach, a senior role's scope, the Nordic languages, design, a PhD or a
@@ -40,7 +41,7 @@ const NOT_IT = 'not an answer to it';
  */
 const OUTCOMES: Readonly<Record<string, readonly string[]>> = {
   Nell: [T, T, T, T, T, T, NOT_IT, T, NOT_IT, NOT_IT, NOT_IT, T, NOT_IT, NOT_IT],
-  Dana: [T, T, T, T, T, T, NOT_IT, T, NOT_IT, NOT_IT, NOT_IT, T, NOT_IT, NOT_IT],
+  Dana: [T, T, T, NOT_IT, T, T, NOT_IT, T, NOT_IT, NOT_IT, NOT_IT, T, NOT_IT, NOT_IT],
   Ines: [T, T, T, T, T, T, NOT_IT, NOT_IT, NOT_IT, NOT_IT, NOT_IT, T, NOT_IT, NOT_IT],
   Tomás: [T, T, T, T, T, T, NOT_IT, T, NOT_IT, NOT_IT, NOT_IT, T, NOT_IT, NOT_IT],
 };

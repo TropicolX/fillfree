@@ -16,9 +16,6 @@ export const toldAs = (...versions: readonly string[]) => ({
     sentences: (versions[at] ?? versions[0] ?? '').split(/(?<=[.!?]) /u).map((text) => ({
       text,
       from: EVERY_FACT,
-      added: '',
-      without: '',
-      instead: [],
     })),
   })),
 });

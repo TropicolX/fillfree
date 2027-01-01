@@ -636,7 +636,7 @@ describe('writing an answer', () => {
   });
 
   it('tells a story three ways, and shows the best', async () => {
-    const said = (text: string) => ({ text, from: [1], added: '', without: '', instead: [] });
+    const said = (text: string) => ({ text, from: [1] });
     const made = { sentences: [said(STORY), said('My manager was impressed.')] };
     const wrote = theirAi([{ value: { versions: [made, { sentences: [said(STORY)] }] } }]);
     expect(await writeAnswer(answering(ONE_PART), wrote.ask)).toMatchObject({

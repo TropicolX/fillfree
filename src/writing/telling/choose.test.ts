@@ -21,13 +21,10 @@ const TELLING: Telling = {
   examples: EXAMPLES,
 };
 
-/** A sentence, from the facts it says, with what it adds. */
-const say = (text: string, from: number[] = [1], added = '', part?: number): Sentence => ({
+/** A sentence, from the facts it says. */
+const say = (text: string, from: number[] = [1], part?: number): Sentence => ({
   text,
   from,
-  added,
-  without: '',
-  instead: [],
   ...(part === undefined ? {} : { part }),
 });
 
@@ -35,7 +32,6 @@ const START = say('The night ferry had nobody down to open the ramp.', [1]);
 const DID = say(
   'I asked the day crew who could stay, because I didn’t want people stood out in the rain, and we swapped two of the breaks.',
   [2],
-  'because I didn’t want people stood out in the rain',
 );
 const END = say('It still sailed an hour late and some of the passengers were annoyed.', [3]);
 const GOOD: Version = { sentences: [START, DID, END] };
@@ -51,7 +47,7 @@ describe('an answer’s words', () => {
   it('go in the order they’re told, whichever part each is for', () => {
     expect(
       wordsOf({
-        sentences: [say('It broke.', [1], '', 2), say('It sailed.', [3], '', 1), say(' ', [1])],
+        sentences: [say('It broke.', [1], 2), say('It sailed.', [3], 1), say(' ', [1])],
       }),
     ).toBe('It broke. It sailed.');
   });
@@ -59,17 +55,17 @@ describe('an answer’s words', () => {
   it('have a paragraph for a part that’s long enough to be one', () => {
     const parts = [long('First'), long('Second'), 'It sailed.'];
     expect(
-      wordsOf({ sentences: parts.map((text, at) => say(text, [1], '', at + 1)) }).split('\n\n'),
+      wordsOf({ sentences: parts.map((text, at) => say(text, [1], at + 1)) }).split('\n\n'),
     ).toEqual([parts[0], `${parts[1] ?? ''} ${parts[2] ?? ''}`]);
     // A short one goes on with the next as well, at the start or after a long one.
     const [short, first, second] = ['It broke.', long('First'), long('Second')];
     const inTurn = (...texts: string[]) =>
-      wordsOf({ sentences: texts.map((text, at) => say(text, [1], '', at + 1)) }).split('\n\n');
+      wordsOf({ sentences: texts.map((text, at) => say(text, [1], at + 1)) }).split('\n\n');
     expect(inTurn(short, first, second)).toEqual([`${short} ${first}`, second]);
     expect(inTurn(first, short, second)).toEqual([first, `${short} ${second}`]);
     // One that's gone back to later is no paragraph: it would end in the middle of the telling.
     const back = [long('First'), long('Second'), long('Third')].map((text, at) =>
-      say(text, [1], '', [1, 2, 1][at] ?? 1),
+      say(text, [1], [1, 2, 1][at] ?? 1),
     );
     expect(wordsOf({ sentences: back })).not.toContain('\n');
   });
@@ -358,7 +354,7 @@ describe('the one that’s taken', () => {
     const thin: Version = {
       sentences: [
         say('There was nobody down for the ferry.', [1]),
-        say('I asked who could stay, because I didn’t want people stood in the rain.', [2], 'rain'),
+        say('I asked who could stay, because I didn’t want people stood in the rain.', [2]),
         say('It was late and some of them were annoyed, which I got.', [3]),
       ],
     };
@@ -366,26 +362,59 @@ describe('the one that’s taken', () => {
     expect(best([GOOD, thin])).toBe(0);
   });
 
+  it('has no pleasure on the end that they never said', () => {
+    const ending = (last: string, telling: Partial<Telling> = {}, part?: number) =>
+      judged({ sentences: [START, DID, say(last, [3], part)] }, { ...TELLING, ...telling }).words;
+    const sailed = 'It still sailed an hour late.';
+    const cut = (last: string) => last.slice(ending('').length).trim();
+    for (const tail of [
+      ', which I was really happy about.',
+      ', and I’m still pleased about that.',
+      " and I'm really proud of it.",
+      ', so I was glad!',
+      ', and I’m genuinely proud of it.',
+      ', which I am very glad of',
+      ', which is really nice to see.',
+      ', and it felt great.',
+      ', which still makes me really happy.',
+      ' and that made me so very happy!',
+      ', which was the bit I was proudest of.',
+      ', which is what I’m most pleased with.',
+    ])
+      expect(cut(ending(`${sailed.slice(0, -1)}${tail}`)), tail).toBe(sailed);
+    // All there is of a sentence goes with it, unless a part of the question has nothing else.
+    expect(ending('I’m still really proud of that.')).toBe(ending(''));
+    expect(ending('I’m still really proud of that.', {}, 2)).toContain('proud');
+    // Two sentences in one have one full stop left.
+    expect(cut(ending(`${sailed} And I was really happy with it.`))).toBe(sailed);
+    // It's somebody else's, not pleasure, what happened too, or theirs: they said it themselves.
+    for (const kept of [
+      'The crew said they were happy with it.',
+      'It sailed and I was glad to hand over the keys.',
+      'It sailed, and I was happy with it until the next one broke.',
+      'It sailed late, and I was not very happy about that.',
+      'It sailed late, which was not great.',
+      'It sailed late, which made me less happy.',
+      'It sailed late, which was the part I was least happy about.',
+      'It sailed late, and the crossing was good enough for them.',
+      'It sailed late, which was still not great.',
+      'It sailed late, and I was really not happy about it.',
+      'It sailed late, and it was no good.',
+      'It sailed late, which was far from good.',
+      'It sailed late, which was hardly great.',
+      'It sailed late, and I was just glad that nobody missed the crossing.',
+      'I was glad it still sailed.',
+    ])
+      expect(cut(ending(kept)), kept).toBe(kept);
+    const facts = [{ tells: 'said' as const, text: 'It sailed late. I was proud of the crew.' }];
+    expect(ending('It sailed, and I was proud of that.', { facts })).toContain('proud of that');
+  });
+
   it('stops on what happened, and not on what they made of it', () => {
     const looksBack: Version = {
       sentences: [...GOOD.sentences, say('I should have looked at the rota sooner, I think.', [])],
     };
     expect(best([looksBack, GOOD])).toBe(1);
-  });
-
-  it('has a thought in it, and not one beside every step', () => {
-    const none: Version = {
-      sentences: [
-        START,
-        say('I asked the day crew who could stay, and we swapped two of the breaks.', [2]),
-        END,
-      ],
-    };
-    expect(best([none, GOOD])).toBe(1);
-    const every: Version = {
-      sentences: GOOD.sentences.map((sentence) => ({ ...sentence, added: 'a thought' })),
-    };
-    expect(judged(every, TELLING).cost).toBeGreaterThan(judged(GOOD, TELLING).cost);
   });
 
   it('costs more for each thing that makes a worse answer', () => {
@@ -412,14 +441,8 @@ describe('the one that’s taken', () => {
       ],
       [
         'a bad ending nobody owns',
-        cost(
-          instead(
-            say(`${END.text.slice(0, -1)}, which was fair enough.`, [3], 'which was fair enough'),
-          ),
-        ),
-        cost(
-          instead(say(`${END.text.slice(0, -1)}, which was a shame.`, [3], 'which was a shame')),
-        ),
+        cost(instead(say(`${END.text.slice(0, -1)}, which was fair enough.`, [3]))),
+        cost(instead(say(`${END.text.slice(0, -1)}, which was a shame.`, [3]))),
         1.4,
       ],
       [
@@ -476,25 +499,10 @@ describe('the one that’s taken', () => {
     );
   });
 
-  it('is as they told it where they told it themselves, with no thought put in', () => {
-    const facts = [{ tells: 'said' as const, text: `${START.text} ${DID.text} ${END.text}` }];
-    const cost = (version: Version, telling: Partial<Telling> = {}) =>
-      judged(version, { ...TELLING, ...telling }).cost;
-    const plain: Version = { sentences: [START, { ...DID, added: '' }, END] };
-    expect(cost(plain, { facts })).toBe(cost(GOOD, { facts }));
-    expect(cost(plain)).toBeGreaterThan(cost(GOOD));
-    // A thought to end on is what they made of it, which they'd have said.
-    const ends: Version = {
-      sentences: [START, { ...DID, added: '' }, { ...END, added: 'annoyed' }],
-    };
-    expect(cost(ends, { facts })).toBeGreaterThan(cost(plain, { facts }));
-    expect(cost(ends)).toBeLessThan(cost(plain));
-  });
-
   it('is the one with fewest words that aren’t theirs, where they told it themselves', () => {
     const facts = [{ tells: 'said' as const, text: `${START.text} ${DID.text} ${END.text}` }];
     const saying = (more: string): Version => ({
-      sentences: [START, { ...DID, text: `${DID.text} ${more}`, added: '' }, END],
+      sentences: [START, { ...DID, text: `${DID.text} ${more}` }, END],
     });
     const plain = saying('');
     const cost = (version: Version, telling: Partial<Telling> = {}) =>
