@@ -244,10 +244,11 @@
   font: var(--type-small-strong);
 }
 
-/* While it loads: a still sheet at A4's proportions, the paper most resumes are on. */
+/* While it loads: a still sheet at A4's proportions, the paper most resumes are on, in the colour of
+   what's on its way, which parts from the desk in both themes. */
 .blankSheet {
   aspect-ratio: 210 / 297;
-  background: var(--upcoming-segment);
+  background: var(--coming);
 }
 
 /* A job's page: where the changes go while they're read, about as tall as a few rows. */

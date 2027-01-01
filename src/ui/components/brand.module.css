@@ -142,11 +142,13 @@
 }
 
 /* Forced colours keep neither its edge, a shadow, nor its fill, so it keeps its own there, in the
-   system's ink. */
+   system's ink. A brand ground is the system's too, so nothing of the logo's white is left on it. */
 @media (forced-colors: active) {
-  .filling {
+  .filling,
+  [data-surface='brand'] .filling {
     --edge: canvastext;
     --caret: canvastext;
+    --field: transparent;
 
     forced-color-adjust: none;
   }

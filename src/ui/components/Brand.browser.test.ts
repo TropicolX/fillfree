@@ -2,6 +2,7 @@ import { createElement, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, expect, it } from 'vitest';
+import { cdp, server } from 'vitest/browser';
 import '../tokens.css';
 import '../base.css';
 import { ending, withMotion } from '../browser-test-motion';
@@ -133,3 +134,32 @@ it('has the logo’s own colours on a brand ground, where its edge is its white 
   expect(getComputedStyle(mark).backgroundColor).toBe('rgb(255, 255, 255)');
   expect(caret().backgroundColor).toBe(INK);
 });
+
+it.runIf(server.browser === 'chromium')(
+  'keeps its edge and its fill where the system forces its colours, on a brand ground too',
+  async () => {
+    const forced = async (value: 'active' | 'none', scheme: 'dark' | 'light') => {
+      const features = [
+        { name: 'forced-colors', value },
+        { name: 'prefers-reduced-motion', value: 'reduce' },
+        { name: 'prefers-color-scheme', value: scheme },
+      ];
+      await cdp().send('Emulation.setEmulatedMedia', { features });
+    };
+    const ink = document.createElement('p');
+    ink.style.color = 'canvastext';
+    const { mark, caret } = wait('20px', 'brand');
+    document.body.append(ink);
+    try {
+      for (const scheme of ['light', 'dark'] as const) {
+        await forced('active', scheme);
+        const { color } = getComputedStyle(ink);
+        expect(getComputedStyle(mark).boxShadow).toContain(color);
+        expect(getComputedStyle(mark).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+        expect(caret().backgroundColor).toBe(color);
+      }
+    } finally {
+      await forced('none', 'light');
+    }
+  },
+);
