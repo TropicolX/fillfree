@@ -133,6 +133,24 @@ describe('the job a story is told for', () => {
     expect(at.read()).toBe(1);
   });
 
+  it('has the company’s name as the tracker has it, which its title may say after the job', async () => {
+    const at = reads(LINES, { jobId: 'job-7', company: 'Kelpline' });
+    const { shown } = await at.withPostingAt(
+      answering(TIME, 'stories'),
+      'https://harbourferries.example/careers/7',
+      'Dock Scheduler - Kelpline',
+    );
+    const job = { title: 'Dock Scheduler', company: 'Kelpline', posting: '' };
+    expect(shown?.job).toEqual(job);
+    // LinkedIn's titles say both, where nothing else does.
+    const linked = await reads(undefined).withPostingAt(
+      answering(TIME, 'stories'),
+      'https://www.linkedin.com/jobs/view/4100/',
+      'Dock Scheduler | Kelpline | LinkedIn',
+    );
+    expect(linked.shown?.job).toEqual(job);
+  });
+
   it('keeps what else the story is told beside', async () => {
     const told: Answering = { ...answering(TIME, 'stories'), shown: { beside: ['I like it.'] } };
     const { shown } = await reads(LINES).withPostingAt(told, AT, TITLE);
@@ -148,6 +166,8 @@ describe('the job a story is told for', () => {
       posting: '',
     });
     expect(await reads(LINES).withPostingAt(story, undefined, TITLE)).toEqual(story);
+    const nowhere = 'https://harbourferries.example/careers/7';
+    expect(await reads(LINES).withPostingAt(story, nowhere)).toEqual(story);
   });
 
   it('isn’t read for a note, which says the same whoever reads it', async () => {
@@ -155,5 +175,7 @@ describe('the job a story is told for', () => {
     const note = answering('What draws you to working on the water?');
     expect(await at.withPostingAt(note, AT, TITLE)).toEqual(note);
     expect(at.read()).toBe(0);
+    // Read for its language, and no more said of the job.
+    expect((await at.withPostingAt(answering(ABOUT), AT, TITLE)).shown).toBeUndefined();
   });
 });

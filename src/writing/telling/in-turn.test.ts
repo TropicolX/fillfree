@@ -82,6 +82,22 @@ describe('the shapes a person’s answers are told in', () => {
     expect(note).toEqual({ checked: written('first'), used: undefined, kept: {} });
   });
 
+  it('are of its own kind, with what else it’s told beside', async () => {
+    const { kept } = await told({}, answering(DISAGREED), written('first'));
+    const other = await told(kept, answering('Tell us about a mistake you made.'), undefined);
+    expect(other.used).toEqual([]);
+    let shown: Answering['shown'];
+    await inTurn(
+      { get: () => Promise.resolve({}), update: () => Promise.resolve() } as unknown as Settings,
+      { ...answering(DISAGREED), shown: { beside: ['I like it.'] } },
+      (one) => {
+        shown = one.shown;
+        return Promise.resolve(undefined);
+      },
+    );
+    expect(shown).toEqual({ beside: ['I like it.'], used: [] });
+  });
+
   it('never keep a story from being written, where they can’t be read or kept', async () => {
     const { checked, used } = await told('fails', answering(DISAGREED), written('first'));
     expect(checked).toEqual(written('first'));
