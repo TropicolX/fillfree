@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ProviderError } from '../../ai/errors';
 import { runTask, type Task } from '../../ai/run-task';
 import { scriptedProvider } from '../../ai/scripted-provider';
-import { BankEntry } from '../../bank/entry';
+import { BankEntry, UNNAMED_PLACES } from '../../bank/entry';
 import { EXAMPLES } from '../examples';
 import type { Answering, Told } from '../write';
 import { tellingOf, tellsStory, tellStory } from './tell';
@@ -94,6 +94,7 @@ describe('what a story is told from', () => {
             { id: 'f1', text: 'swapped two of the breaks', confirmed: true },
             { id: 'f2', text: 'four deckhands stayed', confirmed: true },
             { id: 'f3', text: 'two of them were new', confirmed: false },
+            { id: 'f4', text: 'the cook helped too', confirmed: true },
           ],
           taps: ['It didn’t work and I learned something'],
         },
@@ -102,6 +103,7 @@ describe('what a story is told from', () => {
     expect(facts).toEqual([
       { tells: 'said', text: WORDS },
       { tells: 'detail', text: 'four deckhands stayed' },
+      { tells: 'detail', text: 'the cook helped too' },
       { tells: 'ended', text: 'It didn’t work' },
     ]);
   });
@@ -153,6 +155,21 @@ describe('what a story is told from', () => {
     );
     expect(tellingOf(unsure).also).toEqual([expect.stringContaining('didn’t confirm')]);
     expect(tellingOf(answering()).also).toEqual([]);
+  });
+
+  it('asks for no place to be named where they only said what kind it was', () => {
+    const at = (kind: string, name: string) => {
+      const { where, also } = tellingOf(answering({}, { where: { kind, name } }));
+      return { where, also };
+    };
+    for (const [kind, name] of Object.entries(UNNAMED_PLACES))
+      expect(at(kind, name)).toEqual({ where: undefined, also: [`Where it happened: ${name}.`] });
+    expect(at('school', 'Saltmarsh University')).toEqual({
+      where: 'Saltmarsh University',
+      also: [],
+    });
+    // A company can be called anything.
+    expect(at('job', 'Volunteering').where).toBe('Volunteering');
   });
 
   it('has the job, the examples and how their answers opened', () => {
@@ -418,6 +435,24 @@ describe('what a story is told from', () => {
     expect(facts.map(({ text }) => text)).toEqual([
       expect.not.stringContaining('12'),
       'trained 14 deckhands on the 2 new ramps before the season',
+    ]);
+  });
+
+  it('gives a sum they corrected, said by how big it is', () => {
+    const rest =
+      'on fuel by moving the late Friday crossing over to the smaller ramp before the summer season';
+    const { facts } = tellingOf(
+      answering(
+        {},
+        {
+          words: `I saved the ferry company £5,000 ${rest} started.`,
+          facts: [{ id: 'f1', text: `saved the ferry company £50,000 ${rest}`, confirmed: true }],
+        },
+      ),
+    );
+    expect(facts.map(({ text }) => text)).toEqual([
+      expect.not.stringContaining('5,000'),
+      `saved the ferry company [a sum in the tens of thousands of pounds] ${rest}`,
     ]);
   });
 
