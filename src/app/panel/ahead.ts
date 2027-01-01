@@ -9,16 +9,11 @@ import type { Applying } from './seen';
  * on, as its card shows no draft.
  */
 export function aheadOf(seen: Applying, card: string | undefined): string | undefined {
-  const { steps, aside, resumeKept, kept, typed, held, drafts } = seen;
+  const { steps, aside, resumeKept, kept, typed, drafts } = seen;
   const draftOn = (card: string) => drafts.find(({ id }) => id === card);
   if (drafts.some(({ state }) => state === 'writing')) return undefined;
   if (card !== undefined && draftOn(card)?.state === 'waiting') return undefined;
-  const next = cardsFor(steps, {
-    resumeKept,
-    kept,
-    typed,
-    ...(held === undefined ? {} : { only: held }),
-  }).flatMap(({ id, last }) =>
+  const next = cardsFor(steps, { resumeKept, kept, typed }).flatMap(({ id, last }) =>
     id === card || last !== undefined || aside.includes(id) ? [] : (draftOn(id) ?? []),
   )[0];
   return next?.state === 'waiting' && next.missed === undefined ? next.id : undefined;

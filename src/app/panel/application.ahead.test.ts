@@ -116,12 +116,6 @@ describe('the draft written ahead of its card', () => {
     expect(made.stateOf('e6')).toBe('own');
   });
 
-  it('is only for what the agent stopped to ask, where it did', async () => {
-    const made = await beside(ADAPTED, SURPRISED);
-    expect(aheadOf({ ...made.now(), held: ['e6'] }, undefined)).toBe('e6');
-    expect(aheadOf({ ...made.now(), held: ['e1'] }, undefined)).toBeUndefined();
-  });
-
   it('is there after a run that was filling the form as it came', async () => {
     const made = await beside(NOTICE, ADAPTED);
     const page = Promise.withResolvers<undefined>();

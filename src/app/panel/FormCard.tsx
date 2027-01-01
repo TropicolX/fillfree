@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { Step } from '../../engine/plan';
 import { Paper } from '../../ui/components/Paper';
-import { aheadOf } from './ahead';
 import type { Seen } from './application';
 import type { ApplicationActions } from './application-actions';
 import { AskCard } from './AskCard';
@@ -22,7 +21,23 @@ import styles from './application.module.css';
  * view's: this is how it's asked.
  */
 export function FormCard({
-  seen,
+  seen: {
+    tabId,
+    title,
+    opening,
+    leftover,
+    found,
+    canTone,
+    changing,
+    story,
+    tap,
+    tellable,
+    resumable,
+    oneTaps,
+    ownTaps,
+    storyOffer,
+    drafts,
+  },
   card,
   again,
   asked,
@@ -78,28 +93,6 @@ export function FormCard({
   /** Takes the keyboard on, where the offer to keep new facts goes at "No thanks". */
   onLeave: () => void;
 }) {
-  const {
-    tabId,
-    title,
-    opening,
-    leftover,
-    found,
-    canTone,
-    changing,
-    story,
-    tap,
-    tellable,
-    resumable,
-    oneTaps,
-    ownTaps,
-    storyOffer,
-    drafts,
-  } = seen;
-  // The next card's draft is written while this one's being answered, so it's there as it comes.
-  const ahead = aheadOf(seen, card?.id);
-  useEffect(() => {
-    if (ahead !== undefined) onWriteDraft(ahead, true);
-  }, [ahead, onWriteDraft]);
   // The question that gets the story card asks for a story first (SPEC 4.14). Once it's closed,
   // the question's own card offers what they told it, to use or change.
   const forStory = again === undefined && card !== undefined && story?.id === card.id;
