@@ -1,10 +1,18 @@
-import { UNNAMED_PLACES, type Said, type StoryFields, type Where } from '../../bank/entry';
+import {
+  UNNAMED_PLACES,
+  type Said,
+  type Steps,
+  type StoryFields,
+  type Where,
+} from '../../bank/entry';
 import { labelOf } from '../../bank/label';
+import { asTold, given as stepsGiven } from '../../bank/steps';
 import type { Profile } from '../../profiles/profile';
 import { clausesOf } from '../../questions/clauses';
 import { MOST_FOLLOW_UPS } from '../../questions/gaps';
 import { kindsFor } from '../../questions/themes';
 import type { PillChoice } from '../../ui/components/pill-choices';
+import { unplaced } from '../../writing/people';
 import { sentence } from './how-you-work';
 
 /**
@@ -185,5 +193,29 @@ export function storyFields(story: StoryDraft, question?: string): StoryFields {
     questionKinds: kindsFor(question, given(story.spark)),
     // None, once each name they'd placed is out of their words, for a save to take them out too.
     ...('people' in story ? { people: [...(story.people ?? [])] } : {}),
+  };
+}
+
+/**
+ * What a story told by tapping keeps in the answer bank (SPEC 4.14, "Taps first, and the answer
+ * straight after"): its three steps as one telling, and apart. It's named by the first of them. A
+ * name in what they said themselves is said as "someone", as nothing more is asked of them: `known`
+ * is what their profile names, which is nobody.
+ */
+export function tappedFields(
+  steps: Steps,
+  { where, question, known = [] }: { where?: Where; question?: string; known?: readonly string[] },
+): StoryFields {
+  const all = stepsGiven(steps);
+  const theirs = all.filter(({ by }) => by === 'them').map(({ words }) => words);
+  return {
+    label: labelOf(all[0]?.words ?? ''),
+    words: asTold(steps),
+    where: where ?? null,
+    taps: [],
+    facts: [],
+    questionKinds: kindsFor(question),
+    people: unplaced(theirs, known).map(({ name }) => ({ name, as: 'someone' })),
+    steps,
   };
 }

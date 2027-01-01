@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Profile } from '../../profiles/profile';
-import { stepCount, stepsFor, storyFields, wheresFrom } from './story';
+import { stepCount, stepsFor, storyFields, tappedFields, wheresFrom } from './story';
 
 const job = (id: string, company: string, more: Record<string, unknown> = {}) => ({
   id,
@@ -183,5 +183,40 @@ describe('what a told story keeps', () => {
       facts: [],
       questionKinds: ['a-time-when'],
     });
+  });
+});
+
+describe('what a story told by tapping keeps', () => {
+  const steps = {
+    started: { words: 'The ramp was iced over and the ferry was due', by: 'tap' as const },
+    did: { words: 'I asked Femi to salt it, as Bo Lind was away', by: 'them' as const },
+    ended: null,
+  };
+
+  it('is its steps as one telling and apart, named by the first, on its question’s theme', () => {
+    const where = { kind: 'job' as const, name: 'Kelp Ferries' };
+    const question = 'Tell us about a time you disagreed with a teammate.';
+    expect(tappedFields(steps, { where, question, known: ['Bo Lind'] })).toEqual({
+      label: 'The ramp was iced over and the ferry was due',
+      words:
+        'The ramp was iced over and the ferry was due. I asked Femi to salt it, as Bo Lind was away.',
+      where,
+      taps: [],
+      facts: [],
+      questionKinds: storyFields({ words: 'It rained.' }, question).questionKinds,
+      people: [{ name: 'Femi', as: 'someone' }],
+      steps,
+    });
+  });
+
+  it('is named by the first step they gave, and is nowhere where they didn’t say', () => {
+    expect(tappedFields({ ...steps, started: null }, {})).toMatchObject({
+      label: 'I asked Femi to salt it, as Bo Lind was away',
+      where: null,
+    });
+    // A name fillfree or their AI put in a tap is nobody they named.
+    const tapped = { ...steps, did: { words: 'I asked Femi to salt it', by: 'tap' as const } };
+    expect(tappedFields(tapped, {}).people).toEqual([]);
+    expect(tappedFields({ started: null, did: null, ended: null }, {}).label).toBe('');
   });
 });

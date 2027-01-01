@@ -75,6 +75,21 @@ export const Said = z.object({
 });
 export type Said = z.infer<typeof Said>;
 
+/** One step of a story they told by tapping, in the words of the tap or in theirs (SPEC 4.14). */
+export const Step = z.object({
+  words: z.string().trim().min(1).max(3_000),
+  by: z.enum(['tap', 'them']),
+});
+export type Step = z.infer<typeof Step>;
+
+/** What it was about, what they did and how it ended: none where they skipped it. */
+export const Steps = z.object({
+  started: Step.nullable(),
+  did: Step.nullable(),
+  ended: Step.nullable(),
+});
+export type Steps = z.infer<typeof Steps>;
+
 const common = {
   id,
   createdAt: z.number().int().nonnegative(),
@@ -136,7 +151,12 @@ export const BankEntry = z.discriminatedUnion('shelf', [
     /** The saved job these are reasons for, or null for what they want next. */
     jobId: id.nullable().default(null),
   }),
-  z.object({ ...common, shelf: z.enum(['stories', 'how-i-work', 'about-me']) }),
+  z.object({
+    ...common,
+    shelf: z.enum(['stories', 'how-i-work', 'about-me']),
+    /** Where a story was told by tapping, its steps (`stepsOf`). */
+    steps: Steps.optional(),
+  }),
 ]);
 export type BankEntry = z.infer<typeof BankEntry>;
 
@@ -156,7 +176,7 @@ export type BankEntryInput =
 export type StoryFields = Pick<
   Exclude<BankEntry, { shelf: 'answers' } | { shelf: 'why' }>,
   'label' | 'words' | 'where' | 'taps' | 'facts' | 'questionKinds'
-> & { source?: BankEntry['source']; people?: BankEntry['people'] };
+> & { source?: BankEntry['source']; people?: BankEntry['people']; steps?: Steps };
 
 /**
  * Which profiles a new entry is offered under (SPEC 4.14): what's true about the person (stories,

@@ -3,7 +3,7 @@ import { runTask } from '../../ai/run-task';
 import { scriptedProvider } from '../../ai/scripted-provider';
 import { EXAMPLES } from '../examples';
 import { SHAPES } from './shapes';
-import { endsBadly, FITS, tellTask, type Telling } from './telling';
+import { endsBadly, FITS, isTold, tellTask, type Fact, type Telling } from './telling';
 
 /* The one request that tells a story three ways (SPEC 4.14), on a made-up deckhand's night. */
 
@@ -92,6 +92,36 @@ describe('the request that tells a story', () => {
     expect(said.user).toContain('keep the ones that sound like them');
     expect(said.user).toContain('joined to what they chose to do');
     expect(user).toContain('in other plain words than theirs');
+    expect(user).not.toContain('what’s in their own words');
+  });
+
+  it('says which step of a tapped story is in their own words, which tells any of it', async () => {
+    const theirs = { text: 'I asked and we sailed on the hour', isTheirs: true };
+    const facts: Fact[] = [
+      { tells: 'started', text: 'nobody was down to open the ramp' },
+      { tells: 'did', ...theirs },
+    ];
+    const { user } = await sent({ facts });
+    expect(user).toContain(
+      '1. How it started: nobody was down to open the ramp\n2. What they did, in their own words: I asked and we sailed on the hour',
+    );
+    expect(user).toContain('- what was going on [1, 2]');
+    expect(user).toContain('what you did and how it is now [2]');
+    expect(user).toContain('in other plain words than theirs');
+    expect(user).toContain('But what’s in their own words is the best there is');
+    // Told in their own words throughout, it's as any story of theirs is.
+    const all = await sent({ facts: facts.map((fact) => ({ ...fact, isTheirs: true })) });
+    expect(all.user).toContain('Every other sentence is theirs');
+    expect(all.user).not.toContain('in other plain words than theirs');
+  });
+
+  it('is told in their own words where they said it all themselves', () => {
+    const tap: Fact = { tells: 'did', text: 'asked the day crew' };
+    const theirs: Fact = { tells: 'ended', text: 'we sailed on the hour', isTheirs: true };
+    expect(isTold([tap, theirs])).toBe(false);
+    expect(isTold([theirs])).toBe(true);
+    expect(isTold([{ tells: 'said', text: 'We sailed.' }, tap])).toBe(true);
+    expect(isTold([])).toBe(false);
   });
 
   it('asks for no more than they told only where the length has room for that', async () => {
