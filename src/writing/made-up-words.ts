@@ -75,7 +75,9 @@ export const DONE: readonly Group[] = [
   [
     done(
       '(?:rang|phoned|on the phone)',
-      'called (?:him|her|them|my|our|the|a|up|back|round)',
+      'called (?:him|her|them|up|back|round)',
+      // But not what a thing is called: "it’s called a muster".
+      String.raw`(?<!(?:is|are|was|were|’s|’re|something|systems?|apps?|tools?|sites?|dish|games?|places?|projects?|program(?:me)?s?) )called (?:my|our|the|a)`,
       String.raw`(?:gave|had) (?:\p{L}+ ){0,2}a (?:call|ring)`,
       'had to (?:call|ring|phone)',
     ),
@@ -90,7 +92,12 @@ export const DONE: readonly Group[] = [
     any(String.raw`e-?mail\p{L}*|messag\p{L}+|text\p{L}*|slack\p{L}*|sent|wrote|notes?`),
   ],
   [
-    done('met (?:with|up|him|her|them|my|our|the)', 'sat down(?: with)?', 'had a (?:meeting|chat)'),
+    done(
+      // A deadline met is how it went, and no meeting.
+      String.raw`met (?:with|up|him|her|them|(?:my|our|the)(?! (?:\p{L}+ )?(?:deadline|date|target|goal|quota|budget|standard|need|demand)s?(?!\p{L})))`,
+      'sat down(?: with)?',
+      'had a (?:meeting|chat)',
+    ),
     any(
       String.raw`met|meet\p{L}*|sat|chat\p{L}*|talk\p{L}*|sp(?:oke|eak)\p{L}*|discuss\p{L}*`,
       String.raw`call\p{L}*|ask\p{L}*|t(?:old|ell)\p{L}*|show\p{L}*|walked|explain\p{L}*|listen\p{L}*`,
@@ -202,11 +209,18 @@ export const RESULTS: readonly Group[] = [
     ),
   ],
   [
-    unlessDenied('ahead of (?:time|schedule)|(?:on|in) time|on schedule'),
+    unlessDenied(
+      'ahead of (?:time|schedule)|(?:on|in) time|on schedule',
+      '(?:met|made|hit) (?:the|our|my|every) (?:deadline|date)s?',
+    ),
     any(
       String.raw`ahead|(?:on|in) time|on schedule|before (?:the )?(?:deadline|time|\p{L}+day)`,
-      '(?:met|made|hit) (?:the |our |my |that )?(?:deadline|date)|made it (?:in|on|for|by)',
+      '(?:met|made|hit) (?:the |our |my |that |every )?(?:deadline|date)s?|made it (?:in|on|for|by)',
     ),
+  ],
+  [
+    unlessDenied('(?:met|hit|beat) (?:the|our|my|every) (?:target|goal|quota)s?'),
+    any(String.raw`(?:met|hit|beat|made|reached|passed) (?:\p{L}+ )?(?:target|goal|quota)s?`),
   ],
   [
     unlessDenied(
@@ -250,7 +264,7 @@ const LIKELY = '(?:would|could|might|should|wouldn’t|couldn’t|’d)';
 /** A comma in a list of single words: "customers, drivers and suppliers", not "worried, rang and emailed". */
 const LISTED = String.raw`,(?= (?!(?:${NEXT}|${NEXT_DONE})(?!\p{L}))(?:\p{L}+(?:, \p{L}+)*,? )?(?:and|or) \p{L}+[.,;!?])`;
 /** A verb that's the same in the past, in what they'd do: "I’ll listen and put customers first". */
-const STILL_MEANT = String.raw`(?<=(?<!\p{L})(?:I|we)(?:(?: \p{L}+)? (?:want|like|love|prefer|hope) to|(?:’m| am) (?:keen|looking|hoping|excited) to|’ll| will| can| would|’d) [^.,;:!?()–—\n]*)(?:\p{L}+ly |also |just )?(?:put|read|set|cut)(?!\p{L})`;
+const STILL_MEANT = String.raw`(?<=(?<!\p{L})(?:I|we)(?:(?: \p{L}+)? (?:want|like|love|prefer|hope) to|(?:’m| am) (?:keen|looking|hoping|excited|happy|ready|eager) to|’ll| will| can| would|’d) [^.,;:!?()–—\n]*)(?:\p{L}+ly |also |just )?(?:put|read|set|cut)(?!\p{L})`;
 /** A thought goes on until the next thing that happened, or a mark that isn't inside a list. */
 const thought = (starts: string, ends: string) =>
   String.raw`(?:${starts})(?!\p{L})(?:(?! ${ends}(?:so|and|but|then|because) (?:then )?(?:(?:${NEXT})(?!\p{L})(?!(?:(?: \p{L}+){0,2} |)${LIKELY})|(?!${STILL_MEANT})${NEXT_DONE}(?!\p{L})))(?! - )(?:[^.,;:!?()–—\n]|${LISTED}))*`;
@@ -321,7 +335,7 @@ export const SOMEONE_DOES = new RegExp(
 );
 /** Them and somebody else, which is "we": "Sam and I tested it", "me and my mate". */
 export const WITH_SOMEONE = new RegExp(
-  String.raw`${STARTS}(?:(?:${SOMEBODY}|${NAME}) and (?:I|me|myself)|(?:[Mm]e|[Mm]yself) and (?:${SOMEBODY}|${NAME}))(?= \p{L})`,
+  String.raw`${STARTS}(?:(?:${SOMEBODY}|${NAME}) and (?:I|me|myself)|(?:I|[Mm]e|[Mm]yself) and (?:${SOMEBODY}|${NAME}))(?= \p{L})`,
   'gu',
 );
 
