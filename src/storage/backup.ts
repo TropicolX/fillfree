@@ -4,6 +4,7 @@ import { LIST_AS_LEFT } from '../job-board/list-as-left';
 import { SAVED_FROM_PAGE } from '../jobs/job';
 import { AppDb } from './db';
 import { MIGRATIONS, type Migration } from './migrations';
+import { room } from './room';
 import { DROP_INVALID_ROWS, ROW_SCHEMAS } from './row-schemas';
 
 export const CURRENT_SCHEMA_VERSION = MIGRATIONS.at(-1)?.version ?? 0;
@@ -172,6 +173,8 @@ async function migrateRows(
   const older = migrations.filter((m) => m.version <= file.schemaVersion);
   try {
     const scratch = new AppDb(name, older);
+    // A copy of everything is written here first, so this is where a full disk stops a restore.
+    room.watch(scratch);
     try {
       const known = new Set(scratch.tables.map((table) => table.name));
       const unknown = Object.keys(file.tables).filter((table) => !known.has(table));
