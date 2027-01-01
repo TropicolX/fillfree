@@ -58,7 +58,7 @@ function numberedParts(words: string): { lead: string; parts: string[] } | undef
  * What asks a thing: a question, or a sentence that tells them to ("Describe …", "Tell us …"),
  * after a word that only softens it ("Please describe …", "Briefly, tell us …").
  */
-const ASKS =
+export const ASKS =
   /^(?:(?:please|briefly|also|now|then|finally|in [^,]{1,40},)\s+)*(describe|tell|explain|share|give|list|walk|outline|include|name|summari[sz]e)\b/i;
 
 /** How a question's own language asks, where that isn't English. */
@@ -72,7 +72,7 @@ interface Reading {
   joined?: string;
 }
 
-function readingOf(asking: AskingIn | undefined): Reading {
+export function readingOf(asking: AskingIn | undefined): Reading {
   if (asking === undefined) return {};
   const asks = `(?:${asking.asks.join('|')})(?!${LETTER})`;
   const nothing = asking.asksNothing.length === 0 ? '' : `(?!${asking.asksNothing.join('|')})`;
@@ -202,101 +202,6 @@ function joinedAsks(sentence: string, reading: Reading): string[] {
 function tidy(part: string): string {
   const trimmed = part.replace(/^[\s,;:-]+|[\s,;:]+$/g, '');
   return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
-}
-
-/** What only makes telling them to a question: "Can you tell us about a time …?" */
-const POLITELY =
-  /^(?:can|could|would|will) you (?:please |briefly )?(?=(?:tell|describe|share|give|talk|walk)\b)/i;
-
-/**
- * How each language says that it's any one thing they're to tell: "a time", "something you built",
- * "about when". What's told to them in any other way ("describe your role", "tell us what you did")
- * asks for something of its own.
- */
-const ANY_ONE: Readonly<Record<Language, string>> = {
-  en: [
-    'an?(?! (?:\\p{L}+ )?(?:bit|little|overview|summary|description|outline|list|link|typical|idea|estimate)(?!\\p{L}))',
-    'one(?! (?:of your|thing you would)(?!\\p{L}))',
-    'any(?! experience(?!\\p{L}))',
-    'some(?:thing)?',
-    '(?<=about )when',
-    'your (?:most (?!recent)\\p{L}+|(?!interest|request|latest)\\p{L}+est|best|worst)(?! (?:strengths?|weakness(?:es)?)(?!\\p{L}))',
-    // "The hardest project you led", but not "the best way to reach you".
-    'the (?:most (?!recent)\\p{L}+|(?!latest)\\p{L}+est|best|worst)(?= (?!way to)(?:[\\p{L}-]+ ){1,5}you(?!\\p{L}))',
-  ].join('|'),
-  de: 'eine?[mnr]?|etwas',
-  fr: "une?|quelque chose|l[’']une?",
-  es: 'una?|algo|algún|alguna',
-  nl: 'een|iets',
-  pt: 'uma?|algo|alguma?',
-  it: "un[ao]?|un[’']\\p{L}+|qualcosa|(?<=di )quando",
-  sv: 'en|ett|något|(?<=om )när',
-  no: 'en|et|ei|noe',
-  da: 'en|et|noget',
-};
-
-const ASKED_IN_ENGLISH = ['what', 'why', 'how', 'where', 'when', 'which', 'who'];
-/** Words that join a clause to what's told as often as they ask: "en situation, hvor …". */
-const WHERE_OR_WHEN = new Set(
-  'where when wo wann où quand dónde cuándo waar wanneer onde quando dove när hvor når hvornår'.split(
-    ' ',
-  ),
-);
-
-/** Whose it is, in any of them: "describe your role on a crew" isn't any one thing. */
-const WHOSE =
-  'the|your|ihre?[rnms]?|deine?[rnms]?|eure?[rnms]?|votre|vos|ton|ta|tes|tus?|sus?|tuo|tua|suo|sua|je|jouw|uw|seu|teu|din|ditt|dina|dine|er|ert|deres|jeres';
-
-/** After these "a …" isn't what's told: "in a few words", "a link to one …", "leading a …". */
-const NOT_THE_STORY =
-  '(?:in|en|em|i)(?! (?:detail|détail|detalle|detalhe))|if|whether|link|ob|si|\\p{L}+ing';
-
-/** After "a …" or "something", what asks about them and not for a story: "etwas über sich". */
-const ABOUT_THEM =
-  ' (?:(?:\\p{L}+ )?(?:introduction|explanation|überblick|einblick|beschreibung|zusammenfassung|aperçu|résumé|description|descripción|resumen|overzicht|beschrijving|samenvatting|resumo|descrição|descrizione|panoramica|riassunto|beskrivning|sammanfattning|översikt|beskrivelse|sammendrag|oversikt|resumé|oversigt)|about|über|sur|sobre|over|di|su|om)';
-
-/** What asks only for a reason, which nobody can give for a story that isn't told. */
-const WHY = new RegExp(
-  `^[¿\\s]*(?:why|warum|wieso|weshalb|pourquoi|por qu[eé]|porquê|waarom|perché|varför|hvorfor)(?!${LETTER})`,
-  'iu',
-);
-
-/** A part that asks for a story and nothing of it yet: "Tell us about a time …", "Describe a project …". */
-function asksForStory(asked: string, language: Language): boolean {
-  const part = asked.replace(POLITELY, '');
-  // Its own language first: "describe" tells in Spanish as it does in English.
-  const own = ASKING_IN[language];
-  const { tells } = readingOf(own);
-  const [read, telling, asks] =
-    own !== undefined && tells?.test(part) === true
-      ? ([language, tells, own.asks] as const)
-      : (['en', ASKS, ASKED_IN_ENGLISH] as const);
-  const word = (words: readonly string[]) => `(?:${words.join('|')})(?!${LETTER})`;
-  const asking = word(asks.filter((one) => !WHERE_OR_WHEN.has(one)));
-  // A few small words on: "Tell us a bit about a time …", "Erzählen Sie uns von einer …".
-  const anyOne = `${telling.source}(?:[ -](?!${asking}|${word([WHOSE, NOT_THE_STORY])})\\p{L}+){0,4}[ -]${word([ANY_ONE[read]])}(?!${ABOUT_THEM}(?!${LETTER}))`;
-  return (
-    new RegExp(anyOne, 'iu').test(part) &&
-    // "Name one charity …" and "Include a statement …" are answered, not told.
-    !/^(?:(?:please|briefly|also) )*(?:name|list|include)\b/iu.test(part) &&
-    // "… a time you failed: what happened" asks something already.
-    !new RegExp(`(?:[:,;(–—]|\\s-)\\s*${asking}`, 'iu').test(part) &&
-    // ... and so does "… a project you led, your role in it", or "…, including what you did".
-    !new RegExp(
-      `(?:,|(?<!\\byou) and|\\bincluding) (?:${asking}|(?:your|the)(?!${LETTER}))`,
-      'iu',
-    ).test(part)
-  );
-}
-
-/**
- * The parts a story answers one at a time: all of them but a first that only asks for the story
- * ("Tell us about a time a plan fell through. What did you do, and how did it end?"), as telling it
- * is what answers that. Where all that's left is why, it's all of them.
- */
-export function partsOfStory(parts: readonly string[], language: Language = 'en'): string[] {
-  const [first = '', ...rest] = parts;
-  return rest.some((part) => !WHY.test(part)) && asksForStory(first, language) ? rest : [...parts];
 }
 
 /**
