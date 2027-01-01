@@ -160,6 +160,7 @@ describe('the people in their words', () => {
       ['She was angry at Tunde, a client of ours.', 'She was angry at a client of ours.'],
       ['He confided in Priya and I.', 'He confided in someone and I.'],
       ['In March Priya asked me to cover.', 'In March someone asked me to cover.'],
+      ['Then in March Priya asked me to cover.', 'Then in March someone asked me to cover.'],
       [
         'I was at Kelpline and Priya asked me to stay.',
         'I was at Kelpline and someone asked me to stay.',
