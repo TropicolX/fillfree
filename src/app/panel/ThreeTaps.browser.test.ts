@@ -252,6 +252,8 @@ describe('a story told in three taps', () => {
     await expect.element(page.getByRole('button', { name: 'Kelpline Ports' })).toHaveFocus();
     await press('Harbour Ferries');
     await expect.element(page.getByText('At Harbour Ferries')).toBeVisible();
+    // From the quieter four, too: another place has choices of its own, from the first of them.
+    await press('Something else');
     await press('Somewhere else');
     await expect.element(page.getByRole('button', { name: 'Harbour Ferries' })).toHaveFocus();
     await press('Harbour Ferries');
