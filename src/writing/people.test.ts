@@ -146,7 +146,7 @@ describe('the people in their words', () => {
       'I was running nights at Kelpline and I wanted one full month.',
       'I made a guide at the University of Saltmarsh who still use it.',
       'It used to be in Excel and I rebuilt it in Power BI.',
-      'I built it using Python and I got it working.',
+      'I built it using Kelpscript and I got it working.',
       'We already used Knotwise and I could start that day.',
       'On the client, React Query kept the last results.',
       'It renders on the client, React draws the rest.',

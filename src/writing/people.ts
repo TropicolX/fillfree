@@ -92,7 +92,7 @@ const ROLE_AFTER = new RegExp(
 
 /**
  * Words just before a name that make it where they were or what they used, and not someone: "at
- * Harbour Ferries", "at Kelp & Line", "in Excel", "using Python". Not where it's done to a person:
+ * Harbour Ferries", "at Kelp & Line", "in Excel", "using Knotwise". Not where it's done to a person:
  * "shouted at Tunde", "confided in Priya".
  */
 const NOT_SOMEONE =
