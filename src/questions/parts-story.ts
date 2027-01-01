@@ -116,7 +116,7 @@ function asksForStory(asked: string, language: Language): boolean {
   const plain = `(?:${ONE[read]})(?: |(?<=[’']))(?:(?!${word(`${SMALL}|for|and`)})[\\p{L}’'-]+,? ){0,5}${word(HAPPENED[read])}(?!${WOULD}|${THEIRS})`;
   const didIt = `(?:(?:an?|one|something|${MOST})(?!${LETTER})${BETWEEN}|(?<=about )when) you${DID}(?!${LETTER})`;
   const story = new RegExp(
-    `(?:${telling})(?: (?:${SMALL})(?!${LETTER}))* (?:${read === 'en' ? `${plain}|${didIt}` : plain})`,
+    `(?:${telling})(?:[ -](?:${SMALL})(?!${LETTER}))* (?:${read === 'en' ? `${plain}|${didIt}` : plain})`,
     'iu',
   ).exec(part);
   if (story === null) return false;
