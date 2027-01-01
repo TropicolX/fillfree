@@ -279,6 +279,21 @@ describe('the request that writes an answer', () => {
     expect(user).toContain('Where it happened: their job at Harbour Ferries.');
   });
 
+  it('says the same whatever a story of its own would be told beside', async () => {
+    const answering: Answering = {
+      question: 'Tell us about a time you moved something over.',
+      entry: entry({ words: 'I moved 400 berths over in the Kelpline migration.' }),
+    };
+    const other = 'I onboarded Kelpline and trained the team.';
+    const alone = await asked(answering);
+    expect(alone.user).toContain('in the Kelpline migration');
+    for (const shown of [
+      { stories: [entry({ id: 'story-2', words: other })] },
+      { beside: [other] },
+    ])
+      expect(await asked({ ...answering, shown })).toEqual(alone);
+  });
+
   it('says what the question names as it is, as no one', async () => {
     const { user } = await asked({
       question: 'Tell us about a time you used Kubernetes under pressure.',

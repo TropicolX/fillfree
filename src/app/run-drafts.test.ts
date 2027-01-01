@@ -106,17 +106,21 @@ describe('a queued run’s drafts', () => {
       headline: 'Payments engineer',
       skills: [{ id: 'k1', name: 'Rust' }],
     });
+    const resumes: (string | undefined)[] = [];
     const from = async (profile: Profile | undefined) => {
       const { write, asked } = drafts([technical, writing], undefined, {
         profile: () => Promise.resolve(profile),
       });
       await write([{ id: 'q1', question: hard }], AT);
+      resumes.push(asked[0]?.resume);
       return asked.map(({ entry }) => entry.id);
     };
 
     expect(await from(engineer)).toEqual([technical.id]);
     // With no profile to go by, the newer.
     expect(await from(undefined)).toEqual([writing.id]);
+    // The resume goes with it, where there is one.
+    expect(resumes).toEqual([expect.stringContaining('Rust'), undefined]);
   });
 
   it('writes from a note on another shelf for every question it fits', async () => {
@@ -135,6 +139,52 @@ describe('a queued run’s drafts', () => {
       { id: 'q1', words: `Written: ${howIWork.words}`, from: howIWork.id },
       { id: 'q2', words: `Written: ${howIWork.words}`, from: howIWork.id },
     ]);
+  });
+
+  it('tells each story beside their others that fit, and what the form’s other drafts say', async () => {
+    const stories = [
+      story('I swapped the ferry rota round in a day when two crews were off sick.'),
+      story('I moved the night crossing to the morning when the fog came in.'),
+      story('I rewrote the safety drill for the new boats in a week.'),
+    ];
+    const { write, asked } = drafts(stories);
+
+    await write(
+      [
+        { id: 'q1', question: ADAPT },
+        { id: 'q2', question: 'Tell us about a time you solved a problem for a passenger.' },
+      ],
+      AT,
+    );
+    const [first, second] = asked;
+    // Its own, and the one no question here has.
+    const others = first?.shown?.stories?.map(({ id }) => id) ?? [];
+    expect(others).toHaveLength(2);
+    expect(others).not.toContain(second?.entry.id);
+    expect(first?.shown?.beside).toEqual([]);
+    expect(second?.shown?.beside).toEqual([`Written: ${first?.entry.words ?? ''}`]);
+  });
+
+  it('tells a later page’s story beside what an earlier page’s says, unless it’s private or gone since', async () => {
+    const beside = async (since: (one: BankEntry) => readonly BankEntry[]) => {
+      const stories = [
+        story('I swapped the ferry rota round in a day when two crews were off sick.'),
+        story('I moved the night crossing to the morning when the fog came in.'),
+      ];
+      let bank: readonly BankEntry[] = stories;
+      const { write, asked } = drafts(() => Promise.resolve(bank));
+      await write([{ id: 'q1', question: ADAPT }], AT);
+      bank = stories.flatMap((one) => (one.id === asked[0]?.entry.id ? since(one) : [one]));
+      await write(
+        [{ id: 'q2', question: 'Tell us about a time you solved a problem for a passenger.' }],
+        AT,
+      );
+      expect(asked).toHaveLength(2);
+      return asked[1]?.shown?.beside;
+    };
+    expect(await beside((one) => [one])).toEqual([expect.stringMatching(/^Written: I /)]);
+    expect(await beside((one) => [{ ...one, private: true }])).toEqual([]);
+    expect(await beside(() => [])).toEqual([]);
   });
 
   it('never tells one story twice in an application, on its next page either', async () => {

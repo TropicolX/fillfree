@@ -1,8 +1,7 @@
 import { entriesFor, notesOf, storiesOf } from '../app/panel/drafts';
 import { writeAnswer, type Checked } from '../writing/checked';
-import { namedOn } from '../writing/people';
+import { knownOf } from '../writing/known';
 import type { Ask } from '../writing/rewrite';
-import { jobsOf } from '../writing/tense';
 import { voiceFor, voiceLines } from '../writing/voice';
 import type { Answering, Told } from '../writing/write';
 import { trackOf } from './best-fit';
@@ -62,8 +61,8 @@ export async function draftedFor(
       entry,
       ...(voice.length === 0 ? {} : { voice }),
       polish: 'polish',
-      jobs: jobsOf(profile),
-      named: namedOn(profile),
+      ...knownOf(profile),
+      shown: { stories: storiesOf(entry, fit) },
     };
     checked = await writeAnswer(answering, ask);
     if (checked?.ok !== false || checked.why !== 'not an answer to it') break;

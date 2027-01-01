@@ -14,6 +14,7 @@ import {
   typedOnCard,
   type Answering,
   type FromProfile,
+  type Shown,
   type Told,
 } from '../../writing/write';
 import type { Card } from './cards';
@@ -97,6 +98,11 @@ interface Held {
    * a card keeps one change at most, of what's in the form now.
    */
   kept?: Promise<string | undefined>;
+  /**
+   * What they last filled in from its card, which is what the form has, and the entry it came from:
+   * the draft's is as it came, and both can be another's since.
+   */
+  filled?: { words: string; entry: Told };
   /** The reason given with "Not quite me" on the card (DESIGN 6): it takes no more after one. */
   reason?: NotQuite;
   /** What they found wrong with the last draft, where it's to be written again for it. */
@@ -167,6 +173,31 @@ export function drafting(
       (other) =>
         other.tabId === one.tabId && other.title === one.title && other.question !== one.question,
     );
+
+  /**
+   * What a story is told beside here (SPEC 4.14): their other stories that fit the question and no
+   * other here has, and what the form's other drafts say, as they left them. Each is as the bank has
+   * it now: a story deleted since is in neither, and a draft from one made private isn't shown.
+   */
+  const shownWith = (one: Held, entries: readonly BankEntry[]): Shown => {
+    const now = new Map(entries.map((entry) => [entry.id, entry]));
+    const others = besides(one);
+    const said = others.map(
+      ({ draft, entry, filled = { words: draft.box ?? draft.words, entry } }) => filled,
+    );
+    const taken = new Set([...others, ...said].map(({ entry }) => entry.id));
+    return {
+      stories: one.stories.flatMap(({ id }) => {
+        const story = now.get(id);
+        return story?.shelf !== 'stories' || taken.has(id) ? [] : [story];
+      }),
+      beside: said.flatMap(({ words, entry }) =>
+        words.trim() !== '' && (isPressed(entry) || now.get(entry.id)?.private === false)
+          ? [words]
+          : [],
+      ),
+    };
+  };
 
   /** The stories held on an application's questions, by question: each that a draft is from. */
   const storiesHeld = ({ tabId, title }: { tabId: number; title: string }): Map<string, string> =>
@@ -515,6 +546,7 @@ export function drafting(
               ...(again === undefined ? {} : { found: again }),
               ...(openings.length === 0 ? {} : { openings }),
               ...(one.answers.has(entry.id) ? { answersIt: true } : {}),
+              shown: shownWith(one, now?.entries ?? []),
               ...fromProfile(looks.get(JSON.stringify([one.tabId, one.title]))),
             };
       const voice = voiceLines(found, now?.chosen);
@@ -755,6 +787,7 @@ export function drafting(
     filled: (id: string, words: string): void => {
       const one = shown(id);
       if (one === undefined) return;
+      one.filled = { words, entry: one.entry };
       if (one.application !== undefined) {
         const from = isPressed(one.entry) || words.trim() === '' ? undefined : one.entry.id;
         records

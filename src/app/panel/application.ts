@@ -3,8 +3,7 @@ import { typedOf } from '../../bank/new-facts';
 import { leftoverFor, workedFor } from '../../companies/leftover';
 import { wordsFor } from '../../companies/here';
 import { trackOf } from '../../questions/best-fit';
-import { namedOn } from '../../writing/people';
-import { jobsOf } from '../../writing/tense';
+import { knownOf } from '../../writing/known';
 import { withEntry, type AddedEntry } from '../../engine/in-turn';
 import { plan, type Answers, type Step } from '../../engine/plan';
 import { runOn } from '../../engine/run';
@@ -572,13 +571,8 @@ export function createApplication({
       desk.adds = beside.adds ?? [];
       const writing = {
         profileId: read.profile?.id ?? null,
-        ...(read.profile === undefined
-          ? {}
-          : {
-              jobs: jobsOf(read.profile),
-              named: namedOn(read.profile),
-              track: trackOf(read.profile),
-            }),
+        ...knownOf(read.profile),
+        ...(read.profile === undefined ? {} : { track: trackOf(read.profile) }),
       };
       // No story twice in one application, nor one their AI said doesn't answer its question
       // (SPEC 4.14's fit check): the capture card knows which are taken.
