@@ -208,6 +208,36 @@ describe.each(Object.entries(AIS))('an answer %s types', (_, { ai, events, asks,
   });
 });
 
+it('tells all of an answer another Claude goes on with, in a block of its own', async () => {
+  const { ai, events } = AIS['Claude'] ?? {};
+  if (ai === undefined || events === undefined) throw new Error('No such AI.');
+  const [opens, starts, first, ...rest] = events(['{"score"', ':8', '2}']);
+  const at = (index: number, event: object | undefined) => ({ ...event, index });
+  const { answer, soFar } = await asked(
+    ai,
+    sentAs([
+      { ...opens },
+      at(0, starts),
+      at(0, first),
+      { type: 'content_block_stop', index: 0 },
+      {
+        type: 'content_block_start',
+        index: 1,
+        content_block: {
+          type: 'fallback',
+          from: { model: 'lark-1' },
+          to: { model: 'lark-8b' },
+        },
+      },
+      { type: 'content_block_stop', index: 1 },
+      at(2, starts),
+      ...rest.map((event) => ('index' in event ? at(2, event) : event)),
+    ]),
+  );
+  expect(soFar).toEqual(['{"score"', '{"score":8', '{"score":82}']);
+  expect(answer).toMatchObject({ ok: { value: { score: 82 } } });
+});
+
 it('reads an answer whole from a server that sends a shape no other way', async () => {
   const { ai } = AIS['OpenRouter, or a server of their own'] ?? {};
   if (ai === undefined) throw new Error('No such AI.');

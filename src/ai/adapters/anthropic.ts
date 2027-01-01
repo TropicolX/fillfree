@@ -125,6 +125,9 @@ export function anthropic(config: AnthropicConfig): Provider {
       const format = betaZodOutputFormat(request.schema);
       const { signal, onText } = request;
       const { output_config: effort, ...rest } = params(request, MAX_TOKENS);
+      // Added up here: the SDK's own text so far is only the block being typed, and an answer another
+      // model goes on with has more than one.
+      let typed = '';
       try {
         const message =
           onText === undefined
@@ -138,8 +141,9 @@ export function anthropic(config: AnthropicConfig): Provider {
                     { ...rest, output_config: { ...effort, format: shapeAlone(format) } },
                     { signal },
                   )
-                  .on('text', (_, soFar) => {
-                    onText(soFar);
+                  .on('text', (more) => {
+                    typed += more;
+                    onText(typed);
                   }),
               );
         throwIfRefused(message);
