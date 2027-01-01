@@ -8,8 +8,9 @@ import { openingOf, openingsFor } from './openings';
 import type { Answering, Told } from './write';
 
 /*
- * Every draft the panel writes, without its tell-tales (SPEC 4.14): a made-up deckhand's story,
- * drafts written by a scripted AI, and the request that rewrites the sentences that trip.
+ * A draft from a note, without its tell-tales (SPEC 4.14): a made-up deckhand's, drafts written by a
+ * scripted AI, and the request that rewrites the sentences that trip. A story is told another way
+ * (`telling/tell.ts`).
  */
 
 const STORY = 'The night rota kept breaking, so I redrew it, ran it and trained the new starters.';
@@ -21,7 +22,7 @@ function entry(fields: Record<string, unknown> = {}): Told {
     createdAt: 1,
     updatedAt: 1,
     profileId: null,
-    shelf: 'stories',
+    shelf: 'how-i-work',
     words: STORY,
     ...fields,
   }) as Told;
@@ -30,6 +31,8 @@ function entry(fields: Record<string, unknown> = {}): Told {
 const answering = (fields: Record<string, unknown> = {}, more: Partial<Answering> = {}) => ({
   question: QUESTION,
   entry: entry(fields),
+  // Known to answer it, so the request doesn't ask.
+  answersIt: true,
   ...more,
 });
 

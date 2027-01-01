@@ -101,7 +101,7 @@ const SEARCHING_TAKES_AT_MOST = 60_000;
  * How long the draft on a question's card waits for their AI, in ms (DESIGN 6): the card says it's
  * writing meanwhile, and offers their own words after.
  */
-const WRITING_TAKES_AT_MOST = 20_000;
+const WRITING_TAKES_AT_MOST = 45_000;
 
 /** The side panel (the sidebar in Firefox). Its theme is set before the first paint, as the dashboard's is. */
 async function start() {
@@ -408,7 +408,7 @@ async function start() {
     }),
     // A question the bank covers, written from one entry on their AI and checked in code, with one
     // more request where a sentence trips a tell-tale (SPEC 4.14): each let go when its card is
-    // skipped, or after 20 seconds, and logged against the application it's for. A story is told to
+    // skipped, or after 45 seconds, and logged against the application it's for. A story is told to
     // whoever reads for the job, and in another shape than their last; a question too short to tell
     // its language is answered in its posting's.
     write: async (answering, { signal, application }) =>

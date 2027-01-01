@@ -46,7 +46,7 @@ import { inTurn } from '../writing/telling/in-turn';
  */
 
 /** How long one draft's request may take, as on the side panel. */
-const WRITING_TAKES_AT_MOST = 20_000;
+const WRITING_TAKES_AT_MOST = 45_000;
 
 /** The services for each queued application's run, in its tab. */
 export function queueServices(): (item: QueueItem, tabId: number) => AgentServices {
