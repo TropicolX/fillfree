@@ -110,7 +110,8 @@ export function fitOf(answer: string, tapped: Tapped): Fit {
   const words = isEnglish ? asThey(written, told) : written;
   const habits = habitsIn(words, { theirs: given, isEnglish });
   const isBullets = rules.some(({ kind }) => kind === 'bullets');
-  const madeUp = madeUpIn(words, {
+  // A numbered list counts its own points, and no more than that.
+  const madeUp = madeUpIn(words.replace(/^[ \t]*\d+[.)](?=[ \t])/gmu, '-'), {
     told,
     asked: question,
     known: [question, job?.title ?? ''].join('\n'),

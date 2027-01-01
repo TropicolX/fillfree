@@ -171,6 +171,14 @@ describe('whether an answer from taps is one to show', () => {
     for (const bullet of ['- Turned out it was a day old.', '4) Checked the board each day.']) {
       expect(refused(`${list}\n${bullet}`, { rules: [{ kind: 'bullets' }] }), bullet).toBe('');
     }
+    const numbered = [...GOOD.split('. '), 'The rest went on the board as usual.']
+      .map((one, at) => `${String(at + 1)}. ${one}`)
+      .join('\n');
+    const resume = 'Fleet Planner at Kelpline.';
+    expect(refused(numbered, { rules: [{ kind: 'bullets' }], resume })).toBe('');
+    expect(
+      refused(`${numbered}\n6. We ran 45.`, { rules: [{ kind: 'bullets' }], resume }),
+    ).toContain('“45”');
     expect(refused(`${GOOD} That was at [pier name].`)).toContain('words in brackets');
     expect(refused('')).toContain('it was empty');
   });
