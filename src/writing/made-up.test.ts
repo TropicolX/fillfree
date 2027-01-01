@@ -547,6 +547,24 @@ describe('what a draft made up', () => {
       'I wanted it tested on the deck crew.',
     ])
       expect(said(fair), fair).toEqual([]);
+    // Having set about it says who did it as well.
+    for (const alone of [
+      'I decided to test it on the deck crew.',
+      'I then decided to quickly test it on the deck crew.',
+      'I started testing it on the deck crew.',
+      'I pushed to swap two breaks.',
+    ])
+      expect(said(alone), alone).toHaveLength(1);
+    for (const fair of [
+      'I decided to ask them to stay.',
+      'I decided to open the gate.',
+      'I decided it could wait.',
+    ])
+      expect(said(fair), fair).toEqual([]);
+    // They said that themselves, whoever did it after.
+    expect(
+      madeUpIn('I decided to test it.', { told: 'I decided on it, and we tested it.' }),
+    ).toEqual([]);
     // What somebody else did is no more theirs.
     expect(madeUpIn('I salted it.', { told: 'I waited, and they salted it.' })).toEqual([
       { what: 'a bigger part', words: 'I salted' },
@@ -600,6 +618,26 @@ describe('what a draft made up', () => {
       'It’s what I do day to day.',
     ])
       expect(madeUp(added), added).toEqual([]);
+  });
+
+  it('is a few of what they said was one', () => {
+    const said = (answer: string, told: string) =>
+      madeUpIn(answer, { told }).map(({ what, words }) => `${what}: ${words}`);
+    for (const few of ['A few', 'Several', 'Another few long', 'A couple of'])
+      expect(said(`${few} weeks went by.`, 'It took a week.'), few).toEqual([
+        'a length of time: weeks',
+      ]);
+    expect(said('It went on for a few days.', 'We answered them every day.')).toHaveLength(1);
+    for (const told of [
+      'It took two weeks.',
+      'It took weeks.',
+      'It was a two-week wait.',
+      'It was a 3 week wait.',
+    ])
+      expect(said('A few weeks went by.', told), told).toEqual([]);
+    // Said as they said it, or of one of them alone.
+    expect(said('It took a week.', 'It took two weeks.')).toEqual([]);
+    expect(said('I like weeks like that.', 'It took a week.')).toEqual([]);
   });
 
   it('is an ending better than theirs', () => {

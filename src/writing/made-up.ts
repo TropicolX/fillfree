@@ -213,7 +213,12 @@ function toldAsMine(text: string, told: string): string[] {
   const { mine, ours, theirs } = saidOf(told);
   const read = text.replace(WITH_SOMEONE, 'we and I');
   const done = [...read.matchAll(DOING)].filter(({ 0: words, 1: verb = '', index }) => {
-    const stem = stemOf(verb);
+    // "I decided to ship it" says who shipped it.
+    const [, next = verb] = SET_ABOUT.test(verb)
+      ? (THEN_DOING.exec(read.slice(index + words.length)) ?? [])
+      : [];
+    const isSaid = [mine, ours, theirs].some((said) => said.has(stemOf(verb)));
+    const stem = stemOf(isSaid ? verb : next);
     if (mine.has(stem)) return false;
     const [along = '', someone] = ALONGSIDE.exec(read.slice(index + words.length)) ?? [];
     const partner = someone?.split(' ').at(-1);
@@ -228,6 +233,11 @@ function toldAsMine(text: string, told: string): string[] {
   });
   return [...new Set(done.map(([words]) => words))];
 }
+
+/** What's said before a doing, and is none by itself: "I decided to ship it", "I started testing". */
+const SET_ABOUT =
+  /^(?:decided|chose|pushed|managed|started|began|tried|helped|offered|opted|volunteered|fought)$/u;
+const THEN_DOING = /^ (?:to )?(?:\p{L}+ly )?((?<= to (?:\p{L}+ly )?)\p{L}+|\p{L}+ing(?!\p{L}))/u;
 
 /** What it was that's "with" somebody: "the mix-up with the customer" */
 const THING_WITH = /^.* ([\p{L}’-]+) (?:with|alongside) /u;
@@ -251,12 +261,24 @@ const toldWith = (told: string, stem: string, partner: string): boolean =>
         (part.match(/\p{L}+/gu) ?? []).some((word) => stemOf(word) === stem),
     );
 
+/** More than one, before a unit that says only one: "a two-week wait". */
+const SEVERAL =
+  'two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|few|several|many|multi';
+
 /** Each length of time a text says, with what accounts for it: its own unit, one or many. */
 const timesIn = (text: string): Group[] =>
-  [...new Set([...text.matchAll(TIME)].map(([unit]) => unit.toLowerCase()))].map((unit) => [
-    any(unit),
-    SAME_TIME.find((same) => same.test(unit)) ?? anyJoined(...saysUnit(unit.replace(/s$/u, ''))),
-  ]);
+  [...new Set([...text.matchAll(TIME)].map(([unit]) => unit.toLowerCase()))].map((unit) => {
+    const one = unit.replace(/s$/u, '');
+    // "A few weeks" is more than "a week" was.
+    const isFew = any(`(?:few|several|couple of|many) (?:\\p{L}+ )?${one}s`).test(text);
+    return [
+      any(unit),
+      SAME_TIME.find((same) => same.test(unit)) ??
+        (isFew && unit !== one
+          ? anyJoined(unit, `(?:\\p{N}+|${SEVERAL})[ -]${one}`)
+          : anyJoined(...saysUnit(one))),
+    ];
+  });
 
 /**
  * The last of a draft where their story ended with something not right and the draft doesn't say

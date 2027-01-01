@@ -61,6 +61,12 @@ export function stemsOf(text: string): Set<string> {
   );
 }
 
+/** How many of some text's words that carry what it says are in nothing they gave. */
+export function wordsBeyond(text: string, given: string): number {
+  const theirs = stemsOf(given);
+  return [...stemsOf(text)].filter((stem) => !theirs.has(stem)).length;
+}
+
 /** How much of a fact some text has, from none (0) to all of its words (1). */
 export function shareOf(fact: string, text: string): number {
   const wanted = [...stemsOf(fact)];

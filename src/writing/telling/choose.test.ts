@@ -491,6 +491,31 @@ describe('the one that’s taken', () => {
     expect(cost(ends)).toBeLessThan(cost(plain));
   });
 
+  it('is the one with fewest words that aren’t theirs, where they told it themselves', () => {
+    const facts = [{ tells: 'said' as const, text: `${START.text} ${DID.text} ${END.text}` }];
+    const saying = (more: string): Version => ({
+      sentences: [START, { ...DID, text: `${DID.text} ${more}`, added: '' }, END],
+    });
+    const plain = saying('');
+    const cost = (version: Version, telling: Partial<Telling> = {}) =>
+      judged(version, { ...TELLING, facts, ...telling }).cost;
+    // A short thought is no more than one is.
+    expect(cost(saying('It bugged me, honestly.'))).toBeCloseTo(cost(plain));
+    const five = saying('Kettles rattle whenever lanterns swing.');
+    expect(cost(five)).toBeCloseTo(cost(plain) + 1);
+    expect(best([five, plain], { facts })).toBe(1);
+    // Where it was, and what the question or the request says, are words it was given.
+    for (const given of [
+      { where: 'Kettles Rattle Whenever' },
+      { question: 'Kettles rattle whenever?' },
+      { also: ['Kettles rattle whenever.'] },
+    ])
+      expect(cost(five, given), JSON.stringify(given)).toBeLessThan(cost(five) - 0.9);
+    // What they tapped is in fillfree's words, and is to be said in others.
+    const tapped = { facts: TELLING.facts };
+    expect(cost(five, tapped) - cost(plain, tapped)).toBeLessThan(0.5);
+  });
+
   it('says where it was, past its first words', () => {
     const where = 'Kelp Ferries';
     const first: Version = {

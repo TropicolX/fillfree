@@ -3,7 +3,7 @@ import { brokenBy, wordsIn } from '../../questions/rules';
 import { opensStock } from '../as-a-letter';
 import { echoesIn } from '../echoes';
 import { habitsCost, habitsIn, readsAsMachine } from '../habits';
-import { shareOf } from '../kept';
+import { shareOf, wordsBeyond } from '../kept';
 import { madeUpIn, type MadeUpKind } from '../made-up';
 import { any, curled } from '../made-up-words';
 import { opensLike } from '../openings';
@@ -216,10 +216,14 @@ export function judged(written: Version, telling: Telling): Judged {
   return { version, words, refused, left, cost };
 }
 
+/** The words of its own that one short thought brings to a story told in theirs. */
+const WORDS_OF_A_THOUGHT = 3;
+
 /** What counts against a version beside its habits, less what it keeps of what they gave. */
 function costOf({ sentences }: Version, words: string, telling: Telling): number {
   const { facts, length } = telling;
   const told = facts.map(({ text }) => text).join('\n');
+  const known = [told, telling.question, telling.where ?? '', ...(telling.also ?? [])].join('\n');
   const thoughts = sentences.filter(({ added }) => added.trim() !== '').length;
   const last = sentences.at(-1);
   const count = wordsIn(words).length;
@@ -245,6 +249,11 @@ function costOf({ sentences }: Version, words: string, telling: Telling): number
     (last?.from.length === 0 ? 3 : 0) +
     (isToldByThem && last?.added.trim() !== '' ? 1.5 : 0) +
     (wordsIn(last?.text ?? '').length <= 6 ? 1.5 : 0) +
+    // Of three told from their own words, the one with the most that aren't is the one that has
+    // something in it they never said, of a kind no list of words could have.
+    (isToldByThem && !isTranslated(telling)
+      ? 0.5 * Math.max(0, wordsBeyond(words, known) - WORDS_OF_A_THOUGHT)
+      : 0) +
     0.1 * over -
     6 * shareOf(told, words)
   );
