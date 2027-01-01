@@ -42,14 +42,15 @@ export function queueControl(
   settings: Pick<SettingsRepository, 'get' | 'set'>,
   browser: ControlBrowser,
 ): QueueControl {
-  // Kept and not heard of by the background, it hasn't started, or it's still going: put back as it
-  // was, so the page shows what's so, with the same button to press again.
-  const turn = async (on: boolean) => {
-    await settings.set('queueOn', on);
+  // Kept and not heard of by the background, it hasn't started: off again where it was off, so the
+  // page shows what's so, with the same button to press again.
+  const turnOn = async () => {
+    const was = await settings.get('queueOn');
+    await settings.set('queueOn', true);
     try {
       await browser.tell();
     } catch (error) {
-      await settings.set('queueOn', !on);
+      if (!was) await settings.set('queueOn', false);
       throw error;
     }
   };
@@ -62,13 +63,17 @@ export function queueControl(
         void browser.permissions.request({ permissions: ['power'] }).catch(() => false);
       }
       void settings.set('queueCountsFrom', Date.now()).catch(() => undefined);
-      return turn(true);
+      return turnOn();
     },
     resume: (first) => {
       // What comes first says itself where it fails; where only this does, "Start" is there.
-      first.then(() => turn(true)).catch(() => undefined);
+      first.then(turnOn).catch(() => undefined);
     },
-    stop: () => turn(false),
+    stop: async () => {
+      await settings.set('queueOn', false);
+      // Off is what stops it. The background looks now, or within the minute if it didn't hear.
+      await browser.tell().catch(() => undefined);
+    },
     keptAwake: async () =>
       browser.power !== undefined &&
       (await browser.permissions.contains({ permissions: ['power'] }).catch(() => false)),

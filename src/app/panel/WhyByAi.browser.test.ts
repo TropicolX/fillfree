@@ -5,7 +5,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { expectReportIt } from '../../errors/report-it.fixture';
 import type { Hook } from '../../research/hooks';
+import { backOnline, goOnline } from '../../ui/components/offline.fixture';
 import { TapCard, type Tapped } from './TapCard';
 import { HOOKS, whyAsks, whyDraft } from './why-here';
 
@@ -14,6 +16,7 @@ import { HOOKS, whyAsks, whyDraft } from './why-here';
 let root: Root | undefined;
 
 afterEach(() => {
+  backOnline();
   root?.unmount();
   root = undefined;
   document.body.replaceChildren();
@@ -159,6 +162,49 @@ describe('a why card their AI writes', () => {
     expect(asked).toHaveLength(2);
     asked[1]?.fail();
     await expect.element(page.getByLabelText('The answer')).toHaveValue(own());
+  });
+
+  it('says so where their AI couldn’t write it, and asks it again while the draft is as it was', async () => {
+    const { asked } = show();
+    await writeIt();
+    asked[0]?.fail();
+    const answer = page.getByLabelText('The answer');
+    await expect.element(answer).toHaveValue(own());
+    await expect.element(page.getByText(/^Your AI couldn’t write this one\./u)).toBeVisible();
+    await expectReportIt('E231', 'form');
+
+    const again = page.getByRole('button', { name: 'Ask my AI again' });
+    await userEvent.click(again);
+    await expect.element(page.getByRole('status')).toHaveTextContent('Writing it');
+    expect(answer.elements()).toEqual([]);
+    expect(asked).toHaveLength(2);
+    expect(asked[1]?.line).toBe('I grew up on the island ferries.');
+    asked[1]?.fail();
+    await expect.element(again).toBeVisible();
+
+    // Changed, it's their own words, which asking again would take away.
+    await userEvent.fill(answer, 'The people, and the water.');
+    await expect.element(again).not.toBeInTheDocument();
+    await userEvent.fill(answer, own());
+    await userEvent.click(again);
+    asked[2]?.answer(THEIRS);
+    await expect.element(answer).toHaveValue(THEIRS);
+    await expect.element(page.getByText(/^Your AI couldn’t/u)).not.toBeInTheDocument();
+  });
+
+  it('says their AI answers once they’re back online, over each press that asks it', async () => {
+    const { asked } = show();
+    await writeIt();
+    asked[0]?.fail();
+    goOnline(false);
+    const words = 'Your AI answers once you’re back online.';
+    await expect
+      .element(page.getByRole('button', { name: 'Ask my AI again' }))
+      .toHaveAccessibleDescription(words);
+    await userEvent.click(page.getByRole('button', { name: 'Change my taps' }));
+    await expect
+      .element(page.getByRole('button', { name: 'Write it' }))
+      .toHaveAccessibleDescription(words);
   });
 
   it('shows all of a long draft, and all of it again as the panel narrows', async () => {

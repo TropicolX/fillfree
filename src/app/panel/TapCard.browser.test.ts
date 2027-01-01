@@ -20,6 +20,7 @@ import {
 } from '../../ui/components/draft-landing.fixture';
 import { fakeRecognition } from '../../speech/fake-recognition';
 import type { Hook } from '../../research/hooks';
+import { backOnline, goOnline } from '../../ui/components/offline.fixture';
 import type { Speech } from '../../ui/components/SayIt';
 import type { Hooks, SiteStep } from './HookTicks';
 import type { TapKind } from './seen';
@@ -32,6 +33,7 @@ import { expectMenuCoversLine, fromMenu, inMenu, more } from './more-menu.fixtur
 let root: Root | undefined;
 
 afterEach(() => {
+  backOnline();
   root?.unmount();
   root = undefined;
   document.body.replaceChildren();
@@ -1010,5 +1012,12 @@ describe('a why card’s look at the company’s site', () => {
       .toBeVisible();
     await expect.element(page.getByText(`“${sentence}”`)).toBeVisible();
     expect(page.getByText('Which of these matter to you?').all()).toEqual([]);
+  });
+
+  it('says nothing of the connection where no AI writes it', async () => {
+    show();
+    goOnline(false);
+    await expect.element(page.getByRole('button', { name: 'Write it' })).toBeVisible();
+    expect(page.getByText(/back online/u).elements()).toEqual([]);
   });
 });
