@@ -15,6 +15,7 @@ import {
   asksFit,
   confirmedIn,
   FOUND_WORDS,
+  sayingElse,
   sayingOf,
   theirWords,
   TIMING_WORDS,
@@ -101,17 +102,14 @@ export function tellingOf(answering: Answering): Telling {
   const { parts, rules, language } = askedOf(answering);
   const facts = factsOf(answering);
   // A story may keep its sums as told. What isn't that story never does.
-  const theirs = sayingOf(answering, false);
+  const theirs = sayingElse(answering);
   const theme = themeOf(question)?.id ?? 'any';
   const when = whenWords(entry.when);
   const timing = timingOf(entry, jobs);
   const stories = (shown.stories ?? [])
-    .filter((story) => !story.private && story.id !== entry.id)
+    .filter((story) => !story.private && story.id !== entry.id && story.words !== '')
     .slice(0, MOST_STORIES)
-    .map((story) =>
-      sayingOf(answering, story.exactFigures)(confirmedIn({ question, entry: story })).trim(),
-    )
-    .filter((story) => story !== '');
+    .map((story) => sayingOf(answering, story)(confirmedIn({ question, entry: story })).trim());
   const said = facts.map(({ text }) => text).join('\n');
   const also = [
     when === undefined ? undefined : `When: ${when}.`,
@@ -133,7 +131,9 @@ export function tellingOf(answering: Answering): Telling {
     ),
     examples: EXAMPLES,
     ...(shown.job === undefined ? {} : { job: shown.job }),
-    ...(answering.resume === undefined ? {} : { resume: theirs(answering.resume) }),
+    ...(answering.resume === undefined
+      ? {}
+      : { resume: sayingElse(answering, answering.resume)(answering.resume) }),
     stories,
     beside: (shown.beside ?? []).slice(-MOST_BESIDE).map(theirs),
     voice: voice.map(theirs),

@@ -137,6 +137,20 @@ describe('the people in their words', () => {
     }
   });
 
+  it('are someone after the title of their job, which stays, and a title alone is nobody', () => {
+    const crew = 'Crew Manager, and the Duty Manager too.';
+    for (const [words, as] of [
+      ['I reported to Store Manager Femi Bello.', 'I reported to Store Manager someone.'],
+      ['Reported to Femi Bello.', 'Reported to someone.'],
+      ['I asked Leadbetter.', 'I asked someone.'],
+      ['I asked Officer Bello.', 'I asked Officer someone.'],
+      ['Store Manager Femi Bello said yes.', 'Store Manager someone said yes.'],
+      ['I reported to Operations Manager.', 'I reported to Operations Manager.'],
+      ['I reported to Kelp Desk Supervisor.', 'I reported to Kelp Desk Supervisor.'],
+    ] as const)
+      expect(said(`${words} ${crew}`)).toBe(`${as} ${crew}`);
+  });
+
   it('are said as the person said who they are: first as they said it, then with “the”', () => {
     const told = [{ name: 'Tunde', as: 'a colleague' }];
     const text = 'I covered for Tunde. Tunde said it would hold.';
@@ -231,6 +245,16 @@ describe('the people the story card asks about', () => {
       { name: 'Tunde', shown: 'Tunde', sure: false },
       { name: 'Bello', shown: 'Mrs Bello', sure: true },
     ]);
+  });
+
+  it('are asked about by name after the title of their job', () => {
+    const names = (text: string) => unplaced([text]).map(({ name }) => name);
+    expect(names('I redrew the rota with Store Manager Femi.')).toEqual(['Femi']);
+    expect(names('I redrew the rota with Store Manager Femi Bello.')).toEqual(['Femi Bello']);
+    expect(names('I worked with Store Manager Femi and the Duty Manager.')).toEqual(['Femi']);
+    // A title alone is nobody's name, nor is a product's.
+    expect(names('I worked with the Duty Manager and Lead Developer on it.')).toEqual([]);
+    expect(names('I moved it with GitHub Actions.')).toEqual([]);
   });
 
   it('are never a company, a name at the start of a sentence, or someone already answered', () => {
