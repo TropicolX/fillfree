@@ -123,6 +123,7 @@ describe('the steps a card asks', () => {
       stepsHeld([step(choices, { many: true })], '')[0]?.many;
     expect(many(GOOD, ALSO)).toBe(true);
     expect(many(GOOD, ALSO, ['Late boats', 'The list was a day old.'])).toBe(false);
+    expect(stepsHeld([step([GOOD, ALSO], { many: false })], '')[0]?.many).toBe(false);
   });
 
   it('has only the question in a prompt, as the card says how to tap', () => {
@@ -134,6 +135,7 @@ describe('the steps a card asks', () => {
       'Pick the closest match.',
       'Choose one',
       'Tap all that apply, or skip if none.',
+      'Select all that apply.',
     ]) {
       expect(prompt(`${asked} ${how}`), how).toBe(asked);
     }
