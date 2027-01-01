@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest';
+import { saysItEnded, toldBesides } from './steps-told';
+
+/* What somebody has told already, in saying what was going on (SPEC 4.14): a step asked or not. */
+
+describe('what their words for what was going on tell besides', () => {
+  it('is nothing where they only say how things stood', () => {
+    for (const words of [
+      'My manager wanted to ship on Friday and our tests weren’t finished yet',
+      'My teammate wanted to rewrite the checkout and we had a release in two weeks',
+      'I was new on the ward and the nurse in charge had her own way of doing it',
+      'We were two people short on the night run and the boat was late coming in',
+      'I worked on a team of five and my manager and I disagreed about the plan',
+      'We had a customer who came in and shouted at everyone about the tickets',
+      'I joined the crew in May, and nobody had written anything down about the rota',
+      'I was tired and my manager asked for the numbers again',
+      'The crew was short on the night run and it all went fine in the end',
+    ])
+      expect(toldBesides(words), words).toEqual([]);
+  });
+
+  it('is what they did, where they say it, and not how it ended where they don’t', () => {
+    for (const words of [
+      'My mate wanted to move the night sailing and I didn’t, and I rang him about it',
+      'The release was slipping and I told my manager we’d be late and asked for two days',
+      'We argued for about two days and eventually I just called him to talk about it',
+      'I was worried about the rota and rang round everyone to see who could swap',
+      'The ramp kept icing over so we quickly asked if we could salt it at night',
+      'The skipper was ill, so I took the crossing. The weather got worse.',
+      'The skipper was ill, so I took the crossing. I’d never done it better.',
+      'Our lead left, so I took over. We kept the old rota for a week.',
+      'The ramp iced over, so I salted it. I told her the boat was late',
+      'I built my own sheet beside theirs, and now we had two of them to fill in',
+    ])
+      expect(toldBesides(words), words).toEqual(['did']);
+  });
+
+  it('is both, where they tell it all', () => {
+    for (const words of [
+      'I didn’t want to move it, so I rang him and we talked. In the end we moved it.',
+      'The release was slipping so I cut two features and we shipped the next week',
+      'The ramp kept icing over so I salted it every night, and it worked',
+      'We wanted different days, so I wrote both plans down and my manager went with hers',
+      'I forgot to book the crane. I rang the yard, they fitted us in, but we finished late',
+      'I rang the yard about the crane, and now I always book it a week before',
+      'I rang the yard about the crane, and now they ring us',
+      'I rang the yard about the crane. Eventually, after a week of it, it came.',
+      'I rang the yard about the crane and it didn’t help',
+      'I sat down with the new starters and finished up learning as much as they did, and I’ve learned to ask first',
+      'Two people rang in sick. I moved onto picking myself. Every boat left on time.',
+      "I wrote the code out again and it didn't work",
+    ])
+      expect(toldBesides(words), words).toEqual(['did', 'ended']);
+  });
+});
+
+it('hears how it ended in what they say they did', () => {
+  expect(saysItEnded('Rang him, talked it over, and in the end we moved the sailing')).toBe(true);
+  expect(saysItEnded('I asked her to show me. New starters made far fewer mistakes.')).toBe(true);
+  expect(saysItEnded('I told them the checks weren’t finished and we should wait')).toBe(false);
+  expect(saysItEnded('We agreed to try his plan, and I helped him build it')).toBe(false);
+  expect(saysItEnded('I asked her to show me. It wasn’t any better.')).toBe(false);
+  expect(saysItEnded('I’d like to make it better, so I asked her')).toBe(false);
+});

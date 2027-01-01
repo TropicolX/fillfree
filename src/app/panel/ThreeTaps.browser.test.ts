@@ -189,6 +189,10 @@ describe('a story told in three taps', () => {
     await expect.element(line()).toHaveValue(WHOLE);
     await press('Next');
     expect(done).toEqual([[{ started: theirs(WHOLE), did: null, ended: null }, KELPLINE]]);
+    // It stops listening as the card's done: nothing more goes in.
+    hears(`${WHOLE} And another thing`);
+    await expect.element(page.getByText(/^Listening/)).not.toBeInTheDocument();
+    await expect.element(line()).toHaveValue(WHOLE);
   });
 
   it('goes back to a step from what they tapped, with the rest kept', async () => {
@@ -272,6 +276,11 @@ describe('a story told in three taps', () => {
     await press(/the ramp iced over/);
     await press('Say where it was');
     await expect.element(page.getByRole('button', { name: 'Kelpline Ports' })).toHaveFocus();
+    // None of them fits: back, with it still nowhere.
+    await press('Back');
+    await expect.element(line()).toHaveFocus();
+    await expect.element(line()).toHaveValue('the ramp iced over');
+    await expect.element(page.getByRole('button', { name: 'Say where it was' })).toBeVisible();
     root?.unmount();
 
     const { done } = show({ at: null });

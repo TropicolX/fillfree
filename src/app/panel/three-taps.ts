@@ -3,7 +3,7 @@ import { STEPS } from '../../bank/steps';
 import type { Profile } from '../../profiles/profile';
 import { choicesFor, type StepChoices } from '../../questions/choices/choices';
 import { workAt } from '../../questions/choices/line-of-work';
-import { piecesIn } from '../../questions/gaps';
+import { saysItEnded, toldBesides } from '../../questions/steps-told';
 
 /*
  * How a story is told in three taps (SPEC 4.14, "Taps first, and the answer straight after"): what
@@ -56,14 +56,11 @@ export const NOTHING_YET: Telling = { given: {}, passed: [] };
  */
 const TELLS_IT = 12;
 
-/** The steps after this one that what they said at it tells too, by what a story's words have. */
-function toldBy({ words, by }: Step, at: StepName): StepName[] {
-  if (by === 'tap' || words.split(/\s+/u).length < TELLS_IT) return [];
-  const has = piecesIn(words);
-  return [
-    ...(at === 'started' && has.has('part') ? (['did'] as const) : []),
-    ...(has.has('ending') ? (['ended'] as const) : []),
-  ];
+/** The steps after this one that what they said at it tells too. */
+function toldBy({ words, by }: Step, at: StepName): readonly StepName[] {
+  if (at === 'ended' || by === 'tap' || words.split(/\s+/u).length < TELLS_IT) return [];
+  if (at === 'started') return toldBesides(words);
+  return saysItEnded(words) ? ['ended'] : [];
 }
 
 /** The steps nothing was given for, as what they said at one before says them too. */
@@ -84,7 +81,8 @@ export function nextStep(telling: Telling): StepName | undefined {
 
 /**
  * The story with a step given, or given again. A tap after it stays where it's still among that
- * step's choices: what goes with one moment may not go with another. What they said stays.
+ * step's choices, as what goes with one moment may not go with another, and where they haven't now
+ * said it in their own words. What they said stays.
  */
 export function withStep(
   telling: Telling,
@@ -92,17 +90,20 @@ export function withStep(
   step: Step,
   choices: (about: string) => Readonly<Record<StepName, StepChoices>>,
 ): Telling {
-  const given = { ...telling.given, [at]: step };
-  const passed = telling.passed.filter((each) => each !== at);
-  if (at !== 'started') return { given, passed };
-  const now = choices(step.words);
-  const stays = (after: 'did' | 'ended'): Partial<Record<StepName, Step>> => {
-    const one = given[after];
-    if (one === undefined) return {};
-    const { first, other } = now[after];
-    return one.by === 'them' || [...first, ...other].includes(one.words) ? { [after]: one } : {};
+  const now = at === 'started' ? choices(step.words) : undefined;
+  const told = toldBy(step, at);
+  const stays = (each: StepName, { words, by }: Step): boolean => {
+    if (each === 'started' || by === 'them') return true;
+    if (told.includes(each)) return false;
+    return now === undefined || [...now[each].first, ...now[each].other].includes(words);
   };
-  return { given: { started: step, ...stays('did'), ...stays('ended') }, passed };
+  const given: Telling['given'] = Object.fromEntries(
+    STEPS.flatMap((each) => {
+      const one = each === at ? step : telling.given[each];
+      return one !== undefined && (each === at || stays(each, one)) ? [[each, one]] : [];
+    }),
+  );
+  return { given, passed: telling.passed.filter((each) => each !== at) };
 }
 
 /** The story with a step that nothing's given for passed, and so not asked again. */
