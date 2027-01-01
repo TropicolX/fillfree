@@ -12,10 +12,16 @@ export type Length = readonly [least: number, most: number];
 /** What the facts' own words are multiplied by: said plainly, with one thought among them. */
 const LEAST = 1.15;
 const MOST = 1.6;
+/**
+ * Told in their own words, it's as long as they told it, and one thought longer at the most: an AI
+ * given more room than that says things twice, and whoever's hiring likes the tighter one better.
+ */
+const LEAST_TOLD = 0.95;
+const A_THOUGHT = 20;
 /** The shortest that reads as an answer, and the longest anybody types into a box unasked. */
 const SHORTEST = 40;
 const LONGEST = 120;
-/** ... or, where they told it at length themselves. */
+/** ... or, where there's a lot of it. */
 const LONGEST_TOLD = 160;
 /** The words in a sentence: a plain one's, and at the most, before it runs on. */
 const SENTENCE = 12;
@@ -32,15 +38,31 @@ const toFive = (words: number) => Math.round(words / 5) * 5;
 const under = (limit: number, fewest: number) =>
   Math.max(limit * 0.9, fewest < limit ? (fewest + limit) / 2 : 0);
 
+const wordsOf = (facts: readonly string[]) => wordsIn(facts.join('\n')).length;
+
+/**
+ * Whether it has to run longer than what they told with a thought beside it, as where the form asks
+ * for more than that, or they told it in a few words.
+ */
+export const asksForMore = ([least]: Length, facts: readonly string[]): boolean =>
+  least > wordsOf(facts) + A_THOUGHT;
+
 /**
  * The length for an answer from some facts, within what the question and its box ask: under a most,
  * with room to spare as an AI counts badly, and over a fewest.
+ * @param isTold Whether the facts are in their own words, and not fillfree's that they tapped.
  */
-export function lengthFor(facts: readonly string[], rules: readonly Rule[]): Length {
-  const given = facts.reduce((sum, fact) => sum + wordsIn(fact).length, 0);
+export function lengthFor(
+  facts: readonly string[],
+  rules: readonly Rule[],
+  isTold = false,
+): Length {
+  const given = wordsOf(facts);
   const longest = given > 90 ? LONGEST_TOLD : LONGEST;
-  let most = Math.min(longest, Math.max(SHORTEST * 1.4, toFive(given * MOST)));
-  let least = Math.min(most * 0.8, Math.max(SHORTEST, toFive(given * LEAST)));
+  const room = isTold ? given + A_THOUGHT : given * MOST;
+  const enough = given * (isTold ? LEAST_TOLD : LEAST);
+  let most = Math.min(longest, Math.max(SHORTEST * 1.4, toFive(room)));
+  let least = Math.min(most * 0.8, Math.max(SHORTEST, toFive(enough)));
   let fewestWords = 0;
   let fewestSentences = 0;
   for (const rule of rules) {

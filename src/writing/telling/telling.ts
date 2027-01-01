@@ -5,7 +5,7 @@ import { writeIn, type Language } from '../../questions/language';
 import type { Rule } from '../../questions/rules';
 import type { Example } from '../examples';
 import { any, curled, unlessNone } from '../made-up-words';
-import type { Length } from './length';
+import { asksForMore, type Length } from './length';
 import type { Shape, Tells } from './shapes';
 
 /*
@@ -193,7 +193,7 @@ const WENT_BADLY = [
     'too (?:long|late|slow)|longer than|slower|differently|ran out of|told off|cost (?:us|me|them)|had to (?:cancel|redo|start (?:again|over)|do it again|apologi[sz]e|pay)',
   ),
   any(
-    String.raw`(?:\p{L}+n’t|not|never|nobody|no one)(?! (?:have to|need|take long|only|sure)(?!\p{L}))(?: (?!(?:and|but|so) )\p{L}+){0,3} (?:work(?:ed|ing)?|happy|pleased|impressed|fixed|sorted|done|finish(?:ed)?|get (?:it|the|there|to)|ready|enough|right|perfect|great|good|ideal|agree[ds]?|convinced|change[ds]?|in time|on time|make it)`,
+    String.raw`(?:\p{L}+n’t|not|never|nobody|no one)(?! (?:have to|need|take long|only|sure)(?!\p{L}))(?: (?!(?:and|but|so) )\p{L}+){0,3} (?:work(?:ed|ing)?|happy|pleased|impressed|fixed|sorted|done|finish(?:ed)?|get (?:it|the|there|to)|ready|enough|right|perfect|great|good|ideal|agree[ds]?|convinced|change[ds]?|in time|on time|make it|(?:go|gone|end|turn(?:ed)? out) (?:(?:very|so|that|too|really|as|all that) )?(?:well|to plan|as planned))`,
     String.raw`only (?:\p{L}+ ){0,3}(?:half|part|some|one|a few|partly)|(?:half|partly) (?:done|finished|worked|fixed)`,
     String.raw`could(?: have|’ve) (?:gone|been|done) (?:\p{L}+ )?better|went along with it|still (?:\p{L}+n’t|not|got stuck|had to)|but (?:\p{L}+ )?had to|mis\p{L}+ed (?:it|the|one|a)`,
   ),
@@ -219,12 +219,28 @@ export const endsBadly = (facts: readonly Fact[]): boolean =>
 const OWNING =
   'It didn’t all end well, and an answer that only reports that sounds like somebody who didn’t care. So one of the thoughts you add is an honest one about it, joined to the sentence it belongs to: what they should have done or said, or why the other person had a right to be annoyed (“I should have rung them first really”, “which was fair enough, they’d waited an hour”). It’s only a thought: never something they did about it afterwards or do now, unless a fact says so. Ordinary and short, with no lesson in it.';
 
-/** How the facts go in: a tap is fillfree's words, so said in others; their own are the best there are. */
-const FACTS_IN = {
-  taps: 'Use every fact, down to the small particulars, in other plain words than theirs where you can do it without making it neater or vaguer.',
-  'their words':
-    'Use every fact that matters to the question, down to the small particulars. Where they told it in their own words, those are the best there are: keep the ones that sound like them, start where they start, and only put right what’s wrong. They’ve said what they thought, so add one thing from their head at most, in the middle, and nothing where it’s already there.',
+/** The one thought their own words have room for: the honest one, where it didn't all end well. */
+const ONE_THOUGHT = {
+  'ended well':
+    'Add one thing from their head at most, and put it where it counts: joined to what they chose to do, as why they went that way, which is what whoever’s hiring looks for. Nothing where they’ve said why already.',
+  'ended badly':
+    'Add one thing from their head at most: the honest one about how it ended, as below. Nothing where they’ve said so already.',
 } as const;
+
+/** How the facts go in: a tap is fillfree's words, so said in others; their own are the best there are. */
+const factsIn = (facts: readonly Fact[], length: Length): string =>
+  facts.some(({ tells }) => tells === 'said')
+    ? [
+        'Use every fact that matters to the question, down to the small particulars. Where they told it in their own words, those are the best there are: keep the ones that sound like them, start where they start, and only put right what’s wrong.',
+        ONE_THOUGHT[endsBadly(facts) ? 'ended badly' : 'ended well'],
+        asksForMore(
+          length,
+          facts.map(({ text }) => text),
+        )
+          ? 'Every other sentence is theirs, told once.'
+          : 'Every other sentence is theirs, told once and no longer than they told it.',
+      ].join(' ')
+    : 'Use every fact, down to the small particulars, in other plain words than theirs where you can do it without making it neater or vaguer.';
 
 /** A rule of the question's that how many words it runs to doesn't carry. */
 function ruleWords({ kind, ...rule }: Rule): string | undefined {
@@ -265,7 +281,7 @@ function taskOf(telling: Telling): string {
       ? `The question has ${String(parts.length)} parts. Answer each, in order, and say of each sentence which part it’s for. Something in the facts nearly always answers a part, in other words than its own: what was slower, plainer or put off is what was given up. Say so in the part’s own terms, so nobody has to look for it. Only where nothing does, leave that part out: they’re asked for it afterwards, so never make an answer up for it.`
       : undefined,
     ...telling.rules.map(ruleWords),
-    `Between ${String(least)} and ${String(most)} words, and nothing said twice. ${FACTS_IN[isToldByThem ? 'their words' : 'taps']} The job and the resume are there so you know who is talking and what the reader cares about. Don’t list the resume or mention the company.`,
+    `Between ${String(least)} and ${String(most)} words, and nothing said twice. ${factsIn(facts, length)} The job and the resume are there so you know who is talking and what the reader cares about. Don’t list the resume or mention the company.`,
     endsBadly(facts) ? OWNING : undefined,
     beside.length === 0
       ? undefined

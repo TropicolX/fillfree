@@ -113,6 +113,20 @@ describe('what a story is told from', () => {
     expect(facts).toEqual([{ tells: 'ended', text: 'It worked' }]);
   });
 
+  it('runs about as long as they told it, and longer where they only tapped', () => {
+    const thirty = (word: string) => Array.from({ length: 30 }, () => word).join(' ');
+    const ninety = ['rope', 'deck', 'buoy'].map(thirty);
+    expect(tellingOf(answering({}, { words: ninety.join(' ') })).length).toEqual([85, 110]);
+    // ... with something of it tapped as well.
+    const both = {
+      words: ninety.join(' '),
+      facts: [{ id: 'f', text: 'four stayed', confirmed: true }],
+    };
+    expect(tellingOf(answering({}, both)).length).toEqual([85, 110]);
+    const tapped = ninety.map((text, i) => ({ id: `f${String(i)}`, text, confirmed: true }));
+    expect(tellingOf(answering({}, { words: '', facts: tapped })).length).toEqual([96, 120]);
+  });
+
   it('is never a private one', () => {
     expect(() => tellingOf(answering({}, { private: true }))).toThrow('never sent');
   });
