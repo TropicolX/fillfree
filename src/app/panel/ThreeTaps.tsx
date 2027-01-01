@@ -13,7 +13,7 @@ import { SayIt, type Speech } from '../../ui/components/SayIt';
 import { ComesIn, type Way } from './ComesIn';
 import { NOT_ASKED } from './not-asked';
 import {
-  NOTHING_YET,
+  nothingYet,
   PROMPTS,
   nextStep,
   storyFrom,
@@ -91,7 +91,7 @@ export function ThreeTaps({
   const title = useId();
   const asked = useId();
   const prompt = useId();
-  const [telling, setTelling] = useState(NOTHING_YET);
+  const [telling, setTelling] = useState(() => nothingYet(question));
   const [at, setAt] = useState<StepName>('started');
   const [way, setWay] = useState<Way>();
   const [view, setView] = useState<View>('first');
@@ -200,7 +200,6 @@ export function ThreeTaps({
   const leavePlaces = () => {
     setPlacing(false);
     setWay('back');
-    setView('first');
   };
 
   // A step told in what they said at one before it has no line of its own.
@@ -280,6 +279,7 @@ export function ThreeTaps({
               holds
               onPick={(id) => {
                 setPlace(id);
+                setView('first');
                 leavePlaces();
               }}
             />

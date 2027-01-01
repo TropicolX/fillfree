@@ -283,6 +283,24 @@ describe('a story told in three taps', () => {
     await expect.element(page.getByRole('button', { name: 'Say where it was' })).toBeVisible();
     root?.unmount();
 
+    // And with the step as it was: what they'd tapped still on show, and the box still open.
+    show();
+    const { other } = ownChoices(QUESTION, { work: 'software' }).about;
+    const [quieter = ''] = other;
+    await press('Something else');
+    await press(quieter);
+    await press(new RegExp(quieter));
+    await press('Somewhere else');
+    await press('Back');
+    expect(choices()).toEqual([...other, 'None of these']);
+    await expect.element(page.getByRole('button', { name: quieter })).toHaveFocus();
+    await press('None of these');
+    await press('Somewhere else');
+    await press('Back');
+    expect(choices()).toEqual([]);
+    await expect.element(line()).toHaveFocus();
+    root?.unmount();
+
     const { done } = show({ at: null });
     await userEvent.fill(line(), WHOLE);
     await press('Next');

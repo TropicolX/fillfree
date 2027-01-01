@@ -1,3 +1,5 @@
+import type { StoryKind } from './themes';
+
 /*
  * What a person's own words tell besides the step they're said at (SPEC 4.14, "Taps first, and the
  * answer straight after"): what they did, and how it ended. A step told already isn't asked, so
@@ -14,10 +16,20 @@ const DONE = String.raw`(?:${DID}|(?!(?:${STOOD})ed(?!\p{L}))\p{L}{2,}ed)(?!\p{L
 const ADVERB = String.raw`(?:(?:\p{L}+ly|also|just|then|even|both|all|still) )?`;
 
 /** "I rang him", "we quickly swapped", and "I was worried and rang him". */
-const THEY_DID = new RegExp(
-  String.raw`(?<!\p{L})(?:I|we) (?:${ADVERB}|(?:(?!(?:who|which|that|when|because|and|but|so)(?!\p{L}))[\p{L}\p{N}’-]+ ){1,8}(?:and|but|so|then) (?:then )?${ADVERB})${DONE}`,
-  'iu',
+const theyDid = (done: string, who = '(?:I|we)') =>
+  new RegExp(
+    String.raw`(?<!\p{L})${who} (?:${ADVERB}|(?:(?!(?:who|which|that|when|because|and|but|so)(?!\p{L}))[\p{L}\p{N}’-]+ ){1,8}(?:and|but|so|then) (?:then )?${ADVERB})${done}`,
+    'iu',
+  );
+const THEY_DID = theyDid(DONE);
+
+/** The mistake itself: the first thing they did, or didn't. */
+const WENT_WRONG = theyDid(
+  String.raw`(?:${DONE}|(?:forgot|missed|lost|broke|left|misread|misheard)(?!\p{L}))`,
+  '(?:I|we)(?:’d|’ve)?',
 );
+/** Where a story of a mistake goes on to what they did about it. */
+const WENT_ON = /[.!?;]|(?<!\p{L})(?:so|but|then)(?!\p{L})/iu;
 
 const SOMEBODY = String.raw`(?:it|we|they|he|she|this|that|both|all of it|every(?:one|body|thing)|no(?:body| one|thing)|(?:the|our|my|his|her|their) \p{L}+)`;
 const CAME_OUT = String.raw`(?:shipped|launched|delivered|finished|worked|held|sailed|made it|hit|won|lost|passed|failed|doubled|halved|saved|agreed|apologi[sz]ed|thanked|came (?:back|round|right)|went (?:live|out|ok|okay|fine|well|great|badly|wrong|smoothly|ahead|later|down|up|with)|got (?:done|sorted|fixed|through|there)|ran (?:ok|okay|fine|well|smoothly|on time|late)|(?:was|were) (?:ok|okay|fine|right|happy|pleased|sorted|fixed|done|ready|late|on time)|didn’t (?:work|help|happen|go)|never)`;
@@ -29,7 +41,7 @@ const IT_ENDED = new RegExp(
     String.raw`(?<!\p{L})(?:in the end|eventually|finally|since then)(?!\p{L}|,? I(?!\p{L}))`,
     String.raw`(?<!\p{L})now,? (?:I (?:always|never|check|make|ask)|(?:we|it|they|every\p{L}+) (?!had|was|were|need|want))`,
     String.raw`(?<!\p{L})(?:ended up|I(?:’ve)? (?:learned|learnt|shipped|launched|delivered|finished|passed|won|made it))(?!\p{L})`,
-    String.raw`(?:[.!?,;:–—]|(?<!\p{L})(?:and|but|so|then|until|till|because))\s+${SOMEBODY} (?:(?:all|both|still|then|only|just|nearly|almost) )?${CAME_OUT}(?!\p{L})`,
+    String.raw`(?:[.!?,;:–—]|(?<!\p{L})(?:and|but|so|then|until|till))\s+${SOMEBODY} (?:(?:all|both|still|then|only|just|nearly|almost) )?${CAME_OUT}(?!\p{L})`,
   ].join('|'),
   'iu',
 );
@@ -39,9 +51,22 @@ const CAME_OF_IT =
   /(?<!\p{L})(?:now|ended|on time|fewer|less|faster|quicker|easier|better|saves|saved|dropped|fell|halved|doubled)(?!\p{L})/iu;
 const NOT_SO = /(?:n’t|(?<!\p{L})(?:not|never|if|unless|would))(?!\p{L})/iu;
 
-/** Which of what they did and how it ended their words for what was going on tell too. */
-export function toldBesides(words: string): readonly ('did' | 'ended')[] {
-  const said = words.replaceAll('\x27', '’');
+/** What a story of a mistake says after the mistake, as that's no part of what they did about it. */
+function afterTheMistake(said: string): string {
+  const wrong = WENT_WRONG.exec(said);
+  if (wrong === null) return '';
+  const rest = said.slice(wrong.index + wrong[0].length);
+  const on = WENT_ON.exec(rest);
+  return on === null ? '' : rest.slice(on.index);
+}
+
+/**
+ * Which of what they did and how it ended their words for what was going on tell too, for the kind
+ * of story they're telling.
+ */
+export function toldBesides(words: string, kind: StoryKind): readonly ('did' | 'ended')[] {
+  const all = words.replaceAll('\x27', '’');
+  const said = kind === 'mistake' ? afterTheMistake(all) : all;
   const did = THEY_DID.exec(said);
   // An ending comes after what they did about it: "the tests weren’t finished" is how it stood.
   if (did === null) return [];

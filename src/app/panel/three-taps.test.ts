@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { Step } from '../../bank/entry';
 import { ownChoices } from '../../questions/choices/choices';
 import {
-  NOTHING_YET,
   choicesAt,
   nextStep,
+  nothingYet,
   storyFrom,
   toldAlready,
   withStep,
@@ -22,6 +22,7 @@ const PROFILE = {
   ],
 } as unknown as Parameters<typeof choicesAt>[1];
 const AT = { kind: 'job', name: 'Kelpline Ports' } as const;
+const NOTHING_YET = nothingYet(QUESTION);
 const choices = choicesAt(QUESTION, PROFILE);
 const now = (about?: string) => choices({ where: AT, about });
 
@@ -109,6 +110,12 @@ describe('a story told in three taps', () => {
     );
     expect(toldAlready(going)).toEqual([]);
     expect(nextStep(going)).toBe('did');
+    // And a mistake is no answer to what they did about it.
+    const wrong = theirs('I deleted the wrong table by accident and we lost a day of orders');
+    const mistake = nothingYet('Tell us about a mistake you made.');
+    expect(nextStep(give(mistake, 'started', wrong))).toBe('did');
+    expect(nextStep(give(withoutStep(mistake, 'did'), 'started', wrong))).toBe('ended');
+    expect(nextStep(give(NOTHING_YET, 'started', wrong))).toBeUndefined();
     // One given anyway isn't "told already".
     expect(toldAlready(give(all, 'ended', tap(first('ended'))))).toEqual(['did']);
   });
