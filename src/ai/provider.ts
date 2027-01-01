@@ -78,6 +78,12 @@ export interface StructuredRequest<T> extends Request {
   /** Names the shape for providers that need a name for a schema or tool ("job_fit"). */
   name: string;
   schema: z.ZodType<T>;
+  /**
+   * Told the answer's text so far each time more of it comes, so nobody has to wait for all of it:
+   * the JSON as it's typed, with its end still missing. An AI that gives its answer all at once
+   * never tells it anything, and one asked again starts over.
+   */
+  onText?: (soFar: string) => void;
 }
 
 export interface Usage {
