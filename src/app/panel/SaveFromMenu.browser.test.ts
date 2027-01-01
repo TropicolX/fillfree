@@ -169,13 +169,13 @@ describe('a job saved from the page’s menu, beside a page fillfree can’t see
     await besideOf(ELSEWHERE, menu);
 
     await expect
-      .element(page.getByRole('status').filter({ hasText: 'Saving this job…' }))
+      .element(page.getByRole('status').filter({ hasText: 'Saving this job' }))
       .toBeVisible();
     expect(empty().elements()).toHaveLength(0);
 
     press(7, { is: 'saved', job: SAVED });
     await expect.element(said()).toHaveFocus();
-    expect(page.getByText('Saving this job…').elements()).toHaveLength(0);
+    expect(page.getByText('Saving this job').elements()).toHaveLength(0);
   });
 
   it('says what went wrong, with its code, above the empty state', async () => {

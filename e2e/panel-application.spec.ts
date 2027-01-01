@@ -346,10 +346,10 @@ test('while a job’s page loads, waits for it, then for its form, and says noth
     document.body.append(link);
   }, address);
   await job.getByRole('link', { name: 'The next job' }).click();
-  await expect(panel.getByText('Waiting for this page to load…')).toBeVisible();
+  await expect(panel.getByText('Waiting for this page to load')).toBeVisible();
   answer.resolve(undefined);
 
-  await expect(panel.getByText('Waiting for the form to load…')).toBeVisible();
+  await expect(panel.getByText('Waiting for the form to load')).toBeVisible();
   await expect(runStatus(panel)).toHaveText('Ready to fill 1 of 1 field.');
   const said = await panel.evaluate(() => (window as unknown as { said: string[] }).said);
   expect(said.filter((words) => /can’t read|No form on this page|open a job/.test(words))).toEqual(
@@ -388,7 +388,7 @@ test('a page that was open before fillfree says so, and “Load it again” gets
   await expect(alert).toContainText('Anything typed into it will be cleared.');
   await job.getByLabel('First Name').fill('Lex');
 
-  await alert.getByRole('button', { name: 'Load it again' }).click();
+  await panel.getByRole('button', { name: 'Load it again' }).click();
 
   await expect(runStatus(panel)).toHaveText('Ready to fill 5 of 7 fields.');
   // As the panel said it would be: the page loaded afresh.
@@ -416,7 +416,7 @@ test('when the page’s answer isn’t what fillfree expects, says so, and “Tr
   await expect(alert).toContainText('fillfree couldn’t read this page.');
   // Its code under it, and "Report it" opens the report on the dashboard: the panel has none.
   const report = panel.getByRole('link', { name: 'Report it' });
-  await expect(report.locator('..')).toHaveText('Code E301 · Report it');
+  await expect(report.locator('..')).toHaveText('E301 · Report it');
   await expect(report).toHaveAttribute(
     'href',
     `chrome-extension://${extensionId}/dashboard.html#/report?code=E301&step=form`,
@@ -431,7 +431,7 @@ test('when the page’s answer isn’t what fillfree expects, says so, and “Tr
   await panel.evaluate(() => {
     (window as unknown as { pageAnswers?: boolean }).pageAnswers = true;
   });
-  await alert.getByRole('button', { name: 'Try again' }).click();
+  await panel.getByRole('button', { name: 'Try again' }).click();
 
   await expect(runStatus(panel)).toHaveText('Ready to fill 5 of 7 fields.');
 });

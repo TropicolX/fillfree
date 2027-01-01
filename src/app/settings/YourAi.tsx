@@ -5,6 +5,7 @@ import type { Connection } from '../../ai/connection';
 import type { Connections } from '../../ai/connections';
 import { ERRORS } from '../../errors/errors';
 import { ErrorCode, Failure } from '../../errors/Failure';
+import { Trouble } from '../../errors/Trouble';
 import { Button } from '../../ui/components/Button';
 import { useGlide } from '../../ui/components/Glide';
 import { Dialog, OverlayActions } from '../../ui/components/Overlay';
@@ -154,7 +155,7 @@ export function YourAi({
     running.current.set(controller, connection.id);
     setTested((all) => ({ ...all, [connection.id]: { status: 'testing' } }));
     const started = performance.now();
-    // An AI that takes the request and never answers would leave it "Testing…" for good.
+    // An AI that takes the request and never answers would leave it testing for good.
     const late = AbortSignal.timeout(limit);
     try {
       await test(connection, AbortSignal.any([controller.signal, late]));
@@ -328,9 +329,7 @@ export function YourAi({
         </>
       }
     >
-      {loaded === 'failed' && (
-        <Failure error={ERRORS.aiRead} step="settings" className={styles['none']} />
-      )}
+      {loaded === 'failed' && <Trouble error={ERRORS.aiRead} step="settings" />}
       {shown !== undefined &&
         (shown.all.length === 0 ? (
           <>
@@ -437,10 +436,9 @@ export function YourAi({
                       <Button
                         variant="link"
                         aria-describedby={nameId}
-                        // Not disabled while it runs, which would drop the keyboard's focus.
-                        onPress={() => {
-                          if (result?.status !== 'testing') void check(connection);
-                        }}
+                        isPending={result?.status === 'testing'}
+                        working="Testing"
+                        onPress={() => void check(connection)}
                       >
                         Test it
                       </Button>
@@ -490,14 +488,12 @@ export function YourAi({
                       )}
                     </span>
                     {/* Under the row, across it, so an error's words have the room to be read. */}
-                    {result !== undefined &&
-                      (result.status === 'failed' ? (
-                        <RowOutcome outcome={result.failed} />
-                      ) : (
-                        <div className={styles['result']} data-status={result.status}>
-                          {result.status === 'testing' ? 'Testing…' : answeredIn(result.ms)}
-                        </div>
-                      ))}
+                    {result?.status === 'failed' && <RowOutcome outcome={result.failed} />}
+                    {result?.status === 'answered' && (
+                      <div className={styles['result']} data-status="answered">
+                        {answeredIn(result.ms)}
+                      </div>
+                    )}
                     {unswitched === connection.id && (
                       <div className={styles['result']} data-status="failed">
                         <Failure
@@ -596,8 +592,13 @@ export function YourAi({
               <Failure error={words.failed} step="settings" className={styles['failed']} />
             )}
             <OverlayActions>
-              <Button variant="primary" onPress={() => void confirm()}>
-                {removal === 'removing' ? words.doing : words.action}
+              <Button
+                variant="primary"
+                isPending={removal === 'removing'}
+                working={words.doing}
+                onPress={() => void confirm()}
+              >
+                {words.action}
               </Button>
               <Button
                 variant="link"

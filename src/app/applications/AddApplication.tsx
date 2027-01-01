@@ -202,7 +202,7 @@ function Add({
       )}
       {failed && <Failure error={ERRORS.addUnkept} className={styles['problem']} {...at} />}
       <OverlayActions>
-        <Button type="submit" variant="primary" isDisabled={adding}>
+        <Button type="submit" variant="primary" isPending={adding} working="Adding">
           Add application
         </Button>
         <Button variant="link" onPress={onClose}>

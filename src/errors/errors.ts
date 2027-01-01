@@ -157,7 +157,7 @@ export const ERRORS = {
   queueAddUnkept: {
     code: 'E126',
     cause: 'A job couldn’t be added to the queue from its row on the Jobs page.',
-    words: 'Couldn’t add it. Try again',
+    words: 'Couldn’t add it. Try again.',
   },
   profileUnsaved: {
     code: 'E127',
@@ -317,7 +317,7 @@ export const ERRORS = {
   applicationUnread: {
     code: 'E156',
     cause: 'The tracker’s record of one application couldn’t be read, to show its page.',
-    words: 'fillfree couldn’t read this application.',
+    words: 'fillfree couldn’t read this application. Reload the page to try again.',
   },
   applicationUnsaved: {
     code: 'E157',

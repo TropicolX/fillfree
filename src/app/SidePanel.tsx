@@ -5,6 +5,8 @@ import { browser } from 'wxt/browser';
 import { PanelLogo } from '../ui/components/Brand';
 import { Button } from '../ui/components/Button';
 import { glideRows } from '../ui/components/glide-rows';
+import { Offline } from '../ui/components/Offline';
+import { Waiting } from '../ui/components/Waiting';
 import { logger } from '../lib/logger';
 import { Failure } from '../errors/Failure';
 import type { AgentPanel, AgentShown } from './panel/agent-panel';
@@ -315,14 +317,13 @@ export function SidePanel({
         )}
       </header>
       <main ref={body} className={styles['body']} data-glide-rows>
+        <Offline>
+          fillfree can still fill in a form. Your AI answers again when you’re back.
+        </Offline>
         {/* While the agent's run shows, it's all the body holds: the page it drives moves on,
             and what the panel then sees beside it never shows over the run, nor starts a read
             of its own. */}
-        {idle && pressed.save?.is === 'saving' && (
-          <p role="status" className={savingStyles['pressing']}>
-            Saving this job…
-          </p>
-        )}
+        {idle && pressed.save?.is === 'saving' && <Waiting>Saving this job</Waiting>}
         {unsavedByMenu !== undefined && (
           <Failure error={unsavedByMenu} className={savingStyles['unsaved']} step="saving" />
         )}

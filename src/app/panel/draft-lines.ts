@@ -17,11 +17,11 @@ export function draftLine({ state, from, swap, notQuite }: Draft): string {
   if (state === 'failed') return ERRORS.draftUnwritten.words;
   const story = from.shelf === 'stories' && !resumed;
   if (state === 'waiting' || state === 'writing') {
-    if (notQuite !== undefined) return 'Writing it again…';
-    if (swap === 'another') return 'Writing it from another story…';
-    if (resumed) return 'Writing it from your resume…';
-    if (isFromTaps(from)) return 'Writing it from what you tapped…';
-    return story ? 'Writing it from your story…' : 'Writing it from what you told me…';
+    if (notQuite !== undefined) return 'Writing it again';
+    if (swap === 'another') return 'Writing it from another story';
+    if (resumed) return 'Writing it from your resume';
+    if (isFromTaps(from)) return 'Writing it from what you tapped';
+    return story ? 'Writing it from your story' : 'Writing it from what you told me';
   }
   if (state === 'written') return 'Your AI wrote this. Change anything before you fill it in.';
   if (resumed) return 'The line from your resume is in the box. Change it, or fill it in as it is.';

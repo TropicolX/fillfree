@@ -180,7 +180,7 @@ describe('a signed-out AI in settings’ “Your AI”', () => {
     await expect
       .element(page.getByRole('link', { name: 'Manage usage' }))
       .toHaveAttribute('href', 'https://example.com/usage');
-    await expect.element(page.getByText(/^Code E999/)).toBeVisible();
+    await expect.element(page.getByText(/^E999/)).toBeVisible();
     const failed = getComputedStyle(why.element()).color;
 
     await userEvent.click(button(CHATGPT));
@@ -190,7 +190,7 @@ describe('a signed-out AI in settings’ “Your AI”', () => {
     const quiet = page.getByRole('paragraph').filter({ hasText: /^Nothing was connected\.$/ });
     await expect.element(quiet.first()).toBeVisible();
     expect(getComputedStyle(quiet.first().element()).color).not.toBe(failed);
-    await expect.element(page.getByText(/^Code E999/)).not.toBeInTheDocument();
+    await expect.element(page.getByText(/^E999/)).not.toBeInTheDocument();
   });
 
   it('is one that works, saying why, where they’re signed in and then no model answers', async () => {
@@ -221,7 +221,7 @@ describe('a signed-out AI in settings’ “Your AI”', () => {
     const why = page.getByRole('paragraph').filter({ hasText: 'reached your ChatGPT usage limit' });
     await expect.element(why).toMatchTextContent(/limit\. Manage usage$/);
     await expect.element(page.getByRole('link', { name: 'Manage usage' })).toBeVisible();
-    await expect.element(page.getByText(/^Code E999/)).toBeVisible();
+    await expect.element(page.getByText(/^E999/)).toBeVisible();
     await expect.element(name('Your ChatGPT plan')).toHaveFocus();
     await expect
       .element(page.getByRole('status'))

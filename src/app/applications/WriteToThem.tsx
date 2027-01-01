@@ -13,6 +13,7 @@ import { Button, ButtonLink } from '../../ui/components/Button';
 import { Field } from '../../ui/components/Field';
 import { Skeleton } from '../../ui/components/Skeleton';
 import { showToast } from '../../ui/components/Toast';
+import { WaitWords } from '../../ui/components/Waiting';
 import { FlagList } from '../documents/FlagList';
 import { AddStory, WayOn } from '../documents/LetterAsk';
 import { connectWords, NONE_CAN, NOTHING_SENT } from '../documents/letter-words';
@@ -363,7 +364,7 @@ function AskControl({
     case 'writing':
       return (
         <p role="status" tabIndex={-1} data-lands className={styles['noteWriting']}>
-          {WRITING_NOTE}
+          <WaitWords>{WRITING_NOTE}</WaitWords>
         </p>
       );
     case 'failed':

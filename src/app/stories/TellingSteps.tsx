@@ -2,7 +2,6 @@ import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { useGrow } from '../../ui/grow';
 import type { StoryFields } from '../../bank/entry';
 import { Button } from '../../ui/components/Button';
-import { useLongWait } from '../../ui/components/long-wait';
 import moment from '../../ui/components/moment.module.css';
 import { TargetBar, useFilling } from '../../ui/components/Progress';
 import { SayIt, type Speech } from '../../ui/components/SayIt';
@@ -116,7 +115,6 @@ export function TellingSteps({
   const [kept, setKept] = useState<readonly StoryFields[]>([]);
   const [said, setSaid] = useState<Said>();
   const busy = said === 'keeping';
-  const long = useLongWait(busy);
   // The telling being heard now, if one is: one at a time, and none once they've gone on from it.
   const listening = useRef<symbol>(undefined);
   const quote = useRef<HTMLHeadingElement>(null);
@@ -208,7 +206,6 @@ export function TellingSteps({
               Kept.
             </>
           )}
-          {long && 'Keeping it…'}
         </p>
       </div>
       <div className={styles['round']} data-glide-rows>
@@ -298,6 +295,7 @@ export function TellingSteps({
                     hear={() => telling.hears}
                     {...(telling.heard && { heard: telling.heard })}
                     story={{}}
+                    keeping={busy}
                     onDone={({ facts = [] }) => {
                       if (facts.length > 0) keeping(step.keeps(telling.words, facts));
                       else {
@@ -320,6 +318,7 @@ export function TellingSteps({
                     <Button
                       variant="secondary"
                       isPending={busy}
+                      working="Keeping it"
                       onPress={() => {
                         keeping(telling.fields, telling.tries + 1);
                       }}

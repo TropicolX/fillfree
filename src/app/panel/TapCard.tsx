@@ -13,6 +13,7 @@ import type { PillChoice } from '../../ui/components/pill-choices';
 import { SayIt, type Speech } from '../../ui/components/SayIt';
 import { LineBox } from '../../ui/components/LineBox';
 import styles from '../../ui/components/tap-card.module.css';
+import { WaitWords } from '../../ui/components/Waiting';
 import { useGrow } from '../../ui/grow';
 import {
   HookTicks,
@@ -62,7 +63,7 @@ export type Tapped = Readonly<Record<string, readonly string[]>>;
  * questions, the company's hooks to tick on a why card, an optional line, and "Write it", which
  * turns them into a draft they can change and then use. Onboarding's why card is its pattern,
  * with its styles and words: on a why card their AI writes the draft where they have one, with
- * "Writing it…" meanwhile and the way to stop waiting. A question that takes one answer gives the
+ * "Writing it" meanwhile and the way to stop waiting. A question that takes one answer gives the
  * keyboard to the next as it's tapped. "I'll type it myself" is its way out: the question's own
  * card then asks it.
  */
@@ -548,7 +549,9 @@ export function TapCard({
           {writing ? (
             // While their AI writes: words where the button was, and the way to stop waiting.
             <div className={styles['writing']}>
-              <p role="status">Writing it…</p>
+              <p role="status">
+                <WaitWords>Writing it</WaitWords>
+              </p>
               <Button
                 variant="link"
                 onPress={() => {

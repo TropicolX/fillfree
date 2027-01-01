@@ -9,6 +9,7 @@ import {
 import { type CalendarProblem, MOST_CALENDARS } from '../../calendars/setting';
 import { ERRORS, type ErrorEntry, NAMED_ERRORS, named, withCode } from '../../errors/errors';
 import { ErrorCode, Failure } from '../../errors/Failure';
+import { Trouble } from '../../errors/Trouble';
 import { Button } from '../../ui/components/Button';
 import { logger } from '../../lib/logger';
 import { Field } from '../../ui/components/Field';
@@ -35,6 +36,7 @@ import {
 } from './calendar-words';
 import styles from './calendars.module.css';
 import ways from '../../ui/components/row-ways.module.css';
+import { WaitWords } from '../../ui/components/Waiting';
 import { SettingsSection } from './SettingsSection';
 
 /*
@@ -297,7 +299,9 @@ export function CalendarsSetting({
         // Said as it changes, as the focus stays on "Allow".
         <span role="status" id={`${lines}-${calendar.id}`} className={styles['asking']}>
           {allowing === calendar.site ? (
-            <span className={styles['asks']}>{READING}</span>
+            <span className={styles['asks']}>
+              <WaitWords>{READING}</WaitWords>
+            </span>
           ) : refusedAgain.has(calendar.site) ? (
             <>
               <span className={styles['failed']}>{refused.words}</span>
@@ -337,7 +341,9 @@ export function CalendarsSetting({
           typeof was === 'object' ? was.filter(({ id }) => id !== calendar.id) : was,
         );
         title.current?.focus();
-        if (removed !== undefined) showToast({ text: REMOVED, undo: () => putBack(removed) });
+        if (removed !== undefined) {
+          showToast({ text: REMOVED, undo: () => putBack(removed), back: 'It’s back.' });
+        }
       },
       () => {
         setUnsaved(true);
@@ -352,9 +358,7 @@ export function CalendarsSetting({
       heading={title}
       lead={CALENDARS_LEAD}
     >
-      {shown === 'unread' && (
-        <Failure error={ERRORS.settingsRead} step="settings" className={styles['problem']} />
-      )}
+      {shown === 'unread' && <Trouble error={ERRORS.settingsRead} step="settings" />}
       {typeof shown === 'object' && (
         <>
           {shown.length > 0 && (
@@ -439,8 +443,8 @@ export function CalendarsSetting({
                   </p>
                 )}
               </div>
-              <Button variant="secondary" type="submit" isDisabled={reading}>
-                {reading ? READING : ADD_CALENDAR}
+              <Button variant="secondary" type="submit" isPending={reading} working={READING}>
+                {ADD_CALENDAR}
               </Button>
             </form>
           )}

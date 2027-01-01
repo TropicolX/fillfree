@@ -1,0 +1,9 @@
+/* One line on the highlighter, over the page: it needs the person to know, and passes by itself. */
+.offline {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3-5) var(--space-5);
+  border-radius: var(--radius-card);
+  background: var(--highlighter);
+  color: var(--on-highlighter);
+  font: var(--type-question);
+}

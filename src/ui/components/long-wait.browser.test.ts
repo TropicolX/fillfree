@@ -25,7 +25,7 @@ afterEach(() => {
 });
 
 function Save({ waiting }: { waiting: boolean }) {
-  return useLongWait(waiting) ? 'Saving…' : 'Save this job';
+  return useLongWait(waiting) ? 'Saving' : 'Save this job';
 }
 const wait = (waiting: boolean) => {
   flushSync(() => {
@@ -45,7 +45,7 @@ describe('a wait', () => {
     pass(299);
     expect(said()).toBe('Save this job');
     pass(1);
-    expect(said()).toBe('Saving…');
+    expect(said()).toBe('Saving');
     wait(false);
     expect(said()).toBe('Save this job');
   });
@@ -60,6 +60,6 @@ describe('a wait', () => {
     pass(200);
     expect(said()).toBe('Save this job');
     pass(100);
-    expect(said()).toBe('Saving…');
+    expect(said()).toBe('Saving');
   });
 });

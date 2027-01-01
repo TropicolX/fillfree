@@ -6,7 +6,7 @@ export const ADDRESS_LABEL = 'Private address';
 export const ADDRESS_HELP =
   'In Google Calendar: Settings, your calendar, then “Secret address in iCal format”. In Outlook: Settings, Calendar, Shared calendars, publish it with “Can view titles and locations”, then its ICS link.';
 export const ADD_CALENDAR = 'Add calendar';
-export const READING = 'Reading it…';
+export const READING = 'Reading it';
 export const REMOVED = 'Calendar removed.';
 /** Undo, once five calendars are added again: no code, as nothing went wrong. */
 export const STAYS_REMOVED = 'Five calendars are added already, so it stays removed.';

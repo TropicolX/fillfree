@@ -776,7 +776,7 @@ describe('the tracker’s board', () => {
     expect(applied).toBeCloseTo(saved ?? 0, 0);
     expect(rest.every((width) => width < (saved ?? 0) / 2)).toBe(true);
     // A card's slot over each of the two, hidden from screen readers, and nothing to download.
-    const slots = board.element().querySelectorAll('[aria-hidden="true"][class*="slot"]');
+    const slots = board.element().querySelectorAll('[aria-hidden="true"][data-blank]');
     expect(slots).toHaveLength(2);
     expect(board.getByRole('button', { name: 'Download CSV' }).elements()).toHaveLength(0);
   });
@@ -786,7 +786,7 @@ describe('the tracker’s board', () => {
     const board = page.getByRole('region', { name: /^Your applications 1/u });
     await expect.element(board).toBeVisible();
     expect(page.getByText('Jobs you save land here.').elements()).toHaveLength(0);
-    expect(document.querySelectorAll('[class*="slot"]')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-blank]')).toHaveLength(0);
   });
 
   it('says where it can’t be read', async () => {
@@ -794,7 +794,9 @@ describe('the tracker’s board', () => {
 
     await expect
       .element(page.getByRole('alert'))
-      .toHaveTextContent('fillfree couldn’t read your applications. Reload the page to try again.');
+      .toHaveTextContent(
+        'fillfree couldn’t read your applications.fillfree hasn’t deleted anything.',
+      );
     await expect.element(page.getByRole('heading', { name: 'Your applications' })).toBeVisible();
     await expectReportIt('E153', 'applications');
   });

@@ -310,7 +310,7 @@ test('gives a PDF it couldn’t open its code, and a way to report it on the das
     'fillfree couldn’t open that PDF. It may be damaged or locked.',
   );
   const report = page.getByRole('link', { name: 'Report it' });
-  await expect(report.locator('..')).toHaveText('Code E403 · Report it');
+  await expect(report.locator('..')).toHaveText('E403 · Report it');
   await expect(report).toHaveAttribute(
     'href',
     `chrome-extension://${extensionId}/dashboard.html#/report?code=E403&step=resume`,

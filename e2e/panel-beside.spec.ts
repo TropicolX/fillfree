@@ -97,7 +97,7 @@ test('names the job “Apply” was pressed for, while its page is still on its 
   const heading = panel.getByRole('heading', { level: 1 });
   await expect(heading).toHaveText('Harbour Pilot');
   await expect(panel.getByText('Opening')).toHaveText(/^Opening\s·\sPractice Studio$/);
-  await expect(panel.getByText('Waiting for this page to load…')).toBeVisible();
+  await expect(panel.getByText('Waiting for this page to load')).toBeVisible();
 
   send();
   await expect(panel.getByText('On this page')).toHaveText(/^On this page\s·\sPractice Studio$/);

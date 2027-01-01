@@ -770,11 +770,7 @@ describe('a job’s cover letter page', () => {
   it('says where the letter can’t be shown', async () => {
     await show({ unread: true });
     await expect
-      .element(
-        page.getByText(
-          'fillfree couldn’t show this job’s cover letter. Reload the page to try again.',
-        ),
-      )
+      .element(page.getByText('fillfree couldn’t show this job’s cover letter.'))
       .toBeVisible();
     expect(logged).toContainEqual({
       level: 'error',
@@ -1056,11 +1052,7 @@ describe('a job’s cover letter as it prints', () => {
     const unread = { files: [{ font: {} as FontFile['font'], bytes: new Uint8Array() }] };
     await show({ kept: WRITTEN, faces: { ...INTER_FOR_TESTS, regular: unread } });
     await expect
-      .element(
-        page.getByText(
-          'fillfree couldn’t show your letter as it prints. Reload the page to try again.',
-        ),
-      )
+      .element(page.getByText('fillfree couldn’t show your letter as it prints.'))
       .toBeVisible();
     expect(sheets().elements()).toHaveLength(0);
     await expect.element(part('Paragraph 1')).toBeEnabled();
@@ -1073,11 +1065,7 @@ describe('a job’s cover letter as it prints', () => {
   it('says where its fonts can’t be read, logs why, and the letter stays to write', async () => {
     await show({ kept: WRITTEN, faces: null });
     await expect
-      .element(
-        page.getByText(
-          'fillfree couldn’t show your letter as it prints. Reload the page to try again.',
-        ),
-      )
+      .element(page.getByText('fillfree couldn’t show your letter as it prints.'))
       .toBeVisible();
     expect(sheets().elements()).toHaveLength(0);
     await expect.element(part('Paragraph 1')).toBeEnabled();

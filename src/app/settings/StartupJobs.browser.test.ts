@@ -5,6 +5,7 @@ import { page, userEvent } from 'vitest/browser';
 import { ShownAt } from '../../errors/Failure';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { Toasts } from '../../ui/components/Toast';
+import { saidOnceUndone } from '../../ui/components/undone.fixture';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { JobBoardSetting } from './JobBoardSetting';
@@ -191,8 +192,8 @@ describe('Settings’ key for Startup Jobs', () => {
     show();
     await field().fill('sj_harbour');
     await save().click();
-    await expect.element(page.getByRole('button', { name: 'Trying it…' })).toBeVisible();
-    await page.getByRole('button', { name: 'Trying it…' }).click();
+    await expect.element(page.getByRole('button', { name: 'Trying it' })).toBeVisible();
+    await page.getByRole('button', { name: 'Trying it' }).click({ force: true });
     expect(tried).toHaveLength(1);
     answer?.();
     await expect.element(page.getByRole('button', { name: 'Remove key' })).toBeVisible();
@@ -209,6 +210,19 @@ describe('Settings’ key for Startup Jobs', () => {
       .toBeVisible();
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect.element(page.getByRole('button', { name: 'Remove key' })).toBeVisible();
+  });
+
+  it('says so where one removed couldn’t be put back, and never that it was', async () => {
+    now = KEPT;
+    removes = () => {
+      stands(NONE);
+      return Promise.resolve(() => Promise.reject(new Error('No room.')));
+    };
+    show();
+    await page.getByRole('button', { name: 'Remove key' }).click();
+    expect(await saidOnceUndone()).toBe('');
+    await expect.element(part().getByRole('alert')).toBeVisible();
+    await expect.element(field()).toBeVisible();
   });
 
   it('is there for a job they’ve kept from there, with no country chosen', async () => {

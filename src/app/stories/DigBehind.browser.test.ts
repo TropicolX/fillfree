@@ -214,7 +214,7 @@ describe('"From your resume", a line at a time', () => {
     });
     await tell();
     await page.getByRole('button', { name: 'These are right' }).click();
-    await expect.element(page.getByText('Keeping it…')).toBeVisible();
+    await expect.element(page.getByText('Keeping it')).toBeVisible();
     await expect.element(page.getByRole('button', { name: 'Skip this one' })).toBeDisabled();
     await expect.element(page.getByRole('button', { name: 'Done for now' })).toBeDisabled();
 

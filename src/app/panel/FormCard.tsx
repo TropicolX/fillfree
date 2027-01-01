@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Step } from '../../engine/plan';
 import { Paper } from '../../ui/components/Paper';
+import { Waiting } from '../../ui/components/Waiting';
 import type { Seen } from './application';
 import type { ApplicationActions } from './application-actions';
 import { AskCard } from './AskCard';
@@ -11,7 +12,6 @@ import { longLineOf } from './tap-facts';
 import { tapDraft } from './tapping';
 import { ThreeTaps } from './ThreeTaps';
 import { boxesOf, leftLine } from './why-here';
-import styles from './application.module.css';
 
 /**
  * The question a form leaves for the person, asked on its card in the panel (SPEC 2.3's "one for
@@ -128,9 +128,7 @@ export function FormCard({
       {/* A list is read before its card is shown: the card arrives with its choices, or the
           question stays on the page. Said as it happens, and not as a status of the run. */}
       {opening !== null && (
-        <p aria-live="polite" className={styles['reading']}>
-          {opening === shown ? 'Reading its choices…' : 'Reading the next question…'}
-        </p>
+        <Waiting>{opening === shown ? 'Reading its choices' : 'Reading the next question'}</Waiting>
       )}
       {opening === null && card !== undefined && asked !== undefined && (
         <Paper key={cardKey}>

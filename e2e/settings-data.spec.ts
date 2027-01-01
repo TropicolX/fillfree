@@ -46,7 +46,7 @@ test('“Download a backup” saves everything fillfree keeps as one file, with 
   // Named for the day, and said so on the page.
   expect(download.suggestedFilename()).toMatch(/^fillfree-backup-\d{4}-\d{2}-\d{2}\.json$/);
   await expect(section.getByRole('status')).toHaveText(
-    `Backup made: ${download.suggestedFilename()}. Look for it in your browser’s downloads.`,
+    `Backup made: ${download.suggestedFilename()}, 1 kB. Look for it in your browser’s downloads.`,
   );
 
   // The file is a fillfree export of what's stored: the connection is in it, its key is not.

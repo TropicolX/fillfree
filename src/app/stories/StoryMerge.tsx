@@ -201,7 +201,12 @@ export function StoryMerge({
       )}
       <div className={styles['editActions']}>
         {result?.kind === 'merged' && (
-          <Button variant="primary" isDisabled={merging} onPress={() => void merge()}>
+          <Button
+            variant="primary"
+            isPending={merging}
+            working="Merging"
+            onPress={() => void merge()}
+          >
             Merge stories
           </Button>
         )}

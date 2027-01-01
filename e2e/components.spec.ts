@@ -18,6 +18,10 @@ const ENABLED = [
   'Choose one',
   'browse jobs',
   'Try again',
+  'Clear the search',
+  'Keep this story',
+  'Keep this answer',
+  'Keep it for later',
   'Save an answer',
   'Review the answers',
   'Job actions',
@@ -32,7 +36,7 @@ const ENABLED = [
   'restore a backup',
 ];
 /** Buttons on a brand ground, whose focus ring is the brand's. */
-const ON_BRAND = new Set(['browse jobs', 'start applying', 'restore a backup']);
+const ON_BRAND = new Set(['start applying', 'restore a backup']);
 const DISABLED = ['Nothing to undo', 'Submitting'];
 
 for (const theme of ['light', 'dark'] as const) {
@@ -70,13 +74,9 @@ for (const theme of ['light', 'dark'] as const) {
       extensionId,
     }) => {
       await openGallery(page, extensionId, theme);
-      const focus = await page.evaluate(() => {
-        const style = getComputedStyle(document.documentElement);
-        return {
-          panel: style.getPropertyValue('--focus').trim(),
-          brand: style.getPropertyValue('--focus-on-brand').trim(),
-        };
-      });
+      const onBrand = await page.evaluate(() =>
+        getComputedStyle(document.documentElement).getPropertyValue('--focus-on-brand').trim(),
+      );
       // Tab through the page, checking every button it lands on; the fields between are skipped.
       const reached: string[] = [];
       for (let presses = 0; presses < 60 && reached.length < ENABLED.length; presses++) {
@@ -111,6 +111,8 @@ for (const theme of ['light', 'dark'] as const) {
             })(element).trim(),
             outline: `${style.outlineStyle} ${style.outlineWidth} ${style.outlineOffset}`,
             colour: style.outlineColor,
+            // Its ground's own: white paper keeps the light one in dark.
+            ground: style.getPropertyValue('--focus').trim(),
           };
         });
         if (ring.tag !== 'BUTTON') continue;
@@ -124,7 +126,7 @@ for (const theme of ['light', 'dark'] as const) {
           continue;
         }
         expect(ring.outline, ring.name).toBe('solid 2px 2px');
-        const expected = ON_BRAND.has(ring.name) ? focus.brand : focus.panel;
+        const expected = ON_BRAND.has(ring.name) ? onBrand : ring.ground;
         expect(
           await page.evaluate((hex) => {
             const probe = document.createElement('i');

@@ -1,9 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import type { Offer } from '../../ai/offer';
 import { Failure } from '../../errors/Failure';
 import type { KeptParagraph } from '../../letters/kept-letters';
 import { standing } from '../../letters/held';
 import { Button, ButtonLink } from '../../ui/components/Button';
+import { WaitWords } from '../../ui/components/Waiting';
 import { hrefOf } from '../router';
 import { FlagList } from './FlagList';
 import styles from './letter-editor.module.css';
@@ -56,7 +57,7 @@ export function ParagraphAgain({
   const write = (offered: Offer) => {
     onAgain(at, offered);
   };
-  const said = (words: string) => (
+  const said = (words: ReactNode) => (
     <p ref={note} role="status" tabIndex={-1} className={styles['underSaid']}>
       {words}
     </p>
@@ -64,7 +65,7 @@ export function ParagraphAgain({
 
   let shown;
   if (again?.state === 'writing') {
-    shown = said(WRITING_AGAIN);
+    shown = said(<WaitWords>{WRITING_AGAIN}</WaitWords>);
   } else if (again?.state === 'failed') {
     shown = (
       <>

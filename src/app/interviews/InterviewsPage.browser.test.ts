@@ -9,6 +9,7 @@ import '../../ui/base.css';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { setLogSink, type LogLevel } from '../../lib/logger';
 import { contrast } from '../../ui/browser-test-contrast';
+import { saidOnceUndone } from '../../ui/components/undone.fixture';
 import { ApplicationRecord, type Contact } from '../../tracker/record';
 import type { ByHand } from '../../tracker/records-repository';
 import type { Adding } from '../applications/AddApplication';
@@ -380,7 +381,7 @@ describe('the Interviews page', () => {
     show(fixed({ listed: [YESTERDAY], unplaced: [], applications: [], calendars: 1 }));
 
     await expect.element(part('Past')).toBeVisible();
-    expect(document.querySelectorAll('[class*="slot"]')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-blank]')).toHaveLength(0);
     expect(page.getByText(/lands here/u).elements()).toHaveLength(0);
   });
 
@@ -415,9 +416,7 @@ describe('the Interviews page', () => {
           'with a way to get ready for it.',
       );
     // A card's slot, its five lines in it, hidden from screen readers.
-    const slots = part('Coming up')
-      .element()
-      .querySelectorAll('[aria-hidden="true"][class*="slot"]');
+    const slots = part('Coming up').element().querySelectorAll('[aria-hidden="true"][data-blank]');
     expect(slots).toHaveLength(6);
     const add = page.getByRole('link', { name: 'Add a calendar' });
     await expect.element(add).toHaveAttribute('href', '#/settings/jobs?focus=calendars');
@@ -496,7 +495,9 @@ describe('the Interviews page', () => {
 
     await expect
       .element(page.getByRole('alert'))
-      .toHaveTextContent('fillfree couldn’t read your interviews. Reload the page to try again.');
+      .toHaveTextContent(
+        'fillfree couldn’t read your interviews.fillfree hasn’t deleted anything.',
+      );
     await expectReportIt('E173', 'interviews');
   });
 });
@@ -1331,6 +1332,7 @@ function readying(
     held,
     breaks = {},
     gone = [],
+    full = false,
   }: {
     unplaced?: readonly KeptInterview[];
     fail?: number;
@@ -1340,6 +1342,8 @@ function readying(
     breaks?: Partial<Record<'edit' | 'delete' | 'restore', number>>;
     /** Steps of their own taken off meanwhile, as in another tab, as they're deleted here. */
     gone?: readonly string[];
+    /** It keeps as many steps as it can again by the time one is put back. */
+    full?: boolean;
   } = {},
 ) {
   let failing = fail;
@@ -1440,6 +1444,7 @@ function readying(
   const restoreStep: InterviewChanges['restoreStep'] = async (taken) => {
     await Promise.resolve();
     failNow('restore');
+    if (full) return false;
     const own = owned.get(taken.uid) ?? [];
     owned.set(taken.uid, [...own.slice(0, taken.at), taken.step, ...own.slice(taken.at)]);
     if (taken.ticked) ticked.set(taken.uid, [...(ticked.get(taken.uid) ?? []), taken.step.id]);
@@ -1908,6 +1913,15 @@ describe('“Get ready”', () => {
       await expect
         .element(readyOf('Coming up', 'Fleet Planner'))
         .toHaveTextContent('Get ready, 1 of 9 done');
+    });
+
+    it('says nothing is back where there’s no room for it any more', async () => {
+      open(readying([OWN], { full: true }));
+
+      await menu('Iron a shirt', 'Delete');
+      await expect.element(toasts()).toHaveTextContent('Step deleted.Undo');
+      expect(await saidOnceUndone()).toBe('');
+      expect(theirs()).toEqual(['Print the portfolio', 'Book a taxi']);
     });
 
     it('sends focus to the one before where the last is deleted, then to “Add a step”', async () => {

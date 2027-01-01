@@ -158,7 +158,7 @@ describe('the taps on a question’s own card', () => {
     expect(onWriteTapped).toHaveBeenCalledExactlyOnceWith(['Tidewater', 'Seamark'], TYPED);
     render({ own: READ, draft: from(['Tidewater', 'Seamark'], 'writing') });
     // The taps stay as they are till there's an answer, and take nothing meanwhile.
-    await expect.element(button('Writing it…')).toHaveFocus();
+    await expect.element(button('Writing it')).toHaveFocus();
     await expect.element(button('Kelpscript')).toBeDisabled();
     await expect.element(box()).toHaveValue(TYPED);
     await expect.element(box()).toHaveAttribute('readonly');
@@ -174,7 +174,7 @@ describe('the taps on a question’s own card', () => {
     await button('Write it').click();
     const tapped = ['Tidewater', 'Seamark'];
     render({ own: READ, draft: from(tapped, 'writing') });
-    await expect.element(button('Writing it…')).toBeVisible();
+    await expect.element(button('Writing it')).toBeVisible();
     render({ own: READ, draft: from(tapped, 'written', WRITTEN) });
 
     await expect.element(page.getByRole('textbox', { name: CHARTS })).toHaveValue(WRITTEN);
@@ -247,7 +247,7 @@ describe('the taps on a question’s own card', () => {
     await button('Write it').click();
     expect(onWriteTapped).toHaveBeenLastCalledWith(['Tidewater', 'Seamark'], TYPED);
     render({ own: READ, draft: from(['Tidewater', 'Seamark'], 'waiting') });
-    await expect.element(button('Writing it…')).toBeVisible();
+    await expect.element(button('Writing it')).toBeVisible();
     await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
     await expect.element(box()).toHaveValue(TYPED);
   });
@@ -270,26 +270,38 @@ describe('the taps on a question’s own card', () => {
     expect(onWriteTapped).toHaveBeenCalledOnce();
   });
 
+  it('say “Filling” while what’s typed is filled in without them, as their AI writes nothing', async () => {
+    const { onAnswer, render } = show({ own: READ });
+    onAnswer.mockReturnValue(new Promise(() => undefined));
+    await button('Tidewater').click();
+    await button('Write it').click();
+    render({ own: READ, draft: from(['Tidewater'], 'failed') });
+    await box().fill('Tidewater, for the night crossings.');
+    await button('Fill in what I typed').click();
+    await expect.element(button('Filling')).toBeVisible();
+    expect(button('Writing it').elements()).toEqual([]);
+  });
+
   it('are read for as the card shows, the box there meanwhile, and come over it', async () => {
     const { onReadCard, render } = show({ own: { is: 'unread' } });
-    await expect.element(page.getByText('Working out what they’re after…')).toBeVisible();
+    await expect.element(page.getByText('Working out what they’re after')).toBeVisible();
     await expect.poll(() => onReadCard).toHaveBeenCalled();
     await expect.element(page.getByRole('textbox', { name: CHARTS })).toBeVisible();
 
     render({ own: { is: 'reading' } });
-    await expect.element(page.getByText('Working out what they’re after…')).toBeVisible();
+    await expect.element(page.getByText('Working out what they’re after')).toBeVisible();
     render({ own: READ });
     await expect.element(line()).toBeVisible();
-    await expect.element(page.getByText('Working out what they’re after…')).not.toBeInTheDocument();
+    await expect.element(page.getByText('Working out what they’re after')).not.toBeInTheDocument();
   });
 
   it('stay off a card they’ve begun to write in, and nothing on it moves', async () => {
     const { render } = show({ own: { is: 'reading' } });
-    await expect.element(page.getByText('Working out what they’re after…')).toBeVisible();
+    await expect.element(page.getByText('Working out what they’re after')).toBeVisible();
     const topOf = () => button('Fill it in').element().getBoundingClientRect().top;
     const before = topOf();
     await box().fill('Tidewater, for');
-    await expect.element(page.getByText('Working out what they’re after…')).not.toBeInTheDocument();
+    await expect.element(page.getByText('Working out what they’re after')).not.toBeInTheDocument();
     expect(topOf()).toBeCloseTo(before, 1);
 
     render({ own: READ });

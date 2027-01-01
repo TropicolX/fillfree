@@ -17,7 +17,7 @@ export type Toning =
 
 /** The card's line over the box at each step, said as it changes. */
 export const TONE_LINES = {
-  writing: 'Making it brief and positive…',
+  writing: 'Making it brief and positive',
   written:
     'Your AI made it brief and positive from what you wrote. Check it says only what’s true.',
   'said more': 'Your AI’s version said more than you did, so your words are as you wrote them.',

@@ -176,6 +176,24 @@ describe('what’s waiting, counted in the rail', () => {
   });
 });
 
+it('says over every page that the browser’s offline, and what still works, only while it is', async () => {
+  let online = true;
+  Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => online });
+  try {
+    show();
+    const line = page.getByText('You’re offline.', { exact: false }).first();
+    await expect.element(line).not.toBeInTheDocument();
+    online = false;
+    dispatchEvent(new Event('offline'));
+    await expect.element(line).toBeVisible();
+    expect(page.getByRole('main').element().firstElementChild?.textContent).toMatch(
+      /^You’re offline\. Everything kept on this computer still works\. New jobs come in/u,
+    );
+  } finally {
+    Reflect.deleteProperty(navigator, 'onLine');
+  }
+});
+
 describe('the rail’s look', () => {
   /** A colour token as the browser gives a computed colour. */
   const token = (name: string) => {

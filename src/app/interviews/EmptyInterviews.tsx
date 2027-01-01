@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { Slot } from '../../ui/components/Slot';
+import { Blank } from '../../ui/components/Blank';
 import parts from '../applications/application.module.css';
 import styles from './interviews.module.css';
 
@@ -15,15 +15,15 @@ export function EmptyInterviews() {
         <h2 id={named} className={parts['partTitle']}>
           Coming up
         </h2>
-        <Slot className={styles['cardSlot']}>
-          <Slot line className={styles['whenSlot']} />
-          <Slot line className={styles['whatSlot']} />
-          <Slot line className={styles['whereSlot']} />
+        <Blank className={styles['cardSlot']}>
+          <Blank is="line" className={styles['whenSlot']} />
+          <Blank is="line" className={styles['whatSlot']} />
+          <Blank is="line" className={styles['whereSlot']} />
           <span className={styles['waysSlot']}>
-            <Slot line className={styles['readySlot']} />
-            <Slot line className={styles['changeSlot']} />
+            <Blank is="line" className={styles['readySlot']} />
+            <Blank is="line" className={styles['changeSlot']} />
           </span>
-        </Slot>
+        </Blank>
         <p className={styles['next']}>
           An interview you add, or one in your calendar with a company on your board, lands here
           with a way to get ready for it.

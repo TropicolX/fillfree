@@ -62,8 +62,7 @@
   font: var(--type-body);
 }
 
-.asked,
-.checking {
+.asked {
   margin: 0;
   color: var(--panel-muted);
   font: var(--type-small);

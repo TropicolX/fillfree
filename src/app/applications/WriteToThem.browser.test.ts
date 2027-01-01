@@ -165,7 +165,7 @@ describe('writing to someone on an application (SPEC 4.10)', () => {
     await opened();
     await userEvent.click(page.getByRole('button', { name: 'Write it, about 1¢' }));
 
-    await expect.element(page.getByRole('status')).toHaveTextContent('Writing it…');
+    await expect.element(page.getByRole('status')).toHaveTextContent('Writing it');
     await expect.element(page.getByRole('status')).toHaveFocus();
     expect(writing?.write).toHaveBeenCalledWith('a1', 'c1', OFFER, expect.any(AbortSignal));
     asked.resolve(NOTE);
@@ -382,7 +382,7 @@ describe('writing to someone on an application (SPEC 4.10)', () => {
     });
     await opened();
     await userEvent.click(page.getByRole('button', { name: 'Write it, about 1¢' }));
-    await expect.element(page.getByRole('status')).toHaveTextContent('Writing it…');
+    await expect.element(page.getByRole('status')).toHaveTextContent('Writing it');
 
     await userEvent.click(page.getByRole('button', { name: 'Cancel' }));
     expect(stopped?.aborted).toBe(true);
@@ -422,7 +422,7 @@ describe('writing to someone on an application (SPEC 4.10)', () => {
       await userEvent.fill(message(), edited);
 
       await userEvent.click(writeAgain());
-      await expect.element(page.getByRole('status')).toHaveTextContent('Writing it…');
+      await expect.element(page.getByRole('status')).toHaveTextContent('Writing it');
       await expect.element(page.getByRole('status')).toHaveFocus();
       await expect.element(message()).toHaveValue(edited);
       expect(write).toHaveBeenLastCalledWith('a1', 'c1', OFFER, expect.any(AbortSignal));
@@ -532,7 +532,7 @@ describe('writing to someone on an application (SPEC 4.10)', () => {
       });
       await written();
       await userEvent.click(writeAgain());
-      await expect.element(page.getByRole('status')).toHaveTextContent('Writing it…');
+      await expect.element(page.getByRole('status')).toHaveTextContent('Writing it');
 
       await userEvent.click(page.getByRole('button', { name: 'Close' }));
       expect(signals[1]?.aborted).toBe(true);

@@ -4,6 +4,7 @@ import { AskCard } from '../asks/AskCard';
 import type { RailAsk } from '../asks/rail-ask';
 import { ShownAt } from '../errors/Failure';
 import { PanelLogo } from '../ui/components/Brand';
+import { Offline } from '../ui/components/Offline';
 import type { Live } from './live';
 import { PageFrameContext, type PageFrame } from './PageHead';
 import { SHOWN_ON, TITLES } from './pages';
@@ -163,6 +164,9 @@ export function Shell({
       {/* Each page draws its own head on the brand ground and its body under it (DESIGN 7, "The
           working pages"). */}
       <main className={styles['headed']}>
+        <Offline>
+          Everything kept on this computer still works. New jobs come in when you’re back.
+        </Offline>
         <PageFrameContext.Provider value={frame}>{page}</PageFrameContext.Provider>
       </main>
     </div>

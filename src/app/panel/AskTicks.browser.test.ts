@@ -154,6 +154,10 @@ describe('the card for boxes to tick, as many as apply', () => {
     await expect.element(boxes.getByRole('checkbox', { name: 'Sonar' })).not.toBeChecked();
     await press('Fill it in');
 
+    // While they're on their way to the page, the card says so and takes no other.
+    const filling = card().getByRole('button', { name: 'Filling' });
+    await expect.element(filling).toHaveTextContent('Filling');
+    await filling.click({ force: true });
     expect(onTick).toHaveBeenCalledExactlyOnceWith([BOXES[0], BOXES[2]]);
   });
 

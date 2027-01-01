@@ -4,6 +4,7 @@ import { useErrorShown } from '../totals/shown';
 import type { ErrorEntry } from './errors';
 import styles from './failure.module.css';
 import { DOT } from '../lib/text';
+import { keptWhole } from '../ui/components/Whole';
 
 /** Where an error was shown, as its report names it: the step, and the site where there's one. */
 export interface Shown {
@@ -25,7 +26,21 @@ export const DashboardAddress = createContext('');
 export const ShownAt = createContext<Shown>({ step: 'form' });
 
 /**
- * The line under an error's words: "Code E101 · Report it" (DESIGN.md section 7). "Report it" opens
+ * An error's words as they're read: what didn't happen first, so that stands out, and then the
+ * rest, what's safe and what to do, in the page's own colour.
+ */
+function Words({ children }: { children: string }) {
+  const [, first = children, rest] = /^(.+?[.?!])\s+(.+)$/su.exec(children) ?? [];
+  return (
+    <>
+      <b className={styles['first']}>{keptWhole(first)}</b>
+      {rest !== undefined && <span className={styles['rest']}> {keptWhole(rest)}</span>}
+    </>
+  );
+}
+
+/**
+ * The line under an error's words: "E101 · Report it" (DESIGN.md section 7). "Report it" opens
  * the report with the code, the step and the site filled, in a tab of its own, so nothing the
  * person was doing is lost. It's a link in a line of text, as Settings' about line has.
  */
@@ -36,7 +51,7 @@ export function ErrorCode({
   lowercase = false,
 }: Shown & {
   error: Pick<ErrorEntry, 'code'>;
-  /** On the Welcome page, whose words are all in lower case: "code E401 · report it" (DESIGN 4). */
+  /** On the Welcome page, whose words are all in lower case: "E401 · report it" (DESIGN 4). */
   lowercase?: boolean;
 }) {
   // Shown, it's counted in the day's totals (SPEC 2.9), by its code and the site.
@@ -48,7 +63,7 @@ export function ErrorCode({
   });
   return (
     <p className={styles['code']}>
-      {lowercase ? 'code' : 'Code'} {error.code}
+      {error.code}
       <span aria-hidden="true">{DOT}</span>
       <a href={href} target="_blank" rel="noreferrer">
         {lowercase ? 'report it' : 'Report it'}
@@ -87,7 +102,7 @@ export function Failure({
       role={details === undefined ? role : undefined}
       className={className === undefined ? styles['words'] : `${styles['words']} ${className}`}
     >
-      {error.words}
+      <Words>{error.words}</Words>
     </p>
   );
   return (

@@ -53,13 +53,12 @@ export const roleAt = (role: string, company: string): string =>
 /** What's said of looking for it, with the press beside it. */
 export function lookWords({ name, is, on }: LookingFor): string {
   if (on === undefined) {
-    if (is === 'looking') return `Looking for ${name} on the job boards…`;
+    if (is === 'looking') return `Looking for ${name} on the job boards`;
     if (is === 'not-found') return `fillfree couldn’t find ${name} on the job boards it reads.`;
     return `If ${name} is a company, fillfree can look for its jobs.`;
   }
   const at = 'site' in on ? on.site : on.board;
-  if (is === 'looking') return `Looking on ${at}…`;
-  if (is === 'refused') return `You didn’t allow ${at}, so fillfree hasn’t looked there.`;
+  if (is === 'looking') return `Looking on ${at}`;
   if (is !== 'not-found') return `fillfree hasn’t found ${name} yet.`;
   return 'site' in on
     ? `${at} doesn’t lead to a job board fillfree reads.`
@@ -68,7 +67,6 @@ export function lookWords({ name, is, on }: LookingFor): string {
 
 /** What's said under that, once it's asked where it is. */
 export function whereWords({ is, on }: LookingFor): string {
-  if (is === 'refused') return 'To look there, try again and say yes when your browser asks.';
   if (is === 'looking') return 'This takes a few seconds.';
   if (is === 'not-found' && on !== undefined) {
     return 'site' in on

@@ -136,7 +136,7 @@ test('setup counts a resume it couldn’t read and the step skipped, and an AI c
       mimeType: 'application/pdf',
       buffer: Buffer.from('%PDF-1.7 and nothing else'),
     });
-  await expect(page.getByText('Code E403 · Report it')).toBeVisible();
+  await expect(page.getByText('E403 · Report it')).toBeVisible();
   await page.getByRole('button', { name: 'Go on without a resume' }).click();
   await expect(page).toHaveURL(/#\/ai$/);
 

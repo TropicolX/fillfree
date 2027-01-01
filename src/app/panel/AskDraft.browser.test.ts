@@ -101,13 +101,13 @@ const notQuiteMe = () => page.getByRole('button', { name: 'Not quite me' });
 describe('the draft on a question’s card', () => {
   it('asks for it once as the card shows it waiting, and says it’s writing, the box shut meanwhile', async () => {
     const { onWriteDraft, onSkip, render } = show(draft({ state: 'waiting', words: '' }));
-    await expect.element(page.getByRole('status')).toHaveTextContent('Writing it from your story…');
+    await expect.element(page.getByRole('status')).toHaveTextContent('Writing it from your story');
     // Asked for from an effect, which runs after the card is drawn: on a busy machine, after the
     // words above are read.
     await expect.poll(() => onWriteDraft).toHaveBeenCalledOnce();
 
     render(draft({ state: 'writing', words: '' }));
-    await expect.element(page.getByRole('status')).toHaveTextContent('Writing it from your story…');
+    await expect.element(page.getByRole('status')).toHaveTextContent('Writing it from your story');
     await expect.element(box()).toHaveAttribute('readonly');
     await expect.element(box()).toHaveValue('');
     await expect.element(fillIn()).toBeDisabled();
@@ -129,9 +129,7 @@ describe('the draft on a question’s card', () => {
     const { render } = show(undefined);
     await userEvent.fill(box(), 'I rebuilt the rota.');
     render(draft({ from: resume, state: 'writing', words: '' }));
-    await expect
-      .element(page.getByRole('status'))
-      .toHaveTextContent('Writing it from your resume…');
+    await expect.element(page.getByRole('status')).toHaveTextContent('Writing it from your resume');
     render(draft({ from: resume, state: 'failed', words: '' }));
 
     await expect
@@ -143,9 +141,7 @@ describe('the draft on a question’s card', () => {
     await expect.element(fillIn()).toBeEnabled();
 
     render(draft({ from: resume, state: 'writing', words: '' }));
-    await expect
-      .element(page.getByRole('status'))
-      .toHaveTextContent('Writing it from your resume…');
+    await expect.element(page.getByRole('status')).toHaveTextContent('Writing it from your resume');
     render(draft({ from: resume, state: 'unanswered', words: '' }));
     await expect
       .element(page.getByRole('status'))
@@ -204,7 +200,7 @@ describe('the draft on a question’s card', () => {
     expect(strokes()).toBeNull();
     await userEvent.fill(box(), 'I rebuilt the rota.');
     render(draft({ state: 'writing', words: '' }));
-    await expect.element(page.getByRole('status')).toHaveTextContent('Writing it from your story…');
+    await expect.element(page.getByRole('status')).toHaveTextContent('Writing it from your story');
     expect(strokes()).toBeNull();
     render(draft({ state: 'failed', words: '' }));
     await userEvent.clear(box());
@@ -217,7 +213,7 @@ describe('the draft on a question’s card', () => {
     const { render } = show(undefined);
     await userEvent.fill(box(), 'I rebuilt the rota.');
     render(draft({ state: 'writing', words: '' }));
-    await expect.element(page.getByRole('status')).toHaveTextContent('Writing it from your story…');
+    await expect.element(page.getByRole('status')).toHaveTextContent('Writing it from your story');
     render(draft());
     await expect.element(box()).toHaveValue(WRITTEN);
     expect(overOf(box().element())).not.toBeNull();
@@ -457,7 +453,7 @@ describe('the draft on a question’s card', () => {
     );
     await expect
       .element(page.getByRole('status'))
-      .toHaveTextContent('Writing it from what you told me…');
+      .toHaveTextContent('Writing it from what you told me');
 
     root?.unmount();
     document.body.replaceChildren();
@@ -491,7 +487,7 @@ describe('the draft on a question’s card', () => {
   it('says what else a story just told covers on a line of its own, once it’s written', async () => {
     const covers = ['a tight deadline', 'taking the lead'];
     const { render } = show(draft({ state: 'writing', words: '', covers }));
-    await expect.element(page.getByText('Writing it from your story…')).toBeVisible();
+    await expect.element(page.getByText('Writing it from your story')).toBeVisible();
     expect(document.body.textContent).not.toContain('Saved to your stories');
 
     render(draft({ covers }));
@@ -555,7 +551,7 @@ describe('“Use another story” on a question’s card', () => {
     render(next({ state: 'waiting', words: '' }));
     await expect
       .element(page.getByRole('status'))
-      .toHaveTextContent('Writing it from another story…');
+      .toHaveTextContent('Writing it from another story');
     await expect.poll(() => onWriteDraft).toHaveBeenCalledOnce();
     render(next({ state: 'writing', words: '' }));
     await expect.element(box()).toHaveValue('');

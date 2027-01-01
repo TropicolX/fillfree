@@ -336,7 +336,7 @@ for (const scheme of SCHEMES) {
       const { panel } = await panelIn(context, extensionId, scheme, GREENHOUSE_STORY);
       const { card, answers } = await tappedToItsEnd(panel);
       await card.getByRole('button', { name: TAPS.ended, exact: true }).click();
-      await expect(card.getByText('Writing it from your story…')).toBeVisible();
+      await expect(card.getByText('Writing it from your story')).toBeVisible();
       await shoot(panel, scheme, 'story-ai-writing');
       answers();
       await expect(card.getByRole('textbox', { name: LED })).toHaveValue(TAPPED_TOLD);
@@ -376,7 +376,7 @@ for (const scheme of SCHEMES) {
       await panel.getByRole('button', { name: 'Fill it' }).click();
       const asking = card(panel);
       await expect(asking.getByRole('heading')).toHaveText(CHARTS);
-      await expect(asking.getByText('Working out what they’re after…')).toBeVisible();
+      await expect(asking.getByText('Working out what they’re after')).toBeVisible();
       await shoot(panel, scheme, 'taps-reading');
       await answers();
       await expect(asking.getByRole('toolbar', { name: 'On your resume' })).toBeVisible();
@@ -388,7 +388,7 @@ for (const scheme of SCHEMES) {
       await shoot(panel, scheme, 'taps-tapped');
       const write = asking.getByRole('button', { name: 'Write it' });
       await write.click();
-      await expect(asking.getByRole('button', { name: 'Writing it…' })).toBeVisible();
+      await expect(asking.getByRole('button', { name: 'Writing it' })).toBeVisible();
       await shoot(panel, scheme, 'taps-writing');
       await answers(false);
       await expect(asking.getByRole('alert')).toBeVisible();

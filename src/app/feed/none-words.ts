@@ -62,9 +62,11 @@ export function noneFound({
     );
   }
   if (elsewhere === 0 && looking !== undefined) {
-    return asksWhere(looking)
+    const where = asksWhere(looking)
       ? whole(lookWords(looking), whereWords(looking))
       : whole(NOTHING_FOUND, lookWords(looking));
+    // A no from their browser is said by itself, where it's shown.
+    return looking.is === 'refused' ? { ...where, said: '' } : where;
   }
   if (elsewhere === 0) {
     const says = 'Try fewer words, or fewer filters.';

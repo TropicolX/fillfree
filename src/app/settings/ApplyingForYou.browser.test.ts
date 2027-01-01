@@ -145,7 +145,7 @@ describe('settings’ “Applying for you”', () => {
 
     await expect
       .element(page.getByRole('alert'))
-      .toHaveTextContent('fillfree couldn’t read these settings. Reload the page to try again.');
+      .toHaveTextContent('fillfree couldn’t read these settings.');
     await expectReportIt('E108', 'settings');
     await expect.element(page.getByRole('radiogroup')).not.toBeInTheDocument();
   });

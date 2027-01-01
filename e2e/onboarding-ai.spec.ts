@@ -317,7 +317,7 @@ test('says so, with its code, when every free model is busy, and keeps nothing',
     openRouterCard.getByText('OpenRouter’s free models are busy right now. Try again in a minute.'),
   ).toBeVisible();
   const report = openRouterCard.getByRole('link', { name: 'Report it' });
-  await expect(report.locator('..')).toHaveText('Code E227 · Report it');
+  await expect(report.locator('..')).toHaveText('E227 · Report it');
   expect(await storedSetting(page, 'aiConnections')).toBeUndefined();
 
   // The report is on the dashboard, in a tab of its own: setup has none, and stays as it was.

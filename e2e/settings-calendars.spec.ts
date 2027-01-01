@@ -98,7 +98,7 @@ test('a calendar is added by its private address, kept apart from settings, remo
   await expect(section.getByRole('alert')).toHaveText(
     'That address isn’t a calendar. Paste the one that ends in .ics.',
   );
-  await expect(section.getByText('Code E605 · Report it')).toBeVisible();
+  await expect(section.getByText('E605 · Report it')).toBeVisible();
   // Shown, it's in the day's totals by its code.
   await expect.poll(() => countsToday(page)).toEqual({ 'error E605': 1 });
 
@@ -855,7 +855,7 @@ test('each calendar is read again at the hour’s alarm, its row saying how that
   await expect.poll(async () => (await row())?.failed).toBe('unreached');
   await page.reload();
   await expect(rows).toHaveText([
-    'Ama Mensah · calendar.harbourline.examplefillfree couldn’t reach it, and tries again every hour.Code E607 · Report itRemove',
+    'Ama Mensah · calendar.harbourline.examplefillfree couldn’t reach it, and tries again every hour.E607 · Report itRemove',
   ]);
   answer = { status: 200, body: CALENDAR };
   await ring();
@@ -932,7 +932,7 @@ test('a calendar whose site’s OK was taken back in the browser’s settings as
   const allow = rows.first().getByRole('button', { name: 'Allow' });
   await allow.click();
   await expect(rows).toHaveText([
-    'Ama Mensah · calendar.harbourline.examplefillfree can’t read it without your OK for calendar.harbourline.example.Code E510 · Report itAllowRemove',
+    'Ama Mensah · calendar.harbourline.examplefillfree can’t read it without your OK for calendar.harbourline.example.E510 · Report itAllowRemove',
   ]);
   await expect(allow).toBeFocused();
   // Shown, it's in the day's totals by its code.

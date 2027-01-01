@@ -63,6 +63,7 @@ export function InterviewForm({
   applications,
   elsewhere = false,
   submit: words,
+  working,
   save,
   error,
   onClose,
@@ -76,6 +77,8 @@ export function InterviewForm({
   elsewhere?: boolean;
   /** The words of the button that sends it. */
   submit: string;
+  /** What it says while it's kept. */
+  working: string;
   /** Keeps what was given, with nothing wrong with it; rejects where it can't be kept. */
   save: (given: Given) => Promise<void>;
   /** Said where it can't be kept, what was given staying. */
@@ -102,6 +105,7 @@ export function InterviewForm({
     setGiven((was) => ({ ...was, ...part }));
   };
   const submit = async () => {
+    if (busy) return;
     setChecked(true);
     const wrong = FIELDS.find((field) => problems[field] !== undefined);
     if (wrong !== undefined) {
@@ -226,7 +230,7 @@ export function InterviewForm({
       />
       {failed && <Failure error={error} className={form['problem']} {...at} />}
       <OverlayActions>
-        <Button type="submit" variant="primary" isDisabled={busy}>
+        <Button type="submit" variant="primary" isPending={busy} working={working}>
           {words}
         </Button>
         <Button variant="link" onPress={onClose}>

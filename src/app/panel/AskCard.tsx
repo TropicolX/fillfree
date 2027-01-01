@@ -13,6 +13,7 @@ import { SayIt, type Speech } from '../../ui/components/SayIt';
 import { pickTime } from '../../ui/components/moment';
 import { stacked } from '../../ui/components/pill-choices';
 import { Select } from '../../ui/components/Select';
+import { WaitWords } from '../../ui/components/Waiting';
 import { AskSearch } from './AskSearch';
 import { AskOneTap } from './AskOneTap';
 import { AskTaps } from './AskTaps';
@@ -120,7 +121,7 @@ interface AskCardProps {
 }
 
 /** Under the box while their AI reads the question, before there's anything to tap. */
-const READING = 'Working out what they’re after…';
+const READING = 'Working out what they’re after';
 
 /** A line with nothing in it, which keeps its height. */
 const NBSP = '\u00a0';
@@ -390,6 +391,7 @@ function Asking({
   };
   const fillIn = (event: { preventDefault: () => void }) => {
     event.preventDefault();
+    if (taps.writing) return;
     if (ask.with === 'list') {
       const choice = picked === null ? undefined : ask.choices[Number(picked)];
       if (choice !== undefined) {
@@ -626,7 +628,7 @@ function Asking({
               ? {}
               : { role: 'status' })}
           >
-            {before}
+            {toning || writing ? <WaitWords>{before}</WaitWords> : before}
           </p>
           {beforeError !== undefined && <ErrorCode error={beforeError} {...shown} />}
         </div>
@@ -839,7 +841,9 @@ function Asking({
             )
           )}
           {said !== '' ? (
-            <p className={card['caption']}>{said}</p>
+            <p className={card['caption']}>
+              {said === READING ? <WaitWords>{said}</WaitWords> : said}
+            </p>
           ) : (
             // The line that said the question was being read keeps its room once there's nothing to
             // tap, or they've begun to type, so the button under it stays where it is.
@@ -874,16 +878,18 @@ function Asking({
                 // Inert while the draft is written in, so a press here is the card's, finishing the
                 // writing: only disabled, the button would have it by the time it's let go.
                 // Its words and its name change with what it does, and once an answer is written it's
-                // another button: one press more never fills in what they haven't read.
+                // another button: one press more never fills in what they haven't read. Words they
+                // typed instead are filled in under it too, so what's under way says which it is.
                 <Button
                   key={writes ? 'write' : 'fill'}
                   variant="primary"
                   type="submit"
-                  isDisabled={busy && !taps.writing}
-                  isPending={taps.writing}
+                  isDisabled={busy && !going && !taps.writing}
+                  isPending={going || taps.writing}
+                  working={taps.writing ? 'Writing it' : 'Filling'}
                   inert={landingNow}
                 >
-                  {taps.writing ? 'Writing it…' : writes ? 'Write it' : 'Fill it in'}
+                  {writes ? 'Write it' : 'Fill it in'}
                 </Button>
               )
             )}

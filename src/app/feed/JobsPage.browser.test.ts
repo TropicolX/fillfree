@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { commands, page, userEvent, type Locator } from 'vitest/browser';
 import { seen, tapped } from '../../ui/components/row-ways.fixture';
+import { saidOnceUndone } from '../../ui/components/undone.fixture';
 import { Job, SAVED_FROM_PAGE } from '../../jobs/job';
 import { QueueItem } from '../../queue/item';
 import '../../ui/tokens.css';
@@ -461,8 +462,8 @@ describe('the feed’s page', () => {
     // a second press can't add the job twice.
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(
-      rows().first().getByRole('button', { name: 'Add to queue: Fleet Planner 4' }).element(),
-    ).toBeDisabled();
+      rows().first().getByRole('button', { name: 'Adding: Fleet Planner 4' }).element(),
+    ).toHaveAttribute('aria-disabled', 'true');
     await expect
       .element(rows().nth(1).getByRole('link', { name: 'In your queue: Fleet Planner 2' }))
       .toHaveAttribute('href', '#/applications');
@@ -640,7 +641,7 @@ describe('the feed’s page', () => {
     show(() => Promise.reject(new Error('Database closed.')));
     await expect
       .element(page.getByRole('alert'))
-      .toHaveTextContent('fillfree couldn’t read your jobs. Reload the page to try again.');
+      .toHaveTextContent('fillfree couldn’t read your jobs.fillfree hasn’t deleted anything.');
     await expectReportIt('E125', 'jobs');
   });
 
@@ -699,7 +700,7 @@ describe('the feed’s page', () => {
       .element(page.getByText('Your first jobs land here after the next read.', { exact: true }))
       .toBeVisible();
     // Three rows to come, each its tile, title, line and Apply, hidden from screen readers.
-    expect(document.querySelectorAll('[aria-hidden="true"][class*="slot"]')).toHaveLength(12);
+    expect(document.querySelectorAll('[aria-hidden="true"][data-blank]')).toHaveLength(12);
   });
 
   it('says what the feed reads without a count where its employers can’t be read', async () => {
@@ -720,7 +721,7 @@ describe('the feed’s page', () => {
     });
 
     await expect.element(rows()).toHaveLength(1);
-    expect(document.querySelectorAll('[class*="slot"]')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-blank]')).toHaveLength(0);
     expect(page.getByRole('link', { name: 'Change them' }).query()).toBeNull();
   });
 
@@ -793,12 +794,12 @@ describe('the feed’s page', () => {
     );
 
     await userEvent.click(page.getByRole('button', { name: 'Find where to apply: Harbour Pilot' }));
-    const again = page.getByRole('button', {
-      name: 'Couldn’t reach the boards. Try again: Harbour Pilot',
-    });
-    await expect.element(again).toHaveTextContent('Couldn’t reach the boards. Try again.');
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('Couldn’t reach the boards. Try again.');
     await expectReportIt('E602', 'jobs');
-    await userEvent.click(again);
+    // The press is as it was, to try again with.
+    await userEvent.click(page.getByRole('button', { name: 'Find where to apply: Harbour Pilot' }));
 
     await expect
       .element(page.getByRole('link', { name: 'Open the listing: Harbour Pilot' }))
@@ -817,9 +818,10 @@ describe('the feed’s page', () => {
     await userEvent.hover(rows().first());
     await userEvent.click(page.getByRole('button', { name: 'Add to queue: Fleet Planner 4' }));
 
+    await expect.element(page.getByRole('alert')).toHaveTextContent('Couldn’t add it. Try again.');
     await expect
-      .element(page.getByRole('button', { name: 'Couldn’t add it. Try again: Fleet Planner 4' }))
-      .toHaveTextContent('Couldn’t add it. Try again');
+      .element(page.getByRole('button', { name: 'Add to queue: Fleet Planner 4' }))
+      .toBeVisible();
     await expectReportIt('E126', 'jobs');
   });
 });
@@ -1944,6 +1946,21 @@ describe('the Jobs page’s saved searches', () => {
     expect(store.list().map(({ name }) => name)).toEqual(['Remote', 'hybrid']);
   });
 
+  it('says nothing is back where they’ve saved that search again meanwhile', async () => {
+    const store = savedOf([
+      saved('a', 'Remote', 'where=remote'),
+      saved('b', 'Hybrid', 'work=hybrid'),
+    ]);
+    show(three, 10, undefined, undefined, store.searches);
+
+    await userEvent.click(yours().getByRole('button', { name: 'Remove Hybrid' }));
+    await expect.element(page.getByText('Search removed.')).toBeVisible();
+    await store.searches.save('Both days', { work: 'hybrid' });
+
+    expect(await saidOnceUndone()).toBe('');
+    expect(store.list().map(({ name }) => name)).toEqual(['Remote', 'Both days']);
+  });
+
   it('goes with the last one removed, and leaves the person in the first field', async () => {
     const store = savedOf([saved('a', 'Remote', 'where=remote')]);
     show(three, 10, undefined, undefined, store.searches);
@@ -2501,11 +2518,9 @@ describe('a job’s detail', () => {
     show(() => Promise.resolve([listed(1_200)]), 0, undefined, undefined, undefined, fit);
 
     await expect
-      .element(article().getByRole('status'))
-      .toHaveTextContent(
-        'fillfree couldn’t read this job’s posting. Reload the page to try again.',
-      );
-    await expect.element(article()).toMatchTextContent(/Code E138 · Report it/);
+      .element(article().getByRole('alert'))
+      .toHaveTextContent('fillfree couldn’t read this job’s posting.');
+    await expect.element(article()).toMatchTextContent(/Try again.*E138 · Report it/);
   });
 
   it('opens beside the list from 1440px, the list where it was with the job chosen, and closes', async () => {

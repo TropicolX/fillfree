@@ -73,7 +73,7 @@ describe('what’s said of looking for it', () => {
   it('is that it’s being looked for, then that it isn’t there and what to do', () => {
     expect(noneFound(at('looking'))).toMatchObject({
       title: 'No jobs match this search.',
-      says: 'Looking for Kelpline on the job boards…',
+      says: 'Looking for Kelpline on the job boards',
     });
     expect(noneFound(at('not-found'))).toMatchObject({
       title: 'fillfree couldn’t find Kelpline on the job boards it reads.',
@@ -93,8 +93,8 @@ describe('what’s said of looking for it', () => {
 
     it('is that it’s looked on, by its name', () => {
       const long = 'This takes a few seconds.';
-      expect(said('looking')).toEqual(['Looking on kelpline.example…', long]);
-      expect(said('looking', { board: 'Ashby' })).toEqual(['Looking on Ashby…', long]);
+      expect(said('looking')).toEqual(['Looking on kelpline.example', long]);
+      expect(said('looking', { board: 'Ashby' })).toEqual(['Looking on Ashby', long]);
     });
 
     it('is that it leads to no job board, or that no employer’s at that address on one', () => {
@@ -108,15 +108,8 @@ describe('what’s said of looking for it', () => {
       ]);
     });
 
-    it('is that they said no, and how to say yes', () => {
-      expect(said('refused')).toEqual([
-        'You didn’t allow kelpline.example, so fillfree hasn’t looked there.',
-        'To look there, try again and say yes when your browser asks.',
-      ]);
-    });
-
-    it('is still what to paste, where something else went wrong', () => {
-      for (const is of ['unread', 'unasked', 'no-answer', 'unkept'] as const) {
+    it('is still what to paste, where they said no or something went wrong', () => {
+      for (const is of ['refused', 'unread', 'unasked', 'no-answer', 'unkept'] as const) {
         expect(said(is)).toEqual([
           'fillfree hasn’t found Kelpline yet.',
           whereWords({ name: 'Kelpline', is: 'not-found' }),

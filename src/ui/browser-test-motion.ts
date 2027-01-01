@@ -33,13 +33,18 @@ export function keepAnimations(): (element: Element | null | undefined) => Anima
 /**
  * What's moving in `inside`, the page unless it's given, and comes to an end. A wait's mark and its
  * lines go on for as long as it lasts (DESIGN.md section 5.4): `finish()` throws on one of those,
- * and its `finished` never comes.
+ * and its `finished` never comes. Nor is the time left to undo waited for: by its end there's
+ * nothing to undo.
  */
 export const ending = (inside: Element | Document = document): Animation[] =>
   (inside instanceof Element
     ? inside.getAnimations({ subtree: true })
     : inside.getAnimations()
-  ).filter((each) => each.effect?.getComputedTiming().endTime !== Infinity);
+  ).filter(
+    ({ effect }) =>
+      effect?.getComputedTiming().endTime !== Infinity &&
+      !(effect instanceof KeyframeEffect && effect.target?.hasAttribute('data-time-left')),
+  );
 
 /** Takes everything on its way in `inside` to where it's going. */
 export function endMotion(inside?: Element | Document): void {

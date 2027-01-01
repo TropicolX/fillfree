@@ -21,6 +21,8 @@ export interface HeadSet {
   sentence: string;
   /** The files being made, each button pending until its own is. */
   making: ReadonlySet<FileKind>;
+  /** Those just saved, for as long as their buttons say so. */
+  made: ReadonlySet<FileKind>;
   /** Makes and saves a file. */
   onDownload: (kind: FileKind) => void;
 }
@@ -67,7 +69,7 @@ export function DocumentsHead({
     );
   }
 
-  const { pages, sentence, making, onDownload } = shown;
+  const { pages, sentence, making, made, onDownload } = shown;
   return (
     <PageHead
       title="Documents"
@@ -79,7 +81,7 @@ export function DocumentsHead({
       sentence={sentence}
       band
     >
-      <DownloadWays making={making} onDownload={onDownload} />
+      <DownloadWays making={making} made={made} onDownload={onDownload} />
     </PageHead>
   );
 }
@@ -88,13 +90,23 @@ export function DocumentsHead({
  * A document's ways in its head: "Download PDF" as the white pill, and "Download Word" after
  * "or", each pending while its own file is made.
  */
-export function DownloadWays({ making, onDownload }: Pick<HeadSet, 'making' | 'onDownload'>) {
+export function DownloadWays({
+  making,
+  made,
+  onDownload,
+}: Pick<HeadSet, 'making' | 'made' | 'onDownload'>) {
+  const saying = (kind: FileKind) => ({
+    isPending: making.has(kind),
+    working: 'Making it',
+    isDone: made.has(kind),
+    done: 'Downloaded',
+  });
   return (
     <HeadWays
       main={
         <Button
           variant="cta"
-          isPending={making.has('pdf')}
+          {...saying('pdf')}
           onPress={() => {
             onDownload('pdf');
           }}
@@ -105,7 +117,7 @@ export function DownloadWays({ making, onDownload }: Pick<HeadSet, 'making' | 'o
       others={
         <Button
           variant="link"
-          isPending={making.has('docx')}
+          {...saying('docx')}
           onPress={() => {
             onDownload('docx');
           }}
@@ -119,6 +131,6 @@ export function DownloadWays({ making, onDownload }: Pick<HeadSet, 'making' | 'o
 
 /** A job's document's PDF and Word file, as its head's ways, each made when it's pressed. */
 export function FileWays({ file }: { file: Downloadable }) {
-  const { making, download } = useDownloads(file);
-  return <DownloadWays making={making} onDownload={(kind) => void download(kind)} />;
+  const { making, made, download } = useDownloads(file);
+  return <DownloadWays making={making} made={made} onDownload={(kind) => void download(kind)} />;
 }

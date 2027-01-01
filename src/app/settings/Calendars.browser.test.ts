@@ -159,7 +159,7 @@ describe('settings’ “Calendars”', () => {
       .toEqual(
         failed.map(
           ([problem, words, code]) =>
-            `${problem} · calendar.google.com${words}Code ${code}\u00a0· Report it` + 'Remove',
+            `${problem} · calendar.google.com${words}${code}\u00a0· Report it` + 'Remove',
         ),
       );
     expect(page.getByText(failed[0][1]).element()).toHaveStyle({
@@ -230,7 +230,7 @@ describe('settings’ “Calendars”', () => {
     expect(service.allow).toHaveBeenCalledWith('calendar.google.com');
     await expect
       .element(rows().first())
-      .toHaveTextContent('Ama Mensah · calendar.google.comReading it…AllowRemove');
+      .toHaveTextContent('Ama Mensah · calendar.google.comReading itAllowRemove');
     // A second press while it's under way asks nothing more.
     await rows().first().getByRole('button', { name: 'Allow' }).click();
     expect(service.allow).toHaveBeenCalledTimes(1);
@@ -252,7 +252,7 @@ describe('settings’ “Calendars”', () => {
     await expect
       .element(rows().first().getByRole('status'))
       .toHaveTextContent(
-        'fillfree can’t read it without your OK for calendar.google.com.Code E510 · Report it',
+        'fillfree can’t read it without your OK for calendar.google.com.E510 · Report it',
       );
     expect(
       page.getByText('fillfree can’t read it without your OK for calendar.google.com.').element(),
@@ -274,11 +274,7 @@ describe('settings’ “Calendars”', () => {
 
     await rows().first().getByRole('button', { name: 'Allow' }).click();
 
-    await expect
-      .element(
-        page.getByText('fillfree couldn’t read these settings. Reload the page to try again.'),
-      )
-      .toBeVisible();
+    await expect.element(page.getByText('fillfree couldn’t read these settings.')).toBeVisible();
   });
 
   it('says when it was last read where its site was allowed again in the browser’s settings', async () => {
@@ -304,7 +300,7 @@ describe('settings’ “Calendars”', () => {
       await expect
         .element(rows().first())
         .toHaveTextContent(
-          `${AMA.shown}fillfree couldn’t reach it, and tries again every hour.Code E607 · Report itRemove`,
+          `${AMA.shown}fillfree couldn’t reach it, and tries again every hour.E607 · Report itRemove`,
         );
       expect(rows().elements()).toHaveLength(1);
       vi.mocked(service.list).mockResolvedValue([{ ...AMA, readAt: Date.now() }]);
@@ -331,7 +327,7 @@ describe('settings’ “Calendars”', () => {
     await userEvent.fill(field(), ` webcal://calendar.google.com/calendar/ical/k/basic.ics `);
     await userEvent.click(addButton());
 
-    await expect.element(page.getByRole('button', { name: 'Reading it…' })).toBeDisabled();
+    await expect.element(page.getByRole('button', { name: 'Reading it' })).toBeDisabled();
     await expect.element(field()).toHaveFocus();
     expect(vi.mocked(service.add).mock.calls[0]?.[0].href).toBe(
       'https://calendar.google.com/calendar/ical/k/basic.ics',
@@ -561,7 +557,7 @@ describe('settings’ “Calendars”', () => {
 
     await expect
       .element(page.getByRole('alert'))
-      .toHaveTextContent('fillfree couldn’t read these settings. Reload the page to try again.');
+      .toHaveTextContent('fillfree couldn’t read these settings.');
     await expectReportIt('E108', 'settings');
     await expect.element(field()).not.toBeInTheDocument();
   });

@@ -280,7 +280,7 @@ describe('the why card', () => {
     await tap('Remote work');
     await userEvent.fill(card().getByLabelText('In your own words (optional)'), 'near the coast');
     await write();
-    await expect.element(card().getByRole('status')).toHaveTextContent('Writing it…');
+    await expect.element(card().getByRole('status')).toHaveTextContent('Writing it');
     expect(writeDraft).toHaveBeenCalledWith(['remote'], 'near the coast', expect.any(AbortSignal));
     finish({ words: 'Remote work, from somewhere near the coast.', byAi: true });
     await expect
@@ -356,7 +356,7 @@ describe('the why card', () => {
     });
     await tap('Growth');
     await write();
-    await expect.element(card().getByRole('status')).toHaveTextContent('Writing it…');
+    await expect.element(card().getByRole('status')).toHaveTextContent('Writing it');
     await userEvent.click(card().getByRole('button', { name: 'Write it without AI' }));
     await expect
       .element(card().getByLabelText('The answer'))
@@ -868,7 +868,7 @@ describe('the why card', () => {
     );
     await tap('Remote work');
     await write();
-    await expect.element(card().getByRole('status')).toHaveTextContent('Writing it…');
+    await expect.element(card().getByRole('status')).toHaveTextContent('Writing it');
     finish({ words: 'Remote work, from somewhere near the coast.', byAi: true });
     const draft = card().getByLabelText('The answer');
     await expect.element(draft).toHaveFocus();

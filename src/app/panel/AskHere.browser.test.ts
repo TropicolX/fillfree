@@ -153,7 +153,7 @@ describe('saving the job open on LinkedIn', () => {
     ]);
 
     await saveButton().click();
-    const pending = page.getByRole('button', { name: 'Saving…' });
+    const pending = page.getByRole('button', { name: 'Saving' });
     await expect.element(pending).toBeVisible();
     // A second press while it saves starts nothing.
     await pending.click({ force: true });
@@ -533,7 +533,7 @@ describe('saving the job open on LinkedIn', () => {
       .element(page.getByRole('alert'))
       .toMatchTextContent('fillfree couldn’t find a job on this page.');
     const report = state().getByRole('link', { name: 'Report it' });
-    await expect.element(state()).toMatchTextContent(/Code E309 · Report it/);
+    await expect.element(state()).toMatchTextContent(/E309 · Report it/);
     await expect
       .element(report)
       .toHaveAttribute('href', `${DASHBOARD}#/report?code=E309&site=LinkedIn&step=saving`);
@@ -572,7 +572,7 @@ describe('saving the job open on LinkedIn', () => {
     const { saving, answer } = savingOf();
     draw(application, saving);
     await saveButton().click();
-    await expect.element(page.getByRole('button', { name: 'Saving…' })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Saving' })).toBeVisible();
 
     see(asking('https://www.linkedin.com/jobs/search/?currentJobId=4100000001'));
     await expect.element(saveButton()).toBeVisible();

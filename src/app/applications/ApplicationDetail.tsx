@@ -10,12 +10,12 @@ import {
 import { VisuallyHidden } from 'react-aria-components';
 import type { KeptInterview } from '../../calendars/kept-interviews';
 import { ERRORS } from '../../errors/errors';
-import { ErrorCode, ShownAt } from '../../errors/Failure';
+import { ShownAt } from '../../errors/Failure';
+import { Trouble } from '../../errors/Trouble';
 import { logger } from '../../lib/logger';
 import type { ApplicationRecord, Stage } from '../../tracker/record';
 import { ButtonLink } from '../../ui/components/Button';
 import { Skeleton } from '../../ui/components/Skeleton';
-import { ErrorState } from '../../ui/components/States';
 import { showToast } from '../../ui/components/Toast';
 import type { Live } from '../live';
 import { Back } from '../Back';
@@ -111,12 +111,7 @@ export function ApplicationDetail({
       <PageBody one="Applications">
         <article className={styles['detail']}>
           <Back to={hrefOf('applications')}>Back to your applications</Back>
-          <ErrorState
-            title={ERRORS.applicationUnread.words}
-            code={<ErrorCode error={ERRORS.applicationUnread} {...shown} />}
-          >
-            Reload the page to try again.
-          </ErrorState>
+          <Trouble page error={ERRORS.applicationUnread} {...shown} />
         </article>
       </PageBody>
     );

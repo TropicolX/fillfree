@@ -5,7 +5,7 @@ import type { Why } from '../../tracker/record';
 import { Button, ButtonLink } from '../../ui/components/Button';
 import moment from '../../ui/components/moment.module.css';
 import type { Speech } from '../../ui/components/SayIt';
-import { EmptyState } from '../../ui/components/States';
+import { BrandCard } from '../../ui/components/States';
 import tap from '../../ui/components/tap-card.module.css';
 import { payWords } from '../feed/job-words';
 import { hrefOf } from '../router';
@@ -169,7 +169,7 @@ export function JobSaved({
   const fit = useFitOf(fitOf, job.id);
   return (
     <>
-      <EmptyState turns depth={DEPTH} {...savedCard(job, fit, undo)} />
+      <BrandCard turns depth={DEPTH} {...savedCard(job, fit, undo)} />
       <WhyOnSave keep={(why) => keepWhy(job.id, why)} speech={speech} onDone={onDone} />
     </>
   );

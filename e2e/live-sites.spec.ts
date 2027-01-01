@@ -35,11 +35,11 @@ async function panelSays(panel: Page) {
 
 /**
  * Whether the panel shows another card. Between cards it may read the next question's choices
- * from the page with no card shown ("Reading its choices…"), so none counts only once it has
+ * from the page with no card shown ("Reading its choices"), so none counts only once it has
  * shown neither for a moment.
  */
 async function nextCard(panel: Page): Promise<boolean> {
-  const reading = panel.getByText(/^Reading (?:its choices|the next question)…$/);
+  const reading = panel.getByText(/^Reading (?:its choices|the next question)$/);
   for (let quiet = 0, looked = 0; quiet < 3 && looked < 120; looked += 1) {
     if ((await cardIn(panel).count()) > 0) return true;
     quiet = (await reading.count()) > 0 ? 0 : quiet + 1;

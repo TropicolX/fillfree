@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ButtonLink } from '../../ui/components/Button';
-import { Slot } from '../../ui/components/Slot';
+import { Blank } from '../../ui/components/Blank';
 import { CHANGE_FEED } from '../router';
 import { feedFromWords } from './empty-words';
 import styles from './feed.module.css';
@@ -54,12 +54,12 @@ export function EmptyFeed({
       <div className={empty['rows']}>
         {[0, 1, 2].map((each) => (
           <div key={each} className={empty['row']}>
-            <Slot className={empty['mark']} />
+            <Blank is="mark" className={empty['mark']} />
             <span className={empty['job']}>
-              <Slot line className={empty['title']} />
-              <Slot line className={empty['meta']} />
+              <Blank is="line" className={empty['title']} />
+              <Blank is="line" className={empty['meta']} />
             </span>
-            <Slot className={empty['apply']} />
+            <Blank is="mark" className={empty['apply']} />
           </div>
         ))}
       </div>

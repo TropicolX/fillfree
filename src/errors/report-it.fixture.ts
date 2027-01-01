@@ -13,5 +13,5 @@ export async function expectReportIt(code: string, step: Step, site?: SiteName) 
   const at = site === undefined ? '' : `&site=${site.replace(' ', '+')}`;
   await expect.element(link).toHaveAttribute('href', `#/report?code=${code}${at}&step=${step}`);
   await expect.element(link).toHaveAttribute('target', '_blank');
-  expect(link.element().parentElement?.textContent).toBe(`Code ${code}${DOT}Report it`);
+  expect(link.element().parentElement?.textContent).toBe(`${code}${DOT}Report it`);
 }

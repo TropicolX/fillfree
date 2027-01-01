@@ -7,12 +7,12 @@ import '../tokens.css';
 import '../base.css';
 import { ErrorCode } from '../../errors/Failure';
 import { expectReportIt } from '../../errors/report-it.fixture';
-import { ErrorState } from './States';
+import { ErrorState, Refused } from './States';
 import { splitAtHyphens } from './whole.fixture';
 
 /*
- * An error state's code (DESIGN.md section 7): under the state, lined up with its words, and kept
- * out of what's announced, so the words are said alone.
+ * What's said in the place of what didn't come (DESIGN.md section 6, "Trouble", "A no", "Nothing
+ * found"). Its code is last, and kept out of what's announced, so the words are said alone.
  */
 
 let root: Root | undefined;
@@ -23,9 +23,9 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function show(withButton: boolean) {
+function show(withButton: boolean, { width = 480, isPage = false } = {}) {
   const host = document.createElement('div');
-  host.style.width = '480px';
+  host.style.width = `${String(width)}px`;
   document.body.append(host);
   const shown = createRoot(host);
   root = shown;
@@ -34,6 +34,7 @@ function show(withButton: boolean) {
       createElement(ErrorState, {
         title: 'fillfree couldn’t reach Harbour AI',
         children: 'Check your internet connection, then try again.',
+        page: isPage,
         code: createElement(ErrorCode, { error: { code: 'E210' }, step: 'ai' }),
         ...(withButton ? { action: { label: 'Try again', onPress: () => undefined } } : {}),
       }),
@@ -41,33 +42,81 @@ function show(withButton: boolean) {
   });
 }
 
-const left = (text: string, exact = true) =>
-  page.getByText(text, { exact }).element().getBoundingClientRect().left;
+const box = (text: string) =>
+  page.getByText(text, { exact: false }).element().getBoundingClientRect();
 
-it('puts the code under the state, in line with its words, and outside what’s announced', async () => {
+it('says what happened and what to do, and only that, with its way on and its code after', async () => {
   show(true);
 
+  const said = page.getByRole('alert');
   await expect
-    .element(page.getByRole('alert'))
+    .element(said)
     .toHaveTextContent(
-      'fillfree couldn’t reach Harbour AICheck your internet connection, then try again.Try again',
+      'fillfree couldn’t reach Harbour AI Check your internet connection, then try again.',
     );
   await expectReportIt('E210', 'ai');
-  expect(left('Code E210', false)).toBe(left('fillfree couldn’t reach Harbour AI'));
-  const button = page.getByRole('button', { name: 'Try again' }).element();
-  const code = page.getByText('Code E210', { exact: false }).element();
-  expect(code.getBoundingClientRect().top).toBeGreaterThan(button.getBoundingClientRect().bottom);
+  // What happened stands out from what to do.
+  const first = page.getByText('fillfree couldn’t reach Harbour AI').element();
+  expect(Number(getComputedStyle(first).fontWeight)).toBe(700);
+  // The button under the words, and the code level with it at the far end.
+  const button = page.getByRole('button', { name: 'Try again' }).element().getBoundingClientRect();
+  expect(button.top).toBeGreaterThanOrEqual(said.element().getBoundingClientRect().bottom);
+  expect(box('E210').left).toBeGreaterThan(button.right);
+  expect(box('E210').top).toBeGreaterThan(button.top);
+  expect(box('E210').bottom).toBeLessThan(button.bottom);
 });
 
-it('sits close under the words where there’s no button', async () => {
+it('keeps its code where there’s no way on', async () => {
   show(false);
 
-  await expect.element(page.getByText('Code E210', { exact: false })).toBeVisible();
-  const words = page.getByText('Check your internet connection', { exact: false }).element();
-  const code = page.getByText('Code E210', { exact: false }).element();
-  const gap = code.getBoundingClientRect().top - words.getBoundingClientRect().bottom;
-  expect(gap).toBeGreaterThan(0);
-  expect(gap).toBeLessThan(10);
+  await expect.element(page.getByText('E210', { exact: false })).toBeVisible();
+  expect(page.getByRole('button').elements()).toEqual([]);
+  expect(box('E210').top).toBeGreaterThan(box('Check your internet connection').bottom);
+});
+
+it('is a page’s heading with the page’s one primary button, where it’s all the page has', async () => {
+  show(true, { width: 800, isPage: true });
+
+  const title = page.getByRole('heading', { name: 'fillfree couldn’t reach Harbour AI' });
+  await expect.element(title).toBeVisible();
+  expect(Number.parseFloat(getComputedStyle(title.element()).fontSize)).toBe(34);
+  // In a narrow place, such as beside an open job, it's no bigger than a card's.
+  root?.unmount();
+  document.body.replaceChildren();
+  show(true, { width: 320, isPage: true });
+  await expect.element(title).toBeVisible();
+  expect(Number.parseFloat(getComputedStyle(title.element()).fontSize)).toBeLessThan(30);
+});
+
+it('says a no when the reader’s free, on a ground of its own, with no code', async () => {
+  show(true);
+  const fault = page.getByRole('alert').element().parentElement;
+  const red = getComputedStyle(fault ?? document.body).backgroundColor;
+  root?.unmount();
+  document.body.replaceChildren();
+
+  const host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  flushSync(() => {
+    root?.render(
+      createElement(Refused, {
+        title: 'You didn’t allow kelpline.example.',
+        children: 'fillfree hasn’t read it.',
+      }),
+    );
+  });
+  const said = page.getByRole('status');
+  await expect
+    .element(said)
+    .toHaveTextContent('You didn’t allow kelpline.example. fillfree hasn’t read it.');
+  expect(page.getByRole('alert').elements()).toEqual([]);
+  const words = page.getByText('You didn’t allow kelpline.example.', { exact: true });
+  const ground = getComputedStyle(
+    words.element().closest('[data-calm]') ?? document.body,
+  ).backgroundColor;
+  expect(ground).not.toBe(red);
+  expect(ground).not.toBe('rgba(0, 0, 0, 0)');
 });
 
 it('keeps a hyphen-joined word on one line, at every width', async () => {

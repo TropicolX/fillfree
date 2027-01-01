@@ -107,7 +107,7 @@ export function StoriesPage({
         showToast({ text: withCode(ERRORS.deleteUndone), undo });
       }
     };
-    showToast({ text: 'Story deleted.', undo });
+    showToast({ text: 'Story deleted.', undo, back: 'It’s back.' });
   };
 
   const [profile, setProfile] = useState<{ read: Profile | undefined }>();

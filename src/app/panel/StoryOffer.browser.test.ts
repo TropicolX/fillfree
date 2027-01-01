@@ -87,9 +87,10 @@ describe('Keep this as a story?', () => {
     await keep.click();
     draw('keeping');
     await expect.element(offer()).toHaveAttribute('aria-busy', 'true');
-    await expect.element(keep).toHaveFocus();
+    const keeping = offer().getByRole('button', { name: 'Keeping it' });
+    await expect.element(keeping).toHaveFocus();
     await userEvent.keyboard('{Enter}');
-    await keep.click({ force: true });
+    await keeping.click({ force: true });
     expect(onKeep).toHaveBeenCalledTimes(1);
     const no = offer().getByRole('button', { name: 'No thanks' });
     await expect.element(no).toBeDisabled();

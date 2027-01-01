@@ -69,6 +69,26 @@ const draw = (application: Application, agent: AgentPanel) => {
   });
 };
 
+it('says at its top that the browser’s offline, and what still works, only while it is', async () => {
+  let online = true;
+  Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => online });
+  try {
+    const { agent } = agentShowing({ title: '', state: { is: 'ready' } });
+    draw(beside({ is: 'looking' }), agent);
+    const line = page.getByText('You’re offline.', { exact: false }).first();
+    await expect.element(line).not.toBeInTheDocument();
+    online = false;
+    dispatchEvent(new Event('offline'));
+    await expect.element(line).toBeVisible();
+    const body = page.getByRole('main').element();
+    expect(body.firstElementChild?.textContent).toMatch(
+      /^You’re offline\. fillfree can still fill in a form\. Your AI answers again when you’re back\./u,
+    );
+  } finally {
+    Reflect.deleteProperty(navigator, 'onLine');
+  }
+});
+
 describe('the side panel while the agent’s run shows', () => {
   it('shows the run alone, though the page it drives has moved on, and the panel’s own way back after', async () => {
     const { agent, show } = agentShowing({

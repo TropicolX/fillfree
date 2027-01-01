@@ -1495,6 +1495,6 @@ test('with reduced motion an answer lands at once, with the same words', async (
   await expect(page.getByRole('region', { name: /^Saved/ }).getByRole('listitem')).toHaveText([
     'Moving for a job · Open to it',
   ]);
-  expect(await playing(page, 'pick|_pop_|_drop_|_out_|_in_')).toBe(0);
+  expect(await playing(page, 'pick|_pop_|_draw_|_drop_|_out_|_in_')).toBe(0);
   await expect(page.getByRole('heading', { name: /^Saved/ })).toHaveText('Saved · 1 of 12');
 });

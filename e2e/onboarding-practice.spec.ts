@@ -281,7 +281,7 @@ test('with reduced motion it fills all at once, with the same words', async ({
   await panel.getByRole('button', { name: 'Fill it' }).click();
   await expect(statusOf(panel)).toHaveText('Filled 8 of 10 fields. 2 left for you.');
   await expect(page.getByRole('form').getByLabel('City', { exact: true })).toHaveValue('Portland');
-  expect(await playing(page, '_flash_|_pop_')).toBe(0);
+  expect(await playing(page, '_flash_|_pop_|_draw_')).toBe(0);
 });
 
 test('on a narrow window the panel leaves out its log, so the form below it stays put as it fills', async ({

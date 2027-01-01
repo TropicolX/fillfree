@@ -671,7 +671,7 @@ describe('a delicate question’s card, with a tone (SPEC 2.4)', () => {
 
     expect(onTone).toHaveBeenCalledExactlyOnceWith(THEIRS, expect.any(AbortSignal));
     // While it's said again, their words stay, the box takes nothing typed, and nothing goes in.
-    await expect.element(line()).toHaveTextContent('Making it brief and positive…');
+    await expect.element(line()).toHaveTextContent('Making it brief and positive');
     await expect.element(box()).toHaveValue(THEIRS);
     await expect.element(box()).toHaveAttribute('readonly');
     await expect.element(card().getByRole('button', { name: 'Fill it in' })).toBeDisabled();
@@ -826,6 +826,26 @@ describe('an open answer said rather than typed', () => {
     await userEvent.click(card().getByRole('button', { name: 'Fill it in' }));
 
     expect(onAnswer).toHaveBeenCalledWith('The sea air, and the early starts.');
+  });
+
+  it('says the answer is going in where that takes a while, and sends it once', async () => {
+    const taking = Promise.withResolvers<undefined>();
+    const onAnswer = vi.fn(async () => {
+      await taking.promise;
+    });
+    show(asking({ with: 'words', lines: 'one', type: 'text' }, { question: OPEN, why: '' }), {
+      onAnswer,
+    });
+    const box = card().getByRole('textbox');
+    await userEvent.fill(box, 'The sea air.');
+    await userEvent.keyboard('{Enter}');
+    const filling = card().getByRole('button', { name: 'Filling' });
+    await expect.element(filling).toHaveTextContent('Filling');
+    await expect.element(filling).toHaveAttribute('aria-disabled', 'true');
+    await filling.click({ force: true });
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith('The sea air.');
+    taking.resolve(undefined);
+    await expect.element(card().getByRole('button', { name: 'Fill it in' })).toBeEnabled();
   });
 
   it('stops listening once the answer is going in, so nothing rewrites it', async () => {

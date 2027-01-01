@@ -3,7 +3,7 @@ import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
 import { logger } from '../../lib/logger';
 import { Highlighter } from '../../ui/components/Brand';
-import { EmptyState } from '../../ui/components/States';
+import { BrandCard } from '../../ui/components/States';
 import { Address } from '../../ui/components/Whole';
 import styles from './allow-here.module.css';
 
@@ -39,7 +39,7 @@ export function AllowHere({
     </span>
   );
   return (
-    <EmptyState
+    <BrandCard
       title={
         refused ? (
           <>
@@ -91,6 +91,6 @@ export function AllowHere({
           </>
         )}
       </span>
-    </EmptyState>
+    </BrandCard>
   );
 }

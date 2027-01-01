@@ -149,6 +149,72 @@
 }
 
 /*
+ * A button that works (`working`, `done`): its words, what it's doing and that it's done share one
+ * place, as wide as the widest of them from the start. What's next waits under it, and what's been
+ * said goes up, as a field does in the mark. Cut to the button's own height, so none of it is seen
+ * on the way.
+ */
+.faces {
+  display: grid;
+  align-self: stretch;
+  overflow: clip;
+}
+
+.said {
+  display: inline-flex;
+  grid-area: 1 / 1;
+  gap: var(--space-2-5);
+  align-items: center;
+  justify-content: center;
+  transition:
+    transform var(--duration-slow) var(--ease-out),
+    opacity var(--duration-base) var(--ease-out),
+    visibility 0s;
+}
+
+.said:not([data-at='here']) {
+  visibility: hidden;
+  opacity: 0;
+  transition-delay: 0s, 0s, var(--duration-slow);
+}
+
+.said[data-at='gone'] {
+  transform: translateY(-130%);
+}
+
+.said[data-at='next'] {
+  transform: translateY(130%);
+}
+
+.said[data-room]::after {
+  content: attr(data-room);
+}
+
+/* The mark's own size (brand.module.css). */
+.markRoom {
+  flex: none;
+  width: 1.9em;
+}
+
+/* A link has no fill to cut its words to, so one takes another's place, fading in. */
+.linkFace {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  text-decoration: inherit;
+}
+
+.linkFace:not([data-said='idle']) {
+  animation: said var(--duration-base) var(--ease-out);
+}
+
+@keyframes said {
+  from {
+    opacity: 0;
+  }
+}
+
+/*
  * The answer just pressed, going into the form: cobalt sweeps in from the left behind its words, as
  * a picked answer's does on "answer once" (`taking.module.css`; DESIGN 7, "A pick is seen taken").
  * It keeps its full colour while the card waits on it, its neighbours faded.

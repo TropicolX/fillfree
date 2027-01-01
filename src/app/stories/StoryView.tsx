@@ -21,7 +21,7 @@ import { shortDay } from '../short-day';
 import { usedIn, type Applications, type UsedIn } from './used-in';
 import styles from './stories.module.css';
 import { ERRORS } from '../../errors/errors';
-import { ErrorCode } from '../../errors/Failure';
+import { Trouble } from '../../errors/Trouble';
 
 /*
  * A story seen whole, on the Stories page at its own address (SPEC 4.14's "view"), as DESIGN 7
@@ -375,12 +375,7 @@ function Uses({ uses, applications }: { uses: BankEntry['uses']; applications: A
     );
   }
   if (used === 'failed') {
-    return (
-      <>
-        <p className={styles['none']}>{ERRORS.usesRead.words}</p>
-        <ErrorCode error={ERRORS.usesRead} step="stories" />
-      </>
-    );
+    return <Trouble error={ERRORS.usesRead} step="stories" />;
   }
   if (used.length === 0) {
     return (

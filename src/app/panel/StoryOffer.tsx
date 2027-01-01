@@ -72,6 +72,7 @@ export function StoryOffer({ facts, state, onKeep, onDrop }: StoryOfferProps) {
             <Button
               variant="secondary"
               isPending={keeping}
+              working="Keeping it"
               onPress={() => {
                 pressed.current = true;
                 onKeep();

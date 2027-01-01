@@ -562,7 +562,9 @@ describe('an application’s page', () => {
     const alert = page.getByRole('alert');
     await expect
       .element(alert)
-      .toHaveTextContent('fillfree couldn’t read this application.Reload the page to try again.');
+      .toHaveTextContent(
+        'fillfree couldn’t read this application.fillfree hasn’t deleted anything.',
+      );
     await expectReportIt('E156', 'applications');
     // Not named by a heading that isn't there.
     await expect.element(page.getByRole('article')).not.toHaveAttribute('aria-labelledby');
@@ -876,7 +878,7 @@ describe('who an application’s posting names', () => {
       await find.getByRole('button', { name: looks }).click();
 
       expect(look).toHaveBeenCalledWith(SITE);
-      await expect.poll(focused).toBe('Looking for people on brightwater.example…');
+      await expect.poll(focused).toBe('Looking for people on brightwater.example');
       expect(spoken(find)()).toBe('');
       await expect.element(find.getByRole('button', { name: looks })).not.toBeInTheDocument();
 
@@ -918,9 +920,9 @@ describe('who an application’s posting names', () => {
       answer({ read: false, refused: true });
 
       const unread =
-        'You didn’t allow brightwater.example, so fillfree hasn’t read it. To look there, try again and say yes when your browser asks.';
+        'You didn’t allow brightwater.example. fillfree hasn’t read it. To look there, try again and say yes when your browser asks.';
       await expect.poll(onScreen(find, unread)).toBe(1);
-      expect(spoken(find)()).toBe(unread);
+      await expect.poll(spoken(find)).toBe(unread);
       await expect.element(find.getByRole('button', { name: looks })).toHaveFocus();
     });
 

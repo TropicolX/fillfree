@@ -1,0 +1,15 @@
+/* What was just kept (DESIGN.md section 7, "A setting says it's saved"): a check in the accent, then
+   its word. */
+
+.saved {
+  display: inline-flex;
+  gap: var(--space-1-5);
+  align-items: center;
+  color: var(--panel-muted);
+  font: var(--type-tag);
+  vertical-align: middle;
+}
+
+.saved > svg {
+  color: var(--accent);
+}

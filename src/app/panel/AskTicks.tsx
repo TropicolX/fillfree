@@ -143,7 +143,7 @@ export function AskTicks({
       {why !== '' && <p className={card['caption']}>{why}</p>}
       <div className={styles['foot']}>
         {/* Waiting only while an answer is on its way: pressed with none ticked, it says so. */}
-        <Button variant="primary" type="submit" isDisabled={going}>
+        <Button variant="primary" type="submit" isPending={going} working="Filling">
           Fill it in
         </Button>
         {skip}

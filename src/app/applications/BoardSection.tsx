@@ -1,7 +1,8 @@
 import { type Ref, useCallback, useContext, useId, useRef, useState } from 'react';
 import { Button as AriaButton } from 'react-aria-components';
 import { ERRORS } from '../../errors/errors';
-import { Failure, ShownAt } from '../../errors/Failure';
+import { ShownAt } from '../../errors/Failure';
+import { Trouble } from '../../errors/Trouble';
 import type { Stage } from '../../tracker/record';
 import { Button } from '../../ui/components/Button';
 import { GlideScope } from '../../ui/components/Glide';
@@ -32,7 +33,7 @@ export function BoardSection({
   moving,
   returning,
   onReturned,
-  onDownload,
+  csv,
   titleRef,
   welcome = false,
 }: {
@@ -47,8 +48,8 @@ export function BoardSection({
   returning?: string | undefined;
   /** Told once the card's focused. */
   onReturned?: () => void;
-  /** Makes the CSV of every application and hands it to the browser. */
-  onDownload?: () => void;
+  /** The CSV of every application: how its button stands, and making and handing it over. */
+  csv?: { isMaking: boolean; isMade: boolean; onDownload: () => void };
   /** Its heading, which takes focus as an application is deleted. */
   titleRef?: Ref<HTMLHeadingElement>;
   /**
@@ -127,15 +128,22 @@ export function BoardSection({
           )}
         </h2>
         <div className={styles['tools']}>
-          {onDownload !== undefined && (
-            <Button variant="link" onPress={onDownload}>
+          {csv !== undefined && (
+            <Button
+              variant="link"
+              isPending={csv.isMaking}
+              working="Making it"
+              isDone={csv.isMade}
+              done="Downloaded"
+              onPress={csv.onDownload}
+            >
               Download CSV
             </Button>
           )}
           {typeof cards === 'object' && more !== undefined && <Ways more={more} board={board} />}
         </div>
       </div>
-      {cards === 'unread' && <Failure error={ERRORS.applicationsUnread} {...shown} />}
+      {cards === 'unread' && <Trouble page error={ERRORS.applicationsUnread} {...shown} />}
       {typeof cards === 'object' && (
         <GlideScope className={styles['stages']} ready pace="slow">
           <div

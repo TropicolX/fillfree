@@ -15,6 +15,7 @@ export const onwards = ({ is }: LookingFor, onLook: () => void) => ({
   label: 'Look for them',
   onPress: onLook,
   pending: is === 'looking',
+  working: 'Looking',
 });
 
 /** After the last of a few jobs, which may only have its name in them. */
@@ -25,7 +26,7 @@ export function LookForThem({
   looking: LookingFor;
   onLook: (pointed?: Pointed) => void;
 }) {
-  const { label, onPress, pending } = onwards(looking, () => {
+  const { label, onPress, pending, working } = onwards(looking, () => {
     onLook();
   });
   const error = lookFailure(looking);
@@ -42,7 +43,7 @@ export function LookForThem({
     <>
       <div className={styles['elsewhere']} data-glide data-fades-out>
         <p className={styles['range']}>{lookWords(looking)}</p>
-        <Button variant="link" isPending={pending} onPress={onPress}>
+        <Button variant="link" isPending={pending} working={working} onPress={onPress}>
           {label}
         </Button>
       </div>

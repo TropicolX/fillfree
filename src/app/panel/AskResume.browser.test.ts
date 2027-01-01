@@ -152,7 +152,7 @@ describe('a draft from the resume for now', () => {
     await link(RESUME).click();
     again({ draft: resumed('writing') });
 
-    await expect.element(page.getByText('Writing it from your resume…')).toBeVisible();
+    await expect.element(page.getByText('Writing it from your resume')).toBeVisible();
     await expect.element(link(RESUME)).toHaveAttribute('aria-disabled', 'true');
     await expect.element(link(RESUME)).toHaveFocus();
 
@@ -177,7 +177,7 @@ describe('a draft from the resume for now', () => {
     const { again } = show();
     await link(RESUME).click();
     again({ draft: resumed('writing') });
-    await expect.element(page.getByText('Writing it from your resume…')).toBeVisible();
+    await expect.element(page.getByText('Writing it from your resume')).toBeVisible();
     await expect.element(link(RESUME)).toHaveFocus();
     again({ draft: resumed('unanswered') });
 
@@ -194,7 +194,7 @@ describe('a draft from the resume for now', () => {
     const { again, onResume } = show();
     await link(RESUME).click();
     again({ draft: resumed('writing') });
-    await expect.element(page.getByText('Writing it from your resume…')).toBeVisible();
+    await expect.element(page.getByText('Writing it from your resume')).toBeVisible();
     again({ draft: resumed('failed') });
 
     await expect

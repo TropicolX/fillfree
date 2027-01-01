@@ -4,7 +4,7 @@ import type { Page } from '../../documents/pages';
 import type { SetResume } from '../../documents/plain';
 import type { TemplateId } from '../../documents/template-ids';
 import type { FacesByTypeface } from '../../documents/templates';
-import { Failure } from '../../errors/Failure';
+import { Trouble } from '../../errors/Trouble';
 import { ERRORS } from '../../errors/errors';
 import { logger } from '../../lib/logger';
 import type { Profile } from '../../profiles/profile';
@@ -89,7 +89,7 @@ export function LetterSheet({ set }: { set: SetLetter | undefined }) {
         This job’s cover letter
       </h2>
       {set === undefined ? (
-        <Failure error={ERRORS.letterUnset} className={styles['problem']} step="documents" />
+        <Trouble error={ERRORS.letterUnset} step="documents" />
       ) : (
         <>
           {lacking !== undefined && <Notice title={lacking.title}>{lacking.text}</Notice>}

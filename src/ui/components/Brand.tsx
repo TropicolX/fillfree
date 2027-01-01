@@ -18,10 +18,13 @@ function Mark() {
  * section 5.4). It's as big as the type it sits in, and at the end of each fill it's the logo. It
  * says nothing by itself, as its edge is faint on some grounds: words that say the wait are always
  * beside it. Under a brand ground (`data-surface="brand"`) it has the logo's own colours.
+ *
+ * In a button it goes by the button's own fill (`on`): the logo's colours on a fill of the brand's
+ * or the destructive red, and its words' ink on a white or quiet one, whatever the ground round it.
  */
-export function Filling() {
+export function Filling({ on }: { on?: 'fill' | 'pill' } = {}) {
   return (
-    <span className={styles['filling']} aria-hidden="true">
+    <span className={styles['filling']} data-on={on} aria-hidden="true">
       <i />
     </span>
   );

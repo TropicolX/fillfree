@@ -1,7 +1,7 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { STRONG_FIT } from '../../jobs/fit/fit';
 import { FitScore } from '../../ui/components/Progress';
-import type { EmptyState } from '../../ui/components/States';
+import type { BrandCard } from '../../ui/components/States';
 import type { FitHere } from './fit-here';
 import styles from './job-headline.module.css';
 
@@ -9,7 +9,7 @@ import styles from './job-headline.module.css';
 const MOST_AT_FULL = 24;
 
 /** What the panel's head card shows in a state. */
-export type HeadCard = ComponentProps<typeof EmptyState>;
+export type HeadCard = ComponentProps<typeof BrandCard>;
 
 /**
  * A job as the head card's headline (DESIGN 7, "A job on LinkedIn gets the head card, and keeps

@@ -5,6 +5,7 @@ import { FREE_CONNECTION_ID } from '../../ai/openrouter/free-connection';
 import { Button } from '../../ui/components/Button';
 import { Dialog, OverlayActions } from '../../ui/components/Overlay';
 import { Select } from '../../ui/components/Select';
+import { Waiting } from '../../ui/components/Waiting';
 import { MODEL_FIRST } from '../onboarding/connect-first';
 import { connectionName } from './connection-name';
 import { Failure } from '../../errors/Failure';
@@ -122,7 +123,7 @@ function Choose({ connection, listing, models, change, limit, onChanged, onClose
     }
     const controller = new AbortController();
     running.current.add(controller);
-    // A model that takes the request and never answers would leave it "Trying…" for good.
+    // A model that takes the request and never answers would leave it trying for good.
     const late = AbortSignal.timeout(limit);
     setProblem(undefined);
     setTrying(true);
@@ -150,11 +151,7 @@ function Choose({ connection, listing, models, change, limit, onChanged, onClose
         <span className={styles['name']}>{connectionName(connection)}</span>
         <span className={styles['model']}>The model {connection.model}</span>
       </p>
-      {found.status === 'finding' && (
-        <p role="status" className={styles['finding']}>
-          Finding its models…
-        </p>
-      )}
+      {found.status === 'finding' && <Waiting>Finding its models</Waiting>}
       {found.status === 'failed' && (
         <Failure error={found.failed} step="settings" className={styles['failed']} />
       )}
@@ -185,8 +182,13 @@ function Choose({ connection, listing, models, change, limit, onChanged, onClose
       )}
       <OverlayActions>
         {list.length > 0 && (
-          <Button variant="primary" onPress={() => void use()}>
-            {trying ? `Trying ${picked?.name ?? 'it'}…` : 'Test and use it'}
+          <Button
+            variant="primary"
+            isPending={trying}
+            working="Trying it"
+            onPress={() => void use()}
+          >
+            Test and use it
           </Button>
         )}
         {(found.status === 'failed' || none) && (

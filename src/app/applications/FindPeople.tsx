@@ -6,6 +6,8 @@ import { logger } from '../../lib/logger';
 import type { Site } from '../../research/site';
 import { MOST_CONTACTS, type Contact } from '../../tracker/record';
 import { Button, ButtonLink } from '../../ui/components/Button';
+import { WaitWords } from '../../ui/components/Waiting';
+import { Refused } from '../../ui/components/States';
 import { focusOnceReachable } from '../../ui/focus-once-reachable';
 import type { ApplicationChanges } from './application-changes';
 import { shownAddress } from './contact-details';
@@ -44,20 +46,15 @@ type Look =
   | { step: 'refused' }
   | { step: 'failed' };
 
-/** A no at the browser: why the site wasn't read, and how to read it. */
-const refusedWords = (domain: string) =>
-  `You didn’t allow ${domain}, so fillfree hasn’t read it. To look there, try again and say yes when your browser asks.`;
-
 /** What the site's line says, by where looking stands, with how many it offers. */
 function siteLine(look: Look, domain: string, offered: number): string | undefined {
   switch (look.step) {
     case 'looking':
-      return `Looking for people on ${domain}…`;
+      return `Looking for people on ${domain}`;
     case 'read':
       if (look.people.length === 0) return `No one who hires is named on ${domain}.`;
       return offered === 0 ? `No one else on ${domain} to add.` : `On ${domain}`;
     case 'refused':
-      return refusedWords(domain);
     case 'idle':
     case 'failed':
       return undefined;
@@ -162,7 +159,6 @@ export function FindPeople({
       if (!result.read) {
         follow.current = (part) => part.querySelector<HTMLElement>('[data-site-look]');
         setLooked({ step: result.refused ? 'refused' : 'failed' });
-        setSaid(result.refused ? refusedWords(at.domain) : '');
         return;
       }
       const count = result.people.length;
@@ -210,8 +206,13 @@ export function FindPeople({
           )}
           {line !== undefined && (
             <p className={styles['siteLine']} data-site-line tabIndex={-1}>
-              {line}
+              {looked.step === 'looking' ? <WaitWords>{line}</WaitWords> : line}
             </p>
+          )}
+          {looked.step === 'refused' && (
+            <Refused title={`You didn’t allow ${onSite.domain}.`}>
+              fillfree hasn’t read it. To look there, try again and say yes when your browser asks.
+            </Refused>
           )}
           {looked.step === 'failed' && (
             <Failure

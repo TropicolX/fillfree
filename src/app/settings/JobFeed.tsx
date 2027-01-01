@@ -3,13 +3,13 @@ import { VisuallyHidden } from 'react-aria-components';
 import type { Added } from '../../feed/add-employer';
 import { ERRORS, withCode } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
+import { Trouble } from '../../errors/Trouble';
 import { type Employer, isSameEmployer } from '../../feed/employer-board';
 import { sourceName } from '../../feed/names';
 import { Button } from '../../ui/components/Button';
 import { Field } from '../../ui/components/Field';
 import { landOnceIn, useGlide } from '../../ui/components/Glide';
 import landed from '../../ui/components/landed.module.css';
-import { useLongWait } from '../../ui/components/long-wait';
 import ways from '../../ui/components/row-ways.module.css';
 import { showToast } from '../../ui/components/Toast';
 import shell from '../shell.module.css';
@@ -79,7 +79,6 @@ export function JobFeed({
   const typing = useRef('');
   const [wrong, setWrong] = useState<string>();
   const [adding, setAdding] = useState(false);
-  const long = useLongWait(adding);
   const [unsaved, setUnsaved] = useState(false);
   const [all, setAll] = useState(false);
   // The employer just added, said once it's kept.
@@ -166,10 +165,13 @@ export function JobFeed({
     });
   };
 
-  /** Puts a removed employer back in its place, in the list as it's kept by then. */
-  const putBack = async (employer: Employer, place: number): Promise<void> => {
+  /**
+   * Puts a removed employer back in its place, in the list as it's kept by then: false where it's
+   * in it again already.
+   */
+  const putBack = async (employer: Employer, place: number): Promise<false | undefined> => {
     const kept = await read().catch(() => undefined);
-    if (kept?.some((each) => same(each, employer)) === true) return;
+    if (kept?.some((each) => same(each, employer)) === true) return false;
     if (kept !== undefined) {
       focusNext.current = keyOf(employer);
       landNext.current = keyOf(employer);
@@ -215,9 +217,7 @@ export function JobFeed({
       heading={title}
       lead="fillfree checks the employers here for new jobs every 20 minutes, with Hacker News and Remote OK."
     >
-      {employers === 'unread' && (
-        <Failure error={ERRORS.feedRead} step="settings" className={styles['problem']} />
-      )}
+      {employers === 'unread' && <Trouble error={ERRORS.feedRead} step="settings" />}
       {employers !== undefined && employers !== 'unread' && (
         <>
           {employers.length === 0 ? (
@@ -299,8 +299,8 @@ export function JobFeed({
               }}
               {...(wrong === undefined ? {} : { error: wrong })}
             />
-            <Button variant="secondary" type="submit" isDisabled={adding}>
-              {long ? 'Adding…' : 'Add'}
+            <Button variant="secondary" type="submit" isPending={adding} working="Adding">
+              Add
             </Button>
           </form>
           {/* The field's error, read out as it comes, as the focus stays in the field. */}

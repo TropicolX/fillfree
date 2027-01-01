@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Button as AriaButton } from 'react-aria-components';
 import { Button } from '../../ui/components/Button';
 import { Field } from '../../ui/components/Field';
+import { Waiting } from '../../ui/components/Waiting';
 import { ComesIn } from './ComesIn';
 import { ReadBack } from './ReadBack';
 import type { StoryDraft } from './story';
@@ -25,6 +26,7 @@ export function StoryCheck({
   onFix,
   onDone,
   lead = 'secondary',
+  keeping = false,
   foot,
 }: {
   /** The story as told so far, to hear. */
@@ -43,6 +45,8 @@ export function StoryCheck({
   onDone: (story: StoryDraft) => void;
   /** "These are right": the story card's primary pill, but inside another card. */
   lead?: 'primary' | 'secondary';
+  /** While the story is kept, on the Stories page, where that's what "These are right" does. */
+  keeping?: boolean;
   /**
    * The story card's foot, given "These are right" to start it, and nothing while the story's read
    * back. Left out on the Stories page, which has its own ways past it.
@@ -97,9 +101,7 @@ export function StoryCheck({
   if (heard === undefined) {
     return (
       <>
-        <p aria-live="polite" className={styles['prompt']}>
-          Reading your story back…
-        </p>
+        <Waiting>Reading your story back</Waiting>
         <ReadBack words={words} />
         {foot?.()}
       </>
@@ -122,6 +124,8 @@ export function StoryCheck({
     <Button
       ref={keep}
       variant={lead}
+      isPending={keeping}
+      {...(foot === undefined && { working: 'Keeping it' })}
       onPress={() => {
         // A fix still open counts as typed: they meant it, though they didn't press "Done".
         const kept = fixed();

@@ -101,10 +101,14 @@ export function StartupJobs({
       showToast({
         text: 'Key removed. The jobs it brought go within a week.',
         undo: () =>
-          putBack().catch((error: unknown) => {
-            logger.error('Settings: a key for Startup Jobs couldn’t be put back', error);
-            setUnsaved(true);
-          }),
+          putBack().then(
+            () => undefined,
+            (error: unknown) => {
+              logger.error('Settings: a key for Startup Jobs couldn’t be put back', error);
+              setUnsaved(true);
+              return false as const;
+            },
+          ),
       });
     } catch (error) {
       logger.error('Settings: a key for Startup Jobs couldn’t be removed', error);
@@ -180,8 +184,8 @@ export function StartupJobs({
               )}
             </div>
             <div className={styles['ways']}>
-              <Button variant="secondary" type="submit">
-                {trying ? 'Trying it…' : 'Save key'}
+              <Button variant="secondary" type="submit" isPending={trying} working="Trying it">
+                Save key
               </Button>
               <ButtonLink variant="link" href={KEYS_AT} target="_blank" rel="noreferrer">
                 Get a key

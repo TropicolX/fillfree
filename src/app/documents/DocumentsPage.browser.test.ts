@@ -543,11 +543,7 @@ describe('the Documents page', () => {
       ],
     ] as const) {
       show(unread);
-      await expect
-        .element(
-          page.getByText('fillfree couldn’t show your resume. Reload the page to try again.'),
-        )
-        .toBeVisible();
+      await expect.element(page.getByText('fillfree couldn’t show your resume.')).toBeVisible();
       await expectReportIt('E139', 'documents');
       expect(page.getByRole('button', { name: 'Download PDF' }).query()).toBeNull();
       expect(downloadWord().query()).toBeNull();
@@ -591,20 +587,22 @@ describe('the Documents page', () => {
     );
     const { save } = show();
     await userEvent.click(download());
-    await expect.element(download()).toHaveAttribute('data-pending', 'true');
+    const making = page.getByRole('button', { name: 'Making it' });
+    await expect.element(making).toHaveAttribute('data-pending', 'true');
     await userEvent.click(downloadWord());
     await expect
       .element(page.getByText('Word file made: Linnea Haverkamp resume.docx.', { exact: false }))
       .toBeVisible();
     // The PDF is still being made, so its button still can't be pressed again.
-    await expect.element(download()).toHaveAttribute('data-pending', 'true');
-    expect(downloadWord().element().hasAttribute('data-pending')).toBe(false);
+    await expect.element(making).toHaveAttribute('data-pending', 'true');
+    const made_ = page.getByRole('button', { name: 'Downloaded' });
+    expect(made_.element().hasAttribute('data-pending')).toBe(false);
 
     made(new TextEncoder().encode('%PDF-'));
     await expect
       .element(page.getByText('PDF made: Linnea Haverkamp resume.pdf.', { exact: false }))
       .toBeVisible();
-    expect(download().element().hasAttribute('data-pending')).toBe(false);
+    await expect.element(making).not.toBeInTheDocument();
     expect(vi.mocked(save).mock.calls.map(([name]) => name)).toEqual([
       'Linnea Haverkamp resume.docx',
       'Linnea Haverkamp resume.pdf',
@@ -1025,9 +1023,7 @@ describe('the template picker', () => {
     });
     show();
     await userEvent.click(cardName('Banner'));
-    await expect
-      .element(page.getByText('fillfree couldn’t show your resume. Reload the page to try again.'))
-      .toBeVisible();
+    await expect.element(page.getByText('fillfree couldn’t show your resume.')).toBeVisible();
     await expectReportIt('E139', 'documents');
     expect(download().query()).toBeNull();
     expect(logged).toContainEqual({

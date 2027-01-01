@@ -123,6 +123,7 @@ export function StoryEditor({
       className={styles['editor']}
       onSubmit={(event) => {
         event.preventDefault();
+        if (saving) return;
         if (name.trim() === '') {
           setUnnamed(true);
           form.current?.querySelector('textarea')?.focus();
@@ -234,7 +235,7 @@ export function StoryEditor({
         <Failure error={problem} step="stories" className={styles['failed']} />
       )}
       <div className={styles['editActions']}>
-        <Button variant="primary" type="submit" isDisabled={saving}>
+        <Button variant="primary" type="submit" isPending={saving} working="Saving">
           Save
         </Button>
         <Button

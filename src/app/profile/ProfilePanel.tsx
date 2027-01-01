@@ -16,7 +16,7 @@ import type { Unsure } from '../../resume/parse';
 import { Button } from '../../ui/components/Button';
 import { Checkbox } from '../../ui/components/Choice';
 import { Field } from '../../ui/components/Field';
-import { Kept } from '../../ui/components/Kept';
+import { Saved } from '../../ui/components/Saved';
 import { Menu, MenuTrigger } from '../../ui/components/Menu';
 import { at } from '../../ui/components/moment';
 import moment from '../../ui/components/moment.module.css';
@@ -241,6 +241,7 @@ function FixEditor({
       data-depth={1}
       onSubmit={(event) => {
         event.preventDefault();
+        if (saving) return;
         const found = checkFix(field, values);
         setErrors(found);
         if (Object.keys(found).length > 0) {
@@ -269,7 +270,7 @@ function FixEditor({
       </div>
       {failed && <Failure error={ERRORS.profileUnsaved} className={styles['problem']} {...shown} />}
       <div className={styles['editorActions']}>
-        <Button variant="secondary" type="submit" isDisabled={saving}>
+        <Button variant="secondary" type="submit" isPending={saving} working="Saving">
           Done
         </Button>
         <Button variant="link" onPress={onCancel}>
@@ -495,7 +496,7 @@ function Changed({ landing, how }: { landing: boolean; how: How }) {
   return (
     <span className={styles['changed']}>
       {/* In by 300 ms, as the highlight wipes away. */}
-      <Kept how={how} lands={landing} after={1} />
+      <Saved how={how} lands={landing} after={1} />
     </span>
   );
 }

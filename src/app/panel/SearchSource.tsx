@@ -5,6 +5,7 @@ import { ErrorCode, ShownAt } from '../../errors/Failure';
 import type { Hook } from '../../research/hooks';
 import { Button } from '../../ui/components/Button';
 import styles from '../../ui/components/tap-card.module.css';
+import { WaitWords } from '../../ui/components/Waiting';
 import { HookList, NOTE, PlantedLines, useLineAfterPress } from './HookParts';
 
 /**
@@ -88,7 +89,7 @@ export function SearchSource({
     );
   }
   const words = {
-    searching: 'Searching the web…',
+    searching: <WaitWords>Searching the web</WaitWords>,
     read:
       hooks.length > 0
         ? `From a web search.${first ? ` ${NOTE}` : ''}`

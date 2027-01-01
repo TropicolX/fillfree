@@ -886,6 +886,28 @@ describe('a story seen whole', () => {
       expect(given).toEqual([]);
     });
 
+    it('saves a change once, whatever’s pressed while it’s on its way', async () => {
+      const given: [string, StoryEdit][] = [];
+      const kept = Promise.withResolvers<undefined>();
+      location.hash = '#/stories/s5';
+      show(stories([FOG]).read, NONE_KNOWN, {
+        ...SAVED,
+        edit: (id, edit) => {
+          given.push([id, edit]);
+          return kept.promise;
+        },
+      });
+      await page.getByRole('button', { name: 'Edit story' }).click();
+      await field('Name').fill('Brought her in on one engine');
+      await page.getByRole('button', { name: 'Save' }).click();
+      await expect.element(page.getByRole('button', { name: 'Saving' })).toBeVisible();
+      await page.getByRole('button', { name: 'Saving' }).click({ force: true });
+      (field('Name').element() as HTMLTextAreaElement).form?.requestSubmit();
+      expect(given).toHaveLength(1);
+      kept.resolve(undefined);
+      await expect.element(field('Name')).not.toBeInTheDocument();
+    });
+
     it('keeps what they changed where it can’t be saved, and says so', async () => {
       location.hash = '#/stories/s5';
       show(stories([FOG]).read, NONE_KNOWN, editing([], false));
@@ -1119,7 +1141,7 @@ describe('a story seen whole', () => {
       await expect
         .element(page.getByRole('region', { name: 'Used in' }))
         .toHaveTextContent(
-          'Used infillfree couldn’t read where it was used. Reload the page to try again.Code E107 · Report it',
+          'Used infillfree couldn’t read where it was used.Try againE107 · Report it',
         );
       await expectReportIt('E107', 'stories');
     });

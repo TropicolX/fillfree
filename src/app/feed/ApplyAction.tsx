@@ -1,11 +1,10 @@
 import { useContext, useState } from 'react';
 import { ERRORS } from '../../errors/errors';
-import { ErrorCode, ShownAt } from '../../errors/Failure';
+import { Failure, ShownAt } from '../../errors/Failure';
 import { sourceName } from '../../feed/names';
 import { appliedByListing, whereToApply } from '../../jobs/employer-page';
 import type { Job } from '../../jobs/job';
 import { Button, ButtonLink, type ButtonLinkProps } from '../../ui/components/Button';
-import { useLongWait } from '../../ui/components/long-wait';
 import { PanelBeside } from '../panel-beside';
 import styles from './feed.module.css';
 
@@ -34,7 +33,6 @@ export function ApplyAction({
   look?: 'row' | 'best' | 'detail' | 'head';
 }) {
   const [finding, setFinding] = useState(false);
-  const long = useLongWait(finding);
   const [failed, setFailed] = useState(false);
   const shown = useContext(ShownAt);
   const openPanel = useContext(PanelBeside);
@@ -75,14 +73,11 @@ export function ApplyAction({
   if (job.application.state !== 'unknown') {
     return goTo(job.listing, `Open the listing: ${job.title}`, 'Open the listing');
   }
-  const words = long ? 'Finding…' : failed ? ERRORS.boardsUnreached.words : 'Find where to apply';
-  // Its words first, so a press by voice of what's shown finds it (WCAG 2.5.3), less the error's
-  // full stop before the job.
-  const label = `${words.replace(/\.$/u, '')}: ${job.title}`;
+  const words = 'Find where to apply';
   const press = () => {
     setFinding(true);
     setFailed(false);
-    // Where the boards couldn't be reached, nothing's kept, and it says so to try again.
+    // Where the boards couldn't be reached, nothing's kept, and it's said under the button.
     void find(job)
       .catch(() => {
         setFailed(true);
@@ -94,10 +89,17 @@ export function ApplyAction({
   // A press, where the others are links, but the way on all the same, so it looks it.
   return (
     <div className={styles['way']}>
-      <Button variant={variant} isDisabled={finding} aria-label={label} onPress={press}>
+      <Button
+        variant={variant}
+        isPending={finding}
+        working="Finding"
+        // Its words first, so a press by voice of what's shown finds it (WCAG 2.5.3).
+        aria-label={`${finding ? 'Finding' : words}: ${job.title}`}
+        onPress={press}
+      >
         {words}
       </Button>
-      {failed && <ErrorCode error={ERRORS.boardsUnreached} {...shown} />}
+      {failed && <Failure error={ERRORS.boardsUnreached} {...shown} />}
     </div>
   );
 }

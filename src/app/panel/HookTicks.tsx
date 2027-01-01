@@ -6,6 +6,8 @@ import { hookKey } from '../../research/ai-hooks';
 import type { Hook } from '../../research/hooks';
 import { Button } from '../../ui/components/Button';
 import styles from '../../ui/components/tap-card.module.css';
+import { WaitWords, Waiting } from '../../ui/components/Waiting';
+import { Refused } from '../../ui/components/States';
 import { HookList, NOTE, PlantedLines, PostingPlanted, useLineAfterPress } from './HookParts';
 import { SearchSource, type SearchStep } from './SearchSource';
 
@@ -54,10 +56,6 @@ export function searchHooks(
     ? newOf(search.hooks, [...postingHooks(hooks), ...siteHooks(hooks, site)])
     : [];
 }
-
-/** A no at the browser: why their site wasn't read, and how to read it. */
-export const refusedWords = (domain: string) =>
-  `You didn’t allow ${domain}, so fillfree hasn’t read it. To read it, try again and say yes when your browser asks.`;
 
 /**
  * The company's site as a source (DESIGN 6): its question, then one line while it's read, then
@@ -132,15 +130,15 @@ function SiteSource({
           </Button>
         </div>
         {refused && (
-          <p id={said} role="status" className={styles['from']}>
-            {refusedWords(domain)}
-          </p>
+          <Refused id={said} title={`You didn’t allow ${domain}.`}>
+            fillfree hasn’t read it. To read it, try again and say yes when your browser asks.
+          </Refused>
         )}
       </div>
     );
   }
   const words = {
-    reading: `Reading ${domain}…`,
+    reading: <WaitWords>{`Reading ${domain}`}</WaitWords>,
     read:
       hooks.length > 0
         ? `From ${domain}.${first ? ` ${NOTE}` : ''}`
@@ -219,7 +217,7 @@ export function HookTicks({
   const reading = site !== undefined && onSite !== undefined;
   const searching = search !== undefined && onSearch !== undefined;
   if (hooks === 'reading' && !reading && !searching) {
-    return <p className={styles['from']}>Reading their job posting…</p>;
+    return <Waiting>Reading their job posting</Waiting>;
   }
   const nothing = hooks !== 'reading' && hooks.length === 0 && planted.length === 0;
   if (nothing && !reading && !searching) return null;
@@ -233,7 +231,7 @@ export function HookTicks({
           Which of these matter to you?
         </p>
       )}
-      {hooks === 'reading' && <p className={styles['from']}>Reading their job posting…</p>}
+      {hooks === 'reading' && <Waiting>Reading their job posting</Waiting>}
       {listed && (
         <>
           <HookList

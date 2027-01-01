@@ -351,7 +351,9 @@ export function ImportSheet({
         <OverlayActions>
           <Button
             variant="primary"
-            isDisabled={running || !titled || known === undefined || adding.length === 0}
+            isDisabled={!titled || known === undefined || adding.length === 0}
+            isPending={running}
+            working="Importing"
             onPress={() => void run()}
           >
             {importWords(titled ? adding.length : 0)}

@@ -267,11 +267,7 @@ describe('settings’ “Usage”', () => {
 
   it('says when it couldn’t read the list, not that there’s nothing in it', async () => {
     show('unreadable');
-    await expect
-      .element(
-        section().getByText('fillfree couldn’t read the list. Reload the page to try again.'),
-      )
-      .toBeVisible();
+    await expect.element(section().getByText('fillfree couldn’t read the list.')).toBeVisible();
     await expectReportIt('E113', 'settings');
     expect(section().getByText('Nothing yet', { exact: false }).all()).toHaveLength(0);
   });

@@ -1,7 +1,7 @@
 import { useId, useMemo, type Ref } from 'react';
 import { findPlantedInstructions } from '../../ai/planted-instructions';
 import { ERRORS } from '../../errors/errors';
-import { Failure } from '../../errors/Failure';
+import { Trouble } from '../../errors/Trouble';
 import { asksOf } from '../../jobs/fit/asks';
 import { type JobFit, STRONG_FIT } from '../../jobs/fit/fit';
 import { marksIn } from '../../jobs/fit/marks';
@@ -14,7 +14,7 @@ import type { Job } from '../../jobs/job';
 import type { QueueItem } from '../../queue/item';
 import type { Card } from '../applications/board';
 import { postingText } from '../../research/ai-hooks';
-import { Button, ButtonLink } from '../../ui/components/Button';
+import { ButtonLink } from '../../ui/components/Button';
 import { Loading, Skeleton } from '../../ui/components/Skeleton';
 import { FitScore } from '../../ui/components/Progress';
 import type { Letters } from '../documents/letters';
@@ -323,19 +323,15 @@ export function JobDetail({
         )}
         {posting !== undefined && 'failed' in posting && (
           <div className={styles['postingFailed']}>
-            <Failure
-              error={posting.failed === 'here' ? ERRORS.postingUnread : ERRORS.postingUnreached}
-              className={styles['problem']}
-              step="jobs"
-              role="status"
-            />
-            {posting.failed === 'there' && (
-              <div className={styles['waysOn']}>
-                <Button variant="secondary" onPress={again}>
-                  Try again
-                </Button>
-                {ownPage !== undefined && <ReadItThere at={ownPage} />}
-              </div>
+            {posting.failed === 'here' ? (
+              <Trouble error={ERRORS.postingUnread} step="jobs" />
+            ) : (
+              <Trouble
+                error={ERRORS.postingUnreached}
+                step="jobs"
+                onAgain={again}
+                after={ownPage !== undefined && <ReadItThere at={ownPage} />}
+              />
             )}
           </div>
         )}

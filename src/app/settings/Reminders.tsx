@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
+import { Trouble } from '../../errors/Trouble';
 import { logger } from '../../lib/logger';
 import { Switch } from '../../ui/components/Choice';
 import { Saved, useChanging } from './Saved';
@@ -67,9 +68,7 @@ export function Reminders({ read, keep }: ReminderServices) {
 
   return (
     <SettingsSection id="settings-reminders" title="Reminders">
-      {on === 'unread' && (
-        <Failure error={ERRORS.settingsRead} step="settings" className={styles['problem']} />
-      )}
+      {on === 'unread' && <Trouble error={ERRORS.settingsRead} step="settings" />}
       {typeof on === 'boolean' && (
         <div className={styles['reminders']}>
           <Switch

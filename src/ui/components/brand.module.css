@@ -37,10 +37,19 @@
   box-shadow: inset 0 0 0 max(var(--border-control), 0.045em) var(--edge);
 }
 
-[data-surface='brand'] .filling {
+[data-surface='brand'] .filling,
+.filling[data-on='fill'] {
   --caret: var(--mark-caret);
   --field: var(--mark-field);
   --edge: var(--mark-field);
+}
+
+/* In a button that isn't filled, its words' ink, on a brand ground too. */
+.filling[data-on='pill'],
+[data-surface='brand'] .filling[data-on='pill'] {
+  --edge: var(--input-border);
+  --caret: currentcolor;
+  --field: transparent;
 }
 
 .filling > i {
@@ -145,7 +154,9 @@
    system's ink. A brand ground is the system's too, so nothing of the logo's white is left on it. */
 @media (forced-colors: active) {
   .filling,
-  [data-surface='brand'] .filling {
+  .filling[data-on],
+  [data-surface='brand'] .filling,
+  [data-surface='brand'] .filling[data-on] {
     --edge: canvastext;
     --caret: canvastext;
     --field: transparent;

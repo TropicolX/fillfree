@@ -125,7 +125,7 @@ describe('settings’ reminders', () => {
 
     await expect
       .element(page.getByRole('alert'))
-      .toHaveTextContent('fillfree couldn’t read these settings. Reload the page to try again.');
+      .toHaveTextContent('fillfree couldn’t read these settings.');
     await expectReportIt('E108', 'settings');
     expect(toggle().elements()).toHaveLength(0);
   });

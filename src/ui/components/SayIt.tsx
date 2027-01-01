@@ -11,6 +11,7 @@ import {
   type RecognitionClass,
 } from '../../speech/hear';
 import styles from './say-it.module.css';
+import { WaitWords } from './Waiting';
 
 /**
  * What went wrong, and what to do, in the person's words, with a code where the browser or its
@@ -280,7 +281,7 @@ export function SayIt({
   const said = listening
     ? `Listening ${hearing.kind === 'cloud' ? `on ${hearing.by}’s servers` : 'on this device'}… ${KEPT}`
     : shown.now === 'downloading'
-      ? 'Getting Chrome’s speech pack…'
+      ? 'Getting Chrome’s speech pack'
       : '';
   const press = () => {
     if (shown.now === 'downloading') return;
@@ -344,7 +345,7 @@ export function SayIt({
       )}
       {said !== '' && (
         <p ref={place} aria-hidden="true" className={styles['status']}>
-          {said}
+          {shown.now === 'downloading' ? <WaitWords>{said}</WaitWords> : said}
         </p>
       )}
       <p role="status" className={styles['spoken']}>

@@ -1,0 +1,21 @@
+/* A check drawn from the left behind one moving edge (DESIGN.md section 5.4). Drawn whole, so with
+   less motion it's simply there. Its own clip is an inset of nothing: from an inset to none at all
+   there's no way between, and it would come at once. */
+.check {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  clip-path: inset(0 0 0 0);
+  animation: draw var(--duration-slow) var(--ease-out) var(--duration-quick) both;
+}
+
+@keyframes draw {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}

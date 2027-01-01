@@ -1,7 +1,7 @@
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Button as AriaButton } from 'react-aria-components';
 import { ERRORS } from '../../errors/errors';
-import { Failure } from '../../errors/Failure';
+import { Trouble } from '../../errors/Trouble';
 import { EVERYWHERE, firstToCome, leftOutOf } from '../../job-board/places';
 import { comingTo, SEVERAL } from '../../job-board/shelves';
 import { countriesAsked, isInAnyCountry, type JobSearch, saysWhere } from '../../jobs/search';
@@ -108,10 +108,7 @@ export function useBoardChoice(
       if (isComing) return undefined;
       return (
         <>
-          <Failure error={ERRORS.boardUnreached} step="jobs" />
-          <Button variant="secondary" onPress={again}>
-            Try again
-          </Button>
+          <Trouble error={ERRORS.boardUnreached} step="jobs" onAgain={again} />
           {(here.length === 0 || none) && change()}
         </>
       );

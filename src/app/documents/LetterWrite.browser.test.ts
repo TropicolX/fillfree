@@ -600,7 +600,7 @@ const AGAIN = { words: 'At Northwind Freight I plan the routes of 60 drivers eac
 
 const paragraphAgain = (n: number) =>
   page.getByRole('button', { name: 'Write this again' }).nth(n - 1);
-const writingAgain = () => page.getByText('Writing it again…');
+const writingAgain = () => page.getByText('Writing it again');
 
 /** The letter their AI wrote, on the page, before a paragraph of it is written again. */
 async function written(world: World = {}) {
@@ -649,7 +649,7 @@ describe('their AI writing a paragraph of a job’s cover letter again', () => {
       },
     });
     await userEvent.click(paragraphAgain(2));
-    await expect.element(writingAgain()).toHaveFocus();
+    expect(document.activeElement?.textContent).toContain('Writing it again');
     await expect.element(part('Paragraph 2')).toHaveAttribute('readonly');
     await expect.element(part('Paragraph 1')).not.toHaveAttribute('readonly');
     // The whole letter waits till the paragraph's here.
@@ -732,12 +732,12 @@ describe('their AI writing a paragraph of a job’s cover letter again', () => {
       },
     });
     await userEvent.click(writeButton('Write it again'));
-    await expect.element(page.getByText(/Code E\d+/u)).toBeVisible();
+    await expect.element(page.getByText(/E\d{3}/u)).toBeVisible();
     await expect.element(writeButton('Try again')).toBeVisible();
     await userEvent.click(paragraphAgain(2));
     await expect.element(writingAgain()).toBeVisible();
     // Nothing writes the whole letter over the paragraph while it's written.
-    await expect.element(page.getByText(/Code E\d+/u)).not.toBeInTheDocument();
+    await expect.element(page.getByText(/E\d{3}/u)).not.toBeInTheDocument();
     await expect.element(writeButton('Try again')).not.toBeInTheDocument();
     await expect.element(writeButton('Write it again')).not.toBeInTheDocument();
 

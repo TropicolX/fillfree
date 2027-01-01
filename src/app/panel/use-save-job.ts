@@ -74,7 +74,7 @@ const fresh = (key: string | undefined): State => ({
 /**
  * Saving the job open beside the panel (SPEC 4.11): whether it's kept, looked up from its address
  * alone and again as what it's read from changes (the board moves it on, in any tab), and a
- * press's way from "Saving…" to the job saved or what went wrong. Another job, or none, starts
+ * press's way from "Saving" to the job saved or what went wrong. Another job, or none, starts
  * afresh; an answer about one that's gone is dropped. `held` while the form is filled: it stays
  * as it was, unpressed, and is looked up again once the fill ends, as filling can keep the job.
  */
@@ -114,7 +114,7 @@ export function useSaveJob(
       watching.unsubscribe();
     };
   }, [key, saving, address, looks, held]);
-  // A save that answers while held waits for the fill to end, saying "Saving…" till then, so the
+  // A save that answers while held waits for the fill to end, saying "Saving" till then, so the
   // job saved doesn't take the body's place from a form still filling.
   const pressed: Pressed = held && shown.pressed.is === 'saved' ? SAVING : shown.pressed;
   return {

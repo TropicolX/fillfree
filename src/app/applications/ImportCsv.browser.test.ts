@@ -515,7 +515,7 @@ describe('importing applications from a CSV', () => {
     await expect
       .element(sheet().getByText('fillfree couldn’t import them. Try again.'))
       .toBeVisible();
-    await expect.element(sheet().getByText(/Code E169/u)).toBeVisible();
+    await expect.element(sheet().getByText(/E169/u)).toBeVisible();
     await expect.element(picker('Job title')).toHaveTextContent('Job Title: Deck Officer');
     expect(logged.map(({ level, message }) => [level, message])).toEqual([
       ['error', 'Applications: the applications from a CSV weren’t kept'],

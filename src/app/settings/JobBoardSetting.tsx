@@ -1,6 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { ERRORS } from '../../errors/errors';
-import { Failure } from '../../errors/Failure';
+import { Trouble } from '../../errors/Trouble';
 import { Button } from '../../ui/components/Button';
 import { placesWords } from '../feed/board-places';
 import type { JobBoard } from '../feed/job-board';
@@ -66,12 +66,7 @@ export function JobBoardSetting({
               <Button variant="secondary">{change}</Button>
             </PlacesPopover>
           ) : files === 'failed' ? (
-            <>
-              <Failure error={ERRORS.boardUnreached} step="settings" />
-              <Button variant="secondary" onPress={again}>
-                Try again
-              </Button>
-            </>
+            <Trouble error={ERRORS.boardUnreached} step="settings" onAgain={again} />
           ) : (
             <Button variant="secondary" isPending>
               {change}

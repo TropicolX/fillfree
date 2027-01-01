@@ -343,9 +343,8 @@
   display: block;
 }
 
-/* Live regions there before they say anything: while empty, they take back their gap. */
-.tip:empty,
-.looking:empty {
+/* A live region there before it says anything: while empty, it takes back its gap. */
+.tip:empty {
   margin-top: calc(-1 * var(--space-3));
 }
 

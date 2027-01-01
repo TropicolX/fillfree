@@ -922,8 +922,8 @@ describe('the Applications page', () => {
     await expect
       .element(page.getByRole('region', { name: 'Applying for you' }))
       .toHaveAttribute('aria-busy', 'true');
-    expect(page.getByText('Checking what these applications ask…').elements()).toEqual([]);
-    await expect.element(page.getByText('Checking what these applications ask…')).toBeVisible();
+    expect(page.getByText('Checking what these applications ask').elements()).toEqual([]);
+    await expect.element(page.getByText('Checking what these applications ask')).toBeVisible();
 
     root?.unmount();
     document.body.replaceChildren();
@@ -939,7 +939,7 @@ describe('the Applications page', () => {
       .element(page.getByRole('region', { name: /^Before fillfree starts/ }))
       .not.toBeInTheDocument();
     await expect
-      .element(page.getByText('Checking what these applications ask…'))
+      .element(page.getByText('Checking what these applications ask'))
       .not.toBeInTheDocument();
   });
 
@@ -953,13 +953,13 @@ describe('the Applications page', () => {
     };
     show([queued('1', 'Fleet Planner', {})], undefined, undefined, reading);
     const start = page.getByRole('button', { name: 'Start applying' });
-    await expect.element(page.getByText('Checking what these applications ask…')).toBeVisible();
+    await expect.element(page.getByText('Checking what these applications ask')).toBeVisible();
     const before = start.element().getBoundingClientRect().top;
 
     read.resolve({ cards: [], asked: [], pieces: [], captures: [] });
 
     await expect
-      .element(page.getByText('Checking what these applications ask…'))
+      .element(page.getByText('Checking what these applications ask'))
       .not.toBeInTheDocument();
     expect(start.element().getBoundingClientRect().top).toBe(before);
   });

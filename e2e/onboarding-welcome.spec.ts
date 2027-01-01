@@ -170,7 +170,7 @@ test("restores a backup and welcomes them back, or says why a file isn't one", a
     'that backup couldn’t be read, so nothing changed.',
   );
   const report = page.getByRole('link', { name: 'report it' });
-  await expect(report.locator('..')).toHaveText('code E401 · report it');
+  await expect(report.locator('..')).toHaveText('E401 · report it');
   await expect(report).toHaveAttribute(
     'href',
     `chrome-extension://${extensionId}/dashboard.html#/report?code=E401&step=onboarding`,
@@ -205,7 +205,7 @@ test("restores a backup and welcomes them back, or says why a file isn't one", a
   // It says it's back, with nothing counted that the backup hadn't, and that the job board can't be
   // reached, then goes on to the dashboard.
   await expect(page.getByRole('heading', { level: 1, name: 'welcome back.' })).toBeFocused();
-  await expect(page.getByText('code E611')).toBeVisible();
+  await expect(page.getByText('E611')).toBeVisible();
   // The backup's AI had a key, which it hasn't.
   await expect(back(page).getByRole('listitem')).toHaveText([/^Your AI signed out/]);
   await expect(page.getByText(SIGNED_OUT)).toBeVisible();
@@ -215,7 +215,7 @@ test("restores a backup and welcomes them back, or says why a file isn't one", a
   await page.getByRole('button', { name: 'try again' }).click();
   await expect(page.getByRole('status')).toHaveText('every open job is here.');
   await expect(back(page).getByRole('listitem').filter({ hasText: 'Sweden' })).toHaveText(/ 40/);
-  await expect(page.getByText('code E611')).toHaveCount(0);
+  await expect(page.getByText('E611')).toHaveCount(0);
   await page.getByRole('button', { name: 'open the dashboard' }).click();
   await expect(page).toHaveURL(`chrome-extension://${extensionId}/dashboard.html`);
   // What the backup held is what the dashboard now shows.
@@ -347,7 +347,7 @@ test('a backup with the job board off is back at once, with none of its jobs kep
   });
   await expect(page.getByRole('heading', { level: 1, name: 'welcome back.' })).toBeFocused();
   await expect(page.getByText('it’s all here. pick up where you left off.')).toBeVisible();
-  await expect(page.getByText('code E611')).toHaveCount(0);
+  await expect(page.getByText('E611')).toHaveCount(0);
   rest.resolve(undefined);
   await expect.poll(kept).toEqual([]);
 });

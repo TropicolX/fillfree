@@ -73,7 +73,7 @@ describe('the draft on a question’s card in the side panel', () => {
     });
 
     await expect
-      .element(page.getByRole('status').getByText('Writing it from your story…'))
+      .element(page.getByRole('status').getByText('Writing it from your story'))
       .toBeVisible();
     const box = page.getByRole('textbox', { name: DISAGREED });
     await expect.element(box).toHaveAttribute('readonly');
