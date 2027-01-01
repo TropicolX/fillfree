@@ -71,7 +71,8 @@ describe('what their words for what was going on tell besides', () => {
       'I made a mistake in my first month. I deleted the wrong table in production and we lost a day of orders',
       'I made a big mistake last year. I sent the wrong file to a customer and it went out to everyone',
       'I messed up a release last spring. I fixed a bug on the live site and it went down for an hour',
-      'I got something wrong in May. I emailed the whole list and it went badly',
+      'I got something wrong in May. I fixed a bug on the live site and it went down',
+      'I made a silly mistake in May. I fixed a bug on the live site and it went down',
       'We ran the night boats that year. I booked the crane for the wrong day and it never came',
       'We ran the night boats that year. I told the crew the wrong time and we finished late',
       'We ran the night boats that year. I asked them all by mistake and it went badly',
@@ -82,6 +83,7 @@ describe('what their words for what was going on tell besides', () => {
       'I sent the wrong file to the whole list. I rang every one of them that afternoon',
       'I’d been up all night and left the gate open, so I rang the yard to say so',
       'I made a mistake and sent the wrong file to the whole list. I rang every one of them',
+      'I forgot to book the crane for the night boat and I told my manager',
     ])
       expect(toldBesides(words, 'mistake'), words).toEqual(['did']);
     for (const words of [

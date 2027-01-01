@@ -31,8 +31,6 @@ const WENT_WRONG = theyDid(
   String.raw`(?:${DONE}|(?:forgot|missed|lost|broke|left|misread|misheard)(?!\p{L}))`,
   '(?:I|we)(?:’d|’ve)?',
 );
-/** Where a story of a mistake goes on to what they did about it. */
-const WENT_ON = /[.!?;]|(?<!\p{L})(?:so|but|then)(?!\p{L})/iu;
 /**
  * What somebody does about a mistake: puts it right, or tells someone it touches. Any other thing
  * they did may be the mistake still, as in "I ran the night rota. I booked the wrong day."
@@ -65,10 +63,7 @@ const NOT_SO = /(?:n’t|(?<!\p{L})(?:not|never|if|unless|would))(?!\p{L})/iu;
 function afterTheMistake(said: string): string {
   const told = said.replace(NAMED, 'was');
   const wrong = WENT_WRONG.exec(told);
-  if (wrong === null) return '';
-  const rest = told.slice(wrong.index + wrong[0].length);
-  const on = WENT_ON.exec(rest);
-  return on === null ? '' : rest.slice(on.index);
+  return wrong === null ? '' : told.slice(wrong.index + wrong[0].length);
 }
 
 /**
