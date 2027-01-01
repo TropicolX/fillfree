@@ -626,6 +626,21 @@ describe('what a draft made up', () => {
     expect(said(HARD, 'A customer’s boots were torn.')).toEqual([]);
     expect(said(HARD, 'The customers’ boots were torn.')).toEqual([]);
     expect(said('When did you disagree with your manager?', 'My manager said no.')).toEqual([]);
+    // ... but what it says they were themselves is nobody else.
+    const BOSS = 'My manager said no.';
+    for (const asked of [
+      'Describe a time you solved a problem as a manager.',
+      'Tell us about being a senior shift manager.',
+      'What makes a good manager?',
+      'What did you own in your last deck manager role?',
+    ])
+      expect(said(asked, BOSS), asked).toEqual(['manager']);
+    for (const asked of [
+      'As a nurse, when did you disagree with your manager?',
+      'As a nurse who reports to a manager, what went wrong?',
+      'As a nurse your manager relied on, what went wrong?',
+    ])
+      expect(said(asked, BOSS), asked).toEqual([]);
     // Someone else is still somebody they never said was there.
     expect(said(HARD, 'My manager’s boots were torn.')).toEqual(['manager']);
     // "Us" in a question is the company, not who they work with.
@@ -634,8 +649,11 @@ describe('what a draft made up', () => {
   });
 
   it('is nobody their work is for, where somebody they didn’t name is in the story', () => {
-    const said = (answer: string, told: string, known = 'Nurse: looked after 12 patients a day.') =>
-      madeUpIn(answer, { told, known }).map(({ words }) => words);
+    const said = (
+      answer: string,
+      told: string,
+      resume = 'Nurse: looked after 12 patients a day.',
+    ) => madeUpIn(answer, { told, resume }).map(({ words }) => words);
     const WOMAN = 'A worried woman had the wrong chart. I checked it.';
     expect(said('The patient had the wrong chart.', WOMAN)).toEqual([]);
     expect(said('The patient had the wrong chart.', 'Someone had the wrong chart.')).toEqual([]);

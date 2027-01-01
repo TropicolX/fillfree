@@ -63,6 +63,8 @@ export interface Given {
   ending?: string;
   /** The question, whose own people are in any story told for it: "a difficult customer". */
   asked?: string;
+  /** Their resume, which says who their work is for. */
+  resume?: string;
   /** What else is known: their resume, the question, the job. It accounts for names and numbers. */
   known?: string;
   /** The company applied to. */
@@ -115,7 +117,8 @@ const timesOfDayBeyond = (text: string, known: string, numbers: ReadonlySet<stri
 
 /** What a draft says that nothing they gave accounts for, each kind of thing once. */
 export function madeUpIn(answer: string, given: Given): MadeUp[] {
-  const { known = '', asked = '', company = '', isEnglish = true, sums = '' } = given;
+  const { known = '', company = '', isEnglish = true, sums = '' } = given;
+  const { asked = '', resume = '' } = given;
   const text = curled(answer);
   const told = curled(given.told).replace(SO_I_DID, ' $2 $1');
   const all = [told, curled(known), curled(company)].join('\n');
@@ -144,9 +147,10 @@ export function madeUpIn(answer: string, given: Given): MadeUp[] {
   };
   // The company's own people are nobody in the story: "how I’d treat your customers".
   const people = happened.replace(/(?<!\p{L})your (?:\p{L}+ )?\p{L}+/giu, ' ');
-  hold('a person', people, PEOPLE, asked);
+  const others = asked.replace(THEIR_ROLE, ' ');
+  hold('a person', people, PEOPLE, others);
   // Somebody they said no more of is who their work is for: "a woman", told of a shop.
-  hold('a person', people, DONE_FOR, UNNAMED.test(told) ? known : asked);
+  hold('a person', people, DONE_FOR, UNNAMED.test(told) ? `${others}\n${resume}` : others);
   hold('he or she', text, HE_OR_SHE);
   hold('something done', claimed, DONE);
   hold('a length of time', happened, timesIn(happened));
@@ -161,6 +165,10 @@ export function madeUpIn(answer: string, given: Given): MadeUp[] {
   if (used !== undefined) found.push({ what: 'their product', words: used });
   return found;
 }
+
+/** What a question says they were themselves, which is nobody else: "as a manager", "a teacher role". */
+const THEIR_ROLE =
+  /(?<!\p{L})(?:(?:as|be|being|been|become|becoming|became|makes) (?:an?|the)(?: (?!(?:your?|an?|the|who|that|when|where|and|or|to|for|with|in|at|of|on|by|from)(?!\p{L}))[\p{L}’'-]+){1,4}|[\p{L}’'-]+ (?:role|position|job)s?(?!\p{L}))/giu;
 
 /** Them again, inside what they thought, and what they did: "I believe I led it well". */
 const DOES_THEMSELVES = /(?<=\p{L}.* )(?:I|we)(?!\p{L}).*/isu;

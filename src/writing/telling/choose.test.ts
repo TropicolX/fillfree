@@ -123,6 +123,9 @@ describe('a version', () => {
     expect(why(patient, { facts })).toContain('a person');
     expect(why(patient, { facts, resume })).toEqual([]);
     expect(why(patient, { resume })).toContain('a person');
+    // The job they're after is no part of what happened.
+    const job = { title: 'Patient Care Lead, for patients', company: '', posting: '' };
+    expect(why(patient, { facts, job })).toContain('a person');
   });
 
   it('has nobody a he or a she that they never said was one', () => {

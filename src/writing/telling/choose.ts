@@ -195,6 +195,7 @@ export function judged(written: Version, telling: Telling): Judged {
     ...madeUpIn(words, {
       told,
       asked: question,
+      ...(resume === undefined ? {} : { resume }),
       known,
       // Their words and the answer's are held together only where they're one language's.
       isEnglish: isEnglish && isTheirs,
