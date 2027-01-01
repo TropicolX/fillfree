@@ -99,7 +99,6 @@ export function AskSearch({
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          if (going) return;
           if (words.trim() !== '') {
             onSearch(words);
             return;

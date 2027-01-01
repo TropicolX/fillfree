@@ -1,7 +1,7 @@
 import { createElement, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import '../tokens.css';
 import '../base.css';
@@ -9,6 +9,7 @@ import { ERRORS } from '../../errors/errors';
 import { Trouble } from '../../errors/Trouble';
 import { Offline } from './Offline';
 import { Loading, Skeleton } from './Skeleton';
+import { Told } from './Told';
 import { Waiting } from './Waiting';
 
 /* Waits that aren't a button's (DESIGN.md section 6): a line's, a page's, and the browser's own. */
@@ -111,6 +112,26 @@ describe('what couldn’t be read', () => {
   });
 });
 
+it('says a thing aloud once: an empty line first, then its words, then empty again', () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    show(createElement(Told, null, 'You didn’t allow it.'));
+    const said = () => page.getByRole('status').element().textContent;
+    const after = (ms: number) => {
+      flushSync(() => {
+        vi.advanceTimersByTime(ms);
+      });
+      return said();
+    };
+    expect(said()).toBe('');
+    expect(after(100)).toBe('You didn’t allow it.');
+    expect(after(6_000)).toBe('You didn’t allow it.');
+    expect(after(900)).toBe('');
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('says the browser’s offline while it is, and no longer', async () => {
   let online = false;
   Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => online });
@@ -126,6 +147,12 @@ it('says the browser’s offline while it is, and no longer', async () => {
     await expect
       .element(page.getByRole('status'))
       .toHaveTextContent('You’re offline. Forms still fill.');
+    const forgets = vi.spyOn(globalThis, 'removeEventListener');
+    root?.unmount();
+    expect(forgets.mock.calls.map(([event]) => event)).toEqual(
+      expect.arrayContaining(['online', 'offline']),
+    );
+    forgets.mockRestore();
   } finally {
     Reflect.deleteProperty(navigator, 'onLine');
   }
