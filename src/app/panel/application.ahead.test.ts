@@ -15,6 +15,7 @@ const NOTICE = field('e2', 'What is your notice period?', { required: true });
 const DISAGREED = field('e4', 'Tell us about a time you disagreed with a teammate.', WORDS);
 const ADAPTED = field('e5', 'Tell us about a time you had to adapt quickly.', WORDS);
 const SURPRISED = field('e6', 'Tell us about a time you surprised yourself.', WORDS);
+const LATE = 'Tell us about a time a plan of yours came late.';
 const PRIORITISE = field('e7', 'How do you prioritise when everything is urgent?', WORDS);
 
 const story = (id: string, createdAt: number, label: string) =>
@@ -275,6 +276,62 @@ describe('the draft written ahead of its card', () => {
     expect(from()).toEqual([
       ['e8', 'story-3'],
       ['e5', 'story-4'],
+    ]);
+  });
+
+  it('is one and no more till a card is up, where no story of theirs answers', async () => {
+    const made = await beside([ADAPTED, SURPRISED, { ...SURPRISED, id: 'e9', label: LATE }]);
+    expect(made.ahead()).toBe('e5');
+    made.world.written = { ok: false, why: 'not an answer to it' };
+    await made.app.writeDraft('e5', true);
+    // Before the cards are dealt again, and after.
+    expect(made.ahead()).toBeUndefined();
+    await settled();
+    expect(made.ahead()).toBeUndefined();
+    expect(made.world.writings).toHaveLength(1);
+    expect(made.ahead('e5')).toBe('e6');
+  });
+
+  it('leaves the card that’s up as it is where a story they swapped from is free', async () => {
+    const led = field('e8', 'Tell us about a time you led a team.', WORDS);
+    const late = field('e9', LATE, WORDS);
+    const on = (id: string, createdAt: number, label: string, ...themes: string[]) =>
+      BankEntry.parse({
+        ...story(id, createdAt, label),
+        questionKinds: ['a-time-when', ...themes],
+      });
+    const both = on('story-1', 3, 'Led a team', 'lead', 'disagreement');
+    const plan = on('story-3', 1, 'A plan of mine came late', 'deadline');
+    const made = await beside([led, { ...DISAGREED, required: false }, late], (world) => {
+      world.bank = [both, plan];
+    });
+    const from = () => made.now().drafts.map((draft) => [draft.id, draft.from.id]);
+    await made.app.fill();
+    await made.app.writeDraft('e8');
+    expect(from()).toEqual([
+      ['e8', 'story-1'],
+      ['e9', 'story-3'],
+    ]);
+
+    // One told since is theirs to use there instead, so the first is free as the next card comes.
+    made.world.bank = [both, on('story-2', 4, 'Led a team at night', 'lead'), plan];
+    made.world.changed();
+    await settled();
+    made.app.swapDraft('e8', made.now().drafts[0]?.words ?? '');
+    expect(from()[0]).toEqual(['e8', 'story-2']);
+    await made.app.writeDraft('e8');
+    await made.app.answer('e8', 'I led a team at night.');
+    expect(from()).toEqual([
+      ['e8', 'story-2'],
+      ['e9', 'story-3'],
+    ]);
+
+    made.world.written = { ok: false, why: 'not an answer to it' };
+    await made.app.writeDraft('e9');
+    await settled();
+    expect(from()).toEqual([
+      ['e8', 'story-2'],
+      ['e9', 'story-1'],
     ]);
   });
 

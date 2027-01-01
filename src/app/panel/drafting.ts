@@ -129,11 +129,13 @@ export function drafting(
 ) {
   const held = new Map<string, Held>();
   // The stories and notes their AI said don't answer a question, by where it was asked (SPEC
-  // 4.14's fit check), and the stories kept off it (`keepOff`): none is tried there again.
+  // 4.14's fit check): none is tried there again.
   const refused = new Map<string, Set<string>>();
   const refusedAt = (tabId: number, title: string) => (question: string) => [
     ...(refused.get(placeOf(tabId, title, question)) ?? []),
   ];
+  // The applications where a story was said not to answer its question with no card up yet.
+  const early = new Set<string>();
   // Each held draft by its card, as the last look found it: where its question was asked.
   const byCard = new Map<string, string>();
   // What the last look at each application found: its address, whether an AI writes, their jobs.
@@ -212,10 +214,13 @@ export function drafting(
       ),
     );
 
-  /** The questions of a look that are drafted on their cards: a box of several lines for words. */
-  const drafted = (cards: readonly Card[], telling?: string): string[] =>
+  /**
+   * The questions of a look that are drafted on their cards, a box of several lines for words, but
+   * the cards that start no draft (`none`).
+   */
+  const drafted = (cards: readonly Card[], none: readonly (string | undefined)[] = []): string[] =>
     cards.flatMap(({ id, question, ask }) =>
-      ask.with === 'words' && ask.lines === 'several' && id !== telling ? [question] : [],
+      ask.with === 'words' && ask.lines === 'several' && !none.includes(id) ? [question] : [],
     );
 
   /**
@@ -253,18 +258,6 @@ export function drafting(
   };
 
   /**
-   * Keeps a story another question had from the one whose card is up, where that has no draft:
-   * they may be typing in its box, which a draft would lock and then fill. One that has a draft
-   * can be swapped to it.
-   */
-  const keepOff = ({ tabId, title, entry }: Held) => {
-    const card = cardUp(tabId, title);
-    const at = card === undefined ? undefined : byCard.get(placeOf(tabId, title, card));
-    if (at === undefined || held.has(at)) return;
-    refused.set(at, (refused.get(at) ?? new Set<string>()).add(entry.id));
-  };
-
-  /**
    * After their AI says a question's story or note doesn't answer it (SPEC 4.14's fit check): the
    * next that may, written as the card shows it, up to `MOST_TRIED` said not to on a question.
    * Past that, back to a story the question already has a draft from, as they left it. With
@@ -275,7 +268,8 @@ export function drafting(
     const at = placeOf(one.tabId, one.title, one.question);
     const tried = refused.get(at) ?? new Set<string>();
     refused.set(at, tried.add(one.entry.id));
-    keepOff(one);
+    if (cardUp(one.tabId, one.title) === undefined)
+      early.add(JSON.stringify([one.tabId, one.title]));
     const nextNote = () =>
       one.notes.find((note) => !tried.has(note.id) && shows(draftOf(one, note)));
     const next = tried.size < MOST_TRIED ? (nextOf(one) ?? nextNote()) : leftOn(one);
@@ -350,7 +344,8 @@ export function drafting(
 
   /**
    * An application with its drafts as they're held: one written while something was done on the
-   * page isn't in what that shows after. The same object where nothing has come since.
+   * page isn't in what that shows after. And whether to write no more ahead until a card is up. The
+   * same object where nothing has come since.
    */
   const latest = (seen: Seen): Seen => {
     if (seen.is !== 'application') return seen;
@@ -361,7 +356,8 @@ export function drafting(
     });
     const same =
       drafts.length === seen.drafts.length && drafts.every((each, n) => each === seen.drafts[n]);
-    return same ? seen : { ...seen, drafts };
+    const refusedEarly = early.has(JSON.stringify([seen.tabId, seen.title]));
+    return same && refusedEarly === seen.refusedEarly ? seen : { ...seen, drafts, refusedEarly };
   };
 
   return {
@@ -372,8 +368,9 @@ export function drafting(
      * a new one from the best fit. With an AI, it waits to be written until its card is next
      * (`aheadOf`) or shows; without one, it's the entry's own words, and an entry of taps alone
      * gives none. The story card's question (`telling`, by its card) starts none: it's drafted from
-     * the story told there, as the card closes (`payoff`). A question's kind is `kindOf`'s: a
-     * question their AI sorted is drafted as one sorted from its wording is.
+     * the story told there, as the card closes (`payoff`). Nor does the one whose card is up, as
+     * they may be typing in its box, which a draft would lock and then fill. A question's kind is
+     * `kindOf`'s: a question their AI sorted is drafted as one sorted from its wording is.
      */
     draftsOf: (
       where: { tabId: number; title: string; address?: string | undefined },
@@ -395,9 +392,12 @@ export function drafting(
           held.delete(at);
         }
       }
-      // The story card's question is drafted from the story told there, so takes none of these.
+      // Neither these nor the card that's up with no draft take a story another could have.
+      const up = cards.find(({ id }) => id === cardUp(where.tabId, where.title));
+      const isBare = up !== undefined && !held.has(placeOf(where.tabId, where.title, up.question));
+      const none = [telling, isBare ? up.id : undefined];
       const each = storyEach(
-        drafted(cards, telling),
+        drafted(cards, none),
         entries,
         asking,
         storiesHeld(where),
@@ -409,7 +409,7 @@ export function drafting(
         const at = placeOf(where.tabId, where.title, card.question);
         byCard.set(placeOf(where.tabId, where.title, card.id), at);
         const known = held.get(at);
-        if (known === undefined && card.id === telling) return [];
+        if (known === undefined && none.includes(card.id)) return [];
         const fit = entriesFor(card.question, entries, asking, kindOf(card.question));
         if (known !== undefined) {
           // The stories to swap between are the bank's as it is now: one told or deleted since
