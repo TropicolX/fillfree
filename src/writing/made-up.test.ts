@@ -691,6 +691,9 @@ describe('what a draft made up', () => {
     expect(said('It took a week.', 'It took two weeks.')).toEqual([]);
     expect(said('I like weeks like that.', 'It took a week.')).toEqual([]);
     expect(said('A few weeks went by, and it was a long week.', 'It took weeks.')).toEqual([]);
+    expect(said('A few weeks went by, and it was a long week.', 'It took a week.')).toEqual([
+      'a length of time: weeks',
+    ]);
   });
 
   it('is an ending better than theirs', () => {
