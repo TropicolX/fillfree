@@ -214,10 +214,11 @@ describe('the story each question of an application has (no story twice)', () =>
         seen: () => ({ is: 'looking' }),
         show: () => undefined,
         held: undefined,
-        lookNow: () => Promise.resolve(),
       },
       () => Promise.resolve(undefined),
       {},
+      () => undefined,
+      () => undefined,
     );
     const notFor = (kindOf?: KindOf) =>
       draft.notFor(

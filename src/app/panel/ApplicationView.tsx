@@ -18,6 +18,7 @@ import { useExplainedBy } from './linkedin-use';
 import type { Seen } from './application';
 
 type Went = Extract<Seen, { is: 'application' }>['said'];
+import { aheadOf } from './ahead';
 import { FormCard } from './FormCard';
 import { HowYouFit } from './HowYouFit';
 import { KeptTick, OpenIt } from './JobSaved';
@@ -180,6 +181,7 @@ function Run({
     sentByHand,
     typedOffer,
     sends,
+    onWriteDraft,
   } = actions;
   const heading = useId();
   const forYou = useId();
@@ -268,6 +270,11 @@ function Run({
   // Once a card has been dealt with, the next takes focus; after the last, the page's name does.
   const [dealt, setDealt] = useState(false);
   const cardId = card?.id;
+  // The next card's draft is written while this one's being answered, so it's there as it comes.
+  const ahead = aheadOf(seen, cardId);
+  useEffect(() => {
+    if (ahead !== undefined) onWriteDraft(ahead, true);
+  }, [ahead, onWriteDraft]);
   useEffect(() => {
     if (dealt && cardId === undefined) name.current?.focus();
   }, [dealt, cardId]);

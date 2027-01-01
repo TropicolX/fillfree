@@ -34,7 +34,7 @@ import {
   storyEach,
   takenFrom,
 } from './drafts';
-import type { Draft, PanelServices } from './seen';
+import type { Draft, PanelServices, Seen } from './seen';
 import type { StoryAsking } from './telling';
 import { voicing } from './voice-now';
 
@@ -112,10 +112,11 @@ interface Held {
 /**
  * The drafts on the questions' own cards in the side panel, and writing them. `read` reads the
  * answer bank as it is now, with their choices of how fillfree writes as them, or nothing where
- * it can't be read.
+ * it can't be read. `deal` has an application's cards dealt again, where none of theirs answers a
+ * question of it, and `cardUp` is the question whose card the panel shows there, by its field's ID.
  */
 export function drafting(
-  desk: Pick<Desk, 'seen' | 'show' | 'held' | 'lookNow'>,
+  desk: Pick<Desk, 'seen' | 'show' | 'held'>,
   read: () => Promise<Pick<StoryAsking, 'entries' | 'chosen' | 'polish'> | undefined>,
   {
     write,
@@ -123,6 +124,8 @@ export function drafting(
     reasons,
     records,
   }: Pick<PanelServices, 'write' | 'changes' | 'reasons' | 'records'>,
+  deal: (where: { tabId: number; title: string }) => void,
+  cardUp: (tabId: number, title: string) => string | undefined,
 ) {
   const held = new Map<string, Held>();
   // The stories and notes their AI said don't answer a question, by where it was asked (SPEC
@@ -209,10 +212,13 @@ export function drafting(
       ),
     );
 
-  /** The questions of a look that are drafted on their cards: a box of several lines for words. */
-  const drafted = (cards: readonly Card[], telling?: string): string[] =>
+  /**
+   * The questions of a look that are drafted on their cards, a box of several lines for words, but
+   * the cards that start none (`none`).
+   */
+  const drafted = (cards: readonly Card[], none: readonly (string | undefined)[] = []): string[] =>
     cards.flatMap(({ id, question, ask }) =>
-      ask.with === 'words' && ask.lines === 'several' && id !== telling ? [question] : [],
+      ask.with === 'words' && ask.lines === 'several' && !none.includes(id) ? [question] : [],
     );
 
   /**
@@ -253,8 +259,8 @@ export function drafting(
    * After their AI says a question's story or note doesn't answer it (SPEC 4.14's fit check): the
    * next that may, written as the card shows it, up to `MOST_TRIED` said not to on a question.
    * Past that, back to a story the question already has a draft from, as they left it. With
-   * neither, none of them is used there: its draft goes, and a fresh look offers the capture card
-   * on it, where the application has none yet.
+   * neither, none of them is used there: its draft goes, and the cards dealt again offer the
+   * capture card on it, where the application has none yet.
    */
   const notAnswered = (one: Held) => {
     const at = placeOf(one.tabId, one.title, one.question);
@@ -267,13 +273,15 @@ export function drafting(
       const draft = draftOf(one, next);
       one.entry = next;
       change(one, draft);
+      // What it lets go is another question's now, before that one's card comes up with none.
+      deal(one);
       return;
     }
     for (const each of [...one.stories, ...one.notes]) {
       if (!one.left.has(each.id)) tried.add(each.id);
     }
     forget(one);
-    void desk.lookNow();
+    deal(one);
   };
 
   /**
@@ -330,14 +338,38 @@ export function drafting(
     }
   };
 
+  /**
+   * An application with its drafts as they're held: one written while something was done on the
+   * page isn't in what that shows after. And whether a story was said not to answer one of its
+   * questions. The same object where nothing has come since.
+   */
+  const latest = (seen: Seen): Seen => {
+    if (seen.is !== 'application') return seen;
+    const drafts = seen.drafts.flatMap((each) => {
+      const at = byCard.get(placeOf(seen.tabId, seen.title, each.id));
+      const now = at === undefined ? each : held.get(at)?.draft;
+      return now !== undefined && shows(now) ? [now] : [];
+    });
+    const same =
+      drafts.length === seen.drafts.length && drafts.every((each, n) => each === seen.drafts[n]);
+    const hasRefusal = seen.steps.some(({ field }) =>
+      refused.has(byCard.get(placeOf(seen.tabId, seen.title, field.id)) ?? ''),
+    );
+    return same && hasRefusal === seen.hasRefusal ? seen : { ...seen, drafts, hasRefusal };
+  };
+
   return {
+    latest,
+
     /**
      * The drafts a look shows: for each open question the bank covers, its draft as it's held, or
-     * a new one from the best fit. With an AI, it waits to be written until its card shows;
-     * without one, it's the entry's own words, and an entry of taps alone gives none. The story
-     * card's question (`telling`, by its card) starts none: it's drafted from the story told there,
-     * as the card closes (`payoff`). A question's kind is `kindOf`'s: a question their AI sorted
-     * is drafted as one sorted from its wording is.
+     * a new one from the best fit. With an AI, it waits to be written until its card is next
+     * (`aheadOf`) or shows; without one, it's the entry's own words, and an entry of taps alone
+     * gives none. Some cards start none (`none`): the story card's, as its question is drafted from
+     * the story told there as it closes (`payoff`), and those of questions they're past. Nor does
+     * the one that's up with no draft, as they may be typing in its box, which a draft would lock
+     * and then fill. A question's kind is `kindOf`'s: a question their AI sorted is drafted as one
+     * sorted from its wording is.
      */
     draftsOf: (
       where: { tabId: number; title: string; address?: string | undefined },
@@ -345,12 +377,14 @@ export function drafting(
       entries: readonly BankEntry[],
       asking: Asking & FromProfile,
       canWrite: boolean,
-      telling?: string,
+      none: readonly (string | undefined)[] = [],
       kindOf: KindOf = kindFromWording,
     ): Draft[] => {
       const look = { address: where.address, canWrite, ...fromProfile(asking) };
       looks.set(JSON.stringify([where.tabId, where.title]), look);
       const withAi = canWrite && write !== undefined;
+      const up = cards.find(({ id }) => id === cardUp(where.tabId, where.title));
+      const isBare = up !== undefined && !held.has(placeOf(where.tabId, where.title, up.question));
       // Where their AI was held or let go here since (SPEC 2.4), the application's drafts are made
       // again as it is now, a request on its way let go: none keeps what came before.
       for (const [at, one] of held) {
@@ -359,9 +393,10 @@ export function drafting(
           held.delete(at);
         }
       }
-      // The story card's question is drafted from the story told there, so takes none of these.
+      // Neither of these takes a story another question could have, but one it holds already.
+      const startsNone = [...none, isBare ? up.id : undefined];
       const each = storyEach(
-        drafted(cards, telling),
+        drafted(cards, startsNone),
         entries,
         asking,
         storiesHeld(where),
@@ -373,7 +408,7 @@ export function drafting(
         const at = placeOf(where.tabId, where.title, card.question);
         byCard.set(placeOf(where.tabId, where.title, card.id), at);
         const known = held.get(at);
-        if (known === undefined && card.id === telling) return [];
+        if (known === undefined && startsNone.includes(card.id)) return [];
         const fit = entriesFor(card.question, entries, asking, kindOf(card.question));
         if (known !== undefined) {
           // The stories to swap between are the bank's as it is now: one told or deleted since
@@ -500,13 +535,14 @@ export function drafting(
     },
 
     /**
-     * Writes the draft of a question shown now, where it waits: its one request, logged against
-     * the application, from the entry as the bank has it then. What comes back, checked, is the
-     * draft; where nothing does, or code doesn't take it, the entry's own words are. An entry made
-     * private since the look is never sent (SPEC 4.14), nor one where the bank can't be read then,
-     * and one deleted since leaves no draft.
+     * Writes the draft of a question of the application shown now, where it waits: its one
+     * request, logged against the application, from the entry as the bank has it then. What comes
+     * back, checked, is the draft; where nothing does, or code doesn't take it, the entry's own
+     * words are. An entry made private since the look is never sent (SPEC 4.14), nor one where the
+     * bank can't be read then, and one deleted since leaves no draft. Where nothing comes of it
+     * `isAhead` of its card, it waits for that, and is asked for once more there.
      */
-    write: async (id: string): Promise<void> => {
+    write: async (id: string, isAhead = false): Promise<void> => {
       const one = shown(id);
       const seen = desk.seen();
       if (write === undefined || one?.draft.state !== 'waiting') return;
@@ -518,7 +554,8 @@ export function drafting(
       const hint = field?.hint ?? '';
       const stop = new AbortController();
       one.stop = stop;
-      change(one, { ...one.draft, state: 'writing' });
+      const { missed: _missed, ...waiting } = one.draft;
+      change(one, { ...waiting, state: 'writing' });
       const now = await read().catch(() => undefined);
       // A line of the resume isn't in the bank, nor what they tapped: it's written from as the
       // press took it.
@@ -579,6 +616,10 @@ export function drafting(
         return;
       }
       if (wrote !== undefined) one.answers.add(one.entry.id);
+      if (isAhead && !stop.signal.aborted && sends && wrote === undefined) {
+        change(one, { ...one.draft, state: 'waiting', missed: true });
+        return;
+      }
       // A request that fails, or is given up, is the question's last: a swap after it offers the
       // next story as they told it (DESIGN 6, "Another story").
       if (wrote === undefined && (sends || stop.signal.aborted)) one.gaveUp = true;

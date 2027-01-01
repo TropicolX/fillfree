@@ -607,6 +607,16 @@ export type Seen =
        */
       oneTaps: readonly OneTap[];
       /**
+       * The questions their AI is still matching to answers kept before, by field ID: an earlier
+       * answer may come for each, and its card then shows no draft.
+       */
+      matching: readonly string[];
+      /**
+       * Whether a story was said not to answer one of these questions: no more is written ahead then
+       * until a card is up, as they may leave the form before one is.
+       */
+      hasRefusal: boolean;
+      /**
        * The question that gets the tap card for how you work (SPEC 4.14), by its field's ID and
        * in the form's words, with its tap questions, its line's label, the tools it offered and
        * the profile in use. Once it's closed, the question's own card asks it. None where no
@@ -745,6 +755,11 @@ export interface Draft {
    * more after it. What it taught is said once that's kept as their choice (`taught`).
    */
   notQuite?: { reason: NotQuite; taught: boolean };
+  /**
+   * Where nothing came of writing it ahead of its card (`aheadOf`): it waits for its card now, which
+   * asks their AI once more.
+   */
+  missed?: true;
 }
 
 /**

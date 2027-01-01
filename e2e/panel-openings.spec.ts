@@ -67,9 +67,9 @@ const textOf = (value: unknown): string =>
  * Their Anthropic key's stand-in as a side panel asks it: a request to write an answer gets
  * `versions`. Gives back each such request's text, in turn, and how many asked to rewrite one.
  */
-async function serveAnthropic(panel: Page, versions: string[]) {
+async function serveAnthropic(context: BrowserContext, versions: string[]) {
   const asked: { writes: string[]; rewrites: number } = { writes: [], rewrites: 0 };
-  await panel.route('https://api.anthropic.com/**', async (route: Route) => {
+  await context.route('https://api.anthropic.com/**', async (route: Route) => {
     const sent = route.request().postDataJSON() as { output_config?: unknown };
     const schema = JSON.stringify(sent.output_config ?? {});
     const writes = asksToTell(schema);
@@ -88,8 +88,9 @@ async function atTheLead(
   [site, question]: readonly [StandIn, string],
   versions: string[],
 ) {
+  // Before the form is read, as that's when its answer is written.
+  const asked = await serveAnthropic(context, versions);
   const { panel, job } = await panelBeside(context, extensionId, site);
-  const asked = await serveAnthropic(panel, versions);
   await panel.getByRole('button', { name: 'Fill it' }).click();
   await expect(runStatus(panel)).toHaveText(/^Filled/);
   const card = cardIn(panel);

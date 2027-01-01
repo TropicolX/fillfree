@@ -77,7 +77,7 @@ type Aside = Pick<Applying, 'aside' | 'skipped'>;
 /** What a look deals on an application's cards. */
 type Dealt = Pick<
   Applying,
-  'kept' | 'story' | 'tap' | 'tellable' | 'ownTaps' | 'drafts' | 'oneTaps'
+  'kept' | 'story' | 'tap' | 'tellable' | 'ownTaps' | 'drafts' | 'oneTaps' | 'matching'
 >;
 
 /**
@@ -177,9 +177,18 @@ export function createApplication({
     return held === undefined ? next : rest;
   };
   const show = (next: Seen) => {
-    // With what came for its capture card meanwhile, which what waited on the page didn't see.
-    seen = story.latest(tap.latest(heldIn(next)));
+    // With what came for its capture card and its drafts meanwhile, which what waited on the page
+    // didn't see.
+    const wasChanging = seen.is === 'application' && seen.changing !== null;
+    seen = draft.latest(story.latest(tap.latest(heldIn(next))));
     for (const listener of listeners) listener();
+    // What their AI said while an answer was being changed waited for its end.
+    if (wasChanging && seen.is === 'application' && seen.changing === null) {
+      const { tabId, title } = seen;
+      void whenFree(() => {
+        dealNews({ tabId, title });
+      });
+    }
   };
   // The latest look is the only one that counts: an older one that answers late is dropped.
   let looks = 0;
@@ -254,12 +263,15 @@ export function createApplication({
   const typed = keepingTyped(desk, kept, left.on);
   // The bank and their choices of how it writes as them, read afresh before a draft is written:
   // an entry made private since is never sent, and a change in Settings reaches the next draft.
-  const draft = drafting(desk, () => story.asking(), {
-    write: ai.write,
-    changes,
-    reasons,
-    records,
-  });
+  const draft = drafting(
+    desk,
+    () => story.asking(),
+    { write: ai.write, changes, reasons, records },
+    (where) => {
+      late(where);
+    },
+    (tabId, title) => cardShown(tabId, title),
+  );
   const oneTap = oneTapping(desk, ai.stories, draft);
   /**
    * A card's answer into the form, with what's new in their words offered to keep as a story
@@ -303,12 +315,14 @@ export function createApplication({
       ...(held === undefined ? {} : { only: held }),
     })?.id;
   };
-  // Their AI's sorts and matches for a form as they come: what comes while a run is on waits for
-  // its end.
+  // Their AI's sorts and matches for a form, and the stories it says don't answer a question, as
+  // they come, with the bank as it is now: what comes while a run is on waits for its end.
   const late = (where: { tabId: number; title: string }) => {
-    void whenFree(() => {
-      dealLate(where);
-    });
+    void Promise.resolve(readAgain?.()).then(() =>
+      whenFree(() => {
+        dealLate(where);
+      }),
+    );
   };
   const capturesOf = capturing(
     story,
@@ -322,6 +336,8 @@ export function createApplication({
    * application; none where nothing has come, or the look was at another (`dealLate`).
    */
   let dealAgain: ((at: { tabId: number; title: string }) => Dealt | undefined) | undefined;
+  /** Reads the bank again for the next of those. */
+  let readAgain: (() => Promise<void>) | undefined;
   const likes = matching(ai.match, late, cardShown);
 
   /**
@@ -580,26 +596,30 @@ export function createApplication({
       // A question's kind here: its wording's, or their AI's where it sorted it.
       const kindOf = capturesOf.kindsAt({ tabId, title });
       const where = { tabId, title, address: beside.address };
-      const notFor = draft.notFor(
-        { tabId, title },
-        cardsFor(steps),
-        asking?.entries ?? [],
-        writing,
-        kindOf,
-      );
+      let bank = asking;
+      const notForNow = () =>
+        draft.notFor({ tabId, title }, cardsFor(steps), bank?.entries ?? [], writing, kindOf);
+      // A story told on its card since is in the bank, and not among what this look read of it.
+      readAgain = async () => {
+        const now = await story.asking();
+        if (now !== undefined && bank !== undefined) bank = { ...bank, entries: now.entries };
+      };
       /**
        * The look's cards, from what their AI has matched here so far (DESIGN 7, "Earlier answers
        * to a question asked another way"): the answers kept before offered on their questions'
        * cards, those to questions asked here another way too; then the capture card, each
-       * question's draft and the one-tap questions, none on a question it's still matching.
+       * question's draft and the one-tap questions, none on a question it's still matching. And
+       * no draft is begun on a question they're past, answered or set aside, by its field's ID: a
+       * story is for one still to come.
        */
-      const deal = (like: Matched): Dealt => {
+      const deal = (like: Matched, past: readonly string[]): Dealt => {
         const offered: KeptOffer[] = [...earlier, ...like.offers];
+        const notFor = notForNow();
         const captures = capturesOf(
           { ...where, why },
           steps,
           read,
-          asking,
+          bank,
           notFor,
           offered,
           like.held,
@@ -609,10 +629,10 @@ export function createApplication({
         const drafts = draft.draftsOf(
           where,
           cardsFor(steps),
-          asking?.entries ?? [],
+          bank?.entries ?? [],
           writing,
-          asking?.canHear === true,
-          captures.story?.id,
+          bank?.canHear === true,
+          [captures.story?.id, ...past],
           kindOf,
         );
         // A question an entry of theirs would answer but for one piece asks it in its box's
@@ -621,7 +641,7 @@ export function createApplication({
         const oneTaps = oneTap.of(
           { tabId, title },
           steps,
-          asking?.entries ?? [],
+          bank?.entries ?? [],
           writing,
           notFor,
           kindOf,
@@ -634,19 +654,33 @@ export function createApplication({
             ...[captures.story?.id, captures.tap?.id].filter((id) => id !== undefined),
           ],
         );
-        return { kept: keptShown(offered, read), ...captures, drafts, oneTaps };
+        return {
+          kept: keptShown(offered, read),
+          ...captures,
+          drafts,
+          oneTaps,
+          matching: like.matching,
+        };
       };
       const like = likes.look(where, steps, earlier, asking?.canHear === true);
-      // What the cards are dealt from that their AI may say more of later: what it matched, and
-      // what it said of each question it read.
-      const saidOf = (matched: Matched) => JSON.stringify([matched, capturesOf.heardAt(where)]);
+      // What the cards are dealt from that their AI may say more of later: what it matched, what
+      // it said of each question it read, and which of their stories don't answer one.
+      const saidOf = (matched: Matched) => {
+        const notFor = notForNow();
+        const without = cardsFor(steps).map(({ question }) => notFor(question));
+        return JSON.stringify([matched, capturesOf.heardAt(where), without]);
+      };
       let dealtWith = saidOf(like);
       dealAgain = (at) => {
         if (at.tabId !== tabId || at.title !== title) return undefined;
+        if (seen.is !== 'application') return undefined;
         const now = likes.matched(where, steps, earlier);
         if (saidOf(now) === dealtWith) return undefined;
         dealtWith = saidOf(now);
-        return deal(now);
+        const { steps: left, aside } = seen;
+        const open = new Set(cardsFor(left).map(({ id }) => id));
+        const past = cardsFor(steps).flatMap(({ id }) => (open.has(id) ? [] : [id]));
+        return deal(now, [...past, ...aside]);
       };
       // What the agent's runs put into this form and it still holds: filled, as a fill's would be.
       const putHere =
@@ -709,8 +743,9 @@ export function createApplication({
           ...(name === undefined ? {} : { company: name }),
           changing: null,
           storyOffer: null,
+          hasRefusal: false,
           ...stands,
-          ...deal(like),
+          ...deal(like, stands?.aside ?? []),
         }),
       );
       if (looksAgain) lookSoon(sooner + 1);
@@ -743,9 +778,16 @@ export function createApplication({
       });
       return;
     }
-    // Not under a card they've gone back to change.
-    if (seen.changing !== null) return;
-    // Its cards as the look dealt them, made again with what's come: none where nothing has.
+    dealNews(where);
+  }
+
+  /**
+   * An application's cards as the look dealt them, made again with what's come since: nothing
+   * where nothing has. Not under a card they've gone back to change, as that's over (`show`).
+   */
+  function dealNews(where: { tabId: number; title: string }): void {
+    if (seen.is !== 'application' || seen.changing !== null) return;
+    if (seen.tabId !== where.tabId || seen.title !== where.title) return;
     const again = dealAgain?.(where);
     if (again !== undefined) show({ ...seen, ...again });
   }

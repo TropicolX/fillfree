@@ -28,12 +28,14 @@ const OPEN = new Set<Step['field']['kind']>(['text', 'longText']);
 type Said = { is: 'waiting' } | { is: 'none' } | { is: 'aside' } | { is: 'same'; earlier: string };
 
 /**
- * What their AI has said at a form: the earlier answers offered to its questions, and the
- * questions it holds off a capture card and a one-tap question, by their cards' IDs.
+ * What their AI has said at a form: the earlier answers offered to its questions; the questions it
+ * holds off a capture card and a one-tap question, by their cards' IDs; and those of them it has
+ * yet to say anything of.
  */
 export interface Matched {
   offers: KeptOffer[];
   held: string[];
+  matching: string[];
 }
 
 /** Where a form is: its tab, its title, and its address where it has one. */
@@ -86,21 +88,23 @@ export function matching(
   /**
    * What their AI has said at a form so far: the earlier answers offered to its questions, each
    * to one question in the form's order, under its words; and the questions no capture card or
-   * one-tap question may take, by their cards' IDs: those still waiting on it, and those set
-   * aside.
+   * one-tap question may take, by their cards' IDs: those still waiting on it (`matching`), and
+   * those set aside.
    */
   const saidIn = (where: Where, { earlier, open }: ReturnType<typeof askable>): Matched => {
     const offers: KeptOffer[] = [];
     const held: string[] = [];
+    const matching: string[] = [];
     for (const { id, question } of open) {
       const now = said.get(at(where, question));
+      if (now?.is === 'waiting') matching.push(id);
       if (now?.is === 'waiting' || now?.is === 'aside') held.push(id);
       if (now?.is !== 'same') continue;
       const before = keptFor(now.earlier, earlier);
       if (before === undefined || offers.some((each) => each.asked === before.question)) continue;
       offers.push({ ...before, question, asked: before.question });
     }
-    return { offers, held };
+    return { offers, held, matching };
   };
 
   return {

@@ -36,6 +36,15 @@ const STORY = BankEntry.parse({
   questionKinds: ['a-time-when', 'disagreement'],
 });
 
+const LED = 'Tell us about a time you took the lead on a project.';
+const REFIT = BankEntry.parse({
+  ...STORY,
+  id: 'story-9',
+  label: 'led the winter refit',
+  words: 'The refit had nobody running it, so I drew up the list and we finished in March.',
+  questionKinds: ['a-time-when', 'lead'],
+});
+
 /** The side panel beside a form whose one question for the person the bank covers, run. */
 async function besideAForm(before: (world: ReturnType<typeof panel>['world']) => void) {
   const made = panel([
@@ -84,6 +93,39 @@ describe('the draft on a question’s card in the side panel', () => {
     await userEvent.click(page.getByRole('button', { name: 'Fill it in' }));
     await expect.poll(() => fields.find(({ id }) => id === 'e5')?.value).toBe(WRITTEN);
     expect(world.writings).toHaveLength(1);
+  });
+
+  it('is there as its card comes, written while they answered the card before', async () => {
+    const made = panel([
+      field('e1', 'First name'),
+      field('e2', 'What is your notice period?', { required: true }),
+      field('e5', DISAGREED, { kind: 'longText', required: true }),
+      field('e6', LED, { kind: 'longText', required: true }),
+    ]);
+    made.world.bank = [STORY, REFIT];
+    made.world.hasAi = true;
+    made.world.written = { ok: true, words: WRITTEN, broken: [] };
+    const host = document.createElement('div');
+    document.body.append(host);
+    root = createRoot(host);
+    flushSync(() => {
+      root?.render(
+        createElement(SidePanel, { application: made.app, onAddResume: () => undefined }),
+      );
+    });
+    const asked = () => made.world.writings.map(({ answering }) => answering.question);
+    // As the form is read, before anything's pressed.
+    await expect.poll(asked).toEqual([DISAGREED]);
+
+    await made.app.fill();
+    await userEvent.fill(
+      page.getByRole('textbox', { name: 'What is your notice period?' }),
+      '1 month',
+    );
+    await userEvent.click(page.getByRole('button', { name: 'Fill it in' }));
+    await expect.element(page.getByRole('textbox', { name: DISAGREED })).toHaveValue(WRITTEN);
+    // The one after it is written with this one up.
+    await expect.poll(asked).toEqual([DISAGREED, LED]);
   });
 
   it('offers their story as they told it without an AI, asking nothing', async () => {
