@@ -1,4 +1,5 @@
 import { DEFAULT_POLICY } from '../../agent/policy';
+import type { Steps, Where } from '../../bank/entry';
 import { typedOf } from '../../bank/new-facts';
 import { leftoverFor, workedFor } from '../../companies/leftover';
 import { wordsFor } from '../../companies/here';
@@ -966,16 +967,22 @@ export function createApplication({
     open: async (id: string): Promise<void> => {
       if (await open(id, true)) await settle();
     },
-    /** Keeps what the story card has been told so far, as one entry in the answer bank. */
-    keepStory: story.keep,
-    /** Closes the story card, its question's card drafted from the story kept (the payoff). */
-    closeStory: (): Promise<void> => story.close(draft.payoff),
-    /** "I'll type it myself" on the story card: closed, its question's card drafting nothing. */
-    typeStory: (): Promise<void> => story.close(),
-    /** "Don't ask me this kind again" on the story card. */
+    /** Keeps a story as it was told, its question's card drafted from it (the payoff). */
+    tellStory: (steps: Steps, where: Where | undefined): Promise<void> =>
+      story.tell(steps, where, draft.payoff),
+    /** "Skip" on the story card, with nothing told: its question's card asks it. */
+    skipStory: story.skip,
+    /**
+     * "I'll write the answer myself" on the story card: its question's card drafts nothing, and
+     * offers what they'd said in their own words, where they had.
+     */
+    typeStory: (steps: Steps | undefined, where: Where | undefined): Promise<void> => {
+      if (steps !== undefined) return story.tell(steps, where);
+      story.skip();
+      return Promise.resolve();
+    },
+    /** "Don't ask me for stories again" on the story card. */
     turnOffStory: story.turnOff,
-    /** What the person's AI hears in a story, for the story card's check of the facts. */
-    hearStory: story.hear,
     /** Writes the draft of a question the bank covers, once its card shows. */
     writeDraft: draft.write,
     /** Has their AI read an optional question, once its card shows (`ownTaps`). */

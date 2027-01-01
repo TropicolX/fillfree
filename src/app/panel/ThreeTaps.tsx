@@ -8,10 +8,10 @@ import card from '../../ui/components/card.module.css';
 import { LineBox } from '../../ui/components/LineBox';
 import { MoreMenu } from '../../ui/components/Menu';
 import { Pills } from '../../ui/components/Pills';
-import type { PillChoice } from '../../ui/components/pill-choices';
 import { SayIt, type Speech } from '../../ui/components/SayIt';
 import { ComesIn, type Way } from './ComesIn';
 import { NOT_ASKED } from './not-asked';
+import type { Wheres } from './story';
 import {
   NOTHING_YET,
   PROMPTS,
@@ -63,13 +63,8 @@ export function ThreeTaps({
 }: {
   /** The form's own words, in their own case. */
   question: string;
-  /** Where it could have been, the first where it's taken to be (`wheresFrom`). */
-  places: {
-    choices: readonly PillChoice[];
-    whereOf: (id: string) => Where | undefined;
-    /** Where it's taken to be until they say: none where the resume has no job or school. */
-    first?: string | undefined;
-  };
+  /** Where it could have been, and where it's taken to be until they say (`wheresFrom`). */
+  places: Wheres;
   choicesAt: ChoicesAt;
   /** Whether their AI writes the answer from it: without one, it's what they tapped. */
   writes: boolean;

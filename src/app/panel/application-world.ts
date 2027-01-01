@@ -123,9 +123,6 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
     settled: [],
     cannotSettle: false,
     heard: undefined,
-    hearings: [],
-    heardWho: [],
-    heardFor: [],
     tapsKept: [],
     shares: [],
     shareFails: false,
@@ -428,14 +425,6 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
           );
         }
         return Promise.resolve();
-      },
-      hear: (words, told, application) => {
-        world.hearings.push(words);
-        world.heardWho.push(told);
-        world.heardFor.push(application);
-        return world.heard === 'fails'
-          ? Promise.reject(new Error('The AI didn’t answer.'))
-          : Promise.resolve(world.heard ?? []);
       },
     },
     taps: {

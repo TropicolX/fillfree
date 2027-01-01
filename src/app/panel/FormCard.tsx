@@ -5,11 +5,11 @@ import type { Seen } from './application';
 import type { ApplicationActions } from './application-actions';
 import { AskCard } from './AskCard';
 import { cardProblem, type Card } from './cards';
-import { StoryCard } from './StoryCard';
 import { StoryOffer } from './StoryOffer';
 import { TapCard } from './TapCard';
 import { longLineOf } from './tap-facts';
 import { tapDraft } from './tapping';
+import { ThreeTaps } from './ThreeTaps';
 import { boxesOf, leftLine } from './why-here';
 import styles from './application.module.css';
 
@@ -50,11 +50,10 @@ export function FormCard({
   onUntick,
   onSearch,
   onKeep,
-  onKeepStory,
-  onCloseStory,
+  onTellStory,
+  onSkipStory,
   onTypeStory,
   onTurnOffStory,
-  onHearStory,
   onWriteDraft,
   onSwapDraft,
   onNotQuite,
@@ -168,21 +167,23 @@ export function FormCard({
               speech={speech}
             />
           ) : telling ? (
-            <StoryCard
+            <ThreeTaps
               question={card.question}
-              sparks={story.sparks}
-              wheres={story.wheres}
-              known={story.known}
+              places={story.wheres}
+              choicesAt={story.choicesAt}
+              writes={story.writes}
               takeFocus={dealt}
-              {...(story.canHear ? { hear: onHearStory } : {})}
-              onKeep={onKeepStory}
-              onClose={() => {
+              onDone={(steps, where) => {
                 onDealt();
-                onCloseStory();
+                onTellStory(steps, where);
               }}
-              onType={() => {
+              onSkip={() => {
                 onDealt();
-                onTypeStory();
+                onSkipStory();
+              }}
+              onType={(steps, where) => {
+                onDealt();
+                onTypeStory(steps, where);
               }}
               onNotAsked={() => {
                 onDealt();

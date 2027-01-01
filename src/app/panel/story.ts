@@ -122,6 +122,8 @@ export function stepCount(
 export interface Wheres {
   choices: readonly PillChoice[];
   whereOf: (id: string) => Where | undefined;
+  /** Where it's taken to be until they say: none where the resume has no job or school. */
+  first?: string;
 }
 
 /** The places a story can have happened that aren't a job on the resume. */
@@ -135,6 +137,7 @@ const PLACES: readonly (PillChoice & { kind: Where['kind'] })[] = [
 /**
  * Where a story could have happened, as the card offers it: each company on the resume once, the
  * job they're in or left last first, then school, volunteering, a side project and outside work.
+ * It's taken to be at that first job, or at school for somebody who's had none.
  */
 export function wheresFrom(profile: Profile | undefined): Wheres {
   const latest = [...(profile?.experience ?? [])].sort((a, b) => {
@@ -145,7 +148,9 @@ export function wheresFrom(profile: Profile | undefined): Wheres {
     (company) => company !== '',
   );
   const jobs = companies.map((company) => ({ id: `job:${company}`, words: company }));
+  const first = jobs[0]?.id ?? ((profile?.education ?? []).length > 0 ? 'school' : undefined);
   return {
+    ...(first === undefined ? {} : { first }),
     choices: [...jobs, ...PLACES.map(({ id, words }) => ({ id, words }))],
     whereOf: (id) => {
       if (id.startsWith('job:')) return { kind: 'job', name: id.slice('job:'.length) };
