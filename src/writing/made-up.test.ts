@@ -648,6 +648,16 @@ describe('what a draft made up', () => {
     expect(said('How do you look after people?', 'A customer came back.')).toEqual(['customer']);
   });
 
+  it('is no patient where somebody was patient', () => {
+    for (const answer of [
+      'I was patient with it.',
+      'I tried to be a bit more patient.',
+      'I was a very patient deckhand.',
+      'I’m a patient listener.',
+    ])
+      expect(madeUpIn(answer, { told: 'I listened to it again.' }), answer).toEqual([]);
+  });
+
   it('is nobody their work is for, where somebody they didn’t name is in the story', () => {
     const said = (
       answer: string,
@@ -662,6 +672,7 @@ describe('what a draft made up', () => {
     const given = { told: WOMAN, asked, resume: 'Porter.' };
     expect(madeUpIn('The patient had the wrong chart.', given)).toEqual([]);
     // With nobody in it, a story gains one.
+    expect(said('An elderly patient had the wrong chart.', 'I checked the chart.')).toHaveLength(1);
     expect(said('The patient had the wrong chart.', 'I checked the chart.')).toEqual([
       'The patient',
     ]);

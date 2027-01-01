@@ -41,8 +41,14 @@ const AT_WORK = [
 export const DONE_FOR: readonly Group[] = [
   [any(CUSTOMERS), any(CUSTOMERS, 'users?', 'people', 'patients?')],
   [any(CHILDREN), any(CHILDREN, 'students?', 'class', 'group')],
-  // "I was patient" is how they were.
-  [any('patients', '(?:an?|the|my|our|another|each|every|one) patient'), any('patients?')],
+  // "I was patient", "a bit more patient" and "a patient listener" are how somebody was.
+  [
+    any(
+      'patients',
+      String.raw`(?:an?|the|my|our|another|each|every|one) (?:(?!(?:bit|little|lot|more|less|very|really|quite|most|so|too) )\p{L}+ )?patient(?! (?:man|woman|person|people|one|enough|approach|way|tone|listener|ear)(?!\p{L}))`,
+    ),
+    any('patients?'),
+  ],
 ];
 
 /** Somebody in a story with nothing to say who they were: "a woman came back angry". */
