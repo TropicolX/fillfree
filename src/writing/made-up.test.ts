@@ -68,6 +68,7 @@ describe('what a draft made up', () => {
       'We use a system called the board.',
       'There’s a thing called a muster.',
       'It’s a tool we called the board.',
+      'I left it to the last minute.',
       'If a customer was angry, I’d first listen.',
       'If a customer was angry, I’d calmly listen.',
       'I’m proud to have you as customers.',
@@ -190,6 +191,9 @@ describe('what a draft made up', () => {
       ['We met all our deadlines.', 'We met the harbour’s deadline.'],
       ['I met a tight deadline.', 'I met the deadline.'],
       ['I never missed a deadline.', 'I met every deadline.'],
+      ['It was the last minutes of my shift.', 'It was the last few minutes.'],
+      ['I did ring the office.', 'I rang the office.'],
+      ['I didn’t ring until later.', 'I rang later.'],
       ['We finished by the deadline.', 'We met the deadline.'],
     ];
     for (const [more, added] of cases) {
@@ -274,6 +278,21 @@ describe('what a draft made up', () => {
       ['I love my job.', 'They were thrilled.'],
       ['There was a deadline.', 'We were on time.'],
       ['I met the crew about the deadline.', 'We met the deadline.'],
+      ['They wanted it by the deadline.', 'We met the deadline.'],
+      ['I made sure the deadline was on the board.', 'We met the deadline.'],
+      ['I made a list of targets.', 'We met the target.'],
+      // Told that it didn't happen.
+      ['We didn’t finish by the deadline.', 'We met the deadline.'],
+      ['They weren’t impressed.', 'They were impressed.'],
+      ['It wasn’t a success.', 'It was a success.'],
+      ['We didn’t hit our target.', 'We met our target.'],
+      ['Bookings never went up.', 'Bookings went up.'],
+      ['I didn’t ring the office.', 'I rang the office.'],
+      ['I never apologised.', 'I apologised.'],
+      [
+        'When we couldn’t open the app we left.',
+        'When we couldn’t open the app we called the office.',
+      ],
       // A joined word that says no length of time.
       ['It was a last-minute change.', 'It took a few minutes.'],
       ['I like the day-to-day work.', 'It took a few days.'],
@@ -302,6 +321,9 @@ describe('what a draft made up', () => {
       'My manager saw it was wet and fixed the ramp.',
       'They knew it was broken, so fixed the ramp.',
       'We thought it had gone and fixed the ramp.',
+      'My manager worked with me to fix the ramp.',
+      'The crew joined us to fix the ramp.',
+      'An engineer came to us to fix the ramp.',
     ])
       expect(said('I fixed the ramp.', told), told).toEqual(['I fixed']);
     // Somebody they told, asked or helped did nothing.
@@ -334,6 +356,7 @@ describe('what a draft made up', () => {
       'The crew helped me fix the ramp.',
       'My manager reminded me to fix the ramp.',
       'They hired me to fix the ramp.',
+      'They said it was wet and had to be fixed, so I did.',
     ])
       expect(said('I fixed the ramp.', told), told).toEqual([]);
     // "Put" and "read" are the same asked for as done.
@@ -426,7 +449,14 @@ describe('what a draft made up', () => {
         'We talked and found a leak with my mate. We fixed it.',
       ),
     ).toEqual(['I fixed']);
+    for (const told of [
+      'At work we had a mix-up with a customer. We sorted it.',
+      'We were working when we had a mix-up with a customer. We sorted it.',
+      'We planned for a mix-up with a customer. We sorted it.',
+    ])
+      expect(said('I sorted the mix-up with the customer.', told), told).toEqual(['I sorted']);
     expect(said('I drove.', 'My manager drove me to the depot.')).toContain('I drove');
+    expect(said('I made a list of the dates.', 'I wrote a list of the dates.')).toEqual([]);
     expect(said('I resolved it with the client.', 'We resolved a mix-up with the client.')).toEqual(
       ['I resolved'],
     );
