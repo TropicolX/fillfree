@@ -364,6 +364,15 @@ describe('every error fillfree shows', () => {
     ].filter(({ code }) => /^E[17]/u.test(code));
 
     const writes = own.filter(({ words }) => !notAWrite.test(words)).map(({ code }) => code);
-    expect([...UNSAVED].toSorted()).toEqual([...writes, ERRORS.personUnkept.code].toSorted());
+    // And the page's, the files' and the sites' own whose cause is, or can be, a write refused.
+    const elsewhere = [
+      ERRORS.personUnkept,
+      ERRORS.personNotOff,
+      ERRORS.companyUnkept,
+      ERRORS.backupRead,
+      ERRORS.resumeUnread,
+      ERRORS.boardsUnreached,
+    ].map(({ code }) => code);
+    expect([...UNSAVED].toSorted()).toEqual([...writes, ...elsewhere].toSorted());
   });
 });

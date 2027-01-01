@@ -16,7 +16,7 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-function show(typed: boolean) {
+function show(typed: boolean | Promise<boolean>) {
   const reloaded = vi.fn();
   const host = document.createElement('main');
   document.body.append(host);
@@ -59,6 +59,25 @@ describe('a page that has to be loaded again', () => {
     await expect.element(asked()).toBeVisible();
     await userEvent.keyboard('{Escape}');
     await expect.poll(() => asked().elements()).toEqual([]);
+    expect(reloaded).not.toHaveBeenCalled();
+  });
+
+  it('isn’t, nor asked about, where the page answers once they’ve gone to another tab', async () => {
+    let answer: (typed: boolean) => void = () => undefined;
+    const reloaded = show(
+      new Promise((done) => {
+        answer = done;
+      }),
+    );
+    await press().click();
+    // A page that's slow to say shows that it's being asked.
+    await expect.element(page.getByText('Checking what’s typed in it')).toBeVisible();
+
+    root?.unmount();
+    root = undefined;
+    answer(false);
+    await new Promise((done) => setTimeout(done, 50));
+
     expect(reloaded).not.toHaveBeenCalled();
   });
 

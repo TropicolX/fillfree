@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../ui/components/Button';
 import { Dialog, OverlayActions } from '../../ui/components/Overlay';
 import { ErrorState } from '../../ui/components/States';
@@ -16,7 +16,17 @@ export function LoadAgain({
   isTypedIn: () => Promise<boolean>;
   onReload: () => void;
 }) {
+  const [looking, setLooking] = useState(false);
   const [asking, setAsking] = useState(false);
+  // The page is asked what's in it, which can take a while, and "again" is whichever page is beside
+  // the panel by then: an answer that comes once they've gone to another tab loads nothing.
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
   const close = () => {
     setAsking(false);
   };
@@ -27,8 +37,13 @@ export function LoadAgain({
         title="fillfree can’t read this page yet."
         action={{
           label: 'Load it again',
+          working: 'Checking what’s typed in it',
+          pending: looking,
           onPress: () => {
+            setLooking(true);
             void isTypedIn().then((typed) => {
+              if (!here.current) return;
+              setLooking(false);
               if (typed) setAsking(true);
               else onReload();
             });

@@ -860,6 +860,7 @@ export const ERRORS = {
   },
   personNotOff: {
     code: 'E316',
+    saves: true,
     cause:
       '“Undo” was pressed in the side panel on someone just added from their LinkedIn page, and the database didn’t take the contact off the application, so they stay on it.',
     words: 'fillfree couldn’t take them off. Try again.',
@@ -878,6 +879,7 @@ export const ERRORS = {
   },
   companyUnkept: {
     code: 'E318',
+    saves: true,
     cause:
       '“Look for them” was pressed on the Jobs page, and the company’s job board was found, but it couldn’t be put among the ones fillfree reads: the database refused it, or there are 500 already.',
     words: 'fillfree found its job board but couldn’t add it. Try again.',
@@ -890,6 +892,7 @@ export const ERRORS = {
   },
   backupRead: {
     code: 'E401',
+    saves: true,
     cause: 'A backup chosen to restore couldn’t be read, or restoring it failed.',
     words: 'That backup couldn’t be read, so nothing changed.',
   },
@@ -921,6 +924,7 @@ export const ERRORS = {
   },
   resumeUnread: {
     code: 'E408',
+    saves: true,
     cause:
       'Reading a resume failed in a way the other resume codes don’t name: the browser couldn’t hand over the file, or what was read couldn’t be saved.',
     words: 'fillfree couldn’t read that file. Try another, or type the basics.',
@@ -968,6 +972,7 @@ export const ERRORS = {
   },
   boardsUnreached: {
     code: 'E602',
+    saves: true,
     cause:
       'Looking for a job’s own page on the employers’ boards failed: a board couldn’t be reached, or what was found couldn’t be kept.',
     words: 'Couldn’t reach the boards. Try again.',

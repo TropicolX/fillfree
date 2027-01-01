@@ -93,8 +93,15 @@ describe('what didn’t save, with no room on the computer', () => {
     await expect.element(way()).toBeVisible();
   });
 
-  it('is under a contact the panel couldn’t add, whose code is the page’s', async () => {
-    show({ error: ERRORS.personUnkept });
+  it.each([
+    ['a contact the panel couldn’t add', ERRORS.personUnkept],
+    ['a contact it couldn’t take off again', ERRORS.personNotOff],
+    ['a company found and not added', ERRORS.companyUnkept],
+    ['a backup not restored', ERRORS.backupRead],
+    ['a resume read and not kept', ERRORS.resumeUnread],
+    ['where to apply, found and not kept', ERRORS.boardsUnreached],
+  ])('is under one whose code is the page’s, a file’s or a site’s: %s', async (_, error) => {
+    show({ error });
     noRoom();
     await expect.element(way()).toBeVisible();
   });
