@@ -78,6 +78,10 @@ describe('what their words for what was going on tell besides', () => {
       'We ran the night boats that year. I told the crew the wrong time and we finished late',
       'We ran the night boats that year. I asked them all by mistake and it went badly',
       'We ran the newsletter that year. I emailed the whole list and it went badly',
+      'I led the checkout team. I told the client we could ship in two weeks and we finished late',
+      'In my first job I answered the phones. I told the caller her order was on its way and it never came',
+      'I ran the site by myself. I cleaned the old tables out of production and we lost a day of orders',
+      'I didn’t know the client. I told the client we could ship in two weeks and we finished late',
     ])
       expect(toldBesides(words, 'mistake'), words).toEqual([]);
     for (const words of [
@@ -85,11 +89,13 @@ describe('what their words for what was going on tell besides', () => {
       'I’d been up all night and left the gate open, so I rang the yard to say so',
       'I made a mistake and sent the wrong file to the whole list. I rang every one of them',
       'I forgot to book the crane for the night boat and I told my manager',
+      'I booked the crane for Tuesday instead of Monday. I rang the yard to say so',
     ])
       expect(toldBesides(words, 'mistake'), words).toEqual(['did']);
     for (const words of [
       'I deleted the wrong table, so I restored it from the backup and we lost nothing',
       'I made a mistake in my first month. I deleted the wrong table, so I restored it and we lost nothing',
+      'I gave the wrong dose. I told the nurse in charge straight away and the patient was fine',
       'I priced a job too low. I owned up to it the same day and my manager agreed',
       'I priced a job too low. I told my manager, who said to keep to it, and in the end we did',
       'I forgot to book the crane. I rang the yard, they fitted us in, but we finished late',

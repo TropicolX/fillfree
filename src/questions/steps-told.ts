@@ -31,6 +31,9 @@ const WENT_WRONG = theyDid(
   String.raw`(?:${DONE}|(?:forgot|missed|lost|broke|left|misread|misheard)(?!\p{L}))`,
   '(?:I|we)(?:’d|’ve)?',
 );
+/** That something had gone wrong, without which there's nothing yet to put right. */
+const SAYS_WRONG =
+  /(?<!\p{L})(?:wrong|mistake|accident|forgot|missed|lost|broke|misread|misheard|left (?:it|the|a|my|our)|instead|too|late|badly|went down|failed|never)(?!\p{L})|n’t(?!\p{L})/iu;
 /**
  * What somebody does about a mistake: puts it right, or tells someone it touches. Any other thing
  * they did may be the mistake still, as in "I ran the night rota. I booked the wrong day."
@@ -59,11 +62,25 @@ const CAME_OF_IT =
   /(?<!\p{L})(?:now|ended|on time|fewer|less|faster|quicker|easier|better|saves|saved|dropped|fell|halved|doubled)(?!\p{L})/iu;
 const NOT_SO = /(?:n’t|(?<!\p{L})(?:not|never|if|unless|would))(?!\p{L})/iu;
 
-/** What a story of a mistake says after the mistake, as that's no part of what they did about it. */
-function afterTheMistake(said: string): string {
+/** What their words go on to say after the first thing they did, where they say one. */
+function afterDoing(said: string): string | undefined {
+  const did = THEY_DID.exec(said);
+  return did === null ? undefined : said.slice(did.index + did[0].length);
+}
+
+/**
+ * The same in a story of a mistake, where what they did is what they did about it: after the
+ * mistake itself, which is the first thing they did, and after they've said something went wrong.
+ */
+function afterPuttingRight(said: string): string | undefined {
   const told = said.replace(NAMED, 'was');
-  const wrong = WENT_WRONG.exec(told);
-  return wrong === null ? '' : told.slice(wrong.index + wrong[0].length);
+  const mistake = WENT_WRONG.exec(told);
+  if (mistake === null) return undefined;
+  const from = mistake.index + mistake[0].length;
+  const did = PUT_RIGHT.exec(told.slice(from));
+  if (did === null) return undefined;
+  const end = from + did.index + did[0].length;
+  return SAYS_WRONG.test(told.slice(0, end)) ? told.slice(end) : undefined;
 }
 
 /**
@@ -71,13 +88,11 @@ function afterTheMistake(said: string): string {
  * of story they're telling.
  */
 export function toldBesides(words: string, kind: StoryKind): readonly ('did' | 'ended')[] {
-  const all = words.replaceAll('\x27', '’');
-  const isMistake = kind === 'mistake';
-  const said = isMistake ? afterTheMistake(all) : all;
-  const did = (isMistake ? PUT_RIGHT : THEY_DID).exec(said);
+  const said = words.replaceAll('\x27', '’');
+  const after = kind === 'mistake' ? afterPuttingRight(said) : afterDoing(said);
   // An ending comes after what they did about it: "the tests weren’t finished" is how it stood.
-  if (did === null) return [];
-  return saysItEnded(said.slice(did.index + did[0].length)) ? ['did', 'ended'] : ['did'];
+  if (after === undefined) return [];
+  return saysItEnded(after) ? ['did', 'ended'] : ['did'];
 }
 
 /** Whether their words for what they did say how it ended too. */
