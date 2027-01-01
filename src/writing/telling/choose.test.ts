@@ -191,7 +191,7 @@ describe('a version', () => {
       'un cliente recibió el pedido equivocado',
       'le pedí a un compañero que lo cambiara',
     ],
-    ['German', 'ein Kunde bekam die falsche Bestellung', 'einen Kollegen gebeten, sie zu tauschen'],
+    ['German', 'falsche Bestellung', 'einen Kollegen gebeten, sie zu tauschen'],
   ])('takes an English answer to a story told in a line of %s', (_, started, did) => {
     const facts = [
       { tells: 'started' as const, text: started },

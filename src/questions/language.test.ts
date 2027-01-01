@@ -123,8 +123,9 @@ const TOLD: readonly (readonly [told: string, language: Language])[] = [
   ['a customer got the wrong order, asked a colleague to swap it', 'en'],
   ['ramp stuck, rang the engineer, sailed late', 'en'],
   ['Nobody was down to open up, so I did.', 'en'],
+  ['no van or a driver', 'en'],
   ['ein Kunde bekam die falsche Bestellung, einen Kollegen gebeten, sie zu tauschen', 'de'],
-  ['die Rampe klemmte, den Techniker angerufen', 'de'],
+  ['Die Rampe klemmte. Den Techniker angerufen.', 'de'],
   ['un client a reçu la mauvaise commande, j’ai demandé à un collègue de l’échanger', 'fr'],
   ['Personne ne pouvait ouvrir, alors je l’ai fait.', 'fr'],
   ['un cliente recibió el pedido equivocado, le pedí a un compañero que lo cambiara', 'es'],
@@ -197,7 +198,7 @@ describe('the language an answer is written in', () => {
   });
 
   it('takes a story for English where too few words say', () => {
-    for (const told of ['rota fixed', 'zwei Leute krank, Schichten getauscht', '']) {
+    for (const told of ['men come late', 'Schichten getauscht, war gut', 'rota fixed', '']) {
       expect(isToldInAnother(told, 'en')).toBe(false);
       expect(isToldInAnother(told, 'de')).toBe(true);
     }
