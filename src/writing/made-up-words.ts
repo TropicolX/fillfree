@@ -221,8 +221,6 @@ export const RESULTS: readonly Group[] = [
     unlessDenied(
       String.raw`ahead|(?:on|in) time|on schedule|before (?:the )?(?:deadline|time|\p{L}+day)`,
       String.raw`(?:met|made|hit) ${WHOSE_OR_WHAT}(?:deadline|date)s?|made it (?:in|on|for|by)`,
-      // But not where it was only wanted by then, or got to them.
-      String.raw`(?<!(?<!\p{L})(?:want|need|ask|expect|due|(?:had|has|have) to|meant to|supposed to|stress|worri|press|intimidat)(?:(?! (?:and|but|so|then) )[^.,;!?])*)by ${WHOSE_OR_WHAT}deadline`,
       String.raw`never (?:once )?missed ${WHOSE_OR_WHAT}deadline`,
     ),
   ],
