@@ -66,15 +66,15 @@ const ABOUT = 'Erzähl uns von dir.';
 /** A made-up posting in German. */
 const GERMAN = ['Wir suchen eine Person, die mit uns und unseren Kunden arbeitet.'];
 
-/** A draft of a made-up note about them, for a question. */
-const answering = (question: string): Answering => ({
+/** A draft of a made-up note about them, or of something else they told, for a question. */
+const answering = (question: string, shelf = 'about-me'): Answering => ({
   question,
   entry: BankEntry.parse({
     id: 'note-1',
     createdAt: 1,
     updatedAt: 1,
     profileId: null,
-    shelf: 'about-me',
+    shelf,
     words: 'I grew up on the island ferries.',
   }) as Told,
 });
@@ -115,5 +115,45 @@ describe('a draft’s posting, for the language of its answer', () => {
     });
 
     expect(await failing.withPostingAt(answering(ABOUT), AT)).toEqual(answering(ABOUT));
+  });
+});
+
+describe('the job a story is told for', () => {
+  const TIME = 'Tell us about a time you kept a crossing on time.';
+  const TITLE = 'Job Application for Dock Scheduler at Harbour Ferries';
+  const LINES = ['You’ll plan the berths with the crew.', 'You’ve kept a rota.'];
+
+  it('is its title, its company and what its posting asks for, whatever the question’s language', async () => {
+    const at = reads(LINES);
+    const { shown, posting } = await at.withPostingAt(answering(TIME, 'stories'), AT, TITLE);
+    expect(shown?.job).toMatchObject({ title: 'Dock Scheduler', company: 'Harbour Ferries' });
+    for (const line of LINES) expect(shown?.job?.posting).toContain(line);
+    // The question tells its own language, so no posting is given for that.
+    expect(posting).toBeUndefined();
+    expect(at.read()).toBe(1);
+  });
+
+  it('keeps what else the story is told beside', async () => {
+    const told: Answering = { ...answering(TIME, 'stories'), shown: { beside: ['I like it.'] } };
+    const { shown } = await reads(LINES).withPostingAt(told, AT, TITLE);
+    expect(shown?.beside).toEqual(['I like it.']);
+  });
+
+  it('is what the page says of it where the posting can’t be read, and none where nothing does', async () => {
+    const story = answering(TIME, 'stories');
+    const { shown } = await reads(undefined).withPostingAt(story, AT, TITLE);
+    expect(shown?.job).toEqual({
+      title: 'Dock Scheduler',
+      company: 'Harbour Ferries',
+      posting: '',
+    });
+    expect(await reads(LINES).withPostingAt(story, undefined, TITLE)).toEqual(story);
+  });
+
+  it('isn’t read for a note, which says the same whoever reads it', async () => {
+    const at = reads(LINES);
+    const note = answering('What draws you to working on the water?');
+    expect(await at.withPostingAt(note, AT, TITLE)).toEqual(note);
+    expect(at.read()).toBe(0);
   });
 });
