@@ -633,18 +633,39 @@ describe('what a draft made up', () => {
   });
 
   it('is a time of day whose number they gave only as how many of something', () => {
-    const known = 'Led 3 crews of 10. I salted the ramp.';
-    const said = (added: string, told = known) => madeUp(added, { known: told });
-    expect(said('It’s what catches you out at 3am.')).toEqual(['a number: 3am']);
-    expect(said('The ramp was bad by 10:30 p.m. most days.')).toContain('a number: 10:30 p.m');
-    expect(said('It was bad for 3 crews.')).toEqual([]);
+    const said = (added: string, known: string) => madeUp(added, { known });
+    const LATE = 'It’s what catches you out at 3am.';
+    for (const known of [
+      'Led 3 crews of 10.',
+      'Led about three crews.',
+      'I left after 3 years.',
+      'Worked at 3 sites, and cut waste by 3%.',
+      'Trained 3+ people on 3 March.',
+    ])
+      expect(said(LATE, known), known).toEqual(['a number: 3am']);
+    expect(said('The ramp was bad by 10:30 p.m. most days.', 'A crew of 10 men.')).toContain(
+      'a number: 10:30 p.m',
+    );
+    expect(said('It was bad for 3 crews.', 'Led 3 crews.')).toEqual([]);
     // Never given at all, it's a number made up, and is said once.
-    expect(said('It’s what catches you out at 5am.')).toEqual(['a number: 5']);
-    // Theirs however they said it.
-    for (const when of ['3am', '3 a.m.', 'at 3', 'about three in the morning', '3 o’clock'])
-      expect(said('It was ready for 3am.', `I salted it ${when}.`), when).toEqual([]);
+    expect(said('It’s what catches you out at 5am.', 'Led 3 crews.')).toEqual(['a number: 5']);
+    // A time of theirs however they said it, with a count of as many beside it.
+    for (const when of [
+      '3am',
+      '3 a.m.',
+      'at 3',
+      'at 3 my manager came',
+      'about three in the morning',
+      '3 o’clock',
+      'before the 3:30 ferry',
+      'at 3.30am',
+      '9 to 3.',
+      '11-3',
+      'between 2 and 3.',
+    ])
+      expect(said(LATE, `Led 3 crews. I salted it ${when}`), when).toEqual([]);
     // "I am" and "3 amps" are no times.
-    expect(said('With 3 crews I am fine, and 3 amps is enough.')).toEqual([]);
+    expect(said('With 3 crews I am fine, and 3 amps is enough.', 'Led 3 crews.')).toEqual([]);
   });
 
   it('is no sum of theirs said by its size, and one of another size still is', () => {

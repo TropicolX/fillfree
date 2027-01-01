@@ -72,20 +72,26 @@ export interface Given {
 /** Two of something, with no number in it. */
 const TWO = any('twice|both|second|couple|pair|another');
 
-/** A number said as a time of day: "3am", "at 3", "three in the morning". */
-const WHEN =
-  /(?<!\p{L})(?:at|by|till|until|from|before|after|around|about|past) \S+|\S+ ?(?:[ap]\.?m|o’clock|in the (?:morning|afternoon|evening)|at night)(?!\p{L})/giu;
+const HOURS = 'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve'.split('|');
+
+/** What can follow an hour, where a count would have what it counts: "at 3 we left", "9 to 5". */
+const NO_THING = String.raw`(?:[ap]\.?m|o’clock|sharp|in|on|at|by|to|till|until|from|before|after|and|or|but|so|then|when|while|as|because|if|for|with|every|most|each|an?|the|that|this|my|our|his|her|their|last|next|yesterday|today|i|we|they|he|she|it|is|was|were|h|hrs|uhr|heures?|horas?|de|du)(?!\p{L})`;
 
 /**
- * The times of day a text says whose number is known, and never as a time: "at 3am", of someone
- * who had 3 new starters. One whose number isn't known at all is a number made up already.
+ * The times of day a text says whose number is known only as how many of something: "3am", of
+ * someone who led 3 crews. Said in any way that isn't plainly a count, it can have been a time.
  */
-function timesOfDayBeyond(text: string, known: string, numbers: ReadonlySet<string>): string[] {
-  const times = numbersIn([...known.matchAll(WHEN)].map(([when]) => when).join('\n'));
-  return [...text.matchAll(/(?<![\p{N}.:])(\p{N}{1,2})(?:[:.]\p{N}{2})? ?[ap]\.?m(?!\p{L})/giu)]
-    .filter(([, hour = '']) => numbers.has(hour) && !times.has(hour))
+const timesOfDayBeyond = (text: string, known: string): string[] =>
+  [...text.matchAll(/(?<![\p{N}.:])(\p{N}{1,2})(?:[:.]\p{N}{2})? ?[ap]\.?m(?!\p{L})/giu)]
+    .filter(([, hour = '']) => {
+      const word = HOURS[Number(hour) - 1] ?? hour;
+      const number = String.raw`(?<![\p{L}\p{N}.,:])(?:${hour}(?!\p{N})|${word}(?!\p{L}))`;
+      const mentions = (after = '') =>
+        [...known.matchAll(new RegExp(number + after, 'giu'))].length;
+      const all = mentions();
+      return all > 0 && all === mentions(String.raw`(?:%|\+| (?!${NO_THING})\p{L})`);
+    })
     .map(([said]) => said);
-}
 
 /** What a draft says that nothing they gave accounts for, each kind of thing once. */
 export function madeUpIn(answer: string, given: Given): MadeUp[] {
@@ -101,7 +107,7 @@ export function madeUpIn(answer: string, given: Given): MadeUp[] {
     ...figuresIn(withoutPointingBack(withoutSizes(text, sums)))
       .filter(({ value }) => value !== '1' && !numbers.has(value))
       .map(({ said }) => ({ what: 'a number' as const, words: said })),
-    ...timesOfDayBeyond(text, all, numbers).map((words) => ({ what: 'a number' as const, words })),
+    ...timesOfDayBeyond(text, all).map((words) => ({ what: 'a number' as const, words })),
     ...namesBeyond(text, all).map((words) => ({ what: 'a name' as const, words })),
   ];
   if (!isEnglish) return found;
