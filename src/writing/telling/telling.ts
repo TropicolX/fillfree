@@ -12,7 +12,8 @@ import type { Shape, Tells } from './shapes';
  * The one request that tells a story three ways (SPEC 4.14: "Code directs and their AI writes").
  * Code has settled what's decided: the facts, the order they come in and how long it runs. Their AI
  * is shown who's telling it and who's reading, puts it in words, and says of every sentence which
- * facts it's from and which of its words it added, so code can hold each to what they gave.
+ * facts it's from, so code can hold each to what they gave. Nothing else is asked for, as whoever's
+ * waiting waits for every word it types.
  */
 
 /** One thing they gave, as the request numbers it from 1. */
@@ -79,15 +80,6 @@ export interface Telling {
 const Sentence = z.object({
   text: z.string().describe('the sentence'),
   from: z.array(z.number()).describe('the numbers of the facts it uses, none where it uses none'),
-  added: z
-    .string()
-    .describe('its own words that are a reason, feeling or opinion you added, or nothing'),
-  without: z
-    .string()
-    .describe('where something is added: the sentence as it reads without it, or nothing'),
-  instead: z
-    .array(z.string())
-    .describe('where something is added: two other ways the whole sentence could go'),
 });
 /** ... and, where the question has several parts, the one it answers. */
 const PartSentence = Sentence.extend({
@@ -132,7 +124,7 @@ export const TELL_SYSTEM = [
     '- “With the deadline approaching, I coordinated with the team.” / “It was due the next day so I asked everyone what they had left.”',
     '- “Though it wasn’t perfect, we got a workable result.” / “It still wasn’t great but we could use it.”',
   ].join('\n'),
-  'WHERE IT STARTS AND STOPS. It starts with what was going on, in a sentence nobody would notice (“We had a supplier who kept sending invoices as pictures”, never “This was about” or “The thing I’d pick is”). A question that asks for a thing they made or are proud of is answered by naming the thing first (“A checklist for the fryers. We kept”, “I made a”). The question is already on the page above, so the first sentence never says it back (“I’m proudest of”, “One thing I improved was”), even where they did. It goes in the order things happened. It stops on the last thing that happened, said flatly. Never a last line that looks back, sums up, weighs both sides or says what they got from it. What they thought or felt goes in the middle, beside the thing it’s about.',
+  'WHERE IT STARTS AND STOPS. It starts with what was going on, in a sentence nobody would notice (“We had a supplier who kept sending invoices as pictures”, never “This was about” or “The thing I’d pick is”). A question that asks for a thing they made or are proud of is answered by saying what it is first, in a short whole sentence (“I made a checklist for the fryers.”), never half of one (“A checklist for the fryers, because we”). The question is already on the page above, so the first sentence never says it back (“I’m proudest of”, “One thing I improved was”), even where they did. It goes in the order things happened. It stops on the last thing that happened, said flatly. Never a last line that looks back, sums up, weighs both sides or says what they got from it. What they thought or felt goes in the middle, beside the thing it’s about, and never on the end (“which I was really happy about”).',
   'NEVER: dashes, semicolons, colons, lists of three, “not X but Y”, “instead of just”, “rather than”, “which meant that”, a sentence that begins with an “-ing” word, a sentence that says what kind of person they are, words from job adverts, or a word they’d never say out loud at work, such as “flagged”, “ensure”, “approach”, “issue at hand”, “going forward”, “tackle”, “straightforward”.',
 ].join('\n\n');
 
@@ -304,7 +296,7 @@ function taskOf(telling: Telling): string {
       ? 'Tell it in the order they did, and keep it close to how they said it: their words and their sentences, with only what’s wrong put right.'
       : `Tell it in this order. It’s an order, not a list to tick off, so leave out a step with nothing true to say:\n${order.join('\n')}`,
     parts.length > 1
-      ? `The question has ${String(parts.length)} parts. Answer each, in order, and say of each sentence which part it’s for. Something in the facts nearly always answers a part, in other words than its own: what was slower, plainer or put off is what was given up. Say so in the part’s own terms, so nobody has to look for it. Only where nothing does, leave that part out: they’re asked for it afterwards, so never make an answer up for it.`
+      ? `The question has ${String(parts.length)} parts. Answer each, in order, and say of each sentence which part it’s for. Something in the facts nearly always answers a part, in other words than its own: what was slower, plainer or put off is what was given up. Say it so nobody has to look for it, the way they’d say it in passing (“it did mean we started a week later”), never with the part’s own words as a label on it (“The trade-off was”, “What we gave up was”, “We measured it by”). Only where nothing does, leave that part out: they’re asked for it afterwards, so never make an answer up for it.`
       : undefined,
     ...telling.rules.map(ruleWords),
     `Between ${String(least)} and ${String(most)} words, and nothing said twice. ${factsIn(facts, length)} The job and the resume are there so you know who is talking and what the reader cares about. Don’t list the resume or mention the company.`,
