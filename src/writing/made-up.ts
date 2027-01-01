@@ -133,7 +133,7 @@ const STILL_ASKED = String.raw`(?<= to [^,;.]*)(?:\p{L}+ly |also |just )?(?:put|
 
 /** What somebody asked for, needed or let them do, up to what was then done: it's no doing of theirs. */
 const ASKED = new RegExp(
-  String.raw`(?<!\p{L})(?:(?:ask|tell|told|want|need)\p{L}*|(?:let|help\p{L}*|got|had|made) (?:me|us)(?!\p{L}))(?:(?! (?:and|but|then|so) (?:then )?(?!${STILL_ASKED})${NEXT_DONE}(?!\p{L}))[^,;.])*`,
+  String.raw`(?<!\p{L})(?:(?:ask|tell|told|want|need)\p{L}*|(?:let|help\p{L}*|got|had|made) (?:me|us)(?!\p{L})|(?:trust|allow|expect|encourag|invit|train|teach|taught|show|left|leav)\p{L}* (?:it to )?(?:me|us) (?:how )?to(?!\p{L})|said to(?! (?:me|us|him|her|them)(?!\p{L})))(?:(?! (?:and|but|then|so) (?:then )?(?!${STILL_ASKED})${NEXT_DONE}(?!\p{L}))[^,;.])*`,
   'giu',
 );
 
@@ -184,28 +184,38 @@ function toldAsMine(text: string, told: string): string[] {
   const done = [...read.matchAll(DOING)].filter(({ 0: words, 1: verb = '', index }) => {
     const stem = stemOf(verb);
     if (mine.has(stem)) return false;
-    const partner = ALONGSIDE.exec(read.slice(index + words.length))?.[1]
-      ?.split(' ')
-      .at(-1);
+    const [along = '', someone] = ALONGSIDE.exec(read.slice(index + words.length)) ?? [];
+    const partner = someone?.split(' ').at(-1);
+    const [, thing] = THING_WITH.exec(along) ?? [];
     // "We agreed it with the client" is who it was agreed with, not who shared the work.
     const isShared =
       read.slice(0, index).endsWith('we and ') ||
-      (partner !== undefined && !toldWith(told, stem, partner));
+      (partner !== undefined &&
+        !toldWith(told, stem, partner) &&
+        (thing === undefined || !withThem(partner, thing).test(told)));
     return ours.has(stem) ? !isShared : theirs.has(stem);
   });
   return [...new Set(done.map(([words]) => words))];
 }
 
+/** What it was that's "with" somebody: "the mix-up with the customer", but not "fixed it with". */
+const THING_WITH = /^.* (?!(?:it|this|that|them) )([\p{L}’-]+) (?:with|alongside) /u;
+
+/** Somebody as they told them, after a "with", or after some `thing` with one. */
+const withThem = (partner: string, thing?: string): RegExp =>
+  any(
+    String.raw`${thing === undefined ? '' : `${escaped(thing)} `}(?:with|alongside) (?:\p{L}+ ){0,3}${escaped(partner)}`,
+  );
+
 /** Whether they told that same doing as "with" somebody: "we agreed it with the client". */
-const toldWith = (told: string, stem: string, partner: string): boolean => {
-  const withThem = any(String.raw`(?:with|alongside) (?:\p{L}+ ){0,3}${escaped(partner)}`);
-  return sentencesOf(told.replace(SMALL_I, 'I'))
+const toldWith = (told: string, stem: string, partner: string): boolean =>
+  sentencesOf(told.replace(SMALL_I, 'I'))
     .flatMap(({ words }) => words.split(NEXT_ONE))
     .some(
       (part) =>
-        withThem.test(part) && (part.match(/\p{L}+/gu) ?? []).some((word) => stemOf(word) === stem),
+        withThem(partner).test(part) &&
+        (part.match(/\p{L}+/gu) ?? []).some((word) => stemOf(word) === stem),
     );
-};
 
 /** Each length of time a text says, with what accounts for it: its own unit, one or many. */
 const timesIn = (text: string): Group[] =>
