@@ -569,8 +569,8 @@ describe('what a draft made up', () => {
       expect(said(fair), fair).toEqual([]);
     // What's no doing after "I" is none after "I decided to" either, in any of its forms.
     const hers =
-      'She could see the queue, was worried and had to be quick. They waited and stood by the gate. ' +
-      'She realised it was late and said something. She wondered why. We had to keep it moving. ' +
+      'She could see the queue, was worried and had to be quick. They waited and had to stand by the gate. ' +
+      'She realised it was late. She said something. She wondered why. We had to keep it moving. ' +
       'The crew cover mornings. I rang her.';
     for (const fair of [
       'I decided to see it from her side.',
