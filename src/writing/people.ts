@@ -436,7 +436,7 @@ export interface Unplaced {
  * "unless the person says otherwise"), each once by their whole name, in the order they come:
  * those said as "someone", and a name mid-sentence with nothing around it ("I redrew it with
  * Tunde"), never one after "in" or "at", a place, nor the end of a longer name ("GitHub Actions"),
- * nor what the profile names. None the person has answered, by their name or a part of it.
+ * nor what the profile names, nor a job's title alone. None the person has answered, by their name or a part of it.
  * `texts` are what a request sends of the story, as `peopleIn`'s are: its words, and its facts.
  */
 export function unplaced(
@@ -466,7 +466,7 @@ export function unplaced(
   );
   for (const [words, match] of found) {
     const name = nameIn(match[0]);
-    if (name === '' || answered(name)) continue;
+    if (name === '' || ONLY_A_TITLE.test(name) || answered(name)) continue;
     const title = TITLED.exec(match[0])?.[0] ?? '';
     const person = people.find((one) => partOf(name, one.name));
     if (person !== undefined) {
