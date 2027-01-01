@@ -122,6 +122,11 @@ describe('the request that tells a story', () => {
     expect(isTold([theirs])).toBe(true);
     expect(isTold([{ tells: 'said', text: 'We sailed.' }, tap])).toBe(true);
     expect(isTold([])).toBe(false);
+    // A fact they confirmed beside it changes neither.
+    const detail = { tells: 'detail', text: 'It took ten minutes.' } as const;
+    expect(isTold([theirs, detail])).toBe(true);
+    expect(isTold([tap, detail])).toBe(false);
+    expect(isTold([detail])).toBe(false);
   });
 
   it('asks for no more than they told only where the length has room for that', async () => {
