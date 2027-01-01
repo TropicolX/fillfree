@@ -46,16 +46,21 @@ async function serveAnthropic(context: BrowserContext, written: string) {
   return asked;
 }
 
-/** The side panel beside a posting, filled, at the card for `question`. */
+/**
+ * The side panel beside a posting, filled, at the card for `question`. What's asked as the form is
+ * read, before anything's pressed there, is `atOnce`.
+ */
 async function atTheCard(
   context: BrowserContext,
   extensionId: string,
   site: StandIn,
   question: string,
   written: string,
+  atOnce: readonly string[],
 ) {
   const asked = await serveAnthropic(context, written);
   const { panel, job } = await panelBeside(context, extensionId, site);
+  await expect.poll(() => asked).toEqual(atOnce);
   await panel.getByRole('button', { name: 'Fill it' }).click();
   await expect(runStatus(panel)).toHaveText(/^Filled/);
   await skipTo(panel, question);
@@ -74,15 +79,18 @@ test('takes two requests for a new story and one to reuse it, each logged agains
   await connectAnthropic(page, extensionId);
 
   // One application: a new story, and its question's answer written from it.
-  const first = await atTheCard(context, extensionId, GREENHOUSE_STORY, LED, TAPPED_TOLD);
+  const first = await atTheCard(context, extensionId, GREENHOUSE_STORY, LED, TAPPED_TOLD, [
+    'tapped',
+  ]);
   await tapStory(first.card);
   await expect(first.card.getByRole('textbox', { name: LED })).toHaveValue(TAPPED_TOLD);
   expect(first.asked).toEqual(['tapped', 'told']);
   await first.panel.close();
   await first.job.close();
 
-  // Another, asking about taking the lead in other words: the story is reused, written once.
-  const second = await atTheCard(context, extensionId, GREENHOUSE_LEAD, CHARGE, AGAIN);
+  // Another, asking about taking the lead in other words: the story is reused, written once, as the
+  // form is read, so its answer is there as its card comes.
+  const second = await atTheCard(context, extensionId, GREENHOUSE_LEAD, CHARGE, AGAIN, ['told']);
   await expect(second.card.getByRole('textbox', { name: CHARGE })).toHaveValue(AGAIN);
   expect(second.asked).toEqual(['told']);
 

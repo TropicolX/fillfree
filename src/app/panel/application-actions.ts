@@ -80,8 +80,8 @@ export interface ApplicationActions {
   onWriteTapped: (id: string, tapped: readonly string[], words: string) => void;
   /** "Change what I tapped" under that draft: the taps again, in its place. */
   onUntap: (id: string) => void;
-  /** Writes the draft of a question the bank covers, as its card shows it. */
-  onWriteDraft: (id: string) => void;
+  /** Writes the draft of a question the bank covers, as its card shows it or ahead of that. */
+  onWriteDraft: (id: string, isAhead?: boolean) => void;
   /** "Use another story": the draft from the next story, with this one's box as they left it. */
   onSwapDraft: (id: string, words: string) => void;
   /** "Not quite me" on a question's draft their AI wrote, with the one reason they gave. */

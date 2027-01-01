@@ -252,7 +252,7 @@ export function SidePanel({
     onReadCard: application.readCard,
     onWriteTapped: (id, tapped, words) => void application.writeTapped(id, tapped, words),
     onUntap: application.untap,
-    onWriteDraft: (id) => void application.writeDraft(id),
+    onWriteDraft: (id, isAhead) => void application.writeDraft(id, isAhead),
     onSwapDraft: application.swapDraft,
     onNotQuite: (id, reason) => void application.notQuite(id, reason),
     onTone: application.tone,

@@ -745,6 +745,11 @@ export interface Draft {
    * more after it. What it taught is said once that's kept as their choice (`taught`).
    */
   notQuite?: { reason: NotQuite; taught: boolean };
+  /**
+   * Where nothing came of writing it ahead of its card (`aheadOf`): it waits for its card now, which
+   * asks their AI once more.
+   */
+  missed?: true;
 }
 
 /**

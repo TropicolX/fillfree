@@ -177,8 +177,9 @@ export function createApplication({
     return held === undefined ? next : rest;
   };
   const show = (next: Seen) => {
-    // With what came for its capture card meanwhile, which what waited on the page didn't see.
-    seen = story.latest(tap.latest(heldIn(next)));
+    // With what came for its capture card and its drafts meanwhile, which what waited on the page
+    // didn't see.
+    seen = draft.latest(story.latest(tap.latest(heldIn(next))));
     for (const listener of listeners) listener();
   };
   // The latest look is the only one that counts: an older one that answers late is dropped.
@@ -254,12 +255,14 @@ export function createApplication({
   const typed = keepingTyped(desk, kept, left.on);
   // The bank and their choices of how it writes as them, read afresh before a draft is written:
   // an entry made private since is never sent, and a change in Settings reaches the next draft.
-  const draft = drafting(desk, () => story.asking(), {
-    write: ai.write,
-    changes,
-    reasons,
-    records,
-  });
+  const draft = drafting(
+    desk,
+    () => story.asking(),
+    { write: ai.write, changes, reasons, records },
+    (where) => {
+      late(where);
+    },
+  );
   const oneTap = oneTapping(desk, ai.stories, draft);
   /**
    * A card's answer into the form, with what's new in their words offered to keep as a story
@@ -303,8 +306,8 @@ export function createApplication({
       ...(held === undefined ? {} : { only: held }),
     })?.id;
   };
-  // Their AI's sorts and matches for a form as they come: what comes while a run is on waits for
-  // its end.
+  // Their AI's sorts and matches for a form, and the stories it says don't answer a question, as
+  // they come: what comes while a run is on waits for its end.
   const late = (where: { tabId: number; title: string }) => {
     void whenFree(() => {
       dealLate(where);
@@ -637,9 +640,14 @@ export function createApplication({
         return { kept: keptShown(offered, read), ...captures, drafts, oneTaps };
       };
       const like = likes.look(where, steps, earlier, asking?.canHear === true);
-      // What the cards are dealt from that their AI may say more of later: what it matched, and
-      // what it said of each question it read.
-      const saidOf = (matched: Matched) => JSON.stringify([matched, capturesOf.heardAt(where)]);
+      // What the cards are dealt from that their AI may say more of later: what it matched, what
+      // it said of each question it read, and which of their stories don't answer one.
+      const saidOf = (matched: Matched) =>
+        JSON.stringify([
+          matched,
+          capturesOf.heardAt(where),
+          cardsFor(steps).map(({ question }) => notFor(question)),
+        ]);
       let dealtWith = saidOf(like);
       dealAgain = (at) => {
         if (at.tabId !== tabId || at.title !== title) return undefined;

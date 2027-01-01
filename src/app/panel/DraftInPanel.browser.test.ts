@@ -86,6 +86,37 @@ describe('the draft on a question’s card in the side panel', () => {
     expect(world.writings).toHaveLength(1);
   });
 
+  it('is there as its card comes, written while they answered the card before', async () => {
+    const made = panel([
+      field('e1', 'First name'),
+      field('e2', 'What is your notice period?', { required: true }),
+      field('e5', DISAGREED, { kind: 'longText', required: true }),
+    ]);
+    made.world.bank = [STORY];
+    made.world.hasAi = true;
+    made.world.written = { ok: true, words: WRITTEN, broken: [] };
+    const host = document.createElement('div');
+    document.body.append(host);
+    root = createRoot(host);
+    flushSync(() => {
+      root?.render(
+        createElement(SidePanel, { application: made.app, onAddResume: () => undefined }),
+      );
+    });
+    // As the form is read, before anything's pressed.
+    await expect.poll(() => made.world.writings).toHaveLength(1);
+
+    await made.app.fill();
+    await userEvent.fill(
+      page.getByRole('textbox', { name: 'What is your notice period?' }),
+      '1 month',
+    );
+    await userEvent.click(page.getByRole('button', { name: 'Fill it in' }));
+    await expect.element(page.getByRole('textbox', { name: DISAGREED })).toHaveValue(WRITTEN);
+    await settled();
+    expect(made.world.writings).toHaveLength(1);
+  });
+
   it('offers their story as they told it without an AI, asking nothing', async () => {
     const { world } = await besideAForm((each) => {
       each.hasAi = false;
