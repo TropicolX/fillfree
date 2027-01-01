@@ -2,7 +2,7 @@ import { storyKindOf } from '../themes';
 import { AFTER, QUIETER, type Four, type Steps } from './by-theme';
 import { FOR_ANYONE } from './for-anyone';
 import { BY_WORK, type LineOfWork } from './line-of-work';
-import type { Moments } from './suggested';
+import type { Moment } from './suggested';
 
 /** The choices at one step: the four shown, and the four "Something else" brings. */
 export interface StepChoices {
@@ -43,23 +43,30 @@ export function ownChoices(
 }
 
 /** The four of these that aren't shown already. */
-const besides = (shown: Four, others: readonly string[]) =>
+const besides = (shown: readonly string[], others: readonly string[]) =>
   others.filter((each) => !shown.includes(each)).slice(0, 4);
 
 /**
- * The same, with what their AI suggested (`momentsFor`) where it has answered. Its moments come
- * first, and one that's tapped goes on with its own next steps, with fillfree's behind "Something
- * else". Where it answered with the card already up, the first step keeps fillfree's four, as a
- * choice never changes under a finger, and theirs are what "Something else" brings.
+ * The same, with what their AI suggested (`momentsFor`) among them. The first step shows two of its
+ * moments, which are easier to picture, and two of fillfree's, which are true of more people; the
+ * rest of its moments are behind "Something else". A moment of its own that's tapped goes on with
+ * the steps written for it. Where it answered with the card already up, the four shown stay
+ * fillfree's, as a choice never changes under a finger, and its moments are behind "Something else".
  */
 export function choicesFor(
   question: string,
-  { theirs, isLate = false, ...told }: Told & { theirs?: Moments | undefined; isLate?: boolean },
+  { theirs = [], isLate = false, ...told }: Told & { theirs?: readonly Moment[]; isLate?: boolean },
 ): Record<keyof Steps, StepChoices> {
   const own = ownChoices(question, told);
-  if (theirs === undefined) return own;
-  const [one, two, three, four] = theirs;
-  const abouts: Four = [one.about, two.about, three.about, four.about];
+  const abouts = theirs.map(({ about }) => about);
+  const [one, two] = isLate ? [] : abouts;
+  const [first, second, third] = own.about.first;
+  const shown: Four =
+    one === undefined
+      ? own.about.first
+      : two === undefined
+        ? [one, first, second, third]
+        : [one, two, first, second];
   const moment = theirs.find(({ about }) => about === told.about);
   const after = (step: 'did' | 'ended'): StepChoices =>
     moment === undefined
@@ -69,12 +76,10 @@ export function choicesFor(
           other: besides(moment[step], [...own[step].first, ...own[step].other]),
         };
   return {
-    about: isLate
-      ? {
-          first: own.about.first,
-          other: besides(own.about.first, [...abouts, ...own.about.other]),
-        }
-      : { first: abouts, other: own.about.other },
+    about: {
+      first: shown,
+      other: besides(shown, [...besides(shown, abouts).slice(0, 2), ...own.about.other]),
+    },
     did: after('did'),
     ended: after('ended'),
   };

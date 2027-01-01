@@ -4,7 +4,6 @@ import { runTask, type Task } from '../../ai/run-task';
 import { scriptedProvider, type ScriptStep } from '../../ai/scripted-provider';
 import { AFTER } from './by-theme';
 import { choicesFor, ownChoices } from './choices';
-import { FOR_ANYONE } from './for-anyone';
 import { BY_WORK } from './line-of-work';
 import {
   momentsFor,
@@ -43,6 +42,8 @@ const THEIRS: ModelMoments = {
 };
 const held = (value: ModelMoments, from: Partial<SuggestFrom> = {}) =>
   momentsHeld(value, { ...FROM, ...from });
+/** What the first of them is about, in order. */
+const ABOUTS = THEIRS.moments.map((each) => each.moment);
 /** Theirs, with the first thing they may have done said another way. */
 const saying = (line: string): ModelMoments => ({
   moments: THEIRS.moments.map((each, at) =>
@@ -50,7 +51,7 @@ const saying = (line: string): ModelMoments => ({
   ),
 });
 const shownAs = (line: string, from: Partial<SuggestFrom> = {}) =>
-  held(saying(line), from)?.[0].did[0];
+  held(saying(line), from)[0]?.did[0];
 const OWN = AFTER.disagreement.did[0];
 
 /** Their AI, as a script, and how the panel asks it for a task. */
@@ -110,12 +111,12 @@ describe('what their AI is asked for, to suggest what to tap', () => {
     expect(needs).toMatchObject({ strong: true, structured: true });
   });
 
-  it('is nothing where it fails, as fillfree’s own are there', async () => {
+  it('is none where it fails, as fillfree’s own are there', async () => {
     const { ask } = theirAi([
       { error: new ProviderError('unavailable', 'The model was removed.') },
     ]);
 
-    expect(await momentsFor(FROM, ask)).toBeUndefined();
+    expect(await momentsFor(FROM, ask)).toEqual([]);
   });
 });
 
@@ -157,61 +158,72 @@ describe('what of their AI’s suggestions can be tapped', () => {
       expect(shownAs(line), line).toBe(OWN);
   });
 
-  it('can name what their resume names, and a day', () => {
+  it('can name what their resume names, a day, and what anybody at work says', () => {
     for (const line of [
       'I put the whole rota into Ropebook that night',
       'I asked if we could leave it until Thursday',
+      'I asked HR how the VAT worked before I sent it',
       'The mate said I’d have to ask, so I did',
     ])
       expect(shownAs(line), line).toBe(line);
     expect(shownAs('I put it all in Ropebook that night', { resume: 'Deckhand' })).toBe(OWN);
   });
 
-  it('is four moments whatever it sent, with fillfree’s own in the gaps', () => {
-    const two = { moments: THEIRS.moments.slice(0, 2) };
-    const moments = held(two);
-    expect(moments?.map(({ about }) => about)).toEqual([
-      ...two.moments.map((each) => each.moment),
-      ...FOR_ANYONE.disagreement.slice(2),
+  it('leaves out a moment that can’t be shown, and the steps written for it', () => {
+    const named = { ...moment('the kettle'), moment: 'Femi and I didn’t agree about the kettle' };
+    const moments = held({ moments: [named, ...THEIRS.moments.slice(1)] });
+    expect(moments.map(({ about }) => about)).toEqual([
+      // A name that starts a line can't be told from any other first word.
+      'Femi and I didn’t agree about the kettle',
+      ...ABOUTS.slice(1),
     ]);
-    expect(moments?.[2]).toMatchObject(AFTER.disagreement);
-    // From their own line of work, where that's known.
-    expect(held(two, { work: 'service' })?.[3].about).toBe(BY_WORK.service.disagreement[3]);
-    // A step it left short.
-    const short = THEIRS.moments.map((each) => ({ ...each, ended: each.ended.slice(0, 3) }));
-    expect(held({ moments: short })?.[1].ended[3]).toBe(AFTER.disagreement.ended[3]);
-    // And no more than four, however many it sent.
-    expect(held({ moments: [...THEIRS.moments, moment('the kettle')] })).toEqual(held(THEIRS));
+    const asked = { ...named, moment: 'I didn’t agree with Femi about the kettle' };
+    expect(held({ moments: [asked, ...THEIRS.moments.slice(1)] })).toEqual(held(THEIRS).slice(1));
+    expect(held({ moments: [asked] })).toEqual([]);
   });
 
-  it('is nothing where only one of its moments can be shown', () => {
-    expect(held({ moments: THEIRS.moments.slice(0, 1) })).toBeUndefined();
-    expect(held({ moments: [] })).toBeUndefined();
+  it('is no more than four moments, each with its two steps of four', () => {
+    expect(held({ moments: [...THEIRS.moments, moment('the kettle')] })).toEqual(held(THEIRS));
+    const short = THEIRS.moments.map((each) => ({ ...each, ended: each.ended.slice(0, 3) }));
+    expect(held({ moments: short })[1]?.ended).toEqual([
+      ...(short[1]?.ended ?? []),
+      AFTER.disagreement.ended[3],
+    ]);
   });
 });
 
 describe('the choices at each step, with their AI’s among them', () => {
   const theirs = held(THEIRS);
   const own = ownChoices(QUESTION);
+  const quiet = own.about.other;
 
-  it('are theirs first where it answered in time', () => {
-    const { about, did, ended } = choicesFor(QUESTION, { theirs });
+  it('start with two of theirs and two of fillfree’s where it answered in time', () => {
+    const { about, did, ended } = choicesFor(QUESTION, { theirs, work: 'service' });
     expect(about).toEqual({
-      first: THEIRS.moments.map((each) => each.moment),
-      other: own.about.other,
+      first: [...ABOUTS.slice(0, 2), ...BY_WORK.service.disagreement.slice(0, 2)],
+      other: [...ABOUTS.slice(2), ...quiet.slice(0, 2)],
     });
     // Nothing's tapped yet.
     expect({ did, ended }).toEqual({ did: own.did, ended: own.ended });
   });
 
+  it('are fillfree’s in every place it left', () => {
+    const one = choicesFor(QUESTION, { theirs: theirs.slice(0, 1) });
+    expect(one.about).toEqual({
+      first: [ABOUTS[0], ...own.about.first.slice(0, 3)],
+      other: quiet,
+    });
+    const three = choicesFor(QUESTION, { theirs: theirs.slice(0, 3) });
+    expect(three.about.other).toEqual([ABOUTS[2], ...quiet.slice(0, 3)]);
+  });
+
   it('go on from the moment they tapped, with fillfree’s behind “Something else”', () => {
-    const { did, ended } = choicesFor(QUESTION, { theirs, about: THEIRS.moments[1]?.moment });
+    const { did, ended } = choicesFor(QUESTION, { theirs, about: ABOUTS[1] });
     expect(did).toEqual({ first: THEIRS.moments[1]?.did, other: own.did.first });
     expect(ended).toEqual({ first: THEIRS.moments[1]?.ended, other: own.ended.first });
     // One of fillfree's own goes on as it always does.
-    const quiet = own.about.other[0];
-    expect(choicesFor(QUESTION, { theirs, about: quiet }).did).toEqual(
-      ownChoices(QUESTION, { about: quiet }).did,
+    expect(choicesFor(QUESTION, { theirs, about: quiet[0] }).did).toEqual(
+      ownChoices(QUESTION, { about: quiet[0] }).did,
     );
   });
 
@@ -219,26 +231,28 @@ describe('the choices at each step, with their AI’s among them', () => {
     const { about } = choicesFor(QUESTION, { theirs, isLate: true, work: 'service' });
     expect(about).toEqual({
       first: BY_WORK.service.disagreement,
-      other: THEIRS.moments.map((each) => each.moment),
+      other: [...ABOUTS.slice(0, 2), ...quiet.slice(0, 2)],
     });
     // What they tap there goes on the same way.
-    const told = { theirs, isLate: true, about: THEIRS.moments[3]?.moment };
-    expect(choicesFor(QUESTION, told).did.first).toEqual(THEIRS.moments[3]?.did);
+    const told = { theirs, isLate: true, about: ABOUTS[1] };
+    expect(choicesFor(QUESTION, told).did.first).toEqual(THEIRS.moments[1]?.did);
   });
 
   it('never offer a line twice at one step', () => {
-    // The third and fourth moments are fillfree's own, and so is one thing they may have done.
-    const mixed = held({ moments: saying('No').moments.slice(0, 2) });
+    // One thing they may have done is fillfree's own, as what it said there can't be shown.
+    const mixed = held(saying('No'));
     for (const isLate of [false, true])
-      for (const about of [undefined, ...(mixed ?? []).map((each) => each.about)])
+      for (const about of [undefined, ...mixed.map((each) => each.about)])
         for (const { first, other } of Object.values(
           choicesFor(QUESTION, { theirs: mixed, isLate, about }),
-        )) {
+        ))
           expect(new Set([...first, ...other]).size).toBe(8);
-        }
   });
 
   it('are fillfree’s own where there’s nothing of theirs', () => {
-    expect(choicesFor(QUESTION, { work: 'care' })).toEqual(ownChoices(QUESTION, { work: 'care' }));
+    for (const isLate of [false, true])
+      expect(choicesFor(QUESTION, { work: 'care', theirs: [], isLate })).toEqual(
+        ownChoices(QUESTION, { work: 'care' }),
+      );
   });
 });
