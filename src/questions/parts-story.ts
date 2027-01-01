@@ -74,11 +74,11 @@ const COMMA =
 
 /**
  * What may ask for something more: anything after such a comma, a bracket or a dash, but a length in
- * brackets; and "and", but after "you" or "something clear", or where what they did goes on with the
- * story.
+ * brackets; and "and", but after "you", in "something clear and useful for them", or where what they
+ * did goes on with the story.
  */
 const GOES_ON = new RegExp(
-  `${COMMA}|[:;–—]|\\s-|\\((?!\\d)|(?<!(?<!${LETTER})(?:you|something \\p{L}+)) (?:(?:and|&)(?!${LETTER})(?! you(?!${LETTER})|${word(DID)})|${word(TAKING_IN)})`,
+  `${COMMA}|[:;–—]|\\s-|\\((?!\\d)|(?<!(?<!${LETTER})you) (?:(?:and|&)(?!${LETTER})(?! you(?!${LETTER})|${word(DID)}|(?<=something \\p{L}+ and) \\p{L}+ for(?!${LETTER}))|${word(TAKING_IN)})`,
   'iu',
 );
 
