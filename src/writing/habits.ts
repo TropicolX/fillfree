@@ -118,7 +118,7 @@ const ADVERT = any(
   'communication|initiative|ownership|proactive(?:ly)?|collaborat\\p{L}+|stakeholders?|ensur(?:e|ed|ing)',
   'leverag\\p{L}+|navigat\\p{L}+|prioriti[sz]\\p{L}+|efficien\\p{L}+|impact(?:s|ful)?|valuable|crucial',
 );
-const NOT_WANTED = any('(?:I|we) (?:just |really )?(?:didn’t|did not) want');
+const NOT_WANTED = any('(?:I|we) (?:just |really )?(?:didn’?t|did not) want');
 
 /** What nobody types into a form's box: a colon but not a time's, and a dash but not a range's. */
 const MARKS: readonly RegExp[] = [
@@ -197,7 +197,8 @@ function habitsOfPhrase(
   add('a lesson', inAny(LESSON));
   add('not this but that', inAny(NOT_THIS));
   add('words of an advert', inAny(ADVERT));
-  add('a reason by what they didn’t want', inAny(NOT_WANTED));
+  // Theirs however they typed it: an answer that tidies “did not” to “didn’t” still says it for them.
+  if (!NOT_WANTED.test(said)) add('a reason by what they didn’t want', inAny(NOT_WANTED));
 }
 
 /** What an answer's habits cost it, for choosing between versions. */
