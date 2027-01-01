@@ -657,7 +657,8 @@ describe('writing an answer', () => {
       question: 'How do you weigh up what a crossing costs?',
       // Held by the entry a card's draft is, with the taps' names in it.
       entry: fromSteps(steps, undefined),
-      resume: 'Looked after a £240k budget. Reported to Femi Lind.',
+      resume:
+        'Looked after a £240k budget. Rebuilt the timetable with Ada Pike. Reported to Femi Lind.',
       voice: ['Says “as Bo said” a lot.'],
       shown: { beside: ['I asked Bo about the £12k refit.'] },
       tapped: { at: 0, steps },
@@ -669,6 +670,7 @@ describe('writing an answer', () => {
     for (const words of [
       'My manager wanted to cut the early crossing',
       'My manager kept the early crossing',
+      'Rebuilt the timetable with my manager',
       '[a sum in the hundreds of thousands of pounds]',
       // A tool a tap names is nobody, whatever comes after it.
       'Knotwise, a user list',

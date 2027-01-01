@@ -195,7 +195,10 @@ function tappedFrom(answering: Answering): AnswerFrom {
     sums: [givenIn(steps), resume ?? ''].join('\n'),
     ...(maxLength === undefined ? {} : { maxLength }),
     ...(hint === undefined ? {} : { hint }),
-    ...(resume === undefined ? {} : { resume: sayingElse(unnamed, resume)(resume) }),
+    // Somebody they typed of is somebody in their resume too, whatever it says around the name.
+    ...(resume === undefined
+      ? {}
+      : { resume: sayingElse(unnamed, [typed, resume].join('\n'))(resume) }),
     ...(voice === undefined ? {} : { voice: voice.map(theirs) }),
     ...(found === undefined ? {} : { found }),
     ...(shown.job === undefined ? {} : { job: shown.job }),
