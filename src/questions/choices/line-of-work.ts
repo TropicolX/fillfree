@@ -42,7 +42,7 @@ const SAYS: readonly (readonly [LineOfWork, RegExp])[] = [
     'care',
     any(
       `${notAfter('nursery|veterinary|vet')}(?:nurse|nursing)|midwife|paramedic|doctor|physician|${notAfter('tree|veterinary|vet')}surgeon|phlebotomist|radiographer|(?:physio|physical |occupational )therapist`,
-      `(?:home |health|healthcare |health care |nursing |medical |patient )?${notAfter('customer|client|child|animal|pet|veterinary|vet|lawn|plant|skin|car')}(?:care|healthcare|health care|nursing|medical) (?:assistant|worker|aide|technician)`,
+      `(?:home |health|healthcare |health care |nursing |medical |patient )?${notAfter('customer|client|child|day|animal|pet|veterinary|vet|lawn|plant|skin|car')}(?:care|healthcare|health care|nursing|medical) (?:assistant|worker|aide|technician)`,
       'home health aide|support worker|carer|care ?giver',
     ),
   ],
@@ -51,7 +51,7 @@ const SAYS: readonly (readonly [LineOfWork, RegExp])[] = [
     any(
       `${notAfter('data')}warehouse|${notAfter('bus|minibus')}driver|courier|fork ?lift|picker|packer|loader|labourer|laborer|material handler|(?:warehouse|production|machine|plant|crane|cnc|process) (?:operative|operator)`,
       `electrician|plumber|carpenter|joiner|welder|mechanic|machinist|fitter|roofer|bricklayer|${notAfter('product|ai|agent|web|website|community|business|team|brand')}builder|rigger|assembler|maintenance \\p{L}+`,
-      '(?:service|field|hvac|installation|automotive|electrical|production|manufacturing|assembly) (?:technician|worker)',
+      `${notAfter('it|social|human')}(?:service|field|hvac|installation|automotive|electrical|production|manufacturing|assembly) (?:technician|worker)`,
     ),
   ],
   [
