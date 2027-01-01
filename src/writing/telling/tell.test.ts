@@ -286,6 +286,31 @@ describe('what a story is told from', () => {
     expect(facts[0]?.text).not.toContain('cousin');
   });
 
+  it('says who somebody is where one story does, whatever another says of the name', () => {
+    const asked = { words: 'Ruby asked me to open the ramp.' };
+    const ruby = (as: string | null) => [{ name: 'Ruby', as }];
+    for (const as of [null, 'Ruby']) {
+      const other = entry({ id: 'b', words: 'I wrote it in Ruby.', people: ruby(as) });
+      const from = answering(
+        { shown: { stories: [other] } },
+        { ...asked, people: ruby('my manager') },
+      );
+      expect(tellingOf(from).facts[0]?.text).toBe('My manager asked me to open the ramp.');
+      // And kept where none says.
+      const kept = answering({ shown: { stories: [other] } }, { ...asked, people: ruby(as) });
+      expect(tellingOf(kept).facts[0]?.text).toBe(asked.words);
+    }
+  });
+
+  it('never takes the company it’s for for a person', () => {
+    const words = 'The ramp stuck, so I moved the Kelpline cars first.';
+    const said = 'Kelpline trained my sister, and I want to join Kelpline.';
+    const job = { title: 'Purser', company: 'Kelpline', posting: '' };
+    const { facts, beside } = tellingOf(answering({ shown: { job, beside: [said] } }, { words }));
+    expect(facts[0]?.text).toBe(words);
+    expect(beside).toEqual([said]);
+  });
+
   it('keeps a story’s sums as told where it says to, and no other’s', () => {
     const paid = 'I spent £42,000 on it.';
     const from = (isFirst: boolean) =>

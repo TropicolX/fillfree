@@ -387,15 +387,27 @@ const besideIt = (shown: Shown | undefined): readonly Told[] =>
 
 /**
  * What's named in a request that isn't a person: where the story happened, and the others shown with
- * it, what their profile names, its companies among it, and the names the question gives.
+ * it, the company it's for, what their profile names, its companies among it, and the names the
+ * question gives.
  */
 const notPeople = ({ question, entry, shown, jobs, named = [] }: Answering): string[] => [
   ...namesIn(question),
   ...[entry, ...besideIt(shown)].flatMap(({ where }) => (where === null ? [] : [where.name])),
+  shown?.job?.company ?? '',
   ...(jobs?.now ?? []),
   ...(jobs?.left ?? []),
   ...named,
 ];
+
+/**
+ * What they said of each person named, over several stories: who they are wherever one says so, as a
+ * name another story keeps, or has as no one ("Ruby" the language), is still theirs in this one.
+ */
+function saidOnce(all: readonly Told['people'][number][]): Told['people'] {
+  const isSomeone = ({ name, as }: Told['people'][number]) => as !== null && as !== name;
+  const someone = new Set(all.filter(isSomeone).map(({ name }) => name));
+  return all.filter((one) => isSomeone(one) || !someone.has(one.name));
+}
 
 /**
  * How a request says their words: the other people in all it sends of theirs each said by who they
@@ -410,7 +422,7 @@ export function sayingOf(
   const { entry, theirParts = [], changes = [], resume = '', shown } = answering;
   const stories = [entry, ...besideIt(shown)];
   const known = notPeople(answering);
-  const told = stories.flatMap(({ people }) => people);
+  const told = saidOnce(stories.flatMap(({ people }) => people));
   const people = peopleIn(
     [
       ...stories.flatMap(({ words, facts }) => [words, ...facts.map(({ text }) => text)]),
