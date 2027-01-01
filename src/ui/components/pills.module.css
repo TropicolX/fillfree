@@ -114,6 +114,13 @@
   stroke-linejoin: round;
 }
 
+/* In the box at a sentence's start (`.tick`), as the system's own checkbox has it. */
+.tick .check {
+  width: var(--icon-check);
+  height: var(--icon-check);
+  margin: 0;
+}
+
 .pill[data-ticks] .check {
   opacity: 0;
   transform: scale(0.4);
@@ -154,6 +161,68 @@
 
 .pills[data-sentences] > .pill:not([data-picked]) .words {
   margin-right: calc(var(--space-1) + var(--answer-check));
+}
+
+/* A sentence that's a name, and what it's about under it: the name is what's found at a glance. */
+.name {
+  font-weight: 600;
+}
+
+.more {
+  display: block;
+  margin-top: var(--space-0-5);
+  color: var(--panel-muted);
+  font: var(--type-body-wrap);
+}
+
+.pill[data-picked] .more {
+  color: inherit;
+}
+
+.pills[data-sentences] > .pill:has(.more) .face {
+  align-items: flex-start;
+  padding-block: var(--space-2-5);
+}
+
+/* Sentences to tick: the system's own box at each one's start, filled once it's ticked, and the pill
+   keeps its ground, as several filled ones would be all anybody saw. The check's colour is the box's,
+   as forced colours leave alone what an svg sets of its own: a check left white would be lost on a
+   box whose fill they've taken away. */
+.tick {
+  display: flex;
+  flex: none;
+  align-items: center;
+  align-self: flex-start;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--step-marker);
+  height: var(--step-marker);
+  border: var(--border-control) solid var(--input-border);
+  border-radius: var(--radius-checkbox);
+  background: var(--panel);
+  color: var(--on-done);
+}
+
+/* One line of words is as tall as the pill's room for it, so they start where the box does. */
+.pills[data-sentences] > .pill[data-ticks] .face {
+  gap: var(--space-2-5);
+  padding-block: calc(var(--target-line-inset) - var(--border-control));
+  padding-inline: var(--space-3) var(--space-4);
+}
+
+.pills[data-sentences] > .pill[data-ticks] .words {
+  margin-right: 0;
+}
+
+.pills[data-sentences] > .pill[data-ticks][data-selected] {
+  border-color: var(--panel-text);
+  background-color: var(--lifted);
+  color: var(--panel-text);
+}
+
+.pill[data-ticks][data-selected] .tick {
+  border-color: var(--done);
+  background: var(--done);
 }
 
 @media (width <= 560px) {

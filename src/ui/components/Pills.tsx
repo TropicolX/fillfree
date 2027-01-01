@@ -109,7 +109,7 @@ export function Pills({
       data-stacked={sentences || stacked(choices) || undefined}
       data-sentences={sentences || undefined}
     >
-      {choices.map(({ id, words, isQuiet = false }, index) => (
+      {choices.map(({ id, words, more, isQuiet = false }, index) => (
         <Button
           key={id}
           className={`${styles['pill'] ?? ''} ${lands && taken === id ? (taking['taking'] ?? '') : ''}`}
@@ -132,7 +132,16 @@ export function Pills({
                 {index + 1}
               </span>
             )}
-            <span className={styles['words']}>{words}</span>
+            <span className={styles['words']}>
+              {more === undefined ? (
+                words
+              ) : (
+                <>
+                  <span className={styles['name']}>{words}</span>
+                  <span className={styles['more']}>{more}</span>
+                </>
+              )}
+            </span>
             {taken === id && (
               <svg
                 className={`${styles['check'] ?? ''} ${lands ? (moment['pop'] ?? '') : ''}`}

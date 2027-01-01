@@ -1,6 +1,8 @@
 export interface PillChoice {
   id: string;
   words: string;
+  /** What it's about, read under its words, where they're only its name. */
+  more?: string;
   /** Whether it's the way to others, such as "Something else", and no answer itself. */
   isQuiet?: boolean;
 }

@@ -2,7 +2,7 @@ import { createElement, type ReactElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { cdp, page, server, userEvent } from 'vitest/browser';
 import '../tokens.css';
 import '../base.css';
 import { withMotion } from '../browser-test-motion';
@@ -138,6 +138,140 @@ describe('pill answers, picked or ticked', () => {
     expect(others).not.toBe(answer);
     await page.viewport(414, 896);
   });
+
+  it('say what each is about under its name, where that’s all its words are', async () => {
+    const scene =
+      'The list on the wall was a day old, so I rang the skipper and moved one of them.';
+    const choices = [
+      { id: 'list', words: 'Old list', more: scene },
+      { id: 'none', words: 'None of these', isQuiet: true },
+    ];
+    const pills = (picked?: string) =>
+      createElement(Pills, {
+        choices,
+        labelledBy: 'q',
+        sentences: true,
+        picked,
+        onPick: () => undefined,
+      });
+    show(pills());
+    // Read whole, and named by both, a space between them.
+    const pill = page.getByRole('button', { name: `Old list ${scene}`, exact: true });
+    await expect.element(pill).toBeVisible();
+    const name = page.getByText('Old list', { exact: true }).element();
+    const more = page.getByText(scene, { exact: true }).element();
+    expect(more.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      name.getBoundingClientRect().bottom,
+    );
+    const weight = (of: Element) => Number(getComputedStyle(of).fontWeight);
+    expect(weight(name)).toBeGreaterThan(weight(more));
+    const colour = (of: Element) => getComputedStyle(of).color;
+    expect(colour(more)).not.toBe(colour(name));
+
+    show(pills('list'));
+    // On a picked one's fill, both are in the colour that's read on it.
+    expect(colour(more)).toBe(colour(name));
+  });
+
+  it('are one a row to tick where they’re sentences, each with a box, and no number or key', async () => {
+    await page.viewport(800, 896);
+    const onToggle = vi.fn();
+    const pills = (ticked: string[], sentences = true) =>
+      createElement(TickPills, { choices: CHOICES, labelledBy: 'q', ticked, sentences, onToggle });
+    const all = () => [...(host?.querySelectorAll('button') ?? [])];
+    const across = () => new Set(all().map((pill) => pill.getBoundingClientRect().left)).size;
+    const press = (key: string) => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    };
+    show(pills([], false));
+    expect(all().map(({ textContent }) => textContent)).toEqual(['1Hispanic or Latino', '2White']);
+    expect(across()).toBe(2);
+    press('2');
+    expect(onToggle.mock.calls).toEqual([['white']]);
+    root?.unmount();
+    host = undefined;
+
+    show(pills([]));
+    expect(all().map(({ textContent }) => textContent)).toEqual(['Hispanic or Latino', 'White']);
+    expect(all().some((pill) => pill.hasAttribute('aria-keyshortcuts'))).toBe(false);
+    expect(across()).toBe(1);
+    press('2');
+    expect(onToggle).toHaveBeenCalledTimes(1);
+
+    const [pill] = all();
+    const box = pill?.querySelector('span > span:first-of-type');
+    if (pill === undefined || !(box instanceof HTMLElement)) throw new Error('No box');
+    const ground = (of: Element) => getComputedStyle(of).backgroundColor;
+    const [plain, unticked] = [ground(pill), ground(box)];
+    const check = () => getComputedStyle(pill.querySelector('svg') ?? pill).opacity;
+    expect(check()).toBe('0');
+    expect(pill.querySelectorAll('svg')).toHaveLength(1);
+    // The box is at the start of its first line.
+    expect(box.getBoundingClientRect().right).toBeLessThan(
+      page.getByText('Hispanic or Latino').element().getBoundingClientRect().left,
+    );
+
+    // Level with its words, on one line and where they wrap, and a target tall.
+    const middle = (of: Element) => {
+      const { top, height } = of.getBoundingClientRect();
+      return top + height / 2;
+    };
+    const words = pill.querySelector(':scope > span > span:last-of-type');
+    if (words === null) throw new Error('No words');
+    expect(Math.abs(middle(words) - middle(box))).toBeLessThan(0.6);
+    expect(pill.getBoundingClientRect().height).toBe(44);
+    const list = pill.parentElement;
+    if (list !== null) list.style.width = '140px';
+    const line = parseFloat(getComputedStyle(words).lineHeight);
+    const { top, height } = words.getBoundingClientRect();
+    expect(height).toBeGreaterThan(line * 1.5);
+    expect(Math.abs(top + line / 2 - middle(box))).toBeLessThan(0.6);
+    if (list !== null) list.style.width = '';
+
+    show(pills(['hispanic']));
+    // The box is filled, and the pill keeps its own ground.
+    expect(pill.getAttribute('aria-pressed')).toBe('true');
+    await expect.poll(() => ground(box)).not.toBe(unticked);
+    await expect.poll(check).toBe('1');
+    expect(ground(pill)).toBe(plain);
+    await userEvent.click(pill);
+    expect(onToggle).toHaveBeenLastCalledWith('hispanic');
+    await page.viewport(414, 896);
+  });
+
+  it.runIf(server.browser === 'chromium')(
+    'have a check seen in a ticked sentence’s box where the system forces its colours',
+    async () => {
+      const ticks = { choices: CHOICES, labelledBy: 'q', onToggle: () => undefined };
+      show(createElement(TickPills, { ...ticks, ticked: ['hispanic'], sentences: true }));
+      const check = host?.querySelector('svg');
+      const box = check?.parentElement;
+      if (!check || !box) throw new Error('No check');
+      const colours = () => [getComputedStyle(check).stroke, getComputedStyle(box).backgroundColor];
+      // White on the box's fill, as the system's own checkbox is.
+      const [drawn, filled] = colours();
+      expect(drawn).toBe('rgb(255, 255, 255)');
+      expect(filled).not.toBe(drawn);
+      // Set all together, so what the other tests run with is kept.
+      const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const isDark = matchMedia('(prefers-color-scheme: dark)').matches;
+      const forced = async (value: 'active' | 'none') => {
+        const features = [
+          { name: 'forced-colors', value },
+          { name: 'prefers-reduced-motion', value: isStill ? 'reduce' : 'no-preference' },
+          { name: 'prefers-color-scheme', value: isDark ? 'dark' : 'light' },
+        ];
+        await cdp().send('Emulation.setEmulatedMedia', { features });
+      };
+      await forced('active');
+      try {
+        const [line, ground] = colours();
+        expect(line).not.toBe(ground);
+      } finally {
+        await forced('none');
+      }
+    },
+  );
 
   it('keep a ticked answer’s words where they were', async () => {
     const pills = (ticked: string[]) =>
