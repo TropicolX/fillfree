@@ -671,7 +671,7 @@ describe('what a draft made up', () => {
       'by 03:30',
       'about three in the morning',
       '3 o’clock',
-      'at 3 o’clock most days',
+      'on the 3 o’clock shifts',
       'at 3 some days',
       'at 3 sharp on Mondays',
       'around 3-ish',

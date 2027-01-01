@@ -75,7 +75,7 @@ const TWO = any('twice|both|second|couple|pair|another');
 const HOURS = 'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve'.split('|');
 
 /** What can follow an hour and never a count: "at 3 we had customers", "à 3 heures". */
-const NO_THING = String.raw`(?:[ap]\.?m|ish|h|heures|uhr|o’?clock|there|all|some|no|in|on|at|by|to|till|until|from|before|after|and|or|but|so|then|when|while|as|because|if|for|with|every|most|each|an?|the|that|this|my|our|his|her|their|last|next|i|we|they|he|she|it|is|was|were)(?!\p{L})`;
+const NO_THING = String.raw`(?:[ap]\.?m|ish|h|heures|uhr|o’?clock|all|some|no|in|on|at|by|to|till|until|from|before|after|and|or|but|so|then|when|while|as|because|if|for|with|every|most|each|an?|the|that|this|my|our|his|her|their|last|next|i|we|they|he|she|it|is|was|were)(?!\p{L})`;
 
 /** What ends as a plural does, and is none: "at 3 nobody was left". */
 const NO_PLURAL = String.raw`(?:was|is|has|does|this|us|always|sometimes)(?!\p{L})`;
