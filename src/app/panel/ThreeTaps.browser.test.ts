@@ -340,6 +340,19 @@ describe('a story told in three taps', () => {
     await press('That’s the whole story');
     expect(done).toEqual([[{ started: theirs(told), did: null, ended: null }, KELPLINE]]);
     expect(document.querySelector('section')?.inert).toBe(true);
+    root?.unmount();
+
+    // What's in the line by then is the end of it.
+    const more = show();
+    await userEvent.fill(line(), told);
+    await press('Next');
+    await userEvent.fill(line(), 'We sailed on Saturday ');
+    await press('That’s the whole story');
+    expect(more.done[0]?.[0]).toEqual({
+      started: theirs(told),
+      did: theirs('We sailed on Saturday'),
+      ended: null,
+    });
   });
 
   it('is no story with one tap alone', async () => {

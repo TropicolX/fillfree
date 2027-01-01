@@ -160,8 +160,14 @@ export function ThreeTaps({
     finish(next);
   };
 
+  /** The story as it is with an answer to this step. */
+  const having = (said: string, by: 'tap' | 'them') =>
+    withStep(telling, at, { words: said, by }, (now) => choicesAt({ where, about: now }));
+  /** ... or with what's in the line, where there's anything: ending the story takes it in. */
+  const havingLine = () => (words.trim() === '' ? telling : having(words.trim(), 'them'));
+
   const give = (said: string, by: 'tap' | 'them') => {
-    onward(withStep(telling, at, { words: said, by }, (now) => choicesAt({ where, about: now })));
+    onward(having(said, by));
   };
 
   const pick = (id: string) => {
@@ -182,7 +188,7 @@ export function ThreeTaps({
    */
   const pass = () => {
     if (given !== undefined) onward(telling);
-    else if (isWhole) finish(telling);
+    else if (isWhole) finish(havingLine());
     else if (at === 'started') {
       setDone(true);
       onSkip();
@@ -195,13 +201,7 @@ export function ThreeTaps({
    */
   const typeIt = () => {
     setDone(true);
-    const said = words.trim();
-    const now =
-      said === ''
-        ? telling
-        : withStep(telling, at, { words: said, by: 'them' }, (each) =>
-            choicesAt({ where, about: each }),
-          );
+    const now = havingLine();
     const isTheirs = Object.values(now.given).some((step) => step.by === 'them');
     onType(isTheirs ? storyFrom(now) : undefined, where);
   };
