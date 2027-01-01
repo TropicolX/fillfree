@@ -181,6 +181,7 @@ describe('what a draft made up', () => {
       ['They loved it.', 'They were delighted.'],
       ['I hit the deadline.', 'I met the deadline.'],
       ['We hit every target that year.', 'We met our target.'],
+      ['We reached target that year.', 'We met our target.'],
     ];
     for (const [more, added] of cases) {
       expect(madeUp(added), added).not.toEqual([]);
@@ -387,6 +388,12 @@ describe('what a draft made up', () => {
     ).toEqual(['I fixed']);
     expect(said('I worked with my crew on it.', 'We worked on it as a crew.')).toEqual([]);
     expect(said('I worked late.', 'My manager worked late.')).toEqual(['I worked']);
+    expect(said('I fixed it.', 'My manager said to me that they fixed it.')).toEqual(['I fixed']);
+    expect(
+      said('I fixed it with my mate.', 'I talked about it with my mate. We fixed the ramp.'),
+    ).toEqual([]);
+    // A deadline met is no meeting.
+    expect(said('I met the deadline.', 'I hit the deadline.')).toEqual([]);
     expect(said('I said why.', 'They said no. I told them why.')).toEqual([]);
     expect(said('I built it.', 'They asked for wood and built it.')).toEqual(['I built']);
     expect(said('I found the leak.', 'We asked around and found the leak.')).toEqual(['I found']);
