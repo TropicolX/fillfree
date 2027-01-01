@@ -9,7 +9,7 @@ import { any, curled } from '../made-up-words';
 import { opensLike } from '../openings';
 import { doesNow } from '../still-there';
 import { sentencesOf, tellTalesIn } from '../tell-tales';
-import { endsBadly, type Fact, type Telling, type Version } from './telling';
+import { endsBadly, isTold, type Fact, type Telling, type Version } from './telling';
 import { asThey } from './they';
 
 /*
@@ -230,7 +230,7 @@ function costOf({ sentences }: Version, words: string, telling: Telling): number
   const said = curled(words);
   const over = Math.max(0, count - length[1], length[0] - count);
   // What they told themselves has their own thoughts in it already.
-  const isToldByThem = facts.some(({ tells }) => tells === 'said');
+  const isToldByThem = isTold(facts);
   const [few, many] = isToldByThem ? [0, 1] : [1, 2];
   return (
     2 * tellTalesIn(words, told, telling.question).flatMap(({ why }) => why).length +

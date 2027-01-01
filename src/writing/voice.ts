@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { BankEntry } from '../bank/entry';
+import { ownWriting } from '../bank/steps';
 import type { Profile } from '../profiles/profile';
 
 /*
@@ -239,7 +240,8 @@ const FEWEST_ANSWER_WORDS = 8;
  * Their own writing, each piece apart: the resume's summaries (the profile's own, each job's and
  * each project's, but not its bullets, which aren't sentences), and what they told fillfree under
  * the profile in use: stories, notes, and saved answers long enough to be writing. A "keep
- * private" entry stays out: it's theirs alone. What they filled in where they changed a draft
+ * private" entry stays out: it's theirs alone, and so does what they tapped of a story, as those
+ * words are fillfree's or their AI's. What they filled in where they changed a draft
  * (`changed`, under the profile in use) is theirs too, where it's long enough to be writing.
  */
 export function writingOf(
@@ -262,7 +264,7 @@ export function writingOf(
         (entry.profileId === null || entry.profileId === profile?.id) &&
         (entry.shelf !== 'answers' || wordsIn(entry.words) >= FEWEST_ANSWER_WORDS),
     )
-    .map(({ words }) => words);
+    .map(ownWriting);
   const edited = changed.filter((words) => wordsIn(words) >= FEWEST_ANSWER_WORDS);
   return [...resume, ...told, ...edited].filter((text) => text.trim() !== '');
 }

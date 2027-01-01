@@ -316,6 +316,23 @@ describe('their writing, for the voice profile', () => {
     expect(writingOf(undefined, entries)).toEqual([]);
   });
 
+  it('takes only what they said themselves of a story they tapped', () => {
+    const steps = {
+      started: { words: 'The ramp was iced over and the ferry was due', by: 'tap' },
+      did: { words: 'I salted the whole thing myself, with a bucket', by: 'them' },
+      ended: null,
+    };
+    const tapped = (kind: typeof steps) =>
+      kept('stories', `${kind.started.words}. ${kind.did.words}.`, { steps: kind });
+    const before = writingOf(profile, []);
+    expect(writingOf(profile, [tapped(steps)])).toEqual([
+      ...before,
+      'I salted the whole thing myself, with a bucket.',
+    ]);
+    const all = { ...steps, did: { ...steps.did, by: 'tap' } };
+    expect(writingOf(profile, [tapped(all)])).toEqual(before);
+  });
+
   it('takes what they filled in where they changed a draft, long enough to be writing, after the rest', () => {
     const changed = ['I took us across in thick fog, on the radar alone.', 'Radar only.'];
     expect(writingOf(profile, [], changed)).toEqual([

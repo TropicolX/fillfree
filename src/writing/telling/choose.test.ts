@@ -514,6 +514,9 @@ describe('the one that’s taken', () => {
     // What they tapped is in fillfree's words, and is to be said in others.
     const tapped = { facts: TELLING.facts };
     expect(cost(five, tapped) - cost(plain, tapped)).toBeLessThan(0.5);
+    // Unless they said every step themselves.
+    const stepByStep = { facts: TELLING.facts.map((fact) => ({ ...fact, isTheirs: true })) };
+    expect(cost(five, stepByStep) - cost(plain, stepByStep)).toBeGreaterThan(0.9);
     // And none of an answer's words are theirs where they told it in another language.
     const spanish = {
       facts: [
