@@ -92,7 +92,7 @@ const SAVED: StoryChanges = {
 };
 
 function show(
-  read: Live<readonly BankEntry[] | undefined>,
+  read: Live<readonly BankEntry[] | 'unread' | undefined>,
   applications = NONE_KNOWN,
   changes = SAVED,
   stocking = NO_RESUME,
@@ -105,6 +105,31 @@ function show(
   });
   return host;
 }
+
+describe('stories that can’t be read', () => {
+  const UNREAD: Live<'unread'> = { subscribe: () => () => undefined, value: () => 'unread' };
+
+  it('are said to be, in their place, with the way to try again', async () => {
+    show(UNREAD);
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('fillfree couldn’t read your stories.fillfree hasn’t deleted anything.');
+    await expect.element(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await expect.element(page.getByRole('heading', { level: 1, name: 'Stories' })).toBeVisible();
+    await expect.element(page.getByText('Loading your stories')).not.toBeInTheDocument();
+  });
+
+  it('are said to be over a story’s own page too, with the way back', async () => {
+    location.hash = '#/stories/s1';
+    show(UNREAD);
+    await expect
+      .element(page.getByRole('heading', { name: 'fillfree couldn’t read your stories.' }))
+      .toBeVisible();
+    await expect.element(page.getByText('That story isn’t here')).not.toBeInTheDocument();
+    await page.getByRole('link', { name: 'Back to your stories' }).click();
+    expect(location.hash).toBe('#/stories');
+  });
+});
 
 describe('the Stories page', () => {
   it('lists each story kept, as read, with where it happened, its facts and uses counted, and the questions it’s on', async () => {

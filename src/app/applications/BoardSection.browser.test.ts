@@ -48,9 +48,9 @@ const fixed = <T>(value: T): Live<T> => ({
 const unused = () => Promise.reject(new Error('Not asked of the board.'));
 const control: QueueControl = {
   on: fixed(false),
-  start: () => undefined,
+  start: () => Promise.resolve(),
   resume: () => undefined,
-  stop: () => undefined,
+  stop: () => Promise.resolve(),
   keptAwake: unused,
 };
 const actions: QueueActions = {
@@ -790,7 +790,7 @@ describe('the tracker’s board', () => {
   });
 
   it('says where it can’t be read', async () => {
-    show('unread', [sent]);
+    show('unread');
 
     await expect
       .element(page.getByRole('alert'))

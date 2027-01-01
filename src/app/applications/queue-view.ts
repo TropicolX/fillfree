@@ -23,26 +23,32 @@ export interface Lined {
   documents?: ApplicationRecord['documents'];
 }
 
-/** The queue, kept read; nothing until it's first read. */
+/** The queue, kept read: nothing until it's first read, and "unread" while it can't be. */
 export function queueView(
   queue: Pick<QueueRepository, 'all'>,
   jobs: Pick<JobsRepository, 'get'>,
   records: Pick<RecordsRepository, 'at'>,
-): Live<readonly Lined[] | undefined> {
-  return live<readonly Lined[] | undefined>(async () => {
-    const items = await queue.all();
-    return Promise.all(
-      items.map(async (item): Promise<Lined> => {
-        const [job, record] = await Promise.all([
-          item.jobId === undefined ? undefined : jobs.get(item.jobId),
-          isReady(item) ? records.at(item.address) : undefined,
-        ]);
-        return {
-          item,
-          ...(job === undefined ? {} : { company: job.company }),
-          ...(record === undefined ? {} : { answers: record.answers, documents: record.documents }),
-        };
-      }),
-    );
-  }, undefined);
+): Live<readonly Lined[] | 'unread' | undefined> {
+  return live<readonly Lined[] | 'unread' | undefined>(
+    async () => {
+      const items = await queue.all();
+      return Promise.all(
+        items.map(async (item): Promise<Lined> => {
+          const [job, record] = await Promise.all([
+            item.jobId === undefined ? undefined : jobs.get(item.jobId),
+            isReady(item) ? records.at(item.address) : undefined,
+          ]);
+          return {
+            item,
+            ...(job === undefined ? {} : { company: job.company }),
+            ...(record === undefined
+              ? {}
+              : { answers: record.answers, documents: record.documents }),
+          };
+        }),
+      );
+    },
+    undefined,
+    { failed: { value: 'unread' } },
+  );
 }

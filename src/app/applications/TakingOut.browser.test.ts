@@ -51,9 +51,9 @@ const fixed = <T>(value: T): Live<T> => ({
 const unused = () => Promise.reject(new Error('Not asked here.'));
 const control: QueueControl = {
   on: fixed(false),
-  start: () => undefined,
+  start: () => Promise.resolve(),
   resume: () => undefined,
-  stop: () => undefined,
+  stop: () => Promise.resolve(),
   keptAwake: unused,
 };
 const asking: StartAsking = {
@@ -314,6 +314,7 @@ it('has “Stop” where “Start applying” was at the press, never one over t
   const turn = (to: boolean) => () => {
     on = to;
     for (const each of listeners) each();
+    return Promise.resolve();
   };
   await show(['Fleet Planner'], {}, [], {
     ...control,

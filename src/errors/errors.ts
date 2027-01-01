@@ -6,8 +6,8 @@
  * happened aren't errors, and have no code.
  *
  * A code is "E" and three digits, and its hundred says where the cause is: E1 fillfree's own data
- * on this device, E2 their AI, E3 the page and the run, E4 files, E5 the browser and the device,
- * E6 job boards and other sites. One code is one cause shown in one way: the same words for the
+ * on this device, and E7 more of it, E2 their AI, E3 the page and the run, E4 files, E5 the browser
+ * and the device, E6 job boards and other sites. One code is one cause shown in one way: the same words for the
  * same cause share it. A code is never given to another error, and stays when its words change.
  */
 export interface ErrorEntry {
@@ -473,6 +473,47 @@ export const ERRORS = {
     cause:
       'Undoing the delete of an interview added by hand didn’t put it back, or its application was gone.',
     words: 'fillfree couldn’t put that interview back. Try again.',
+  },
+  storiesUnread: {
+    code: 'E199',
+    cause: 'The Stories page couldn’t read the stories kept.',
+    words: 'fillfree couldn’t read your stories. Reload the page to try again.',
+  },
+  queueUnread: {
+    code: 'E700',
+    cause: 'The Applications page couldn’t read the applications fillfree is making.',
+    words: 'fillfree couldn’t read your queue. Reload the page to try again.',
+  },
+  queueUnstarted: {
+    code: 'E701',
+    cause: '“Start applying” didn’t turn the queue on.',
+    words: 'fillfree couldn’t start. Try again.',
+  },
+  queueUnstopped: {
+    code: 'E702',
+    cause: '“Stop” didn’t turn the queue off, so it may go on.',
+    words:
+      'fillfree couldn’t stop. Try again, and close the window it’s applying in to stop it there.',
+  },
+  goalUnread: {
+    code: 'E703',
+    cause: 'The weekly goal couldn’t be read, for the Applications page’s head.',
+    words: 'fillfree couldn’t read your weekly goal. Reload the page to try again.',
+  },
+  allowanceUnread: {
+    code: 'E704',
+    cause: 'What’s left of today’s free allowance couldn’t be read, beside “Start applying”.',
+    words: 'fillfree couldn’t read what’s left of today’s free allowance. You can still start.',
+  },
+  pageBroke: {
+    code: 'E705',
+    cause: 'One of fillfree’s own pages failed as it was drawn.',
+    words: 'This page stopped working. Reload the page to try again.',
+  },
+  pageUnloaded: {
+    code: 'E706',
+    cause: 'The code of a page that’s loaded as it’s opened, such as Documents, didn’t load.',
+    words: 'This page didn’t load. Reload the page to try again.',
   },
   interviewReadyUnsaved: {
     code: 'E180',

@@ -345,7 +345,7 @@ describe('every error fillfree shows', () => {
     ];
     const named = Object.values(AI_ERRORS);
     for (const { code, cause } of [...entries, ...named]) {
-      expect(code).toMatch(/^E[1-6]\d{2}$/u);
+      expect(code).toMatch(/^E[1-7]\d{2}$/u);
       expect(cause).not.toBe('');
     }
     for (const { words } of entries) expect(words).not.toBe('');

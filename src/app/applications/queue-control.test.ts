@@ -40,7 +40,7 @@ describe('starting and stopping the queue', () => {
     const { settings, browser, did } = standIns();
     const control = queueControl(settings, browser);
 
-    control.start();
+    void control.start();
     // Asked first, before anything was awaited, while the press still counts as the person's.
     expect(did[0]).toBe('asked to keep the computer awake');
     await vi.waitFor(() => {
@@ -52,12 +52,35 @@ describe('starting and stopping the queue', () => {
       ]);
     });
 
-    control.stop();
+    void control.stop();
     await vi.waitFor(() => {
       expect(did.slice(4)).toEqual(['queueOn: false', 'told the background']);
     });
     expect(await control.keptAwake()).toBe(true);
   });
+
+  it.each(['start', 'stop'] as const)(
+    'fails where “%s” isn’t kept, and where the background never hears of it, put back as it was',
+    async (way) => {
+      const on = way === 'stop';
+      const { settings, browser, did } = standIns();
+      if (on) await settings.set('queueOn', true);
+      const full: ControlBrowser = {
+        ...browser,
+        tell: () => Promise.reject(new Error('No one’s there.')),
+      };
+      await expect(queueControl(settings, full)[way]()).rejects.toThrow('No one’s there.');
+      expect(await settings.get('queueOn')).toBe(on);
+      expect(did).not.toContain('told the background');
+
+      const unkept = {
+        ...settings,
+        set: () => Promise.reject(new Error('The disk is full.')),
+      };
+      await expect(queueControl(unkept, browser)[way]()).rejects.toThrow('The disk is full.');
+      expect(did).not.toContain('told the background');
+    },
+  );
 
   it('turns it on again once what comes first is done, without asking again, and not where that fails', async () => {
     const { settings, browser, did } = standIns();
@@ -86,7 +109,7 @@ describe('starting and stopping the queue', () => {
     const { settings, browser, did } = standIns({ power: false });
     const control = queueControl(settings, browser);
 
-    control.start();
+    void control.start();
 
     await vi.waitFor(() => {
       expect(did).toEqual(['kept when it started', 'queueOn: true', 'told the background']);

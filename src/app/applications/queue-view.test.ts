@@ -17,7 +17,34 @@ afterEach(async () => {
   }
 });
 
+/** What's in the queue, as last read. */
+const read = (view: ReturnType<typeof queueView>) => {
+  const lined = view.value();
+  return typeof lined === 'object' ? lined : undefined;
+};
+
 describe('the queue as the page reads it', () => {
+  it('is said not to be read while it can’t be, and comes once it can', async () => {
+    const db = new AppDb(crypto.randomUUID());
+    opened.push(db);
+    let fails = true;
+    const view = queueView(
+      { all: () => (fails ? Promise.reject(new Error('Closed.')) : Promise.resolve([])) },
+      new JobsRepository(db),
+      new RecordsRepository(db),
+    );
+    const stop = view.subscribe(() => undefined);
+    expect(view.value()).toBeUndefined();
+    await vi.waitFor(() => {
+      expect(view.value()).toBe('unread');
+    });
+    fails = false;
+    await vi.waitFor(() => {
+      expect(view.value()).toEqual([]);
+    }, 3_000);
+    stop();
+  });
+
   it('is every application, the first added first, with its job’s company, read again as it changes', async () => {
     const db = new AppDb(crypto.randomUUID());
     opened.push(db);
@@ -49,7 +76,7 @@ describe('the queue as the page reads it', () => {
     await queue.start(first.id, { tabId: 41, windowId: 7 }, 2_000);
 
     await vi.waitFor(() => {
-      expect(view.value()?.map(({ item, company }) => [item.title, item.state, company])).toEqual([
+      expect(read(view)?.map(({ item, company }) => [item.title, item.state, company])).toEqual([
         ['Fleet Planner', 'running', 'Northwind Freight'],
         ['Harbour Pilot', 'waiting', undefined],
       ]);
@@ -86,7 +113,7 @@ describe('the queue as the page reads it', () => {
 
     const why = [{ question: 'Why Northwind?', answer: 'The routes.', came: { from: 'new' } }];
     await vi.waitFor(() => {
-      expect(view.value()?.map(({ answers }) => answers)).toEqual([why, why, undefined, undefined]);
+      expect(read(view)?.map(({ answers }) => answers)).toEqual([why, why, undefined, undefined]);
     });
     await records.keep({
       address: ready.address,
@@ -95,7 +122,7 @@ describe('the queue as the page reads it', () => {
       answers: [{ question: 'First name', answer: 'Alex', came: { from: 'profile' } }],
     });
     await vi.waitFor(() => {
-      expect(view.value()?.[0]?.answers).toEqual([
+      expect(read(view)?.[0]?.answers).toEqual([
         { question: 'First name', answer: 'Alex', came: { from: 'profile' } },
       ]);
     });
@@ -127,7 +154,7 @@ describe('the queue as the page reads it', () => {
     await queue.pause(ready.id, 'ready-to-submit');
 
     await vi.waitFor(() => {
-      expect(view.value()?.[0]).toMatchObject({ answers: [], documents });
+      expect(read(view)?.[0]).toMatchObject({ answers: [], documents });
     });
     stop();
   });

@@ -411,7 +411,11 @@ async function start() {
     boardMoves: new RecordsRepository(getDb()),
     applicationChanges: new RecordsRepository(getDb()),
     // The stories kept, newest first, read again as more are kept (in the side panel too).
-    stories: live(() => bank.onShelf('stories'), undefined),
+    stories: live<readonly BankEntry[] | 'unread' | undefined>(
+      () => bank.onShelf('stories'),
+      undefined,
+      { failed: { value: 'unread' } },
+    ),
     // The profile in use, changed as setup's "check your profile" changes it.
     profile: {
       read: () => readInUse(profileStores),

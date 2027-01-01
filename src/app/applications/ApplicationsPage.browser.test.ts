@@ -10,6 +10,7 @@ import { ShownAt } from '../../errors/Failure';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import type { Live } from '../live';
 import type { AllowanceToday } from './allowance-words';
+import type { GoalServices } from './WeeklyGoal';
 import { ApplicationsPage } from './ApplicationsPage';
 import type { Reading } from './application-view';
 import type { Card } from './board';
@@ -163,24 +164,36 @@ const own = (label: string, ask: OwnAsked['ask'], kind: Field['kind'] = 'text'):
 });
 
 /** Starting and stopping, as the page asks for them, kept in `pressed`; on or off as said. */
-function switching({ on = false, awake = true } = {}) {
+function switching({
+  on = false,
+  awake = true,
+  takes = () => Promise.resolve(),
+}: { on?: boolean; awake?: boolean; takes?: () => Promise<void> } = {}) {
   const pressed: string[] = [];
   const control: QueueControl = {
     on: fixed(on),
-    start: () => pressed.push('start'),
+    start: () => {
+      pressed.push('start');
+      return takes();
+    },
     resume: () => pressed.push('resume'),
-    stop: () => pressed.push('stop'),
+    stop: () => {
+      pressed.push('stop');
+      return takes();
+    },
     keptAwake: () => Promise.resolve(awake),
   };
   return { control, pressed };
 }
 
 function show(
-  lined: readonly Lined[] | undefined,
+  lined: readonly Lined[] | 'unread' | undefined,
   control = switching().control,
   actions = goingOn().actions,
   asking = askingOf().asking,
   allowance?: () => Promise<AllowanceToday>,
+  cards: readonly Card[] | 'unread' = [],
+  goal?: GoalServices,
 ) {
   const host = document.createElement('main');
   document.body.append(host);
@@ -193,7 +206,7 @@ function show(
         { value: { step: 'applications' } },
         createElement(ApplicationsPage, {
           queue: fixed(lined),
-          board: fixed<readonly Card[]>([]),
+          board: fixed<readonly Card[] | 'unread'>(cards),
           application: () => fixed<Reading>(undefined),
           moving: unmoved,
           changes: unchanged,
@@ -201,12 +214,82 @@ function show(
           actions,
           asking,
           ...(allowance === undefined ? {} : { allowance }),
+          ...(goal === undefined ? {} : { goal }),
           now: () => NOW,
         }),
       ),
     );
   });
 }
+
+describe('what the Applications page can’t read', () => {
+  const card: Card = {
+    id: 'a1',
+    title: 'Dock Scheduler',
+    company: 'Kelpline',
+    stage: 'applied',
+    day: { sent: true, at: NOW },
+    came: NOW,
+    due: [],
+  };
+  const trouble = (said: string) => page.getByText(said, { exact: false });
+
+  it('says so of the queue alone, in its place, with the board as it is', async () => {
+    show('unread', undefined, undefined, undefined, undefined, [card]);
+
+    const queue = page.getByRole('region', { name: 'Applying for you' });
+    await expect
+      .element(queue.getByRole('alert'))
+      .toHaveTextContent('fillfree couldn’t read your queue.');
+    await expect.element(queue.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await expect.element(page.getByText('Dock Scheduler')).toBeVisible();
+  });
+
+  it('says so of the board alone, with the queue as it is', async () => {
+    show([queued('1', 'Fleet Planner', {})], undefined, undefined, undefined, undefined, 'unread');
+
+    await expect.element(trouble('fillfree couldn’t read your applications.')).toBeVisible();
+    await expect.element(page.getByText('Fleet Planner')).toBeVisible();
+    // As a part's, not as big as a page's: the queue is still to be used.
+    await expect
+      .element(page.getByRole('heading', { name: 'fillfree couldn’t read your applications.' }))
+      .not.toBeInTheDocument();
+  });
+
+  it('keeps the board an empty page has, under a queue that can’t be read', async () => {
+    show('unread');
+    await expect.element(trouble('fillfree couldn’t read your queue.')).toBeVisible();
+    await expect.element(page.getByRole('region', { name: /^Your applications/ })).toBeVisible();
+  });
+
+  it('never holds the board back for a queue that’s slow to be read', async () => {
+    show(undefined, undefined, undefined, undefined, undefined, [card]);
+    expect(page.getByText('Dock Scheduler').elements()).toEqual([]);
+    await expect.element(page.getByText('Dock Scheduler')).toBeVisible();
+    await expect.element(page.getByText('Loading your queue')).toBeInTheDocument();
+  });
+
+  it('says the weekly goal couldn’t be read, and counts the week without it', async () => {
+    show([], undefined, undefined, undefined, undefined, [card], {
+      read: () => Promise.reject(new Error('The database is closed.')),
+      keep: () => Promise.resolve(),
+    });
+    await expect.element(trouble('fillfree couldn’t read your weekly goal.')).toBeVisible();
+    await expect.element(page.getByText('Dock Scheduler')).toBeVisible();
+  });
+
+  it('says what’s left of the allowance couldn’t be read, and starts all the same', async () => {
+    const { control, pressed } = switching();
+    show([queued('1', 'Fleet Planner', {})], control, goingOn().actions, askingOf().asking, () =>
+      Promise.reject(new Error('The database is closed.')),
+    );
+    await expect
+      .element(trouble('fillfree couldn’t read what’s left of today’s free allowance.'))
+      .toBeVisible();
+    await page.getByRole('button', { name: 'Start applying' }).click();
+    expect(pressed).toEqual(['start']);
+  });
+});
 
 describe('the Applications page', () => {
   it('shows the queue a group at a time, what needs the person first, each with where it stands', async () => {
@@ -287,6 +370,37 @@ describe('the Applications page', () => {
     await page.getByRole('button', { name: 'Stop' }).click();
 
     expect(on.pressed).toEqual(['stop']);
+  });
+
+  it.each([
+    ['Start applying', 'fillfree couldn’t start.', queued('1', 'Fleet Planner', {}), false],
+    ['Stop', 'fillfree couldn’t stop.', queued('1', 'Fleet Planner', { state: 'running' }), true],
+  ])('says so where “%s” didn’t take, and it can be pressed again', async (name, said, one, on) => {
+    let fails = true;
+    const { control, pressed } = switching({
+      on,
+      takes: () => (fails ? Promise.reject(new Error('The disk is full.')) : Promise.resolve()),
+    });
+    show([one], control);
+
+    await page.getByRole('button', { name }).click();
+    await expect.element(page.getByRole('alert')).toMatchTextContent(new RegExp(`^${said}`));
+
+    fails = false;
+    await page.getByRole('button', { name }).click();
+    await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+    expect(pressed).toHaveLength(2);
+  });
+
+  it('says what it’s doing where “Stop” takes a while, and takes one press of it', async () => {
+    const { control, pressed } = switching({ on: true, takes: () => new Promise(() => undefined) });
+    show([queued('1', 'Fleet Planner', { state: 'running' })], control);
+
+    await page.getByRole('button', { name: 'Stop' }).click();
+    const stopping = page.getByRole('button', { name: 'Stopping' });
+    await expect.element(stopping).toBeVisible();
+    await stopping.click({ force: true });
+    expect(pressed).toEqual(['stop']);
   });
 
   it('says beside “Start applying” how far today’s free allowance goes for what’s up next, read only while the queue is off', async () => {

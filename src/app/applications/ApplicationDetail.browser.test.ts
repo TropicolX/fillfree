@@ -76,9 +76,9 @@ function changing<T>(first: T) {
 const unused = () => Promise.reject(new Error('Not asked of an application’s page.'));
 const control: QueueControl = {
   on: fixed(false),
-  start: () => undefined,
+  start: () => Promise.resolve(),
   resume: () => undefined,
-  stop: () => undefined,
+  stop: () => Promise.resolve(),
   keptAwake: unused,
 };
 const actions: QueueActions = {

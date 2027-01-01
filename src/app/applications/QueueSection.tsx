@@ -1,5 +1,8 @@
 import { useContext, useId, useMemo, useState, type RefObject } from 'react';
-import { ErrorCode, ShownAt } from '../../errors/Failure';
+import { ERRORS } from '../../errors/errors';
+import { ErrorCode, Failure, ShownAt } from '../../errors/Failure';
+import { Trouble } from '../../errors/Trouble';
+import { logger } from '../../lib/logger';
 import { unstarted, type QueueItem } from '../../queue/item';
 import { Button } from '../../ui/components/Button';
 import ways from '../../ui/components/row-ways.module.css';
@@ -32,8 +35,49 @@ export interface QueueSwitch {
   on: boolean;
   /** Whether the computer is kept awake while it runs; unknown until asked. */
   awake: boolean | undefined;
-  onStart: () => void;
-  onStop: () => void;
+  /** Each fails where the queue couldn't be turned on, or off. */
+  onStart: () => Promise<void>;
+  onStop: () => Promise<void>;
+}
+
+/** What the switch says where a press of it didn't take. */
+const UNSWITCHED = { start: ERRORS.queueUnstarted, stop: ERRORS.queueUnstopped } as const;
+
+/**
+ * The switch's presses: which one is on its way, and which didn't take. It's said whichever button
+ * is there by then, as the queue may have stopped by itself meanwhile.
+ */
+function useSwitch({ onStart, onStop }: QueueSwitch) {
+  const [going, setGoing] = useState<keyof typeof UNSWITCHED>();
+  const [failed, setFailed] = useState<keyof typeof UNSWITCHED>();
+  const press = (way: keyof typeof UNSWITCHED) => {
+    if (going !== undefined) return;
+    setFailed(undefined);
+    setGoing(way);
+    void (way === 'start' ? onStart : onStop)()
+      .catch((error: unknown) => {
+        logger.error(`Applications: the queue didn’t ${way}`, error);
+        setFailed(way);
+      })
+      .finally(() => {
+        setGoing(undefined);
+      });
+  };
+  return { going, failed, press };
+}
+
+/** The queue, where it can't be read, in the place it has over the board. */
+export function QueueUnread() {
+  const heading = useId();
+  const shown = useContext(ShownAt);
+  return (
+    <section data-glide className={styles['queue']} aria-labelledby={heading}>
+      <h2 id={heading} className={styles['queueTitle']}>
+        Applying for you
+      </h2>
+      <Trouble error={ERRORS.queueUnread} {...shown} />
+    </section>
+  );
 }
 
 /** The groups whose applications are the person's to go on with. */
@@ -55,8 +99,8 @@ export function QueueSection({
   actions: QueueActions;
   /** What the queue asks before it starts. */
   asking: StartAsking;
-  /** What's left of today's free allowance, once it's read. */
-  allowance?: AllowanceToday | undefined;
+  /** What's left of today's free allowance, once it's read, or that it can't be. */
+  allowance?: AllowanceToday | 'unread' | undefined;
   /** The section, for focus to find its rows' ways by (`useTakingOut`). */
   section: RefObject<HTMLElement | null>;
   /** Takes one out of the queue, before it's started on. */
@@ -66,6 +110,7 @@ export function QueueSection({
   const shown = useContext(ShownAt);
   // Whether what's up next is still being read for what it asks (`BeforeStart`).
   const [checking, setChecking] = useState(false);
+  const { going, failed, press } = useSwitch(control);
   const waiting = useMemo(
     () => lined.flatMap(({ item }) => (item.state === 'waiting' ? [item] : [])),
     [lined],
@@ -82,7 +127,7 @@ export function QueueSection({
     GROUPS.map((group) => [group, worded.filter((each) => each.group === group).length]),
   ) as Record<Group, number>;
   // How far today's free allowance goes for what's up next (SPEC 4.9's "Show what's left").
-  const left = allowance === undefined ? undefined : allowanceWords(allowance, counts.next);
+  const left = typeof allowance === 'object' ? allowanceWords(allowance, counts.next) : undefined;
   return (
     <section
       ref={section}
@@ -98,7 +143,14 @@ export function QueueSection({
       <p className={styles['summary']}>{summary(counts)}</p>
       {control.on ? (
         <div data-glide data-fades-out className={styles['switch']}>
-          <Button variant="stop" onPress={control.onStop}>
+          <Button
+            variant="stop"
+            isPending={going === 'stop'}
+            working="Stopping"
+            onPress={() => {
+              press('stop');
+            }}
+          >
             Stop
           </Button>
           {control.awake === false && (
@@ -117,15 +169,34 @@ export function QueueSection({
               onChecking={setChecking}
             />
             <div data-glide data-fades-out className={styles['switch']}>
-              <Button variant="primary" onPress={control.onStart}>
+              <Button
+                variant="primary"
+                isPending={going === 'start'}
+                working="Starting"
+                onPress={() => {
+                  press('start');
+                }}
+              >
                 Start applying
               </Button>
               {/* Beside the button, so it stays put as the reading ends with nothing to ask. */}
               {checking && <Waiting>Checking what these applications ask</Waiting>}
               {left !== undefined && <p className={styles['allowance']}>{left}</p>}
+              {/* It's only for knowing: the queue starts all the same. */}
+              {allowance === 'unread' && (
+                <Failure
+                  error={ERRORS.allowanceUnread}
+                  className={styles['allowance']}
+                  role="status"
+                  {...shown}
+                />
+              )}
             </div>
           </>
         )
+      )}
+      {failed !== undefined && (
+        <Failure error={UNSWITCHED[failed]} className={styles['problem']} {...shown} />
       )}
       {GROUPS.filter((group) => counts[group] > 0).map((group) => (
         <section

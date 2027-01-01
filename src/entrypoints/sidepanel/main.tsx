@@ -59,6 +59,7 @@ import { toldTo } from '../../tracker/told';
 import { formIn, lookBeside, ringLine, watchBeside, watchOpened } from '../../app/panel/beside';
 import { holdRings } from '../../app/panel/rings';
 import { SidePanel } from '../../app/SidePanel';
+import { Boundary } from '../../errors/Boundary';
 import { DashboardAddress } from '../../errors/Failure';
 import { ThemeProvider } from '../../app/theme';
 import { categoryOf } from '../../bank/kept';
@@ -615,37 +616,39 @@ async function start() {
             {/* "Report it" opens the report on the dashboard: the panel's own page has none. */}
             <DashboardAddress.Provider value={browser.runtime.getURL('/dashboard.html')}>
               <CountedIn.Provider value={totals}>
-                <SidePanel
-                  notice={(alone) => (
-                    <FinishSetupInPanel settings={settings} open={openOnboarding} alone={alone} />
-                  )}
-                  search={search}
-                  fresh={<NewJobs kept={fresh} search={search} />}
-                  kept={kept}
-                  application={application}
-                  agent={agent}
-                  onAddResume={() => {
-                    openOnboarding(addressOf('resume'));
-                  }}
-                  onConnectAi={() => {
-                    openOnboarding(addressOf('ai'));
-                  }}
-                  onAllowSite={(url) => access.request(url)}
-                  saving={saving}
-                  people={people}
-                  linkedIn={linkedIn}
-                  formUse={formUse}
-                  agentUse={agentUse}
-                  menu={menu}
-                  handSent={handSent}
-                  sends={sends}
-                  onAllowMicrophone={() => {
-                    // Settings, at its "Microphone": the browser can ask there, as it can't here.
-                    void browser.tabs.create({
-                      url: `${browser.runtime.getURL('/dashboard.html')}?focus=microphone${settingsAt('privacy')}`,
-                    });
-                  }}
-                />
+                <Boundary step="form">
+                  <SidePanel
+                    notice={(alone) => (
+                      <FinishSetupInPanel settings={settings} open={openOnboarding} alone={alone} />
+                    )}
+                    search={search}
+                    fresh={<NewJobs kept={fresh} search={search} />}
+                    kept={kept}
+                    application={application}
+                    agent={agent}
+                    onAddResume={() => {
+                      openOnboarding(addressOf('resume'));
+                    }}
+                    onConnectAi={() => {
+                      openOnboarding(addressOf('ai'));
+                    }}
+                    onAllowSite={(url) => access.request(url)}
+                    saving={saving}
+                    people={people}
+                    linkedIn={linkedIn}
+                    formUse={formUse}
+                    agentUse={agentUse}
+                    menu={menu}
+                    handSent={handSent}
+                    sends={sends}
+                    onAllowMicrophone={() => {
+                      // Settings, at its "Microphone": the browser can ask there, as it can't here.
+                      void browser.tabs.create({
+                        url: `${browser.runtime.getURL('/dashboard.html')}?focus=microphone${settingsAt('privacy')}`,
+                      });
+                    }}
+                  />
+                </Boundary>
               </CountedIn.Provider>
             </DashboardAddress.Provider>
           </ThemeProvider>

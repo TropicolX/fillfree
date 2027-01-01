@@ -148,7 +148,7 @@ export interface PageServices {
   /** Their own key for Startup Jobs, for the job board: none where there's no way to keep one. */
   startupJobs?: StartupJobsKey;
   /** The agent's queue, as it works through it (SPEC 4.9). */
-  queue: Live<readonly Lined[] | undefined>;
+  queue: Live<readonly Lined[] | 'unread' | undefined>;
   /** Every application on the tracker's board, read again as they change (SPEC 4.11). */
   board: Live<readonly Card[] | 'unread' | undefined>;
   /** Each application on its own page, kept read by its id (SPEC 4.11). */
@@ -174,7 +174,7 @@ export interface PageServices {
   /** The profile in use as a resume, previewed and saved as a PDF on the Documents page. */
   documents: DocumentServices;
   /** The stories in the answer bank, newest first, as the Stories page lists them (SPEC 4.14). */
-  stories: Live<readonly BankEntry[] | undefined>;
+  stories: Live<readonly BankEntry[] | 'unread' | undefined>;
   /** Stocking up's ways to add a story there (SPEC 4.14). */
   stocking: Stocking;
   /** What names the applications a story was used in (SPEC 4.14). */

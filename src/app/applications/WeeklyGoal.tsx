@@ -24,11 +24,11 @@ const GOAL_WRONG = `Enter a whole number from ${String(GOAL.least)} to ${String(
 
 export interface HeadGoal {
   /**
-   * The goal, none set, or "off" where there's no goal to offer (it can't be read, or the page
-   * has no setting for it); not yet known while it's read.
+   * The goal, none set, "unread" where it can't be read, or "off" where the page has no setting
+   * for it; not yet known while it's read.
    */
-  goal: number | null | 'off' | undefined;
-  /** "Set a weekly goal" or "Change the goal", where there's a goal to offer. */
+  goal: number | null | 'unread' | 'off' | undefined;
+  /** "Set a weekly goal" or "Change the goal", or that it can't be read. */
   link: ReactNode;
   /** The goal's form, while it's open, for the head to show in place of the week. */
   form: ReactNode;
@@ -48,9 +48,9 @@ export function useKeptGoal(read: GoalServices['read'] | undefined) {
         if (live) set(kept);
       },
       (error: unknown) => {
-        // Without it, the head counts the week on its own: the goal is no more than a measure.
+        // Without it, the week is counted on its own: the goal is no more than a measure.
         logger.error('Applications: the weekly goal couldn’t be read', error);
-        if (live) set('off');
+        if (live) set('unread');
       },
     );
     return () => {
@@ -66,6 +66,7 @@ export function useHeadGoal(services: GoalServices | undefined): HeadGoal {
   const { goal, set: setGoal } = useKeptGoal(read);
   const [editing, setEditing] = useState(false);
   const [failed, setFailed] = useState(false);
+  const shown = useContext(ShownAt);
   // The link, which focus goes back to as the form closes.
   const opener = useRef<HTMLButtonElement>(null);
   const refocus = useRef(false);
@@ -76,6 +77,8 @@ export function useHeadGoal(services: GoalServices | undefined): HeadGoal {
     opener.current?.focus();
   });
 
+  if (goal === 'unread')
+    return { goal, link: <Failure error={ERRORS.goalUnread} {...shown} />, form: undefined };
   if (goal === undefined || goal === 'off' || keep === undefined)
     return { goal, link: undefined, form: undefined };
 

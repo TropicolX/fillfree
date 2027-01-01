@@ -2,11 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { VisuallyHidden } from 'react-aria-components';
 import { AskCard } from '../asks/AskCard';
 import type { RailAsk } from '../asks/rail-ask';
+import { Boundary } from '../errors/Boundary';
 import { ShownAt } from '../errors/Failure';
 import { PanelLogo } from '../ui/components/Brand';
 import { Offline } from '../ui/components/Offline';
 import type { Live } from './live';
-import { PageFrameContext, type PageFrame } from './PageHead';
+import { PageBody, PageFrameContext, PageHead, type PageFrame } from './PageHead';
 import { SHOWN_ON, TITLES } from './pages';
 import { hrefOf, RAIL, sayPressed, useRoute, type Route } from './router';
 import styles from './shell.module.css';
@@ -113,12 +114,24 @@ export function Shell({
 
   // A page's errors report it as their step: a card or SayIt can't know which page it's on.
   const shownOn = SHOWN_ON[route];
+  // Each has its own, so one that fails is the only one that does: the rail still works.
+  const held = (
+    <Boundary
+      key={route}
+      // The report is one of Settings' parts.
+      step={shownOn?.step ?? 'settings'}
+      around={(said) => (
+        <>
+          <PageHead title={TITLES[route]} band />
+          <PageBody>{said}</PageBody>
+        </>
+      )}
+    >
+      {pages[route]}
+    </Boundary>
+  );
   const page =
-    shownOn === undefined ? (
-      pages[route]
-    ) : (
-      <ShownAt.Provider value={shownOn}>{pages[route]}</ShownAt.Provider>
-    );
+    shownOn === undefined ? held : <ShownAt.Provider value={shownOn}>{held}</ShownAt.Provider>;
   return (
     <div className={styles['shell']}>
       {/* A button, not a #main link: the address is the router's, so a link would change pages. */}
