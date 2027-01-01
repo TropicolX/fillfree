@@ -254,12 +254,13 @@ export function drafting(
 
   /**
    * Keeps a story another question had from the one whose card is up, where that has no draft:
-   * they may be typing in its box, which a draft would lock and then fill.
+   * they may be typing in its box, which a draft would lock and then fill. One that has a draft
+   * can be swapped to it.
    */
   const keepOff = ({ tabId, title, entry }: Held) => {
     const card = cardUp(tabId, title);
     const at = card === undefined ? undefined : byCard.get(placeOf(tabId, title, card));
-    if (at === undefined || held.has(at) || entry.shelf !== 'stories') return;
+    if (at === undefined || held.has(at)) return;
     refused.set(at, (refused.get(at) ?? new Set<string>()).add(entry.id));
   };
 

@@ -256,6 +256,18 @@ describe('the draft written ahead of its card', () => {
     }
   });
 
+  it('that a story doesn’t answer leaves it to swap to on the card that’s up', async () => {
+    const made = await beside([SURPRISED, ADAPTED]);
+    await made.app.fill();
+    await made.app.writeDraft('e6');
+    expect(made.now().drafts[0]).not.toHaveProperty('swap');
+
+    made.world.written = { ok: false, why: 'not an answer to it' };
+    await made.app.writeDraft('e5', true);
+    await settled();
+    expect(made.now().drafts).toMatchObject([{ id: 'e6', state: 'written', swap: 'best' }]);
+  });
+
   it('that no story answers, said while they change an answer, has its card ask after', async () => {
     for (const over of ['kept', 'changed']) {
       const made = await beside([NOTICE, field('e3', 'When can you start?', WORDS), ADAPTED]);
