@@ -8,7 +8,7 @@ import { Job, SAVED_FROM_PAGE } from '../../jobs/job';
 import { QueueItem } from '../../queue/item';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
-import { withMotion } from '../../ui/browser-test-motion';
+import { endMotion, withMotion } from '../../ui/browser-test-motion';
 import { ShownAt } from '../../errors/Failure';
 import { PageFrameContext, type PageFrame } from '../PageHead';
 import { sayPressed } from '../router';
@@ -4197,7 +4197,7 @@ describe('the feed’s list as a press changes it', () => {
     expect(getComputedStyle(rowOf('Harbour Pilot')).backgroundColor).toBe(token('--panel'));
 
     // Cleared, the ones back fade up in the room the others leave.
-    for (const each of document.getAnimations()) each.finish();
+    endMotion();
     // The ones that faded go a frame later: until then their rows are still in the list.
     await expect.poll(() => list.childElementCount).toBe(2);
     await userEvent.type(role(), '{Backspace}');

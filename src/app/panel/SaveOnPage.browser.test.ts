@@ -7,7 +7,7 @@ import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { lineOf, wordsIn } from '../../ui/browser-test-baseline';
-import { withMotion } from '../../ui/browser-test-motion';
+import { endMotion, withMotion } from '../../ui/browser-test-motion';
 import { ERRORS } from '../../errors/errors';
 import { DashboardAddress } from '../../errors/Failure';
 import { AppDb } from '../../storage/db';
@@ -195,7 +195,7 @@ describe('saving the job on a page fillfree reads by itself', () => {
 
     // A press waits for what it's on to be still, once all of it has come.
     await expect.element(saved.getByText('Fit 82 of 100')).toBeInTheDocument();
-    for (const animation of document.getAnimations()) animation.finish();
+    endMotion();
     await userEvent.click(page.getByRole('button', { name: 'Skip' }));
     // The form's rows come in, its foot staying at the window's edge.
     await expect.element(heading()).toBeInTheDocument();

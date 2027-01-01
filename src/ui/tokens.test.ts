@@ -209,8 +209,27 @@ const PAIRS: [string, string, number][] = [
   ['--accent', '--site', NON_TEXT],
   // A document's page, as it prints.
   ['--document-ink', '--document-paper', TEXT],
-  // The line over a made-up resume, on the desk its pages lie on.
+  // What paper lies on: the line over a made-up resume, and words, ways and a card straight on it.
   ['--panel-muted', '--desk', TEXT],
+  ['--accent', '--desk', TEXT],
+  ['--primary', '--desk', NON_TEXT],
+  ...['--desk', '--wall', '--wall-light'].flatMap((ground): [string, string, number][] => [
+    ['--panel-text', ground, TEXT],
+    ['--muted-on-wall', ground, TEXT],
+    ['--error-text', ground, TEXT],
+    ['--focus', ground, NON_TEXT],
+  ]),
+  // What failed, and a no: the reason, its way on, and its code, last and quiet.
+  ...['--trouble', '--calm'].flatMap((ground): [string, string, number][] => [
+    ['--panel-text', ground, TEXT],
+    ['--panel-muted', ground, TEXT],
+    ['--error-text', ground, TEXT],
+    ['--accent', ground, TEXT],
+    ['--primary', ground, NON_TEXT],
+    ['--focus', ground, NON_TEXT],
+  ]),
+  // The AI's words until they've been read.
+  ['--on-coming', '--coming', TEXT],
   // The record on "you're set", in the brand fields' slab: its words, a done row's yellow disc, and
   // an empty ring for a row passed over.
   ['--brand-text', '--mark-caret', TEXT],

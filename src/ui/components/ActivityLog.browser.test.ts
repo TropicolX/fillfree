@@ -65,7 +65,7 @@ describe('the activity log', () => {
     ]);
   });
 
-  it('waits under three dots that breathe one after another, and are still with reduced motion', async () => {
+  it('waits under the filling mark, its words level with the lines over it', async () => {
     const waiting: LogEntry = {
       id: 'wait',
       icon: 'looking',
@@ -73,15 +73,20 @@ describe('the activity log', () => {
       time: 'Now',
     };
     const { host } = show([...ENTRIES, waiting], false);
-    const dots = [...host.querySelectorAll('circle')];
-    expect(dots).toHaveLength(3);
-    const breathing = () => dots.map((dot) => dot.getAnimations().length);
-    expect(breathing()).toEqual([0, 0, 0]);
+    const mark = host.querySelector('li:last-child [aria-hidden="true"]');
+    const box = mark?.getBoundingClientRect();
+    const words = (line: string) => page.getByText(line).element().getBoundingClientRect();
+    const wait = words('Looking at what’s left');
 
+    expect(wait.left).toBe(words('Filled your name').left);
+    expect(box?.width).toBeCloseTo(18, 0);
+    expect(wait.left - (box?.right ?? 0)).toBeGreaterThanOrEqual(5);
+    expect((box?.top ?? 0) + (box?.height ?? 0) / 2).toBeCloseTo(wait.top + wait.height / 2, 0);
+
+    const moving = () => mark?.getAnimations({ subtree: true }).length;
+    expect(moving()).toBe(0);
     await withMotion();
-    expect(breathing()).toEqual([1, 1, 1]);
-    const starts = dots.map((dot) => dot.getAnimations()[0]?.effect?.getTiming().delay);
-    expect(starts).toEqual([0, 200, 400]);
+    expect(moving()).toBe(3);
   });
 
   it('puts what went in on its own line under what it did, its time kept on the first', () => {

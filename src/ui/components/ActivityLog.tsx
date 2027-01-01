@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { Filling } from './Brand';
 import { Button } from './Button';
 import moment from './moment.module.css';
 import styles from './log.module.css';
@@ -28,9 +29,6 @@ const PATHS: Record<Exclude<LogIcon, 'looking'>, string> = {
     'M21 11.5 12.5 20a5 5 0 0 1-7-7L14 4.5a3.3 3.3 0 0 1 4.7 4.7L10.2 17.7a1.7 1.7 0 0 1-2.4-2.4L15.5 7.6',
   writing: 'M4 20h4L19 9l-4-4L4 16v4z',
 };
-
-/** The three dots of a wait on the person's AI, breathing one after another while it lasts. */
-const DOTS = [5, 12, 19];
 
 /**
  * What fillfree did, newest last, with the step in progress marked "Now". With `rise`, for a run
@@ -86,13 +84,20 @@ export function ActivityLog({
           data-now={entry.time === 'Now' ? '' : undefined}
           data-folded={folds && !open && entry !== last ? '' : undefined}
         >
-          <svg className={styles['icon']} viewBox="0 0 24 24" strokeWidth="2.2" aria-hidden="true">
-            {entry.icon === 'looking' ? (
-              DOTS.map((x) => <circle key={x} className={styles['dot']} cx={x} cy="12" r="2.5" />)
-            ) : (
+          {entry.icon === 'looking' ? (
+            <span className={styles['filling']}>
+              <Filling />
+            </span>
+          ) : (
+            <svg
+              className={styles['icon']}
+              viewBox="0 0 24 24"
+              strokeWidth="2.2"
+              aria-hidden="true"
+            >
               <path d={PATHS[entry.icon]} strokeLinecap="round" strokeLinejoin="round" />
-            )}
-          </svg>
+            </svg>
+          )}
           <span className={styles['text']}>
             {entry.text}
             {/* On its own line, and a space before it, so the two never run on when read as text. */}

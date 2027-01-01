@@ -6,7 +6,7 @@ import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { PRACTICE_QUESTIONS } from '../../questions/practice';
-import { withMotion } from '../../ui/browser-test-motion';
+import { endMotion, withMotion } from '../../ui/browser-test-motion';
 import { WayIn, type Way } from './WayIn';
 
 /* A way in's presses, moved as the side panel's are, and what it makes (DESIGN 7, "A way in moves,
@@ -60,7 +60,7 @@ function show({
     );
   });
   // Whatever brought it in is over, so what moves is what the test presses.
-  for (const each of document.getAnimations()) each.finish();
+  endMotion();
 }
 
 const asked = (question: string) => page.getByRole('heading', { name: question });
@@ -115,7 +115,7 @@ async function pressAndHold(name: string): Promise<() => void> {
   changes.observe(document.body, { attributes: true, childList: true, subtree: true });
   const letGo = () => {
     changes.disconnect();
-    for (const each of document.getAnimations()) each.finish();
+    endMotion();
   };
   onTestFinished(() => {
     changes.disconnect();
@@ -171,7 +171,7 @@ describe('a way in’s presses', () => {
     show();
     await userEvent.fill(box(), LEADS);
     await press('Next');
-    for (const each of document.getAnimations()) each.finish();
+    endMotion();
 
     await pressAndHold('These are right');
     await expect.element(asked(SECOND)).toHaveFocus();
@@ -308,7 +308,7 @@ describe('what interviewers listen for, beside the question', () => {
     expect(parts()).toEqual(['next', 'open', 'open', 'open']);
     await userEvent.fill(box(), 'Two leads wanted different dates');
     expect(parts()).toEqual(['covered, popping', 'next', 'open', 'covered, popping']);
-    for (const each of document.getAnimations()) each.finish();
+    endMotion();
     await userEvent.fill(box(), LEADS);
     // Only the one just told pops.
     expect(parts()).toEqual(['covered', 'covered, popping', 'next', 'covered']);
@@ -321,7 +321,7 @@ describe('what interviewers listen for, beside the question', () => {
       .toHaveTextContent('Your part: it has itSay what you did, with “I”.');
 
     // What they told is still what's listed while it's checked, and the next question begins again.
-    for (const each of document.getAnimations()) each.finish();
+    endMotion();
     await press('Next');
     await expect.element(heard()).toBeVisible();
     expect(parts()).toEqual(['covered', 'covered', 'next', 'covered']);

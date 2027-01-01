@@ -5,7 +5,7 @@ import { afterEach, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
-import { withMotion } from '../../ui/browser-test-motion';
+import { endMotion, withMotion } from '../../ui/browser-test-motion';
 import { fadedAround, heldAt } from '../../ui/components/paper.fixture';
 import { PracticePanel } from './PracticePanel';
 
@@ -189,7 +189,7 @@ it('shows at once what its card adds once it has arrived, not with the card’s 
   shown('Why this job?');
   const room = page.getByText('Why this job?').element().parentElement?.parentElement;
   if (!room) throw new Error('No card.');
-  for (const each of room.getAnimations({ subtree: true })) each.finish();
+  endMotion(room);
   await expect.poll(() => room.hasAttribute('data-arrived')).toBe(true);
 
   shown('Why this job?', 'Your answer is saved for next time.');

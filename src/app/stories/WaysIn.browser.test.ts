@@ -7,7 +7,7 @@ import { BankEntry, type StoryFields } from '../../bank/entry';
 import { Profile } from '../../profiles/profile';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
-import { withMotion } from '../../ui/browser-test-motion';
+import { endMotion, withMotion } from '../../ui/browser-test-motion';
 import { examplesFor, PRACTICE_QUESTIONS, questionOn } from '../../questions/practice';
 import type { Live } from '../live';
 import type { Stocking } from './WayIn';
@@ -283,7 +283,7 @@ describe('the page round a way in', () => {
     await pill().click();
     const practice = page.getByRole('region', { name: 'Interview practice Question 1 of 5' });
     expect(shiftOf(practice.element().parentElement)).toMatch(/^translateX\((?!-)/u);
-    for (const each of document.getAnimations()) each.finish();
+    endMotion();
 
     await page.getByRole('button', { name: 'Done for now' }).click();
     expect(shiftOf(list())).toMatch(/^translateX\(.*-/u);

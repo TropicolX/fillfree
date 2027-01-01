@@ -12,7 +12,7 @@ import { setLogSink } from '../../lib/logger';
 import { QueueRepository } from '../../queue/queue-repository';
 import { AppDb } from '../../storage/db';
 import { RecordsRepository } from '../../tracker/records-repository';
-import { withMotion } from '../../ui/browser-test-motion';
+import { endMotion, withMotion } from '../../ui/browser-test-motion';
 import type { Live } from '../live';
 import type { Reading } from './application-view';
 import { ApplicationsPage } from './ApplicationsPage';
@@ -337,7 +337,7 @@ it('has “Stop” where “Start applying” was at the press, never one over t
   await expect.poll(drawn).toEqual(['Stop']);
 
   // There, and still, for the next press.
-  for (const each of document.getAnimations()) each.finish();
+  endMotion();
   await userEvent.click(page.getByRole('button', { name: 'Stop' }));
   await expect.poll(drawn).toEqual(['Start applying']);
 });
