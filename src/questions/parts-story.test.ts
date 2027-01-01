@@ -67,6 +67,13 @@ describe('the parts a story answers', () => {
   });
 
   it('are what’s asked of it with no “did” either', () => {
+    expect(answered('Describe a crossing you led. Who else had a part in it?')).toEqual([
+      'Who else had a part in it?',
+    ]);
+    // In English in a question that’s in another language.
+    expect(answered('Describe a crossing you led. What did you do?', 'de')).toEqual([
+      'What did you do?',
+    ]);
     expect(answered('Describe a hard crossing you led and how you planned it.')).toEqual([
       'How you planned it.',
     ]);
@@ -134,14 +141,14 @@ describe('the parts a story answers', () => {
       'Tell us about some problem you had. What did you learn?',
       'Describe any crossing you led. What went well?',
       'Describe some work you did. What went well?',
-      'Describe a tool for project work. What would you change?',
+      'Describe a tool for project work. What did you change?',
       'Tell us about a strength and one mistake. What did you learn?',
       'Give an outline of one project. What went well?',
       'Share a link to a crossing you led. What went well?',
       'Tell us in a line what you built and how it went.',
       'Tell us about a weakness. How do you work on it?',
       'Describe your highest qualification. What did you learn?',
-      'Tell us about a skill you picked up. How do you use it?',
+      'Tell us about a skill you picked up. How did you use it?',
       'Give a summary of the crossings you led. What went well?',
       'Describe a situation in which you would refuse to sail. What would you say?',
       'Describe a problem you’d like to solve. What would you do first?',
@@ -154,6 +161,10 @@ describe('the parts a story answers', () => {
       'Describe a crossing you led & your role. How did it end?',
       'Describe a crossing you led. What interests you about this role?',
       'Describe a crossing you led. Where did you hear about us?',
+      'Describe a crossing you led. Where did you hear about this role?',
+      'Describe a crossing you led. What did you like about our boats?',
+      'Tell us about any problem. What did you do?',
+      'Describe a crossing you led, explain your role. What did you learn?',
       'Describe a crossing you led. When can you start?',
       'Describe a decision-making habit. How did it help?',
       'Describe a harbour you lived in. What did it have?',
@@ -200,7 +211,7 @@ describe('the parts a story answers', () => {
       ['sv', 'Ge en kort beskrivning av dig själv.', 'Vad driver dig?'],
       ['it', 'Raccontaci quando puoi iniziare.', 'Cosa sai fare?'],
       ['sv', 'Beskriv din roll i ett projekt.', 'Vad gjorde du?'],
-      ['de', 'Nennen Sie eine Stärke.', 'Wie setzen Sie sie ein?'],
+      ['de', 'Nennen Sie eine Stärke.', 'Wie haben Sie sie genutzt?'],
       ['de', 'Beschreiben Sie ein Problem in unserem Hafen.', 'Wie würden Sie es lösen?'],
       ['de', 'Beschreiben Sie ein Projekt.', 'Wie haben Sie von uns gehört?'],
       ['fr', 'Décrivez un problème que vous aimeriez résoudre.', 'Que feriez-vous ?'],
@@ -215,6 +226,9 @@ describe('the parts a story answers', () => {
       ['fr', 'Décrivez un projet et le rôle que vous aviez.', 'Quel était le résultat ?'],
       ['es', 'Describe un proyecto y tu papel.', '¿Cuál fue el resultado?'],
       ['fr', 'Décrivez un projet et votre rôle.', 'Quel était le résultat ?'],
+      ['fr', 'Décrivez un projet, votre rôle.', 'Quel était le résultat ?'],
+      ['sv', 'Beskriv ett projekt, din roll.', 'Vad gjorde du?'],
+      ['de', 'Beschreiben Sie ein Projekt, erläutern Sie die Lage.', 'Was war das Ergebnis?'],
       ['it', 'Descrivi un progetto e la tua parte.', 'Cosa hai fatto?'],
       ['fr', 'Présentez-nous un projet et ce que vous avez fait.', 'Quel était le résultat ?'],
       ['de', 'Beschreiben Sie ein Projekt sowie Ihre Rolle.', 'Was war das Ergebnis?'],

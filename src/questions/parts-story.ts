@@ -59,20 +59,15 @@ const DID =
 const BETWEEN =
   "(?:,? (?!(?:you|your|what|why|how|few|couple|number|link|links|list|overview|summary|outline|description|explanation|introduction|strengths?|weakness(?:es)?|skills?|qualit(?:y|ies)|qualifications?|values?|hobby|reasons?)(?!\\p{L}))[\\p{L}\\p{N}’'/-]+){0,16}";
 
-/** Whose it is, in any of them, and what else a second thing to tell starts with: "and the boat". */
+/** Whose it is, in any of them: "your role". */
 const WHOSE =
   'your|ihre?[rnms]?|deine?[rnms]?|eure?[rnms]?|votre|vos|ton|ta|tes|tus?|sus?|tuo|tua|suo|sua|vostr[oa]|je|jouw|uw|seu|teu|din|ditt|dit|dina|dine|deres|jeres';
-const THE = "the|der|die|das|den|le|la|les|el|los|las|il|lo|o|a|de|het|l[’']";
-
 /** Whom it's asked of, in any of them: "a time you and your crew …" asks nothing more. */
 const THEM = 'you|sie|du|ihr|vous|toi|tú|usted|você|tu|lei|u|jij|je|dere|i';
 
 /** What goes on to ask more: "…, including your role", "… and explaining how". */
 const TAKING_IN =
   'including|highlighting|explaining|describing|outlining|detailing|covering|noting|stating|showing|focusing on|along with|as well as|plus|sowie|samt|inklusive|einschließlich|ainsi que|y compris|incluyendo|así como|incluindo|assim como|incluso|compreso|inclusief|evenals|inkludert|herunder';
-
-/** "What", said with no question word: "ce que vous avez fait". */
-const WHAT = "ce qu(?:e|i|(?=[’']))|lo que|quello che|ciò che|det (?:du|ni|som|i)";
 
 /** "An example of your work", "ein Beispiel Ihrer Arbeit": it's theirs they're to tell about, and no story. */
 const THEIRS = ` (?:(?:of|von|aus|für|de|di|van|av|af|på) (?:${WHOSE})|ihrer|deiner|eurer)(?!\\p{L})`;
@@ -133,7 +128,7 @@ function asksForStory(asked: string, language: Language): boolean {
           'en',
           ASKS.source,
           'what|why|how|which|who',
-          'describe|explain|tell|share|outline|say|give|include|discuss|list|name|its|any',
+          'describe|explain|tell|share|outline|say',
           'and',
         ] as const);
   const plain = `(?:${ONE[read]})(?: |(?<=[’']))(?:(?!${word(`${SMALL}|for|and`)})[\\p{L}’'-]+,? ){0,5}${word(HAPPENED[read])}(?!${THEIRS}|${KIND_OF})`;
@@ -144,13 +139,13 @@ function asksForStory(asked: string, language: Language): boolean {
   ).exec(part);
   if (story === null) return false;
   // Anything of theirs it goes on to ask for: ": what happened", ", your role in it", "and explain".
-  const more = `${asks}|${WHOSE}|${tell}|${WHAT}`;
+  const more = `${asks}|${WHOSE}|${tell}`;
   // After a comma "die" or "la" may only start a clause, so "the" counts there in English alone.
   const listed = read === 'en' ? `${more}|the` : more;
   // "And" may go on to ask for anything. In English what they did goes on with the story.
   const goesOn = read === 'en' ? `(?! you(?!${LETTER})|${DID}(?!${LETTER}))` : '';
   return !new RegExp(
-    `(?:[,:;(–—]|\\s-)\\s*${word(listed)}|(?<!(?<!${LETTER})(?:${THEM})) (?:(?:${and}|ed|&)(?!${LETTER})${goesOn}|(?:${TAKING_IN}) ${word(`${more}|${THE}`)})`,
+    `(?:[,:;(–—]|\\s-)\\s*${word(listed)}|(?<!(?<!${LETTER})(?:${THEM})) (?:(?:${and}|ed|&)(?!${LETTER})${goesOn}|(?:${TAKING_IN})(?!${LETTER}))`,
     'iu',
   ).test(part.slice(story.index + story[0].length));
 }
