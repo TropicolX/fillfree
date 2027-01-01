@@ -12,6 +12,7 @@ import {
   DOING,
   HE_OR_SHE,
   NEXT_DONE,
+  NO_DOING,
   NOT_ALL_WELL,
   PEOPLE,
   RESULTS,
@@ -236,8 +237,12 @@ function toldAsMine(text: string, told: string): string[] {
 
 /** What's said before a doing, and is none by itself: "I decided to ship it", "I started testing". */
 const SET_ABOUT =
-  /^(?:decided|chose|pushed|managed|started|began|tried|helped|offered|opted|volunteered|fought)$/u;
-const THEN_DOING = /^ (?:to )?(?:\p{L}+ly )?((?<= to (?:\p{L}+ly )?)\p{L}+|\p{L}+ing(?!\p{L}))/u;
+  /^(?:decided|chose|pushed|managed|started|began|tried|offered|opted|volunteered|fought)$/u;
+const NOT_A_DOING = `${NO_DOING}|(?:be|hav|gett|go|see|hear|feel|think|want|need|know|worry|wonder|wait|stay|sitt|stand|com|leav|say|struggl)ing`;
+const THEN_DOING = new RegExp(
+  String.raw`^ (?:to )?(?:\p{L}+ly )?(?!(?:${NOT_A_DOING})(?!\p{L}))((?<= to (?:\p{L}+ly )?)\p{L}+|\p{L}+ing(?!\p{L}))`,
+  'u',
+);
 
 /** What it was that's "with" somebody: "the mix-up with the customer" */
 const THING_WITH = /^.* ([\p{L}’-]+) (?:with|alongside) /u;
@@ -275,7 +280,11 @@ const timesIn = (text: string): Group[] =>
       any(unit),
       SAME_TIME.find((same) => same.test(unit)) ??
         (isFew && unit !== one
-          ? anyJoined(unit, `(?:\\p{N}+|${SEVERAL})[ -]${one}`)
+          ? anyJoined(
+              unit,
+              `(?:\\p{N}+|${SEVERAL})[ -]${one}`,
+              `${one} or (?:two|three|four|so|more)`,
+            )
           : anyJoined(...saysUnit(one))),
     ];
   });

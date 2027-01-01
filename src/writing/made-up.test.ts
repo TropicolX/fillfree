@@ -559,8 +559,21 @@ describe('what a draft made up', () => {
       'I decided to ask them to stay.',
       'I decided to open the gate.',
       'I decided it could wait.',
+      // Helping says it was shared.
+      'I helped to test it.',
+      'I helped swap two breaks.',
     ])
       expect(said(fair), fair).toEqual([]);
+    // What's no doing after "I" is none after "I tried to" either.
+    const hers =
+      'She could see the queue and had to be quick. They waited by the gate. I rang her.';
+    for (const fair of [
+      'I tried to see it from her side.',
+      'I tried to be quick about it.',
+      'I decided to wait.',
+      'I started seeing it from her side.',
+    ])
+      expect(madeUpIn(fair, { told: `${hers} They were seeing it all.` }), fair).toEqual([]);
     // They said that themselves, whoever did it after.
     expect(
       madeUpIn('I decided to test it.', { told: 'I decided on it, and we tested it.' }),
@@ -633,6 +646,8 @@ describe('what a draft made up', () => {
       'It took weeks.',
       'It was a two-week wait.',
       'It was a 3 week wait.',
+      'It took a week or two.',
+      'It took a week or so.',
     ])
       expect(said('A few weeks went by.', told), told).toEqual([]);
     // Said as they said it, or of one of them alone.
