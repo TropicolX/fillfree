@@ -64,17 +64,20 @@ const STORY = new RegExp(
   'iu',
 );
 
-/** A comma in a list of what it was: "roles, reporting lines or promotions", and not "your role or the boat". */
-const OR_THAT =
-  '(?! (?:(?!(?:your|the|its|what|why|how|when|where|which|who)(?!\\p{L}))[\\p{L}-]+,? ){0,3}or(?!\\p{L}))';
+/**
+ * A comma, but not one that only says more of what it was: in a list ("roles, reporting lines or
+ * promotions", and not "your role or the boat"), or before "that you solved", "with no clear owner"
+ * or "when you were new".
+ */
+const COMMA =
+  ',(?! (?:that|without|with no|(?:when|where) you)(?!\\p{L})| (?:(?!(?:your|the|its|what|why|how|when|where|which|who)(?!\\p{L}))[\\p{L}-]+,? ){0,3}or(?!\\p{L}))';
 
 /**
- * What may ask for something more: anything after a comma, a bracket or a dash, but a list of what
- * it was and a length in brackets; and "and", but after "you", or where what they did goes on with
- * the story.
+ * What may ask for something more: anything after such a comma, a bracket or a dash, but a length in
+ * brackets; and "and", but after "you", or where what they did goes on with the story.
  */
 const GOES_ON = new RegExp(
-  `,${OR_THAT}|[:;–—]|\\s-|\\((?!\\d)|(?<!(?<!${LETTER})you) (?:(?:and|&)(?!${LETTER})(?! you(?!${LETTER})|${word(DID)})|${word(TAKING_IN)})`,
+  `${COMMA}|[:;–—]|\\s-|\\((?!\\d)|(?<!(?<!${LETTER})you) (?:(?:and|&)(?!${LETTER})(?! you(?!${LETTER})|${word(DID)})|${word(TAKING_IN)})`,
   'iu',
 );
 
