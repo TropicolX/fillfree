@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { shareOf, stemOf, stemsOf } from './kept';
+import { shareOf, stemOf, stemsOf, wordsBeyond } from './kept';
 
 /* How much of what they gave a draft still tells (SPEC 4.14), on made-up facts. */
 
@@ -68,5 +68,15 @@ describe('how much of a fact a draft has', () => {
 
   it('is all of one that says nothing to keep', () => {
     expect(shareOf('It was what it was', 'The ferry was late.')).toBe(1);
+  });
+});
+
+describe('how many words of a draft are its own', () => {
+  const given = 'I salted the ramp and missed my break.';
+
+  it('is those that carry what it says and that nothing they gave has, each once', () => {
+    expect(wordsBeyond('I was salting the ramps, so I missed the breaks.', given)).toBe(0);
+    expect(wordsBeyond('The ferry was late, and so was the ferry after it.', given)).toBe(2);
+    expect(wordsBeyond('', given)).toBe(0);
   });
 });

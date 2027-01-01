@@ -24,8 +24,8 @@ export type Habit =
   | 'not this but that'
   /** "Ownership", "stakeholders", "proactive": a job advert's words. */
   | 'words of an advert'
-  /** "Because I didn’t want them guessing": the reason an AI gives for anything somebody did. */
-  | 'a reason by what they didn’t want'
+  /** "Because I didn’t want them guessing", "I wanted to be sure": an AI's reason for anything. */
+  | 'a stock reason'
   /** A colon, a semicolon or a dash, which nobody types into a form's box. */
   | 'written punctuation'
   /** Every sentence about as long as the last. */
@@ -47,7 +47,7 @@ const COST: Readonly<Record<Habit, number>> = {
   'a lesson': 2,
   'not this but that': 2,
   'words of an advert': 1.5,
-  'a reason by what they didn’t want': 1,
+  'a stock reason': 1,
   'written punctuation': 1.5,
   'sentences all one length': 1,
 };
@@ -128,7 +128,12 @@ const ADVERT = any(
   'communication|initiative|ownership|proactive(?:ly)?|collaborat\\p{L}+|stakeholders?|ensur(?:e|ed|ing)',
   'leverag\\p{L}+|navigat\\p{L}+|prioriti[sz]\\p{L}+|efficien\\p{L}+|impact(?:s|ful)?|valuable|crucial',
 );
-const NOT_WANTED = any('(?:I|we) (?:just |really )?(?:didn’?t|did not) want');
+const STOCK_REASONS: readonly RegExp[] = [
+  any('(?:I|we) (?:just |really )?(?:didn’?t|did not) want'),
+  any(
+    '(?:I|we)(?:’d| had)? (?:just |really )?want(?:ed)? to (?:be|make) (?:\\p{L}+ )?(?:sure|certain)',
+  ),
+];
 
 /** What nobody types into a form's box: a colon but not a time's, and a dash but not a range's. */
 const MARKS: readonly RegExp[] = [
@@ -208,7 +213,12 @@ function habitsOfPhrase(
   add('not this but that', inAny(NOT_THIS));
   add('words of an advert', inAny(ADVERT));
   // Theirs however they typed it: an answer that tidies “did not” to “didn’t” still says it for them.
-  if (!NOT_WANTED.test(said)) add('a reason by what they didn’t want', inAny(NOT_WANTED));
+  add(
+    'a stock reason',
+    STOCK_REASONS.filter((reason) => !reason.test(said))
+      .map(inAny)
+      .find((words) => words !== undefined),
+  );
 }
 
 /** What an answer's habits cost it, for choosing between versions. */

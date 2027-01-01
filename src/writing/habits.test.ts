@@ -99,10 +99,12 @@ describe('the habits that give an answer away', () => {
         `It was an efficient way to dry it. ${plain}`,
       ],
       [
-        'a reason by what they didn’t want',
+        'a stock reason',
         `I rang the deck because I didn’t want the cars to slide. ${plain}`,
         `We did not want to guess, so we rang the deck. ${plain}`,
         `I just didn’t want a queue there, honestly. ${plain}`,
+        `I rang the deck because I wanted to be sure. ${plain}`,
+        `I’d wanted to make absolutely certain, so I rang the deck. ${plain}`,
       ],
       [
         'written punctuation',
@@ -131,6 +133,7 @@ describe('the habits that give an answer away', () => {
     expect(habits(`${plain} It was better than it was.`)).toEqual([]);
     // Somebody else not wanting it is part of what happened.
     expect(habits(`The mate didn’t want to wait, so I rang the deck. ${plain}`)).toEqual([]);
+    expect(habits(`The mate wanted to be sure, so I rang the deck. ${plain}`)).toEqual([]);
     // A class somebody gives isn't a moral, nor is being shown how, nor a skill picked up.
     for (const taught of [
       'I planned a lesson on ramps that was far too hard for them.',
@@ -191,7 +194,7 @@ describe('the habits that give an answer away', () => {
     );
   });
 
-  it('aren’t a reason by what they didn’t want where they gave one, however they typed it', () => {
+  it('aren’t a stock reason where they gave that one, however they typed it', () => {
     const answer = 'I rang the deck because I didn’t want the cars to slide.';
     for (const theirs of [
       'I didn\x27t want the cars to slide',
@@ -202,7 +205,13 @@ describe('the habits that give an answer away', () => {
     ])
       expect(habits(answer, theirs)).toEqual([]);
     for (const theirs of ['The mate didn’t want to wait', 'I wanted the cars to stay put'])
-      expect(habits(answer, theirs)).toEqual(['a reason by what they didn’t want']);
+      expect(habits(answer, theirs)).toEqual(['a stock reason']);
+    const sure = 'I rang the deck because I wanted to be sure it was dry.';
+    expect(habits(sure, 'I want to make sure it’s dry first')).toEqual([]);
+    expect(habits(sure, 'I didn’t want the cars to slide')).toEqual(['a stock reason']);
+    expect(habits(answer, 'I wanted to be sure')).toEqual(['a stock reason']);
+    // Both is one habit, and it costs the same.
+    expect(habits(`${answer} ${sure}`)).toEqual(['a stock reason']);
   });
 
   it('are the AI’s beside theirs, as only a phrase they said is passed over', () => {

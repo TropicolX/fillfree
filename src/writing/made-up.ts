@@ -12,6 +12,7 @@ import {
   DOING,
   HE_OR_SHE,
   NEXT_DONE,
+  NO_DOING,
   NOT_ALL_WELL,
   PEOPLE,
   RESULTS,
@@ -213,7 +214,13 @@ function toldAsMine(text: string, told: string): string[] {
   const { mine, ours, theirs } = saidOf(told);
   const read = text.replace(WITH_SOMEONE, 'we and I');
   const done = [...read.matchAll(DOING)].filter(({ 0: words, 1: verb = '', index }) => {
-    const stem = stemOf(verb);
+    // "I decided to ship it" says who shipped it.
+    const [, to, doing = to ?? verb] = SET_ABOUT.test(verb)
+      ? (THEN_DOING.exec(read.slice(index + words.length)) ?? [])
+      : [];
+    const next = NO_DOING_STEMS.has(stemOf(doing)) ? verb : doing;
+    const isSaid = [mine, ours, theirs].some((said) => said.has(stemOf(verb)));
+    const stem = stemOf(isSaid ? verb : next);
     if (mine.has(stem)) return false;
     const [along = '', someone] = ALONGSIDE.exec(read.slice(index + words.length)) ?? [];
     const partner = someone?.split(' ').at(-1);
@@ -228,6 +235,27 @@ function toldAsMine(text: string, told: string): string[] {
   });
   return [...new Set(done.map(([words]) => words))];
 }
+
+/**
+ * What's said before a doing, and says it was them who did it: "I decided to ship it", "I started
+ * testing". Having tried, offered or helped to says nothing of who did it in the end.
+ */
+const SET_ABOUT = /^(?:decided|chose|opted|managed|pushed|started|began)$/u;
+const THEN_DOING =
+  /^ (?:to (?:(?!(?:(?:re|ap|sup|com|multi)ply|rely|fly|rally|tally) )\p{L}+ly )?(\p{L}+)|(?:\p{L}+ly )?(?!(?:\p{L}*thing|during|morning|evening)(?!\p{L}))(\p{L}+ing))(?!\p{L})/u;
+
+/**
+ * What's no doing in any of its forms, as "I started to worry" makes them do no more than "I was
+ * worried"; and the plain ones of a past the stories have as another word, "I kept" for "I decided
+ * to keep", which aren't held to what others did when they're said by themselves either.
+ */
+const NO_DOING_STEMS = new Set(
+  [
+    ...NO_DOING.split('|').filter((word) => /^\p{L}+$/u.test(word)),
+    ...['being', 'going', 'doing', 'sit', 'stand', 'wonder'],
+    ...['find', 'keep', 'take', 'make', 'give', 'bring', 'hold', 'tell', 'speak', 'run'],
+  ].map(stemOf),
+);
 
 /** What it was that's "with" somebody: "the mix-up with the customer" */
 const THING_WITH = /^.* ([\p{L}’-]+) (?:with|alongside) /u;
