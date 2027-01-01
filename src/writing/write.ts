@@ -22,6 +22,7 @@ import { isFromResume } from './from-resume';
 import { fromTapsWords, isFromTaps } from './from-taps';
 import { keptIn, namesIn, peopleIn, saidByRole } from './people';
 import { timingOf, type Jobs, type Timing } from './tense';
+import type { TappedStep } from './tapped/tapped';
 import type { Polish } from './voice';
 
 /*
@@ -108,6 +109,12 @@ export interface Answering {
   resume?: string;
   /** What else a story's request shows of the job, of them and of the form (`telling/tell.ts`). */
   shown?: Shown;
+  /**
+   * What they gave at each step of a written question's card (DESIGN 6, "Two steps for a written
+   * question"), and how many of the form's answers were written from such a card before it: the
+   * answer is written from these, and not from the entry (`answerTapped`).
+   */
+  tapped?: { steps: readonly TappedStep[]; at: number };
 }
 
 /**

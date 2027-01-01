@@ -133,6 +133,17 @@ describe('the job a story is told for', () => {
     expect(at.read()).toBe(1);
   });
 
+  it('is given to an answer from a card’s taps too, and to no other', async () => {
+    const question = 'How do you plan the crossings for a busy week?';
+    const at = reads(LINES);
+    const note = answering(question, 'how-i-work');
+    const tapped = { steps: [{ prompt: 'How?', tapped: [{ name: 'On the board' }] }], at: 0 };
+    const { shown } = await at.withPostingAt({ ...note, tapped }, AT, PAGE);
+    expect(shown?.job).toMatchObject({ title: 'Dock Scheduler', company: 'Harbour Ferries' });
+    expect(at.read()).toBe(1);
+    expect(await reads(LINES).withPostingAt(note, AT, PAGE)).toEqual(note);
+  });
+
   it('has the company’s name as the tracker has it, which its title may say after the job', async () => {
     const at = reads(LINES, { jobId: 'job-7', company: 'Kelpline' });
     const { shown } = await at.withPostingAt(

@@ -2,6 +2,7 @@ import { compared, flat, within } from '../ai/backed';
 import { BankEntry } from '../bank/entry';
 import type { Profile } from '../profiles/profile';
 import { datedLines } from './from-resume';
+import type { TappedStep } from './tapped/tapped';
 import type { Told } from './write';
 
 /*
@@ -128,6 +129,26 @@ export function fromTapsWords(entry: Pick<Told, 'taps' | 'words'>): string {
   return named.length === entry.taps.length
     ? `${FROM_TAPS_WORDS} They say nothing more of any of them, so that first sentence is the whole answer.`
     : `${FROM_TAPS_WORDS} They say nothing more of ${named.join(' or ')}: that belongs in the first sentence and nowhere else, not even to say there’s no more to tell.`;
+}
+
+/**
+ * What they gave on a question's card of two steps (DESIGN 6, "Two steps for a written question"),
+ * as the entry its draft is held by. The answer is written from the steps themselves
+ * (`answerTapped`), and it's kept nowhere, as one from taps isn't.
+ */
+export function fromSteps(steps: readonly TappedStep[], profile: Profile | undefined): Told {
+  const given = steps.flatMap(({ tapped, typed = '' }) => [
+    ...tapped.map(({ name }) => name),
+    ...(typed === '' ? [] : [typed]),
+  ]);
+  return BankEntry.parse({
+    id: `${TAPPED}${given.join(', ')}`,
+    createdAt: 0,
+    updatedAt: 0,
+    profileId: profile?.id ?? null,
+    shelf: 'how-i-work',
+    words: given.join('\n'),
+  }) as Told;
 }
 
 /** The entry an answer is written from, of what they tapped and typed, and the lines naming it. */

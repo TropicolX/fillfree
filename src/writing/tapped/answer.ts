@@ -2,6 +2,7 @@ import { answerLanguage } from '../../questions/language';
 import { rulesOf, type Rule } from '../../questions/rules';
 import type { Checked } from '../checked';
 import { EXAMPLES } from '../examples';
+import type { Rewritten } from '../not-quite';
 import type { Ask } from '../rewrite';
 import { withinRules, type Length } from '../telling/length';
 import { fitOf, isGoodAsIs, type Fit } from './fit';
@@ -27,9 +28,13 @@ export interface AnswerFrom {
   voice?: readonly string[];
   /** How many of the form's answers are written already: each is told in another order. */
   at?: number;
+  /** What they found wrong with the last one, where "Not quite me" has it written again. */
+  found?: Rewritten;
 }
 
 const MOST_TRIES = 2;
+/** How much of its length an answer they found too long has the next time. */
+const SHORTER = 0.65;
 /** The most of what was wrong that's said. */
 const MOST_WRONG = 8;
 
@@ -53,16 +58,20 @@ const ASKS_FOR_SHORT = new RegExp(
   'i',
 );
 
-/** The length for an answer, from what its question asks and its box takes. */
-export function lengthOf(question: string, rules: readonly Rule[]): Length {
+/**
+ * The length for an answer, from what its question asks and its box takes, and shorter than that
+ * where they found the last one too long.
+ */
+export function lengthOf(question: string, rules: readonly Rule[], found?: Rewritten): Length {
   const asked = question.trim();
-  const length = ASKS_FOR_SHORT.test(asked) ? BRIEF : ONLY_WHICH.test(asked) ? WHICH : FULL;
-  return withinRules(length, rules);
+  const [least, most] = ASKS_FOR_SHORT.test(asked) ? BRIEF : ONLY_WHICH.test(asked) ? WHICH : FULL;
+  const share = found === 'long' ? SHORTER : 1;
+  return withinRules([Math.round(least * share), Math.round(most * share)], rules);
 }
 
 /** What the request is made from, with what code decides: its length, its order, its rules. */
 export function tappedOf(from: AnswerFrom): Tapped {
-  const { question, maxLength, hint = '', steps, job, resume, beside, voice, at = 0 } = from;
+  const { question, maxLength, hint = '', steps, job, resume, beside, voice, at = 0, found } = from;
   const limits = maxLength === undefined ? {} : { maxLength };
   const rules = [...rulesOf(question, limits), ...(hint === '' ? [] : rulesOf(hint))];
   return {
@@ -70,13 +79,14 @@ export function tappedOf(from: AnswerFrom): Tapped {
     rules,
     language: answerLanguage(question, job?.posting),
     steps,
-    length: lengthOf(question, rules),
+    length: lengthOf(question, rules, found),
     order: orderFor(question, at),
     examples: EXAMPLES,
     ...(job === undefined ? {} : { job }),
     ...(resume === undefined ? {} : { resume }),
     ...(beside === undefined ? {} : { beside }),
     ...(voice === undefined ? {} : { voice }),
+    ...(found === undefined ? {} : { found }),
   };
 }
 

@@ -635,6 +635,67 @@ describe('writing an answer', () => {
     expect(await writeAnswer(adapted, fits.ask)).toMatchObject({ ok: true });
   });
 
+  it('writes one from a card’s taps from what they gave at each step, and not from the entry', async () => {
+    const question = 'How do you plan the crossings for a busy week?';
+    const said =
+      'The big crossings go on the board first and the skippers see it before anyone else. They tell me what won’t work and I move things about till it does. One week the list on the wall was a day old, so I wrote it out again.';
+    const wrote = theirAi([{ value: { versions: [{ answer: said }] } }]);
+    const tapped = {
+      at: 1,
+      steps: [
+        {
+          prompt: 'At Kelpline, how did the week get planned?',
+          tapped: [{ name: 'the big crossings go on the board first' }],
+        },
+        {
+          prompt: 'Which of these happened?',
+          tapped: [{ name: 'Old list', scene: 'The list on the wall was a day old.' }],
+        },
+      ],
+    };
+    const given: Answering = {
+      question,
+      entry: typedOnCard('Only the name its draft is held by.'),
+      maxLength: 400,
+      hint: 'No more than 3 sentences.',
+      resume: 'Fleet Planner at Kelpline.',
+      voice: ['short sentences'],
+      found: 'formal',
+      shown: {
+        job: { title: 'Dock Scheduler', company: 'Harbour Ferries', posting: 'Plan crossings.' },
+        beside: ['I started on the ferries at sixteen.'],
+      },
+      tapped,
+    };
+    expect(await writeAnswer(given, wrote.ask)).toMatchObject({
+      ok: true,
+      words: said,
+      broken: [],
+    });
+    const asked = wrote.provider.requests[0]?.messages[1]?.content;
+    for (const words of [
+      question,
+      'the big crossings go on the board first',
+      'The list on the wall was a day old.',
+      'Fleet Planner at Kelpline.',
+      'short sentences',
+      'found it too formal',
+      'Dock Scheduler, at Harbour Ferries',
+      'I started on the ferries at sixteen.',
+      'The form asks for 3 sentences at most',
+      // The second of the form’s answers from a card opens with what happened.
+      'what happened first, straight in',
+    ]) {
+      expect(asked, words).toContain(words);
+    }
+    expect(asked).not.toContain('Only the name');
+    // As long as its box takes.
+    expect(asked).not.toContain('70 to 120 words');
+
+    const failed = theirAi([{ error: new ProviderError('unavailable', 'The model was removed.') }]);
+    expect(await writeAnswer(given, failed.ask)).toBeUndefined();
+  });
+
   it('tells a story three ways, and shows the best', async () => {
     const said = (text: string) => ({ text, from: [1] });
     const made = { sentences: [said(STORY), said('My manager was impressed.')] };

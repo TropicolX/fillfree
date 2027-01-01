@@ -8,6 +8,7 @@ import { claiming } from './claims';
 import { withoutLetter } from './as-a-letter';
 import { leftAsNow } from './still-there';
 import { theirsIn, withoutTellTales, type Ask } from './rewrite';
+import { answerTapped, type AnswerFrom } from './tapped/answer';
 import { tellsStory, tellStory } from './telling/tell';
 
 /*
@@ -163,11 +164,29 @@ async function toldPlainly(checked: Checked, answering: Answering, ask: Ask): Pr
   return { ok: true, words, broken: brokenBy(words, askedOf(answering).rules) };
 }
 
+/** What an answer from a card's taps is written from: none of their entry, which only names them. */
+function tappedFrom(answering: Answering): AnswerFrom {
+  const { question, maxLength, hint, tapped, resume, voice, found, shown = {} } = answering;
+  return {
+    question,
+    steps: tapped?.steps ?? [],
+    at: tapped?.at ?? 0,
+    ...(maxLength === undefined ? {} : { maxLength }),
+    ...(hint === undefined ? {} : { hint }),
+    ...(resume === undefined ? {} : { resume }),
+    ...(voice === undefined ? {} : { voice }),
+    ...(found === undefined ? {} : { found }),
+    ...(shown.job === undefined ? {} : { job: shown.job }),
+    ...(shown.beside === undefined ? {} : { beside: shown.beside }),
+  };
+}
+
 /**
  * An answer from the person's AI (`ask` runs each request), checked and without its tell-tales;
  * nothing where the request to write it fails, and the card then offers their own words.
  */
 export async function writeAnswer(answering: Answering, ask: Ask): Promise<Checked | undefined> {
+  if (answering.tapped !== undefined) return answerTapped(tappedFrom(answering), ask);
   if (tellsStory(answering)) return tellStory(answering, ask);
   // Checked and rewritten against what their AI was sent, and no more.
   const sent = sentOf(answering);
