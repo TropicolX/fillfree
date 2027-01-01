@@ -283,22 +283,26 @@ const toldWith = (told: string, stem: string, partner: string): boolean =>
 const SEVERAL =
   'two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|few|several|many|multi';
 
+/** What follows a unit said as one where it was more: "a week or two", "a day, maybe more". */
+const OR_MORE = String.raw`(?:,? (?:or|maybe|perhaps|possibly|probably|if not|nearly)(?: \p{L}+){0,2} (?:\p{N}+|two|three|four|so|more)| and a half)`;
+
 /** Each length of time a text says, with what accounts for it: its own unit, one or many. */
 const timesIn = (text: string): Group[] =>
   [...new Set([...text.matchAll(TIME)].map(([unit]) => unit.toLowerCase()))].map((unit) => {
     const one = unit.replace(/s$/u, '');
     // "A few weeks" is more than "a week" was.
-    const isFew = any(`(?:few|several|couple of|many) (?:\\p{L}+ )?${one}s`).test(text);
+    const isFew =
+      unit !== one && any(`(?:few|several|couple of|many) (?:\\p{L}+ )?${one}s`).test(text);
+    if (!isFew)
+      return [any(unit), SAME_TIME.find((same) => same.test(unit)) ?? anyJoined(...saysUnit(one))];
+    const same = one.startsWith('min')
+      ? 'min(?:ute)?'
+      : /^(?:night|evening)$/u.test(one)
+        ? '(?:night|evening)'
+        : one;
     return [
       any(unit),
-      SAME_TIME.find((same) => same.test(unit)) ??
-        (isFew && unit !== one
-          ? anyJoined(
-              unit,
-              `(?:\\p{N}+|${SEVERAL})[ -]${one}`,
-              `${one} (?:or (?:\\p{L}+ ){0,2}(?:\\p{N}+|two|three|four|so|more)|and a half)`,
-            )
-          : anyJoined(...saysUnit(one))),
+      anyJoined(`${same}s`, `(?:\\p{N}+|${SEVERAL})[ -]${same}`, `${same}${OR_MORE}`),
     ];
   });
 
