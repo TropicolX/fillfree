@@ -226,6 +226,9 @@ describe('what a story told by tapping keeps', () => {
       label: 'I asked Femi to salt it',
       where: null,
     });
+    // A tap is short, and named whole.
+    const words = 'Somebody was away, and I looked after their part';
+    expect(tappedFields({ ...steps, started: { words, by: 'tap' } }, {}).label).toBe(words);
     // Nor is where it was anybody, wherever that is.
     const told = {
       words: 'We told Kelp Kitchen to send salt, and Femi said yes',

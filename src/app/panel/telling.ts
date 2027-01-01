@@ -122,7 +122,7 @@ export function telling(
           question: story.question,
           cardId: story.id,
           id: kept.id,
-        }).catch(() => undefined);
+        });
       }
       closeAt(at, fields.words);
     },
