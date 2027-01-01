@@ -161,7 +161,7 @@ export function languageOf(text: string): Language | undefined {
  * a form's labels, where "to" and "a" say nothing.
  */
 const TOLD: Readonly<Record<Language, string>> = {
-  en: 'a an to it of in on at had got but then we our us me i he she them there when all is so if or no not',
+  en: 'a an to it of in on at had got but then we our us me i he she them there when all is so if or no not am as met come men van',
   de: 'der die das den dem ein einen zu im am auf an in habe hat haben war aber dann es er alles so da',
   fr: 'le la un de du au à a il elle on que qui mais ai était pas dans sur ce lui tout les',
   es: 'el la un de del al a que lo le se me mi fue pero cuando todo no sin les había yo',
@@ -175,18 +175,29 @@ const TOLD: Readonly<Record<Language, string>> = {
 
 /**
  * Whether somebody told something in another language than this, however short it is: "un cliente
- * recibió el pedido equivocado" has none of the words that tell a question's. With too few of any
- * language's to say, it's taken for English.
+ * recibió el pedido equivocado" has none of the words that tell a question's. It's told in
+ * another where that one has more of its words, and, for English, two it hasn't itself: "op" and "am"
+ * are in an English story too. With too few of any language's to say, it's taken for English.
  */
 export function isToldInAnother(told: string, language: Language): boolean {
-  const words = new Set(told.toLowerCase().match(/\p{L}+/gu) ?? []);
-  const countOf = (one: Language): number => {
+  const words = [...new Set(told.toLowerCase().match(/\p{L}+/gu) ?? [])];
+  const heldBy = (one: Language): string[] => {
     const its = [...COMMON[one], ...TOLD[one].split(' ')];
-    return [...words].filter((word) => its.includes(word)).length;
+    return words.filter((word) => its.includes(word));
   };
-  const its = countOf(language);
-  const most = Math.max(...LANGUAGES.filter((one) => one !== language).map(countOf));
-  return (most >= 2 && most > its) || (language !== 'en' && its < 2);
+  const its = heldBy(language);
+  const fewest = language === 'en' ? 2 : 0;
+  return (
+    LANGUAGES.filter((one) => one !== language)
+      .map(heldBy)
+      .some(
+        (others) =>
+          others.length >= 2 &&
+          others.length > its.length &&
+          others.filter((word) => !its.includes(word)).length >= fewest,
+      ) ||
+    (language !== 'en' && its.length < 2)
+  );
 }
 
 /** The language to answer a question in: its own, else its posting's, else English. */

@@ -204,6 +204,17 @@ describe('the language an answer is written in', () => {
     }
   });
 
+  it.each([
+    'Van was late. We unloaded by hand in rain.',
+    'op cancelled, rang family in',
+    'Started 5 am. Oven broke. Was alone',
+    'men come in late',
+    'in LA, a client left',
+    'het up client, we met, was fine',
+  ])('takes “%s” for English, as the words another language has are English too', (told) => {
+    expect(isToldInAnother(told, 'en')).toBe(false);
+  });
+
   it('counts a word said twice once', () => {
     // "was" is German's too, and "die" and "was" are two of its words against English's three.
     expect(isToldInAnother('the die was cast and was cast', 'en')).toBe(false);
