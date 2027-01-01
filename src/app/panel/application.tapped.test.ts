@@ -45,7 +45,7 @@ async function tapping(
   before: (world: ReturnType<typeof panel>['world']) => void = () => undefined,
 ) {
   const made = panel(FORM(), PILOT());
-  made.world.heard = [];
+  made.world.hasAi = true;
   made.world.sorts[CHARTS] = KNOWN;
   before(made.world);
   made.app.start();

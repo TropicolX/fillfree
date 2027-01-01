@@ -82,7 +82,7 @@ describe('one new capture an application', () => {
     const told = 'The rota was short in the busy season and the crossings were at risk.';
     const { world } = await beside([field('e1', 'First name'), open('e5', DISAGREED)], (each) => {
       // They have an AI, and the story told goes into the bank.
-      each.heard = [];
+      each.hasAi = true;
       each.storiesInBank = true;
     });
     // No moment picked and no place, and what they tell says nothing of their part.

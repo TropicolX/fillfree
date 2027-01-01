@@ -34,7 +34,7 @@ async function asking(before: (world: World) => void = () => undefined) {
   const made = panel(FORM());
   made.world.beside = { ...HERE, fields: FORM() };
   // They have an AI, and the bank keeps what the card is told, as the real one does.
-  made.world.heard = [];
+  made.world.hasAi = true;
   made.world.storiesInBank = true;
   before(made.world);
   made.app.start();
@@ -89,7 +89,7 @@ describe('the story card’s payoff', () => {
 
   it('offers the story as they told it without an AI, with what else it covers, asking nothing', async () => {
     const made = await asking((world) => {
-      world.heard = undefined;
+      world.hasAi = false;
     });
     await made.app.keepStory({ spark: SHARED, words: TOLD });
     await made.app.closeStory();

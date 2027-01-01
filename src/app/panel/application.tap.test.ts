@@ -427,7 +427,7 @@ describe('the tap card in the side panel', () => {
 
   it('offers what their AI suggests they do on a way of working, once it comes, asking once', async () => {
     const made = panel(howForm());
-    made.world.heard = [];
+    made.world.hasAi = true;
     made.world.ways = {
       does: ['Sort by deadline', 'Ask what matters most'],
       uses: ['Keeping a crossing on time'],
@@ -473,7 +473,7 @@ describe('the tap card in the side panel', () => {
   it('asks how they treat a way of working and how they do it in a line where their AI suggests nothing, or fails', async () => {
     for (const ways of [{ does: [], uses: [] }, 'fails' as const]) {
       const made = panel(howForm());
-      made.world.heard = [];
+      made.world.hasAi = true;
       made.world.ways = ways;
       made.app.start();
       await settled();
@@ -498,7 +498,7 @@ describe('the tap card in the side panel', () => {
         [field('e1', 'First name'), field('e5', question, { kind: 'longText', required: true })],
         { ...PERSON, profile },
       );
-      if (ai) made.world.heard = [];
+      if (ai) made.world.hasAi = true;
       made.world.ways = { does: ['Sort by deadline', 'Ask what matters most'], uses: [] };
       made.app.start();
       await settled();

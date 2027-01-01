@@ -41,7 +41,7 @@ async function looked(fields: Field[], before: (world: World) => void = () => un
   const { beside } = made.world;
   if (beside.is === 'application') made.world.beside = { ...beside, address: ADDRESS };
   made.world.companies[ADDRESS] = { name: 'Coastal Crossings', names: ['Coastal Crossings'] };
-  made.world.heard = [];
+  made.world.hasAi = true;
   made.world.bank = [];
   made.world.earlier = [[THEN, WORDS, 'Harbour Ferries']];
   made.world.matches = { [NOW]: THEN };
@@ -110,7 +110,7 @@ describe('an answer kept from a question an earlier form asked another way', () 
     expect(world.matchesAsked).toEqual([]);
 
     const none = await looked(FORM(), (each) => {
-      delete each.heard;
+      each.hasAi = false;
     });
     expect(none.world.matchesAsked).toEqual([]);
   });

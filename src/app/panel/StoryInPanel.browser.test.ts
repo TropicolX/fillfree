@@ -88,7 +88,7 @@ describe('the story card in the side panel', () => {
     const told = 'The rota was short in the busy season and the crossings were at risk.';
     const { world } = await besideAForm(undefined, (made) => {
       // They have an AI, which would write the question from the story at the card's end.
-      made.heard = [];
+      made.hasAi = true;
       made.storiesInBank = true;
     });
     await userEvent.click(page.getByRole('button', { name: 'Skip' }));
@@ -130,6 +130,7 @@ describe('the story card in the side panel', () => {
 
   it('checks the facts their AI heard, and keeps what they keep as confirmed', async () => {
     const { world } = await besideAForm(undefined, (each) => {
+      each.hasAi = true;
       each.heard = ['3 of the crew off sick', 'rewrote the rota'];
     });
 

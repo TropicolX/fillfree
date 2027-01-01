@@ -38,7 +38,7 @@ async function written(
   const made = panel(FORM());
   made.world.beside = { is: 'application', tabId: 7, frame: 'board', title: TITLE, fields: FORM() };
   made.world.bank = [STORY];
-  made.world.heard = [];
+  made.world.hasAi = true;
   before(made.world);
   made.app.start();
   await settled();
@@ -229,7 +229,7 @@ describe('“Not quite me” on a draft', () => {
 
   it('isn’t taken on their own words, where there’s no AI', async () => {
     const made = await written((world) => {
-      world.heard = undefined;
+      world.hasAi = false;
     });
     expect(draftOf(made)?.state).toBe('own');
     await made.app.notQuite('e5', 'formal');

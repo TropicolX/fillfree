@@ -48,7 +48,7 @@ async function looked(bank: readonly BankEntry[] = [REFIT, ROTA, RADIOS], fields
   const made = panel(fields);
   made.world.beside = { is: 'application', tabId: 7, frame: 'board', title: TITLE, fields };
   made.world.bank = [...bank];
-  made.world.heard = [];
+  made.world.hasAi = true;
   made.world.storiesInBank = true;
   made.app.start();
   await settled();

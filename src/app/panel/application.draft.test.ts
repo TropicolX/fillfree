@@ -38,7 +38,7 @@ async function looked(
   made.world.beside = { is: 'application', tabId: 7, frame: 'board', title: TITLE, fields: form };
   made.world.bank = [STORY];
   // They have an AI.
-  made.world.heard = [];
+  made.world.hasAi = true;
   before(made.world);
   made.app.start();
   await settled();
@@ -131,7 +131,7 @@ describe('the draft on a question the bank covers', () => {
         fields: form,
       };
       made.world.bank = [STORY];
-      made.world.heard = [];
+      made.world.hasAi = true;
       made.app.start();
       await settled();
       await made.app.writeDraft('e5');
@@ -186,7 +186,7 @@ describe('the draft on a question the bank covers', () => {
         fields: form,
       };
       made.world.bank = bank;
-      made.world.heard = [];
+      made.world.hasAi = true;
       made.app.start();
       await settled();
       return application(made.app.seen()).drafts.find(({ id }) => id === 'e5')?.from.id;
@@ -327,7 +327,7 @@ describe('the draft on a question the bank covers', () => {
     const made = panel(form, WRITER());
     made.world.beside = { is: 'application', tabId: 7, frame: 'board', title: TITLE, fields: form };
     made.world.bank = [STORY];
-    made.world.heard = [];
+    made.world.hasAi = true;
     made.app.start();
     await settled();
 
@@ -360,7 +360,7 @@ describe('the draft on a question the bank covers', () => {
     const made = panel(form, { ...PERSON, profile });
     made.world.beside = { is: 'application', tabId: 7, frame: 'board', title: TITLE, fields: form };
     made.world.bank = [STORY];
-    made.world.heard = [];
+    made.world.hasAi = true;
     made.app.start();
     await settled();
 
@@ -376,7 +376,7 @@ describe('the draft on a question the bank covers', () => {
     const made = panel(form, WRITER());
     made.world.beside = { is: 'application', tabId: 7, frame: 'board', title: TITLE, fields: form };
     made.world.bank = [STORY, NOTE];
-    made.world.heard = [];
+    made.world.hasAi = true;
     made.app.start();
     await settled();
 
@@ -456,7 +456,7 @@ describe('the draft on a question the bank covers', () => {
 
   it('offers their own words without an AI, asking nothing, and nothing for an entry of taps alone', async () => {
     const made = await looked((world) => {
-      world.heard = undefined;
+      world.hasAi = false;
     });
     expect(draftOf(made)).toMatchObject({ state: 'own', words: TOLD });
     await made.app.writeDraft('e5');
@@ -464,7 +464,7 @@ describe('the draft on a question the bank covers', () => {
 
     const taps = await looked(
       (world) => {
-        world.heard = undefined;
+        world.hasAi = false;
         world.bank = [
           BankEntry.parse({
             ...STORY,
@@ -483,7 +483,7 @@ describe('the draft on a question the bank covers', () => {
   it('says how a story ended after their own words, where they tapped it, and nothing else tapped', async () => {
     const ENDED = BankEntry.parse({ ...STORY, taps: ['Shipped on time'] });
     const without = await looked((world) => {
-      world.heard = undefined;
+      world.hasAi = false;
       world.bank = [ENDED];
     });
     expect(draftOf(without)).toMatchObject({ state: 'own', words: `${TOLD} It shipped on time.` });
@@ -496,13 +496,13 @@ describe('the draft on a question the bank covers', () => {
     expect(draftOf(failed)).toMatchObject({ state: 'own', words: `${TOLD} It shipped on time.` });
 
     const other = await looked((world) => {
-      world.heard = undefined;
+      world.hasAi = false;
       world.bank = [BankEntry.parse({ ...STORY, taps: ['A written plan'] })];
     });
     expect(draftOf(other)).toMatchObject({ state: 'own', words: TOLD });
 
     const unstopped = await looked((world) => {
-      world.heard = undefined;
+      world.hasAi = false;
       world.bank = [
         BankEntry.parse({
           ...STORY,

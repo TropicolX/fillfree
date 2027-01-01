@@ -358,7 +358,7 @@ describe('the tap card in the side panel', () => {
 
   it('offers what their AI suggests they do on a way of working, and writes only what they tapped and their example', async () => {
     const { fields } = await besideAForm(PRIORITISE, PERSON, (world) => {
-      world.heard = [];
+      world.hasAi = true;
       world.ways = {
         does: ['Sort by deadline', 'Ask the skipper first'],
         uses: ['Keeping a crossing on time', 'Keeping the crew calm'],

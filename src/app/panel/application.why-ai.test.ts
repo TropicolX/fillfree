@@ -40,7 +40,7 @@ async function beside({
   const now = made.world.beside;
   if (now.is === 'application') made.world.beside = { ...now, address: POSTING };
   made.world.postings[POSTING] = ISLANDS;
-  if (ai) made.world.heard = [];
+  if (ai) made.world.hasAi = true;
   made.app.start();
   await settled();
   await made.app.fill();
@@ -140,7 +140,7 @@ describe('the why card’s draft on their AI', () => {
         required: true,
       }),
     ]);
-    how.world.heard = [];
+    how.world.hasAi = true;
     how.app.start();
     await settled();
     await how.app.fill();

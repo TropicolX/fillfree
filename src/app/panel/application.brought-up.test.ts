@@ -189,7 +189,7 @@ describe('a question a card’s answer brings up', () => {
       }),
     ];
     // They have an AI, which is still writing.
-    made.world.heard = [];
+    made.world.hasAi = true;
     made.world.writingsHeld = [];
     made.world.changed();
     await settled();

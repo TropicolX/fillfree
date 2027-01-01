@@ -122,7 +122,8 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
     storiesHeld: null,
     settled: [],
     cannotSettle: false,
-    heard: undefined,
+    hasAi: false,
+    heard: [],
     hearings: [],
     heardWho: [],
     heardFor: [],
@@ -388,7 +389,7 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
           : Promise.resolve({
               entries: world.bank,
               notAsked: world.notAsked,
-              canHear: world.heard !== undefined,
+              canHear: world.hasAi,
               chosen: world.chosen,
               polish: world.polish,
             }),
@@ -435,7 +436,7 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
         world.heardFor.push(application);
         return world.heard === 'fails'
           ? Promise.reject(new Error('The AI didn’t answer.'))
-          : Promise.resolve(world.heard ?? []);
+          : Promise.resolve(world.heard);
       },
     },
     taps: {

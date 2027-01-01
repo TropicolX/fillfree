@@ -158,8 +158,10 @@ export interface World {
   settled: [string, Settled][];
   /** Whether keeping what a one tap question was told fails, as a store that can't be written to. */
   cannotSettle: boolean;
-  /** What the person's AI hears in a story, that it fails, or that they have none (`undefined`). */
-  heard: readonly string[] | 'fails' | undefined;
+  /** Whether the person has an AI signed in, which hears their stories and writes for them. */
+  hasAi: boolean;
+  /** What that AI hears in a story, or that it fails. */
+  heard: readonly string[] | 'fails';
   /** Each story their AI was asked to hear. */
   hearings: string[];
   /** Who the people in each story heard were, as the person said, hearing by hearing. */

@@ -98,7 +98,7 @@ async function looked({
   made.world.companies[ADDRESS] = { name: 'Harbour Ferries', names: ['Harbour Ferries'] };
   if (posting !== undefined) made.world.noAiSaid[ADDRESS] = posting;
   if (chose !== undefined) made.world.noAiChosen['Harbour Ferries'] = chose;
-  if (ai) made.world.heard = [];
+  if (ai) made.world.hasAi = true;
   set?.(made.world);
   made.app.start();
   await settled();
@@ -217,6 +217,7 @@ describe('an employer that asks for no AI, on the panel (SPEC 2.4)', () => {
         form: OPINION(),
         set: (each) => {
           each.views = ['For it, with limits'];
+          each.hasAi = true;
           each.heard = ['rewrote the rota'];
         },
         ...(chose === undefined ? {} : { chose }),

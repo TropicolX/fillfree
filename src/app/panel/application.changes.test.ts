@@ -60,7 +60,7 @@ async function looked(
   const made = panel(FORM());
   made.world.beside = { is: 'application', tabId: 7, frame: 'board', title: TITLE, fields: FORM() };
   made.world.bank = [STORY, HIDDEN];
-  made.world.heard = [];
+  made.world.hasAi = true;
   before(made.world);
   made.app.start();
   await settled();
@@ -103,7 +103,7 @@ describe('the drafts they changed', () => {
 
     // With no AI, the draft is the story's own words, and what they make of it isn't a change.
     const own = await looked((world) => {
-      world.heard = undefined;
+      world.hasAi = false;
     });
     expect(draftOf(own)).toMatchObject({ state: 'own' });
     await own.app.fillDraft('e5', 'The rota left us short, so I swapped the shifts myself.');
