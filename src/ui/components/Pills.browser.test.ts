@@ -1,7 +1,7 @@
 import { createElement, type ReactElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import '../tokens.css';
 import '../base.css';
@@ -94,6 +94,40 @@ describe('pill answers, picked or ticked', () => {
 
     expect(first().pill.querySelector('svg')).not.toBeNull();
     expect(shape()).toEqual(before);
+  });
+
+  it('are one a row with no number and no key of their own, where they’re sentences', () => {
+    const onPick = vi.fn();
+    const choices = [...CHOICES, { id: 'else', words: 'Something else', isQuiet: true }];
+    const asked = { choices, labelledBy: 'asked', onPick };
+    const press = (key: string) => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    };
+    const pills = () => [...(host?.querySelectorAll('button') ?? [])];
+    show(createElement(Pills, asked));
+    expect(pills().map(({ textContent }) => textContent)).toEqual([
+      '1Hispanic or Latino',
+      '2White',
+      '3Something else',
+    ]);
+    press('2');
+    expect(onPick.mock.calls).toEqual([['white']]);
+    root?.unmount();
+    host = undefined;
+
+    show(createElement(Pills, { ...asked, sentences: true }));
+    expect(pills().map(({ textContent }) => textContent)).toEqual([
+      'Hispanic or Latino',
+      'White',
+      'Something else',
+    ]);
+    expect(pills().some((pill) => pill.hasAttribute('aria-keyshortcuts'))).toBe(false);
+    expect(new Set(pills().map((pill) => pill.getBoundingClientRect().left)).size).toBe(1);
+    press('2');
+    expect(onPick).toHaveBeenCalledTimes(1);
+    // The way to others sits back from those that answer.
+    const [answer, , others] = pills().map((pill) => getComputedStyle(pill).color);
+    expect(others).not.toBe(answer);
   });
 
   it('keep a ticked answer’s words where they were', async () => {

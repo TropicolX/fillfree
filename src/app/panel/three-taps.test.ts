@@ -1,0 +1,143 @@
+import { describe, expect, it } from 'vitest';
+import type { Step } from '../../bank/entry';
+import { ownChoices } from '../../questions/choices/choices';
+import {
+  NOTHING_YET,
+  choicesAt,
+  nextStep,
+  storyFrom,
+  toldAlready,
+  withStep,
+  withoutStep,
+  type Telling,
+} from './three-taps';
+
+/* A story told in three taps (SPEC 4.14): where its card is, and what it has to keep. */
+
+const QUESTION = 'Tell us about a time you disagreed with a teammate.';
+const PROFILE = {
+  experience: [
+    { id: 'j1', company: 'Kelpline Ports', title: 'Backend Developer', highlights: [] },
+    { id: 'j2', company: 'Harbour Ferries', title: 'Nurse', highlights: [] },
+  ],
+} as unknown as Parameters<typeof choicesAt>[1];
+const AT = { kind: 'job', name: 'Kelpline Ports' } as const;
+const choices = choicesAt(QUESTION, PROFILE);
+const now = (about?: string) => choices({ where: AT, about });
+
+const tap = (words: string): Step => ({ words, by: 'tap' });
+const theirs = (words: string): Step => ({ words, by: 'them' });
+const first = (step: 'started' | 'did' | 'ended', about?: string) => now(about)[step].first[0];
+const give = (telling: Telling, at: 'started' | 'did' | 'ended', step: Step) =>
+  withStep(telling, at, step, now);
+
+/** A whole story, as somebody would say it in one go. */
+const WHOLE =
+  'My mate wanted to move the night sailing and I didn’t, so I rang him and we talked it through. In the end we moved it and it went fine.';
+
+describe('a story told in three taps', () => {
+  it('has the choices of the work at the place it’s about', () => {
+    const software = ownChoices(QUESTION, { work: 'software' });
+    expect(now().started).toEqual(software.about);
+    expect(now().did).toEqual(software.did);
+    const nurse = choices({ where: { kind: 'job', name: 'Harbour Ferries' }, about: undefined });
+    expect(nurse.started).toEqual(ownChoices(QUESTION, { work: 'care' }).about);
+    expect(choices({ where: undefined, about: undefined }).started).toEqual(
+      ownChoices(QUESTION).about,
+    );
+    // Their AI's, where it suggested any.
+    const moment = {
+      about: 'We didn’t agree who’d ring the bridge',
+      did: software.did.first,
+      ended: software.ended.first,
+    };
+    const suggested = choicesAt(QUESTION, PROFILE, { theirs: [moment] });
+    expect(suggested({ where: AT, about: undefined }).started.first[0]).toBe(moment.about);
+  });
+
+  it('asks what it was about, what they did and how it ended', () => {
+    let telling = NOTHING_YET;
+    const asked: unknown[] = [];
+    for (let at = nextStep(telling); at !== undefined; at = nextStep(telling)) {
+      asked.push(at);
+      telling = give(telling, at, tap(first(at)));
+    }
+    expect(asked).toEqual(['started', 'did', 'ended']);
+    expect(storyFrom(telling)).toEqual({
+      started: tap(first('started')),
+      did: tap(first('did')),
+      ended: tap(first('ended')),
+    });
+  });
+
+  it('asks nothing that what they said already tells', () => {
+    const all = give(NOTHING_YET, 'started', theirs(WHOLE));
+    expect(nextStep(all)).toBeUndefined();
+    expect(toldAlready(all)).toEqual(['did', 'ended']);
+    expect(storyFrom(all)).toEqual({ started: theirs(WHOLE), did: null, ended: null });
+    // No end said, so it's asked how it ended, and only that.
+    const half = give(
+      NOTHING_YET,
+      'started',
+      theirs('My mate wanted to move the night sailing and I didn’t, and I rang him about it'),
+    );
+    expect(nextStep(half)).toBe('ended');
+    // What they did can tell how it ended, and never what it was about.
+    const after = give(NOTHING_YET, 'did', theirs(WHOLE));
+    expect(toldAlready(after)).toEqual(['ended']);
+    expect(nextStep(after)).toBe('started');
+    expect(toldAlready(give(NOTHING_YET, 'ended', theirs(WHOLE)))).toEqual([]);
+    // A few words are the step they're said at, whatever they have in them.
+    const few = give(NOTHING_YET, 'started', theirs('I rang him and it went fine in the end'));
+    expect(nextStep(few)).toBe('did');
+    // And so is a tap, as it's written for its own step.
+    expect(nextStep(give(NOTHING_YET, 'started', tap(WHOLE)))).toBe('did');
+    // One given anyway isn't "told already".
+    expect(toldAlready(give(all, 'ended', tap(first('ended'))))).toEqual(['did']);
+  });
+
+  it('asks nothing again that they passed, until they go back to it', () => {
+    const started = give(NOTHING_YET, 'started', tap(first('started')));
+    const passed = withoutStep(started, 'did');
+    expect(nextStep(passed)).toBe('ended');
+    expect(withoutStep(passed, 'did').passed).toEqual(['did']);
+    const answered = give(passed, 'did', tap(first('did')));
+    expect(answered.passed).toEqual([]);
+    expect(nextStep(withoutStep(answered, 'did'))).toBe('ended');
+  });
+
+  it('keeps the later taps that still fit, and all they said, where it’s about something else', () => {
+    const [one, two] = now().started.first;
+    let told = give(NOTHING_YET, 'started', tap(one));
+    told = give(told, 'did', tap(first('did')));
+    told = give(told, 'ended', theirs('he was right'));
+    // The same four steps go with any of these.
+    expect(give(told, 'started', tap(two)).given).toEqual({ ...told.given, started: tap(two) });
+    // A tap from behind "Something else" stays as well.
+    const quiet = give(told, 'did', tap(now().did.other[0] ?? ''));
+    expect(give(quiet, 'started', tap(two)).given.did).toEqual(quiet.given.did);
+    // One written for another moment alone goes.
+    const odd = give(told, 'did', tap('I salted the ramp'));
+    expect(give(odd, 'started', tap(two)).given).toEqual({
+      started: tap(two),
+      ended: theirs('he was right'),
+    });
+  });
+
+  it('is a story with two of its steps, or with anything in their own words', () => {
+    const started = give(NOTHING_YET, 'started', tap(first('started')));
+    expect(storyFrom(NOTHING_YET)).toBeUndefined();
+    expect(storyFrom(started)).toBeUndefined();
+    expect(storyFrom(withoutStep(withoutStep(started, 'did'), 'ended'))).toBeUndefined();
+    expect(storyFrom(give(started, 'ended', tap(first('ended'))))).toEqual({
+      started: tap(first('started')),
+      did: null,
+      ended: tap(first('ended')),
+    });
+    expect(storyFrom(give(NOTHING_YET, 'started', theirs('the ramp iced over')))).toEqual({
+      started: theirs('the ramp iced over'),
+      did: null,
+      ended: null,
+    });
+  });
+});

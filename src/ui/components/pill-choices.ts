@@ -1,6 +1,8 @@
 export interface PillChoice {
   id: string;
   words: string;
+  /** Whether it's the way to others, such as "Something else", and no answer itself. */
+  isQuiet?: boolean;
 }
 
 /**

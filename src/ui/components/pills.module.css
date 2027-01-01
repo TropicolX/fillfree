@@ -42,6 +42,11 @@
   border-color: var(--panel-muted);
 }
 
+/* The way to other choices, which answers nothing itself, sits back from those that do. */
+.pill[data-quiet]:not([data-picked]) {
+  color: var(--panel-muted);
+}
+
 .pill[data-focus-visible] {
   outline: var(--focus-width) solid var(--focus);
   outline-offset: var(--focus-offset);
@@ -125,6 +130,30 @@
 /* A choice too long to share a row, or a window too narrow for two: one each. */
 .pills[data-stacked] {
   grid-template-columns: minmax(0, 1fr);
+}
+
+/* Whole sentences: lighter and closer, so four of them read as a list and not as four headlines. */
+.pills[data-sentences] {
+  gap: var(--space-2);
+}
+
+.pills[data-sentences] > .pill {
+  min-height: var(--target);
+  border-radius: calc(var(--target) / 2);
+  font: var(--type-question);
+}
+
+.pills[data-sentences] .face {
+  gap: var(--space-1);
+  padding-inline: var(--space-4) var(--space-3);
+}
+
+.pills[data-sentences] .words {
+  text-wrap: pretty;
+}
+
+.pills[data-sentences] > .pill:not([data-picked]) .words {
+  margin-right: calc(var(--space-1) + var(--answer-check));
 }
 
 @media (width <= 560px) {

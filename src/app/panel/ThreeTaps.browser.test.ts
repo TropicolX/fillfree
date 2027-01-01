@@ -1,0 +1,324 @@
+import { createElement } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import '../../ui/tokens.css';
+import '../../ui/base.css';
+import type { Steps, Where } from '../../bank/entry';
+import type { Profile } from '../../profiles/profile';
+import { ownChoices } from '../../questions/choices/choices';
+import { fakeRecognition } from '../../speech/fake-recognition';
+import type { Speech } from '../../ui/components/SayIt';
+import { fromMenu, inMenu } from './more-menu.fixture';
+import { wheresFrom } from './story';
+import { choicesAt } from './three-taps';
+import { ThreeTaps } from './ThreeTaps';
+
+/* The three-taps card on its own (SPEC 4.14), with what a made-up person taps and says. */
+
+const QUESTION = 'Tell us about a time you disagreed with a teammate.';
+const PROFILE = {
+  experience: [
+    { id: 'j1', company: 'Kelpline Ports', title: 'Backend Developer', current: true },
+    { id: 'j2', company: 'Harbour Ferries', title: 'Nurse', start: '2019-02', end: '2021-03' },
+  ],
+} as unknown as Profile;
+const SOFTWARE = ownChoices(QUESTION, { work: 'software' });
+const [ABOUT] = SOFTWARE.about.first;
+const [DID] = SOFTWARE.did.first;
+const [ENDED] = SOFTWARE.ended.first;
+const WHOLE =
+  'My mate wanted to move the night sailing and I didn’t, so I rang him and we talked it through. In the end we moved it and it went fine.';
+
+let root: Root | undefined;
+
+beforeEach(async () => {
+  await page.viewport(414, 896);
+});
+
+afterEach(() => {
+  root?.unmount();
+  root = undefined;
+  document.body.replaceChildren();
+});
+
+function show({
+  at = 'job:Kelpline Ports',
+  writes = true,
+  takeFocus = false,
+  canTurnOff = true,
+  speech,
+}: {
+  at?: string | null;
+  writes?: boolean;
+  takeFocus?: boolean;
+  canTurnOff?: boolean;
+  speech?: Speech;
+} = {}) {
+  const done: [Steps, Where | undefined][] = [];
+  const typed: (Steps | undefined)[] = [];
+  const said: string[] = [];
+  const host = document.createElement('div');
+  document.body.append(host);
+  const shown = createRoot(host);
+  root = shown;
+  flushSync(() => {
+    shown.render(
+      createElement(ThreeTaps, {
+        question: QUESTION,
+        places: { ...wheresFrom(PROFILE), first: at ?? undefined },
+        choicesAt: choicesAt(QUESTION, PROFILE),
+        writes,
+        takeFocus,
+        speech,
+        onDone: (steps, where) => done.push([steps, where]),
+        onSkip: () => said.push('skipped'),
+        onType: (steps) => typed.push(steps),
+        ...(canTurnOff ? { onNotAsked: () => said.push('not asked') } : {}),
+      }),
+    );
+  });
+  return { done, typed, said };
+}
+
+const press = (name: string | RegExp) => userEvent.click(page.getByRole('button', { name }));
+const line = () => page.getByRole('textbox');
+const choices = () =>
+  page
+    .getByRole('group')
+    .getByRole('button')
+    .elements()
+    .map(({ textContent }) => textContent);
+const soFar = () =>
+  page
+    .getByRole('list', { name: 'Your story so far' })
+    .getByRole('button')
+    .elements()
+    .map(({ textContent }) => textContent);
+const tap = (words: string) => ({ words, by: 'tap' });
+const theirs = (words: string) => ({ words, by: 'them' });
+const KELPLINE = { kind: 'job', name: 'Kelpline Ports' };
+
+describe('a story told in three taps', () => {
+  it('is what it was about, what they did and how it ended, and then it’s done', async () => {
+    const { done } = show();
+    await expect.element(page.getByText('Three taps, then I’ll write it.')).toBeVisible();
+    await expect.element(page.getByText('1 of 3')).toBeVisible();
+    await expect.element(page.getByRole('group', { name: 'What was it about?' })).toBeVisible();
+    expect(choices()).toEqual([...SOFTWARE.about.first, 'Something else']);
+    await press(ABOUT);
+    await expect.element(page.getByRole('group', { name: 'What did you do?' })).toBeVisible();
+    await expect.element(page.getByText('2 of 3')).toBeVisible();
+    await expect.element(page.getByText('Three taps, then I’ll write it.')).not.toBeInTheDocument();
+    // What comes next takes the keyboard.
+    await expect.element(page.getByRole('button', { name: DID })).toHaveFocus();
+    expect(soFar()).toEqual([`${ABOUT}Change`]);
+    await press(DID);
+    await expect.element(page.getByRole('group', { name: 'How did it end?' })).toBeVisible();
+    expect(soFar()).toEqual([`${ABOUT}Change`, `${DID}Change`]);
+    expect(done).toEqual([]);
+    await press(ENDED);
+    expect(done).toEqual([[{ started: tap(ABOUT), did: tap(DID), ended: tap(ENDED) }, KELPLINE]]);
+    // It's past pressing, till the question's own card takes its place.
+    expect(document.querySelector('section')?.inert).toBe(true);
+  });
+
+  it('has four quieter ones behind “Something else”, and then their own words', async () => {
+    const { done } = show();
+    await press('Something else');
+    await expect.element(page.getByRole('button', { name: 'None of these' })).toBeVisible();
+    expect(choices()).toEqual([...SOFTWARE.about.other, 'None of these']);
+    await press('None of these');
+    await expect.element(line()).toHaveFocus();
+    expect(document.querySelectorAll('[role="group"]')).toHaveLength(0);
+    // As tall as a few lines, as it's all there is.
+    expect(line().element().getBoundingClientRect().height).toBeGreaterThan(80);
+    await press('Show the choices');
+    await expect.element(page.getByRole('button', { name: 'Something else' })).toBeVisible();
+    await press('Something else');
+    const [quiet = ''] = SOFTWARE.about.other;
+    await press(quiet);
+    // What goes with a quieter moment comes first after one.
+    const after = ownChoices(QUESTION, { work: 'software', about: quiet });
+    await press(after.did.first[0]);
+    // Back at it, the quieter ones are there with the one they tapped.
+    await press(new RegExp(quiet));
+    await expect.element(page.getByRole('button', { name: quiet })).toHaveFocus();
+    expect(choices()).toContain('None of these');
+    expect(document.querySelector('[data-picked]')?.textContent).toBe(quiet);
+    await press('Keep it');
+    await press(after.ended.first[0]);
+    expect(done).toHaveLength(1);
+  });
+
+  it('takes their own words at any step, over a tap', async () => {
+    const { done } = show();
+    await expect.element(page.getByRole('button', { name: 'Next' })).not.toBeInTheDocument();
+    await userEvent.fill(line(), '  the ramp iced over  ');
+    await press('Next');
+    await expect.element(page.getByText('2 of 3')).toBeVisible();
+    await expect.element(line()).toHaveValue('');
+    await press(DID);
+    // Enter is its "Next", and with nothing in the line it's nothing.
+    await userEvent.click(line());
+    await userEvent.keyboard('{Enter}');
+    expect(done).toEqual([]);
+    await userEvent.keyboard('he was right{Enter}');
+    expect(done).toEqual([
+      [
+        { started: theirs('the ramp iced over'), did: tap(DID), ended: theirs('he was right') },
+        KELPLINE,
+      ],
+    ]);
+  });
+
+  it('is done at once where they tell it all in one go', async () => {
+    const { Class, hears } = fakeRecognition();
+    const { done } = show({
+      speech: {
+        Class,
+        hearing: { kind: 'device' },
+        agreed: true,
+        onAgreed: () => undefined,
+      },
+    });
+    await press('Say it');
+    hears(WHOLE);
+    await expect.element(line()).toHaveValue(WHOLE);
+    await press('Next');
+    expect(done).toEqual([[{ started: theirs(WHOLE), did: null, ended: null }, KELPLINE]]);
+  });
+
+  it('goes back to a step from what they tapped, with the rest kept', async () => {
+    const { done } = show();
+    await press(ABOUT);
+    await press(DID);
+    await userEvent.fill(line(), 'he was');
+    await press(new RegExp(ABOUT));
+    await expect.element(page.getByText('1 of 3')).toBeVisible();
+    await expect.element(page.getByRole('button', { name: ABOUT })).toHaveFocus();
+    // The promise is for before they start.
+    await expect.element(page.getByText('Three taps, then I’ll write it.')).not.toBeInTheDocument();
+    const [, other] = SOFTWARE.about.first;
+    await press(other);
+    // What they did still fits, so it's on to how it ended, with what they'd begun to say.
+    await expect.element(page.getByText('3 of 3')).toBeVisible();
+    await expect.element(line()).toHaveValue('he was');
+    expect(soFar()).toEqual([`${other}Change`, `${DID}Change`]);
+    await press(ENDED);
+    expect(done[0]?.[0]).toEqual({ started: tap(other), did: tap(DID), ended: tap(ENDED) });
+  });
+
+  it('shows their own words again where they go back to them', async () => {
+    show();
+    await userEvent.fill(line(), 'the ramp iced over');
+    await press('Next');
+    await press(/the ramp iced over/);
+    await expect.element(line()).toHaveValue('the ramp iced over');
+    await expect.element(line()).toHaveFocus();
+    expect(document.querySelector('[data-picked]')).toBeNull();
+  });
+
+  it('is at the job they have now, and at another where they say so', async () => {
+    const { done } = show();
+    await expect.element(page.getByText('At Kelpline Ports')).toBeVisible();
+    await press('Somewhere else');
+    await expect.element(page.getByRole('group', { name: 'Where was it?' })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Kelpline Ports' })).toHaveFocus();
+    await press('Harbour Ferries');
+    await expect.element(page.getByText('At Harbour Ferries')).toBeVisible();
+    const nurse = ownChoices(QUESTION, { work: 'care' });
+    expect(choices()).toEqual([...nurse.about.first, 'Something else']);
+    await press('Somewhere else');
+    await press('Outside work');
+    await expect.element(page.getByText('Outside work')).toBeVisible();
+    const anyones = ownChoices(QUESTION).about.first;
+    await press(anyones[0]);
+    await press(DID);
+    await press(ENDED);
+    expect(done[0]?.[1]).toEqual({ kind: 'outside-work', name: 'Outside work' });
+  });
+
+  it('is nowhere in particular with no job on their resume, unless they say', async () => {
+    const { done } = show({ at: null });
+    expect(choices()).toEqual([...ownChoices(QUESTION).about.first, 'Something else']);
+    await expect.element(page.getByRole('button', { name: 'Say where it was' })).toBeVisible();
+    await userEvent.fill(line(), WHOLE);
+    await press('Next');
+    expect(done[0]?.[1]).toBeUndefined();
+  });
+
+  it('can be skipped: the card before anything’s told, and a step after', async () => {
+    const first = show();
+    await press('Skip');
+    expect(first.said).toEqual(['skipped']);
+    root?.unmount();
+
+    const { done, said } = show();
+    await press(ABOUT);
+    await press('Skip');
+    // A step they passed says so, and can still be answered.
+    expect(soFar()).toEqual([`${ABOUT}Change`, 'What did you do?Answer']);
+    await press(/What did you do/);
+    await press(DID);
+    await press('Skip');
+    expect(done[0]?.[0]).toEqual({ started: tap(ABOUT), did: tap(DID), ended: null });
+    expect(said).toEqual([]);
+  });
+
+  it('is no story with one tap alone', async () => {
+    const { done, said } = show();
+    await press(ABOUT);
+    await press('Skip');
+    await press('Skip');
+    expect(done).toEqual([]);
+    expect(said).toEqual(['skipped']);
+  });
+
+  it('has the rarer ways past it in its menu', async () => {
+    const taps = show();
+    expect(await inMenu()).toEqual([
+      'I’ll write the answer myself',
+      'Don’t ask me for stories again',
+    ]);
+    await fromMenu('Don’t ask me for stories again');
+    expect(taps.said).toEqual(['not asked']);
+    await press(ABOUT);
+    await press(DID);
+    // Taps alone aren't the start of what they'd write.
+    await fromMenu('I’ll write the answer myself');
+    expect(taps.typed).toEqual([undefined]);
+    root?.unmount();
+
+    const { typed } = show({ canTurnOff: false });
+    expect(await inMenu()).toEqual(['I’ll write the answer myself']);
+    await press(ABOUT);
+    await userEvent.fill(line(), 'I rang him ');
+    await fromMenu('I’ll write the answer myself');
+    expect(typed).toEqual([{ started: tap(ABOUT), did: theirs('I rang him'), ended: null }]);
+  });
+
+  it('says what the taps come to where no AI writes it, and takes the keyboard where asked', async () => {
+    show({ writes: false, takeFocus: true });
+    await expect.element(page.getByText('Three taps, and there’s your answer.')).toBeVisible();
+    await expect.element(page.getByRole('heading', { name: QUESTION })).toHaveFocus();
+  });
+
+  it('keeps inside a narrow panel, each thing to press a whole target tall', async () => {
+    await page.viewport(320, 896);
+    show();
+    await press(ABOUT);
+    await press(DID);
+    const card = document.querySelector('section');
+    const edge = card?.getBoundingClientRect().right ?? 0;
+    for (const each of card?.querySelectorAll('button, textarea') ?? []) {
+      const { right, height } = each.getBoundingClientRect();
+      expect(right, each.textContent).toBeLessThanOrEqual(edge);
+      expect(height, each.textContent).toBeGreaterThanOrEqual(44);
+    }
+    // What they tapped is cut to its one line, not wrapped.
+    const [took] = page.getByRole('list').getByRole('button').elements();
+    expect(took?.getBoundingClientRect().height).toBe(44);
+  });
+});
