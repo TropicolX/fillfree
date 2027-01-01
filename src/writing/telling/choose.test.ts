@@ -384,7 +384,9 @@ describe('the one that’s taken', () => {
     // All there is of a sentence goes with it, unless a part of the question has nothing else.
     expect(ending('I’m still really proud of that.')).toBe(ending(''));
     expect(ending('I’m still really proud of that.', {}, 2)).toContain('proud');
-    // It's somebody else's, more than that, or theirs: they said it themselves.
+    // Two sentences in one have one full stop left.
+    expect(cut(ending(`${sailed} And I was really happy with it.`))).toBe(sailed);
+    // It's somebody else's, not pleasure, what happened too, or theirs: they said it themselves.
     for (const kept of [
       'The crew said they were happy with it.',
       'It sailed and I was glad to hand over the keys.',
@@ -394,6 +396,13 @@ describe('the one that’s taken', () => {
       'It sailed late, which made me less happy.',
       'It sailed late, which was the part I was least happy about.',
       'It sailed late, and the crossing was good enough for them.',
+      'It sailed late, which was still not great.',
+      'It sailed late, and I was really not happy about it.',
+      'It sailed late, and it was no good.',
+      'It sailed late, which was far from good.',
+      'It sailed late, which was hardly great.',
+      'It sailed late, and I was just glad that nobody missed the crossing.',
+      'I was glad it still sailed.',
     ])
       expect(cut(ending(kept)), kept).toBe(kept);
     const facts = [{ tells: 'said' as const, text: 'It sailed late. I was proud of the crew.' }];

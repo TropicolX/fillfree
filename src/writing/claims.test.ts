@@ -98,6 +98,7 @@ describe('the claims some words make beyond theirs', () => {
     ])
       expect(claimsIn(others, THEIRS), others).toEqual([]);
     // But what they did to it, what they are, and what they did beside someone, is theirs.
+    expect(claimsIn('There were six crew and they were led by me.', THEIRS)).toEqual(['led']);
     expect(claimsIn('It was the crossing I led.', THEIRS)).toEqual(['led']);
     expect(claimsIn('It was the crossing I ran.', THEIRS)).toEqual(['ran']);
     expect(claimsIn('I was the one who led the crossing.', THEIRS)).toEqual(['led']);
