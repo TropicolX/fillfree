@@ -56,11 +56,8 @@
     --typed-ease: linear;
     --wiped-at: calc(var(--moment-stagger) * 3 + var(--pace) * var(--letters, 0));
 
-    white-space: pre;
-  }
-
-  .landing.written {
     position: relative;
+    white-space: pre;
     clip-path: inset(0 calc(100% - var(--landed-typed)) 0 0);
     animation:
       typed var(--typed-for) var(--typed-ease) var(--typed-at) both,

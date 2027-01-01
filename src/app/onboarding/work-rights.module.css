@@ -7,7 +7,6 @@
   gap: var(--space-4-5);
 }
 
-/* "Save" and "Ask me when it comes up", a step further down than the form's other parts. */
 /* The rows are one list inside the card, set apart by hairlines, not cards of their own. */
 .rows {
   display: flex;
