@@ -113,19 +113,22 @@ export function queueServices(): (item: QueueItem, tabId: number) => AgentServic
       openings: async (question, _, kind) =>
         openingsFor(await records.list(), question, item.address, kind),
       write: async (answering, stop) =>
-        inTurn(settings, await withPostingAt(answering, item.address, item.title), (told) =>
-          writeAnswer(told, (task) =>
-            runOnYourAi(task, {
-              connections,
-              build: (connection) => providerFor(connection, working),
-              log: usage,
-              ...(application === undefined ? {} : { application }),
-              signal: AbortSignal.any([
-                AbortSignal.timeout(WRITING_TAKES_AT_MOST),
-                ...(stop === undefined ? [] : [stop]),
-              ]),
-            }),
-          ),
+        inTurn(
+          settings,
+          await withPostingAt(answering, item.address, { job: item.title }),
+          (told) =>
+            writeAnswer(told, (task) =>
+              runOnYourAi(task, {
+                connections,
+                build: (connection) => providerFor(connection, working),
+                log: usage,
+                ...(application === undefined ? {} : { application }),
+                signal: AbortSignal.any([
+                  AbortSignal.timeout(WRITING_TAKES_AT_MOST),
+                  ...(stop === undefined ? [] : [stop]),
+                ]),
+              }),
+            ),
         ),
     });
   };

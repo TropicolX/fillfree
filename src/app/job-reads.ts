@@ -11,6 +11,9 @@ import { tellsStory } from '../writing/telling/tell';
 import type { Answering } from '../writing/write';
 import { readOnce } from './panel/read-once';
 
+/** What an application is called: by its page's title, which a board writes the company in too, or its job's own. */
+export type Called = { page: string } | { job: string };
+
 /**
  * What fillfree reads of the job at an application's address, the same in the side panel and in
  * the queue: its posting, read from its board once, or again after a read that gave nothing; the
@@ -51,11 +54,14 @@ export function jobReads({
   /** The job an application's page is for, as a story's request shows it: none where nothing's known. */
   const jobOf = async (
     address: string,
-    title: string,
+    called: Called,
     parts: readonly PostingPart[] | undefined,
   ) => {
     const company = await companyAt(address);
-    const named = jobOfTitle(title, address, company?.names);
+    const named =
+      'job' in called
+        ? { title: called.job, company: undefined }
+        : jobOfTitle(called.page, address, company?.names);
     const job = {
       title: named.title,
       company: company?.name ?? named.company ?? '',
@@ -64,7 +70,7 @@ export function jobReads({
     return Object.values(job).every((words) => words === '') ? undefined : job;
   };
   /**
-   * A draft at an application's page (its address, and its tab's title), given what's known of its
+   * A draft at an application's page (its address, and what it's called), given what's known of its
    * job. A story's has the job, for its request to show who's reading (SPEC 4.14). Any has its
    * posting where the question's own words can't tell its language ("Answers are in the language of
    * the question or posting"): "Erzähl uns von dir." on a posting in German is answered in German.
@@ -74,7 +80,7 @@ export function jobReads({
   const withPostingAt = async (
     answering: Answering,
     address: string | undefined,
-    title = '',
+    called: Called = { page: '' },
   ): Promise<Answering> => {
     const asksLanguage = languageOf(answering.question) === undefined;
     const isStory = tellsStory(answering);
@@ -86,7 +92,7 @@ export function jobReads({
         return undefined;
       },
     );
-    const job = isStory ? await jobOf(address, title, parts) : undefined;
+    const job = isStory ? await jobOf(address, called, parts) : undefined;
     return {
       ...answering,
       ...(job === undefined ? {} : { shown: { ...answering.shown, job } }),
