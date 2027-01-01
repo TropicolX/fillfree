@@ -1,0 +1,195 @@
+import { z } from 'zod';
+import { buildMessages, type PageText } from '../../ai/prompt';
+import type { Task } from '../../ai/run-task';
+import { logger } from '../../lib/logger';
+import { habitsIn } from '../../writing/habits';
+import { curled } from '../../writing/made-up-words';
+import { storyKindOf } from '../themes';
+import { AFTER, type Four } from './by-theme';
+import { FOR_ANYONE } from './for-anyone';
+import { BY_WORK, type LineOfWork } from './line-of-work';
+
+/*
+ * What someone can tap to tell a story, as their AI suggests it from their resume and the job
+ * (SPEC 4.14, "The choices fit the person's work, this job and the question"). One request brings
+ * all three steps: four moments, each with what they may have done and how it may have ended. None
+ * of it happened until it's tapped, and code holds every line before anybody sees it: what it
+ * refuses gives way to fillfree's own line at that place, so a step always has its four.
+ */
+
+/** One way the story could go: what it was about, then what they can tap after it. */
+export interface Moment {
+  about: string;
+  did: Four;
+  ended: Four;
+}
+export type Moments = readonly [Moment, Moment, Moment, Moment];
+
+/** What the choices are suggested from: all of it already fit to send. */
+export interface SuggestFrom {
+  /** The question as the form asks it. */
+  question: string;
+  /** Their resume, in words. */
+  resume: string;
+  /** Where the story is from, as the card says it ("Fleet planner at Kelpline Ports"). */
+  where?: string | undefined;
+  /** Their line of work there, for fillfree's own line where one of theirs can't be shown. */
+  work?: LineOfWork | undefined;
+  job?: { title: string; company: string; posting: string } | undefined;
+}
+
+export const ModelMoments = z.object({
+  moments: z.array(
+    z.object({
+      moment: z.string().describe('how it started, and no more'),
+      did: z.array(z.string()).describe('four things they may have done'),
+      ended: z.array(z.string()).describe('four ways it may have ended, from good to not so good'),
+    }),
+  ),
+});
+export type ModelMoments = z.infer<typeof ModelMoments>;
+
+export const SUGGEST_SYSTEM = [
+  'A person is answering a question on a job application by tapping, not typing. You suggest what they can tap. Nothing you suggest is true until they tap it, so suggest ordinary things that happen to most people in their line of work. The right person should read one and think “oh yes, that”.',
+  'Give four moments. Each is one small, concrete situation from the work on their resume, as they would say it to a friend: what the thing was, who else was in it by their role, and what made it hard. “A teammate wanted to rewrite a page right before a release”, never “A disagreement about priorities”. It says only how it started: not what they did, nor how it ended. Make the four different in what they are about, and let one or two be close to what this job is like.',
+  'For each moment give four things they may have done, each with the small real detail that makes it believable: why they went that way, or what they found when they looked. Each is one plain action they would remember doing: what they said, asked, checked, made or moved, and how. “I stopped replying to comments and called them”, never “I communicated clearly”. Make the four really different. One of them is modest: they asked someone else, waited, or went along with it.',
+  'For each moment give four ways it ended, from good to not so good. Each says what was different afterwards, in plain words, with the small real detail: what the trouble turned out to be, which part was done and which was left. One is mixed, such as the other person being partly right or only part of it being sorted. One is that it did not really work out. Each must make sense whichever of the four things they did, so never refer to one of them. No feelings and no lessons.',
+  'Each is one sentence in the first person, 8 to 15 words, in everyday words with contractions, and starts with a small everyday word, not a grand one. No numbers, no names of people or companies, no dates, no dashes or brackets, no job-advert words (stakeholder, solution, proactive, ensure, implement). Nothing so serious that nobody would tell an employer. Only use tools, places and people their resume or their line of work makes likely, and never say they had a duty their resume does not suggest.',
+].join('\n\n');
+
+/** The most characters sent of the posting, and of a title or a company's name. */
+const MOST_POSTING = 3_000;
+const MOST_NAME = 300;
+
+const page = (source: string, text: string): PageText[] =>
+  text.trim() === '' ? [] : [{ source, text: text.trim() }];
+
+/** The one request for a story's choices, sent as the form is read. */
+export function suggestTask({ question, resume, where, job }: SuggestFrom): Task<ModelMoments> {
+  const pages = [
+    ...page('their resume', resume),
+    ...page(
+      'the job they’re applying for',
+      [job?.title ?? '', job?.company ?? '']
+        .map((one) => one.trim().slice(0, MOST_NAME))
+        .filter((one) => one !== '')
+        .join(', at '),
+    ),
+    ...page('what its posting says', job?.posting.slice(0, MOST_POSTING) ?? ''),
+    ...page('where all four moments happened', where?.slice(0, MOST_NAME) ?? ''),
+    ...page('the question on the form', question),
+  ];
+  const size = pages.reduce((sum, { text }) => sum + text.length, 0);
+  return {
+    // Shown in Usage as "Suggest what to tap".
+    name: 'suggest what to tap',
+    needs: { strong: true, structured: true, inputTokens: 900 + Math.ceil(size / 3) },
+    async run(provider, signal) {
+      const answer = await provider.structured({
+        messages: buildMessages({
+          system: SUGGEST_SYSTEM,
+          task: 'Suggest what they can tap to answer the question on the form.',
+          pages,
+        }),
+        name: 'story_choices',
+        schema: ModelMoments,
+        // Nobody waits for it, and a free AI that thinks it over comes too late to be shown.
+        thinking: 'off',
+        ...(signal === undefined ? {} : { signal }),
+      });
+      return {
+        value: answer.value,
+        model: answer.model,
+        ...(answer.usage ? { usage: answer.usage } : {}),
+      };
+    },
+  };
+}
+
+/** The most characters of a choice: four lines of a pill in the narrowest panel. */
+const LONGEST = 100;
+/** A choice of one or two words says nothing that happened. */
+const FEWEST_WORDS = 4;
+/** The fewest moments of theirs worth showing in place of fillfree's own. */
+const FEWEST_MOMENTS = 2;
+
+const wordsIn = (text: string) => text.match(/[\p{L}\p{N}][\p{L}\p{N}’+#./-]*/gu) ?? [];
+
+/** A line as a pill shows it: no full stop or quotes round it, and a capital first. */
+function asShown(line: string): string {
+  const plain = curled(line)
+    .replace(/\s+/gu, ' ')
+    .replace(/^[\s“”"]+|[\s“”".!]+$/gu, '');
+  return plain.charAt(0).toUpperCase() + plain.slice(1);
+}
+
+/**
+ * Whether a line can be shown: short, one plain sentence with no figure, no name their resume
+ * doesn't have, and nothing of a machine's way of putting it.
+ */
+function canShow(line: string, known: ReadonlySet<string>): boolean {
+  const words = wordsIn(line);
+  return (
+    line.length <= LONGEST &&
+    words.length >= FEWEST_WORDS &&
+    !/[\p{N}()[\]{}<>:;/—–]|[.!?] |\?$/u.test(line) &&
+    words
+      .slice(1)
+      .every((word) => !/^\p{Lu}/u.test(word) || /^I(?:’|$)/u.test(word) || known.has(word)) &&
+    habitsIn(`${line}.`).length === 0
+  );
+}
+
+/**
+ * The four moments the card offers from what their AI suggested, each step with its four. Nothing
+ * where fewer than two of its moments can be shown, and fillfree's own are then the better ones.
+ */
+export function momentsHeld(
+  { moments }: ModelMoments,
+  { question, resume, work }: Pick<SuggestFrom, 'question' | 'resume' | 'work'>,
+): Moments | undefined {
+  const kind = storyKindOf(question);
+  const own = (work === undefined ? FOR_ANYONE : BY_WORK[work])[kind];
+  const known = new Set(wordsIn(curled(resume)));
+  const seen = new Set<string>();
+  const held = (line: string | undefined): string | undefined => {
+    const shown = asShown(line ?? '');
+    if (!canShow(shown, known) || seen.has(shown)) return undefined;
+    seen.add(shown);
+    return shown;
+  };
+  let theirs = 0;
+  const four = <T>(one: (at: 0 | 1 | 2 | 3) => T): readonly [T, T, T, T] => [
+    one(0),
+    one(1),
+    one(2),
+    one(3),
+  ];
+  const all = four((at) => {
+    const moment = moments[at];
+    const about = held(moment?.moment);
+    if (moment === undefined || about === undefined) return { about: own[at], ...AFTER[kind] };
+    theirs += 1;
+    return {
+      about,
+      did: four((each) => held(moment.did[each]) ?? AFTER[kind].did[each]),
+      ended: four((each) => held(moment.ended[each]) ?? AFTER[kind].ended[each]),
+    };
+  });
+  return theirs < FEWEST_MOMENTS ? undefined : all;
+}
+
+/**
+ * What a story's card can offer from the person's AI (`ask` runs the request), held in code.
+ * Nothing where it fails or there's no AI: fillfree's own are there without it.
+ */
+export async function momentsFor(
+  from: SuggestFrom,
+  ask: (task: Task<ModelMoments>) => Promise<ModelMoments>,
+): Promise<Moments | undefined> {
+  const suggested = await ask(suggestTask(from)).catch((error: unknown) => {
+    logger.warn('Panel: their AI couldn’t suggest what to tap', error);
+    return undefined;
+  });
+  return suggested === undefined ? undefined : momentsHeld(suggested, from);
+}
