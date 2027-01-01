@@ -110,8 +110,8 @@ const GERMAN_OPENS =
  * and only what a version says each sentence is from can say what it keeps.
  */
 const isTranslated = ({ facts, language }: Telling): boolean => {
-  const its = languageOf(facts.map(({ text }) => text).join('\n'));
-  return its !== undefined && its !== language;
+  const its = languageOf(facts.map(({ text }) => text).join('\n')) ?? 'en';
+  return its !== language;
 };
 
 /**
