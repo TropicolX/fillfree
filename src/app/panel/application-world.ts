@@ -127,6 +127,9 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
     shares: [],
     shareFails: false,
     turnedOff: [],
+    moments: [],
+    momentsAsked: [],
+    momentsHeld: null,
     views: [],
     viewsAsked: [],
     viewsHeld: null,
@@ -415,6 +418,16 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
         return held === null
           ? Promise.resolve(save())
           : new Promise<void>((go) => held.push(go)).then(save);
+      },
+      suggest: (question, where, application) => {
+        world.momentsAsked.push([question, where]);
+        world.askedFor.push(['moments', application]);
+        const read = () =>
+          world.moments === 'fails'
+            ? Promise.reject(new Error('The AI didn’t answer.'))
+            : Promise.resolve(world.moments);
+        const held = world.momentsHeld;
+        return held === null ? read() : new Promise<void>((go) => held.push(go)).then(read);
       },
       settle: (id, settled) => {
         if (world.cannotSettle) return Promise.reject(new Error('The store can’t be written to.'));

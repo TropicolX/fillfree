@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { Moment } from '../../questions/choices/suggested';
 import type { Sorted } from '../../questions/sort';
 import type { Checked } from '../../writing/checked';
 import type { Answering } from '../../writing/write';
@@ -17,6 +18,14 @@ const CHECKED: Checked = { ok: true, words: 'I kept the ferry running.', broken:
 const SORTED: Sorted = { kind: 'about-you', asked: true, taps: ['Teaching the crew'] };
 const NOW = 'What draws you to Coastal Crossings?';
 const THEN = 'Why do you want to work at Harbour Ferries?';
+const DISAGREED = 'Tell us about a time you disagreed with a teammate.';
+const MOMENTS: readonly Moment[] = [
+  {
+    about: 'The mate wanted to sail early and I didn’t',
+    did: ['I rang the bridge', 'I asked the mate why', 'I checked the tide', 'I went with it'],
+    ended: ['We sailed on time', 'We sailed late', 'The mate was right', 'Nobody was happy'],
+  },
+];
 const WAYS = { does: ['Sort by deadline', 'Ask the skipper'], uses: [] };
 
 /** Every AI service, each a fake that answers as an AI would, and the hold over them. */
@@ -31,6 +40,7 @@ function services() {
   const ai = {
     asking: vi.fn(() => Promise.resolve(asking)),
     keep: vi.fn(() => Promise.resolve({ id: 'story-1' })),
+    suggest: vi.fn(() => Promise.resolve(MOMENTS)),
     views: vi.fn(() => Promise.resolve(['The crew comes first.'])),
     ways: vi.fn(() => Promise.resolve(WAYS)),
     sort: vi.fn(() => Promise.resolve(SORTED)),
@@ -44,7 +54,7 @@ function services() {
   };
   const hold = { now: true };
   const held = holding(() => hold.now, {
-    stories: { asking: ai.asking, keep: ai.keep },
+    stories: { asking: ai.asking, keep: ai.keep, suggest: ai.suggest },
     views: ai.views,
     ways: ai.ways,
     sort: ai.sort,
@@ -61,6 +71,7 @@ function services() {
 async function everyOne(held: AiServices) {
   return {
     canHear: (await held.stories?.asking())?.canHear,
+    suggested: await held.stories?.suggest?.(DISAGREED, 'Deckhand at Kelp Ferries', APPLICATION),
     views: await held.views?.('What matters most at sea?', APPLICATION),
     ways: await held.ways?.('How do you prioritise at sea?', APPLICATION),
     sorted: await held.sort?.('What will the crew learn from you?', APPLICATION),
@@ -79,6 +90,7 @@ describe('holding their AI (SPEC 2.4)', () => {
 
     expect(await everyOne(held)).toEqual({
       canHear: false,
+      suggested: [],
       views: [],
       ways: { does: [], uses: [] },
       sorted: 'held',
@@ -90,6 +102,7 @@ describe('holding their AI (SPEC 2.4)', () => {
       written: undefined,
     });
     for (const service of [
+      ai.suggest,
       ai.views,
       ai.ways,
       ai.sort,
@@ -122,6 +135,7 @@ describe('holding their AI (SPEC 2.4)', () => {
     hold.now = false;
     expect(await everyOne(held)).toEqual({
       canHear: true,
+      suggested: MOMENTS,
       views: ['The crew comes first.'],
       ways: WAYS,
       sorted: SORTED,
@@ -133,6 +147,7 @@ describe('holding their AI (SPEC 2.4)', () => {
       written: CHECKED,
     });
     for (const service of [
+      ai.suggest,
       ai.views,
       ai.ways,
       ai.sort,
@@ -144,6 +159,7 @@ describe('holding their AI (SPEC 2.4)', () => {
       ai.write,
     ])
       expect(service).toHaveBeenCalledOnce();
+    expect(ai.suggest).toHaveBeenCalledWith(DISAGREED, 'Deckhand at Kelp Ferries', APPLICATION);
 
     hold.now = true;
     expect((await everyOne(held)).written).toBeUndefined();

@@ -3,6 +3,7 @@ import { STEPS } from '../../bank/steps';
 import type { Profile } from '../../profiles/profile';
 import { choicesFor, type StepChoices } from '../../questions/choices/choices';
 import { workAt } from '../../questions/choices/line-of-work';
+import type { Moment } from '../../questions/choices/suggested';
 import { saysItEnded, toldBesides } from '../../questions/steps-told';
 import { storyKindOf, type StoryKind } from '../../questions/themes';
 
@@ -25,20 +26,18 @@ export const PROMPTS: Readonly<Record<StepName, string>> = {
 export type ChoicesAt = (told: {
   where: Where | undefined;
   about: string | undefined;
+  /** What their AI suggested for where it was, and whether that came with the card up. */
+  theirs?: readonly Moment[];
+  isLate?: boolean;
 }) => Readonly<Record<StepName, StepChoices>>;
 
-/** What can be tapped for a question, by someone with this profile and what their AI suggested. */
+/** What can be tapped for a question, by someone with this profile. */
 export const choicesAt =
-  (
-    question: string,
-    profile: Pick<Profile, 'experience'> | undefined,
-    suggested: Parameters<typeof choicesFor>[1] = {},
-  ): ChoicesAt =>
-  ({ where, about }) => {
+  (question: string, profile: Pick<Profile, 'experience'> | undefined): ChoicesAt =>
+  ({ where, ...told }) => {
     const { about: started, ...after } = choicesFor(question, {
-      ...suggested,
+      ...told,
       work: workAt(where, profile),
-      about,
     });
     return { started, ...after };
   };
@@ -63,6 +62,8 @@ export interface Begun {
   telling: Telling;
   typed: Readonly<Partial<Record<StepName, string>>>;
   place: string | undefined;
+  /** Whether it came up before what their AI suggested did. */
+  isLate: boolean;
 }
 
 /**

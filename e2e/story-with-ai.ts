@@ -27,7 +27,7 @@ export async function withTheirAi(context: BrowserContext, page: Page, extension
 
 /**
  * The story told on the panel beside the posting, up to its last tap, how it ended. Gives back the
- * card, and `answers`, which lets their AI answer what it's been asked: it says nothing until then.
+ * card, and `answers`, which lets their AI write the answer: it says nothing of it until then.
  */
 export async function tappedToItsEnd(panel: Page): Promise<{ card: Locator; answers: () => void }> {
   let asked = Promise.withResolvers<undefined>();
@@ -35,8 +35,10 @@ export async function tappedToItsEnd(panel: Page): Promise<{ card: Locator; answ
     const format = JSON.stringify(
       (route.request().postDataJSON() as { output_config?: unknown }).output_config ?? {},
     );
-    await asked.promise;
-    const answer = asksToTell(format) ? toldAs(TAPPED_TOLD) : {};
+    const tells = asksToTell(format);
+    // What could be tapped is asked for as the form is read, and the story is told without it.
+    if (tells) await asked.promise;
+    const answer = tells ? toldAs(TAPPED_TOLD) : {};
     await answerWith(route, [{ type: 'text', text: JSON.stringify(answer) }]);
   });
   await panel.getByRole('button', { name: 'Fill it' }).click();

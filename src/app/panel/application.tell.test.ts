@@ -120,6 +120,7 @@ describe('a capture card asked for on a question’s card', () => {
       telling: nothingYet(DISAGREED),
       typed: { started: 'Two of' },
       place: undefined,
+      isLate: false,
     };
     app.holdStory(begun);
     await app.tell('e5');

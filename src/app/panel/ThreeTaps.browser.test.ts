@@ -8,11 +8,12 @@ import '../../ui/base.css';
 import type { Steps, Where } from '../../bank/entry';
 import type { Profile } from '../../profiles/profile';
 import { ownChoices } from '../../questions/choices/choices';
+import type { Moment } from '../../questions/choices/suggested';
 import { fakeRecognition } from '../../speech/fake-recognition';
 import type { Speech } from '../../ui/components/SayIt';
 import { fromMenu, inMenu } from './more-menu.fixture';
 import { wheresFrom } from './story';
-import { choicesAt } from './three-taps';
+import { choicesAt, type Begun } from './three-taps';
 import { ThreeTaps } from './ThreeTaps';
 
 /* The three-taps card on its own (SPEC 4.14), with what a made-up person taps and says. */
@@ -30,6 +31,14 @@ const [DID] = SOFTWARE.did.first;
 const [ENDED] = SOFTWARE.ended.first;
 const WHOLE =
   'My mate wanted to move the night sailing and I didn’t, so I rang him and we talked it through. In the end we moved it and it went fine.';
+
+/** What their AI suggests for the job at Kelpline Ports. */
+const moment = (about: string): Moment => ({
+  about,
+  did: [`${about}: I asked`, `${about}: I waited`, `${about}: I rang`, `${about}: I left it`],
+  ended: [`${about}: fixed`, `${about}: half done`, `${about}: put off`, `${about}: no good`],
+});
+const THEIRS = ['A review', 'A rota', 'A release', 'A price'].map(moment);
 
 let root: Root | undefined;
 
@@ -49,12 +58,16 @@ function show({
   takeFocus = false,
   canTurnOff = true,
   speech,
+  suggests = [],
+  begun,
 }: {
   at?: string | null;
   writes?: boolean;
   takeFocus?: boolean;
   canTurnOff?: boolean;
   speech?: Speech;
+  suggests?: readonly Moment[];
+  begun?: Begun;
 } = {}) {
   const done: [Steps, Where | undefined][] = [];
   const typed: (Steps | undefined)[] = [];
@@ -64,23 +77,34 @@ function show({
   document.body.append(host);
   const shown = createRoot(host);
   root = shown;
-  flushSync(() => {
-    shown.render(
-      createElement(ThreeTaps, {
-        question: QUESTION,
-        places: { ...wheresFrom(PROFILE), first: at ?? undefined },
-        choicesAt: choicesAt(QUESTION, PROFILE),
-        writes,
-        takeFocus,
-        speech,
-        onDone: (steps, where) => done.push([steps, where]),
-        onSkip: () => said.push('skipped'),
-        onType: (steps) => typed.push(steps),
-        ...(canTurnOff ? { onNotAsked: (steps: Steps | undefined) => notAsked.push(steps) } : {}),
-      }),
-    );
-  });
-  return { done, typed, notAsked, said };
+  const kept: Begun[] = [];
+  const draw = (theirs: readonly Moment[]) => {
+    flushSync(() => {
+      shown.render(
+        createElement(ThreeTaps, {
+          question: QUESTION,
+          places: { ...wheresFrom(PROFILE), first: at ?? undefined },
+          choicesAt: choicesAt(QUESTION, PROFILE),
+          theirs,
+          begun,
+          onBegun: (now) => kept.push(now),
+          writes,
+          takeFocus,
+          speech,
+          onDone: (steps, where) => done.push([steps, where]),
+          onSkip: () => said.push('skipped'),
+          onType: (steps) => typed.push(steps),
+          ...(canTurnOff ? { onNotAsked: (steps: Steps | undefined) => notAsked.push(steps) } : {}),
+        }),
+      );
+    });
+  };
+  draw(suggests);
+  /** Their AI's suggestions come, with the card up. */
+  const comes = () => {
+    draw(THEIRS);
+  };
+  return { done, typed, notAsked, said, kept, comes };
 }
 
 const press = (name: string | RegExp) => userEvent.click(page.getByRole('button', { name }));
@@ -419,5 +443,85 @@ describe('a story told in three taps', () => {
     // What they tapped is cut to its one line, not wrapped.
     const [took] = page.getByRole('list').getByRole('button').elements();
     expect(took?.getBoundingClientRect().height).toBe(44);
+  });
+});
+
+describe('what their AI suggests', () => {
+  const [OWN, NEXT] = SOFTWARE.about.first;
+
+  it('is two of the first four, and goes on with what it wrote for the one they tap', async () => {
+    const { done } = show({ suggests: THEIRS });
+    expect(choices()).toEqual(['A review', 'A rota', OWN, NEXT, 'Something else']);
+    await press('Something else');
+    expect(choices().slice(0, 2)).toEqual(['A release', 'A price']);
+    await press('A price');
+    expect(choices()).toEqual([...moment('A price').did, 'Something else']);
+    await press('A price: I rang');
+    await press('A price: half done');
+    expect(done[0]?.[0]).toEqual({
+      started: tap('A price'),
+      did: tap('A price: I rang'),
+      ended: tap('A price: half done'),
+    });
+  });
+
+  it('changes nothing on show where it comes late, and is behind “Something else”', async () => {
+    const { comes } = show();
+    comes();
+    expect(choices()).toEqual([...SOFTWARE.about.first, 'Something else']);
+    await press('Something else');
+    expect(choices().slice(0, 2)).toEqual(['A review', 'A rota']);
+    await press('A rota');
+    expect(choices()).toEqual([...moment('A rota').did, 'Something else']);
+    // Back at it, it's there with the one they tapped.
+    await press('A rota Change');
+    expect(document.querySelector('[data-picked]')?.textContent).toBe('A rota');
+  });
+
+  it('keeps what they tapped among the choices where it comes after', async () => {
+    const { comes } = show();
+    await press('Something else');
+    const last = SOFTWARE.about.other[3] ?? '';
+    await press(last);
+    comes();
+    // Asking for other choices takes up what came, which goes before the quieter ones.
+    await press('Something else');
+    await press(new RegExp(`${last}.*Change`, 'u'));
+    expect(choices().slice(0, 2)).toEqual(['A review', 'A rota']);
+    expect(document.querySelector('[data-picked]')?.textContent).toBe(last);
+  });
+
+  it('changes nothing where it comes with the quieter four on show', async () => {
+    const { comes } = show();
+    await press('Something else');
+    comes();
+    expect(choices()).toEqual([...SOFTWARE.about.other, 'None of these']);
+    await press('None of these');
+    await press('Show the choices');
+    await press('Something else');
+    expect(choices().slice(0, 2)).toEqual(['A review', 'A rota']);
+  });
+
+  it('is for the job it was taken to be at alone', async () => {
+    show({ suggests: THEIRS });
+    await press('Somewhere else');
+    await press('Harbour Ferries');
+    const nurse = ownChoices(QUESTION, { work: 'care' });
+    expect(choices()).toEqual([...nurse.about.first, 'Something else']);
+    await press('Somewhere else');
+    await press('Kelpline Ports');
+    expect(choices()[0]).toBe('A review');
+  });
+
+  it('leaves the first four as they were on a card they’re back at', () => {
+    const first = show();
+    first.comes();
+    const left = first.kept.at(-1);
+    expect(left?.isLate).toBe(true);
+    root?.unmount();
+    document.body.replaceChildren();
+    const back = show({ suggests: THEIRS, ...(left === undefined ? {} : { begun: left }) });
+    expect(choices()).toEqual([...SOFTWARE.about.first, 'Something else']);
+    expect(back.kept.at(-1)?.isLate).toBe(true);
   });
 });

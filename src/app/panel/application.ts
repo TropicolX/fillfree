@@ -177,8 +177,8 @@ export function createApplication({
     return held === undefined ? next : rest;
   };
   const show = (next: Seen) => {
-    // With what came for the tap card meanwhile, which what waited on the page didn't see.
-    seen = tap.latest(heldIn(next));
+    // With what came for its capture card meanwhile, which what waited on the page didn't see.
+    seen = story.latest(tap.latest(heldIn(next)));
     for (const listener of listeners) listener();
   };
   // The latest look is the only one that counts: an older one that answers late is dropped.

@@ -5,7 +5,7 @@ import { expect, test } from './fixtures';
 import { giveResume, storedSetting } from './onboarding-steps';
 import { cardIn, GREENHOUSE_STORY, panelBeside, runStatus, skipTo } from './sites';
 import { hears, speechStandIn } from './speech-stand-in';
-import { TAPPED_TOLD, TAPS } from './three-taps';
+import { asksWhatToTap, SUGGESTED, TAPPED_TOLD, TAPS } from './three-taps';
 import { asksToTell, toldAs } from './told';
 
 /*
@@ -23,42 +23,52 @@ const SAID_TOLD =
   'The crew was short on the night run, so I ran the handover myself. I was worried we’d be late. In the end we sailed on time.';
 
 /**
- * Their Anthropic key's stand-in as the side panel asks it, which writes `told` from a story. Gives
- * back the body of each request made of it.
+ * Their Anthropic key's stand-in as the side panel asks it, which writes `told` from a story, and
+ * suggests `suggests` to tap, or nothing it can use. Gives back the body of each request made of it:
+ * `asked` for an answer, and `sought` for what to tap.
  */
-async function serveAnthropic(panel: Page, told: string) {
+async function serveAnthropic(context: BrowserContext, told: string, suggests: unknown) {
   const asked: string[] = [];
-  await panel.route('https://api.anthropic.com/**', async (route: Route) => {
+  const sought: string[] = [];
+  await context.route('https://api.anthropic.com/**', async (route: Route) => {
     const sent = route.request().postDataJSON() as { output_config?: unknown };
-    asked.push(JSON.stringify(sent));
-    const answer = asksToTell(JSON.stringify(sent.output_config ?? {})) ? toldAs(told) : {};
+    const shape = JSON.stringify(sent.output_config ?? {});
+    const isSought = asksWhatToTap(shape);
+    (isSought ? sought : asked).push(JSON.stringify(sent));
+    const answer = isSought ? suggests : asksToTell(shape) ? toldAs(told) : {};
     await answerWith(route, [{ type: 'text', text: JSON.stringify(answer) }]);
   });
-  return asked;
+  return { asked, sought };
 }
 
 /**
  * The side panel beside the posting, with Alex Rivera's resume and their AI, at the card, where
- * their AI writes `told`; `before` is what they do in fillfree's own pages first.
+ * their AI writes `told`; `before` is what they do in fillfree's own pages first, and `suggests`
+ * what their AI says could be tapped.
  */
 async function atTheCard(
   context: BrowserContext,
   page: Page,
   extensionId: string,
   told: string,
-  before: () => Promise<void> = () => Promise.resolve(),
+  {
+    before = () => Promise.resolve(),
+    suggests = {},
+  }: { before?: () => Promise<void>; suggests?: unknown } = {},
 ) {
   await speechStandIn(context);
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
   await giveResume(page, 'alex-rivera.pdf');
   await connectAnthropic(page, extensionId);
   await before();
+  // Before the panel's open, as it asks what could be tapped once it has read the form.
+  const requests = await serveAnthropic(context, told, suggests);
   const { panel, job } = await panelBeside(context, extensionId, GREENHOUSE_STORY);
-  const asked = await serveAnthropic(panel, told);
+  await expect.poll(() => requests.sought).toHaveLength(1);
   await panel.getByRole('button', { name: 'Fill it' }).click();
   await expect(runStatus(panel)).toHaveText(/^Filled/);
   await skipTo(panel, LED);
-  return { panel, job, asked, card: cardIn(panel) };
+  return { panel, job, ...requests, card: cardIn(panel) };
 }
 
 test.use({ grantedSites: [API_SITES.anthropic] });
@@ -106,6 +116,51 @@ test('asks for a story in three taps, and fills in its question with the answer 
   await expect(job.getByLabel(LED)).toHaveValue(TAPPED_TOLD);
 });
 
+test('offers what their AI suggests for their job among the first four, and what goes with the one they tap', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  const [screen, support] = SUGGESTED.moments;
+  const told =
+    'Two teams were drawing the same screen and neither knew. I took the parts people liked and drew one version, because I didn’t want to pick a side. We built one version and both teams used it.';
+  const { asked, sought, card } = await atTheCard(context, page, extensionId, told, {
+    suggests: SUGGESTED,
+  });
+
+  // Asked for with the job and their resume, and nothing to reach them by.
+  expect(sought[0]).toContain(LED);
+  expect(sought[0]).toContain('Senior Product Designer at Parcel');
+  expect(sought[0]).toContain('Harbour Pilot, at Practice Studio');
+  expect(sought[0]).not.toMatch(/Rivera|@/u);
+
+  await expect(
+    card.getByRole('group', { name: 'What was it about?' }).getByRole('button'),
+  ).toHaveText([
+    screen.moment,
+    support.moment,
+    'Everybody was using slightly different buttons and it looked a mess',
+    'Nobody was asking the people who used it what they thought',
+    'Something else',
+  ]);
+  await card.getByRole('button', { name: screen.moment }).click();
+  await expect(
+    card.getByRole('group', { name: 'What did you do?' }).getByRole('button'),
+  ).toHaveText([...screen.did, 'Something else']);
+  await card.getByRole('button', { name: screen.did[2] }).click();
+  await card.getByRole('button', { name: screen.ended[0] }).click();
+
+  // Only what they tapped goes on to be told.
+  await expect(card.getByRole('textbox', { name: LED })).toHaveValue(told);
+  expect(asked).toHaveLength(1);
+  for (const tapped of [screen.moment, screen.did[2], screen.ended[0]])
+    expect(asked[0]).toContain(tapped);
+  for (const not of [support.moment, screen.did[0], screen.ended[1]])
+    expect(asked[0]).not.toContain(not);
+  // And once only, as the form was read.
+  expect(sought).toHaveLength(1);
+});
+
 test('asks nothing more of somebody who says the whole story aloud at the first step', async ({
   context,
   page,
@@ -149,7 +204,7 @@ test('writes the answer as they chose in Settings: the spelling they picked, kep
       section.getByRole('radio', { name: 'Keep it close to how I said it' }),
     ).toBeChecked();
   };
-  const { asked, card } = await atTheCard(context, page, extensionId, SAID_TOLD, before);
+  const { asked, card } = await atTheCard(context, page, extensionId, SAID_TOLD, { before });
 
   // In their own words, as a tap has no way of saying it to keep to.
   await card.getByRole('textbox').fill(SAID);

@@ -11,6 +11,7 @@ import type { Answers, Step } from '../../engine/plan';
 import type { FormPage } from '../../engine/run';
 import type { FieldOption } from '../../page/snapshot/fields';
 import type { Profile } from '../../profiles/profile';
+import type { Moment } from '../../questions/choices/suggested';
 import type { QuestionKind } from '../../questions/kind-names';
 import type { Broken } from '../../questions/rules';
 import type { SiteName } from '../../report/report';
@@ -189,6 +190,16 @@ export interface PanelServices {
      * (DESIGN 6, "One thing first"). Left out, no question asks one.
      */
     settle?: (entryId: string, settled: Settled) => Promise<unknown>;
+    /**
+     * What their AI suggests could be tapped to tell a story for a question, from their resume and
+     * the job (SPEC 4.14): `where` is where it's taken to be, in words. None where it fails. Its
+     * request is logged against the application, where there's one.
+     */
+    suggest?: (
+      question: string,
+      where: string | undefined,
+      application: UsageApplication | undefined,
+    ) => Promise<readonly Moment[]>;
   };
   /**
    * The tap cards' side (SPEC 4.14; DESIGN 6): keeping what a how-you-work card gave on the bank's
@@ -554,6 +565,8 @@ export type Seen =
         id: string;
         question: string;
         choicesAt: ChoicesAt;
+        /** What their AI suggests could be tapped: none until it comes, or with no AI. */
+        theirs: readonly Moment[];
         wheres: Wheres;
         /** Whether their AI writes the answer from it, or it's what they tapped. */
         writes: boolean;

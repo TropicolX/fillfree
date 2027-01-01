@@ -276,6 +276,25 @@ describe('the choices at each step, with their AI’s among them', () => {
     expect(choicesFor(QUESTION, told).did.first).toEqual(THEIRS.moments[1]?.did);
   });
 
+  it('leave what they tapped behind “Something else” there, once theirs have come', () => {
+    const own = ownChoices(QUESTION, { work: 'service' }).about;
+    const [first = '', , , last = ''] = own.other;
+    const other = (about: string, isLate: boolean) =>
+      choicesFor(QUESTION, { theirs, isLate, about, work: 'service' }).about.other;
+    for (const isLate of [true, false]) {
+      expect(other(last, isLate)).toContain(last);
+      expect(other(last, isLate)).toHaveLength(4);
+      // One that’s there as it is changes nothing, and nor does one of the first four.
+      expect(other(first, isLate)).toEqual(other('', isLate));
+      expect(other(own.first[0], isLate)).toEqual(other('', isLate));
+    }
+    // Nor does one their AI came up with too, which is among the first four.
+    const same = theirs.slice(0, 1).map((moment) => ({ ...moment, about: last }));
+    const { about } = choicesFor(QUESTION, { theirs: same, about: last, work: 'service' });
+    expect(about.first).toContain(last);
+    expect(about.other).not.toContain(last);
+  });
+
   it('never offer a line twice at one step', () => {
     // One thing they may have done is fillfree's own, as what it said there can't be shown.
     const mixed = held(saying('No'));

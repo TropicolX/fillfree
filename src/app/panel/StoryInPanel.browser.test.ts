@@ -91,6 +91,23 @@ describe('the story card in the side panel', () => {
     await expect.poll(() => fields.find(({ id }) => id === 'e5')?.value).toBe(told);
   });
 
+  it('offers what their AI suggests among the first four', async () => {
+    const about = 'The mate wanted to sail early and I didn’t';
+    await besideAForm(undefined, (made) => {
+      made.hasAi = true;
+      made.moments = [
+        {
+          about,
+          did: ['I rang the bridge', 'I asked the mate why', 'I checked the tide', 'I let it go'],
+          ended: ['We sailed on time', 'We sailed late', 'The mate was right', 'We never sailed'],
+        },
+      ];
+    });
+    await userEvent.click(page.getByRole('button', { name: about }));
+    await userEvent.click(page.getByRole('button', { name: 'I asked the mate why' }));
+    await expect.element(page.getByRole('button', { name: 'The mate was right' })).toBeVisible();
+  });
+
   it('says what comes of the taps, with an AI to write from them and without', async () => {
     await besideAForm();
     await expect.element(page.getByText('Three taps, and there’s your answer.')).toBeVisible();

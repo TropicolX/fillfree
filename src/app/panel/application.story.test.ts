@@ -149,6 +149,7 @@ describe('the story card in the side panel', () => {
       },
       typed: { did: 'I rang' },
       place: 'school',
+      isLate: false,
     } as Begun;
     const story = () => application(app.seen()).story;
     expect(story()?.begun()).toBeUndefined();
