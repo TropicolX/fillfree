@@ -51,6 +51,13 @@ const VAGUE = any(
   'various|several things|some issues?|an issue|the situation|a few things|some problems?',
   'in the end it (?:worked|was) (?:out|fine)|things (?:improved|got better)',
 );
+/**
+ * The question said back before it's answered, which the box is already under: "I'm proudest of".
+ * People do it too, so where every version does, it stays.
+ */
+const SAYS_IT_BACK =
+  /^(?:I’m|I am|[^.!?]*\b(?:what|that|one) (?:I’m|I am)) (?:most |really )?proud/iu;
+
 /** Not up to the job, which nobody says of themselves on a form. */
 const DOUBT = any(
   '(?:wasn’t|not) (?:very |that |really )?(?:confident|good enough|experienced|sure of myself)',
@@ -227,6 +234,7 @@ function costOf({ sentences }: Version, words: string, telling: Telling): number
     (VAGUE.test(said) ? 1 : 0) +
     (endsBadly(facts) && !OWNED.test(said) ? 1.5 : 0) +
     (DOUBT.test(said) ? 3 : 0) +
+    (SAYS_IT_BACK.test(said) ? 2 : 0) +
     // One thought makes it theirs, and one beside every step is what a machine does.
     1.5 * (Math.max(0, few - thoughts) + Math.max(0, thoughts - many)) +
     // Where it was is what a reader can check.

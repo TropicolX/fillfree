@@ -440,11 +440,23 @@ describe('the one that’s taken', () => {
         cost({ sentences: [...GOOD.sentences, say('It sailed an hour late.', [3])] }),
         1.4,
       ],
+      ...['I’m proudest of', 'The one I’m most proud of is', 'I am really proud of'].map(
+        (back): [string, number, number, number] => [
+          `“${back}”`,
+          cost({ sentences: [say('The ramp drill at Kelpline.'), ...GOOD.sentences] }),
+          cost({ sentences: [say(`${back} the ramp drill at Kelpline.`), ...GOOD.sentences] }),
+          2,
+        ],
+      ),
       ['too many words', cost(GOOD, { length: [40, 90] }), cost(GOOD, { length: [10, 20] }), 2],
       ['too few', cost(GOOD, { length: [40, 90] }), cost(GOOD, { length: [90, 120] }), 2],
     ];
     for (const [what, better, worse, by] of cases)
       expect(worse - better, what).toBeGreaterThanOrEqual(by);
+    // Said later on, it's what they think of it.
+    expect(cost(withMore('That’s the one I’m proud of.'))).toBe(
+      cost(withMore('That’s the one I’m fond of.')),
+    );
   });
 
   it('is as they told it where they told it themselves, with no thought put in', () => {
