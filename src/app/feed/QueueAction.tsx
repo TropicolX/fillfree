@@ -1,6 +1,6 @@
 import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import { ERRORS, withCode } from '../../errors/errors';
-import { ErrorCode, ShownAt } from '../../errors/Failure';
+import { Failure, ShownAt } from '../../errors/Failure';
 import { opensItsForm, whereToApply } from '../../jobs/employer-page';
 import type { Job } from '../../jobs/job';
 import { logger } from '../../lib/logger';
@@ -144,7 +144,6 @@ export function QueueAction({
       },
     );
   };
-  const words = failed ? ERRORS.queueAddUnkept.words : 'Add to queue';
   // In a row, a link that shows as the row's in use, but while it's adding or says it couldn't.
   const later = look === 'row' && !adding && !failed;
   return (
@@ -154,14 +153,15 @@ export function QueueAction({
     >
       <Button
         variant={variant}
-        isDisabled={adding}
+        isPending={adding}
+        working="Adding"
         // Its words first, so a press by voice of what's shown finds it (WCAG 2.5.3).
-        aria-label={`${words}: ${job.title}`}
+        aria-label={`${adding ? 'Adding' : 'Add to queue'}: ${job.title}`}
         onPress={press}
       >
-        {words}
+        Add to queue
       </Button>
-      {failed && <ErrorCode error={ERRORS.queueAddUnkept} {...shown} />}
+      {failed && <Failure error={ERRORS.queueAddUnkept} {...shown} />}
     </div>
   );
 }

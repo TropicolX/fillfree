@@ -12,7 +12,6 @@ import {
 } from '../../storage/backup';
 import { Button } from '../../ui/components/Button';
 import { useGlide } from '../../ui/components/Glide';
-import { useLongWait } from '../../ui/components/long-wait';
 import { Dialog, OverlayActions } from '../../ui/components/Overlay';
 import { keptWhole, Whole } from '../../ui/components/Whole';
 import styles from './your-data.module.css';
@@ -86,8 +85,21 @@ export function backupName({ exportedAt }: Pick<ExportFile, 'exportedAt'>): stri
   return `fillfree-backup-${day}.json`;
 }
 
-/** How making a backup went: under way, made (by its file's name), or not. */
-type Made = { status: 'making' } | { status: 'made'; name: string } | { status: 'failed' };
+/** How making a backup went: under way, made (by its file's name and size), or not. */
+type Made =
+  { status: 'making' } | { status: 'made'; name: string; size: number } | { status: 'failed' };
+
+/** A file's size as people say it, "214 kB" or "1.4 MB", said as one. */
+const sizeOf = (bytes: number, locale = writtenIn()): string => {
+  const big = bytes >= 999_500;
+  return asOne(
+    new Intl.NumberFormat(locale, {
+      style: 'unit',
+      unit: big ? 'megabyte' : 'kilobyte',
+      maximumFractionDigits: big ? 1 : 0,
+    }).format(Math.max(1, bytes / (big ? 1_000_000 : 1_000))),
+  );
+};
 
 /**
  * Settings' "Your data" (SPEC 4.13): a backup of everything fillfree keeps, as one file the
@@ -125,7 +137,6 @@ export function YourData({
   const [chosen, setChosen] = useState<ExportFile>();
   const [asking, setAsking] = useState(false);
   const [restoring, setRestoring] = useState(false);
-  const longRestore = useLongWait(restoring);
   const [refused, setRefused] = useState<Refused>();
   const choose = async (files: FileList | null) => {
     const file = files?.[0];
@@ -156,7 +167,6 @@ export function YourData({
   // "Delete all my data": asked first, then what's left, where a step couldn't be done.
   const [deleting, setDeleting] = useState(false);
   const [wiping, setWiping] = useState(false);
-  const longWipe = useLongWait(wiping);
   const [left, setLeft] = useState<readonly string[]>();
   const deleteAll = async () => {
     if (wiping) return;
@@ -176,7 +186,6 @@ export function YourData({
     }
   };
   const [made, setMade] = useState<Made>();
-  const longMake = useLongWait(made?.status === 'making');
   useGlide();
   const download = async () => {
     if (made?.status === 'making') return;
@@ -184,22 +193,20 @@ export function YourData({
     try {
       const file = await backUp();
       const name = backupName(file);
-      save(name, JSON.stringify(file));
-      setMade({ status: 'made', name });
+      const text = JSON.stringify(file);
+      save(name, text);
+      setMade({ status: 'made', name, size: new Blob([text]).size });
     } catch {
       setMade({ status: 'failed' });
     }
   };
   const said =
-    made === undefined
+    made === undefined || made.status === 'making'
       ? ''
-      : made.status === 'making'
-        ? longMake
-          ? 'Making your backup…'
-          : ''
-        : made.status === 'made'
-          ? `Backup made: ${made.name}. Look for it in your browser’s downloads.`
-          : ERRORS.backupMade.words;
+      : made.status === 'made'
+        ? `Backup made: ${made.name}, ${sizeOf(made.size, locale)}. Look for it in your browser’s downloads.`
+        : ERRORS.backupMade.words;
+  const making = { isPending: made?.status === 'making', working: 'Making it' };
   return (
     <SettingsSection
       id={`${id}-title`}
@@ -235,7 +242,7 @@ export function YourData({
           <Button
             variant="secondary"
             aria-describedby={`${id}-backup`}
-            // Not disabled while it's made, which would drop the keyboard's focus.
+            {...making}
             onPress={() => void download()}
           >
             Download a backup
@@ -313,10 +320,16 @@ export function YourData({
               it.
             </p>
             <OverlayActions>
-              <Button variant="primary" destructive onPress={() => void deleteAll()}>
-                {longWipe ? 'Deleting…' : 'Delete everything'}
+              <Button
+                variant="primary"
+                destructive
+                isPending={wiping}
+                working="Deleting"
+                onPress={() => void deleteAll()}
+              >
+                Delete everything
               </Button>
-              <Button variant="secondary" onPress={() => void download()}>
+              <Button variant="secondary" {...making} onPress={() => void download()}>
                 Download a backup
               </Button>
               <Button
@@ -342,8 +355,14 @@ export function YourData({
               <ErrorCode error={ERRORS.dataLeft} step="settings" />
             </div>
             <OverlayActions>
-              <Button variant="primary" destructive onPress={() => void deleteAll()}>
-                {longWipe ? 'Deleting…' : 'Try again'}
+              <Button
+                variant="primary"
+                destructive
+                isPending={wiping}
+                working="Deleting"
+                onPress={() => void deleteAll()}
+              >
+                Try again
               </Button>
               <Button variant="secondary" onPress={startOver}>
                 Start again anyway
@@ -371,8 +390,14 @@ export function YourData({
               what’s here now, download a backup of it first.
             </p>
             <OverlayActions>
-              <Button variant="primary" destructive onPress={() => void replace()}>
-                {longRestore ? 'Restoring…' : 'Replace everything'}
+              <Button
+                variant="primary"
+                destructive
+                isPending={restoring}
+                working="Restoring"
+                onPress={() => void replace()}
+              >
+                Replace everything
               </Button>
               <Button
                 variant="link"

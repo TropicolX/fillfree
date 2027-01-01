@@ -1,6 +1,7 @@
 /* Toasts (DESIGN.md section 6): an inverted pill (--panel-text fill, --panel text, so it flips with
-   the theme), bottom centre, with an "undo" pill when something can be undone. The pill is an
-   inverse surface, so focus rings inside it take --focus-on-inverse. */
+   the theme), bottom centre. When something can be undone it has a yellow "Undo", and the time left
+   to runs down along its foot. The pill is an inverse surface, so focus rings inside it take
+   --focus-on-inverse. */
 
 /* The region hugs its toasts, bottom centre, so the ring it shows when focus lands on it (by F6,
    or when a toast closes) goes round them, not across the window. Both edges are pinned and the
@@ -26,6 +27,7 @@
 }
 
 .toast {
+  position: relative;
   display: flex;
   gap: var(--space-2);
   align-items: center;
@@ -36,23 +38,95 @@
   border-radius: var(--radius-pill);
   background: var(--panel-text);
   color: var(--panel);
-  font: var(--type-body);
+  font: var(--type-notice);
   box-shadow: var(--panel-shadow);
   pointer-events: auto;
-  animation: rise var(--duration-base) var(--ease-out);
+  animation: rise var(--duration-slow) var(--ease-out);
 }
 
 @keyframes rise {
   from {
     opacity: 0;
-    transform: translateY(var(--space-2));
+    transform: translateY(100%);
   }
 }
 
 .content {
+  display: flex;
   flex: 1;
+  gap: var(--space-2);
+  align-items: center;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* The one way back, so the one thing on it that's lit. */
+.undo {
+  position: relative;
+  flex: none;
+  height: var(--target);
+  margin-inline-start: var(--space-3);
+  padding: 0 var(--space-5);
+  border: none;
+  border-radius: var(--radius-pill);
+  background: var(--highlighter);
+  color: var(--on-highlighter);
+  font: var(--type-undo);
+  letter-spacing: var(--type-button-tracking);
+  cursor: pointer;
+}
+
+.undo::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: currentcolor;
+  opacity: 0;
+  content: '';
+  transition: opacity var(--duration-quick) var(--ease-out);
+}
+
+.undo[data-hovered]::after {
+  opacity: var(--veil-hover);
+}
+
+.undo[data-pressed]::after {
+  opacity: var(--veil-press);
+}
+
+/* The time left to undo, a field running down: cut to the pill's own corners. Without motion it
+   isn't drawn. */
+.left {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.left::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--time-left-height);
+  background: var(--time-left);
+  content: '';
+  transform: translateX(-101%);
+  animation: run-down var(--up-for) linear both;
+}
+
+.region:hover .left::after,
+.region:focus-within .left::after {
+  animation-play-state: paused;
+}
+
+@keyframes run-down {
+  from {
+    transform: none;
+  }
+
+  to {
+    transform: translateX(-101%);
+  }
 }
 
 /* A 44px round target, its cross in the toast's text colour, veiled on hover and press as the pill

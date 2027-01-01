@@ -2,7 +2,6 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useGrow } from '../../ui/grow';
 import type { StoryFields } from '../../bank/entry';
 import { Button } from '../../ui/components/Button';
-import { useLongWait } from '../../ui/components/long-wait';
 import type { Speech } from '../../ui/components/SayIt';
 import story from '../panel/story-card.module.css';
 import { useThingTitle } from '../PageHead';
@@ -52,7 +51,6 @@ export function FromWriting({
   const box = useId();
   const [text, setText] = useState('');
   const [finding, setFinding] = useState(false);
-  const long = useLongWait(finding);
   const [again, setAgain] = useState<keyof typeof AGAIN>();
   const [found, setFound] = useState<readonly string[]>();
   const field = useRef<HTMLTextAreaElement>(null);
@@ -143,14 +141,15 @@ export function FromWriting({
           }}
         />
         <span>
-          <Button variant="secondary" isPending={finding} onPress={look}>
+          <Button
+            variant="secondary"
+            isPending={finding}
+            working="Looking for stories"
+            onPress={look}
+          >
             Find the stories
           </Button>
         </span>
-        {/* There before it says anything, so it's heard when it does. */}
-        <p role="status" className={`${story['hint'] ?? ''} ${styles['looking'] ?? ''}`}>
-          {long ? 'Looking for stories…' : ''}
-        </p>
       </div>
       <span className={styles['onward']}>
         <Button

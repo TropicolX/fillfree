@@ -1181,7 +1181,7 @@ describe('the story card', () => {
         await press('Next');
         const chips = page.getByRole('list', { name: 'What I heard' });
         await expect.element(chips.getByRole('button', { name: /^Fix led/ })).toHaveFocus();
-        expect(page.getByText('Reading your story back…').query()).toBeNull();
+        expect(page.getByText('Reading your story back').query()).toBeNull();
         await press('These are right');
         expect(kept.at(-1)?.facts).toEqual(['led the handover', 'left on time']);
         expect(sent).toHaveLength(1);
@@ -1196,11 +1196,11 @@ describe('the story card', () => {
             }),
         );
         await tellIt(CREW.replace(' with Tunde and Kemi', ''));
-        await sees('Reading your story back…');
+        await sees('Reading your story back');
         await back();
         await expect.element(page.getByLabelText(TELL)).toBeVisible();
         await press('Next');
-        await sees('Reading your story back…');
+        await sees('Reading your story back');
         await back();
         answer(HEARD);
         await expect.element(page.getByLabelText(TELL)).toBeVisible();
@@ -1231,7 +1231,7 @@ describe('the story card', () => {
             }),
         );
         await tellIt(CREW.replace(' with Tunde and Kemi', ''));
-        await sees('Reading your story back…');
+        await sees('Reading your story back');
         await press('Skip');
         expect(closed).toEqual([true]);
         answer([]);

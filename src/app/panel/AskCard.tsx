@@ -13,6 +13,7 @@ import { SayIt, type Speech } from '../../ui/components/SayIt';
 import { pickTime } from '../../ui/components/moment';
 import { stacked } from '../../ui/components/pill-choices';
 import { Select } from '../../ui/components/Select';
+import { WaitWords } from '../../ui/components/Waiting';
 import { AskSearch } from './AskSearch';
 import { AskOneTap } from './AskOneTap';
 import { AskTaps } from './AskTaps';
@@ -120,7 +121,7 @@ interface AskCardProps {
 }
 
 /** Under the box while their AI reads the question, before there's anything to tap. */
-const READING = 'Working out what they’re after…';
+const READING = 'Working out what they’re after';
 
 /** A line with nothing in it, which keeps its height. */
 const NBSP = '\u00a0';
@@ -626,7 +627,7 @@ function Asking({
               ? {}
               : { role: 'status' })}
           >
-            {before}
+            {toning || writing ? <WaitWords>{before}</WaitWords> : before}
           </p>
           {beforeError !== undefined && <ErrorCode error={beforeError} {...shown} />}
         </div>
@@ -839,7 +840,9 @@ function Asking({
             )
           )}
           {said !== '' ? (
-            <p className={card['caption']}>{said}</p>
+            <p className={card['caption']}>
+              {said === READING ? <WaitWords>{said}</WaitWords> : said}
+            </p>
           ) : (
             // The line that said the question was being read keeps its room once there's nothing to
             // tap, or they've begun to type, so the button under it stays where it is.
@@ -881,9 +884,10 @@ function Asking({
                   type="submit"
                   isDisabled={busy && !taps.writing}
                   isPending={taps.writing}
+                  {...(writes && { working: 'Writing it' })}
                   inert={landingNow}
                 >
-                  {taps.writing ? 'Writing it…' : writes ? 'Write it' : 'Fill it in'}
+                  {writes ? 'Write it' : 'Fill it in'}
                 </Button>
               )
             )}

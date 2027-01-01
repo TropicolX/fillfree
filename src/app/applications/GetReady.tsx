@@ -248,7 +248,7 @@ export function GetReady({
         showToast({ text: withCode(ERRORS.interviewStepUnreturned), undo });
       }
     };
-    showToast({ text: 'Step deleted.', undo });
+    showToast({ text: 'Step deleted.', undo, back: 'It’s back.' });
   };
 
   const { told } = ready;

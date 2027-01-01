@@ -1,4 +1,4 @@
-import { StrictMode, useState } from 'react';
+import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { InUiLanguage } from '../../ui/InUiLanguage';
 import { Highlighter, Lockup, PanelLogo } from '../../ui/components/Brand';
@@ -19,7 +19,9 @@ import { Loading, Skeleton } from '../../ui/components/Skeleton';
 import { Pills } from '../../ui/components/Pills';
 import { Segmented, Tabs } from '../../ui/components/Tabs';
 import { showToast, Toasts } from '../../ui/components/Toast';
-import { EmptyState, ErrorState } from '../../ui/components/States';
+import { Saved } from '../../ui/components/Saved';
+import { EmptyState, ErrorState, NothingFound, Refused } from '../../ui/components/States';
+import { Waiting } from '../../ui/components/Waiting';
 import { applyTheme } from '../../ui/theme';
 import '../../ui/fonts.css';
 import '../../ui/tokens.css';
@@ -47,6 +49,45 @@ const STARTS = [
   { id: 'month', words: 'In a month' },
   { id: 'date', words: 'Pick a date' },
 ];
+
+/** Each kind of button as it works, then says it's done: a press starts it. */
+function Works() {
+  const [at, setAt] = useState<'ready' | 'working' | 'done'>('ready');
+  useEffect(() => {
+    if (at === 'ready') return undefined;
+    const timer = setTimeout(
+      () => {
+        setAt(at === 'working' ? 'done' : 'ready');
+      },
+      at === 'working' ? 2_000 : 1_500,
+    );
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [at]);
+  const how = {
+    isPending: at === 'working',
+    working: 'Saving',
+    isDone: at === 'done',
+    done: 'Saved',
+    onPress: () => {
+      setAt('working');
+    },
+  };
+  return (
+    <div className={styles['row']}>
+      <Button variant="primary" {...how}>
+        Save
+      </Button>
+      <Button variant="secondary" {...how}>
+        Save this job
+      </Button>
+      <Button variant="link" {...how}>
+        Save for later
+      </Button>
+    </div>
+  );
+}
 
 function Gallery() {
   const [pressed, setPressed] = useState('nothing yet');
@@ -322,6 +363,26 @@ function Gallery() {
         >
           Greenhouse didn’t answer. Check your connection, then try again.
         </ErrorState>
+        <Refused title="You didn’t allow kelpline.example.">
+          fillfree hasn’t read it. To look there, try again and say yes when your browser asks.
+        </Refused>
+        <NothingFound
+          title="No jobs match this search."
+          action={{ label: 'Clear the search', onPress: press('clear the search') }}
+        >
+          Try fewer words, or fewer filters.
+        </NothingFound>
+      </section>
+
+      <section className={styles['panel']} aria-labelledby="panel-waits">
+        <h2 id="panel-waits" className={styles['heading']}>
+          Waits
+        </h2>
+        <Works />
+        <Waiting>Reading the next question</Waiting>
+        <p>
+          Their name is kept <Saved lands={false} />
+        </p>
       </section>
 
       <section className={styles['panel']} aria-labelledby="panel-loading">

@@ -4,6 +4,7 @@ import type { Connections } from '../../ai/connections';
 import { sitesOf } from '../../ai/sites';
 import { ERRORS, NAMED_ERRORS, named } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
+import { Trouble } from '../../errors/Trouble';
 import { EVERY_SITE } from '../../permissions/every-site';
 import { REQUIRED_HOSTS } from '../../permissions/hosts';
 import type { SitesInUse } from '../../permissions/sites-in-use';
@@ -139,9 +140,7 @@ export function Sites({
       title="Sites fillfree may use"
       lead="These are the only sites fillfree may read or send to. For any other, it asks you first."
     >
-      {read === 'unread' && (
-        <Failure error={ERRORS.sitesRead} step="settings" className={styles['problem']} />
-      )}
+      {read === 'unread' && <Trouble error={ERRORS.sitesRead} step="settings" />}
       {shown && (
         <>
           <h3 id={`${id}-allowed`} ref={allowedTitle} tabIndex={-1} className={styles['subTitle']}>

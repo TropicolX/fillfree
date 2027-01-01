@@ -226,7 +226,7 @@ export function InterviewForm({
       />
       {failed && <Failure error={error} className={form['problem']} {...at} />}
       <OverlayActions>
-        <Button type="submit" variant="primary" isDisabled={busy}>
+        <Button type="submit" variant="primary" isPending={busy} working="Saving">
           {words}
         </Button>
         <Button variant="link" onPress={onClose}>

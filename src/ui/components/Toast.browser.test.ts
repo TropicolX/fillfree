@@ -159,6 +159,68 @@ describe('a toast, once the person starts writing something else', () => {
   });
 });
 
+describe('an undo', () => {
+  const deleted = (undo: () => unknown, back?: string) => {
+    showToast({
+      text: 'Story deleted.',
+      undo: () => void undo(),
+      ...(back === undefined ? {} : { back }),
+    });
+  };
+  const undoIt = async () => {
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+  };
+
+  it('is said once it’s done, in the words the act gave, then goes', async () => {
+    besidePage();
+    deleted(() => undefined, 'It’s back.');
+    await undoIt();
+    await expect.element(page.getByText('It’s back.')).toBeVisible();
+    expect(up('Story deleted.')()).toBe(false);
+    await expect.poll(up('It’s back.'), { timeout: 4_000 }).toBe(false);
+  });
+
+  it('is “Undone.” where the act gave none', async () => {
+    besidePage();
+    deleted(() => undefined);
+    await undoIt();
+    await expect.element(page.getByText('Undone.')).toBeVisible();
+  });
+
+  it('isn’t said on the page after, where they left as it was undone', async () => {
+    besidePage();
+    deleted(() => undefined, 'It’s back.');
+    await undoIt();
+    root?.unmount();
+    document.body.replaceChildren();
+    besidePage();
+    await new Promise((done) => setTimeout(done, 200));
+    expect(up('It’s back.')()).toBe(false);
+  });
+
+  it('leaves what the undo says of itself, where it couldn’t be done', async () => {
+    besidePage();
+    deleted(() => {
+      showToast({ text: 'fillfree couldn’t put the story back.' });
+    }, 'It’s back.');
+    await undoIt();
+    await expect.element(page.getByText('fillfree couldn’t put the story back.')).toBeVisible();
+    await new Promise((done) => setTimeout(done, 200));
+    expect(up('It’s back.')()).toBe(false);
+  });
+
+  it('gives the focus back to where it was once it’s said', async () => {
+    besidePage();
+    const more = page.getByRole('button', { name: 'Show done steps' });
+    await more.click();
+    deleted(() => undefined, 'It’s back.');
+    await undoIt();
+    await expect.element(page.getByText('It’s back.')).toBeVisible();
+    await expect.poll(up('It’s back.'), { timeout: 4_000 }).toBe(false);
+    await expect.element(more).toHaveFocus();
+  });
+});
+
 it('sets a marked part of its words on the highlighter, swept in, and reads them once', async () => {
   besidePage();
   showToast({ text: 'Moved to Offer.', marked: 'Offer', undo: () => undefined });

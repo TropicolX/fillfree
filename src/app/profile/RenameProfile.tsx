@@ -98,7 +98,7 @@ function Rename({ name, others, onRename, onClose }: RenameProps) {
         <Failure error={ERRORS.profileUnrenamed} step="profiles" className={styles['problem']} />
       )}
       <OverlayActions>
-        <Button type="submit" variant="primary" isDisabled={saving}>
+        <Button type="submit" variant="primary" isPending={saving} working="Saving">
           Save
         </Button>
         <Button variant="link" onPress={onClose}>

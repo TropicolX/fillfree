@@ -144,7 +144,7 @@ describe('“Not quite me” on a question’s card', () => {
     await userEvent.click(page.getByRole('button', { name: 'Too formal' }));
 
     render(draft({ state: 'writing', notQuite: { reason: 'formal', taught: false } }));
-    await expect.element(page.getByText('Writing it again…')).toBeVisible();
+    await expect.element(page.getByText('Writing it again')).toBeVisible();
     await expect.element(box()).toHaveFocus();
     await expect.element(link()).not.toBeInTheDocument();
 
@@ -171,7 +171,7 @@ describe('“Not quite me” on a question’s card', () => {
 
   it('isn’t offered on their own words, or while it’s being written', async () => {
     const { render } = show(draft({ state: 'writing', words: '' }));
-    await expect.element(page.getByText('Writing it from your story…')).toBeVisible();
+    await expect.element(page.getByText('Writing it from your story')).toBeVisible();
     await expect.element(link()).not.toBeInTheDocument();
 
     render(draft({ state: 'own', words: ROTA }));

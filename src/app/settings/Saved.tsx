@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { VisuallyHidden } from 'react-aria-components';
-import { Kept } from '../../ui/components/Kept';
+import { Saved as SavedMark } from '../../ui/components/Saved';
 
 /*
  * "Saved", where they pressed (DESIGN 7, "A setting says it's saved"): each control Settings keeps
@@ -64,7 +64,7 @@ export function Saved({ of }: { of: string }) {
   return (
     // A new one for each change, so its check pops again for the same setting changed twice.
     <span key={last.change} aria-hidden="true">
-      <Kept how="Saved" lands />
+      <SavedMark lands />
     </span>
   );
 }

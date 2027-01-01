@@ -1,0 +1,41 @@
+/* Where something will land on an empty page: a clean sheet, and faint lines where its words go. Its
+   size is the shape it stands for, set where it's used. */
+.sheet {
+  display: block;
+  box-sizing: border-box;
+  border-radius: var(--radius-paper);
+  background: var(--blank);
+  box-shadow: var(--paper-shadow);
+}
+
+/* A line of words: as tall as its line, so the lines sit as the words would, and no longer than
+   where it sits. Its bar is thinner than the line, so it reads as words, not as a field to fill
+   in. */
+.line {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  block-size: 1lh;
+}
+
+.line::before {
+  position: absolute;
+  inset: 24% 0;
+  border-radius: var(--radius-pill);
+  background: var(--blank-line);
+  content: '';
+}
+
+/* Its baseline where its words' would be, so a label beside it sits on it. */
+.line::after {
+  content: '\200b';
+}
+
+/* Forced colours keep neither its ground nor its shadow, so an edge shows where it is. */
+@media (forced-colors: active) {
+  .sheet,
+  .line::before {
+    border: var(--border-hairline) solid canvastext;
+  }
+}

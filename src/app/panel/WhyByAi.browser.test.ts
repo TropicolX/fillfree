@@ -103,7 +103,7 @@ describe('a why card their AI writes', () => {
     const { asked, used } = show();
     await writeIt();
 
-    await expect.element(page.getByRole('status')).toHaveTextContent('Writing it…');
+    await expect.element(page.getByRole('status')).toHaveTextContent('Writing it');
     await expect.element(page.getByRole('heading', { name: QUESTION })).toHaveFocus();
     expect(page.getByRole('button', { name: 'Write it', exact: true }).query()).toBeNull();
     expect(page.getByRole('button', { name: 'I’ll type it myself' }).query()).toBeNull();

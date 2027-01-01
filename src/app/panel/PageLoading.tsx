@@ -1,4 +1,5 @@
 import { Skeleton } from '../../ui/components/Skeleton';
+import { Waiting } from '../../ui/components/Waiting';
 import type { OpenedFor } from '../opened-for';
 import head from './job-head.module.css';
 import { OpenedHead } from './OpenedPage';
@@ -21,9 +22,7 @@ export function PageLoading({ job }: { job?: OpenedFor | undefined }) {
       ) : (
         <OpenedHead doing="Opening" job={job} />
       )}
-      <p role="status" className={styles['status']}>
-        Waiting for this page to load…
-      </p>
+      <Waiting>Waiting for this page to load</Waiting>
     </div>
   );
 }

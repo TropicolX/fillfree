@@ -342,7 +342,7 @@ export function NextSteps({
         showToast({ text: withCode(ERRORS.stepUnreturned), undo });
       }
     };
-    showToast({ text: 'Next step deleted.', undo });
+    showToast({ text: 'Next step deleted.', undo, back: 'It’s back.' });
   };
 
   // One edit is open at a time: in its step's place, or last in what's left where its step is

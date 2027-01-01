@@ -297,9 +297,7 @@ describe('settings’ “Sites fillfree may use”', () => {
 
     await expect
       .element(page.getByRole('alert'))
-      .toHaveTextContent(
-        'fillfree couldn’t read which sites it may use. Reload the page to try again.',
-      );
+      .toHaveTextContent('fillfree couldn’t read which sites it may use.');
     await expectReportIt('E504', 'settings');
     await expect.element(page.getByRole('button', { name: /^Show all/ })).not.toBeInTheDocument();
   });

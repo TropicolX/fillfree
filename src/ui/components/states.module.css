@@ -1,26 +1,35 @@
-/* Empty and error states (DESIGN.md section 6). */
+/* Empty, failed and refused states (DESIGN.md section 6). */
 
-/* A small brand surface: the brand ground, one line, one sentence, one white pill. It fills the
-   width it's given. */
+/* One line, one sentence, one pill, in the width it's given. */
 .empty {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   align-items: flex-start;
+  padding: var(--space-6);
+  container-type: inline-size;
+}
 
-  /* Its edge is the card's own ground, unseen, in both themes. The padding gives the hairline
-     back, so the card is the size it was. */
+/* On the brand ground. Its edge is the card's own ground, unseen, in both themes. The padding gives
+   the hairline back. */
+.brand {
   padding: calc(var(--space-6) - var(--border-hairline));
   border: var(--border-hairline) solid var(--brand-edge);
   border-radius: var(--radius-card);
   background: var(--brand-ground);
   color: var(--brand-text);
-  container-type: inline-size;
+}
+
+/* On a clean sheet: paper's own corner, no outline, and its shadow. */
+.sheet {
+  border-radius: var(--radius-paper);
+  background: var(--document-paper);
+  box-shadow: var(--paper-shadow);
 }
 
 /* One that turns into its next state draws itself behind what it holds, so its foot moves with it
    (`glideRows`). */
-.empty[data-edged] {
+.brand[data-edged] {
   position: relative;
   isolation: isolate;
   padding: var(--space-6);
@@ -28,7 +37,7 @@
   background: none;
 }
 
-.empty[data-edged]::before {
+.brand[data-edged]::before {
   position: absolute;
   z-index: -1;
   inset: 0;
@@ -48,9 +57,13 @@
 .emptyText {
   max-width: var(--measure);
   margin: 0;
-  color: var(--brand-muted);
+  color: var(--panel-muted);
   font: var(--type-question);
   overflow-wrap: anywhere;
+}
+
+.brand .emptyText {
+  color: var(--brand-muted);
 }
 
 /* Balanced while the card is narrow, where the sentence takes three lines. With 360px inside it (a
@@ -92,67 +105,123 @@
   grid-column: 2;
 }
 
-.error {
-  display: flex;
-  gap: var(--space-3);
-  align-items: flex-start;
+/* Measured by the room it has, not the window: the same card is in the side panel. */
+.place {
+  width: 100%;
+  container-type: inline-size;
 }
 
-/* The field error's icon at the state's size. Its font is the title's, so 1lh is the title's line
-   and the icon sits centred on its first line. */
-.errorIcon {
-  flex: none;
-  width: var(--icon-state);
-  height: var(--icon-state);
-  margin-block-start: var(--icon-state-first-line);
-  fill: none;
-  stroke: var(--error-text);
-  font: var(--type-card-title);
-}
-
-/* An error state with its code: the code line under it, lined up with its words. */
-.errorWithCode {
+/*
+ * What didn't come, in its place (`ErrorState`), or a no (`Refused`): the reason on a ground of its
+ * own, its words the page's. It comes in as the real words would have, behind one moving edge.
+ */
+.reason {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1-5);
-}
-
-.errorCode {
-  padding-inline-start: calc(var(--icon-state) + var(--space-3));
-}
-
-.errorBody {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1-5);
-  align-items: flex-start;
-  min-width: 0;
-}
-
-.errorTitle {
-  margin: 0;
+  gap: var(--space-3-5);
+  padding: var(--space-4) var(--space-4-5);
+  border-radius: var(--radius-card);
+  background: var(--trouble);
   color: var(--panel-text);
-  font: var(--type-card-title);
-  overflow-wrap: anywhere;
+  font: var(--type-question);
+  animation: comes-in var(--wait-land) var(--ease-out);
 }
 
-.errorText {
+.reason[data-calm] {
+  background: var(--calm);
+}
+
+@keyframes comes-in {
+  from {
+    clip-path: inset(0 100% 0 0 round var(--radius-card));
+  }
+
+  to {
+    clip-path: inset(0 round var(--radius-card));
+  }
+}
+
+.reasonWords {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.reasonWords p {
   max-width: var(--measure);
-  margin: 0 0 var(--space-2);
-  color: var(--panel-muted);
-  font: var(--type-body);
+  margin: 0;
   overflow-wrap: anywhere;
 }
 
-/* What to do about a search that found nothing: the way on, then a quieter one. */
-.ways {
+.reasonWords b {
+  font-weight: 700;
+}
+
+.reasonTitle {
+  margin: 0;
+  font: var(--type-title);
+  letter-spacing: var(--type-display-tracking);
+  overflow-wrap: anywhere;
+}
+
+/* The way on, a quieter one, then its code, last and at the far end. */
+.waysOn {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-5);
   align-items: center;
 }
 
-/* With no button, the code line sits close under the words, as under any error's. */
-.errorWithCode .errorText:last-child {
-  margin-bottom: 0;
+.reasonCode {
+  margin-inline-start: auto;
+}
+
+/* A search that found nothing: what was asked for, and nothing round it. */
+.none {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.noneTitle {
+  max-width: 16em;
+  margin: 0;
+  color: var(--panel-text);
+  font: var(--type-title);
+  letter-spacing: var(--type-display-tracking);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.noneText {
+  max-width: var(--measure);
+  margin: 0 0 var(--space-2);
+  color: var(--panel-muted);
+  font: var(--type-question);
+  overflow-wrap: anywhere;
+}
+
+/* Across a page, as big as its own words. */
+@container (width >= 560px) {
+  .reason[data-page] {
+    padding: var(--space-7) var(--space-7);
+  }
+
+  .reasonTitle {
+    font: var(--type-trouble);
+  }
+
+  .noneTitle {
+    font: var(--type-none-found);
+  }
+}
+
+/* Forced colours keep no ground, so an edge keeps it apart. */
+@media (forced-colors: active) {
+  .reason,
+  .sheet {
+    border: var(--border-hairline) solid canvastext;
+  }
 }

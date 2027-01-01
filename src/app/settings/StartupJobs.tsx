@@ -180,8 +180,8 @@ export function StartupJobs({
               )}
             </div>
             <div className={styles['ways']}>
-              <Button variant="secondary" type="submit">
-                {trying ? 'Trying it…' : 'Save key'}
+              <Button variant="secondary" type="submit" isPending={trying} working="Trying it">
+                Save key
               </Button>
               <ButtonLink variant="link" href={KEYS_AT} target="_blank" rel="noreferrer">
                 Get a key

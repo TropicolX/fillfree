@@ -77,7 +77,7 @@ export function YourSearches({
       else if (why === 'name-taken') showToast({ text: NAME_TAKEN });
       else if (why === undefined) onFocus(gone.id);
     };
-    showToast({ text: 'Search removed.', undo });
+    showToast({ text: 'Search removed.', undo, back: 'It’s back.' });
   };
   return (
     <SavedSearchPills

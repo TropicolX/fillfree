@@ -3,16 +3,14 @@ import { Failure } from '../../errors/Failure';
 import type { SiteName } from '../../report/report';
 import { STAGE_NAMES } from '../applications/board';
 import { Button } from '../../ui/components/Button';
-import { useLongWait } from '../../ui/components/long-wait';
 import { OpenIt } from './JobSaved';
 import styles from './saving.module.css';
 import type { KeptJob } from './saving';
 import type { SaveJob } from './use-save-job';
 
-/** "Save this job", or "Saving…" once a press has taken a while. */
+/** "Save this job", and "Saving" while a press is under way. */
 export function SaveButton({ save, variant }: { save: SaveJob; variant: 'link' | 'secondary' }) {
   const pending = save.pressed.is === 'saving';
-  const long = useLongWait(pending);
   // Back from a save undone, it takes the focus "Undo" had: the press that saves it again.
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -23,10 +21,11 @@ export function SaveButton({ save, variant }: { save: SaveJob; variant: 'link' |
       ref={button}
       variant={variant}
       isPending={pending}
+      working="Saving"
       isDisabled={save.held}
       onPress={save.save}
     >
-      {long ? 'Saving…' : 'Save this job'}
+      Save this job
     </Button>
   );
 }

@@ -199,6 +199,7 @@ const PAIRS: [string, string, number][] = [
   ['--panel-muted', '--lifted', TEXT],
   ['--input-border', '--lifted', NON_TEXT],
   ['--focus-on-inverse', '--panel-text', NON_TEXT],
+  ['--time-left', '--panel-text', NON_TEXT],
   // The practice run's made-up employer's page, and fillfree's marks on it.
   ['--site-text', '--site', TEXT],
   ['--site-label', '--site', TEXT],
@@ -278,7 +279,10 @@ const EXEMPT: Record<string, string> = {
   '--app-icon-tile': 'the app icon, drawn as the browser shows it',
   '--app-icon-caret': 'the app icon, drawn as the browser shows it',
   '--pin-frame': 'a drawing of the browser round the page, its frame only',
-  '--slot-edge': 'a slot is hidden from screen readers; its line in words says what lands there',
+  '--blank': 'a clean sheet is hidden from screen readers; words beside it say what lands there',
+  '--blank-line': 'faint lines on that sheet, where its words will go',
+  '--brand-line': 'a line on its way on the brand ground, said in words to screen readers',
+  '--brand-line-coming': 'the fill of that line',
 };
 
 const channel = (hex: string, index: number) => {
@@ -382,15 +386,15 @@ describe('contrast, WCAG 2.2 AA', () => {
     ).toBeGreaterThanOrEqual(NON_TEXT);
   });
 
-  it.each([
-    ['light', light],
-    ['dark', dark],
-  ])('draws a slot’s dashed edge at 2:1 or more on the panel and a column in %s', (_, theme) => {
-    // Under 3:1 on purpose, as it's decoration; at 2:1 its shape still reads.
+  it('draws a clean sheet apart from the panel in dark, and its lines apart from it', () => {
+    // Decoration, so under 3:1. In light it's its shadow that parts it from the panel.
+    const apart = (one: string, other: string, theme = dark) =>
+      contrast(theme.get(one) ?? '', theme.get(other) ?? '');
     for (const ground of ['--panel', '--canvas']) {
-      const ratio = contrast(theme.get('--slot-edge') ?? '', theme.get(ground) ?? '');
-      expect(ratio, `on ${ground}`).toBeGreaterThanOrEqual(2);
+      expect(apart('--blank', ground), ground).toBeGreaterThan(1.25);
     }
+    expect(apart('--blank-line', '--blank')).toBeGreaterThan(1.4);
+    expect(apart('--blank-line', '--blank', light)).toBeGreaterThan(1.15);
   });
 
   it('checks every colour token, or says why it is exempt', () => {

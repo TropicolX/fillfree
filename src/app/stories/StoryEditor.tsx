@@ -234,7 +234,7 @@ export function StoryEditor({
         <Failure error={problem} step="stories" className={styles['failed']} />
       )}
       <div className={styles['editActions']}>
-        <Button variant="primary" type="submit" isDisabled={saving}>
+        <Button variant="primary" type="submit" isPending={saving} working="Saving">
           Save
         </Button>
         <Button

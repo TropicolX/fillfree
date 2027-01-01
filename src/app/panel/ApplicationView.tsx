@@ -8,6 +8,7 @@ import { Button } from '../../ui/components/Button';
 import { FitScore } from '../../ui/components/Progress';
 import { ErrorState } from '../../ui/components/States';
 import keptLine from '../../ui/components/tap-card.module.css';
+import { WaitWords } from '../../ui/components/Waiting';
 import { ERRORS, NAMED_ERRORS, named } from '../../errors/errors';
 import { ErrorCode, Failure, ShownAt } from '../../errors/Failure';
 import { clockTime } from '../clock';
@@ -322,7 +323,7 @@ function Run({
           <p role="status" className={sent === undefined ? styles['status'] : keptLine['saved']}>
             {sent === undefined ? (
               coming === true ? (
-                'Waiting for the form to load…'
+                <WaitWords>Waiting for the form to load</WaitWords>
               ) : easyApply ? (
                 'Nothing to fill here. Open Easy\u00a0Apply if it’s closed, then read it here.'
               ) : formElsewhere ? (

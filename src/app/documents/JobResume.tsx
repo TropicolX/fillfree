@@ -4,7 +4,7 @@ import type { Offer } from '../../ai/offer';
 import type { NoRoute } from '../../ai/router';
 import { TEMPLATES, type FacesByTypeface } from '../../documents/templates';
 import type { TemplateId } from '../../documents/template-ids';
-import { Failure } from '../../errors/Failure';
+import { Trouble } from '../../errors/Trouble';
 import { ERRORS, withCode } from '../../errors/errors';
 import type { Job } from '../../jobs/job';
 import { logger } from '../../lib/logger';
@@ -179,7 +179,7 @@ export function JobResume({ jobId, ...services }: DocumentServices & { jobId: st
       <PageBody one="Documents">
         <div className={styles['page']}>
           <Back to={hrefOf('jobs', jobId)}>Back to the job</Back>
-          <Failure error={ERRORS.tailoringUnshown} className={styles['problem']} step="documents" />
+          <Trouble page error={ERRORS.tailoringUnshown} step="documents" />
         </div>
       </PageBody>
     );

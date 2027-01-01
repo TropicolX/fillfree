@@ -6,11 +6,12 @@ import { page } from 'vitest/browser';
 import '../tokens.css';
 import '../base.css';
 import { contrast } from '../browser-test-contrast';
-import { EmptyState } from './States';
+import { BrandCard, EmptyState } from './States';
 
 /*
- * An empty state's brand card (DESIGN.md section 6) on the panel: cobalt on white in light, and
- * the night cobalt on the panel's navy in dark, its edge its own ground in both.
+ * A card of one line and one thing to do (DESIGN.md section 6), on the panel. Where nothing's here
+ * yet it's a sheet of paper, white in dark too; for a large moment it's cobalt, toned for night in
+ * dark, its edge its own ground in both.
  */
 
 let root: Root | undefined;
@@ -23,7 +24,7 @@ afterEach(() => {
 });
 
 /** The card on the panel's ground, in the theme given. */
-async function show(theme: 'light' | 'dark') {
+async function show(theme: 'light' | 'dark', Card = BrandCard) {
   if (theme === 'dark') document.documentElement.dataset['theme'] = 'dark';
   const host = document.createElement('div');
   host.style.width = '288px';
@@ -33,7 +34,7 @@ async function show(theme: 'light' | 'dark') {
   root = shown;
   flushSync(() => {
     shown.render(
-      createElement(EmptyState, {
+      createElement(Card, {
         title: 'open a job to start.',
         children: 'Open a job posting or an application form, and fillfree reads it.',
         action: { label: 'Open your dashboard', onPress: () => undefined },
@@ -45,7 +46,25 @@ async function show(theme: 'light' | 'dark') {
   return { host, card: card.element() };
 }
 
-describe('an empty state’s brand card', () => {
+describe('an empty state', () => {
+  it('is paper in both themes: white, its words dark on it, with the page’s primary button', async () => {
+    for (const theme of ['light', 'dark'] as const) {
+      const { card } = await show(theme, EmptyState);
+      expect(getComputedStyle(card).backgroundColor, theme).toBe('rgb(255, 255, 255)');
+      const line = page.getByRole('heading', { name: 'open a job to start.' }).element();
+      expect(contrast(getComputedStyle(line).color, 'rgb(255, 255, 255)')).toBeGreaterThan(12);
+      expect(getComputedStyle(card).boxShadow, theme).not.toBe('none');
+      const button = page.getByRole('button', { name: 'Open your dashboard' }).element();
+      const fill = getComputedStyle(button).backgroundColor;
+      expect(contrast(fill, 'rgb(255, 255, 255)'), theme).toBeGreaterThan(3);
+      root?.unmount();
+      document.body.replaceChildren();
+      delete document.documentElement.dataset['theme'];
+    }
+  });
+});
+
+describe('a large moment’s brand card', () => {
   it('is the night cobalt in dark, off the panel by its ground, its edge unseen', async () => {
     const { host, card } = await show('dark');
     const style = getComputedStyle(card);

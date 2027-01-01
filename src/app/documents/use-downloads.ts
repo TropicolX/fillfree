@@ -6,6 +6,7 @@ import type { SetResume } from '../../documents/plain';
 import type { FacesByTypeface } from '../../documents/templates';
 import { type ErrorEntry, withCode } from '../../errors/errors';
 import { logger } from '../../lib/logger';
+import { useBriefly } from '../../ui/components/briefly';
 import { showToast } from '../../ui/components/Toast';
 import type { FileKind } from './resume-words';
 
@@ -41,6 +42,8 @@ export interface Downloadable {
  */
 export function useDownloads({ set, pages, faces, title, fileName, failures, save }: Downloadable) {
   const [making, setMaking] = useState<ReadonlySet<FileKind>>(new Set());
+  const [isPdf, saidPdf] = useBriefly();
+  const [isDocx, saidDocx] = useBriefly();
 
   const download = async (kind: FileKind) => {
     setMaking((was) => new Set([...was, kind]));
@@ -50,6 +53,7 @@ export function useDownloads({ set, pages, faces, title, fileName, failures, sav
       const bytes = kind === 'pdf' ? await pdfOf(pages, titled) : await docxOf(set, faces, titled);
       const file = fileName(kind);
       save(file, bytes, type);
+      (kind === 'pdf' ? saidPdf : saidDocx)();
       showToast({ text: `${called} made: ${file}. Look for it in your browser’s downloads.` });
     } catch (error) {
       logger.error(`Documents: a ${called} couldn’t be made`, error);
@@ -59,5 +63,9 @@ export function useDownloads({ set, pages, faces, title, fileName, failures, sav
     }
   };
 
-  return { making, download };
+  const made = new Set<FileKind>([
+    ...(isPdf ? (['pdf'] as const) : []),
+    ...(isDocx ? (['docx'] as const) : []),
+  ]);
+  return { making, made, download };
 }

@@ -317,7 +317,7 @@ export const ERRORS = {
   applicationUnread: {
     code: 'E156',
     cause: 'The tracker’s record of one application couldn’t be read, to show its page.',
-    words: 'fillfree couldn’t read this application.',
+    words: 'fillfree couldn’t read this application. Reload the page to try again.',
   },
   applicationUnsaved: {
     code: 'E157',

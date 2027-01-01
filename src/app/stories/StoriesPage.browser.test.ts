@@ -1119,7 +1119,7 @@ describe('a story seen whole', () => {
       await expect
         .element(page.getByRole('region', { name: 'Used in' }))
         .toHaveTextContent(
-          'Used infillfree couldn’t read where it was used. Reload the page to try again.Code E107 · Report it',
+          'Used infillfree couldn’t read where it was used. Reload the page to try again.E107 · Report it',
         );
       await expectReportIt('E107', 'stories');
     });

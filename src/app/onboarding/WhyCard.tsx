@@ -14,6 +14,7 @@ import { useScrolled } from './use-scrolled';
 import { AREAS, areaTap, ASKS_ABOUT, sentenceOf, WANTS } from './why';
 import { LineBox } from '../../ui/components/LineBox';
 import styles from '../../ui/components/tap-card.module.css';
+import { WaitWords } from '../../ui/components/Waiting';
 
 /** What the person answered: the words that go in, the chips they tapped, and whether they changed
  * the draft. */
@@ -220,7 +221,9 @@ export function WhyCard({
   // While the person's AI writes: words where the button was, and the way to stop waiting.
   const writingIt = (
     <div className={styles['writing']}>
-      <p role="status">Writing it…</p>
+      <p role="status">
+        <WaitWords>Writing it</WaitWords>
+      </p>
       <Button
         variant="link"
         onPress={() => {

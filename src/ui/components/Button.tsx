@@ -2,10 +2,14 @@ import { useEffect, useId, type ReactNode, type Ref } from 'react';
 import {
   Button as AriaButton,
   Link,
+  VisuallyHidden,
   type ButtonProps as AriaButtonProps,
   type LinkProps,
 } from 'react-aria-components';
+import { Filling } from './Brand';
 import styles from './button.module.css';
+import { DrawnCheck } from './DrawnCheck';
+import { useLongWait } from './long-wait';
 import taking from './taking.module.css';
 
 /**
@@ -37,6 +41,14 @@ export interface ButtonProps extends Omit<AriaButtonProps, 'className' | 'style'
   picked?: boolean;
   /** In a panel's header: drawn short, so it keeps the header's inset, its target still 44px. */
   compact?: boolean;
+  /**
+   * What it says while what it started is under way (`isPending`): "Saving", beside the mark filling
+   * in. It's shown once that's gone on 300ms (`useLongWait`) and is the button's name at once.
+   */
+  working?: string;
+  /** What it says once that's done (`isDone`): "Saved", after a check that draws itself. */
+  done?: string;
+  isDone?: boolean;
 }
 
 /**
@@ -72,6 +84,104 @@ function useSaidWithButton(id: string, named: boolean) {
   }, [id, named]);
 }
 
+/** The mark as it's drawn in each kind of button: by the button's fill, or a link's ground. */
+const markOn = (variant: ButtonVariant) =>
+  variant === 'primary' ? 'fill' : variant === 'link' ? undefined : 'pill';
+
+type Working = Pick<ButtonProps, 'variant' | 'children' | 'working' | 'done'> & {
+  isPending: boolean;
+  isDone: boolean;
+};
+
+/**
+ * Which of its words a working button is named by, and which it shows: a wait is named at once, for
+ * a screen reader told of the press, and shown once it's gone on a while.
+ */
+function useFace({ working, done, isPending, isDone }: Working) {
+  const long = useLongWait(isPending);
+  const named =
+    isDone && done !== undefined ? 'done' : isPending && working !== undefined ? 'working' : 'idle';
+  return { named, shown: named === 'working' && !long ? 'idle' : named } as const;
+}
+
+/**
+ * What a button that works says: its words, what it's doing, and that it's done. The three share
+ * one place, so it's as wide as the widest from the start and never jumps, and the next comes up
+ * from under as the last leaves. Only the one it's named by is read.
+ */
+function Faces(props: Working) {
+  const { variant, children, working, done } = props;
+  const { named, shown } = useFace(props);
+  const face = (is: typeof named, words: ReactNode) => (
+    <span
+      className={styles['said']}
+      aria-hidden={is === named ? undefined : true}
+      // Where it stands: what's been said goes up, and what's still to come waits under it.
+      data-at={is === shown ? 'here' : is === 'idle' || shown === 'done' ? 'gone' : 'next'}
+    >
+      {words}
+    </span>
+  );
+  return (
+    <span className={styles['faces']}>
+      {face('idle', children)}
+      {working !== undefined &&
+        face(
+          'working',
+          <>
+            {/* Out of sight, only its room: nothing runs that can't be seen. */}
+            {shown === 'working' ? (
+              <Filling on={markOn(variant)} />
+            ) : (
+              <span className={styles['markRoom']} />
+            )}
+            {working}
+          </>,
+        )}
+      {done !== undefined &&
+        face(
+          'done',
+          <>
+            {/* A new one as it's done, so that's when it's drawn. */}
+            <DrawnCheck key={String(shown === 'done')} />
+            {done}
+          </>,
+        )}
+    </span>
+  );
+}
+
+/**
+ * The same for a link, which has no fill to cut the words to: one takes the other's place, and its
+ * focus ring is round the one it has.
+ */
+function LinkFaces(props: Working) {
+  const { children, working, done } = props;
+  const { named, shown } = useFace(props);
+  return (
+    <span data-words data-said={shown} className={styles['linkFace']} key={shown}>
+      {shown === 'done' ? (
+        <>
+          <DrawnCheck />
+          {done}
+        </>
+      ) : shown === 'working' ? (
+        <>
+          <Filling />
+          {working}
+        </>
+      ) : named === 'working' ? (
+        <>
+          <span aria-hidden="true">{children}</span>
+          <VisuallyHidden>{working}</VisuallyHidden>
+        </>
+      ) : (
+        children
+      )}
+    </span>
+  );
+}
+
 /** A pill button. React Aria gives it hover, press and keyboard focus states that behave the same
  * for mouse, touch and keyboard. */
 export function Button({
@@ -80,10 +190,14 @@ export function Button({
   inLine = false,
   picked = false,
   compact = false,
+  working,
+  done,
+  isDone = false,
   children,
   id,
   ...props
 }: ButtonProps) {
+  const Said = variant === 'link' ? LinkFaces : Faces;
   const own = useId();
   const buttonId = id ?? own;
   useSaidWithButton(buttonId, props['aria-labelledby'] !== undefined);
@@ -111,6 +225,16 @@ export function Button({
         <span className={`${styles['face'] ?? ''} ${picked ? (taking['letters'] ?? '') : ''}`}>
           {children}
         </span>
+      ) : working !== undefined || done !== undefined ? (
+        <Said
+          variant={variant}
+          working={working}
+          done={done}
+          isPending={props.isPending ?? false}
+          isDone={isDone}
+        >
+          {children}
+        </Said>
       ) : variant === 'link' ? (
         // A link shows focus on its words, not round its 44px target (base.css), so they get a box.
         <span data-words>{children}</span>

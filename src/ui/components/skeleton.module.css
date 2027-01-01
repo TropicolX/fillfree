@@ -1,5 +1,6 @@
-/* Loading skeletons (DESIGN.md section 6): still shapes in --upcoming-segment, no shimmer, so
-   nothing depends on an animation. */
+/* A page's lines on their way (DESIGN.md sections 5.4 and 6): each fills with --coming behind a
+   caret, its turn after the line over it, holds, and clears. Only the fill and the caret move, by
+   transforms, inside the line's own shape. */
 
 /* A line of the given type: one line tall, with the bar inset so lines keep their rhythm. */
 .skeleton {
@@ -8,8 +9,72 @@
   height: 1lh;
   padding-block: var(--skeleton-inset);
   border-radius: var(--radius-pill);
+}
+
+.skeleton > i {
+  position: relative;
+  display: block;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
   background: var(--upcoming-segment);
-  background-clip: content-box;
+}
+
+.skeleton > i::before,
+.skeleton > i::after {
+  position: absolute;
+  content: '';
+  transform: translateX(-101%);
+  animation-duration: var(--wait-sweep);
+  animation-delay: calc(var(--turn, 0) * var(--wait-turn));
+  animation-timing-function: var(--ease-in-out);
+  animation-iteration-count: infinite;
+}
+
+.skeleton > i::before {
+  inset: 0;
+  background: var(--coming);
+  animation-name: line-fills;
+}
+
+/* The caret at the fill's end. Past the line's end it's out of sight, so only a line being filled
+   has one. */
+.skeleton > i::after {
+  inset: 0 0 0 calc(-1 * var(--line-caret));
+  border-inline-end: var(--line-caret) solid var(--accent);
+  animation-name: line-caret;
+}
+
+@keyframes line-fills {
+  34%,
+  62% {
+    transform: none;
+  }
+
+  96%,
+  100% {
+    transform: translateX(101%);
+  }
+}
+
+@keyframes line-caret {
+  34%,
+  100% {
+    transform: translateX(var(--line-caret));
+  }
+}
+
+/* With less motion each stands part filled, so a wait still looks like one. */
+@media (prefers-reduced-motion: reduce) {
+  .skeleton > i::before {
+    transform: translateX(-55%);
+  }
+}
+
+/* A wait that failed: nothing moves, and nothing's on its way. */
+.stopped .skeleton > i::before,
+.stopped .skeleton > i::after {
+  display: none;
 }
 
 .skeleton[data-type='label'] {
@@ -37,23 +102,42 @@
   font: var(--type-step-lead);
 }
 
-/* On the brand ground, in its muted text faint over it, as a list's head holds its line. */
-[data-surface='brand'] .skeleton {
-  background-color: var(--brand-muted);
-  opacity: var(--veil-press);
+/* On the brand ground, white, faint and then less so, its caret the highlighter's yellow. */
+[data-surface='brand'] .skeleton > i {
+  background: var(--brand-line);
+}
+
+[data-surface='brand'] .skeleton > i::before {
+  background: var(--brand-line-coming);
+}
+
+[data-surface='brand'] .skeleton > i::after {
+  border-color: var(--highlighter);
+}
+
+/* A page's own shape, as big as its class says. */
+.skeleton[data-shape] {
+  height: auto;
+  padding: 0;
 }
 
 /* The fit score's badge: the real badge's box (.fitNumber in progress.module.css) with its two
    figures hidden, so it takes exactly the same space. */
 .skeleton[data-type='badge'] {
+  position: relative;
   height: auto;
   padding: var(--space-1) var(--space-3) var(--space-1-5);
   border-radius: var(--radius-highlight);
-  background-clip: border-box;
   color: transparent;
   font: var(--type-fit);
   letter-spacing: var(--type-display-tracking);
   font-variant-numeric: tabular-nums;
+}
+
+.skeleton[data-type='badge'] > i {
+  position: absolute;
+  inset: 0;
+  height: auto;
 }
 
 .skeleton[data-width='full']:not([data-type='badge']) {

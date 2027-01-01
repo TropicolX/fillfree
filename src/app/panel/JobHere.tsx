@@ -5,7 +5,7 @@ import { STAGE_NAMES } from '../applications/board';
 import { Highlighter } from '../../ui/components/Brand';
 import { Button } from '../../ui/components/Button';
 import type { Speech } from '../../ui/components/SayIt';
-import { EmptyState } from '../../ui/components/States';
+import { BrandCard } from '../../ui/components/States';
 import tap from '../../ui/components/tap-card.module.css';
 import type { FitHere } from './fit-here';
 import { HowYouFit } from './HowYouFit';
@@ -92,7 +92,7 @@ export function JobHere({
     const { job } = save.pressed;
     return (
       <>
-        <EmptyState turns {...savedCard(job, fit, save.undo)} />
+        <BrandCard turns {...savedCard(job, fit, save.undo)} />
         <WhyOnSave keep={(why) => save.keepWhy(job.id, why)} speech={speech} onDone={save.done} />
       </>
     );
@@ -114,7 +114,7 @@ export function JobHere({
   if (kept !== null) {
     return (
       <>
-        <EmptyState
+        <BrandCard
           turns
           {...(kept.title === ''
             ? { title: YOU_START }
@@ -143,7 +143,7 @@ export function JobHere({
   };
   return (
     <>
-      <EmptyState
+      <BrandCard
         turns
         title={save.offered && !explain ? FILL_OR_SAVE : YOU_START}
         after={
@@ -157,7 +157,7 @@ export function JobHere({
         }
       >
         {explain ? (save.offered ? OR_SAVE : ASK) : undefined}
-      </EmptyState>
+      </BrandCard>
     </>
   );
 }

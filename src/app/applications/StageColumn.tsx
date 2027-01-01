@@ -1,7 +1,7 @@
 import { useCallback, useId, useRef } from 'react';
 import { VisuallyHidden } from 'react-aria-components';
 import { CountChip } from '../../ui/components/CountChip';
-import { Slot } from '../../ui/components/Slot';
+import { Blank } from '../../ui/components/Blank';
 import { type Column, STAGE_NAMES } from './board';
 import styles from './board.module.css';
 import { type OnBoard, StageCards } from './StageCards';
@@ -60,7 +60,7 @@ export function StageColumn({
               <VisuallyHidden>None yet</VisuallyHidden>
             ) : (
               <div data-glide className={styles['welcome']}>
-                <Slot className={styles['cardSlot']} />
+                <Blank className={styles['cardSlot']} />
                 <p className={styles['none']}>{welcome}</p>
               </div>
             )

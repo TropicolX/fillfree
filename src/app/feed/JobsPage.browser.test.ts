@@ -640,7 +640,7 @@ describe('the feed’s page', () => {
     show(() => Promise.reject(new Error('Database closed.')));
     await expect
       .element(page.getByRole('alert'))
-      .toHaveTextContent('fillfree couldn’t read your jobs. Reload the page to try again.');
+      .toHaveTextContent('fillfree couldn’t read your jobs.');
     await expectReportIt('E125', 'jobs');
   });
 
@@ -2502,10 +2502,8 @@ describe('a job’s detail', () => {
 
     await expect
       .element(article().getByRole('status'))
-      .toHaveTextContent(
-        'fillfree couldn’t read this job’s posting. Reload the page to try again.',
-      );
-    await expect.element(article()).toMatchTextContent(/Code E138 · Report it/);
+      .toHaveTextContent('fillfree couldn’t read this job’s posting.');
+    await expect.element(article()).toMatchTextContent(/E138 · Report it/);
   });
 
   it('opens beside the list from 1440px, the list where it was with the job chosen, and closes', async () => {

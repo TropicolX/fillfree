@@ -13,6 +13,8 @@
   --brand-edge: #2b3bff; /* added: a brand card's edge, the ground's cobalt; unseen in light */
   --brand-text: #ffffff;
   --brand-muted: #e3e6ff;
+  --brand-line: rgb(255 255 255 / 18%); /* added: a line on its way on it, and its fill */
+  --brand-line-coming: rgb(255 255 255 / 42%);
   --brand-tag: #dce0ff; /* the small tag on the welcome screen */
   --head-ground: #2b3bff; /* added: a working page's head, the brand ground */
   --head-edge: #2b3bff;
@@ -40,7 +42,8 @@
   --panel-divider: #eef0f6;
   --row-hover: #f7f8fc; /* added: a list's row under the pointer, a step off the panel */
   --control-border: #e3e5f0;
-  --slot-edge: #a7acc4; /* added: where something will land on an empty page, dashed */
+  --blank: #ffffff; /* added: a clean sheet where something will land on an empty page */
+  --blank-line: #e8eaf3; /* added: where its words will go */
   --card-edge: #e3e5f0; /* added: a card's edge on onboarding's steps, as its reference draws it */
   --input-border: #80849e; /* added: 3:1 or better */
   --primary: #2b3bff;
@@ -116,6 +119,7 @@
   --focus: #2b3bff;
   --focus-on-brand: #ffe45c;
   --focus-on-inverse: #ffe45c; /* added: a ring on the ink toast */
+  --time-left: #ffe45c; /* added: the time left to undo, running down on the ink toast */
   --focus-width: 2px;
   --focus-offset: 2px;
   --focus-offset-field: calc(-1 * var(--border-control)); /* added: over a text box's border */
@@ -173,6 +177,8 @@
   --type-initials-small: 800 12px / 1 var(--font-display); /* added: on a card's smaller tile */
   --type-stat: 800 48px / 1 var(--font-display); /* added: a number on practice done, as its reference sets it */
   --type-title: 800 26px / 1.05 var(--font-display);
+  --type-trouble: 800 34px / 1.08 var(--font-display); /* added: why a page didn't come */
+  --type-none-found: 800 44px / 1 var(--font-display); /* added: what was asked for, not found */
   --type-employer-title: 600 24px / 1.2 var(--font-text); /* added: an employer's own form's title, not fillfree's face */
   --type-display-tracking: -0.03em;
   --type-cta: 700 18px / normal var(--font-display);
@@ -207,6 +213,9 @@
   --type-caption: 400 12px / normal var(--font-text);
   --type-caption-wrap: 400 12px / 1.4 var(--font-text);
   --type-micro: 600 11px / normal var(--font-text);
+  --type-notice: 600 15px / 1.35 var(--font-text); /* added: what just happened, on its toast */
+  --type-undo: 700 15px / normal var(--font-display); /* added: and the way back */
+  --type-report: 400 14px / normal var(--font-text); /* added: an error's code and "Report it" */
   --type-code: 500 13px / normal var(--font-code);
   --measure: 66ch;
   --measure-lead: 540px;
@@ -340,7 +349,8 @@
   --card-carried-opacity: 0.4; /* added: a board card while it's dragged */
   --menu-max-width: 320px;
   --tooltip-max-width: 240px;
-  --toast-max-width: 480px;
+  --toast-max-width: 560px;
+  --time-left-height: 4px; /* added: the time left to undo, along its foot */
   --step-marker: 22px;
   --step-dot: 6px;
   --so-far-marker: 16px; /* added: a row's marker in onboarding's So far */
@@ -384,11 +394,13 @@
   ); /* added: a 44px link in a log's line, overhanging it */
   --icon-state: 20px;
 
-  /* Centres an error state's icon on the first line of its title. */
+  /* Centres an icon on the first line of the words beside it. */
   --icon-state-first-line: calc((1lh - var(--icon-state)) / 2);
 
-  /* Insets a skeleton's bar inside its line, so skeleton lines keep the text's rhythm. */
+  /* Insets a skeleton's bar inside its line, so skeleton lines keep the text's rhythm, and how wide
+     the caret at the end of its fill is. */
   --skeleton-inset: calc(1lh * 0.2);
+  --line-caret: 3px;
 
   /* Holds one line in the middle of a 44px target, where words may run to more lines; and a
      checkbox level with the first of them. */
@@ -427,6 +439,7 @@
   --radius-item: 10px; /* a menu item: the card's 16px less the menu's 6px padding */
   --radius-checkbox: 6px;
   --radius-tile: 9px;
+  --radius-paper: 3px; /* added: a sheet of paper's corner */
   --radius-stop: 3px;
   --radius-filling: 0.34em; /* added: the filling mark's field and its fill, by its own height */
   --radius-filling-fill: 0.16em;
@@ -532,7 +545,8 @@
   --panel-divider: #262a42;
   --row-hover: #1c2034;
   --control-border: #343954;
-  --slot-edge: #474d6e;
+  --blank: #262b5e; /* paper at night: it stands where the page's own dark cards will */
+  --blank-line: #3d4480;
   --card-edge: #262a42;
   --input-border: #6e7491;
 
@@ -578,6 +592,7 @@
 
   --focus: #8ea0ff;
   --focus-on-inverse: #2b3bff; /* added: a ring on the light toast */
+  --time-left: #2b3bff;
 
   --panel-shadow: 0 30px 70px rgb(0 0 0 / 50%);
   --pin-frame: #05060c; /* below the page, as a dark browser's frame is */
@@ -611,7 +626,6 @@
   --panel-divider: #5d4d15;
   --row-hover: #302505;
   --control-border: #847227;
-  --slot-edge: #847227;
   --card-edge: #756324;
   --input-border: #b8a052;
   --status-text: #f0e9cc;
@@ -649,7 +663,8 @@
   --panel-divider: #eef0f6;
   --row-hover: #f7f8fc;
   --control-border: #e3e5f0;
-  --slot-edge: #a7acc4;
+  --blank: #ffffff;
+  --blank-line: #e8eaf3;
   --card-edge: #e3e5f0;
   --input-border: #80849e;
   --primary: #2b3bff;
@@ -685,6 +700,7 @@
   --logo-tile: #2b3bff;
   --focus: #2b3bff;
   --focus-on-inverse: #ffe45c;
+  --time-left: #ffe45c;
   --panel-shadow: 0 30px 70px rgb(14 15 26 / 35%);
   --pin-frame: var(--canvas);
   --menu: #ffffff;

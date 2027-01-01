@@ -186,7 +186,7 @@ describe('one thing first on a question’s card', () => {
     const tapped = show({ oneTap: WHERE });
     await button('Harbour Ferries').click();
     tapped.again({ draft: WAITING });
-    await expect.element(page.getByText('Writing it from your story…')).toBeVisible();
+    await expect.element(page.getByText('Writing it from your story')).toBeVisible();
     await expect.element(page.getByRole('textbox')).toHaveFocus();
     root?.unmount();
 

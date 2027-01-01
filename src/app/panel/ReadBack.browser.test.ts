@@ -63,7 +63,7 @@ const chips = () => page.getByRole('list', { name: 'What I heard' });
 
 it('shows the whole story as they told it, every line of it on the highlighter', async () => {
   show();
-  await expect.element(page.getByText('Reading your story back…')).toBeVisible();
+  await expect.element(page.getByText('Reading your story back')).toBeVisible();
   expect(marks()[0]?.parentElement?.textContent).toBe(TOLD);
 
   const lines = marks();
@@ -106,7 +106,7 @@ it('goes over it a line after another at a draft’s pace, once', async () => {
 it('has what was heard come in from the right in its place', async () => {
   await withMotion();
   const { hears } = show();
-  await expect.element(page.getByText('Reading your story back…')).toBeVisible();
+  await expect.element(page.getByText('Reading your story back')).toBeVisible();
   hears(['the night shifts', 'every crossing']);
   await expect.element(chips()).toBeInTheDocument();
   expect(
@@ -115,7 +115,7 @@ it('has what was heard come in from the right in its place', async () => {
       .closest(`.${String(moment['onward'])}`),
   ).not.toBeNull();
   expect(marks()).toEqual([]);
-  expect(page.getByText('Reading your story back…').query()).toBeNull();
+  expect(page.getByText('Reading your story back').query()).toBeNull();
 });
 
 it('has nothing come in where it was heard before, as the step itself does', async () => {

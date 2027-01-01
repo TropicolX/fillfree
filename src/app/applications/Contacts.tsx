@@ -199,7 +199,7 @@ export function Contacts({
         showToast({ text: withCode(ERRORS.contactUnreturned), undo });
       }
     };
-    showToast({ text: 'Contact deleted.', undo });
+    showToast({ text: 'Contact deleted.', undo, back: 'They’re back.' });
   };
 
   // One form is open at a time, adding one or in a row's place while that contact is listed.

@@ -3,7 +3,7 @@ import { pagesOf, paperFor, type Page } from '../../documents/pages';
 import type { SetResume } from '../../documents/plain';
 import { TEMPLATE_IDS, type TemplateId } from '../../documents/template-ids';
 import { TEMPLATES, type FacesByTypeface } from '../../documents/templates';
-import { Failure } from '../../errors/Failure';
+import { Trouble } from '../../errors/Trouble';
 import { ERRORS } from '../../errors/errors';
 import { logger } from '../../lib/logger';
 import type { Profile } from '../../profiles/profile';
@@ -189,7 +189,7 @@ export function ResumeView({
     return (
       <Controls above={above}>
         {picker()}
-        <Failure error={ERRORS.resumeUnshown} className={styles['problem']} step="documents" />
+        <Trouble error={ERRORS.resumeUnshown} step="documents" />
       </Controls>
     );
   }

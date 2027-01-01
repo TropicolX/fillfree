@@ -94,7 +94,7 @@ describe('settings’ “Your AI”', () => {
     show([connection('ollama', 'ollama', 'llama-local')], undefined, { reads: 0 });
     await expect
       .element(page.getByText('fillfree couldn’t read your AI.', { exact: false }))
-      .toHaveTextContent('fillfree couldn’t read your AI. Reload the page to try again.');
+      .toHaveTextContent('fillfree couldn’t read your AI.');
     await expectReportIt('E114', 'settings');
     expect(document.body.textContent).not.toContain('No AI connected');
   });
@@ -387,7 +387,7 @@ describe('settings’ “Your AI”', () => {
     await expect
       .element(rows().first())
       .toMatchTextContent(
-        /fillfree can’t reach Ollama yet\. Your browser asks before fillfree talks to localhost\. Try again, and choose Allow\.Code E501 · Report it$/,
+        /fillfree can’t reach Ollama yet\. Your browser asks before fillfree talks to localhost\. Try again, and choose Allow\.E501 · Report it$/,
       );
     await expectReportIt('E501', 'settings');
   });
@@ -410,7 +410,7 @@ describe('settings’ “Your AI”', () => {
     await expect
       .element(rows().first())
       .toMatchTextContent(
-        /OpenAI doesn’t have that model\. Choose another with “Change”, beside the model\.Code E213 · Report it$/,
+        /OpenAI doesn’t have that model\. Choose another with “Change”, beside the model\.E213 · Report it$/,
       );
   });
 

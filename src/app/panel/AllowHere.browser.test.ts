@@ -108,7 +108,7 @@ describe('the panel’s ask beside a form on a site not allowed yet', () => {
         .element(page.getByRole('status').filter({ hasText: 'once you allow' }))
         .toBeVisible();
       // On the brand ground, in its lower case.
-      await expect.element(page.getByRole('region')).toMatchTextContent(/Code E315 · Report it/);
+      await expect.element(page.getByRole('region')).toMatchTextContent(/E315 · Report it/);
       await expect
         .element(page.getByRole('link', { name: 'Report it' }))
         .toHaveAttribute('href', '#/report?code=E315&step=form');

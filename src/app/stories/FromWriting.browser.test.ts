@@ -141,7 +141,7 @@ describe('"From a letter or review"', () => {
     });
     await pasted().fill(LETTER);
     await look().click();
-    await expect.element(page.getByText('Looking for stories…')).toBeVisible();
+    await expect.element(page.getByText('Looking for stories')).toBeVisible();
     await expect.element(pasted()).toHaveAttribute('readonly');
     await expect.element(page.getByRole('button', { name: 'Done for now' })).toBeDisabled();
     // Pending, it keeps the keyboard, and pressing it again does nothing.

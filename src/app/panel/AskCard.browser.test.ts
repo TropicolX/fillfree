@@ -671,7 +671,7 @@ describe('a delicate question’s card, with a tone (SPEC 2.4)', () => {
 
     expect(onTone).toHaveBeenCalledExactlyOnceWith(THEIRS, expect.any(AbortSignal));
     // While it's said again, their words stay, the box takes nothing typed, and nothing goes in.
-    await expect.element(line()).toHaveTextContent('Making it brief and positive…');
+    await expect.element(line()).toHaveTextContent('Making it brief and positive');
     await expect.element(box()).toHaveValue(THEIRS);
     await expect.element(box()).toHaveAttribute('readonly');
     await expect.element(card().getByRole('button', { name: 'Fill it in' })).toBeDisabled();

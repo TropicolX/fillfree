@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { Failure } from '../../errors/Failure';
 import { ERRORS, withCode } from '../../errors/errors';
+import { Trouble } from '../../errors/Trouble';
 import type { Profile } from '../../profiles/profile';
 import type { NewProfile as Made, TakenOut } from '../../profiles/profiles-repository';
 import { Loading, Skeleton } from '../../ui/components/Skeleton';
@@ -94,6 +94,15 @@ const withProfile =
  * another, a copy of the one shown or empty. With more than one, a select shows another, and the one
  * shown can be made the one forms get.
  */
+/** A profile's first rows while it loads. */
+const LINES = (
+  <div className={styles['loading']}>
+    <Skeleton type="body" width="long" />
+    <Skeleton type="body" width="medium" />
+    <Skeleton type="body" width="long" />
+  </div>
+);
+
 export function ProfilesPage({
   read,
   list,
@@ -220,7 +229,7 @@ export function ProfilesPage({
       <>
         <ProfilesHead shown="unread" onCheck={nothing} onNew={nothing} onAdd={nothing} />
         <PageBody>
-          <Failure error={ERRORS.profileUnread} className={styles['problem']} step="profiles" />
+          <Trouble page error={ERRORS.profileUnread} step="profiles" lines={LINES} />
         </PageBody>
       </>
     );
@@ -230,13 +239,7 @@ export function ProfilesPage({
       <>
         <ProfilesHead shown="loading" onCheck={nothing} onNew={nothing} onAdd={nothing} />
         <PageBody>
-          <Loading label="Loading your profile">
-            <div className={styles['loading']}>
-              <Skeleton type="body" width="long" />
-              <Skeleton type="body" width="medium" />
-              <Skeleton type="body" width="long" />
-            </div>
-          </Loading>
+          <Loading label="Loading your profile">{LINES}</Loading>
         </PageBody>
       </>
     );
@@ -324,7 +327,7 @@ export function ProfilesPage({
                   });
                   focusSwitch();
                 };
-                showToast({ text: deletedWords(taken), undo });
+                showToast({ text: deletedWords(taken), undo, back: 'It’s back.' });
               }}
             />
           )}

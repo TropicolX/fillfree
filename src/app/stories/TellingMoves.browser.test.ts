@@ -199,7 +199,7 @@ describe('a way in’s presses', () => {
   });
 
   it('say a story is being read back only where that takes a while', async () => {
-    const reading = 'Reading your story back…';
+    const reading = 'Reading your story back';
     show();
     await userEvent.fill(box(), LEADS);
     const said = await saidDuring(async () => {

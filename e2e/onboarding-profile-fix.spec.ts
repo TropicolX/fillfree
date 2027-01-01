@@ -155,7 +155,7 @@ test("says so when a fix can't be saved, and keeps what the person wrote", async
     'fillfree couldn’t save that to your profile. Try again.',
   );
   await expect(page.getByRole('link', { name: 'Report it' }).locator('..')).toHaveText(
-    'Code E127 · Report it',
+    'E127 · Report it',
   );
   await expect(page.getByLabel('Name')).toHaveValue('Alex Q. Rivera');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('check these 3.');

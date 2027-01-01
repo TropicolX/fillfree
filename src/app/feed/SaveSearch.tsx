@@ -145,7 +145,7 @@ function Save({ search, saved, onSave, onSaved, onClose }: SaveProps & { onClose
       />
       {failed && <Failure error={ERRORS.searchUnsaved} step="jobs" className={styles['problem']} />}
       <OverlayActions>
-        <Button type="submit" variant="primary" isDisabled={saving}>
+        <Button type="submit" variant="primary" isPending={saving} working="Saving">
           Save
         </Button>
         <Button variant="link" onPress={onClose}>

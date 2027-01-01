@@ -640,7 +640,7 @@ describe('the Profiles page', () => {
     show(services(null, { read: () => Promise.reject(new Error('Unreadable')) }));
     await expect
       .element(page.getByRole('alert'))
-      .toHaveTextContent('fillfree couldn’t read your profile. Reload the page to try again.');
+      .toHaveTextContent('fillfree couldn’t read your profile.');
     await expectReportIt('E128', 'profiles');
   });
 

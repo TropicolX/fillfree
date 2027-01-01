@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import type { GivenInterview, InterviewsByHand } from '../../calendars/interviews-by-hand';
 import type { KeptInterview, KeptInterviews } from '../../calendars/kept-interviews';
 import { ERRORS, type ErrorEntry, withCode } from '../../errors/errors';
-import { Failure } from '../../errors/Failure';
+import { Trouble } from '../../errors/Trouble';
 import { logger } from '../../lib/logger';
 import { Loading, Skeleton } from '../../ui/components/Skeleton';
 import { showToast, Toasts } from '../../ui/components/Toast';
@@ -105,6 +105,14 @@ const listedOn = (listed: readonly Listed[], uid: string, recordId?: string) =>
       interview.uid === uid && (recordId === undefined || application.id === recordId),
   );
 
+/** An interview's place while they load. */
+const LINES = (
+  <div className={styles['loading']}>
+    <Skeleton type="body" width="long" />
+    <Skeleton type="small" width="medium" />
+  </div>
+);
+
 export function InterviewsPage({
   interviews,
   readCalendars,
@@ -201,12 +209,7 @@ export function InterviewsPage({
           onAdd={() => undefined}
         />
         <PageBody>
-          <Loading label="Loading your interviews">
-            <div className={styles['loading']}>
-              <Skeleton type="body" width="long" />
-              <Skeleton type="small" width="medium" />
-            </div>
-          </Loading>
+          <Loading label="Loading your interviews">{LINES}</Loading>
         </PageBody>
       </>
     );
@@ -220,7 +223,7 @@ export function InterviewsPage({
           onAdd={() => undefined}
         />
         <PageBody>
-          <Failure error={ERRORS.interviewsUnread} step="interviews" />
+          <Trouble page error={ERRORS.interviewsUnread} step="interviews" lines={LINES} />
         </PageBody>
       </>
     );
@@ -375,7 +378,7 @@ export function InterviewsPage({
         showToast({ text: withCode(ERRORS.interviewUnreturned), undo });
       }
     };
-    showToast({ text: 'Dismissed.', undo });
+    showToast({ text: 'Dismissed.', undo, back: 'It’s back.' });
   };
 
   /** "Change application", "Choose an application": its "Which application?" opens, its list open. */
@@ -485,7 +488,7 @@ export function InterviewsPage({
         showToast({ text: withCode(ERRORS.interviewStillDeleted), undo });
       }
     };
-    showToast({ text: 'Interview deleted.', undo });
+    showToast({ text: 'Interview deleted.', undo, back: 'It’s back.' });
   };
 
   /** What's to be said under a part, where the card that failed is in it. */

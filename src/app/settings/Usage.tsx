@@ -10,7 +10,7 @@ import {
   type UsageLog,
 } from '../../ai/usage-log';
 import { ERRORS } from '../../errors/errors';
-import { Failure } from '../../errors/Failure';
+import { Trouble } from '../../errors/Trouble';
 import { applicationName } from '../../tracker/record';
 import { Button } from '../../ui/components/Button';
 import { useGlide } from '../../ui/components/Glide';
@@ -139,9 +139,7 @@ export function Usage({
       title="Usage"
       lead="What fillfree asked your AI to do in the last 90 days. The list is kept on this computer, and none of what was sent is in it."
     >
-      {loaded === 'failed' && (
-        <Failure error={ERRORS.usageRead} step="settings" className={styles['none']} />
-      )}
+      {loaded === 'failed' && <Trouble error={ERRORS.usageRead} step="settings" />}
       {shown !== undefined &&
         (shown.recent.length === 0 ? (
           <p className={styles['none']}>

@@ -88,7 +88,11 @@ export function useTakingOut({
       return;
     }
     const back = taken;
-    showToast({ text: 'Removed from your queue.', undo: () => putBack(back) });
+    showToast({
+      text: 'Removed from your queue.',
+      undo: () => putBack(back),
+      back: 'It’s back in your queue.',
+    });
   };
 
   return { section, takeOut: (item) => void takeOut(item) };

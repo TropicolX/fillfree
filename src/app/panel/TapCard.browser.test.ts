@@ -662,11 +662,11 @@ describe('a why card on a question that asks something else too', () => {
 describe('a why card’s hooks', () => {
   it('says it’s reading their posting, then offers each hook to tick, none ticked, with where it came from', async () => {
     const { render } = show(why('reading'));
-    await expect.element(page.getByText('Reading their job posting…')).toBeVisible();
+    await expect.element(page.getByText('Reading their job posting')).toBeVisible();
 
     render(HOOKS);
 
-    expect(document.body.textContent).not.toContain('Reading their job posting…');
+    expect(document.body.textContent).not.toContain('Reading their job posting');
     const group = page.getByRole('group', { name: 'Which of these matter to you?' });
     await expect.element(group).toBeVisible();
     // Their AI's few words, with the passage they rest on; the posting's own sentence, quoted.
@@ -743,7 +743,7 @@ describe('a why card’s hooks', () => {
     show(why([]));
     await expect.element(page.getByRole('button', { name: 'Write it' })).toBeVisible();
     expect(document.body.textContent).not.toContain('Which of these matter to you?');
-    expect(document.body.textContent).not.toContain('Reading their job posting…');
+    expect(document.body.textContent).not.toContain('Reading their job posting');
   });
 });
 
@@ -798,7 +798,7 @@ describe('a why card’s look at the company’s site', () => {
     // The button goes as it's read: its line takes the keyboard, and says each change.
     render(HOOKS, { domain: DOMAIN, step: 'reading' });
     const line = page.getByRole('status');
-    await expect.element(line).toHaveTextContent(`Reading ${DOMAIN}…`);
+    await expect.element(line).toHaveTextContent(`Reading ${DOMAIN}`);
     expect(document.activeElement).toBe(line.element());
 
     render(HOOKS, { domain: DOMAIN, step: 'read', hooks: [SITE_HOOK], planted: [] });
@@ -893,7 +893,7 @@ describe('a why card’s look at the company’s site', () => {
 
     render(HOOKS, { domain: DOMAIN, step: 'reading' });
 
-    await expect.element(page.getByRole('status')).toHaveTextContent(`Reading ${DOMAIN}…`);
+    await expect.element(page.getByRole('status')).toHaveTextContent(`Reading ${DOMAIN}`);
     expect(document.activeElement).toBe(box.element());
   });
 

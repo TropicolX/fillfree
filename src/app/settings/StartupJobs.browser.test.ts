@@ -191,8 +191,8 @@ describe('Settings’ key for Startup Jobs', () => {
     show();
     await field().fill('sj_harbour');
     await save().click();
-    await expect.element(page.getByRole('button', { name: 'Trying it…' })).toBeVisible();
-    await page.getByRole('button', { name: 'Trying it…' }).click();
+    await expect.element(page.getByRole('button', { name: 'Trying it' })).toBeVisible();
+    await page.getByRole('button', { name: 'Trying it' }).click();
     expect(tried).toHaveLength(1);
     answer?.();
     await expect.element(page.getByRole('button', { name: 'Remove key' })).toBeVisible();

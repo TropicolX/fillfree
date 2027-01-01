@@ -102,6 +102,7 @@ const HEADS: [string, 'band' | 'full', ReactElement][] = [
       pages: 1,
       sentence: 'Your profile as a resume.',
       making: new Set(),
+      made: new Set(),
       onDownload: nothing,
     }),
   ],

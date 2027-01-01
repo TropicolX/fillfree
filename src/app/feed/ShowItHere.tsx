@@ -3,6 +3,7 @@ import { NAMED_ERRORS, named } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
 import { logger } from '../../lib/logger';
 import { Button, ButtonLink } from '../../ui/components/Button';
+import { Refused } from '../../ui/components/States';
 import styles from './feed.module.css';
 
 /** The way to a posting on its employer's own site. */
@@ -60,10 +61,11 @@ export function ShowItHere({
         </Button>
         <ReadItThere at={at} />
       </div>
-      <p role="status" className={styles['showItSaid']}>
-        {answer === 'refused' &&
-          'You didn’t allow it, so fillfree hasn’t read it. To see it here, try again and say yes when your browser asks.'}
-      </p>
+      {answer === 'refused' && (
+        <Refused title="You didn’t allow it.">
+          fillfree hasn’t read it. To see it here, try again and say yes when your browser asks.
+        </Refused>
+      )}
       {answer === 'unasked' && (
         <Failure
           error={named(NAMED_ERRORS.siteAsked, 'every website')}

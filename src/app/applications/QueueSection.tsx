@@ -2,8 +2,8 @@ import { useContext, useId, useMemo, useState, type RefObject } from 'react';
 import { ErrorCode, ShownAt } from '../../errors/Failure';
 import { unstarted, type QueueItem } from '../../queue/item';
 import { Button } from '../../ui/components/Button';
-import { useLongWait } from '../../ui/components/long-wait';
 import ways from '../../ui/components/row-ways.module.css';
+import { Waiting } from '../../ui/components/Waiting';
 import styles from './applications.module.css';
 import { allowanceWords, type AllowanceToday } from './allowance-words';
 import { BeforeStart, type StartAsking } from './BeforeStart';
@@ -66,7 +66,6 @@ export function QueueSection({
   const shown = useContext(ShownAt);
   // Whether what's up next is still being read for what it asks (`BeforeStart`).
   const [checking, setChecking] = useState(false);
-  const long = useLongWait(checking);
   const waiting = useMemo(
     () => lined.flatMap(({ item }) => (item.state === 'waiting' ? [item] : [])),
     [lined],
@@ -122,11 +121,7 @@ export function QueueSection({
                 Start applying
               </Button>
               {/* Beside the button, so it stays put as the reading ends with nothing to ask. */}
-              {long && (
-                <p className={styles['checking']} role="status">
-                  Checking what these applications ask…
-                </p>
-              )}
+              {checking && <Waiting>Checking what these applications ask</Waiting>}
               {left !== undefined && <p className={styles['allowance']}>{left}</p>}
             </div>
           </>

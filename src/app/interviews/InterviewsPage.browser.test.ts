@@ -496,7 +496,7 @@ describe('the Interviews page', () => {
 
     await expect
       .element(page.getByRole('alert'))
-      .toHaveTextContent('fillfree couldn’t read your interviews. Reload the page to try again.');
+      .toHaveTextContent('fillfree couldn’t read your interviews.');
     await expectReportIt('E173', 'interviews');
   });
 });

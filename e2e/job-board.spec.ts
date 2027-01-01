@@ -259,14 +259,14 @@ test('the countries are named over the jobs, and changed there', async ({
   await page.reload();
   const jobs = page.getByText('3 jobs', { exact: true });
   await expect(jobs).toBeVisible();
-  await expect(page.getByText(/^Code E/)).toHaveCount(0);
+  await expect(page.getByText(/^E\d{3}/)).toHaveCount(0);
 
   // Once they have, the list stays, and says so.
   await page.getByRole('button', { name: 'Sweden', exact: true }).click();
   await page.getByRole('option', { name: /^Germany/ }).click();
   expect(await violations(page)).toEqual([]);
   await page.getByRole('button', { name: 'Done' }).click();
-  await expect(page.getByText('Code E611 · Report it')).toBeVisible();
+  await expect(page.getByText('E611 · Report it')).toBeVisible();
   await expect(jobs).toBeVisible();
   // Off the rows: one under the mouse shows a link that goes as the page is scrolled to measure it.
   await page.mouse.move(0, 0);

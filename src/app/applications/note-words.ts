@@ -38,7 +38,7 @@ export const NOTHING_FOR_A_NOTE =
   'Your profile and stories don’t say enough about you for a note yet.';
 
 /** In the button's place while their AI writes it. */
-export const WRITING_NOTE = 'Writing it…';
+export const WRITING_NOTE = 'Writing it';
 
 /** Under the note's buttons, once it's written. */
 export const SENT_FROM_GMAIL = 'Nothing is sent until you send it from Gmail.';

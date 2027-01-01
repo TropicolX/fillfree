@@ -209,7 +209,7 @@ describe('settings’ “Your data”', () => {
       return reading.promise;
     });
     await userEvent.click(download());
-    await expect.element(page.getByRole('status')).toHaveTextContent('Making your backup…');
+    await expect.element(page.getByRole('status')).toHaveTextContent('Making your backup');
     await userEvent.click(download());
     expect(asked).toBe(1);
 
@@ -250,10 +250,10 @@ describe('settings’ “Your data”', () => {
     await chooseFile(JSON.stringify(FILE));
     await userEvent.click(dialog().getByRole('button', { name: 'Replace everything' }));
 
-    await expect.element(dialog().getByRole('button', { name: 'Restoring…' })).toBeVisible();
+    await expect.element(dialog().getByRole('button', { name: 'Restoring' })).toBeVisible();
     expect(restored).toEqual([FILE]);
     // A second press while it's restored restores nothing more.
-    await userEvent.click(dialog().getByRole('button', { name: 'Restoring…' }));
+    await userEvent.click(dialog().getByRole('button', { name: 'Restoring' }));
     expect(restored).toHaveLength(1);
     restoring.resolve(undefined);
   });

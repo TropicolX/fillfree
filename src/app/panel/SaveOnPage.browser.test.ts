@@ -141,7 +141,7 @@ describe('saving the job on a page fillfree reads by itself', () => {
     await saveButton().click();
     // Under way at once, and said only once it's taken a while, as most are done before then.
     await expect.element(saveButton()).toHaveAttribute('data-pending', 'true');
-    await expect.element(page.getByRole('button', { name: 'Saving…' })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Saving' })).toBeVisible();
     // Read in the frame the form is in.
     expect(asked).toEqual([[7, 'board']]);
 
@@ -317,7 +317,7 @@ describe('saving the job on a page fillfree reads by itself', () => {
     await saveButton().click();
     // Looked up again as the application was kept, and found.
     await expect.poll(() => found).toBe(true);
-    await expect.element(page.getByRole('button', { name: 'Saving…' })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Saving' })).toBeVisible();
     expect(
       page.getByRole('status').filter({ hasText: 'In your applications' }).elements(),
     ).toHaveLength(0);
@@ -367,7 +367,7 @@ describe('saving the job on a page fillfree reads by itself', () => {
     const { saving, answer } = savingOf();
     const made = await beside(saving);
     await saveButton().click();
-    await expect.element(page.getByRole('button', { name: 'Saving…' })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Saving' })).toBeVisible();
     const held = Promise.withResolvers<undefined>();
     made.world.fillHeld = held.promise;
     await userEvent.click(page.getByRole('button', { name: 'Fill it' }));
@@ -378,7 +378,7 @@ describe('saving the job on a page fillfree reads by itself', () => {
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
     await settled();
     // The form still fills under its heading; the job saved waits.
-    await expect.element(page.getByRole('button', { name: 'Saving…' })).toBeDisabled();
+    await expect.element(page.getByRole('button', { name: 'Saving' })).toBeDisabled();
     await expect.element(page.getByText('Filling the form.')).toBeVisible();
     const said = page.getByRole('status').filter({ hasText: 'Saved to your applications.' });
     expect(said.elements()).toHaveLength(0);

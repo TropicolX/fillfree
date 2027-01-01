@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { DAILY_CAP, type Mode } from '../../agent/policy';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
+import { Trouble } from '../../errors/Trouble';
 import { Radio, RadioGroup } from '../../ui/components/Choice';
 import { Field } from '../../ui/components/Field';
 import { useGlide } from '../../ui/components/Glide';
@@ -151,9 +152,7 @@ export function ApplyingForYou({
       title="Applying for you"
       lead="When fillfree fills and answers an application with your AI, it goes as far as you choose."
     >
-      {shown === 'unread' && (
-        <Failure error={ERRORS.settingsRead} step="settings" className={styles['problem']} />
-      )}
+      {shown === 'unread' && <Trouble error={ERRORS.settingsRead} step="settings" />}
       {shown !== undefined && shown !== 'unread' && (
         <div className={styles['choices']}>
           <RadioGroup

@@ -238,7 +238,7 @@ describe('settings’ “Change model”', () => {
     });
     await choose('Luna');
     await use();
-    await expect.element(dialog().getByRole('button', { name: 'Trying Luna…' })).toBeVisible();
+    await expect.element(dialog().getByRole('button', { name: 'Trying it' })).toBeVisible();
 
     await userEvent.click(dialog().getByRole('button', { name: 'Cancel' }));
     await expect.element(dialog()).not.toBeInTheDocument();

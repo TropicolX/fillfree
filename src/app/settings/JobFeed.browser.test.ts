@@ -405,7 +405,7 @@ describe('settings’ “Job feed”', () => {
     show(new Error('Database closed.'));
     await expect
       .element(page.getByRole('alert'))
-      .toHaveTextContent('fillfree couldn’t read your job feed. Reload the page to try again.');
+      .toHaveTextContent('fillfree couldn’t read your job feed.');
     await expectReportIt('E110', 'settings');
   });
 });

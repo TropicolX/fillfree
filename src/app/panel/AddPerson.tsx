@@ -14,9 +14,8 @@ import type { PersonOnPage } from '../../page/person/linkedin-person';
 import type { SiteName } from '../../report/report';
 import { Highlighter } from '../../ui/components/Brand';
 import { Button } from '../../ui/components/Button';
-import { useLongWait } from '../../ui/components/long-wait';
 import { Select } from '../../ui/components/Select';
-import { EmptyState } from '../../ui/components/States';
+import { BrandCard } from '../../ui/components/States';
 import tap from '../../ui/components/tap-card.module.css';
 import styles from './add-person.module.css';
 import {
@@ -71,7 +70,7 @@ type Step =
 const DEPTH = { picking: 1, added: 2 } as const;
 
 /** What the head card shows in a state. */
-type Shows = ComponentProps<typeof EmptyState>;
+type Shows = ComponentProps<typeof BrandCard>;
 
 /**
  * On someone's LinkedIn page, the panel's head card adds them to an application (SPEC 4.10), and
@@ -101,7 +100,6 @@ export function AddPerson({
   const view = useMemo(() => besideView(people, address), [people, address]);
   const beside = useSyncExternalStore(view.subscribe, view.value);
   const [step, setStep] = useState<Step>({ is: 'offered' });
-  const long = useLongWait(step.is === 'pressed');
   // Until it's known whether they're a contact, and whether the state explains itself, nothing: it
   // would show and then go.
   if (beside === undefined || explained.explain === undefined) return null;
@@ -230,8 +228,6 @@ export function AddPerson({
         } else setStep({ is: 'picking', ...pick });
       }
     };
-    const waiting = only === undefined ? 'Reading…' : 'Adding…';
-    const label = only === undefined ? 'Add to an application' : 'Add them';
     return {
       title: (
         <>
@@ -241,7 +237,9 @@ export function AddPerson({
       children: offerWords(to, explained.explain ?? true),
       ...(to?.length !== 0 && {
         action: {
-          label: long ? waiting : label,
+          ...(only === undefined
+            ? { label: 'Add to an application', working: 'Reading' }
+            : { label: 'Add them', working: 'Adding' }),
           onPress: () => void press(),
           pending: step.is === 'pressed',
         },
@@ -257,7 +255,7 @@ export function AddPerson({
     if (step.is === 'pressed') return offered(step.to);
     return on === undefined ? offered(to, step) : known(on, step);
   };
-  return <EmptyState turns {...shows()} />;
+  return <BrandCard turns {...shows()} />;
 }
 
 /**
@@ -304,7 +302,6 @@ function PickOne({
   onCancel: () => void;
 }) {
   const label = useId();
-  const long = useLongWait(adding);
   return (
     <>
       <div className={styles['pick']} data-depth={DEPTH.picking}>
@@ -325,8 +322,8 @@ function PickOne({
         </div>
       </div>
       <Ways depth={DEPTH.picking}>
-        <Button variant="cta" isPending={adding} onPress={onAdd}>
-          {long ? 'Adding…' : 'Add them'}
+        <Button variant="cta" isPending={adding} working="Adding" onPress={onAdd}>
+          Add them
         </Button>
         <Button variant="link" isDisabled={adding} onPress={onCancel}>
           Cancel

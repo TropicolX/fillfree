@@ -95,7 +95,7 @@ function Paste({ connection, changeKey, limit, onChanged, onClose }: PasteProps)
     }
     const controller = new AbortController();
     running.current.add(controller);
-    // A provider that takes the request and never answers would leave it "Trying…" for good.
+    // A provider that takes the request and never answers would leave it trying for good.
     const late = AbortSignal.timeout(limit);
     setRefused(undefined);
     setProblem(undefined);
@@ -154,8 +154,8 @@ function Paste({ connection, changeKey, limit, onChanged, onClose }: PasteProps)
         <Failure error={problem} step="settings" className={styles['failed']} />
       )}
       <OverlayActions>
-        <Button variant="primary" onPress={() => void use()}>
-          {trying ? 'Trying it…' : 'Test and keep it'}
+        <Button variant="primary" isPending={trying} working="Trying it" onPress={() => void use()}>
+          Test and keep it
         </Button>
         <Button variant="link" onPress={onClose}>
           Cancel

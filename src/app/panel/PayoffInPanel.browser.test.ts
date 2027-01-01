@@ -62,7 +62,7 @@ describe('the story card’s payoff in the side panel', () => {
 
     await tell();
     await expect
-      .element(page.getByRole('status').getByText('Writing it from your story…'))
+      .element(page.getByRole('status').getByText('Writing it from your story'))
       .toBeVisible();
     // The box waits empty: their words aren't put there to be swapped as they read.
     const box = page.getByRole('textbox', { name: LED });

@@ -543,11 +543,7 @@ describe('the Documents page', () => {
       ],
     ] as const) {
       show(unread);
-      await expect
-        .element(
-          page.getByText('fillfree couldn’t show your resume. Reload the page to try again.'),
-        )
-        .toBeVisible();
+      await expect.element(page.getByText('fillfree couldn’t show your resume.')).toBeVisible();
       await expectReportIt('E139', 'documents');
       expect(page.getByRole('button', { name: 'Download PDF' }).query()).toBeNull();
       expect(downloadWord().query()).toBeNull();
@@ -1025,9 +1021,7 @@ describe('the template picker', () => {
     });
     show();
     await userEvent.click(cardName('Banner'));
-    await expect
-      .element(page.getByText('fillfree couldn’t show your resume. Reload the page to try again.'))
-      .toBeVisible();
+    await expect.element(page.getByText('fillfree couldn’t show your resume.')).toBeVisible();
     await expectReportIt('E139', 'documents');
     expect(download().query()).toBeNull();
     expect(logged).toContainEqual({

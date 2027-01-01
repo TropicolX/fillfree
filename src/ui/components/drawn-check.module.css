@@ -1,0 +1,19 @@
+/* A check drawn from the left behind one moving edge (DESIGN.md section 5.4). Drawn whole, so with
+   less motion it's simply there. */
+.check {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: draw var(--duration-slow) var(--ease-out) var(--duration-quick) backwards;
+}
+
+@keyframes draw {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}

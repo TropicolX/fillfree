@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef } from 'react';
+import { type CSSProperties, type RefObject, useEffect, useRef } from 'react';
 import {
   Button as AriaButton,
   Text,
@@ -10,7 +10,7 @@ import {
 import { codeIn } from '../../errors/errors';
 import { useErrorShown } from '../../totals/shown';
 import { Highlighter } from './Brand';
-import { Button } from './Button';
+import { DrawnCheck } from './DrawnCheck';
 import styles from './toast.module.css';
 import { keptWhole } from './Whole';
 
@@ -24,16 +24,37 @@ export interface ToastMessage {
   marked?: string;
   /**
    * Undoes what happened, when it can be undone. The toast closes once it's done: what it focuses
-   * then keeps focus, since the region has nothing to hand back once focus has left it.
+   * then keeps focus, since the region has nothing to hand back once focus has left it. What's said
+   * then is `back`, unless the undo says something of its own, as where it couldn't be done.
    */
   undo?: () => void | Promise<void>;
+  /** Once it's undone: "It’s back.", where something had been taken away. */
+  back?: string;
 }
+
+/** A toast as it's queued: a message, or that what the last one undid is undone. */
+type Queued = ToastMessage & { isBack?: boolean };
+
+/** How long one is up, in milliseconds: long enough to read, to undo, or to see it's back. */
+const UP_FOR = { said: 5_000, undo: 10_000, back: 2_500 };
+
+/** What's said once an undo is done, where what was done has no words of its own for it. */
+const UNDONE = 'Undone.';
 
 /**
  * fillfree's toasts, one at a time. React Aria's toast parts are still marked unstable in 1.22, so
  * they're used here and nowhere else: a change to them stays in this file.
  */
-const queue = new ToastQueue<ToastMessage>({ maxVisibleToasts: 1 });
+const queue = new ToastQueue<Queued>({ maxVisibleToasts: 1 });
+
+/** An undo about to be said done: let go of where something else is said, or the page is left. */
+let backSoon: ReturnType<typeof setTimeout> | undefined;
+
+/** Takes what's showing away, and what was about to. */
+function clear() {
+  clearTimeout(backSoon);
+  queue.clear();
+}
 
 /**
  * Says something happened (DESIGN.md section 6). It replaces the toast showing: a queued one would
@@ -42,8 +63,28 @@ const queue = new ToastQueue<ToastMessage>({ maxVisibleToasts: 1 });
  * hovering or focusing it holds it open.
  */
 export function showToast(message: ToastMessage): void {
-  queue.clear();
-  queue.add(message, { timeout: message.undo ? 10_000 : 5_000 });
+  clear();
+  queue.add(message, { timeout: message.undo ? UP_FOR.undo : UP_FOR.said });
+}
+
+/** Undoes what a toast is about, closes it, and says that's done, if nothing else has been said. */
+async function undoing({ key, content }: { key: string; content: Queued }) {
+  const showing = () => queue.visibleToasts[0]?.key;
+  try {
+    await content.undo?.();
+  } catch {
+    // Said by whatever undoes it, where it's said at all.
+    queue.close(key);
+    return;
+  }
+  const said = showing() === key;
+  queue.close(key);
+  if (!said) return;
+  // Once it has closed and given the focus back: one that takes a focused toast's place takes its
+  // focus too, and would stay for as long as it had it.
+  backSoon = setTimeout(() => {
+    queue.add({ text: content.back ?? UNDONE, isBack: true }, { timeout: UP_FOR.back });
+  }, 50);
 }
 
 /** A toast's words. One that says an error is counted by its code as it's shown (SPEC 2.9). */
@@ -145,7 +186,7 @@ export function Toasts() {
     const stop = closingOnceWritingStarts(region);
     return () => {
       stop();
-      queue.clear();
+      clear();
     };
   }, []);
   return (
@@ -153,19 +194,22 @@ export function Toasts() {
       {({ toast }) => (
         <AriaToast toast={toast} className={styles['toast']} data-surface="inverse">
           <ToastContent className={styles['content']}>
+            {toast.content.isBack === true && <DrawnCheck />}
             <ToastWords text={toast.content.text} marked={toast.content.marked} />
           </ToastContent>
           {toast.content.undo !== undefined && (
-            <Button
-              variant="secondary"
-              onPress={() => {
-                void Promise.resolve(toast.content.undo?.()).finally(() => {
-                  queue.close(toast.key);
-                });
-              }}
-            >
-              Undo
-            </Button>
+            <>
+              <AriaButton className={styles['undo']} onPress={() => void undoing(toast)}>
+                Undo
+              </AriaButton>
+              {/* The time left to, running down; held while it's pointed at or focused, as the time
+                  is. */}
+              <i
+                aria-hidden="true"
+                className={styles['left']}
+                style={{ '--up-for': `${String(UP_FOR.undo)}ms` } as CSSProperties}
+              />
+            </>
           )}
           <AriaButton slot="close" className={styles['dismiss']} aria-label="Dismiss">
             <svg viewBox="0 0 24 24" strokeWidth="2.2" aria-hidden="true">

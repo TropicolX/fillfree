@@ -4,8 +4,8 @@ import type { Faces } from '../../documents/plain';
 import type { TemplateId } from '../../documents/template-ids';
 import { TEMPLATES, type FacesByTypeface } from '../../documents/templates';
 import type { Typeface } from '../../documents/typefaces';
-import { Failure } from '../../errors/Failure';
 import { ERRORS, withCode } from '../../errors/errors';
+import { Trouble } from '../../errors/Trouble';
 import { logger } from '../../lib/logger';
 import type { Profile } from '../../profiles/profile';
 import { Select } from '../../ui/components/Select';
@@ -280,7 +280,7 @@ function ProfileResume({
         <DocumentsHead shown="unread" />
         <PageBody>
           <div className={styles['page']}>
-            <Failure error={ERRORS.resumeUnshown} className={styles['problem']} step="documents" />
+            <Trouble page error={ERRORS.resumeUnshown} step="documents" />
           </div>
         </PageBody>
       </>
@@ -423,13 +423,14 @@ function SetHead({
   sentence: string;
   save: DocumentServices['save'];
 }) {
-  const { making, download } = useDownloads(resumeFile(profile, set, faces, save));
+  const { making, made, download } = useDownloads(resumeFile(profile, set, faces, save));
   return (
     <DocumentsHead
       shown={{
         pages: set.pages.length,
         sentence,
         making,
+        made,
         onDownload: (kind) => void download(kind),
       }}
     />

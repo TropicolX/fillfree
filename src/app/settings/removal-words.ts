@@ -48,7 +48,7 @@ export function removalWords(
       body: 'fillfree signs out of your ChatGPT plan and forgets the sign-in. You can sign in again any time.',
       after,
       action: 'Sign out',
-      doing: 'Signing out…',
+      doing: 'Signing out',
       // The sign-out itself may have gone through, with forgetting the plan left to do.
       failed: ERRORS.signOutFinished,
     };
@@ -63,7 +63,7 @@ export function removalWords(
     body: `${forgets} You can connect it again any time.`,
     after,
     action: 'Remove',
-    doing: 'Removing…',
+    doing: 'Removing',
     failed: ERRORS.aiRemoved,
   };
 }

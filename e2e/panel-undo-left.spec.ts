@@ -31,7 +31,7 @@ test('an undo clears a site’s own lists, says the one left in on its own card,
     'fillfree couldn’t empty this field. Change it on the page.',
   );
   await expect(still.getByRole('listitem')).toHaveText(/^“Country”Show me$/);
-  await expect(still.getByText(/^Code E307/)).toBeVisible();
+  await expect(still.getByText(/^E307/)).toBeVisible();
   // Every other list is as it came, and shut.
   await expect(chosen).toHaveCount(1);
   await expect(job.getByRole('listbox')).toHaveCount(0);

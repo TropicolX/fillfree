@@ -152,7 +152,7 @@ function Make({ shown, names, lookingFor, onMake, onClose }: NewProfileProps) {
         <Failure error={ERRORS.profileUnmade} step="profiles" className={styles['problem']} />
       )}
       <OverlayActions>
-        <Button type="submit" variant="primary" isDisabled={making}>
+        <Button type="submit" variant="primary" isPending={making} working="Making it">
           Make profile
         </Button>
         <Button variant="link" onPress={onClose}>

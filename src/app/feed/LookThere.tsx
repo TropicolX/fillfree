@@ -4,6 +4,7 @@ import { Failure } from '../../errors/Failure';
 import { type Pointed, pointedAt } from '../../feed/pointed-at';
 import { Button, ButtonLink } from '../../ui/components/Button';
 import { Field } from '../../ui/components/Field';
+import { Refused } from '../../ui/components/States';
 import styles from './feed.module.css';
 import { lookFailure, type LookingFor, NOT_A_SITE } from './look-for-words';
 
@@ -54,7 +55,7 @@ export function LookThere({
         }}
         {...(wrong && { error: NOT_A_SITE })}
         action={
-          <Button variant="secondary" type="submit" isPending={is === 'looking'}>
+          <Button variant="secondary" type="submit" isPending={is === 'looking'} working="Looking">
             Look there
           </Button>
         }
@@ -62,6 +63,11 @@ export function LookThere({
       {wrong && (
         // Read out as it comes, as the focus stays in the field.
         <VisuallyHidden role="alert">{NOT_A_SITE}</VisuallyHidden>
+      )}
+      {is === 'refused' && on !== undefined && (
+        <Refused title={`You didn’t allow ${'site' in on ? on.site : on.board}.`}>
+          fillfree hasn’t looked there. To look, try again and say yes when your browser asks.
+        </Refused>
       )}
       {error && <Failure error={error} step="jobs" className={styles['problem']} />}
       {(site !== undefined || after !== undefined) && (

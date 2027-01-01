@@ -537,11 +537,7 @@ describe('the Documents page for a job', () => {
 
   it('says where it can’t be shown, with its code', async () => {
     show({ faces: () => Promise.reject(new Error('The faces couldn’t be read.')) });
-    await expect
-      .element(
-        page.getByText('fillfree couldn’t show this job’s resume. Reload the page to try again.'),
-      )
-      .toBeVisible();
+    await expect.element(page.getByText('fillfree couldn’t show this job’s resume.')).toBeVisible();
     await expect
       .element(page.getByRole('link', { name: 'Report it' }))
       .toHaveAttribute('href', '#/report?code=E145&step=documents');

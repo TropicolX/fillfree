@@ -119,7 +119,7 @@ export function againPriceWords({ account, free, price }: Offer): string {
 }
 
 /** Under a paragraph their AI is writing again. */
-export const WRITING_AGAIN = 'Writing it again…';
+export const WRITING_AGAIN = 'Writing it again';
 
 /** For a screen reader, as a paragraph written again takes the old one's place. */
 export const againLandedWords = (at: number): string => `${paragraphName(at)} is written again.`;

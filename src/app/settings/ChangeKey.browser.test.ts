@@ -165,7 +165,7 @@ describe('settings’ “Change key”', () => {
     });
     await userEvent.fill(field(), NEW);
     await userEvent.click(keep());
-    await expect.element(dialog().getByRole('button', { name: 'Trying it…' })).toBeVisible();
+    await expect.element(dialog().getByRole('button', { name: 'Trying it' })).toBeVisible();
 
     await userEvent.click(dialog().getByRole('button', { name: 'Cancel' }));
     await expect.element(dialog()).not.toBeInTheDocument();

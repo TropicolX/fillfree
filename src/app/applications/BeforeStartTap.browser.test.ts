@@ -312,7 +312,7 @@ describe('the tap cards asked before a queue starts', () => {
     await expect
       .poll(() => postings)
       .toEqual(['https://job-boards.greenhouse.io/northwind/jobs/2']);
-    await expect.element(page.getByText('Reading their job posting…')).not.toBeInTheDocument();
+    await expect.element(page.getByText('Reading their job posting')).not.toBeInTheDocument();
     expect(page.getByRole('checkbox').elements()).toEqual([]);
 
     await page.getByRole('button', { name: 'The people' }).click();

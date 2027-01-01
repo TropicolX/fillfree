@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Button as AriaButton } from 'react-aria-components';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
+import { Trouble } from '../../errors/Trouble';
 import { logger } from '../../lib/logger';
 import type { SentReport, TotalsReport } from '../../totals/send';
 import type { TotalsSwitch } from '../../totals/switch';
@@ -128,9 +129,7 @@ export function AnonymousTotals({
         </>
       }
     >
-      {shown === 'unread' && (
-        <Failure error={ERRORS.settingsRead} step="settings" className={styles['problem']} />
-      )}
+      {shown === 'unread' && <Trouble error={ERRORS.settingsRead} step="settings" />}
       {typeof shown === 'object' && (
         <>
           <div className={styles['switch']}>

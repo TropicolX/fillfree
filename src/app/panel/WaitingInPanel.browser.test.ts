@@ -64,7 +64,7 @@ it('says what gets fillfree reading, under the job, where the page opened has no
   await settled();
   expect(page.getByRole('heading', { name: 'no form on this page.' }).elements()).toHaveLength(1);
   world.changed({ tabId: 7, frame: 'board' });
-  await expect.element(page.getByText('Waiting for the form to load…')).toBeInTheDocument();
+  await expect.element(page.getByText('Waiting for the form to load')).toBeInTheDocument();
 });
 
 it('asks for the site itself under the job, and reads its form once it’s allowed', async () => {
@@ -152,7 +152,7 @@ it('waits for the page, then for its form, with nothing to press till it’s kno
     );
   });
   const status = page.getByRole('status');
-  await expect.element(status).toHaveTextContent('Waiting for this page to load…');
+  await expect.element(status).toHaveTextContent('Waiting for this page to load');
   const presses = () => page.getByRole('main').getByRole('button').elements();
   expect(presses()).toEqual([]);
   expect(page.getByText('Finish setting up').elements()).toEqual([]);
@@ -164,7 +164,7 @@ it('waits for the page, then for its form, with nothing to press till it’s kno
   world.changed();
   await expect.element(page.getByRole('heading', { level: 1 })).toHaveTextContent('Harbour Pilot');
   await expect.element(page.getByText(/^Opening\s·\sPractice Studio$/)).toBeInTheDocument();
-  await expect.element(status).toHaveTextContent('Waiting for this page to load…');
+  await expect.element(status).toHaveTextContent('Waiting for this page to load');
   expect(presses()).toEqual([]);
 
   world.beside = {
@@ -176,7 +176,7 @@ it('waits for the page, then for its form, with nothing to press till it’s kno
     address: FORM_ADDRESS,
   };
   world.changed();
-  await expect.element(status).toHaveTextContent('Waiting for the form to load…');
+  await expect.element(status).toHaveTextContent('Waiting for the form to load');
   await expect.element(page.getByRole('heading', { level: 1 })).toHaveTextContent('Night Pilot');
   expect(presses()).toEqual([]);
 

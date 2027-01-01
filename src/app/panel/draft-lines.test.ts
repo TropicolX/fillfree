@@ -22,7 +22,7 @@ const resumed = (more: Partial<Draft> = {}): Draft =>
 
 describe('the lines about a draft', () => {
   it('say what a draft from the bank is written from, over and under its box', () => {
-    expect(draftLine(draft({ state: 'writing' }))).toBe('Writing it from your story…');
+    expect(draftLine(draft({ state: 'writing' }))).toBe('Writing it from your story');
     expect(draftLine(draft())).toBe('Your AI wrote this. Change anything before you fill it in.');
     expect(draftFrom(draft())).toBe('From your story: Swapped the ferry rota.');
     const note = draft({ from: { id: 'how-1', name: '', shelf: 'how-i-work' }, state: 'own' });
@@ -56,8 +56,8 @@ describe('the lines about a draft', () => {
   });
 
   it('say a draft from the resume is one, naming the job and that telling more would help', () => {
-    expect(draftLine(resumed({ state: 'waiting' }))).toBe('Writing it from your resume…');
-    expect(draftLine(resumed({ state: 'writing' }))).toBe('Writing it from your resume…');
+    expect(draftLine(resumed({ state: 'waiting' }))).toBe('Writing it from your resume');
+    expect(draftLine(resumed({ state: 'writing' }))).toBe('Writing it from your resume');
     expect(draftLine(resumed())).toBe('Your AI wrote this. Change anything before you fill it in.');
     expect(draftFrom(resumed())).toBe(
       'From your resume: Deck officer at Harbour Ferries. Telling me more would make it stronger.',

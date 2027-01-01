@@ -147,7 +147,7 @@ export function KeepTyped({ offers, onKeep, onDrop }: KeepTypedProps) {
           )}
           <div className={styles['actions']}>
             {/* Pressed with none ticked, it says so: a disabled button couldn't say why. */}
-            <Button variant="secondary" isPending={keeping} onPress={keep}>
+            <Button variant="secondary" isPending={keeping} working="Keeping" onPress={keep}>
               {one ? 'Keep it' : 'Keep them'}
             </Button>
             <Button variant="link" isDisabled={keeping} onPress={onDrop}>

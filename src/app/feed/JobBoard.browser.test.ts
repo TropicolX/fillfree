@@ -2271,7 +2271,7 @@ describe('a company fillfree doesn’t know, on the Jobs page', () => {
     await showWith(job('1'));
     await userEvent.fill(role(), 'kelpline');
     await press('Look for them').click();
-    const looking = 'Looking for Kelpline on the job boards…';
+    const looking = 'Looking for Kelpline on the job boards';
     await expect.element(text(looking)).toBeVisible();
     await expect.poll(said).toBe(`No jobs match this search. ${looking}`);
     const requests = asked.length;
@@ -2294,11 +2294,11 @@ describe('a company fillfree doesn’t know, on the Jobs page', () => {
     await showWith(job('1'));
     await userEvent.fill(role(), 'kelpline');
     await press('Look for them').click();
-    await expect.element(text('Looking for Kelpline on the job boards…')).toBeVisible();
+    await expect.element(text('Looking for Kelpline on the job boards')).toBeVisible();
     held = second.promise;
     await userEvent.fill(role(), 'tidewater');
     await press('Look for them').click();
-    const other = 'Looking for Tidewater on the job boards…';
+    const other = 'Looking for Tidewater on the job boards';
     await expect.element(text(other)).toBeVisible();
     held = undefined;
     first.resolve(undefined);
@@ -2327,7 +2327,7 @@ describe('a company fillfree doesn’t know, on the Jobs page', () => {
       await userEvent.fill(role(), 'kelpline');
       await expect.element(text(OFFER)).toBeVisible();
       await press('Look for them').click();
-      await expect.element(text('Looking for Kelpline on the job boards…')).toBeVisible();
+      await expect.element(text('Looking for Kelpline on the job boards')).toBeVisible();
       await goOn();
       await settled();
       const on = document.activeElement;
@@ -2366,11 +2366,11 @@ describe('a company fillfree doesn’t know, on the Jobs page', () => {
     await showWith(job('1'));
     await userEvent.fill(role(), 'kelpline');
     await press('Look for them').click();
-    await expect.element(text('Looking for Kelpline on the job boards…')).toBeVisible();
+    await expect.element(text('Looking for Kelpline on the job boards')).toBeVisible();
     held = second.promise;
     await userEvent.fill(role(), 'tidewater');
     await press('Look for them').click();
-    const other = text('Looking for Tidewater on the job boards…');
+    const other = text('Looking for Tidewater on the job boards');
     await expect.element(other).toBeVisible();
     held = undefined;
     first.resolve(undefined);
@@ -2393,7 +2393,7 @@ describe('a company fillfree doesn’t know, on the Jobs page', () => {
     const restore = setLogSink(() => undefined);
     const set = vi.spyOn(SettingsRepository.prototype, 'update').mockRejectedValueOnce(new Error());
     await press('Undo').click();
-    await expect.element(page.getByText(/Code E\d+/)).toBeVisible();
+    await expect.element(page.getByText(/E\d{3}/)).toBeVisible();
     set.mockRestore();
     restore();
     expect(titles()).toEqual(['Purser']);
@@ -2442,7 +2442,7 @@ describe('a company fillfree doesn’t know, on the Jobs page', () => {
     const its = 'https://api.ashbyhq.com/posting-api/job-board/klp?includeCompensation=true';
     postings.set(its, { jobs: [{ id: '1', title: 'Purser', location: 'Ystad', isListed: true }] });
     await userEvent.type(where(), 'klp.example{Enter}');
-    await expect.element(text('Looking on klp.example…')).toBeVisible();
+    await expect.element(text('Looking on klp.example')).toBeVisible();
     await expect.element(press('Look there')).toHaveAttribute('data-pending', 'true');
     // Once, though “Enter” still works in the field.
     await userEvent.type(where(), '{Enter}');
@@ -2469,7 +2469,7 @@ describe('a company fillfree doesn’t know, on the Jobs page', () => {
       const answer = Promise.withResolvers<boolean>();
       browserSays = () => answer.promise;
       await userEvent.type(where(), 'klp.example{Enter}');
-      await expect.element(text('Looking on klp.example…')).toBeVisible();
+      await expect.element(text('Looking on klp.example')).toBeVisible();
       await goOn?.();
       answer.resolve(true);
       await expect.element(text('Kelpline added. Its one open job is in your list.')).toBeVisible();
@@ -2499,7 +2499,7 @@ describe('a company fillfree doesn’t know, on the Jobs page', () => {
     await userEvent.fill(role(), 'tidewater');
     held = answer.promise;
     await press('Look for them').click();
-    await expect.element(text('Looking for Tidewater on the job boards…')).toBeVisible();
+    await expect.element(text('Looking for Tidewater on the job boards')).toBeVisible();
     await userEvent.click(role());
     answer.resolve(undefined);
     await expect.element(where()).toBeVisible();
@@ -2534,7 +2534,7 @@ describe('a company fillfree doesn’t know, on the Jobs page', () => {
     const answer = Promise.withResolvers<boolean>();
     browserSays = () => answer.promise;
     await userEvent.type(where(), 'klp.example{Enter}');
-    await expect.element(text('Looking on klp.example…')).toBeVisible();
+    await expect.element(text('Looking on klp.example')).toBeVisible();
     await userEvent.click(role());
     answer.resolve(true);
     await expect.element(text('KLP added. Its one open job is in your list.')).toBeVisible();
@@ -2600,8 +2600,8 @@ describe('a company fillfree doesn’t know, on the Jobs page', () => {
   });
 
   it.each([
-    ['its site can’t be read', () => Promise.resolve(true), /Code E319/],
-    ['the browser can’t ask', () => Promise.reject(new Error('No press.')), /Code E315/],
+    ['its site can’t be read', () => Promise.resolve(true), /E319/],
+    ['the browser can’t ask', () => Promise.reject(new Error('No press.')), /E315/],
   ])('says so where %s', async (_, says, code) => {
     browserSays = says;
     await showWith(job('1'));
@@ -2657,11 +2657,11 @@ describe('a company fillfree doesn’t know, on the Jobs page', () => {
     await press('Look for them').click();
     offline.reject(new TypeError('Failed to fetch'));
     await expect.element(page.getByRole('alert')).toMatchTextContent(/couldn’t be reached/);
-    await expect.element(page.getByText(/Code E317/)).toBeVisible();
+    await expect.element(page.getByText(/E317/)).toBeVisible();
     held = undefined;
     await press('Look for them').click();
     await expect.poll(titles).toEqual(['Purser']);
-    expect(page.getByText(/Code E317/).elements()).toEqual([]);
+    expect(page.getByText(/E317/).elements()).toEqual([]);
   });
 
   it('says so where it’s found and can’t be kept', async () => {
@@ -2674,7 +2674,7 @@ describe('a company fillfree doesn’t know, on the Jobs page', () => {
     await userEvent.fill(role(), 'kelpline');
     const restore = setLogSink(() => undefined);
     await press('Look for them').click();
-    await expect.element(page.getByText(/Code E318/)).toBeVisible();
+    await expect.element(page.getByText(/E318/)).toBeVisible();
     restore();
     expect(await db.jobs.count()).toBe(0);
   });

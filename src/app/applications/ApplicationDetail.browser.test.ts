@@ -876,7 +876,7 @@ describe('who an application’s posting names', () => {
       await find.getByRole('button', { name: looks }).click();
 
       expect(look).toHaveBeenCalledWith(SITE);
-      await expect.poll(focused).toBe('Looking for people on brightwater.example…');
+      await expect.poll(focused).toBe('Looking for people on brightwater.example');
       expect(spoken(find)()).toBe('');
       await expect.element(find.getByRole('button', { name: looks })).not.toBeInTheDocument();
 

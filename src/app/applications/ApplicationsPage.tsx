@@ -7,6 +7,7 @@ import type { Deleted } from '../../tracker/delete-application';
 import type { ApplicationRecord } from '../../tracker/record';
 import { GlideScope } from '../../ui/components/Glide';
 import { Loading, Skeleton } from '../../ui/components/Skeleton';
+import { useBriefly } from '../../ui/components/briefly';
 import { showToast, Toasts } from '../../ui/components/Toast';
 import type { Live } from '../live';
 import { PageBody } from '../PageHead';
@@ -189,7 +190,7 @@ export function ApplicationsPage({
       }
       setReturning(id);
     };
-    showToast({ text: 'Application deleted.', undo });
+    showToast({ text: 'Application deleted.', undo, back: 'It’s back.' });
     return true;
   };
   const [awake, setAwake] = useState<boolean>();
@@ -261,19 +262,20 @@ export function ApplicationsPage({
     showToast({ text: `Added to ${STAGE_NAMES[record.stage]}.`, undo });
   };
   // One CSV at a time: a second press while it's made does nothing.
-  const making = useRef(false);
+  const [making, setMaking] = useState(false);
+  const [isCsvMade, saidMade] = useBriefly();
   const download = async (made: () => Promise<string>) => {
-    if (making.current) return;
-    making.current = true;
+    setMaking(true);
     try {
       const name = csvName(now());
       save(name, await made());
+      saidMade();
       showToast({ text: `CSV made: ${name}. Look for it in your browser’s downloads.` });
     } catch (error) {
       logger.error('Applications: the CSV of applications wasn’t made', error);
       showToast({ text: withCode(ERRORS.csvMade) });
     } finally {
-      making.current = false;
+      setMaking(false);
     }
   };
   const importButton = useRef<HTMLButtonElement>(null);
@@ -385,8 +387,10 @@ export function ApplicationsPage({
                 {...(csv === undefined
                   ? {}
                   : {
-                      onDownload: () => {
-                        void download(csv);
+                      csv: {
+                        isMaking: making,
+                        isMade: isCsvMade,
+                        onDownload: () => void download(csv),
                       },
                     })}
               />

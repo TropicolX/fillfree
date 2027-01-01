@@ -38,7 +38,7 @@ describe('what removing a connection says', () => {
     expect(alone(connection('chatgpt'))).toMatchObject({
       title: 'Sign out of ChatGPT?',
       action: 'Sign out',
-      doing: 'Signing out…',
+      doing: 'Signing out',
     });
   });
 

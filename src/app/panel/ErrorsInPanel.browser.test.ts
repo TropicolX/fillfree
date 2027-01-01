@@ -115,7 +115,7 @@ describe('the side panel’s errors on the page', () => {
     );
     expect(world.shown).toEqual(['e3']);
     await expectReportIt('E307', 'form', 'Greenhouse');
-    expect(still.element().lastElementChild?.textContent).toMatch(/^Code E307/);
+    expect(still.element().lastElementChild?.textContent).toMatch(/^E307/);
   });
 
   it('names the one field an undo couldn’t empty once, in its words, and shows it from the card', async () => {

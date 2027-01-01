@@ -2,7 +2,7 @@ import { useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useSt
 import { VisuallyHidden } from 'react-aria-components';
 import type { TemplateId } from '../../documents/template-ids';
 import { TEMPLATES, type FacesByTypeface } from '../../documents/templates';
-import { Failure } from '../../errors/Failure';
+import { Trouble } from '../../errors/Trouble';
 import { ERRORS, withCode } from '../../errors/errors';
 import { asksOf } from '../../jobs/fit/asks';
 import { fitter, type JobFit } from '../../jobs/fit/fit';
@@ -166,7 +166,7 @@ export function JobLetter({
       <PageBody one="Documents">
         <div className={styles['page']}>
           <Back to={hrefOf('jobs', jobId)}>Back to the job</Back>
-          <Failure error={ERRORS.letterUnshown} className={styles['problem']} step="documents" />
+          <Trouble page error={ERRORS.letterUnshown} step="documents" />
         </div>
       </PageBody>
     );

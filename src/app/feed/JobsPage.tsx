@@ -10,7 +10,7 @@ import {
 import { VisuallyHidden } from 'react-aria-components';
 import { flushSync } from 'react-dom';
 import { ERRORS } from '../../errors/errors';
-import { Failure } from '../../errors/Failure';
+import { Trouble } from '../../errors/Trouble';
 import type { AllOf, CompanyNamed, JobsOrder, RowOf } from '../../job-board/job-list';
 import { isOnBoard, type ListedJob } from '../../job-board/listed';
 import type { Job } from '../../jobs/job';
@@ -255,19 +255,20 @@ function useTally({ count, tally }: AllOf): Tally | undefined {
 
 /** Rows held in their place while the jobs, or their order, come in, `waiting` said of them. */
 function Rows({ waiting }: { waiting: string }) {
-  return (
-    <Loading label={waiting}>
-      <div className={styles['loading']} aria-hidden="true">
-        {[0, 1, 2].map((each) => (
-          <div key={each} className={styles['skeletonRow']}>
-            <Skeleton type="body" width="long" />
-            <Skeleton type="small" width="medium" />
-          </div>
-        ))}
-      </div>
-    </Loading>
-  );
+  return <Loading label={waiting}>{ROW_LINES}</Loading>;
 }
+
+/** The first rows' places, a role's line over its company's. */
+const ROW_LINES = (
+  <div className={styles['loading']}>
+    {[0, 1, 2].map((each) => (
+      <div key={each} className={styles['skeletonRow']}>
+        <Skeleton type="body" width="long" />
+        <Skeleton type="small" width="medium" />
+      </div>
+    ))}
+  </div>
+);
 
 export function JobsPage({
   read,
@@ -784,7 +785,7 @@ export function JobsPage({
   if (shown.is === 'failed') {
     return (
       <PageBody plain="Jobs">
-        <Failure error={ERRORS.jobsUnread} className={styles['problem']} step="jobs" />
+        <Trouble page error={ERRORS.jobsUnread} step="jobs" lines={ROW_LINES} />
       </PageBody>
     );
   }

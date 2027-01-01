@@ -794,7 +794,7 @@ describe('the tracker’s board', () => {
 
     await expect
       .element(page.getByRole('alert'))
-      .toHaveTextContent('fillfree couldn’t read your applications. Reload the page to try again.');
+      .toHaveTextContent('fillfree couldn’t read your applications.');
     await expect.element(page.getByRole('heading', { name: 'Your applications' })).toBeVisible();
     await expectReportIt('E153', 'applications');
   });

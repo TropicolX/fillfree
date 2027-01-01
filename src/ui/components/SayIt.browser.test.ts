@@ -286,7 +286,7 @@ describe('Say it', () => {
     await userEvent.click(download);
     await expect
       .element(page.getByRole('status'))
-      .toHaveTextContent('Getting Chrome’s speech pack…');
+      .toHaveTextContent('Getting Chrome’s speech pack');
     install();
     await expect
       .element(page.getByRole('status'))

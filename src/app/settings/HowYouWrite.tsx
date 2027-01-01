@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ERRORS, withCode } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
+import { Trouble } from '../../errors/Trouble';
 import { Button } from '../../ui/components/Button';
 import { Radio, RadioGroup } from '../../ui/components/Choice';
 import { useGlide } from '../../ui/components/Glide';
@@ -336,9 +337,7 @@ export function HowYouWrite({ read, choose, setPolish, forget, putBack }: HowYou
       heading={title}
       lead="fillfree writes your answers the way you write. It works this out from your resume and what you’ve told it, and you can change any of it."
     >
-      {shown === 'unread' && (
-        <Failure error={ERRORS.settingsRead} step="settings" className={styles['problem']} />
-      )}
+      {shown === 'unread' && <Trouble error={ERRORS.settingsRead} step="settings" />}
       {shown !== undefined && shown !== 'unread' && (
         <div className={styles['choices']}>
           <RadioGroup

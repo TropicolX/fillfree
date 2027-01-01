@@ -14,6 +14,19 @@
   text-wrap: pretty;
 }
 
+.first {
+  font-weight: 700;
+}
+
+/* The first words keep the colour of the place they're in, the error's. */
+.rest {
+  color: var(--panel-text);
+}
+
+[data-surface='brand'] .rest {
+  color: inherit;
+}
+
 /* The words and what they name, said together, set out as the words and code are. */
 .said {
   display: flex;
@@ -21,17 +34,20 @@
   gap: var(--space-1);
 }
 
-/* Quiet, as a caption is: the words above are what the person reads first. */
+/* For whoever fixes it, so last and quiet, and no smaller than it can be read. */
 .code {
   margin: 0;
   color: var(--panel-muted);
-  font: var(--type-caption);
+  font: var(--type-report);
 }
 
 .code a {
-  color: var(--accent);
-  font-weight: 600;
+  color: inherit;
   text-underline-offset: var(--link-underline-offset);
+}
+
+.code a:hover {
+  color: var(--panel-text);
 }
 
 /* On the brand ground, its own quiet and white, as its links are: cobalt on cobalt can't be seen. */

@@ -174,7 +174,7 @@ describe('adding someone from their LinkedIn page', () => {
     await expect.element(state()).toBeVisible();
     const card = state().element();
     await offer().click();
-    await expect.element(page.getByRole('button', { name: 'Reading…' })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Reading' })).toBeVisible();
     expect(presses).toEqual([7]);
 
     open(OPENED);
@@ -200,7 +200,7 @@ describe('adding someone from their LinkedIn page', () => {
     open(OPENED);
 
     await addThem().click();
-    const pending = hers().getByRole('button', { name: 'Adding…' });
+    const pending = hers().getByRole('button', { name: 'Adding' });
     await expect.element(pending).toBeVisible();
     await pending.click({ force: true });
     expect(added).toEqual([[FERRY, { person: OPENED.person, address: AMA }]]);
@@ -284,7 +284,7 @@ describe('adding someone from their LinkedIn page', () => {
         );
 
       await addThem().click();
-      await expect.element(page.getByRole('button', { name: 'Adding…' })).toBeVisible();
+      await expect.element(page.getByRole('button', { name: 'Adding' })).toBeVisible();
       expect(presses).toEqual([7]);
       open({ ...OPENED, to: [FERRY] });
       await expect.poll(() => added).toEqual([[FERRY, { person: OPENED.person, address: AMA }]]);
@@ -364,7 +364,7 @@ describe('adding someone from their LinkedIn page', () => {
       await expect
         .element(hers().getByRole('alert'))
         .toHaveTextContent('fillfree couldn’t take them off. Try again.');
-      await expect.element(hers()).toMatchTextContent(/Code E316 · Report it/);
+      await expect.element(hers()).toMatchTextContent(/E316 · Report it/);
       await undo.click();
       expect(off).toHaveLength(2);
       expect(hers().getByRole('alert').elements()).toHaveLength(0);
@@ -461,7 +461,7 @@ describe('adding someone from their LinkedIn page', () => {
     await expect
       .element(hers().getByRole('alert'))
       .toHaveTextContent('fillfree couldn’t add them. Try again.');
-    await expect.element(hers()).toMatchTextContent(/Code E313 · Report it/);
+    await expect.element(hers()).toMatchTextContent(/E313 · Report it/);
     await expect.element(chosen()).toMatchTextContent('Deck Officer at Island Lines');
     await addThem().click();
     expect(added).toHaveLength(2);
