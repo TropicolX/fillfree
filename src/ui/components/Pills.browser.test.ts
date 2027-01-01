@@ -220,12 +220,13 @@ describe('pill answers, picked or ticked', () => {
     if (words === null) throw new Error('No words');
     expect(Math.abs(middle(words) - middle(box))).toBeLessThan(0.6);
     expect(pill.getBoundingClientRect().height).toBe(44);
-    if (host !== undefined) host.style.width = '140px';
+    const list = pill.parentElement;
+    if (list !== null) list.style.width = '140px';
     const line = parseFloat(getComputedStyle(words).lineHeight);
     const { top, height } = words.getBoundingClientRect();
     expect(height).toBeGreaterThan(line * 1.5);
     expect(Math.abs(top + line / 2 - middle(box))).toBeLessThan(0.6);
-    if (host !== undefined) host.style.width = '';
+    if (list !== null) list.style.width = '';
 
     show(pills(['hispanic']));
     // The box is filled, and the pill keeps its own ground.
