@@ -95,6 +95,8 @@ describe('the draft on a question the bank covers', () => {
           polish: 'polish',
           jobs: { now: [], left: [] },
           named: [],
+          resume: '',
+          shown: { stories: [STORY], beside: [] },
         },
         { address: 'https://jobs.example/harbourline/deck-officer', title: TITLE },
       ],
@@ -193,6 +195,44 @@ describe('the draft on a question the bank covers', () => {
     expect(await drafted(engineer)).toBe('technical');
     // With nothing on the profile either story says, the newer.
     expect(await drafted(PERSON)).toBe('writing');
+  });
+
+  it('tells a story beside their others that fit and the form’s other drafts, as the bank has them then', async () => {
+    const story = (id: string, createdAt: number, more: Record<string, unknown> = {}) =>
+      BankEntry.parse({
+        ...STORY,
+        id,
+        createdAt,
+        updatedAt: createdAt,
+        questionKinds: ['a-time-when'],
+        words: `I did ${id} on the night ferry.`,
+        ...more,
+      });
+    const bank = [story('spare', 1), story('hidden', 2), story('second', 3), story('first', 4)];
+    const form = [
+      field('e5', 'Tell us about a time you had to adapt quickly.', { kind: 'longText' }),
+      field('e6', 'Tell us about a time you solved a problem for a passenger.', {
+        kind: 'longText',
+      }),
+    ];
+    const made = await looked((world) => {
+      world.bank = bank;
+    }, form);
+    await made.app.writeDraft('e5');
+    // One made private since the look comes as it is now, and the request leaves it out.
+    made.world.bank = bank.map((one) => (one.id === 'hidden' ? { ...one, private: true } : one));
+    await made.app.writeDraft('e6');
+
+    const [one, other] = made.world.writings.map(({ answering }) => answering);
+    const ids = (from: typeof one) => from?.shown?.stories?.map(({ id }) => id) ?? [];
+    expect(one?.shown?.beside).toEqual([]);
+    expect(ids(one)).toContain('spare');
+    expect(ids(one)).toContain('hidden');
+    // The other question's is told there.
+    expect(ids(one)).not.toContain(other?.entry.id);
+    expect(other?.shown?.beside).toEqual(['I swapped the ferry rota round.']);
+    expect(ids(other)).not.toContain(one?.entry.id);
+    expect(other?.shown?.stories?.find(({ id }) => id === 'hidden')?.private).toBe(true);
   });
 
   it('writes it their way: how they write, from the profile in use and the bank as it is then', async () => {

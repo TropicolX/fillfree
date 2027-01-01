@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { scriptedProvider } from '../ai/scripted-provider';
 import { Profile } from '../profiles/profile';
 import { FLOOD, OF, PLANNER, QUIZ, story } from './letter.fixture';
-import { againRequest, letterRequest, type LetterOf, resumeOf } from './request';
+import { againRequest, letterRequest, type LetterOf, resumeOf, resumeWords } from './request';
 
 /** What a letter's request sends: its instructions, and the rest. */
 async function sent(of: LetterOf) {
@@ -153,6 +153,26 @@ describe('the request that writes a cover letter (SPEC 4.6)', () => {
     );
     // Nor a story told at a job this profile doesn't have.
     expect(letterRequest({ ...OF, profile: empty, profiles: [empty] })).toBe(undefined);
+  });
+
+  it('has the resume in words for a story’s request, with no tags and no contact details', () => {
+    const words = resumeWords(PLANNER);
+    expect(words).toContain('\nRoute Planner, Northwind Freight, Leeds, April 2021 to now\n');
+    expect(words).toContain('\nRota Board\n');
+    expect(words).not.toMatch(/\[[JP]\d/);
+    expect(words).not.toContain('ines.marlow');
+    // Held to what says who’s telling it, however long their resume is.
+    const [job] = PLANNER.experience;
+    const highlights = Array.from(
+      { length: 25 },
+      (_, at) => `Planned the routes of depot ${String(at)} by hand`,
+    );
+    const long = Profile.parse({
+      ...PLANNER,
+      experience: ['j1', 'j2', 'j3', 'j4'].map((id) => ({ ...job, id, highlights })),
+    });
+    expect(resumeOf(long).text.length).toBeGreaterThan(3500);
+    expect(resumeWords(long).length).toBeLessThanOrEqual(3500);
   });
 
   it('asks for one paragraph again, with the letter as it is now and what it tells', async () => {

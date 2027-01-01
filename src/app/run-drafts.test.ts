@@ -137,6 +137,30 @@ describe('a queued run’s drafts', () => {
     ]);
   });
 
+  it('tells each story beside their others that fit, and what the form’s other drafts say', async () => {
+    const stories = [
+      story('I swapped the ferry rota round in a day when two crews were off sick.'),
+      story('I moved the night crossing to the morning when the fog came in.'),
+      story('I rewrote the safety drill for the new boats in a week.'),
+    ];
+    const { write, asked } = drafts(stories);
+
+    await write(
+      [
+        { id: 'q1', question: ADAPT },
+        { id: 'q2', question: 'Tell us about a time you solved a problem for a passenger.' },
+      ],
+      AT,
+    );
+    const [first, second] = asked;
+    // Its own, and the one no question here has.
+    const others = first?.shown?.stories?.map(({ id }) => id) ?? [];
+    expect(others).toHaveLength(2);
+    expect(others).not.toContain(second?.entry.id);
+    expect(first?.shown?.beside).toEqual([]);
+    expect(second?.shown?.beside).toEqual([`Written: ${first?.entry.words ?? ''}`]);
+  });
+
   it('never tells one story twice in an application, on its next page either', async () => {
     const rota = story('I swapped the ferry rota round in a day when two crews were off sick.');
     const { write, asked } = drafts([rota]);

@@ -104,7 +104,7 @@ export interface Answering {
   theirParts?: readonly TheirPart[];
   /** Parts of the question, as `partsOf` splits it, left for them to write: no passage is asked. */
   leftToThem?: readonly string[];
-  /** Their resume, in words, for a story's request to show who's telling it. */
+  /** Their resume, in words, for a story's request to show who's telling it (`resumeWords`). */
   resume?: string;
   /** What else a story's request shows of the job, of them and of the form (`telling/tell.ts`). */
   shown?: Shown;
@@ -171,12 +171,13 @@ export const asksFit = ({ question, entry, answersIt = false, tone }: Answering)
       : entry.shelf === 'about-me' || entry.shelf === 'how-i-work'));
 
 /** What a draft knows of the profile in use: its jobs, for the tense, and what it names. */
-export type FromProfile = Pick<Answering, 'jobs' | 'named'>;
+export type FromProfile = Pick<Answering, 'jobs' | 'named' | 'resume'>;
 
 /** What's known of the profile in use, as a draft takes it: nothing where there's no profile. */
 export const fromProfile = (known: FromProfile | undefined): FromProfile => ({
   ...(known?.jobs === undefined ? {} : { jobs: known.jobs }),
   ...(known?.named === undefined ? {} : { named: known.named }),
+  ...(known?.resume === undefined ? {} : { resume: known.resume }),
 });
 
 /** A draft fillfree wrote, and what they changed it to before filling it in. */

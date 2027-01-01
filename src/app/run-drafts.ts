@@ -7,11 +7,10 @@ import { kindFromWording } from '../questions/kinds';
 import type { Asking } from '../questions/missing';
 import type { Checked } from '../writing/checked';
 import { examplesFor, fromOpenEntries, type DraftChange } from '../writing/draft-change';
-import { namedOn } from '../writing/people';
-import { jobsOf } from '../writing/tense';
+import { knownOf } from '../writing/known';
 import { voiceFor, voiceLines, type Polish, type VoiceChoice } from '../writing/voice';
 import type { Answering, Told } from '../writing/write';
-import { entriesFor, storyEach } from './panel/drafts';
+import { entriesFor, storiesOf, storyEach } from './panel/drafts';
 
 /*
  * A queued run's drafts (SPEC 4.14, "Ask only what's missing"): an open question on its page that
@@ -114,7 +113,7 @@ export function runDrafts(sources: RunDrafting) {
       ),
       chosen,
     );
-    const known = profile === undefined ? {} : { jobs: jobsOf(profile), named: namedOn(profile) };
+    const known = knownOf(profile);
     const each = storyEach(
       asked.map(({ question }) => question),
       entries,
@@ -152,6 +151,10 @@ export function runDrafts(sources: RunDrafting) {
         ...(changes.length === 0 ? {} : { changes }),
         ...(openings.length === 0 ? {} : { openings }),
         ...known,
+        shown: {
+          stories: storiesOf(entry, fit),
+          beside: drafted.map(({ words }) => words),
+        },
       });
       for (const entry of tries) {
         const checked = await sources.write(answering(entry), signal).catch(() => undefined);

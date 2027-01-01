@@ -14,6 +14,7 @@ import {
   typedOnCard,
   type Answering,
   type FromProfile,
+  type Shown,
   type Told,
 } from '../../writing/write';
 import type { Card } from './cards';
@@ -167,6 +168,28 @@ export function drafting(
       (other) =>
         other.tabId === one.tabId && other.title === one.title && other.question !== one.question,
     );
+
+  /**
+   * What a story is told beside here (SPEC 4.14): their other stories that fit the question and no
+   * other here has, and what the form's other drafts say. Each is as the bank has it now, so one
+   * made private or deleted since is in neither.
+   */
+  const shownWith = (one: Held, entries: readonly BankEntry[]): Shown => {
+    const now = new Map(entries.map((entry) => [entry.id, entry]));
+    const others = besides(one);
+    const taken = new Set(others.map(({ entry }) => entry.id));
+    return {
+      stories: one.stories.flatMap(({ id }) => {
+        const story = now.get(id);
+        return story?.shelf !== 'stories' || taken.has(id) ? [] : [story];
+      }),
+      beside: others.flatMap(({ draft, entry }) =>
+        draft.words !== '' && (isPressed(entry) || now.get(entry.id)?.private === false)
+          ? [draft.box ?? draft.words]
+          : [],
+      ),
+    };
+  };
 
   /** The stories held on an application's questions, by question: each that a draft is from. */
   const storiesHeld = ({ tabId, title }: { tabId: number; title: string }): Map<string, string> =>
@@ -515,6 +538,7 @@ export function drafting(
               ...(again === undefined ? {} : { found: again }),
               ...(openings.length === 0 ? {} : { openings }),
               ...(one.answers.has(entry.id) ? { answersIt: true } : {}),
+              shown: shownWith(one, now?.entries ?? []),
               ...fromProfile(looks.get(JSON.stringify([one.tabId, one.title]))),
             };
       const voice = voiceLines(found, now?.chosen);
