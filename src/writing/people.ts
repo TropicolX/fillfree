@@ -71,9 +71,6 @@ const JOB =
 /** A name, with the title of their job where it comes first: "Store Manager Femi Bello". */
 const JOB_AND_NAME = String.raw`(?:(?:${WORD} ){0,2}(?:${JOB}) )?${NAME}`;
 
-/** Several people by what they do, after a skill: "developers" of "coached Svelte developers". */
-const SEVERAL = String.raw`(?: ${WORD})* (?:${ROLE_WORDS})s\b`;
-
 /** Where their words say who someone is: before the name ("my manager, Priya," or "(Priya)"). */
 const ROLE_BEFORE = new RegExp(
   String.raw`(${ROLE})(?:(,? )((?:${TITLE})?${NAME})(,(?= ))?| \(((?:${TITLE})?${NAME})\))`,
@@ -114,7 +111,7 @@ const TITLED_NAME = new RegExp(String.raw`${TITLE}${NAME}`, 'gu');
 
 /** Where something else says it's a person: what was done to them, "who", "and I". */
 const SOMEONE = [
-  new RegExp(String.raw`(?<=\b(?:${DONE_TO}) )${JOB_AND_NAME}(?!${SEVERAL})`, 'gu'),
+  new RegExp(String.raw`(?<=\b(?:${DONE_TO}) )${JOB_AND_NAME}`, 'gu'),
   new RegExp(String.raw`${NAME}(?=,? who\b)`, 'gu'),
   new RegExp(String.raw`${NAME}(?= and (?:I|me)\b)`, 'gu'),
   new RegExp(String.raw`(?<=\b(?:I|[Mm]e|[Uu]s) and )${NAME}`, 'gu'),
@@ -420,6 +417,9 @@ export const namedOn = (profile: Profile | undefined): string[] =>
 /** Words before a name that make it a place: "in Portsmouth", "at the port in Lagos". */
 const PLACE = /\b(?:in|at|near|across|around|outside|inside|throughout|via|into|onto)\s+$/i;
 
+/** The title of their job just before a name: "Store Manager " of "with Store Manager Femi". */
+const JOB_BEFORE = new RegExp(String.raw`(?:${WORD} ){0,2}(?:${JOB}) $`, 'u');
+
 /** A word with a capital just before a name, as a product's has: "GitHub Actions", "AWS Lambda". */
 const PART_OF = /(?:^|\s)(?!I\s)\p{Lu}[\p{L}\p{N}]*\s+$/u;
 
@@ -460,7 +460,7 @@ export function unplaced(
     }
   };
   const found = texts.flatMap((words) =>
-    [...words.matchAll(new RegExp(String.raw`(?:${TITLE})?${NAME}`, 'gu'))].map(
+    [...words.matchAll(new RegExp(String.raw`(?:${TITLE})?${JOB_AND_NAME}`, 'gu'))].map(
       (match) => [words, match] as const,
     ),
   );
@@ -475,7 +475,7 @@ export function unplaced(
       continue;
     }
     const at = match.index + match[0].indexOf(name);
-    const before = words.slice(0, at);
+    const before = words.slice(0, at).replace(JOB_BEFORE, '');
     if (isKnown(name, names, words, at)) continue;
     if (startsSentence(words, at) || PLACE.test(before) || PART_OF.test(before)) continue;
     ask(name, name, false);

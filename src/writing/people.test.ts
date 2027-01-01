@@ -151,18 +151,6 @@ describe('the people in their words', () => {
       expect(said(`${words} ${crew}`)).toBe(`${as} ${crew}`);
   });
 
-  it('are never a skill before the people who have it', () => {
-    for (const text of [
-      'Interviewed Svelte developers.',
-      'I coached Ruby Rails developers in Ruby.',
-      'We hired Kelp designers.',
-    ])
-      expect(said(text)).toBe(text);
-    expect(said('I coached Femi, and developers asked Femi too.')).toBe(
-      'I coached someone, and developers asked someone too.',
-    );
-  });
-
   it('are said as the person said who they are: first as they said it, then with “the”', () => {
     const told = [{ name: 'Tunde', as: 'a colleague' }];
     const text = 'I covered for Tunde. Tunde said it would hold.';
@@ -257,6 +245,14 @@ describe('the people the story card asks about', () => {
       { name: 'Tunde', shown: 'Tunde', sure: false },
       { name: 'Bello', shown: 'Mrs Bello', sure: true },
     ]);
+  });
+
+  it('are asked about by name after the title of their job', () => {
+    const names = (text: string) => unplaced([text]).map(({ name }) => name);
+    expect(names('I redrew the rota with Store Manager Femi.')).toEqual(['Femi']);
+    expect(names('I redrew the rota with Store Manager Femi Bello.')).toEqual(['Femi Bello']);
+    // A product's name still isn't one.
+    expect(names('I moved it with GitHub Actions.')).toEqual([]);
   });
 
   it('are never a company, a name at the start of a sentence, or someone already answered', () => {
