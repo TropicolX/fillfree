@@ -121,11 +121,11 @@ const DOES_THEMSELVES = /(?<=\p{L}.* )(?:I|we)(?!\p{L}).*/isu;
 
 /** What somebody else didn't do and they then did: "my manager didn’t ring the office, so I did". */
 const SO_I_DID =
-  /(?<!\p{L})(?:(?:did|had|could|would)(?:n’t| not)|never|forgot to) ((?:(?! (?:and|but|so|because|as|when|while|then) )[^.,!?;])+)(?:,? (?:so|but)|\. So) (?:then )?(I|we) (?:did(?! (?:not|my|our|some|an?|the (?!next|same)\p{L}+)(?!\p{L}))|had to(?=[.,;!?]|$))/gimu;
+  /(?<!\p{L})(?:(?:did|had|could|would)(?:n’t| not)|never|forgot to) ((?:(?! (?:and|but|so|because|as|when|while|then) )[^.,!?;])+)(?:,? (?:so|but)|\. So) (?:then )?(I|we) (?:did(?= (?:it|that|so|myself|ourselves|straight|right|as (?:soon|well)|when|once|after|before|in(?! the end)|on|at(?! least)|by|for|with|the (?:next|same|following))(?!\p{L})| (?:then|later|instead|eventually|in the end)(?= (?:that|on|in|at|when|as|after|once)(?!\p{L})|[.,;!?]|$)|[.,;!?]|$)|had to(?=[.,;!?]|$))/gimu;
 
 /** What they say didn't happen, but not where it only says when or how: "I didn’t ring until later". */
 const NOT_DONE =
-  /(?<!\p{L})(?:(?:did|could)(?:n’t| not)|never) (?!(?:just|only|have) )(?:(?:manage|get|know how|have time) to )?(?:\p{L}+ly |even )?\p{L}+(?![^.!?]* (?:until|till?|at first|(?:straight|right) away|immediately|first (?:try|go|time)|before(?= ?(?:[.,;!?]|$)))(?!\p{L}))/giu;
+  /(?<!\p{L})(?:(?:did|could)(?:n’t| not)|never) (?!(?:just|only|have(?! time to)) )(?:(?:manage|get|know how|have time) to )?(?:\p{L}+ly |even )?\p{L}+(?![^.!?]* (?:until|till?|at first|(?:straight|right) away|immediately|first (?:try|go|time)|before(?= ?(?:[.,;!?]|$)))(?!\p{L}))/giu;
 
 /** What a unit of time can come from: "every month" from "a monthly review". */
 const saysUnit = (unit: string): string[] => [

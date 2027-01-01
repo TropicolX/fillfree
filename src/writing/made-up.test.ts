@@ -208,6 +208,11 @@ describe('what a draft made up', () => {
       ['I’d never double-checked one before.', 'I double-checked it.'],
       ['My manager didn’t ring. So I did.', 'I rang.'],
       ['My manager forgot to ring the office, so I did the next day.', 'I rang the office.'],
+      ['My manager didn’t ring the office, so I did the next day.', 'I rang the office.'],
+      ['My manager didn’t ring the office, so I did it.', 'I rang the office.'],
+      ['My manager didn’t ring the office, so I did in the end.', 'I rang the office.'],
+      ['My manager didn’t ring the office, so I did later that day.', 'I rang the office.'],
+      ['My manager didn’t ring the office, so I did at lunch.', 'I rang the office.'],
       ['If I hadn’t apologised they’d have left.', 'I apologised.'],
     ];
     for (const [more, added] of cases) {
@@ -310,6 +315,11 @@ describe('what a draft made up', () => {
       ['I didn’t ring the office, so I had to go there.', 'I rang the office.'],
       ['I didn’t ring the office, they said to go home, so I did.', 'I rang the office.'],
       ['I didn’t ring the office, so I did the rota.', 'I rang the office.'],
+      ['I didn’t ring the office, but I did email them.', 'I rang the office.'],
+      ['I didn’t ring the office, so I did what I could.', 'I rang the office.'],
+      ['I didn’t ring the office, but I did eventually email them.', 'I rang the office.'],
+      ['I didn’t ring the office, but I did in the end email them.', 'I rang the office.'],
+      ['I didn’t ring the office, but I did at least email them.', 'I rang the office.'],
       [
         'When we couldn’t open the app we left.',
         'When we couldn’t open the app we called the office.',
@@ -346,6 +356,7 @@ describe('what a draft made up', () => {
       'I couldn’t fix the ramp, so my manager fixed it.',
       'My manager never fixed the ramp and told me to go, so I did. They fixed it after.',
       'I didn’t know how to fix the ramp, so my manager fixed it.',
+      'I didn’t have time to fix the ramp, so my manager fixed it.',
       'We thought it had gone and fixed the ramp.',
       'My manager worked with me to fix the ramp.',
       'The crew joined us to fix the ramp.',

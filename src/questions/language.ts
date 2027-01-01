@@ -25,9 +25,9 @@ export const LANGUAGE_NAMES: Readonly<Record<Language, string>> = {
  * a question, a posting or an answer is in from a sentence, with no model asked. A word two of
  * them both use all the time is on both lists, so it counts for neither over the other: "en" is
  * Spanish's and French's as much as Dutch's and the Nordic languages', "je" French's as much as
- * Dutch's, "at" Norwegian's as much as Danish's, "was" English's and "su" Italian's. An
- * answer is told in the first person, so "ich" and "wir" count for German, and Norwegian's "seg"
- * and Danish's "sig" tell the two apart.
+ * Dutch's, "at" Norwegian's as much as Danish's, "was" English's and "su" Italian's. An answer is
+ * told in the first person, so "ich", "wir" and "my" count, and Norwegian's "seg" and Danish's
+ * "sig" tell the two apart.
  */
 export const COMMON: Readonly<Record<Language, readonly string[]>> = {
   en: [
@@ -44,6 +44,10 @@ export const COMMON: Readonly<Record<Language, readonly string[]>> = {
     'are',
     'for',
     'was',
+    'my',
+    'that',
+    'they',
+    'were',
   ],
   de: [
     'und',
@@ -131,7 +135,8 @@ export const COMMON: Readonly<Record<Language, readonly string[]>> = {
 
 /**
  * The language some words are in, by which language's common words they hold most of, or
- * nothing where too few are counted to say (fewer than two), or two languages tie.
+ * nothing where too few are counted to say (fewer than two), or two languages tie. One word said
+ * twice is no other language than English: "come" is Italian's, and "met" Dutch's.
  */
 export function languageOf(text: string): Language | undefined {
   // Split at every apostrophe, straight or curly: "what's" counts its "what", as "what’s" does,
@@ -145,6 +150,8 @@ export function languageOf(text: string): Language | undefined {
   if (best === undefined || best[1] < 2 || next?.[1] === best[1]) {
     return undefined;
   }
+  const said = new Set(words.filter((word) => COMMON[best[0]].includes(word)));
+  if (best[0] !== 'en' && said.size < 2) return undefined;
   return best[0];
 }
 
