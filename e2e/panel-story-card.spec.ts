@@ -5,6 +5,7 @@ import { expect, test } from './fixtures';
 import { giveResume, storedSetting } from './onboarding-steps';
 import { cardIn, GREENHOUSE_STORY, panelBeside, runStatus, skipTo } from './sites';
 import { hears, speechStandIn } from './speech-stand-in';
+import { asksToTell, toldAs } from './told';
 
 /*
  * The story card, end to end (SPEC 4.14's capture cards: "The story card, for 'a time when'"),
@@ -21,13 +22,16 @@ const PART = 'I ran the handover';
 const HEARD = ['crew short on the night run', 'ran the handover', 'saved the crossing'];
 const WRITTEN =
   'When the crew was short on the night run, I ran the handover, and we sailed on time.';
+/** ... where it ended late. */
+const WRITTEN_LATE =
+  'When the crew was short on the night run, I ran the handover. It was late, but better for it.';
 
 /**
  * Their Anthropic key's stand-in as the side panel asks it: the facts it hears in a story, and
- * the answer it writes from one. Gives back the body of each request to write an answer, and of
+ * the answer it writes from one, `written`. Gives back the body of each request to write an answer, and of
  * each to hear a story.
  */
-async function serveAnthropic(panel: Page) {
+async function serveAnthropic(panel: Page, written: string) {
   const writings: string[] = [];
   const hearings: string[] = [];
   await panel.route('https://api.anthropic.com/**', async (route: Route) => {
@@ -35,12 +39,12 @@ async function serveAnthropic(panel: Page) {
     const format = JSON.stringify(
       (route.request().postDataJSON() as { output_config?: unknown }).output_config ?? {},
     );
-    if (format.includes('"parts"')) writings.push(body);
+    if (asksToTell(format)) writings.push(body);
     if (format.includes('"facts"')) hearings.push(body);
     const answer = format.includes('"facts"')
       ? { facts: HEARD }
-      : format.includes('"parts"')
-        ? { parts: [WRITTEN] }
+      : asksToTell(format)
+        ? toldAs(written)
         : {};
     await route.fulfill({ json: message([{ type: 'text', text: JSON.stringify(answer) }]) });
   });
@@ -55,7 +59,10 @@ async function atTheStoryCard(
   context: BrowserContext,
   page: Page,
   extensionId: string,
-  before: () => Promise<void> = () => Promise.resolve(),
+  {
+    before = () => Promise.resolve(),
+    written = WRITTEN,
+  }: { before?: () => Promise<void>; written?: string } = {},
 ) {
   await speechStandIn(context);
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
@@ -63,7 +70,7 @@ async function atTheStoryCard(
   await connectAnthropic(page, extensionId);
   await before();
   const { panel, job } = await panelBeside(context, extensionId, GREENHOUSE_STORY);
-  const asked = await serveAnthropic(panel);
+  const asked = await serveAnthropic(panel, written);
   await panel.getByRole('button', { name: 'Fill it' }).click();
   await expect(runStatus(panel)).toHaveText(/^Filled/);
   await skipTo(panel, LED);
@@ -99,7 +106,12 @@ test('tells a story on the story card, checks its facts, and fills in its questi
   page,
   extensionId,
 }) => {
-  const { panel, job, writings, hearings, card } = await atTheStoryCard(context, page, extensionId);
+  const { panel, job, writings, hearings, card } = await atTheStoryCard(
+    context,
+    page,
+    extensionId,
+    { written: WRITTEN_LATE },
+  );
 
   // Sparks for taking the lead, never the question again, and the places from the resume: each
   // with the number that picks it.
@@ -157,21 +169,21 @@ test('tells a story on the story card, checks its facts, and fills in its questi
 
   // The payoff: its question's card, with the answer written from the story and named by it.
   const box = card.getByRole('textbox', { name: LED });
-  await expect(box).toHaveValue(WRITTEN);
+  await expect(box).toHaveValue(WRITTEN_LATE);
   await expect(card.getByText('From your story: Crew short on the night run.')).toBeVisible();
   await expect(
     card.getByText('Saved to your stories. It also fits questions about helping someone.'),
   ).toBeVisible();
   // Written from what they kept: the fact taken out never reached their AI.
   expect(writings).toHaveLength(1);
-  expect(writings[0]).toContain('crew short on the night run');
+  expect(writings[0]).toContain(TOLD);
   expect(writings[0]).toContain('ran the handover');
   expect(writings[0]).toContain('Late but better');
   expect(writings[0]).not.toContain('Shipped on time');
   expect(writings[0]).not.toContain('saved the crossing');
 
   await card.getByRole('button', { name: 'Fill it in' }).click();
-  await expect(job.getByLabel(LED)).toHaveValue(WRITTEN);
+  await expect(job.getByLabel(LED)).toHaveValue(WRITTEN_LATE);
 });
 
 test('keeps none of what their AI heard where the facts are left unchecked, so none reaches the answer', async ({
@@ -198,7 +210,7 @@ test('writes the answer as they chose in Settings: the spelling they picked, kep
   page,
   extensionId,
 }) => {
-  const { panel, writings, card } = await atTheStoryCard(context, page, extensionId, async () => {
+  const before = async () => {
     await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/applying`);
     const section = page.getByRole('region', { name: 'How fillfree writes as you' });
     // With nothing of theirs to tell it from, spelling waits under "Choose them myself".
@@ -217,7 +229,8 @@ test('writes the answer as they chose in Settings: the spelling they picked, kep
     await expect(
       section.getByRole('radio', { name: 'Keep it close to how I said it' }),
     ).toBeChecked();
-  });
+  };
+  const { panel, writings, card } = await atTheStoryCard(context, page, extensionId, { before });
 
   await tell(panel);
   await factsHeard(card);
@@ -228,6 +241,6 @@ test('writes the answer as they chose in Settings: the spelling they picked, kep
   expect(writings).toHaveLength(1);
   expect(writings[0]).toContain('how they write, from their own writing and their choices');
   expect(writings[0]).toContain('American spelling.');
-  expect(writings[0]).toContain('Keep it close to how they said it');
+  expect(writings[0]).toContain('keep it close to how they said it');
   expect(writings[0]).not.toContain('Polish it');
 });

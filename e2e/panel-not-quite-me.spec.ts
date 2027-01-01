@@ -1,7 +1,7 @@
 import type { BrowserContext, Page, Route } from '@playwright/test';
 import { API_SITES } from '../src/ai/sites';
 import { voiceLines } from '../src/writing/voice';
-import { CHANGES_WORDS, FOUND_WORDS } from '../src/writing/write';
+import { FOUND_WORDS } from '../src/writing/write';
 import { connectAnthropic, message } from './anthropic-stand-in';
 import { expect, test } from './fixtures';
 import { giveResume, storedSetting } from './onboarding-steps';
@@ -15,6 +15,7 @@ import {
   type StandIn,
 } from './sites';
 import { putRecord, readStore } from './storage';
+import { asksToTell, toldAs } from './told';
 import { applicationName } from '../src/tracker/record';
 
 /*
@@ -52,7 +53,7 @@ const STORY = {
 /** What their AI's stand-in writes, a draft a request, in turn. */
 const DRAFTED = 'I assumed command of the night crossing when the skipper became unwell.';
 const SECOND = 'I assumed responsibility for the crossing in the skipper’s absence.';
-const AGAIN = 'The skipper was ill, so I took the night crossing over.';
+const AGAIN = 'The skipper was ill, so I took the crossing over.';
 /** The first draft as they changed it before filling it in. */
 const FILLED = 'The skipper was ill. I took the night crossing and got us all home.';
 
@@ -72,9 +73,9 @@ async function serveAnthropic(panel: Page, drafts: string[]) {
   const writings: string[] = [];
   await panel.route('https://api.anthropic.com/**', async (route: Route) => {
     const sent = route.request().postDataJSON() as { output_config?: unknown };
-    const writes = JSON.stringify(sent.output_config ?? {}).includes('"parts"');
+    const writes = asksToTell(JSON.stringify(sent.output_config ?? {}));
     if (writes) writings.push(textOf(sent));
-    const answer = writes ? { parts: [drafts.shift() ?? ''] } : {};
+    const answer = writes ? toldAs(drafts.shift() ?? '') : {};
     await route.fulfill({ json: message([{ type: 'text', text: JSON.stringify(answer) }]) });
   });
   return writings;
@@ -107,6 +108,9 @@ const said = (end: Parameters<typeof voiceLines>[1]) => voiceLines({}, end).join
 /** How a request says everyday words where their writing shows them, quoting what they filled in. */
 const EVERYDAY_GOT = /^Everyday words[^\n]*“got”/mu;
 
+/** What a request says of the drafts they changed, where it gives some. */
+const LIKE_THEIR_CHANGES = 'Write the way their changes show they like it';
+
 test.use({ grantedSites: [API_SITES.anthropic] });
 
 test('learns from a changed draft, a choice in Settings and “Not quite me”, and the next request for a question like it carries all three', async ({
@@ -123,7 +127,7 @@ test('learns from a changed draft, a choice in Settings and “Not quite me”, 
   const first = await atTheLead(context, extensionId, [GREENHOUSE_STORIES, LED], [DRAFTED]);
   await expect(first.box).toHaveValue(DRAFTED);
   expect(first.writings).toHaveLength(1);
-  expect(first.writings[0]).not.toContain(CHANGES_WORDS);
+  expect(first.writings[0]).not.toContain(LIKE_THEIR_CHANGES);
   await first.box.fill(FILLED);
   await first.card.getByRole('button', { name: 'Fill it in' }).click();
   await expect(first.card.getByRole('heading', { name: LED })).toHaveCount(0);
@@ -160,7 +164,7 @@ test('learns from a changed draft, a choice in Settings and “Not quite me”, 
   await expect(second.box).toHaveValue(SECOND);
   expect(second.writings).toHaveLength(1);
   const asked = second.writings[0] ?? '';
-  for (const line of [CHANGES_WORDS, DRAFTED, FILLED, said({ contractions: 'in-full' })]) {
+  for (const line of [LIKE_THEIR_CHANGES, DRAFTED, FILLED, said({ contractions: 'in-full' })]) {
     expect(asked).toContain(line);
   }
   expect(asked).not.toContain(FOUND_WORDS.formal);
@@ -178,7 +182,7 @@ test('learns from a changed draft, a choice in Settings and “Not quite me”, 
   await expect(second.card.getByRole('button', { name: 'Not quite me' })).toHaveCount(0);
   expect(second.writings).toHaveLength(2);
   const again = second.writings[1] ?? '';
-  for (const line of [FOUND_WORDS.formal, said({ contractions: 'in-full' }), CHANGES_WORDS]) {
+  for (const line of [FOUND_WORDS.formal, said({ contractions: 'in-full' }), LIKE_THEIR_CHANGES]) {
     expect(again).toContain(line);
   }
   // Everyday words as their choice now, which their writing shows too, so its example stays.

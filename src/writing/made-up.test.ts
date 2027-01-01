@@ -632,6 +632,77 @@ describe('what a draft made up', () => {
     ]);
   });
 
+  it('is a time of day whose number they gave only as how many of something', () => {
+    const said = (added: string, known: string) => madeUp(added, { known });
+    const LATE = 'It’s what catches you out at 3am.';
+    for (const known of [
+      'Led 3 crews of 30.',
+      'Led about three crews.',
+      'I left after 3 years.',
+      'Worked at 3 sites, and cut waste by 3%.',
+      'Trained 3+ people.',
+      'Trained 3 new night starters.',
+      'Led 3 on-site engineers.',
+      'Covered 3 night shifts a week.',
+      'Took a Level 3 Diploma, and was a Technician 3.',
+      'Ran a 3-day course.',
+      'Came 3rd of 3,000, in 3.5 hours.',
+      'Led 3 crews on £3 million, and took £15.50 an hour and a 3.85 average.',
+    ])
+      expect(said(LATE, known), known).toEqual(['a number: 3am']);
+    expect(said('The ramp was bad by 10:30 p.m. most days.', 'A crew of 10 men.')).toContain(
+      'a number: 10:30 p.m',
+    );
+    expect(said('It was bad for 3 crews.', 'Led 3 crews.')).toEqual([]);
+    // Never given at all, it's a number made up, and is said once.
+    expect(said('It’s what catches you out at 5am.', 'Led 3 crews.')).toEqual(['a number: 5']);
+    expect(said('It’s what catches you out at 1am.', 'Led 3 crews.')).toEqual(['a number: 1am']);
+    expect(said('It’s what catches you out at 1am.', 'I rang at one.')).toEqual([]);
+    // Nor is a "both" a 2 that says when.
+    expect(said('It’s what catches you out at 2am.', 'Led both crews.')).toEqual(['a number: 2am']);
+    // A time of theirs however they said it, with a count of as many beside it.
+    for (const when of [
+      '3am',
+      '3 a.m.',
+      'at 3',
+      'at 3 my boxes came',
+      'at 3 everyone left',
+      'at 3 exactly',
+      'at 3 there were delays',
+      'by 3 nobody was left',
+      'about 3ish',
+      'by 03:30',
+      'about three in the morning',
+      '3 o’clock',
+      'on the 3 o’clock sailings',
+      'at 3 some days',
+      'at 3 sharp on Mondays',
+      'around 3-ish',
+      'on the 3-to-11',
+      'from 3am-noon',
+      'um 3 Uhr morgens',
+      'before the 3:30 ferry',
+      'at 3.30am',
+      '9 to 3.',
+      '11-3',
+      'between 2 and 3.',
+      'a las 3 de la mañana',
+      'um 3 Uhr',
+      'à 3 heures',
+    ])
+      expect(said(LATE, `Led 3 crews. I salted it ${when}`), when).toEqual([]);
+    expect(said('It was ready for 3pm.', 'Led 3 crews, and had the 15:00 sailings.')).toEqual([]);
+    for (const hours of ['the 3 to 11 shifts', '3-11 weekdays', '3pm-11 jobs', '3-to-11 jobs'])
+      expect(said('It was quiet by 11pm.', `Led 11 crews. I had ${hours}.`), hours).toEqual([]);
+    expect(said('It’s bad by 03:30am.', 'Led 3 crews of 30.')).toEqual(['a number: 03:30am']);
+    expect(said('It was late at 12:30am.', 'Led 12 crews, and rang at 00:30.')).toEqual([]);
+    // "Am" is a word of its own in German.
+    const empfang = { told: 'Am Empfang waren wir 3 Leute.', isEnglish: false };
+    expect(madeUpIn('Wir waren 3 am Empfang.', empfang)).toEqual([]);
+    // "I am" and "3 amps" are no times.
+    expect(said('With 3 crews I am fine, and 3 amps is enough.', 'Led 3 crews.')).toEqual([]);
+  });
+
   it('is no sum of theirs said by its size, and one of another size still is', () => {
     const sums = 'It saved £42,000.';
     const said = (added: string) => madeUp(added, { sums });

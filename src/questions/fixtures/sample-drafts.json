@@ -1,48 +1,6 @@
 {
   "Nell": [
     {
-      "sent": "24dd26c889d8b8a50214e8c12c379809909fc0f21aa41294cb45463bfce7769d",
-      "name": "answer",
-      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
-      "value": {
-        "parts": [
-          "At Greyfield Freight, it was the returns cage. Nobody owned it. Stuff piled up for weeks because it wasn't anyone's job. So I asked if I could sort it.",
-          "I set up a simple rota. I also gave each client its own colour code.",
-          "It took a bit of fiddling to get right.",
-          "I look at how long returns sit in the cage. They now clear in two days, not two weeks."
-        ]
-      },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1468, "outputTokens": 486 }
-    },
-    {
-      "sent": "4fd288cae935b3e0879dba978115c962c90a0048282245258bcbe87b579f761e",
-      "name": "answer",
-      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
-      "value": {
-        "fits": true,
-        "parts": [
-          "Door booking at Greyfield Freight now runs on the depot's booking system. It used to be a sheet I filled in by hand. I'd been typing the same slots in every night. I got it moved over.",
-          "The rules were mine. I mapped every step and wrote down the odd cases. IT built it from my notes. I checked it by testing it on a quiet week first.",
-          "It saves me about an hour a shift."
-        ]
-      },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1572, "outputTokens": 586 }
-    },
-    {
-      "sent": "1c34bf2810b1322fac37f51d5ee5a08fb0bbd2d6271a47642f32c7dfc286f716",
-      "name": "answer",
-      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
-      "value": {
-        "parts": [
-          "A one-page starter guide for the scanners at Calder Parcel. New starters kept getting lost on the scanners. So I wrote a one-page guide with a photo of each screen. I kept it really short on purpose. The managers put a copy in every locker. After that, new starters made far fewer mistakes in their first week."
-        ]
-      },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1321, "outputTokens": 110 }
-    },
-    {
       "sent": "3c2ee47fc66ff134536528543dd0dc8023eaaa8758776d2ef0c93e4377ca89bf",
       "name": "answer",
       "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
@@ -178,127 +136,807 @@
       "usage": { "inputTokens": 1308, "outputTokens": 17 }
     },
     {
-      "sent": "7af8f194ae35abf5a07220057f8dfc75fe86db3bbdb69c8ab42a74794e5fdd0f",
-      "name": "answer",
-      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
+      "sent": "4103ab56fc6850c075fbd17fe62c4cf5e6aada05a2b2b7a5f21881360cf25678",
+      "name": "answer_versions",
+      "shape": "9f1447c9eaad5f8245dfdac78c2779e245f9dc1a9f08c64e29daffd85eeddf17",
       "value": {
-        "fits": true,
-        "parts": [
-          "It was in March 2024 at Greyfield Freight, when an outage put my monthly goal at risk.",
-          "The goal was a full month with no missed trailers.",
-          "Then the scanners went down for two nights.",
-          "I didn't panic. I printed paper pick lists and walked every aisle myself. It was a lot of walking, honestly. I also checked each load before it left.",
-          "The month ended with no missed trailers."
+        "versions": [
+          {
+            "sentences": [
+              {
+                "text": "Nobody owned the returns cage at Greyfield Freight, so stuff piled up in it for weeks.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "It wasn't anyone's job, so I asked if I could sort it.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "I set up a simple rota and a colour code for each client.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "It took a bit of fiddling before it worked, so I gave up some time getting it right.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              },
+              {
+                "text": "Returns now clear in two days, not two weeks.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "Stuff in the returns cage at Greyfield Freight used to pile up for weeks because nobody owned it.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "I asked if I could sort it.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "I set up a simple rota and a colour code for each client, because I thought anyone on shift should be able to see whose stuff was whose.",
+                "from": [1],
+                "added": "because I thought anyone on shift should be able to see whose stuff was whose",
+                "without": "I set up a simple rota and a colour code for each client.",
+                "instead": [
+                  "I gave each client a colour and set up a simple rota, so anyone on shift could tell whose stuff was whose.",
+                  "I set up a simple rota, and I gave each client its own colour so nobody had to guess whose stuff it was."
+                ],
+                "part": 1
+              },
+              {
+                "text": "It took a bit of fiddling, so it wasn't quick.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              },
+              {
+                "text": "Returns now clear in two days, not two weeks.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "The returns cage at Greyfield Freight wasn't anyone's job, and it bugged me seeing stuff sit in it for weeks.",
+                "from": [1],
+                "added": "it bugged me seeing stuff sit in it for weeks",
+                "without": "The returns cage at Greyfield Freight wasn't anyone's job, and stuff sat in it for weeks.",
+                "instead": [
+                  "The returns cage at Greyfield Freight wasn't anyone's job, and I didn't like clients' stuff sitting in it for weeks.",
+                  "Nobody owned the returns cage at Greyfield Freight, and I hated seeing stuff sit in it for weeks."
+                ],
+                "part": 1
+              },
+              {
+                "text": "So I asked if I could sort it, and then I set up a simple rota and a colour code for each client.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "The rota and the colour code took a bit of fiddling, and that time was what it cost me.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              },
+              {
+                "text": "Returns now clear in two days, not two weeks.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              }
+            ]
+          }
         ]
       },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1550, "outputTokens": 647 }
+      "model": "claude-opus-5-5"
     },
     {
-      "sent": "a38e30fd7131d0bfb711285a30028b0ba4fc0df96a79399253c7c75d77f4723b",
-      "name": "answer",
-      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
+      "sent": "b366bcfb03f4aaf11a315404fdf3d6a46978d5a8c309fefaf0cd8ee70a740afe",
+      "name": "answer_versions",
+      "shape": "7266cbc4bbef524990c65c38dde073ff6130d92d5503a6555ae8b45e38e10aed",
       "value": {
         "fits": true,
-        "parts": [
-          "At Calder Parcel, I wrote a starter guide for the parcel scanners.",
-          "New starters kept getting lost on the scanners. I wanted to stop that happening.",
-          "I worked from the scanner screens themselves.",
-          "The guide showed a photo of each screen, so new starters could see exactly what they'd be looking at.",
-          "I kept it really short, just one page. Managers put it in every locker. New starters made far fewer mistakes in their first week."
+        "versions": [
+          {
+            "sentences": [
+              {
+                "text": "On nights at Greyfield Freight I was typing the same slots into our door-booking sheet every shift.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "So I got the door-booking sheet moved onto the depot's booking system.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "The rules were my part, so I mapped every step and wrote down the odd cases, because they're what catch you out at 3am.",
+                "from": [1],
+                "added": "because they're what catch you out at 3am",
+                "without": "The rules were my part, so I mapped every step and wrote down the odd cases.",
+                "instead": [
+                  "The rules were my part, so I mapped every step and wrote down the odd cases, because I didn't want the drivers getting a wrong door.",
+                  "The rules were my part, so I mapped every step and wrote down the odd cases, because the odd ones were where the sheet always went wrong."
+                ],
+                "part": 1
+              },
+              {
+                "text": "IT built it from my notes and I tested it on a quiet week first.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "It saves me about an hour a shift.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "Every night I used to type the same slots into our door-booking sheet.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "I got the sheet moved onto the booking system at Greyfield Freight, and the rules were the bit I did.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "I mapped every step and wrote down the odd cases.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "IT built it from my notes.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "I tested it on a quiet week first, because if it went wrong I didn't want trailers stuck waiting for a door.",
+                "from": [1],
+                "added": "because if it went wrong I didn't want trailers stuck waiting for a door",
+                "without": "I tested it on a quiet week first.",
+                "instead": [
+                  "I tested it on a quiet week first, because a busy night is no time to find a mistake.",
+                  "I tested it on a quiet week first, because I wanted the drivers to trust it from day one."
+                ],
+                "part": 1
+              },
+              {
+                "text": "Now it saves me about an hour a shift.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "I run the night shift and the door bookings used to be a sheet I filled in by hand.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "I was typing the same slots in every night, so I got the door-booking sheet moved onto the depot's booking system at Greyfield Freight.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "I mapped every step and wrote down the odd cases, and IT built it from my notes.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "I tested it on a quiet week first.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "It saves me about an hour a shift, and I'd rather spend that hour on the floor.",
+                "from": [1],
+                "added": "and I'd rather spend that hour on the floor",
+                "without": "It saves me about an hour a shift.",
+                "instead": [
+                  "It saves me about an hour a shift, which I'd much rather give to the late trailers.",
+                  "It saves me about an hour a shift, and that hour was always the dullest one."
+                ],
+                "part": 2
+              }
+            ]
+          }
         ]
       },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1583, "outputTokens": 642 }
+      "model": "claude-opus-5-5"
+    },
+    {
+      "sent": "79a5653409e7e3450d44060d4af69e4a4bfac5afdb8f5f1d378dfcd327202e29",
+      "name": "answer_versions",
+      "shape": "7504aa506c50d9062b7b540a42d2282eb509ccf0d3fb6c921fa5449302e476aa",
+      "value": {
+        "versions": [
+          {
+            "sentences": [
+              {
+                "text": "I wrote a one-page scanner guide for new starters at Calder Parcel Co.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": []
+              },
+              {
+                "text": "New starters kept getting lost on the scanners.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": []
+              },
+              {
+                "text": "So I put a photo of each screen in it.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": []
+              },
+              {
+                "text": "I kept it really short because I knew nobody would read a long one.",
+                "from": [1],
+                "added": "because I knew nobody would read a long one",
+                "without": "I kept it really short.",
+                "instead": [
+                  "I kept it really short because they had enough to take in already.",
+                  "I kept it really short so they could look at it quickly and get on."
+                ]
+              },
+              {
+                "text": "The managers put a copy in every locker.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": []
+              },
+              {
+                "text": "New starters made far fewer mistakes in their first week, and I was chuffed with that.",
+                "from": [1],
+                "added": "and I was chuffed with that",
+                "without": "New starters made far fewer mistakes in their first week.",
+                "instead": [
+                  "New starters made far fewer mistakes in their first week, which I was really pleased about.",
+                  "After that new starters made far fewer mistakes in their first week, and I was glad."
+                ]
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "The starter guide I wrote at Calder Parcel Co. was just one page.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": []
+              },
+              {
+                "text": "New starters kept getting lost on the scanners.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": []
+              },
+              {
+                "text": "I put in a photo of each screen so they could match it to what they were looking at.",
+                "from": [1],
+                "added": "so they could match it to what they were looking at",
+                "without": "I put in a photo of each screen.",
+                "instead": [
+                  "I put in a photo of each screen so they'd know straight away where they were.",
+                  "I put in a photo of each screen because the words on their own didn't help much."
+                ]
+              },
+              {
+                "text": "I kept it really short.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": []
+              },
+              {
+                "text": "Managers put it in every locker.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": []
+              },
+              {
+                "text": "New starters made far fewer mistakes in their first week, which was the bit I cared about.",
+                "from": [1],
+                "added": "which was the bit I cared about",
+                "without": "New starters made far fewer mistakes in their first week.",
+                "instead": [
+                  "New starters made far fewer mistakes in their first week, and that was what I wanted.",
+                  "New starters made far fewer mistakes in their first week, and I was really happy about that."
+                ]
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "My scanner guide at Calder Parcel Co. was a single page with a photo of each screen.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": []
+              },
+              {
+                "text": "I wrote it because new starters kept getting lost on the scanners.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": []
+              },
+              {
+                "text": "I kept it really short, since they had a lot to take in already.",
+                "from": [1],
+                "added": "since they had a lot to take in already",
+                "without": "I kept it really short.",
+                "instead": [
+                  "I kept it really short because I didn't want it to be one more thing to learn.",
+                  "I kept it really short so they'd actually read it."
+                ]
+              },
+              {
+                "text": "The managers put it in every locker.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": []
+              },
+              {
+                "text": "After that new starters made far fewer mistakes in their first week, and I was proud of that.",
+                "from": [1],
+                "added": "and I was proud of that",
+                "without": "After that new starters made far fewer mistakes in their first week.",
+                "instead": [
+                  "After that new starters made far fewer mistakes in their first week, and I was made up.",
+                  "After that new starters made far fewer mistakes in their first week, which felt good."
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "model": "claude-opus-5-5"
+    },
+    {
+      "sent": "092be1b29fdcd744e8a27d84b739431dbf2b5e34df623548569895a54ec33eec",
+      "name": "answer_versions",
+      "shape": "7266cbc4bbef524990c65c38dde073ff6130d92d5503a6555ae8b45e38e10aed",
+      "value": {
+        "fits": true,
+        "versions": [
+          {
+            "sentences": [
+              {
+                "text": "In March 2024 I was going for a full month with no missed trailers on the night shift at Greyfield Freight.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "Then the scanners went down for two nights.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              },
+              {
+                "text": "I didn't panic, I just printed paper pick lists and walked every aisle myself.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              },
+              {
+                "text": "It was a lot of walking, honestly.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              },
+              {
+                "text": "I checked each load before it left, because with no scanners nobody else would spot a wrong one.",
+                "from": [1],
+                "added": "because with no scanners nobody else would spot a wrong one",
+                "without": "I checked each load before it left.",
+                "instead": [
+                  "I checked each load before it left, because I didn't want a driver going out with the wrong stuff on.",
+                  "I checked each load before it left, because the paper lists were easy to get wrong."
+                ],
+                "part": 3
+              },
+              {
+                "text": "The month ended with no misses.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 4
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "I'd set myself a goal of a full month with no missed trailers.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "That was March 2024, on nights at Greyfield Freight.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "Then the scanners went down for two nights and I didn't see that coming.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              },
+              {
+                "text": "I printed paper pick lists and walked every aisle myself, because I didn't want the pickers guessing off paper on their own.",
+                "from": [1],
+                "added": "because I didn't want the pickers guessing off paper on their own",
+                "without": "I printed paper pick lists and walked every aisle myself.",
+                "instead": [
+                  "I printed paper pick lists and walked every aisle myself, because I knew the floor best.",
+                  "I printed paper pick lists and walked every aisle myself, because I thought things would get missed otherwise."
+                ],
+                "part": 3
+              },
+              {
+                "text": "I checked each load before it left.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              },
+              {
+                "text": "The month still ended with no misses.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 4
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "In March 2024 I wanted a full month with no missed trailers at Greyfield Freight.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "Then the scanners went down, and it wasn't just one night, it was two.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              },
+              {
+                "text": "I didn't panic.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              },
+              {
+                "text": "I printed paper pick lists and I walked every aisle myself.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              },
+              {
+                "text": "It was a lot of walking, honestly.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              },
+              {
+                "text": "Then I checked each load before it left.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              },
+              {
+                "text": "The month ended with no misses.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 4
+              }
+            ]
+          }
+        ]
+      },
+      "model": "claude-opus-5-5"
+    },
+    {
+      "sent": "666baf4d940bdece1af1c79e4180905656b4ba23fd859de5aa70bff524218f31",
+      "name": "answer_versions",
+      "shape": "7266cbc4bbef524990c65c38dde073ff6130d92d5503a6555ae8b45e38e10aed",
+      "value": {
+        "fits": true,
+        "versions": [
+          {
+            "sentences": [
+              {
+                "text": "New starters on our team at Calder Parcel kept getting lost on the scanners.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "I took a photo of each screen they'd come across.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              },
+              {
+                "text": "Then I wrote a one-page guide with those photos in it.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              },
+              {
+                "text": "I kept it really short because I didn't think anyone would read a long one on their first day.",
+                "from": [1],
+                "added": "because I didn't think anyone would read a long one on their first day",
+                "without": "I kept it really short.",
+                "instead": [
+                  "I kept it really short, because they had a lot to take in that first week.",
+                  "I kept it really short so they could read it in a couple of minutes on their first day."
+                ],
+                "part": 4
+              },
+              {
+                "text": "The managers put it in every locker and new starters made far fewer mistakes in their first week.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 4
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "At Calder Parcel the new starters kept getting lost on the scanners.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "I thought they'd feel daft having to ask about the same screen again and again.",
+                "from": [1],
+                "added": "I thought they'd feel daft having to ask about the same screen again and again.",
+                "without": "",
+                "instead": [
+                  "I felt bad for them because they'd get stuck and have to stop and ask someone.",
+                  "I didn't like seeing them stuck on the same screens every shift."
+                ],
+                "part": 1
+              },
+              {
+                "text": "So I went through the scanner and got a photo of each screen.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              },
+              {
+                "text": "I put them on one page with a bit of writing and kept it really short.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              },
+              {
+                "text": "The managers put a copy in every locker.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 4
+              },
+              {
+                "text": "After that new starters made far fewer mistakes in their first week.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 4
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "New starters kept getting lost on the scanners when I worked at Calder Parcel.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "I wrote them a one-page guide.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              },
+              {
+                "text": "It had a photo of each screen so they could just match it to what was in front of them.",
+                "from": [1],
+                "added": "so they could just match it to what was in front of them",
+                "without": "It had a photo of each screen.",
+                "instead": [
+                  "It had a photo of each screen, because I thought seeing it would be easier than reading about it.",
+                  "It had a photo of each screen so nobody had to guess which one I meant."
+                ],
+                "part": 2
+              },
+              {
+                "text": "I kept the words really short.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 4
+              },
+              {
+                "text": "The managers put it in every locker, and new starters made far fewer mistakes in their first week.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 4
+              }
+            ]
+          }
+        ]
+      },
+      "model": "claude-opus-5-5"
     }
   ],
   "Dana": [
-    {
-      "sent": "1b6de01a888b535fe417fe93bbb58b12e6306bc7a3fd3057ee2e2e8be4aa0961",
-      "name": "answer",
-      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
-      "value": {
-        "parts": [
-          "Nobody really owned the failed-payment emails at Lumen Ledger, so when support told us people were panicking and calling in, we pulled design, engineering and support into one room and spent a week mapping every message a customer could get after a payment bounced, which is how we realized that half of them contradicted each other.",
-          "We decided to ship plain-text emails first instead of waiting for the new branded templates, because getting customers messages that didn't contradict each other mattered more than how those messages looked.",
-          "What we gave up was the polished, branded look, at least for a while, and honestly the plain-text versions felt a bit ugly to us at the time we shipped them.",
-          "We measured it by the calls support was getting about failed payments, and within a month those had dropped by about a third, so we've kept the plain versions ever since because they just work."
-        ]
-      },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1558, "outputTokens": 615 }
-    },
-    {
-      "sent": "2796aab4f96bf90bc9d182b1e6f9ebf214e727e7ab170256548f4f0846a28fd8",
-      "name": "answer",
-      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
-      "value": { "fits": false, "parts": ["", "", ""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1608, "outputTokens": 19 }
-    },
-    {
-      "sent": "93f00eee5a081c1b5dcd29745c518130234e3f3fd9325f099a8c51b6d4c5c6bd",
-      "name": "answer",
-      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
-      "value": { "fits": false, "parts": ["", "", ""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1596, "outputTokens": 335 }
-    },
-    {
-      "sent": "6700d76a288790c30cd7b28c6621ffa695365313b631ce6faa34ba17f963d968",
-      "name": "answer",
-      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
-      "value": {
-        "parts": [
-          "I built a little color-contrast checker for our design team at Brightwater Studio, because we kept shipping pale gray text that nobody could read on a phone in the sun. It was just a plugin that flagged any text below the contrast we'd agreed on, but it caught dozens of problems before they ever reached a client, and a couple of other studios asked if they could use it too."
-        ]
-      },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1351, "outputTokens": 579 }
-    },
-    {
-      "sent": "cc665c1695b1c067f51f1e8e5b1d381ba3bfdb638248a2085d11d84b2fc52e4d",
-      "name": "answer",
-      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
-      "value": { "fits": false, "parts": ["", "", "", "", ""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1590, "outputTokens": 180 }
-    },
-    {
-      "sent": "afd7c1ab5ab7aaeff23c55e88f8f681995f37280a53498ba07c8532f9bb0ea52",
-      "name": "answer",
-      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
-      "value": { "fits": false, "parts": ["", "", "", "", ""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1578, "outputTokens": 146 }
-    },
-    {
-      "sent": "2b17d362780aa6625f00964b487163680a4933d12e57c2641d0589bb6fd43d8f",
-      "name": "answer",
-      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
-      "value": {
-        "fits": true,
-        "parts": [
-          "At Lumen Ledger, we wrote a short design guide for our engineers, and it's now the first link we send to anyone who joins the team, while the questions in our design channel have gotten a lot quieter.",
-          "Our engineers kept asking the same questions about spacing and type, so we were trying to give them one clear place to find the answers.",
-          "We worked from real screens in our own product instead of abstract rules.",
-          "We wrote the guide together and kept it short, building it around those screens.",
-          "We tested drafts of it with two new engineers to make sure it made sense to someone who'd never opened a design file."
-        ]
-      },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1625, "outputTokens": 1084 }
-    },
-    {
-      "sent": "10c637897e7310ac071b90c7ab864c9d0fe6712a3bc112b9d47792cf6d846e36",
-      "name": "rewrites",
-      "shape": "5ad253a136ffdf2f5395b97f67acf2fc3b262ad4620068a85ff54156ef57ff5d",
-      "value": {
-        "sentences": ["We wrote the guide together and kept it short, and it used those screens."]
-      },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1086, "outputTokens": 101 }
-    },
     {
       "sent": "88c05c1beff406d964fa9cedffcfdcffaa94aa6172b43fbd04f4ea76257f4028",
       "name": "answer",
@@ -433,65 +1071,607 @@
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1319, "outputTokens": 74 }
+    },
+    {
+      "sent": "f50b8902563647533ececfff89ce84bffc22b8a1e5cac109e846c9b3dc77c125",
+      "name": "answer_versions",
+      "shape": "9f1447c9eaad5f8245dfdac78c2779e245f9dc1a9f08c64e29daffd85eeddf17",
+      "value": {
+        "versions": [
+          {
+            "sentences": [
+              {
+                "text": "Nobody really owned the failed-payment emails on our team at Lumen Ledger, so when support told us people were panicking and calling in, we pulled design, engineering and support into one room.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "We spent a week mapping every message a customer could get after a payment bounced, and we realized that half of them contradicted each other.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "So we decided to ship plain-text emails first and not wait for the new branded templates, because people were already scared about their money and I didn't want them getting two different stories while we waited.",
+                "from": [1],
+                "added": "because people were already scared about their money and I didn't want them getting two different stories while we waited",
+                "without": "So we decided to ship plain-text emails first and not wait for the new branded templates.",
+                "instead": [
+                  "So we decided to ship plain-text emails first and not wait for the new branded templates, because I kept thinking about someone reading two emails that said opposite things about their own money.",
+                  "So we decided to ship plain-text emails first and not wait for the new branded templates, because the people calling in needed one clear answer a lot more than they needed our logo."
+                ],
+                "part": 1
+              },
+              {
+                "text": "What we gave up was the branded look, and honestly the plain emails felt a bit ugly at the time.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              },
+              {
+                "text": "Within a month the calls about failed payments had dropped by about a third, and we've kept the plain versions because they just work.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "Support kept telling us people were panicking and calling in after a payment bounced, and nobody on our team at Lumen Ledger really owned the failed-payment emails.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "It bugged me that support was taking all those calls for something that was really about what our emails said, so we pulled design, engineering and support into one room.",
+                "from": [1],
+                "added": "It bugged me that support was taking all those calls for something that was really about what our emails said",
+                "without": "So we pulled design, engineering and support into one room.",
+                "instead": [
+                  "I felt bad that support was the one hearing from all those worried people when it was our emails causing it, so we pulled design, engineering and support into one room.",
+                  "Support was stuck answering the same panicked calls over and over and it didn't seem fair on them, so we pulled design, engineering and support into one room."
+                ],
+                "part": 1
+              },
+              {
+                "text": "We spent a week mapping every message a customer could get after a payment bounced and realized half of them contradicted each other.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "We decided to ship plain-text emails first, and the thing we gave up was waiting for the new branded templates, which honestly felt a bit ugly at the time.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              },
+              {
+                "text": "Within a month the calls about failed payments had dropped by about a third, and we've kept the plain versions because they just work.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "After a payment bounced, a customer could get a bunch of different emails from us, and nobody really owned them.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "When support told our team at Lumen Ledger that people were panicking and calling in, we got design, engineering and support in one room and spent a week mapping every one of those messages.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "We realized that half of them contradicted each other.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "We shipped plain-text emails first and didn't wait for the new branded templates, because I figured a clear email that looked a bit ugly was better for someone worried about a failed payment than a nice one they still didn't have.",
+                "from": [1],
+                "added": "because I figured a clear email that looked a bit ugly was better for someone worried about a failed payment than a nice one they still didn't have",
+                "without": "We shipped plain-text emails first and didn't wait for the new branded templates.",
+                "instead": [
+                  "We shipped plain-text emails first and gave up on waiting for the new branded templates, because the people calling in just wanted to know what was going on with their money.",
+                  "We shipped plain-text emails first and let the new branded templates go for now, because every day those mixed-up emails stayed out, more people were getting confused about their payment."
+                ],
+                "part": 2
+              },
+              {
+                "text": "Within a month the calls about failed payments had dropped by about a third, and we've kept the plain versions because they just work.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              }
+            ]
+          }
+        ]
+      },
+      "model": "claude-opus-5-5"
+    },
+    {
+      "sent": "d40eb01327544c1d8dc8ae1008732d6dce54eb2caed46efbb4714f0f1dbd39d1",
+      "name": "answer_versions",
+      "shape": "7266cbc4bbef524990c65c38dde073ff6130d92d5503a6555ae8b45e38e10aed",
+      "value": { "fits": false, "versions": [] },
+      "model": "claude-opus-5-5"
+    },
+    {
+      "sent": "c138388350bf32b6b341f4e0e4bafc18571d54c7487095cb371f0ce3c8300c56",
+      "name": "answer_versions",
+      "shape": "7266cbc4bbef524990c65c38dde073ff6130d92d5503a6555ae8b45e38e10aed",
+      "value": {
+        "fits": true,
+        "versions": [
+          {
+            "sentences": [
+              {
+                "text": "On our team at Brightwater Studio we kept shipping pale gray text that nobody could read on a phone in the sun, so I built a little color-contrast checker for the design team.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "It was just a plugin that picked out any text below the contrast we'd agreed on, so the rule was the one we'd all settled on together and the plugin did the checking for us.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "It caught dozens of problems before they ever reached a client, and a couple of other studios asked if they could use it too.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "We kept shipping pale gray text that nobody could read on a phone in the sun, and it bugged me because those were real people trying to read our clients' screens outside.",
+                "from": [1],
+                "added": "and it bugged me because those were real people trying to read our clients' screens outside",
+                "without": "We kept shipping pale gray text that nobody could read on a phone in the sun.",
+                "instead": [
+                  "We kept shipping pale gray text that nobody could read on a phone in the sun, and I kept picturing someone squinting at it at a bus stop.",
+                  "We kept shipping pale gray text that nobody could read on a phone in the sun, and I didn't like that the person using it was the one who paid for that."
+                ],
+                "part": 1
+              },
+              {
+                "text": "So I built a color-contrast checker for our design team at Brightwater Studio, and it was just a plugin that picked out any text below the contrast we'd agreed on.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "It caught dozens of problems before they ever got to a client, and a couple of other studios asked if they could use it too.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "I built a little color-contrast checker for our design team at Brightwater Studio because we kept shipping pale gray text that nobody could read on a phone in the sun.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "We'd already agreed on what contrast text needed, so the plugin just looked for any text below that and pointed it out, and I figured if a tool caught it we'd stop relying on someone remembering to check.",
+                "from": [1],
+                "added": "and I figured if a tool caught it we'd stop relying on someone remembering to check",
+                "without": "We'd already agreed on what contrast text needed, so the plugin just looked for any text below that and pointed it out.",
+                "instead": [
+                  "We'd already agreed on what contrast text needed, so the plugin just looked for any text below that and pointed it out, because I didn't want it to come down to whoever had the sharpest eyes that day.",
+                  "We'd already agreed on what contrast text needed, so the plugin just looked for any text below that and pointed it out, since I thought nobody should have to eyeball every gray by hand."
+                ],
+                "part": 1
+              },
+              {
+                "text": "It caught dozens of problems before they ever reached a client, and a couple of other studios asked if they could use it too.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              }
+            ]
+          }
+        ]
+      },
+      "model": "claude-opus-5-5"
+    },
+    {
+      "sent": "4e39f199164a15da0b2718ce25a3dec4f4a92f92b67bdeb92dc7cdaa0bbf15f5",
+      "name": "answer_versions",
+      "shape": "7504aa506c50d9062b7b540a42d2282eb509ccf0d3fb6c921fa5449302e476aa",
+      "value": {
+        "versions": [
+          {
+            "sentences": [
+              {
+                "text": "A little color-contrast checker I built for our design team at Brightwater Studio, because we kept shipping pale gray text that nobody could read on a phone in the sun.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": []
+              },
+              {
+                "text": "It was just a plugin that picked out any text below the contrast we'd agreed on, and I kept it that simple because I really wanted everyone on the team to leave it running and not switch it off.",
+                "from": [1],
+                "added": "I kept it that simple because I really wanted everyone on the team to leave it running and not switch it off",
+                "without": "It was just a plugin that picked out any text below the contrast we'd agreed on.",
+                "instead": [
+                  "It was just a plugin that picked out any text below the contrast we'd agreed on, and I didn't add anything else to it because I figured if it got in people's way they'd just stop using it.",
+                  "It was just a plugin that picked out any text below the contrast we'd agreed on, because I thought a simple check everybody ran would do a lot more than a big tool nobody opened."
+                ]
+              },
+              {
+                "text": "It caught dozens of problems before they ever reached a client, and a couple of other studios asked if they could use it too.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": []
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "I made a little color-contrast checker for our design team at Brightwater Studio, because we kept shipping pale gray text that nobody could read on a phone in the sun, and I kept thinking about the people who'd be squinting at those screens outside.",
+                "from": [1],
+                "added": "I kept thinking about the people who'd be squinting at those screens outside",
+                "without": "I made a little color-contrast checker for our design team at Brightwater Studio, because we kept shipping pale gray text that nobody could read on a phone in the sun.",
+                "instead": [
+                  "I made a little color-contrast checker for our design team at Brightwater Studio, because we kept shipping pale gray text that nobody could read on a phone in the sun, and it bugged me that somebody out on the street just couldn't read what we'd made.",
+                  "I made a little color-contrast checker for our design team at Brightwater Studio, because we kept shipping pale gray text that nobody could read on a phone in the sun, and I thought that was a pretty bad thing to hand to the people using it."
+                ]
+              },
+              {
+                "text": "It was just a plugin that picked out any text below the contrast we'd agreed on, but it caught dozens of problems before they ever got to a client, and a couple of other studios asked if they could use it too.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": []
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "A color-contrast checker, which was really just a little plugin I built for our design team at Brightwater Studio that picked out any text below the contrast we'd agreed on.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": []
+              },
+              {
+                "text": "We'd kept shipping pale gray text that nobody could read on a phone in the sun, so we needed something that would catch it before it went out.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": []
+              },
+              {
+                "text": "It caught dozens of problems before they ever reached a client, and a couple of other studios asked if they could use it too, which I didn't expect from something that small.",
+                "from": [1],
+                "added": "which I didn't expect from something that small",
+                "without": "It caught dozens of problems before they ever reached a client, and a couple of other studios asked if they could use it too.",
+                "instead": [
+                  "It caught dozens of problems before they ever reached a client, and a couple of other studios asked if they could use it too, and I was really glad it was helping people outside our team.",
+                  "It caught dozens of problems before they ever reached a client, and a couple of other studios asked if they could use it too, which was a nice surprise for a plugin I'd made just for us."
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "model": "claude-opus-5-5"
+    },
+    {
+      "sent": "7aba359bb0571f18d73dd6ac18f47699b08278fbe0be3326b414cfcfd4bb6291",
+      "name": "answer_versions",
+      "shape": "7266cbc4bbef524990c65c38dde073ff6130d92d5503a6555ae8b45e38e10aed",
+      "value": { "fits": false, "versions": [] },
+      "model": "claude-opus-5-5"
+    },
+    {
+      "sent": "5905dc7dffb20b49274e25e46d871f7b7f3b480b0b29b9176cf87615d0561c77",
+      "name": "answer_versions",
+      "shape": "7266cbc4bbef524990c65c38dde073ff6130d92d5503a6555ae8b45e38e10aed",
+      "value": {
+        "fits": true,
+        "versions": [
+          {
+            "sentences": [
+              {
+                "text": "On our design team at Brightwater Studio we'd all agreed on how much contrast text needed so people could actually read what we made.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "But we kept shipping pale gray text anyway, and nobody could read it on a phone out in the sun.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              },
+              {
+                "text": "So I built a little color-contrast checker, just a plugin that pointed out any text below the contrast we'd agreed on, because I figured a tool would remember every time and we clearly weren't.",
+                "from": [1],
+                "added": "because I figured a tool would remember every time and we clearly weren't",
+                "without": "So I built a little color-contrast checker, just a plugin that pointed out any text below the contrast we'd agreed on.",
+                "instead": [
+                  "So I built a little color-contrast checker, just a plugin that pointed out any text below the contrast we'd agreed on, because reminding each other in reviews wasn't working.",
+                  "So I built a little color-contrast checker, just a plugin that pointed out any text below the contrast we'd agreed on, because I didn't want anyone squinting at a client's app outside."
+                ],
+                "part": 3
+              },
+              {
+                "text": "It caught dozens of problems before they ever got to a client, and a couple of other studios asked if they could use it too.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 4
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "We kept shipping pale gray text at Brightwater Studio that nobody could read on a phone in the sun, even though our design team had agreed on a contrast level that was supposed to stop exactly that.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              },
+              {
+                "text": "So I built a color-contrast checker, which was really just a plugin that showed any text below the contrast we'd agreed on, and the whole team used it.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              },
+              {
+                "text": "It caught dozens of problems before they reached a client, and a couple of other studios ended up asking if they could use it too.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 4
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "Our design team at Brightwater Studio wanted clients' screens to be readable anywhere, and we'd agreed on a contrast level for text to make sure of that.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "We still kept shipping pale gray text that looked fine on our monitors, but nobody could read it on a phone in the sun.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              },
+              {
+                "text": "I kept thinking about the people stuck outside trying to read it, so I built a little color-contrast checker, a plugin that pointed out any text below our agreed contrast.",
+                "from": [1],
+                "added": "I kept thinking about the people stuck outside trying to read it",
+                "without": "So I built a little color-contrast checker, a plugin that pointed out any text below our agreed contrast.",
+                "instead": [
+                  "It bugged me that the people actually using the app outside were the ones who paid for it, so I built a little color-contrast checker, a plugin that pointed out any text below our agreed contrast.",
+                  "I didn't want our clients hearing about it from their users, so I built a little color-contrast checker, a plugin that pointed out any text below our agreed contrast."
+                ],
+                "part": 3
+              },
+              {
+                "text": "It caught dozens of problems before they ever got to a client, and a couple of other studios asked to use it too.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 4
+              }
+            ]
+          }
+        ]
+      },
+      "model": "claude-opus-5-5"
+    },
+    {
+      "sent": "f6311457280ecdc6056b0d6717e974bad8c1500c8a4a6ad6c7d7bd6ddae704bc",
+      "name": "answer_versions",
+      "shape": "7266cbc4bbef524990c65c38dde073ff6130d92d5503a6555ae8b45e38e10aed",
+      "value": {
+        "fits": true,
+        "versions": [
+          {
+            "sentences": [
+              {
+                "text": "Our engineers at Lumen Ledger kept asking the same questions about spacing and type, so we wanted one place they could go for the answer.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "We wrote a short design guide together, and it uses real screens from our own product because I figured they'd get it a lot faster from screens they already work on every day.",
+                "from": [1],
+                "added": "because I figured they'd get it a lot faster from screens they already work on every day",
+                "without": "We wrote a short design guide together, and it uses real screens from our own product.",
+                "instead": [
+                  "We wrote a short design guide together and used real screens from our own product, because the engineers already know those screens really well.",
+                  "We wrote a short design guide together, and it's built on real screens from our own product since those are what the engineers actually look at all day."
+                ],
+                "part": 2
+              },
+              {
+                "text": "We tested drafts with two new engineers to make sure it made sense to someone who'd never opened a design file.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 4
+              },
+              {
+                "text": "It's now the first link we send to anyone who joins the team, and the questions in our design channel have gotten a lot quieter.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "On our team at Lumen Ledger the engineers kept asking the same questions about spacing and type, and we wanted to stop answering them one at a time.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "So we wrote a short design guide together, and we used real screens from our own product in it, not abstract rules.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              },
+              {
+                "text": "We tested drafts of it with two new engineers because I really wanted it to make sense to someone who'd never opened a design file, since that's who'd be reading it most.",
+                "from": [1],
+                "added": "since that's who'd be reading it most",
+                "without": "We tested drafts of it with two new engineers because I really wanted it to make sense to someone who'd never opened a design file.",
+                "instead": [
+                  "We tested drafts of it with two new engineers, since new people are the ones who'd be leaning on it the most and had never opened a design file.",
+                  "We tested drafts with two new engineers because the people joining next would be reading it cold, without ever having opened a design file."
+                ],
+                "part": 4
+              },
+              {
+                "text": "Now it's the first link we send to anyone who joins the team, and our design channel has gotten a lot quieter.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "We kept getting the same questions about spacing and type from our engineers at Lumen Ledger, and it felt like they were waiting on us for things they could look up if we wrote them down.",
+                "from": [1],
+                "added": "it felt like they were waiting on us for things they could look up if we wrote them down",
+                "without": "We kept getting the same questions about spacing and type from our engineers at Lumen Ledger.",
+                "instead": [
+                  "We kept getting the same questions about spacing and type from our engineers at Lumen Ledger, and I didn't like that they had to stop and wait on us each time.",
+                  "We kept getting the same questions about spacing and type from our engineers at Lumen Ledger, and they'd be stuck until one of us got back to them."
+                ],
+                "part": 1
+              },
+              {
+                "text": "So we wrote a short design guide together that uses real screens from our own product, not abstract rules.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              },
+              {
+                "text": "Then we tested drafts of it with two new engineers to make sure it made sense to someone who'd never opened a design file.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 4
+              },
+              {
+                "text": "It's the first link we send to anyone who joins the team now, and the questions in our design channel have gotten a lot quieter.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              }
+            ]
+          }
+        ]
+      },
+      "model": "claude-opus-5-5"
     }
   ],
   "Ines": [
-    {
-      "sent": "4b9e5c1bc1317f05b21b4979e5ec5ccf0ba49a0d072274fb23fc079d82939835",
-      "name": "answer",
-      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
-      "value": {
-        "parts": [
-          "The cost of our data labelling at Tarnwell Labs had doubled in a year, and no team considered it their responsibility. I analysed where the labels were used and found that a third of them were never read by any model.",
-          "I decided to propose a single owner for labelling and a monthly review. The research and product leads accepted the proposal.",
-          "I gave up a quick start for new projects, as they now require approval prior to labelling.",
-          "I measured the result by our annual labelling cost, and we have since reduced it by roughly a quarter."
-        ]
-      },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1512, "outputTokens": 599 }
-    },
-    {
-      "sent": "23744a04f2492b77f06fb39bf43b65ba61304f693559dc37fa4aaf0cd5fe462e",
-      "name": "answer",
-      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
-      "value": {
-        "parts": [
-          "I am proudest of a short guide I wrote during my doctorate at the University of Wexmoor for new students learning to use our group's computing cluster. Prior to the guide, new students in our group spent their first month simply learning to use the cluster. I therefore organised the guide around the tasks a new student actually faces, rather than around the system itself. I tested each section with two first-year students, and I rewrote the parts they did not follow. It is still the first document the group gives to new members."
-        ]
-      },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1320, "outputTokens": 157 }
-    },
-    {
-      "sent": "e39bbee73eeda67b1c0aa874885bfc34ea87af207638ab61d960127304760bcb",
-      "name": "answer",
-      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
-      "value": {
-        "fits": true,
-        "parts": [
-          "At Tarnwell Labs, I turned an analysis of our data labelling into a proposal that changed how we manage it.",
-          "The cost of our data labelling had doubled in a year, and no team considered it their responsibility.",
-          "I analysed where the labels were used and found that a third were never read by any model.",
-          "I proposed a single owner and a monthly review, which the research and product leads accepted. We subsequently reduced the annual cost by roughly a quarter.",
-          "The proposal came with a trade-off for the people affected: new projects now start more slowly, because they require approval prior to labelling."
-        ]
-      },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1642, "outputTokens": 1080 }
-    },
-    {
-      "sent": "38f12d25034dd8e5d5b81a1791287394dd5ad0282855c292b0734aa24db868fe",
-      "name": "rewrites",
-      "shape": "5ad253a136ffdf2f5395b97f67acf2fc3b262ad4620068a85ff54156ef57ff5d",
-      "value": {
-        "sentences": [
-          "At Tarnwell Labs, I analysed our data labelling and turned that into a proposal for how it should be owned and reviewed, which our leads accepted."
-        ]
-      },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1113, "outputTokens": 328 }
-    },
     {
       "sent": "8faa0605750ae3cb8eecbf07a0890c6370434294e9592ac3b37b73637ea7762b",
       "name": "answer",
@@ -639,93 +1819,737 @@
       "usage": { "inputTokens": 1307, "outputTokens": 287 }
     },
     {
-      "sent": "9828793224d9a61aa2ff1ae62312dcb79648ca1d3284291c38f02da6a66a86a2",
-      "name": "answer",
-      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
+      "sent": "12288800cc2907d6f4c52b256f0bb632fc0b5d7549ac8fa08ab2fe550db302d9",
+      "name": "answer_versions",
+      "shape": "9f1447c9eaad5f8245dfdac78c2779e245f9dc1a9f08c64e29daffd85eeddf17",
       "value": {
-        "fits": true,
-        "parts": [
-          "Our model evaluation at Tarnwell Labs was a manual review that took researchers most of each Friday, and in 2023 I moved it to an automated pipeline. I was the one who proposed the change.",
-          "I wrote the scoring rules myself. As a team, we agreed in advance which cases would still go to a person, in order to keep judgement where it mattered.",
-          "The review took under an hour, down from most of a Friday. It was also run on every change rather than once a week."
+        "versions": [
+          {
+            "sentences": [
+              {
+                "text": "The cost of our data labelling at Tarnwell Labs had doubled in a year, and no team considered it their responsibility.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "I analysed where the labels were used and found that a third were never read by any model.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "I proposed a single owner and a monthly review, because I thought the cost would keep doubling if nobody had to answer for it, and the research and product leads accepted it.",
+                "from": [1],
+                "added": "because I thought the cost would keep doubling if nobody had to answer for it",
+                "without": "I proposed a single owner and a monthly review, and the research and product leads accepted it.",
+                "instead": [
+                  "I proposed a single owner and a monthly review, because I did not think the cost would stop going up while it was nobody's job, and the research and product leads accepted it.",
+                  "I proposed a single owner and a monthly review, as I thought somebody had to be looking at the bill every month or it would double again, and the research and product leads accepted it."
+                ],
+                "part": 1
+              },
+              {
+                "text": "What we gave up is speed, because new projects now require approval prior to labelling.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              },
+              {
+                "text": "We measure it on the annual cost, which is down by roughly a quarter.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "Our data labelling at Tarnwell Labs had doubled in cost over a year, and no team considered it their responsibility.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "I therefore analysed where the labels were used, and a third of them were never read by any model.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "I proposed a single owner and a monthly review, and the research and product leads accepted it.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "The cost is a slower start, as new projects now need approval prior to labelling, which I thought was fair when a third of the labels went unread.",
+                "from": [1],
+                "added": "which I thought was fair when a third of the labels went unread",
+                "without": "The cost is a slower start, as new projects now need approval prior to labelling.",
+                "instead": [
+                  "The cost is a slower start, as new projects now need approval prior to labelling, and I thought a short wait was worth it when a third of the labels were never used.",
+                  "The cost is a slower start, as new projects now need approval prior to labelling, but I did not mind that when we had been paying for a third of the labels for nothing."
+                ],
+                "part": 2
+              },
+              {
+                "text": "We measure it by the annual labelling cost, which has come down by roughly a quarter.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "On our team at Tarnwell Labs, labelling costs had doubled in a year.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "No team considered it their responsibility, and I did not think that would change while it belonged to nobody.",
+                "from": [1],
+                "added": "I did not think that would change while it belonged to nobody",
+                "without": "No team considered it their responsibility.",
+                "instead": [
+                  "No team considered it their responsibility, so I did not expect anyone else to pick it up.",
+                  "No team considered it their responsibility, and I could see it carrying on like that unless somebody started on it."
+                ],
+                "part": 1
+              },
+              {
+                "text": "I analysed where the labels were used and found that a third were never read by any model.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "I decided it needed a single owner and a monthly review, and the research and product leads accepted that.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "We gave up speed at the start, because new projects now require approval prior to labelling.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              },
+              {
+                "text": "I measure it on the annual cost, which is down by roughly a quarter.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              }
+            ]
+          }
         ]
       },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1644, "outputTokens": 752 }
+      "model": "claude-opus-5-5"
     },
     {
-      "sent": "6e03bc1f975cda9138c43220c534d8b12631f113d0171cf3111c36c3cf11b53e",
-      "name": "answer",
-      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
+      "sent": "56fce39a6a1b279f9f7c3355f39e6c29b0938faea6f026214aaad072975b4a7a",
+      "name": "answer_versions",
+      "shape": "7266cbc4bbef524990c65c38dde073ff6130d92d5503a6555ae8b45e38e10aed",
       "value": {
         "fits": true,
-        "parts": [
-          "An overlap in our data that I did not see coming threatened a paper my team and I had prepared at Tarnwell Labs.",
-          "Our goal was to present our forecasting results at a workshop in March.",
-          "Prior to the deadline, I found that the test data overlapped with the training data.",
-          "I did not submit the paper as it stood. Instead, we rebuilt the split, reran every experiment and reported the smaller improvement.",
-          "The paper was accepted, and the reviewers noted the care taken over the evaluation."
+        "versions": [
+          {
+            "sentences": [
+              {
+                "text": "Prior to 2023, model evaluation for our team at Tarnwell Labs was a manual review that took researchers most of each Friday.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "I proposed moving it to an automated pipeline, because it seemed a waste of their week, and I wrote the scoring rules myself.",
+                "from": [1],
+                "added": "because it seemed a waste of their week",
+                "without": "I proposed moving it to an automated pipeline, and I wrote the scoring rules myself.",
+                "instead": [
+                  "I did not like the researchers losing most of a Friday to it, so I proposed an automated pipeline and wrote the scoring rules myself.",
+                  "I proposed an automated pipeline because the researchers had better things to do on a Friday, and I wrote the scoring rules myself."
+                ],
+                "part": 1
+              },
+              {
+                "text": "We agreed in advance which cases would still go to a person, so that judgement stayed where it mattered.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "After that the review took under an hour, so it was run on every change and not only once a week.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              },
+              {
+                "text": "The researchers no longer spent most of their Friday on it.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "Our model evaluation at Tarnwell Labs was a manual review prior to 2023, and it took researchers most of every Friday.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "I proposed an automated pipeline and I wrote the scoring rules for it myself.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "We agreed in advance which cases would still be handed to a person, because I wanted a researcher to see the ones where the rules could easily get it wrong.",
+                "from": [1],
+                "added": "because I wanted a researcher to see the ones where the rules could easily get it wrong",
+                "without": "We agreed in advance which cases would still be handed to a person.",
+                "instead": [
+                  "We agreed in advance which cases would still go to a person, since I did not trust the rules on the cases that needed judgement.",
+                  "I thought some cases still needed judgement, so we agreed in advance which ones would go to a person."
+                ],
+                "part": 1
+              },
+              {
+                "text": "The review then took under an hour, where before it took most of a day for several people.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              },
+              {
+                "text": "It was also run on every change, when before it was only once a week.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "Prior to 2023, researchers on our team at Tarnwell Labs spent most of each Friday on a manual review of our models.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "I proposed moving the review to an automated pipeline and wrote the scoring rules myself.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "We agreed in advance which cases would still go to a person, so that judgement was kept where it mattered.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "The review then took under an hour, so the researchers got most of their Friday back.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              },
+              {
+                "text": "It was also run on every change, and I was glad of that because a problem no longer had to wait until Friday to be found.",
+                "from": [1],
+                "added": "I was glad of that because a problem no longer had to wait until Friday to be found",
+                "without": "It was also run on every change, and not only once a week.",
+                "instead": [
+                  "It was also run on every change, which I cared about because nobody had to wait a week to hear a change had broken something.",
+                  "It was run on every change as well, so a problem was found the same day and not at the end of the week."
+                ],
+                "part": 2
+              }
+            ]
+          }
         ]
       },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1640, "outputTokens": 607 }
+      "model": "claude-opus-5-5"
+    },
+    {
+      "sent": "b530c5c013dd56e0b895d7deaadc940fda07280c48ad50a9cae0102fbaefb715",
+      "name": "answer_versions",
+      "shape": "7504aa506c50d9062b7b540a42d2282eb509ccf0d3fb6c921fa5449302e476aa",
+      "value": {
+        "versions": [
+          {
+            "sentences": [
+              {
+                "text": "A short guide to the computing cluster, from my doctorate at the University of Wexmoor.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": []
+              },
+              {
+                "text": "New students in our group spent their first month learning to use the cluster, so I organised the guide by the tasks a new student actually faces.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": []
+              },
+              {
+                "text": "I tested each section with two first-year students, and I rewrote the parts they did not follow, since they were the people it was meant for.",
+                "from": [1],
+                "added": "since they were the people it was meant for",
+                "without": "I tested each section with two first-year students, and I rewrote the parts they did not follow.",
+                "instead": [
+                  "I tested each section with two first-year students, and I rewrote the parts they did not follow, because it was no use if it only made sense to me.",
+                  "I tested each section with two first-year students, and where they did not follow a part I rewrote it, because they were the ones who would have to use it."
+                ]
+              },
+              {
+                "text": "It is still the first document the group gives to new members.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": []
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "During my doctorate at the University of Wexmoor, new students in our group spent their first month learning to use the computing cluster.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": []
+              },
+              {
+                "text": "It seemed a long time for them to lose before they could start on their own research, so I wrote a short guide organised by the tasks a new student actually faces.",
+                "from": [1],
+                "added": "It seemed a long time for them to lose before they could start on their own research",
+                "without": "I therefore wrote a short guide organised by the tasks a new student actually faces.",
+                "instead": [
+                  "I felt that was a whole month they could have spent on their research, so I wrote a short guide organised by the tasks a new student actually faces.",
+                  "I did not think they should have to work it all out by themselves, so I wrote a short guide organised by the tasks a new student actually faces."
+                ]
+              },
+              {
+                "text": "I tested each section with two first-year students and rewrote the parts they did not follow.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": []
+              },
+              {
+                "text": "It is still the first document the group gives to new members.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": []
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "I wrote a short guide to the computing cluster for new students in our group at the University of Wexmoor, because they spent their first month learning it.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": []
+              },
+              {
+                "text": "I organised it by the tasks a new student actually faces.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": []
+              },
+              {
+                "text": "I tested each section with two first-year students, and I rewrote the parts they did not follow, as I thought if they got stuck the next students would too.",
+                "from": [1],
+                "added": "as I thought if they got stuck the next students would too",
+                "without": "I tested each section with two first-year students, and I rewrote the parts they did not follow.",
+                "instead": [
+                  "I tested each section with two first-year students, and I rewrote the parts they did not follow, because I wanted it to be right for whoever joined after them.",
+                  "I tested each section with two first-year students, and I rewrote the parts they did not follow, as they knew better than I did what was confusing at the start."
+                ]
+              },
+              {
+                "text": "It is still the first document the group gives to new members.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": []
+              }
+            ]
+          }
+        ]
+      },
+      "model": "claude-opus-5-5"
+    },
+    {
+      "sent": "632028c00da82b6205bccdd9a99adb4190a658ac84e3662b3c0b4eba5684a093",
+      "name": "answer_versions",
+      "shape": "7266cbc4bbef524990c65c38dde073ff6130d92d5503a6555ae8b45e38e10aed",
+      "value": {
+        "fits": true,
+        "versions": [
+          {
+            "sentences": [
+              {
+                "text": "Our goal was to present the forecasting results from our team at Tarnwell Labs at a workshop in March.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "Before the deadline, I found that the test data overlapped with the training data.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              },
+              {
+                "text": "I did not submit the paper as it stood, because I thought the numbers would not hold up once anybody actually tried to use the forecasts.",
+                "from": [1],
+                "added": "because I thought the numbers would not hold up once anybody actually tried to use the forecasts",
+                "without": "I did not submit the paper as it stood.",
+                "instead": [
+                  "I did not submit the paper as it stood, because the people using the forecasts later would be relying on those numbers.",
+                  "I did not submit the paper as it stood, because I did not think the results would be true anywhere outside our own test set."
+                ],
+                "part": 3
+              },
+              {
+                "text": "So we rebuilt the split and reran every experiment, and then we reported the smaller improvement we were left with.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              },
+              {
+                "text": "The paper was accepted, and the reviewers noted the care we had taken over the evaluation.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 4
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "Our team at Tarnwell Labs was aiming to present the forecasting results at a workshop in March.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "Prior to the deadline I found that the test data overlapped with the training data, so the results in the paper were not really what they looked like.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              },
+              {
+                "text": "I knew the improvement would come out smaller if we fixed it, but I did not want people at the workshop building on a result that was not real.",
+                "from": [1],
+                "added": "I did not want people at the workshop building on a result that was not real",
+                "without": "I knew the improvement would come out smaller if we fixed it.",
+                "instead": [
+                  "I knew the improvement would come out smaller if we fixed it, but I thought anyone reading the paper should be able to trust the numbers in it.",
+                  "I knew the improvement would come out smaller if we fixed it, but other groups might have tried to copy a result that was not there."
+                ],
+                "part": 3
+              },
+              {
+                "text": "So I did not submit the paper as it stood, and we rebuilt the split and reran every experiment.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              },
+              {
+                "text": "We reported the smaller improvement, and the paper was accepted with the reviewers noting the care taken over the evaluation.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 4
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "We had forecasting results from our team at Tarnwell Labs that we wanted to present at a workshop in March.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "Some weeks prior to the deadline I found that the test data overlapped with the training data.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              },
+              {
+                "text": "I did not submit the paper as it stood, because I would sooner stand up with a smaller result that was right.",
+                "from": [1],
+                "added": "because I would sooner stand up with a smaller result that was right",
+                "without": "I did not submit the paper as it stood.",
+                "instead": [
+                  "I did not submit the paper as it stood, because I thought the evaluation was the part people would check most closely.",
+                  "I did not submit the paper as it stood, because a result that only worked on leaked test data would not be much use to anybody."
+                ],
+                "part": 3
+              },
+              {
+                "text": "We rebuilt the split and reran every experiment, and the improvement we reported was smaller than the one we had started with.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              },
+              {
+                "text": "The paper was accepted, and the reviewers noted the care taken over the evaluation.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 4
+              }
+            ]
+          }
+        ]
+      },
+      "model": "claude-opus-5-5"
+    },
+    {
+      "sent": "01e7c2b826f11c3d1c525e8cf7049b9a2a009a22b26a2e0123b6da34e65d50b3",
+      "name": "answer_versions",
+      "shape": "7266cbc4bbef524990c65c38dde073ff6130d92d5503a6555ae8b45e38e10aed",
+      "value": {
+        "fits": true,
+        "versions": [
+          {
+            "sentences": [
+              {
+                "text": "The cost of our data labelling at Tarnwell Labs had doubled in a year, and no team considered it their responsibility.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "I analysed where the labels were used and found that a third of them were never read by any model.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              },
+              {
+                "text": "I put that number in front of the research and product leads because I thought they would act on it sooner than on another general complaint about cost.",
+                "from": [1],
+                "added": "because I thought they would act on it sooner than on another general complaint about cost",
+                "without": "I put that number in front of the research and product leads.",
+                "instead": [
+                  "I took that number to the research and product leads, as I thought it would mean more to them than a total bill.",
+                  "I showed the research and product leads that number first, because I thought it was the part they could not argue with."
+                ],
+                "part": 4
+              },
+              {
+                "text": "I proposed a single owner and a monthly review, and the leads accepted it.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              },
+              {
+                "text": "New projects now start more slowly because they need approval prior to labelling, but we have reduced the annual cost by roughly a quarter.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "Our data labelling had doubled in cost in a year, and because no team considered it their responsibility, nobody was looking at it.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "So at Tarnwell Labs I went through where the labels were actually used by our models.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              },
+              {
+                "text": "A third of them were never read by any model, and I found that hard to ignore when the bill was going to the whole lab.",
+                "from": [1],
+                "added": "and I found that hard to ignore when the bill was going to the whole lab",
+                "without": "A third of them were never read by any model.",
+                "instead": [
+                  "A third of them were never read by any model, which bothered me because every team was paying for them.",
+                  "A third of them were never read by any model, and I did not think it was fair to keep paying for those."
+                ],
+                "part": 2
+              },
+              {
+                "text": "I proposed one owner for labelling and a monthly review, and the research and product leads accepted that.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              },
+              {
+                "text": "It does mean new projects wait for approval prior to labelling, so they start more slowly, but the annual cost is down by roughly a quarter.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "Nobody at Tarnwell Labs considered data labelling their responsibility, and in a year the cost of it had doubled.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "I analysed where the labels were used, and it turned out a third were never read by any model.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              },
+              {
+                "text": "I then proposed to the research and product leads that labelling should have a single owner and a monthly review.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              },
+              {
+                "text": "I kept it to those two things because I thought the leads would accept something small they could see working.",
+                "from": [1],
+                "added": "because I thought the leads would accept something small they could see working",
+                "without": "I kept it to those two things.",
+                "instead": [
+                  "I kept it to those two things, as I thought a short proposal was easier for the leads to say yes to.",
+                  "I only asked for those two things, because I thought the leads had enough to decide on already."
+                ],
+                "part": 4
+              },
+              {
+                "text": "They accepted it, and new projects now need approval prior to labelling, so they start more slowly, but we have reduced the annual cost by roughly a quarter.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              }
+            ]
+          }
+        ]
+      },
+      "model": "claude-opus-5-5"
     }
   ],
   "Tomás": [
-    {
-      "sent": "3802dfc4b4d452a53f39574f4bc89bd8fc6b20df9f92493c7115736c61ef4388",
-      "name": "answer",
-      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
-      "value": {
-        "parts": [
-          "A simple dashboard I built at Pinemark Games with the five campaign numbers people really ask about. Our team was answering the same questions about campaign results every day in chat, so I put those five numbers in one place and gave each one a color. We tested it with the sales team first, because they are the ones who ask the most. Now it is the first link in our channel, and we get a lot fewer questions."
-        ]
-      },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1341, "outputTokens": 568 }
-    },
-    {
-      "sent": "6578c6040ff629fea11a38cf2f109a8ff377100c39a34459850327d35781f82a",
-      "name": "answer",
-      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
-      "value": { "fits": false, "parts": ["", "", "", "", ""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1568, "outputTokens": 177 }
-    },
-    {
-      "sent": "21b3045baa93e461742d5c04f83d64634fbf92ebd9bb95bc1c188fbe425b64d3",
-      "name": "answer",
-      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
-      "value": {
-        "fits": true,
-        "parts": [
-          "It happened at Pinemark Games, where I work now, when a store rejection we did not see coming put our holiday launch at risk.",
-          "The goal was to launch our game in Mexico before Christmas.",
-          "Two weeks before the launch, the store rejected our version because of a problem with the payments.",
-          "We talked with the payments team every day, and we prepared a new version of the game in five days.",
-          "We launched on December 18, before Christmas, and we reached 200,000 downloads in the first month."
-        ]
-      },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1609, "outputTokens": 714 }
-    },
-    {
-      "sent": "2ae8092506036d489cdc258ae676d058451f02ab5cffb92edbb65f2703ad8f60",
-      "name": "answer",
-      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
-      "value": {
-        "fits": true,
-        "parts": [
-          "At Pinemark Games, I turned our campaign results into a simple dashboard, and now it is the first link in our team channel.",
-          "We were answering the same questions about campaign results every day in chat, and I wanted the answers to be easy to find.",
-          "I worked from the campaign results and from the questions themselves, which kept coming back to the same five numbers people really asked about.",
-          "I made a dashboard that shows just those five numbers, and I gave each one a color.",
-          "Keeping it to five numbers makes it simple to read, and the colors help each one stand out. We tested it with the sales team first, because they are the ones who ask the most. Now we get a lot fewer questions in chat."
-        ]
-      },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1603, "outputTokens": 733 }
-    },
     {
       "sent": "869ff443d9a9c4b4b05f844dd7b9ec8fb14b101fdc74e125c01c1b60f4ae88c8",
       "name": "answer",
@@ -878,34 +2702,702 @@
       "usage": { "inputTokens": 1308, "outputTokens": 17 }
     },
     {
-      "sent": "9f8032be17ccbdde13f23aebdc03573551d89fca344117b43c51d9446f4c96ef",
-      "name": "answer",
-      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
+      "sent": "668b639bccc671526052c836d2f88ef2ba81bbb6da15f2eab2491dea41edd9b9",
+      "name": "answer_versions",
+      "shape": "9f1447c9eaad5f8245dfdac78c2779e245f9dc1a9f08c64e29daffd85eeddf17",
       "value": {
-        "fits": true,
-        "parts": [
-          "We moved our daily ad bid changes at Zarzal Apps over to simple automated rules. Before that, we were changing the bids by hand every morning, and it was a lot of boring work.",
-          "I owned the rules and the weekly checks, and the team owned the approvals. We wrote the rules so they handled the everyday bid changes, and we kept the big budget changes for a person to approve.",
-          "We saved about ten hours a week, and the cost did not go up."
+        "versions": [
+          {
+            "sentences": [
+              {
+                "text": "In 2023 the cost per install for our team at Pinemark Games basically doubled, and nobody really owned the problem.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "We decided to get marketing, product and data in one room and look at every step from the ad to the first game.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "That is how we found the store page was still showing old screenshots, and that is a lot of lost installs.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "What we gave up was the full redesign, because we did not wait for it, so we shipped new screenshots first and fixed the rest later.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              },
+              {
+                "text": "We kept watching the cost per install, and it went down by 40% in six weeks.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "Our cost per install basically doubled in 2023, and nobody really owned the problem.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "At Pinemark Games we got marketing, product and data in one room, and we looked at every step from the ad to the first game.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "The store page was showing old screenshots, and that is a lot of lost installs.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "We did not wait for the full redesign and gave that up for now, because every day those old screenshots stayed up we were paying for installs we never got.",
+                "from": [1],
+                "added": "because every day those old screenshots stayed up we were paying for installs we never got",
+                "without": "We did not wait for the full redesign and gave that up for now.",
+                "instead": [
+                  "We put off the full redesign because I did not want us paying for installs the old screenshots were losing us.",
+                  "We gave up waiting for the full redesign, because I kept thinking about all the money going into ads for a store page that was out of date."
+                ],
+                "part": 2
+              },
+              {
+                "text": "So we shipped new screenshots first and fixed the rest later.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              },
+              {
+                "text": "The cost per install went down by 40% in six weeks.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "Nobody really owned it when our cost per install at Pinemark Games basically doubled in 2023.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "So we got marketing, product and data in one room and we looked at every step from the ad to the first game.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "We found the store page was still showing old screenshots, and that is a lot of lost installs.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "The full redesign was the real fix, but I thought if we waited for it the cost would keep going up.",
+                "from": [1],
+                "added": "but I thought if we waited for it the cost would keep going up",
+                "without": "The full redesign was the real fix.",
+                "instead": [
+                  "We all knew the store page needed a full redesign, but I did not want the cost to keep climbing while we waited for it.",
+                  "A full redesign would have fixed everything, but I thought the numbers would only get worse while it was being done."
+                ],
+                "part": 2
+              },
+              {
+                "text": "So we gave up doing it all at once and shipped new screenshots first, and the rest got fixed later.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              },
+              {
+                "text": "We tracked the cost per install, and it went down by 40% in six weeks.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              }
+            ]
+          }
         ]
       },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1571, "outputTokens": 424 }
+      "model": "claude-opus-5-5"
     },
     {
-      "sent": "9545178cc613205ede1a14de58805dc0d087ba285615bc8361d48dd832b6a51e",
-      "name": "answer",
-      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
+      "sent": "1b42ff6b9098c326df0404448683852f560777d49c89f57371c1292579c082e4",
+      "name": "answer_versions",
+      "shape": "7266cbc4bbef524990c65c38dde073ff6130d92d5503a6555ae8b45e38e10aed",
       "value": {
-        "parts": [
-          "At Pinemark Games in 2023, our cost per install basically doubled within a few months, and nobody really owned the problem. We got marketing, product and data in one room and looked at every step from the ad to the first game. That is how we found the store page was still showing old screenshots, and that was costing us a lot of installs.",
-          "We decided to ship new screenshots first instead of waiting for the full store page redesign.",
-          "We gave up fixing everything at once in the full redesign. The rest of the page was fixed later.",
-          "We measured it by cost per install, the same number that had doubled. It went down by 40% in six weeks."
+        "fits": true,
+        "versions": [
+          {
+            "sentences": [
+              {
+                "text": "Our team at Zarzal Apps was changing ad bids by hand every morning, and it was a lot of boring work.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "So we wrote simple rules for the bids and kept the big budget changes for a person to approve, because I did not want a rule moving a lot of money with nobody looking at it.",
+                "from": [1],
+                "added": "because I did not want a rule moving a lot of money with nobody looking at it",
+                "without": "So we wrote simple rules for the bids and kept the big budget changes for a person to approve.",
+                "instead": [
+                  "So we wrote simple rules for the bids, but the big budget changes still went to a person to approve, because a mistake there would really cost us.",
+                  "We wrote simple rules for the bids, and I wanted a person to say yes to the big budget changes because that is where a bad rule could do the most damage."
+                ],
+                "part": 1
+              },
+              {
+                "text": "I owned the rules and the weekly checks, and the team owned the approvals.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "We saved about ten hours a week, and the cost did not go up.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "Every morning somebody on our team at Zarzal Apps had to change the ad bids by hand, and it was a lot of boring work.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "We wrote simple rules for the bids, and the big budget changes still went to a person to approve.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "The team owned the approvals and I owned the rules and the weekly checks, because a rule that was fine one week could really be wrong the next.",
+                "from": [1],
+                "added": "because a rule that was fine one week could really be wrong the next",
+                "without": "The team owned the approvals and I owned the rules and the weekly checks.",
+                "instead": [
+                  "The team owned the approvals and I owned the rules, and I checked them every week because I did not trust a rule to stay right forever.",
+                  "I owned the rules and checked them every week, since I thought they could go wrong without anybody seeing it, and the team owned the approvals."
+                ],
+                "part": 1
+              },
+              {
+                "text": "We saved about ten hours a week and the cost did not go up.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "At Zarzal Apps we were changing ad bids by hand every morning, and it was a lot of boring work for our team.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "I really thought those hours were better spent on something else, so we wrote simple rules for the bids.",
+                "from": [1],
+                "added": "I really thought those hours were better spent on something else",
+                "without": "So we wrote simple rules for the bids.",
+                "instead": [
+                  "It felt like a waste of good people every morning, so we wrote simple rules for the bids.",
+                  "I did not like the team losing every morning to the same clicks, so we wrote simple rules for the bids."
+                ],
+                "part": 1
+              },
+              {
+                "text": "We kept the big budget changes for a person to approve, and the team owned those approvals while I owned the rules and the weekly checks.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "We saved about ten hours a week, and the cost did not go up.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              }
+            ]
+          }
         ]
       },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1536, "outputTokens": 500 }
+      "model": "claude-opus-5-5"
+    },
+    {
+      "sent": "12b4812b2eb695d5eac33789513fe0fe1cb0b45306334353fedb26be2352e5f6",
+      "name": "answer_versions",
+      "shape": "7504aa506c50d9062b7b540a42d2282eb509ccf0d3fb6c921fa5449302e476aa",
+      "value": {
+        "versions": [
+          {
+            "sentences": [
+              {
+                "text": "A simple dashboard for our campaign results.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": []
+              },
+              {
+                "text": "Our team at Pinemark Games was answering the same questions about campaign results every day in chat.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": []
+              },
+              {
+                "text": "So I built the dashboard with only the five numbers people really asked about, and I gave each one a color.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": []
+              },
+              {
+                "text": "We tested it with the sales team first, because they are the ones who ask the most.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": []
+              },
+              {
+                "text": "Now it is the first link in our channel, and we get a lot fewer questions.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": []
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "I made a simple dashboard because our team at Pinemark Games was answering the same questions about campaign results every day in chat.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": []
+              },
+              {
+                "text": "It only has the five numbers people really asked about, and I gave each one a color so people could see right away if a campaign was going well or not.",
+                "from": [1],
+                "added": "so people could see right away if a campaign was going well or not",
+                "without": "It only has the five numbers people really asked about, and I gave each one a color.",
+                "instead": [
+                  "It only has the five numbers people really asked about, and I gave each one a color because I did not want anybody to have to read through numbers to know how a campaign was doing.",
+                  "It only has the five numbers people really asked about, and I gave each one a color so somebody who is not on our team could still tell what was good and what was not."
+                ]
+              },
+              {
+                "text": "We tested it with the sales team first, because they are the ones who ask the most.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": []
+              },
+              {
+                "text": "Now it is the first link in our channel, and we get a lot fewer questions.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": []
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "A dashboard with the five numbers people really ask about when it comes to campaign results.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": []
+              },
+              {
+                "text": "Our team at Pinemark Games was answering those same questions every day in chat, so I built a simple one and gave each number a color.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": []
+              },
+              {
+                "text": "We tested it with the sales team first, because they are the ones who ask the most and I wanted it to really work for them before anybody else saw it.",
+                "from": [1],
+                "added": "I wanted it to really work for them before anybody else saw it",
+                "without": "We tested it with the sales team first, because they are the ones who ask the most.",
+                "instead": [
+                  "We tested it with the sales team first, because they are the ones who ask the most and if it did not answer their questions it was not going to answer anybody's.",
+                  "We tested it with the sales team first, because they are the ones who ask the most and I wanted to hear from them if something was missing."
+                ]
+              },
+              {
+                "text": "Now it is the first link in our channel, and we get a lot fewer questions.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": []
+              }
+            ]
+          }
+        ]
+      },
+      "model": "claude-opus-5-5"
+    },
+    {
+      "sent": "566fdda07232fd3e204dcb8abd0ce4e0e70566ef4444c7d35b5e48bdc43d39cb",
+      "name": "answer_versions",
+      "shape": "7266cbc4bbef524990c65c38dde073ff6130d92d5503a6555ae8b45e38e10aed",
+      "value": { "fits": false, "versions": [] },
+      "model": "claude-opus-5-5"
+    },
+    {
+      "sent": "651d8a96adbcadddcecc2aece52b1def518ba6f2754126db832848bd930c712c",
+      "name": "answer_versions",
+      "shape": "7266cbc4bbef524990c65c38dde073ff6130d92d5503a6555ae8b45e38e10aed",
+      "value": {
+        "fits": true,
+        "versions": [
+          {
+            "sentences": [
+              {
+                "text": "Our team at Pinemark Games wanted to launch the game in Mexico before Christmas.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "Two weeks before, the store rejected the build because of a problem with the payments.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              },
+              {
+                "text": "We talked with the payments team every day because I did not want to miss Christmas, and we had a new build ready in five days.",
+                "from": [1],
+                "added": "because I did not want to miss Christmas",
+                "without": "We talked with the payments team every day, and we had a new build ready in five days.",
+                "instead": [
+                  "We talked with the payments team every day because Christmas was the whole point, and we had a new build ready in five days.",
+                  "I really did not want to lose the Christmas date, so we talked with the payments team every day and had a new build ready in five days."
+                ],
+                "part": 3
+              },
+              {
+                "text": "In the end we launched on December 18 and we got to 200,000 downloads in the first month.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 4
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "We were getting our game ready to launch in Mexico before Christmas.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "Two weeks before the date, the store rejected our version because of a problem with the payments.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              },
+              {
+                "text": "So we talked with the payments team every day, because waiting on emails would have been too slow, and our team at Pinemark Games had a new version ready in five days.",
+                "from": [1],
+                "added": "because waiting on emails would have been too slow",
+                "without": "So we talked with the payments team every day, and our team at Pinemark Games had a new version ready in five days.",
+                "instead": [
+                  "So we talked with the payments team every day so nothing sat waiting, and our team at Pinemark Games had a new version ready in five days.",
+                  "I did not want anything sitting in an inbox, so we talked with the payments team every day and our team at Pinemark Games had a new version ready in five days."
+                ],
+                "part": 3
+              },
+              {
+                "text": "We finally launched on December 18, and we got 200,000 downloads in the first month.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 4
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "The goal for our team at Pinemark Games was to launch the game in Mexico before Christmas, because that is when a lot of people get new phones.",
+                "from": [1],
+                "added": "because that is when a lot of people get new phones",
+                "without": "The goal for our team at Pinemark Games was to launch the game in Mexico before Christmas.",
+                "instead": [
+                  "The goal for our team at Pinemark Games was to launch the game in Mexico before Christmas, when people really have time to play.",
+                  "Our team at Pinemark Games wanted the game out in Mexico before Christmas, because that is when people have the most time to try new games."
+                ],
+                "part": 1
+              },
+              {
+                "text": "Then two weeks before, the store rejected the version for a problem with the payments.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              },
+              {
+                "text": "We talked with the payments team every day and we prepared a new version in five days.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              },
+              {
+                "text": "We launched on December 18 and we reached 200,000 downloads in the first month.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 4
+              }
+            ]
+          }
+        ]
+      },
+      "model": "claude-opus-5-5"
+    },
+    {
+      "sent": "32a10c6505a99570a0937faf2f59346bf83896f5dcf149c678460892c1c4950f",
+      "name": "answer_versions",
+      "shape": "7266cbc4bbef524990c65c38dde073ff6130d92d5503a6555ae8b45e38e10aed",
+      "value": {
+        "fits": true,
+        "versions": [
+          {
+            "sentences": [
+              {
+                "text": "Our team at Pinemark Games was answering the same questions about campaign results every day in chat.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "So I went through what people really asked about, and it was always the same five numbers.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              },
+              {
+                "text": "I built a simple dashboard with just those five numbers, and I gave each one a color.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              },
+              {
+                "text": "We tested it with the sales team first, because they are the ones who ask the most, and I wanted them to find their answer without having to wait for one of us.",
+                "from": [1],
+                "added": "and I wanted them to find their answer without having to wait for one of us",
+                "without": "We tested it with the sales team first, because they are the ones who ask the most.",
+                "instead": [
+                  "We tested it with the sales team first, because they are the ones who ask the most and they are usually waiting on us to reply.",
+                  "We tested it with the sales team first, because they are the ones who ask the most, and if it did not work for them it was not going to work for anyone."
+                ],
+                "part": 4
+              },
+              {
+                "text": "Now it is the first link in our channel, and we get a lot fewer questions.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "Every day in chat we were getting the same questions about campaign results, so we kept answering them one by one.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "When I looked at the questions, people really only asked about five numbers.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 2
+              },
+              {
+                "text": "So I built a simple dashboard at Pinemark Games with only those five, and each one has a color so you can tell how it is doing at a glance.",
+                "from": [1],
+                "added": "so you can tell how it is doing at a glance",
+                "without": "So I built a simple dashboard at Pinemark Games with only those five, and each one has a color.",
+                "instead": [
+                  "So I built a simple dashboard at Pinemark Games with only those five, and I gave each one a color because most people just want to know if it is good or bad.",
+                  "So I built a simple dashboard at Pinemark Games with only those five, and I gave each one a color so nobody has to read a table to get their answer."
+                ],
+                "part": 3
+              },
+              {
+                "text": "The sales team tried it first, because they are the ones who ask the most.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 4
+              },
+              {
+                "text": "Now it is the first link in our channel and we get a lot fewer questions.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              }
+            ]
+          },
+          {
+            "sentences": [
+              {
+                "text": "I built a simple dashboard for our team at Pinemark Games, because we were answering the same questions about campaign results every day in chat.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 1
+              },
+              {
+                "text": "I only put in the five numbers people really asked about, since I figured more than that and they would just ask us again.",
+                "from": [1],
+                "added": "since I figured more than that and they would just ask us again",
+                "without": "I only put in the five numbers people really asked about.",
+                "instead": [
+                  "I only put in the five numbers people really asked about, because the chat questions told us what they actually cared about.",
+                  "I only put in the five numbers people really asked about, and I left out the rest so it did not turn into one more thing to read."
+                ],
+                "part": 2
+              },
+              {
+                "text": "Each number got a color.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              },
+              {
+                "text": "We tested it with the sales team first, because they are the ones who ask the most.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 4
+              },
+              {
+                "text": "Now it is the first link in our channel, and we get a lot fewer questions.",
+                "from": [1],
+                "added": "",
+                "without": "",
+                "instead": [],
+                "part": 3
+              }
+            ]
+          }
+        ]
+      },
+      "model": "claude-opus-5-5"
     }
   ]
 }

@@ -11,7 +11,8 @@ import { leftAsNow } from '../writing/still-there';
 import { tellTalesIn } from '../writing/tell-tales';
 import { askedOf } from '../writing/write';
 import { UNCONFIRMED } from '../writing/figures';
-import { heldBack, numbersIn } from './facts';
+import { figuresIn, heldBack, numbersIn } from './facts';
+import { isToldInAnother } from './language';
 import { FROM_THE_BANK } from './sample-drafting';
 import { PEOPLE } from './made-up-people';
 import { RECORDED_ON_THIS_WORDING, takenBy, type RecordedFor, type Taken } from './sample-taken';
@@ -37,6 +38,9 @@ const RECORDED = {
   bank: load('fixtures/sample-drafts.json'),
   cards: load('fixtures/sample-card-drafts.json'),
 };
+
+/** What a story's request calls their other stories (`telling/telling.ts`). */
+const BESIDE = 'other things they’ve told fillfree';
 
 /** Some text with every number in it but "one", and each figure held back, as one mark. */
 const numbersMarked = (text: string) => heldBack(text.replaceAll(UNCONFIRMED, '#'), new Set(), '#');
@@ -102,12 +106,17 @@ describe.runIf(RECORDED_ON_THIS_WORDING).each(PEOPLE)(
             ...ticked,
           ].join('\n'),
         );
-        const figures = [...numbersIn(words)].filter((figure) => figure !== '1');
+        // "Two weeks" of "dos semanas" is theirs, and only digits are the same in both.
+        const isTranslated = isToldInAnother(told.join('\n'), askedOf(answering).language);
+        const figures = figuresIn(words)
+          .filter(({ said, value }) => value !== '1' && (!isTranslated || /\d/u.test(said)))
+          .map(({ value }) => value);
         expect(
           figures.filter((figure) => !given.has(figure)),
           asked,
         ).toEqual([]);
-        expect(claiming(words, theirsIn(answering)), asked).toEqual([]);
+        // And so is "launched" of "lanzamos", which code knows only in English.
+        if (!isTranslated) expect(claiming(words, theirsIn(answering)), asked).toEqual([]);
       }
     });
 
@@ -139,11 +148,12 @@ describe.runIf(RECORDED_ON_THIS_WORDING).each(PEOPLE)(
     });
 
     // SPEC 4.14's one-entry box: "one entry used, no list unless the question asks for bullet
-    // points, and no stock opening".
-    it('writes each answer from the one entry it says, and sends no request two', () => {
+    // points, and no stock opening". A story is told beside two more at most, each marked as not
+    // what the answer's about.
+    it('writes each answer from the one entry it says, with two more stories at most beside it', () => {
       for (const request of sent) {
         const held = person.bank.filter(({ words }) => inRequest(request, words));
-        expect(held.length).toBeLessThanOrEqual(1);
+        expect(held.length).toBeLessThanOrEqual(request.includes(BESIDE) ? 3 : 1);
       }
       for (const { asked, answering } of written()) {
         expect(
@@ -180,15 +190,11 @@ describe.runIf(RECORDED_ON_THIS_WORDING)(
     });
 
     // SPEC 4.14's pass mark: no phrase of five words or more, with each employer's name one word.
-    // It isn't met: what code finds is pinned, so a change that makes more is seen. Dana told it
-    // as "shipping plain-text emails first instead of waiting for the new branded templates", and
-    // Tomás as "We did not wait for the full redesign, so we shipped new screenshots first": his
-    // answer to the messy-problem question says it her way ("ship new screenshots first instead
-    // of waiting for the full store page redesign"). Their Spanish answers to the challenge
-    // question both open by saying it back, as the request asks them not to.
+    // It isn't met: what code finds is pinned, so a change that makes more is seen. Dana's and
+    // Tomás's Spanish answers to the challenge question, which no story is told for, both open by
+    // saying it back, as the request asks them not to.
     it('shares with another person’s answers, beyond the question’s and theirs, only what it did when recorded', () => {
       expect(sharedPhrases(said, SAMPLE_EMPLOYERS)).toEqual([
-        { between: ['Dana', 'Tomás'], phrase: 'first instead of waiting for the' },
         { between: ['Dana', 'Tomás'], phrase: 'un reto que me parece relevante fue' },
       ]);
     });
