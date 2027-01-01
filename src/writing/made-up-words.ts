@@ -284,11 +284,12 @@ export const RESULTS: readonly Group[] = [
 
 /**
  * A length of time or a day, by its unit. "One day", "that day" and "these days" are only a way of
- * saying when, as is "One week" where a sentence starts on it and nothing counts from it ("One week
- * later"), and "day-to-day" is what it's usually like.
+ * saying when, as is "One week" where a sentence starts on it and goes on with who or what it was
+ * ("One week we had two", never "One week later" or "One week and it was done"), and "day-to-day" is
+ * what it's usually like.
  */
 export const TIME =
-  /(?<![\p{L}\p{N}])(?<!(?:these|other|the end of the) )(?<!day[ -]to[ -])(?<!last[ -](?=min(?:ute)?(?!\p{L})))(?<!(?:one|that) (?=day(?!\p{L})))(?<!(?:^|\n|[.!?]["”’)]?\s)(?:[-•*] )?one (?=(?:week|month|year)(?!\p{L}| (?:later|after|before|ago|earlier|from|on|in|into|of|to|is|was)(?!\p{L}))))(seconds|minutes?|mins?|hours?|days?|weeks?|weekends?|months?|years?|mornings?|afternoons?|evenings?|nights?|yesterday|overnight)(?![\p{L}\p{N}]| \d|[ -]to[ -]day)/giu;
+  /(?<![\p{L}\p{N}])(?<!(?:these|other|the end of the) )(?<!day[ -]to[ -])(?<!last[ -](?=min(?:ute)?(?!\p{L})))(?<!(?:one|that) (?=day(?!\p{L})))(?<!(?:^|\n|[.!?]["”’)]?\s)(?:[-•*] )?one (?=(?:week|month|year),? (?:I|we|they|he|she|it|there|the|an?|my|our|one|two|three|some|nobody|someone|everyone|everybody)(?!\p{L})))(seconds|minutes?|mins?|hours?|days?|weeks?|weekends?|months?|years?|mornings?|afternoons?|evenings?|nights?|yesterday|overnight)(?![\p{L}\p{N}]| \d|[ -]to[ -]day)/giu;
 
 /** The units that are said more ways than one. */
 export const SAME_TIME: readonly RegExp[] = [
