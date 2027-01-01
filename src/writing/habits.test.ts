@@ -75,6 +75,16 @@ describe('the habits that give an answer away', () => {
         `That taught me to look down. ${plain}`,
         `I learned that ramps get wet. ${plain}`,
         `I realised how important salt is. ${plain}`,
+        `I learned a few lessons that day. ${plain}`,
+        `It’s a lesson I’ve learned twice now. ${plain}`,
+        `It was a big lesson, honestly. ${plain}`,
+        `It was a lesson I won’t forget. ${plain}`,
+        `It was a lesson in how ramps work. ${plain}`,
+        `That was a hard lesson, honestly. ${plain}`,
+        `The lesson was to look down. ${plain}`,
+        `I learned to always bring salt. ${plain}`,
+        `I learned how important salt is. ${plain}`,
+        `One of the lessons we learned was to ask. ${plain}`,
       ],
       [
         'not this but that',
@@ -121,6 +131,25 @@ describe('the habits that give an answer away', () => {
     expect(habits(`${plain} It was better than it was.`)).toEqual([]);
     // Somebody else not wanting it is part of what happened.
     expect(habits(`The mate didn’t want to wait, so I rang the deck. ${plain}`)).toEqual([]);
+    // A class somebody gives isn't a moral, nor is being shown how, nor a skill picked up.
+    for (const taught of [
+      'I planned a lesson on ramps that was far too hard for them.',
+      'The teacher said she was doing fine in her own lessons.',
+      'The lesson was to be about ramps, and half of them were away.',
+      'My manager taught me the tannoy on the first day.',
+      'Somebody who’d been there for years had taught me how to salt it.',
+      'I learned how to use the ramp in two days.',
+      'I learned to use the ramp in two days.',
+      'I learned to speak Spanish in a year.',
+      'The quiet ones learned more in my lessons.',
+      'I learned a lot in lessons.',
+      'I learned the guitar through lessons.',
+      'I gave them a lesson in how to use the till.',
+      'One of them had learned the lesson by heart.',
+      'In that lesson we learned the knots.',
+      'I learned how the tannoy works from the mate.',
+    ])
+      expect(habits(`${taught} ${plain}`), taught).toEqual([]);
     // Nothing went wrong, so nothing is an apology.
     expect(habits(`We sold more tickets than the week before. ${plain}`)).toEqual([]);
   });
