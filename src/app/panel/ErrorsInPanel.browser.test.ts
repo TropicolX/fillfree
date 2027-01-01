@@ -219,4 +219,47 @@ describe('the side panel’s errors on the page', () => {
       .toHaveTextContent('fillfree couldn’t keep it. Try again.');
     await expectReportIt('E106', 'form', 'Greenhouse');
   });
+
+  const LED = 'Tell us about a time you took the lead on a project.';
+  const asksAStory = () => [
+    field('e1', 'First name'),
+    field('e5', LED, { kind: 'longText', required: true }),
+  ];
+
+  it('says a story told on its card isn’t kept for next time, and that it’s here for this one', async () => {
+    const { app } = await besideAForm(
+      asksAStory(),
+      (world) => {
+        world.cannotKeepStory = true;
+      },
+      ADDRESS,
+    );
+    const words = 'The ferry rota left the harbour short, so I swapped the shifts round.';
+    await app.tellStory({ started: { words, by: 'them' }, did: null, ended: null }, undefined);
+
+    await expect
+      .element(
+        page.getByText(
+          'fillfree couldn’t keep that story for next time. Your words are still here for this answer.',
+        ),
+      )
+      .toBeVisible();
+    await expectReportIt('E713', 'form', 'Greenhouse');
+  });
+
+  it('says it’ll ask for stories again, where that they said not to wasn’t kept', async () => {
+    const { app } = await besideAForm(
+      asksAStory(),
+      (world) => {
+        world.cannotTurnOff = true;
+      },
+      ADDRESS,
+    );
+    await app.turnOffStory(undefined, undefined);
+
+    await expect
+      .element(page.getByText('fillfree couldn’t save that, so it’ll ask again. Try again.'))
+      .toBeVisible();
+    await expectReportIt('E714', 'form', 'Greenhouse');
+  });
 });

@@ -1713,6 +1713,31 @@ describe('the job board on the Jobs page', () => {
     await expect.element(page.getByRole('button', { name: 'Change countries' })).toBeVisible();
   });
 
+  it('says it’s the computer that has no room for them, where it’s that, and offers fewer countries', async () => {
+    const background = new BroadcastChannel('fillfree-room');
+    const places = { SE: [job('1')], NO: [job('3')] };
+    await settings.set('boardPlaces', ['SE']);
+    await kept(2000, places, ['SE']);
+    came = () => Promise.resolve(false);
+    show();
+    await expect.element(page.getByText('1 job', { exact: true })).toBeVisible();
+    try {
+      // As the background says, whose write of the country's file it is.
+      background.postMessage(['shelves']);
+      await settings.set('boardPlaces', ['SE', 'NO']);
+      await expect
+        .element(page.getByText(/^This computer has no room for these jobs/))
+        .toBeVisible();
+      await expectReportIt('E719', 'jobs');
+      await expect.element(page.getByText(/^The job board couldn/)).not.toBeInTheDocument();
+      await expect.element(page.getByRole('button', { name: 'Change countries' })).toBeVisible();
+    } finally {
+      background.postMessage([]);
+      background.close();
+      await new Promise((done) => setTimeout(done, 20));
+    }
+  });
+
   it('has what a refresh brings as “Jobs” is pressed, and says which are new', async () => {
     await settings.set('boardPlaces', ['SE']);
     await kept(2000, { SE: [job('2')] });

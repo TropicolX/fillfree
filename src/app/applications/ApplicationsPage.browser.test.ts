@@ -403,6 +403,53 @@ describe('the Applications page', () => {
     expect(pressed).toEqual(['stop']);
   });
 
+  it('stops when it’s asked to, with the start still on its way, and says nothing more of the start', async () => {
+    const started = Promise.withResolvers<undefined>();
+    const stopped = Promise.withResolvers<undefined>();
+    const { control, pressed } = switching();
+    let on = false;
+    let changed: () => void = () => undefined;
+    show([queued('1', 'Fleet Planner', {})], {
+      ...control,
+      on: {
+        subscribe: (listener) => {
+          changed = listener;
+          return () => undefined;
+        },
+        value: () => on,
+      },
+      start: () => {
+        pressed.push('start');
+        return started.promise;
+      },
+      stop: () => {
+        pressed.push('stop');
+        return stopped.promise;
+      },
+    });
+    const turn = (to: boolean) => {
+      on = to;
+      flushSync(changed);
+    };
+
+    await page.getByRole('button', { name: 'Start applying' }).click();
+    turn(true);
+    await page.getByRole('button', { name: 'Stop' }).click();
+    expect(pressed).toEqual(['start', 'stop']);
+    const stopping = page.getByRole('button', { name: 'Stopping' });
+    await expect.element(stopping).toBeVisible();
+
+    started.reject(new Error('The background never heard.'));
+    await new Promise((done) => setTimeout(done, 30));
+    await expect.element(stopping).toBeVisible();
+    expect(page.getByRole('alert').elements()).toEqual([]);
+
+    turn(false);
+    stopped.resolve(undefined);
+    await expect.element(page.getByRole('button', { name: 'Stopping' })).not.toBeInTheDocument();
+    expect(page.getByRole('alert').elements()).toEqual([]);
+  });
+
   it('says beside “Start applying” how far today’s free allowance goes for what’s up next, read only while the queue is off', async () => {
     let reads = 0;
     const allowance = () => {

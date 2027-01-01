@@ -1,4 +1,4 @@
-import { useContext, useId, useMemo, useState, type RefObject } from 'react';
+import { useContext, useId, useMemo, useRef, useState, type RefObject } from 'react';
 import { ERRORS } from '../../errors/errors';
 import { ErrorCode, Failure, ShownAt } from '../../errors/Failure';
 import { Trouble } from '../../errors/Trouble';
@@ -46,22 +46,24 @@ const UNSWITCHED = { start: ERRORS.queueUnstarted, stop: ERRORS.queueUnstopped }
 
 /**
  * The switch's presses: which one is on its way, and which didn't take. It's said whichever button
- * is there by then, as the queue may have stopped by itself meanwhile.
+ * is there by then, as the queue may have stopped by itself meanwhile. "Stop" can be pressed while
+ * the start is still on its way, and what comes of the start then says nothing.
  */
 function useSwitch({ onStart, onStop }: QueueSwitch) {
   const [going, setGoing] = useState<keyof typeof UNSWITCHED>();
   const [failed, setFailed] = useState<keyof typeof UNSWITCHED>();
+  const last = useRef<keyof typeof UNSWITCHED>(undefined);
   const press = (way: keyof typeof UNSWITCHED) => {
-    if (going !== undefined) return;
+    last.current = way;
     setFailed(undefined);
     setGoing(way);
     void (way === 'start' ? onStart : onStop)()
       .catch((error: unknown) => {
         logger.error(`Applications: the queue didn’t ${way}`, error);
-        setFailed(way);
+        if (last.current === way) setFailed(way);
       })
       .finally(() => {
-        setGoing(undefined);
+        if (last.current === way) setGoing(undefined);
       });
   };
   return { going, failed, press };

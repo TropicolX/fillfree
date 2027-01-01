@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import type { KeptTailoring } from '../../tailoring/kept-tailorings';
+import { expectReportIt } from '../../errors/report-it.fixture';
 import '../../ui/base.css';
 import '../../ui/tokens.css';
 import { ForJobs, NEWEST } from './ForJobs';
@@ -42,7 +43,7 @@ const row = (
   letter,
 });
 
-function show(jobs: readonly JobRow[]) {
+function show(jobs: readonly JobRow[] | 'unread') {
   const host = document.createElement('div');
   host.style.width = '640px';
   document.body.append(host);
@@ -65,6 +66,14 @@ const planners = (count: number): JobRow[] =>
   );
 
 describe('the jobs a resume is tailored to', () => {
+  it('says it couldn’t read them, where it couldn’t, with its code', async () => {
+    show('unread');
+    await expect
+      .element(page.getByText('fillfree couldn’t read the resumes and letters made for a job.'))
+      .toBeVisible();
+    await expectReportIt('E709', 'documents');
+  });
+
   it('leads to each job’s own resume, saying how it stands', async () => {
     show([
       row('job-2', 'Fleet Coordinator', 'Northwind Freight', {
