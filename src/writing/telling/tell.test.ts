@@ -185,8 +185,11 @@ describe('what a story is told from', () => {
   });
 
   it('shows no story with nothing said in it', () => {
-    const empty = entry({ id: 'a', words: '', taps: ['It worked'] });
-    expect(tellingOf(answering({ shown: { stories: [empty] } })).stories).toEqual([]);
+    const empty = (id: string) => entry({ id, words: '', taps: ['It worked'] });
+    const desk = entry({ id: 'c', words: 'I fixed the desk.' });
+    expect(
+      tellingOf(answering({ shown: { stories: [empty('a'), empty('b'), desk] } })).stories,
+    ).toEqual(['I fixed the desk.']);
   });
 
   it('shows the last four answers on the form', () => {
@@ -300,6 +303,22 @@ describe('what a story is told from', () => {
       const kept = answering({ shown: { stories: [other] } }, { ...asked, people: ruby(as) });
       expect(tellingOf(kept).facts[0]?.text).toBe(asked.words);
     }
+  });
+
+  it('never takes a job’s title on the resume for a person, and still hides one named there', () => {
+    const resume = (who: string) => `Ran the desk and reported to ${who}.\nCrew Manager, Harrow`;
+    const from = (who: string, words: string) => {
+      const telling = tellingOf(answering({ resume: resume(who) }, { words }));
+      return [telling.facts[0]?.text, telling.resume];
+    };
+    const asked = 'The ramp stuck, so I asked our Duty Manager for help.';
+    for (const title of ['Operations Manager', 'Kelp Desk Supervisor'])
+      expect(from(title, asked)).toEqual([asked, resume(title)]);
+    for (const name of ['Femi Bello', 'Officer Bello'])
+      expect(from(name, `The ramp stuck, and only ${name} had the key.`)).toEqual([
+        'The ramp stuck, and only someone had the key.',
+        resume('someone'),
+      ]);
   });
 
   it('never takes the company it’s for for a person', () => {
