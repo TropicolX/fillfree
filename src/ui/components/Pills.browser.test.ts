@@ -96,7 +96,9 @@ describe('pill answers, picked or ticked', () => {
     expect(shape()).toEqual(before);
   });
 
-  it('are one a row with no number and no key of their own, where they’re sentences', () => {
+  it('are one a row with no number and no key of their own, where they’re sentences', async () => {
+    // Wide enough for two of these a row, as they'd be if they were names.
+    await page.viewport(800, 896);
     const onPick = vi.fn();
     const choices = [...CHOICES, { id: 'else', words: 'Something else', isQuiet: true }];
     const asked = { choices, labelledBy: 'asked', onPick };
@@ -110,6 +112,10 @@ describe('pill answers, picked or ticked', () => {
       '2White',
       '3Something else',
     ]);
+    const across = () => new Set(pills().map((pill) => pill.getBoundingClientRect().left)).size;
+    const weight = () => getComputedStyle(pills()[0] ?? document.body).fontWeight;
+    expect(across()).toBe(2);
+    const named = weight();
     press('2');
     expect(onPick.mock.calls).toEqual([['white']]);
     root?.unmount();
@@ -122,12 +128,15 @@ describe('pill answers, picked or ticked', () => {
       'Something else',
     ]);
     expect(pills().some((pill) => pill.hasAttribute('aria-keyshortcuts'))).toBe(false);
-    expect(new Set(pills().map((pill) => pill.getBoundingClientRect().left)).size).toBe(1);
+    expect(across()).toBe(1);
+    // In the text's own weight, as they're to be read.
+    expect(Number(weight())).toBeLessThan(Number(named));
     press('2');
     expect(onPick).toHaveBeenCalledTimes(1);
     // The way to others sits back from those that answer.
     const [answer, , others] = pills().map((pill) => getComputedStyle(pill).color);
     expect(others).not.toBe(answer);
+    await page.viewport(414, 896);
   });
 
   it('keep a ticked answer’s words where they were', async () => {
