@@ -116,6 +116,9 @@ describe('a story told in three taps', () => {
     expect(nextStep(give(mistake, 'started', wrong))).toBe('did');
     expect(nextStep(give(withoutStep(mistake, 'did'), 'started', wrong))).toBe('ended');
     expect(nextStep(give(NOTHING_YET, 'started', wrong))).toBeUndefined();
+    // So what they'd tapped for that stays, where they go back and say what went wrong.
+    const fixed = give(mistake, 'did', tap(first('did')));
+    expect(give(fixed, 'started', wrong).given.did).toEqual(tap(first('did')));
     // One given anyway isn't "told already".
     expect(toldAlready(give(all, 'ended', tap(first('ended'))))).toEqual(['did']);
   });
