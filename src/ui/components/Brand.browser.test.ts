@@ -18,6 +18,7 @@ afterEach(() => {
   root?.unmount();
   root = undefined;
   document.body.replaceChildren();
+  delete document.documentElement.dataset['theme'];
 });
 
 /** The highlighter's ink, as the browser gives a colour back. */
@@ -126,6 +127,8 @@ it('fills the mark for as long as it’s there, as big as its type, and says not
 });
 
 it('has the logo’s own colours on a brand ground, where its edge is its white field', () => {
+  // In dark, where a panel's own ink is light.
+  document.documentElement.dataset['theme'] = 'dark';
   const { mark, caret } = wait('20px', 'brand');
   expect(getComputedStyle(mark).backgroundColor).toBe('rgb(255, 255, 255)');
   expect(caret().backgroundColor).toBe(INK);
