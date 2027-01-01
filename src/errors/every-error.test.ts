@@ -3,7 +3,7 @@ import { join, relative, resolve } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { AI_ERRORS } from './ai';
-import { ERRORS, NAMED_ERRORS } from './errors';
+import { ERRORS, NAMED_ERRORS, UNSAVED } from './errors';
 
 /*
  * Every error fillfree shows takes its words from the table, with its code (SPEC 4.15). The words
@@ -352,5 +352,18 @@ describe('every error fillfree shows', () => {
     const codes = [...entries, ...named].map(({ code }) => code);
     expect(new Set(codes).size).toBe(codes.length);
     expect(new Set(entries.map(({ words }) => words)).size).toBe(entries.length);
+  });
+
+  it('says of each of fillfree’s own data whether it’s a write that failed, as its words do', () => {
+    // What couldn't be read, shown, set as a file or copied; and a disk with no room, said already.
+    const notAWrite =
+      /couldn’t (?:read|show|count|look|clear|copy|get the note|make (?:the (?:PDF|Word)|your letter))|stopped working|didn’t load|If it still can’t|has no room/u;
+    const own = [
+      ...Object.values(ERRORS),
+      ...Object.values(NAMED_ERRORS).map(({ code, words }) => ({ code, words: words('them') })),
+    ].filter(({ code }) => /^E[17]/u.test(code));
+
+    const writes = own.filter(({ words }) => !notAWrite.test(words)).map(({ code }) => code);
+    expect([...UNSAVED].toSorted()).toEqual([...writes, ERRORS.personUnkept.code].toSorted());
   });
 });

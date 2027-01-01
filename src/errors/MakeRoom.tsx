@@ -11,7 +11,7 @@ import { logger } from '../lib/logger';
 import { room as roomHere, type Room } from '../storage/room';
 import { Button, ButtonLink } from '../ui/components/Button';
 import { Dialog, OverlayActions } from '../ui/components/Overlay';
-import { ERRORS } from './errors';
+import { ERRORS, UNSAVED } from './errors';
 import { Failure, type Shown } from './Failure';
 import styles from './failure.module.css';
 
@@ -30,10 +30,6 @@ export interface Clearable {
   countries: string;
 }
 export const ClearableHere = createContext<Clearable | undefined>(undefined);
-
-/** A failure to save, by its code: fillfree's own data, and a contact added from the panel. */
-const isUnsaved = (code: string): boolean =>
-  /^E(?:[17]\d\d|313)$/u.test(code) && code !== ERRORS.roomUnmade.code;
 
 /** Whether the computer had no room for the last write. */
 export const useNoRoom = (room: Pick<Room, 'isFull' | 'subscribe'> = roomHere): boolean =>
@@ -57,7 +53,7 @@ export function MakeRoom({
   useEffect(() => {
     if (stands === 'made') made.current?.focus();
   }, [stands]);
-  if (code === undefined || !isUnsaved(code) || (!full && stands === undefined)) return null;
+  if (code === undefined || !UNSAVED.has(code) || (!full && stands === undefined)) return null;
 
   const close = () => {
     setAsking(undefined);

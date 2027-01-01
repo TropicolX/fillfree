@@ -13,6 +13,8 @@
  */
 export interface ErrorEntry {
   readonly code: string;
+  /** Set where something wasn’t written to this device, which a full disk can be the reason for. */
+  readonly saves?: true;
   /** What went wrong, for whoever reads a report with this code. */
   readonly cause: string;
   /** What the person reads. */
@@ -22,31 +24,37 @@ export interface ErrorEntry {
 export const ERRORS = {
   storySaved: {
     code: 'E101',
+    saves: true,
     cause: 'A change to a story, from its editor or one of its switches, wasn’t saved.',
     words: 'fillfree couldn’t save that. Try again.',
   },
   storyDeleted: {
     code: 'E102',
+    saves: true,
     cause: 'A story wasn’t deleted.',
     words: 'fillfree couldn’t delete it. Try again.',
   },
   storiesMerged: {
     code: 'E103',
+    saves: true,
     cause: 'Two stories weren’t merged into one.',
     words: 'fillfree couldn’t merge them. Try again.',
   },
   mergeUndone: {
     code: 'E104',
+    saves: true,
     cause: 'Undoing a merge didn’t put the two stories back.',
     words: 'fillfree couldn’t put the stories back. Try again.',
   },
   deleteUndone: {
     code: 'E105',
+    saves: true,
     cause: 'Undoing a delete didn’t put the story back.',
     words: 'fillfree couldn’t put the story back. Try again.',
   },
   storyKept: {
     code: 'E106',
+    saves: true,
     cause:
       'A story wasn’t kept: one added a step at a time, from one of the ways to add them, or one offered from what the person wrote on a form.',
     words: 'fillfree couldn’t keep it. Try again.',
@@ -64,6 +72,7 @@ export const ERRORS = {
   },
   settingSaved: {
     code: 'E109',
+    saves: true,
     cause:
       'A change made in Settings wasn’t saved: a choice, an employer added to the job feed or taken off it, a kind of question asked about again, reminders turned on or off, a calendar added, removed or put back, or setup put away in the side panel or brought back.',
     words: 'That didn’t save. Try again.',
@@ -75,11 +84,13 @@ export const ERRORS = {
   },
   draftsForgotten: {
     code: 'E111',
+    saves: true,
     cause: 'The drafts the person changed, which their AI is shown as examples, weren’t forgotten.',
     words: 'fillfree couldn’t forget them. Try again.',
   },
   draftsPutBack: {
     code: 'E112',
+    saves: true,
     cause: 'Undoing “Forget them” didn’t put the changed drafts back.',
     words: 'fillfree couldn’t put them back. Try again.',
   },
@@ -95,16 +106,19 @@ export const ERRORS = {
   },
   aiSwitched: {
     code: 'E115',
+    saves: true,
     cause: 'The AI chosen with “Use this one” wasn’t saved as the one in use.',
     words: 'fillfree couldn’t switch. Try again.',
   },
   aiRemoved: {
     code: 'E116',
+    saves: true,
     cause: 'Removing an AI, and deleting its key where it has one, didn’t finish.',
     words: 'fillfree couldn’t remove it. Try again.',
   },
   signOutFinished: {
     code: 'E117',
+    saves: true,
     cause:
       'Signing out of a ChatGPT plan didn’t finish: the sign-out may have gone through, with forgetting the plan left to do.',
     words: 'fillfree couldn’t finish signing out. Try again.',
@@ -117,35 +131,41 @@ export const ERRORS = {
   },
   whyKept: {
     code: 'E119',
+    saves: true,
     cause:
       'An answer given on one of the side panel’s cards, a resume attached there, or the why written on setup’s practice form went into the form, but wasn’t saved for later forms.',
     words: 'It’s in the form, but fillfree couldn’t save it for next time.',
   },
   pieceUnkept: {
     code: 'E120',
+    saves: true,
     cause: 'A piece answered on a one tap question couldn’t be saved to the entry it fills in.',
     words: 'fillfree couldn’t keep your answer. Try again.',
   },
   carryOnUnkept: {
     code: 'E121',
+    saves: true,
     cause:
       'Carrying a paused application on, from its row, couldn’t be saved to the queue; or, from “Allow it”, the browser couldn’t be asked first.',
     words: 'Couldn’t carry it on. Try again.',
   },
   sentUnkept: {
     code: 'E122',
+    saves: true,
     cause:
       'Marking an application as sent by the person couldn’t be saved: a queued one, to the tracker or the queue, or the one open beside the side panel.',
     words: 'Couldn’t mark it sent. Try again.',
   },
   skipUnkept: {
     code: 'E123',
+    saves: true,
     cause:
       'Skipping a queued application couldn’t be saved to the queue, from “Skip it” or after a no from “Allow it”.',
     words: 'Couldn’t skip it. Try again.',
   },
   noAiChoiceUnkept: {
     code: 'E124',
+    saves: true,
     cause:
       'A choice for an employer that asks for no AI couldn’t be saved: for the company, or on the queued application.',
     words: 'Couldn’t keep your choice. Try again.',
@@ -157,11 +177,13 @@ export const ERRORS = {
   },
   queueAddUnkept: {
     code: 'E126',
+    saves: true,
     cause: 'A job couldn’t be added to the queue from its row on the Jobs page.',
     words: 'Couldn’t add it. Try again.',
   },
   profileUnsaved: {
     code: 'E127',
+    saves: true,
     cause:
       'A change made in place to the profile, on setup’s “check your profile” or the Profiles page, wasn’t saved.',
     words: 'fillfree couldn’t save that to your profile. Try again.',
@@ -174,6 +196,7 @@ export const ERRORS = {
   },
   profileUnused: {
     code: 'E129',
+    saves: true,
     cause:
       'The profile forms get wasn’t changed, from “Use this one instead” on the Profiles page.',
     words: 'fillfree couldn’t change which profile forms get. Try again.',
@@ -185,36 +208,43 @@ export const ERRORS = {
   },
   profileUnrenamed: {
     code: 'E131',
+    saves: true,
     cause: 'A profile’s new name, from "Rename profile", couldn’t be saved.',
     words: 'fillfree couldn’t rename the profile. Try again.',
   },
   profileUndeleted: {
     code: 'E132',
+    saves: true,
     cause: 'A profile deleted on the Profiles page couldn’t be taken out.',
     words: 'fillfree couldn’t delete the profile. Try again.',
   },
   profileUnrestored: {
     code: 'E133',
+    saves: true,
     cause: 'Undoing a profile’s delete didn’t put it back.',
     words: 'fillfree couldn’t put the profile back. Try again.',
   },
   profileUnmade: {
     code: 'E134',
+    saves: true,
     cause: 'A profile from "New profile" couldn’t be made.',
     words: 'fillfree couldn’t make the profile. Try again.',
   },
   searchUnsaved: {
     code: 'E135',
+    saves: true,
     cause: 'A search from "Save this search", on the Jobs page, couldn’t be kept.',
     words: 'fillfree couldn’t save the search. Try again.',
   },
   searchUnremoved: {
     code: 'E136',
+    saves: true,
     cause: 'A saved search removed on the Jobs page couldn’t be taken out.',
     words: 'fillfree couldn’t remove the search. Try again.',
   },
   searchUnrestored: {
     code: 'E137',
+    saves: true,
     cause: 'Undoing a saved search’s removal didn’t put it back.',
     words: 'fillfree couldn’t put the search back. Try again.',
   },
@@ -247,11 +277,13 @@ export const ERRORS = {
   },
   templateUnkept: {
     code: 'E142',
+    saves: true,
     cause: 'A template chosen on the Documents page couldn’t be kept, so the one before it stays.',
     words: 'fillfree couldn’t change your template. Try again.',
   },
   tailoringUnkept: {
     code: 'E144',
+    saves: true,
     cause:
       'A change switched on or off on the Documents page for a job couldn’t be kept, so it’s as pressed only until the page is left.',
     words: 'fillfree couldn’t keep that choice for next time. It holds until you leave this page.',
@@ -270,6 +302,7 @@ export const ERRORS = {
   },
   letterUnkept: {
     code: 'E147',
+    saves: true,
     cause:
       'Words typed in a cover letter couldn’t be kept, so they hold only until the page is left.',
     words: 'fillfree couldn’t keep your letter’s last words. They hold until you leave this page.',
@@ -281,6 +314,7 @@ export const ERRORS = {
   },
   letterUnrestored: {
     code: 'E149',
+    saves: true,
     cause: 'Undo couldn’t keep a cover letter as it was before it was written again.',
     words: 'fillfree couldn’t keep your letter as it was. It holds until you leave this page.',
   },
@@ -307,11 +341,13 @@ export const ERRORS = {
   },
   moveUnkept: {
     code: 'E154',
+    saves: true,
     cause: 'A move on the tracker’s board couldn’t be kept, so the application stays where it was.',
     words: 'fillfree couldn’t move it. Try again.',
   },
   moveUndone: {
     code: 'E155',
+    saves: true,
     cause: 'Undoing a move on the tracker’s board didn’t put the application back.',
     words: 'fillfree couldn’t put it back. Try again.',
   },
@@ -322,73 +358,87 @@ export const ERRORS = {
   },
   applicationUnsaved: {
     code: 'E157',
+    saves: true,
     cause: 'What was written in an application’s notes, on its page, wasn’t saved.',
     words: 'fillfree couldn’t save your notes. Try again.',
   },
   stepUnsaved: {
     code: 'E158',
+    saves: true,
     cause: 'A next step on an application’s page wasn’t added, changed, ticked or unticked.',
     words: 'fillfree couldn’t save that step. Try again.',
   },
   stepUndeleted: {
     code: 'E159',
+    saves: true,
     cause: 'A next step on an application’s page wasn’t deleted, so it stays.',
     words: 'fillfree couldn’t delete that step. Try again.',
   },
   stepUnreturned: {
     code: 'E160',
+    saves: true,
     cause: 'Undoing a next step’s deletion, on an application’s page, didn’t put it back.',
     words: 'fillfree couldn’t put that step back. Try again.',
   },
   contactUnsaved: {
     code: 'E161',
+    saves: true,
     cause: 'A contact on an application’s page wasn’t added or changed.',
     words: 'fillfree couldn’t save that contact. Try again.',
   },
   contactUndeleted: {
     code: 'E162',
+    saves: true,
     cause: 'A contact on an application’s page wasn’t deleted, so it stays.',
     words: 'fillfree couldn’t delete that contact. Try again.',
   },
   contactUnreturned: {
     code: 'E163',
+    saves: true,
     cause: 'Undoing a contact’s deletion, on an application’s page, didn’t put it back.',
     words: 'fillfree couldn’t put that contact back. Try again.',
   },
   jobUnsaved: {
     code: 'E164',
+    saves: true,
     cause:
       '“Save this job” was pressed in the side panel, and the job the page’s script read wasn’t kept on this device.',
     words: 'fillfree couldn’t save this job. Try again.',
   },
   whyUnkept: {
     code: 'E165',
+    saves: true,
     cause:
       'What drew them to a job, tapped or written in the side panel as it was saved, wasn’t kept on its application: the database refused it, or the application was gone.',
     words: 'fillfree couldn’t keep what drew you to it. Its form will ask you again.',
   },
   goalUnsaved: {
     code: 'E166',
+    saves: true,
     cause: 'The weekly goal on the Applications page wasn’t set, changed or removed.',
     words: 'fillfree couldn’t save your goal. Try again.',
   },
   addUnkept: {
     code: 'E167',
+    saves: true,
     cause: 'An application added by hand on the Applications page couldn’t be kept.',
     words: 'fillfree couldn’t add it. Try again.',
   },
   addUndone: {
     code: 'E168',
+    saves: true,
     cause: 'Undoing an application added by hand didn’t take it off the board.',
     words: 'fillfree couldn’t undo adding it. Try again.',
   },
   importUnkept: {
     code: 'E169',
+    saves: true,
     cause: 'The applications from a CSV couldn’t be kept, so none of them was added.',
     words: 'fillfree couldn’t import them. Try again.',
   },
   importUndone: {
     code: 'E170',
+    saves: true,
     cause: 'Undoing an import didn’t take its applications off the board.',
     words: 'fillfree couldn’t undo the import. Try again.',
   },
@@ -412,65 +462,76 @@ export const ERRORS = {
   },
   interviewUndismissed: {
     code: 'E174',
+    saves: true,
     cause:
       '“Not an interview” was pressed on an event under “Not on your board”, on the Interviews page, and it wasn’t kept as dismissed, so it stays.',
     words: 'fillfree couldn’t dismiss it. Try again.',
   },
   interviewUnreturned: {
     code: 'E175',
+    saves: true,
     cause:
       'Undoing “Not an interview”, on the Interviews page, didn’t put the event back under “Not on your board”.',
     words: 'fillfree couldn’t put that event back. Try again.',
   },
   interviewUnplaced: {
     code: 'E176',
+    saves: true,
     cause:
       'An application was chosen in “Which application?” on an event under “Not on your board”, on the Interviews page, and it wasn’t put on it, so it stays.',
     words: 'fillfree couldn’t add it to that application. Try again.',
   },
   interviewStillPlaced: {
     code: 'E177',
+    saves: true,
     cause:
       'Undoing an event put on an application, on the Interviews page, didn’t take it off, so it stays on that application.',
     words: 'fillfree couldn’t take it off that application. Try again.',
   },
   interviewUnmoved: {
     code: 'E178',
+    saves: true,
     cause:
       'Another application was chosen in “Change application” on an interview on the Interviews page, and it wasn’t moved to it, so it stays where it was.',
     words: 'fillfree couldn’t move it to that application. Try again.',
   },
   interviewNotMovedBack: {
     code: 'E179',
+    saves: true,
     cause:
       'Undoing an interview’s move to another application, on the Interviews page, didn’t put it back on the one it was on.',
     words: 'fillfree couldn’t move it back. Try again.',
   },
   interviewUnadded: {
     code: 'E194',
+    saves: true,
     cause:
       '“Add interview” was pressed in “Add an interview”, and the interview, or the application added with it, wasn’t kept, so the dialog stays open with what was given.',
     words: 'fillfree couldn’t add that interview. Try again.',
   },
   interviewStillAdded: {
     code: 'E195',
+    saves: true,
     cause:
       'Undoing an interview added by hand didn’t take it off, or not the application added with it.',
     words: 'fillfree couldn’t undo adding that interview. Try again.',
   },
   interviewUnsaved: {
     code: 'E196',
+    saves: true,
     cause:
       '“Save” was pressed in “Edit the interview”, and what was changed wasn’t kept, so the dialog stays open with it.',
     words: 'fillfree couldn’t save that interview. Try again.',
   },
   interviewUndeleted: {
     code: 'E197',
+    saves: true,
     cause: 'An interview added by hand wasn’t deleted, so it stays on the Interviews page.',
     words: 'fillfree couldn’t delete that interview. Try again.',
   },
   interviewStillDeleted: {
     code: 'E198',
+    saves: true,
     cause:
       'Undoing the delete of an interview added by hand didn’t put it back, or its application was gone.',
     words: 'fillfree couldn’t put that interview back. Try again.',
@@ -487,11 +548,13 @@ export const ERRORS = {
   },
   queueUnstarted: {
     code: 'E701',
+    saves: true,
     cause: '“Start applying” didn’t turn the queue on.',
     words: 'fillfree couldn’t start. Try again.',
   },
   queueUnstopped: {
     code: 'E702',
+    saves: true,
     cause: '“Stop” didn’t turn the queue off, so it may go on.',
     words:
       'fillfree couldn’t stop. Try again, and close the window it’s applying in to stop it there.',
@@ -539,6 +602,7 @@ export const ERRORS = {
   },
   answerUnsaved: {
     code: 'E711',
+    saves: true,
     cause:
       'An answer picked on setup’s “answer once”, or on a question asked before the queue starts, wasn’t saved.',
     words: 'Not saved. Try again.',
@@ -552,17 +616,20 @@ export const ERRORS = {
   },
   storyUnkeptHere: {
     code: 'E713',
+    saves: true,
     cause: 'A story told on the side panel’s story card wasn’t kept in the answer bank.',
     words:
       'fillfree couldn’t keep that story for next time. Your words are still here for this answer.',
   },
   stillAsked: {
     code: 'E714',
+    saves: true,
     cause: '“Don’t ask me this kind again” on a card wasn’t kept.',
     words: 'fillfree couldn’t save that, so it’ll ask again. Try again.',
   },
   noAiChoiceForgotten: {
     code: 'E715',
+    saves: true,
     cause:
       'What was chosen for an employer that asks for no AI holds for the application open, but wasn’t kept for the company.',
     words:
@@ -570,12 +637,14 @@ export const ERRORS = {
   },
   lineUnremoved: {
     code: 'E716',
+    saves: true,
     cause:
       'A line wasn’t taken out of the profile, on setup’s “check your profile” or the Profiles page.',
     words: 'fillfree couldn’t remove that line. Try again.',
   },
   lineUnreturned: {
     code: 'E717',
+    saves: true,
     cause: 'Undoing the removal of a line of the profile didn’t put it back.',
     words: 'fillfree couldn’t put that line back. Try again.',
   },
@@ -607,75 +676,88 @@ export const ERRORS = {
   },
   interviewReadyUnsaved: {
     code: 'E180',
+    saves: true,
     cause:
       'A step of an interview’s “Get ready” was ticked or unticked and that wasn’t kept, so its box stays as it was.',
     words: 'fillfree couldn’t save your checklist. Try again.',
   },
   interviewStepUnadded: {
     code: 'E181',
+    saves: true,
     cause:
       'A step of their own added to an interview’s “Get ready” wasn’t kept, so its words were put back in “Add a step”.',
     words: 'fillfree couldn’t add your step. Try again.',
   },
   interviewStepUnchanged: {
     code: 'E182',
+    saves: true,
     cause:
       'A step of their own in an interview’s “Get ready” was edited and the change wasn’t kept, so its edit opened again with what was written.',
     words: 'fillfree couldn’t change your step. Try again.',
   },
   interviewStepUndeleted: {
     code: 'E183',
+    saves: true,
     cause:
       'Deleting a step of their own in an interview’s “Get ready” wasn’t kept, so it stays in the list.',
     words: 'fillfree couldn’t delete your step. Try again.',
   },
   interviewStepUnreturned: {
     code: 'E184',
+    saves: true,
     cause:
       'Undoing the delete of a step of their own in an interview’s “Get ready” didn’t put it back.',
     words: 'fillfree couldn’t put your step back. Try again.',
   },
   interviewWentUnsaved: {
     code: 'E185',
+    saves: true,
     cause:
       'How an interview went was chosen in “How did it go?” and that wasn’t kept, so its choice stays as it was.',
     words: 'fillfree couldn’t save how it went. Try again.',
   },
   interviewRememberUnsaved: {
     code: 'E186',
+    saves: true,
     cause:
       'What they wrote in an interview’s “What to remember” wasn’t kept, so it stays in the box and is tried again as they leave it.',
     words: 'fillfree couldn’t save what to remember. Try again.',
   },
   queueRemoveUnkept: {
     code: 'E189',
+    saves: true,
     cause:
       'A job couldn’t be taken out of the queue, from “Remove from queue”, or from “Undo” as it was added.',
     words: 'fillfree couldn’t take that out of your queue. Try again.',
   },
   queueUnreturned: {
     code: 'E190',
+    saves: true,
     cause: 'Undoing a job’s removal from the queue didn’t put it back.',
     words: 'fillfree couldn’t put that back in your queue. Try again.',
   },
   applicationUndeleted: {
     code: 'E191',
+    saves: true,
     cause: 'An application wasn’t deleted, from its own page, so it stays.',
     words: 'fillfree couldn’t delete that application. Try again.',
   },
   applicationUnreturned: {
     code: 'E192',
+    saves: true,
     cause: 'Undoing the delete of an application didn’t put it back on the board.',
     words: 'fillfree couldn’t put that application back. Try again.',
   },
   saveNotUndone: {
     code: 'E193',
+    saves: true,
     cause:
       'Undoing a save, on the job just saved from the side panel, didn’t take the job off, so it stays saved.',
     words: 'fillfree couldn’t undo that save. Try again.',
   },
   sharedUnchanged: {
     code: 'E188',
+    saves: true,
     cause:
       'A how-you-work answer kept in the side panel for one profile was to be kept for every profile, or for that one again, and the change wasn’t saved, so it stays as it was.',
     words: 'fillfree couldn’t change which profiles get your answer. Try again.',
@@ -765,6 +847,7 @@ export const ERRORS = {
   },
   personUnkept: {
     code: 'E313',
+    saves: true,
     cause:
       '“Add them” was pressed in the side panel beside someone’s LinkedIn page, and they weren’t kept as a contact on the application chosen: the database refused it, or the application was gone.',
     words: 'fillfree couldn’t add them. Try again.',
@@ -947,7 +1030,7 @@ export const DATA_LEFT = {
 } as const;
 
 /** An error whose words name what it was about: a site, a question, or how many fields. */
-export interface NamedErrorEntry extends Pick<ErrorEntry, 'code' | 'cause'> {
+export interface NamedErrorEntry extends Pick<ErrorEntry, 'code' | 'saves' | 'cause'> {
   readonly words: (name: string) => string;
 }
 
@@ -983,6 +1066,7 @@ export const NAMED_ERRORS = {
   },
   typedUnkept: {
     code: 'E187',
+    saves: true,
     cause:
       'Answers typed on a form’s own page, offered in the side panel once the person sent it themselves, weren’t kept for the next form.',
     words: (them) => `fillfree couldn’t keep ${them}. Try again.`,
@@ -1019,6 +1103,13 @@ export const NAMED_ERRORS = {
     words: (site) => `fillfree couldn’t reach ${site}. Check the address and try again.`,
   },
 } as const satisfies Readonly<Record<string, NamedErrorEntry>>;
+
+/** The codes of what wasn’t written to this device. */
+export const UNSAVED: ReadonlySet<string> = new Set(
+  [...Object.values<ErrorEntry>(ERRORS), ...Object.values<NamedErrorEntry>(NAMED_ERRORS)]
+    .filter(({ saves }) => saves === true)
+    .map(({ code }) => code),
+);
 
 /** A named error's code, and its words with the name in them. */
 export const named = ({ code, words }: NamedErrorEntry, name: string) => ({

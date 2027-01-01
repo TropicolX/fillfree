@@ -106,8 +106,13 @@ describe('what didn’t save, with no room on the computer', () => {
     await expect.element(page.getByText(/^this computer has no room left for it\./u)).toBeVisible();
   });
 
-  it('isn’t under a failure that isn’t to save', async () => {
-    show({ error: ERRORS.boardUnreached });
+  it.each([
+    ['a site that didn’t answer', ERRORS.boardUnreached],
+    ['a message the browser didn’t copy', ERRORS.noteNotCopied],
+    ['something kept that couldn’t be read', ERRORS.goalUnread],
+    ['words that couldn’t be looked through', ERRORS.storyUnheard],
+  ])('isn’t under a failure that isn’t to save: %s', async (_, error) => {
+    show({ error });
     noRoom();
     await new Promise((done) => setTimeout(done, 50));
     expect(way().elements()).toEqual([]);

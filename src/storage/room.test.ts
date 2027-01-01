@@ -34,6 +34,30 @@ function writesStopWith(name: string): () => void {
   };
 }
 
+/**
+ * As Firefox says it: the request fails, and the transaction, which Dexie keeps from being stopped
+ * for it, goes through.
+ */
+function requestsFailWith(name: string): () => void {
+  const put = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (
+    this: IDBObjectStore,
+  ) {
+    return (
+      this.transaction as unknown as {
+        _execRequestAsync: (asked: { source: unknown; operation: () => never }) => IDBRequest;
+      }
+    )._execRequestAsync({
+      source: this,
+      operation: () => {
+        throw new DOMException('No room', name);
+      },
+    }) as IDBRequest<IDBValidKey>;
+  });
+  return () => {
+    put.mockRestore();
+  };
+}
+
 describe('room on the computer', () => {
   it('is there until a write has none, and again once that store is written to', async () => {
     room.watch(db);
@@ -72,6 +96,35 @@ describe('room on the computer', () => {
     await vi.waitFor(() => {
       expect(room.isFull()).toBe(false);
     });
+  });
+
+  it('is known to have run out where the browser fails the write and not its transaction', async () => {
+    room.watch(db);
+    const said: boolean[] = [];
+    room.subscribe(() => said.push(room.isFull()));
+    const back = requestsFailWith('QuotaExceededError');
+    await expect(db.settings.put({ key: 'a', value: 1 })).rejects.toThrow(/QuotaExceeded/);
+    await expect(db.settings.put({ key: 'a', value: 2 })).rejects.toThrow(/QuotaExceeded/);
+    await new Promise((done) => setTimeout(done, 20));
+    // The transactions went through, and that's no room made.
+    expect(room.isFull()).toBe(true);
+    expect(said).not.toContain(false);
+    back();
+
+    await db.settings.put({ key: 'a', value: 3 });
+    await vi.waitFor(() => {
+      expect(room.isFull()).toBe(false);
+    });
+  });
+
+  it('isn’t in question where the browser fails a write for anything else', async () => {
+    room.watch(db);
+    const back = requestsFailWith('ConstraintError');
+    await expect(db.settings.put({ key: 'a', value: 2 })).rejects.toThrow(/Constraint/);
+    back();
+    await db.settings.count();
+
+    expect(room.isFull()).toBe(false);
   });
 
   it('isn’t in question where a write fails for anything else', async () => {

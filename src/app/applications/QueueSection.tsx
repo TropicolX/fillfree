@@ -172,7 +172,8 @@ export function QueueSection({
               onChecking={setChecking}
             />
             <div data-glide data-fades-out className={styles['switch']}>
-              <NeedsInternet ai>
+              {/* Each application's page is opened from the web, wherever their AI runs. */}
+              <NeedsInternet>
                 <Button
                   variant="primary"
                   isPending={going === 'start'}

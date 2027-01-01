@@ -52,11 +52,25 @@ export class Room {
         transaction: (stores, mode, options) => {
           const transaction = core.transaction(stores, mode, options);
           if (mode === 'readwrite' && isWatched(transaction)) {
+            let hadNone = false;
+            const none = () => {
+              hadNone = true;
+              this.#say([...this.#full, ...stores]);
+            };
+            // Chrome stops the transaction. Firefox fails the request and, as Dexie takes that in
+            // hand, lets the rest go through: it's heard here on its way down, before Dexie has it.
+            transaction.addEventListener(
+              'error',
+              ({ target }) => {
+                if (target instanceof IDBRequest && target.error?.name === NO_ROOM) none();
+              },
+              { capture: true },
+            );
             transaction.addEventListener('abort', () => {
-              if (transaction.error?.name === NO_ROOM) this.#say([...this.#full, ...stores]);
+              if (!hadNone && transaction.error?.name === NO_ROOM) none();
             });
             transaction.addEventListener('complete', () => {
-              if (stores.some((store) => this.#full.has(store))) this.#say([]);
+              if (!hadNone && stores.some((store) => this.#full.has(store))) this.#say([]);
             });
           }
           return transaction;

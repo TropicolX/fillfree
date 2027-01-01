@@ -7,6 +7,8 @@ import { QueueItem } from '../../queue/item';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { ShownAt } from '../../errors/Failure';
+import { backOnline, goOnline } from '../../ui/components/offline.fixture';
+import { AiIsHere } from '../../ui/components/Offline';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import type { Live } from '../live';
 import type { AllowanceToday } from './allowance-words';
@@ -194,6 +196,7 @@ function show(
   allowance?: () => Promise<AllowanceToday>,
   cards: readonly Card[] | 'unread' = [],
   goal?: GoalServices,
+  aiIsHere = false,
 ) {
   const host = document.createElement('main');
   document.body.append(host);
@@ -204,19 +207,23 @@ function show(
       createElement(
         ShownAt.Provider,
         { value: { step: 'applications' } },
-        createElement(ApplicationsPage, {
-          queue: fixed(lined),
-          board: fixed<readonly Card[] | 'unread'>(cards),
-          application: () => fixed<Reading>(undefined),
-          moving: unmoved,
-          changes: unchanged,
-          control,
-          actions,
-          asking,
-          ...(allowance === undefined ? {} : { allowance }),
-          ...(goal === undefined ? {} : { goal }),
-          now: () => NOW,
-        }),
+        createElement(
+          AiIsHere.Provider,
+          { value: { subscribe: () => () => undefined, value: () => aiIsHere } },
+          createElement(ApplicationsPage, {
+            queue: fixed(lined),
+            board: fixed<readonly Card[] | 'unread'>(cards),
+            application: () => fixed<Reading>(undefined),
+            moving: unmoved,
+            changes: unchanged,
+            control,
+            actions,
+            asking,
+            ...(allowance === undefined ? {} : { allowance }),
+            ...(goal === undefined ? {} : { goal }),
+            now: () => NOW,
+          }),
+        ),
       ),
     );
   });
@@ -350,6 +357,21 @@ describe('the Applications page', () => {
     clock = NOW + 400;
 
     await expect.element(row).toHaveTextContent('Fleet PlannerNorthwind Freight');
+  });
+
+  it('says before a start that it needs the internet, wherever their AI runs, as its pages do', async () => {
+    goOnline(false);
+    try {
+      const jobs = [queued('1', 'Fleet Planner', {})];
+      show(jobs, switching().control, undefined, undefined, undefined, [], undefined, true);
+
+      await expect.element(page.getByText('This works once you’re back online.')).toBeVisible();
+      await expect
+        .element(page.getByRole('button', { name: 'Start applying' }))
+        .toHaveAccessibleDescription('This works once you’re back online.');
+    } finally {
+      backOnline();
+    }
   });
 
   it('starts the queue at the person’s press where jobs are up next, and stops it while it runs', async () => {
