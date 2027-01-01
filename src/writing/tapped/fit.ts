@@ -59,6 +59,9 @@ const plain = (answer: string): string =>
     .replace(/^["“]([^"“”]*)["”]$/, '$1')
     .replace(/'/g, '’');
 
+/** What they gave without its sums, which are sent by their size and told in words of their own. */
+const unsized = (said: string) => said.replace(/\[a sum [^\]]*\]/gu, ' ');
+
 /**
  * What they gave that an answer leaves out: the thing that happened, or what they typed. None of
  * what was said in another language than the answer's, as none of its words are in it however well
@@ -68,14 +71,18 @@ function leftOut(words: string, { steps, language }: Tapped): string[] {
   const canLook = (said: string) => !isToldInAnother(said, language);
   const scenes = steps.flatMap(({ tapped }) =>
     tapped.flatMap(({ name, scene }) =>
-      scene !== undefined && canLook(scene) && shareOf(scene, words) < SCENE_TOLD ? [name] : [],
+      scene !== undefined && canLook(scene) && shareOf(unsized(scene), words) < SCENE_TOLD
+        ? [name]
+        : [],
     ),
   );
   const isManyScenes = steps.some(
     ({ tapped }) => tapped.filter(({ scene }) => scene !== undefined).length > 1,
   );
   const typed = steps.flatMap(({ typed: said = '' }) =>
-    stemsOf(said).size >= FEWEST_TYPED && canLook(said) && shareOf(said, words) < TYPED_TOLD
+    stemsOf(unsized(said)).size >= FEWEST_TYPED &&
+    canLook(said) &&
+    shareOf(unsized(said), words) < TYPED_TOLD
       ? [said.trim()]
       : [],
   );

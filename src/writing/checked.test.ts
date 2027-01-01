@@ -6,6 +6,7 @@ import { BankEntry } from '../bank/entry';
 import { opensStock } from './as-a-letter';
 import { checkedAnswer, writeAnswer } from './checked';
 import { SUMS_WORDS, UNCONFIRMED } from './figures';
+import { fromSteps } from './from-taps';
 import { typedOnCard, type Answering, type Told } from './write';
 
 /** A made-up deck officer's story, as the story card keeps one. */
@@ -639,27 +640,27 @@ describe('writing an answer', () => {
     const said =
       'My manager wanted to cut the early crossing. It was a six-figure cost and it lost money every year. I had a look at the user list in Knotwise and it was mostly the school run, so I asked for it to be kept.';
     const wrote = theirAi([{ value: { versions: [{ answer: said }] } }]);
+    const steps = [
+      {
+        prompt: 'Which of these happened?',
+        tapped: [
+          {
+            name: 'Ada kept the early crossing',
+            scene: 'It lost £30k a year. Knotwise, a user list, said it was the school run.',
+          },
+          { name: 'Knotwise told us first' },
+        ],
+        typed: 'My manager, Ada Pike, wanted to cut the early crossing, which cost £150k.',
+      },
+    ];
     const given: Answering = {
       question: 'How do you weigh up what a crossing costs?',
-      entry: typedOnCard('Only the name its draft is held by.'),
+      // Held by the entry a card's draft is, with the taps' names in it.
+      entry: fromSteps(steps, undefined),
       resume: 'Looked after a £240k budget. Reported to Femi Lind.',
       voice: ['Says “as Bo said” a lot.'],
       shown: { beside: ['I asked Bo about the £12k refit.'] },
-      tapped: {
-        at: 0,
-        steps: [
-          {
-            prompt: 'Which of these happened?',
-            tapped: [
-              {
-                name: 'Ada kept the early crossing',
-                scene: 'It lost £30k a year. Knotwise, a user list, said it was the school run.',
-              },
-            ],
-            typed: 'My manager, Ada Pike, wanted to cut the early crossing, which cost £150k.',
-          },
-        ],
-      },
+      tapped: { at: 0, steps },
     };
     expect(await writeAnswer(given, wrote.ask)).toMatchObject({ ok: true, words: said });
     const asked = wrote.provider.requests[0]?.messages.map(({ content }) => content).join('\n');
@@ -671,6 +672,7 @@ describe('writing an answer', () => {
       '[a sum in the hundreds of thousands of pounds]',
       // A tool a tap names is nobody, whatever comes after it.
       'Knotwise, a user list',
+      'Knotwise told us first',
       SUMS_WORDS,
     ])
       expect(asked, words).toContain(words);

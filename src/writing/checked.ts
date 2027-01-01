@@ -178,7 +178,9 @@ function tappedFrom(answering: Answering): AnswerFrom {
   const { question, maxLength, hint, tapped, resume, voice, found, shown = {} } = answering;
   const steps = tapped?.steps ?? [];
   const typed = steps.map((step) => step.typed ?? '').join('\n');
-  const theirs = sayingElse(answering, typed);
+  // Nor in the entry, which has the taps' names in it.
+  const unnamed = { ...answering, entry: { ...answering.entry, words: '' } };
+  const theirs = sayingElse(unnamed, typed);
   return {
     question,
     steps: steps.map(({ prompt, tapped: taps, typed: said }) => ({
@@ -193,7 +195,7 @@ function tappedFrom(answering: Answering): AnswerFrom {
     sums: [givenIn(steps), resume ?? ''].join('\n'),
     ...(maxLength === undefined ? {} : { maxLength }),
     ...(hint === undefined ? {} : { hint }),
-    ...(resume === undefined ? {} : { resume: sayingElse(answering, resume)(resume) }),
+    ...(resume === undefined ? {} : { resume: sayingElse(unnamed, resume)(resume) }),
     ...(voice === undefined ? {} : { voice: voice.map(theirs) }),
     ...(found === undefined ? {} : { found }),
     ...(shown.job === undefined ? {} : { job: shown.job }),

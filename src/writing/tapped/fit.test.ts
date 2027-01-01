@@ -124,6 +124,31 @@ describe('whether an answer from taps is one to show', () => {
     ).toBe('');
   });
 
+  it('doesn’t look for how a sum was sent, which an answer says by its size', () => {
+    const sent = '[a sum in the tens of thousands of pounds]';
+    const last = (more: Tapped['steps'][number]) => ({
+      steps: [...ASKED.steps.slice(0, 1), more],
+      sums: '£30k',
+    });
+    const start =
+      'At Kelpline the big crossings went on the board first, and the skippers saw it before anyone else.';
+    const typed = last({
+      prompt: 'What came of it?',
+      tapped: [],
+      typed: `We cut ${sent} of fuel by leaving later`,
+    });
+    expect(refused(`${start} Leaving later cut a five-figure fuel bill.`, typed)).toBe('');
+    expect(refused(start, typed)).toContain('it left this out');
+    const scene = last({
+      prompt: 'Which of these happened?',
+      tapped: [{ name: 'The fuel bill', scene: `Fuel was ${sent}, so we left later.` }],
+    });
+    expect(refused(`${start} Fuel was a five-figure cost, so we left later.`, scene)).toBe('');
+    // With a sum alone there's nothing else to look for.
+    const alone = last({ prompt: 'What came of it?', tapped: [], typed: `It cost ${sent}` });
+    expect(refused(`${start} It was a five-figure job.`, alone)).toBe('');
+  });
+
   it('doesn’t look for words typed in another language, or too few to be told from any others', () => {
     const typing = (typed: string) => ({
       steps: [...ASKED.steps, { prompt: 'Anything else?', tapped: [], typed }],
