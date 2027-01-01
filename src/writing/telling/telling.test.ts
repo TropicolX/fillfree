@@ -244,7 +244,9 @@ describe('the request that tells a story', () => {
       'I’d have done it differently',
       'The ferry stopped and they were annoyed.',
       'It didn’t go well in the end',
-      'it never turned out right',
+      'it never turned out as planned',
+      'it didn’t end well',
+      'it didn’t go to plan',
     ])
       expect(endsBadly(ended(bad)), bad).toBe(true);
     for (const good of [

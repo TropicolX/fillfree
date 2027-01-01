@@ -193,7 +193,7 @@ const WENT_BADLY = [
     'too (?:long|late|slow)|longer than|slower|differently|ran out of|told off|cost (?:us|me|them)|had to (?:cancel|redo|start (?:again|over)|do it again|apologi[sz]e|pay)',
   ),
   any(
-    String.raw`(?:\p{L}+n’t|not|never|nobody|no one)(?! (?:have to|need|take long|only|sure)(?!\p{L}))(?: (?!(?:and|but|so) )\p{L}+){0,3} (?:work(?:ed|ing)?|happy|pleased|impressed|fixed|sorted|done|finish(?:ed)?|get (?:it|the|there|to)|ready|enough|right|perfect|great|good|ideal|agree[ds]?|convinced|change[ds]?|in time|on time|make it|(?:go|end|turn out) (?:well|right|to plan|as planned))`,
+    String.raw`(?:\p{L}+n’t|not|never|nobody|no one)(?! (?:have to|need|take long|only|sure)(?!\p{L}))(?: (?!(?:and|but|so) )\p{L}+){0,3} (?:work(?:ed|ing)?|happy|pleased|impressed|fixed|sorted|done|finish(?:ed)?|get (?:it|the|there|to)|ready|enough|right|perfect|great|good|ideal|agree[ds]?|convinced|change[ds]?|in time|on time|make it|(?:go|end|turn(?:ed)? out) (?:well|to plan|as planned))`,
     String.raw`only (?:\p{L}+ ){0,3}(?:half|part|some|one|a few|partly)|(?:half|partly) (?:done|finished|worked|fixed)`,
     String.raw`could(?: have|’ve) (?:gone|been|done) (?:\p{L}+ )?better|went along with it|still (?:\p{L}+n’t|not|got stuck|had to)|but (?:\p{L}+ )?had to|mis\p{L}+ed (?:it|the|one|a)`,
   ),
