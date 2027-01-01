@@ -81,7 +81,7 @@ const NO_THING = String.raw`(?:[ap]\.?m|ish|h|heures|uhr|o’?clock|there|all|so
 const NO_PLURAL = String.raw`(?:was|is|has|does|this|us|always|sometimes)(?!\p{L})`;
 
 /** What makes a number plainly a count: "3 crews", "3 new starters", "a 3-day course", "3%". */
-const OF_THINGS = String.raw`(?:[%+]|-\p{L}|(?!${NO_THING})\p{L}| (?!${NO_THING})(?:[\p{L}’-]+ ){0,2}(?:people|men|women|children|staff|(?!${NO_PLURAL})[\p{L}’-]*[^s\P{L}]s)(?!\p{L}))`;
+const OF_THINGS = String.raw`(?:[%+]|-(?!ish(?!\p{L}))\p{L}|(?!${NO_THING})\p{L}| (?!${NO_THING})(?:(?!${NO_THING})[\p{L}’-]+ ){0,2}(?:people|men|women|children|staff|(?!${NO_PLURAL})[\p{L}’-]*[^s\P{L}]s)(?!\p{L}))`;
 
 /**
  * The times of day a text says whose number is known only as how many of something: "3am", of
