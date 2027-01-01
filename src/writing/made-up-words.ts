@@ -37,15 +37,25 @@ const AT_WORK = [
   String.raw`(?:the|an?|another|one of the) (?:\p{L}+ )?(?:developer|designer|engineer|nurse|operative|student|chef|mate|member|person|guy|girl|man|woman|lad)s?`,
 ].join('|');
 
-/** Who a draft brings in. A kind of person that isn't here is one a story seldom gains. */
-export const PEOPLE: readonly Group[] = [
-  [any(BOSS)],
-  [any('owners?'), any('own(?:s|ed|ing|ers?|ership)', 'own (?:it|this|that|the|them)')],
-  [any(COLLEAGUES), any(AT_WORK)],
+/** Who somebody's work is done for, which a question or a resume says and a story may not. */
+export const DONE_FOR: readonly Group[] = [
   [any(CUSTOMERS), any(CUSTOMERS, 'users?', 'people', 'patients?')],
   [any(CHILDREN), any(CHILDREN, 'students?', 'class', 'group')],
   // "I was patient" is how they were.
   [any('patients', '(?:an?|the|my|our|another|each|every|one) patient'), any('patients?')],
+];
+
+/** Somebody in a story with nothing to say who they were: "a woman came back angry". */
+export const UNNAMED = any(
+  'some(?:one|body)|people',
+  String.raw`(?:an?|one|another|the|this) (?:\p{L}+ )?(?:person|man|woman|lady|gentleman|guy)`,
+);
+
+/** Who else a draft brings in. A kind of person that isn't here is one a story seldom gains. */
+export const PEOPLE: readonly Group[] = [
+  [any(BOSS)],
+  [any('owners?'), any('own(?:s|ed|ing|ers?|ership)', 'own (?:it|this|that|the|them)')],
+  [any(COLLEAGUES), any(AT_WORK)],
   [any('parents?', 'mum', 'mom', 'mother', 'dad', 'father')],
   [any('friends?', '(?:flat|house|room)mates?')],
   [any('doctors?', 'consultants?', 'surgeons?')],

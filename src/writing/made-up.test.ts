@@ -619,6 +619,36 @@ describe('what a draft made up', () => {
       expect(madeUpIn(answer, { told }), told).toEqual([]);
   });
 
+  it('is nobody the question is about', () => {
+    const said = (asked: string, answer: string, told = 'The boots were torn. I got new ones.') =>
+      madeUpIn(answer, { told, asked }).map(({ words }) => words);
+    const HARD = 'Tell us about a time you dealt with a difficult customer.';
+    expect(said(HARD, 'A customer’s boots were torn.')).toEqual([]);
+    expect(said(HARD, 'The customers’ boots were torn.')).toEqual([]);
+    expect(said('When did you disagree with your manager?', 'My manager said no.')).toEqual([]);
+    // Someone else is still somebody they never said was there.
+    expect(said(HARD, 'My manager’s boots were torn.')).toEqual(['manager']);
+    // "Us" in a question is the company, not who they work with.
+    expect(said('Tell us about a mistake.', 'A colleague got new ones.')).toEqual(['colleague']);
+    expect(said('How do you look after people?', 'A customer came back.')).toEqual(['customer']);
+  });
+
+  it('is nobody their work is for, where somebody they didn’t name is in the story', () => {
+    const said = (answer: string, told: string, known = 'Nurse: looked after 12 patients a day.') =>
+      madeUpIn(answer, { told, known }).map(({ words }) => words);
+    const WOMAN = 'A worried woman had the wrong chart. I checked it.';
+    expect(said('The patient had the wrong chart.', WOMAN)).toEqual([]);
+    expect(said('The patient had the wrong chart.', 'Someone had the wrong chart.')).toEqual([]);
+    // With nobody in it, a story gains one.
+    expect(said('The patient had the wrong chart.', 'I checked the chart.')).toEqual([
+      'The patient',
+    ]);
+    // Somebody is no one their resume doesn't say they work for, nor anyone who isn't.
+    expect(said('The patient had the wrong chart.', WOMAN, 'Shop assistant.')).toHaveLength(1);
+    expect(said('My manager had the chart.', WOMAN, 'Told my manager.')).toEqual(['manager']);
+    expect(said('The guest had the chart.', WOMAN, 'I like helping people.')).toEqual(['guest']);
+  });
+
   it('is no name or number that’s known, but what happened is only what they told', () => {
     const known = 'Deckhand at Harbour Ferries, 12 crew. I phoned customers and led a shift.';
     expect(madeUp('There were 12 of us at Harbour Ferries.')).toEqual([

@@ -9,6 +9,7 @@ import {
   anyJoined,
   curled,
   DONE,
+  DONE_FOR,
   DOING,
   HE_OR_SHE,
   NEXT_DONE,
@@ -20,6 +21,7 @@ import {
   SOMEONE_DOES,
   THOUGHTS,
   TIME,
+  UNNAMED,
   USED,
   WITH_SOMEONE,
   type Group,
@@ -59,6 +61,8 @@ export interface Given {
   told: string;
   /** How it ended, as they gave it, where the draft tells a story. */
   ending?: string;
+  /** The question, whose own people are in any story told for it: "a difficult customer". */
+  asked?: string;
   /** What else is known: their resume, the question, the job. It accounts for names and numbers. */
   known?: string;
   /** The company applied to. */
@@ -111,7 +115,7 @@ const timesOfDayBeyond = (text: string, known: string, numbers: ReadonlySet<stri
 
 /** What a draft says that nothing they gave accounts for, each kind of thing once. */
 export function madeUpIn(answer: string, given: Given): MadeUp[] {
-  const { known = '', company = '', isEnglish = true, sums = '' } = given;
+  const { known = '', asked = '', company = '', isEnglish = true, sums = '' } = given;
   const text = curled(answer);
   const told = curled(given.told).replace(SO_I_DID, ' $2 $1');
   const all = [told, curled(known), curled(company)].join('\n');
@@ -131,15 +135,18 @@ export function madeUpIn(answer: string, given: Given): MadeUp[] {
   // An opinion claims nothing, unless it's of what they did: "I believe I led it well".
   const claimed = text.replace(THOUGHTS, (thought) => DOES_THEMSELVES.exec(thought)?.[0] ?? ' ');
   const did = told.replace(NOT_DONE, ' ');
-  const hold = (what: MadeUpKind, words: string, groups: readonly Group[]) => {
+  const hold = (what: MadeUpKind, words: string, groups: readonly Group[], named = '') => {
     for (const [said, from = said] of groups) {
       const one = said.exec(words)?.[0];
-      if (one !== undefined && !from.test(what === 'something done' ? did : told))
-        found.push({ what, words: one });
+      if (one === undefined || said.test(named)) continue;
+      if (!from.test(what === 'something done' ? did : told)) found.push({ what, words: one });
     }
   };
   // The company's own people are nobody in the story: "how I’d treat your customers".
-  hold('a person', happened.replace(/(?<!\p{L})your (?:\p{L}+ )?\p{L}+/giu, ' '), PEOPLE);
+  const people = happened.replace(/(?<!\p{L})your (?:\p{L}+ )?\p{L}+/giu, ' ');
+  hold('a person', people, PEOPLE, asked);
+  // Somebody they said no more of is who their work is for: "a woman", told of a shop.
+  hold('a person', people, DONE_FOR, UNNAMED.test(told) ? `${asked}\n${known}` : asked);
   hold('he or she', text, HE_OR_SHE);
   hold('something done', claimed, DONE);
   hold('a length of time', happened, timesIn(happened));
