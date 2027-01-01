@@ -47,8 +47,8 @@ const ASKS_FOR_SHORT = new RegExp(
     'briefly|concisely|in a few words',
     String.raw`in brief(?! (?:an?|the|my|our|your)\b)|in short(?=,|[.?]?$)`,
     '(?:brief|short|concise) (?:answer|summary|description|details|paragraph|explanation|overview|example|note)',
-    String.raw`(?:one|two|[12](?:\s?[–-]\s?[23])?|a few|a couple of)(?: short)? (?:lines?|sentences?)(?! of\b)`,
-    String.raw`(?:in|write|give us|add) a (?:short )?(?:line|sentence)(?! of\b)`,
+    String.raw`(?:one|two|[12](?:\s?[–-]\s?[23])?|a few|a couple of)(?: short)? (?:lines?|sentences?)\b(?! of\b)`,
+    String.raw`(?:in|write|give us|add) a (?:short )?(?:line|sentence)\b(?! of\b)`,
   ].join('|')})`,
   'i',
 );
