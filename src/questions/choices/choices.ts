@@ -75,10 +75,15 @@ export function choicesFor(
           first: moment[step],
           other: besides(moment[step], [...own[step].first, ...own[step].other]),
         };
+  const quieter = besides(shown, [...besides(shown, abouts).slice(0, 2), ...own.about.other]);
+  // What they tapped is still there when they're back at it, whatever has come since.
+  const tapped = own.about.other.find(
+    (each) => each === told.about && ![...shown, ...quieter].includes(each),
+  );
   return {
     about: {
       first: shown,
-      other: besides(shown, [...besides(shown, abouts).slice(0, 2), ...own.about.other]),
+      other: tapped === undefined ? quieter : [...quieter.slice(0, 3), tapped],
     },
     did: after('did'),
     ended: after('ended'),

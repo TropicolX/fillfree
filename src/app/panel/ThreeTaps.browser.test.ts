@@ -478,6 +478,19 @@ describe('what their AI suggests', () => {
     expect(document.querySelector('[data-picked]')?.textContent).toBe('A rota');
   });
 
+  it('keeps what they tapped among the choices where it comes after', async () => {
+    const { comes } = show();
+    await press('Something else');
+    const last = SOFTWARE.about.other[3] ?? '';
+    await press(last);
+    comes();
+    // Asking for other choices takes up what came, which goes before the quieter ones.
+    await press('Something else');
+    await press(new RegExp(`${last}.*Change`, 'u'));
+    expect(choices().slice(0, 2)).toEqual(['A review', 'A rota']);
+    expect(document.querySelector('[data-picked]')?.textContent).toBe(last);
+  });
+
   it('changes nothing where it comes with the quieter four on show', async () => {
     const { comes } = show();
     await press('Something else');
