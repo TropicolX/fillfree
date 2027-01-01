@@ -9,12 +9,11 @@ export function itemsSoFar(json: string, name: string): unknown[] {
   const items: unknown[] = [];
   let depth = 0;
   let start = 0;
-  // A string is passed over whole, as it can have a bracket in it. One not closed yet ends it.
-  const marks = /"(?:[^"\\]|\\.)*"|["{}[\]]/gsu;
+  // A string is passed over whole, as it can have a bracket in it.
+  const marks = /"(?:[^"\\]|\\.)*"|[{}[\]]/gsu;
   marks.lastIndex = opens.index + opens[0].length;
   for (let mark = marks.exec(json); mark !== null; mark = marks.exec(json)) {
     const [said] = mark;
-    if (said === '"') break;
     if (said === '{' || said === '[') {
       if (depth === 0) start = mark.index;
       depth += 1;
