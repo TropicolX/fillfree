@@ -287,7 +287,7 @@ describe('the draft on a question the bank covers', () => {
         words: `I did ${String(at)} on the night ferry.`,
       }),
     );
-    const shownAfter = async (isHidden: boolean) => {
+    const shownAfter = async (since: (one: BankEntry) => readonly BankEntry[]) => {
       const made = await looked(
         (world) => {
           world.bank = bank;
@@ -308,17 +308,18 @@ describe('the draft on a question the bank covers', () => {
         ({ answering }) => answering.entry.id,
       );
       expect(swappedTo).not.toBe(filledFrom);
-      made.world.bank = bank.map((one) =>
-        one.id === filledFrom ? { ...one, private: isHidden } : one,
-      );
+      made.world.bank = bank.flatMap((one) => (one.id === filledFrom ? since(one) : [one]));
       await made.app.writeDraft('e6');
       const shown = made.world.writings[2]?.answering.shown;
-      // It's said on the form already, so it isn't offered as another story of theirs.
-      expect(shown?.stories?.map(({ id }) => id)).not.toContain(filledFrom);
+      // One's said on the form already and the other's on its card: neither is one more of theirs.
+      const others = shown?.stories?.map(({ id }) => id);
+      expect(others).not.toContain(filledFrom);
+      expect(others).not.toContain(swappedTo);
       return shown?.beside;
     };
-    expect(await shownAfter(false)).toEqual(['I swapped it, and asked.']);
-    expect(await shownAfter(true)).toEqual([]);
+    expect(await shownAfter((one) => [one])).toEqual(['I swapped it, and asked.']);
+    expect(await shownAfter((one) => [{ ...one, private: true }])).toEqual([]);
+    expect(await shownAfter(() => [])).toEqual([]);
   });
 
   it('writes it their way: how they write, from the profile in use and the bank as it is then', async () => {

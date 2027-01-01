@@ -165,8 +165,8 @@ describe('a queued run’s drafts', () => {
     expect(second?.shown?.beside).toEqual([`Written: ${first?.entry.words ?? ''}`]);
   });
 
-  it('tells a later page’s story beside what an earlier page’s says, unless it’s private since', async () => {
-    const beside = async (isHidden: boolean) => {
+  it('tells a later page’s story beside what an earlier page’s says, unless it’s private or gone since', async () => {
+    const beside = async (since: (one: BankEntry) => readonly BankEntry[]) => {
       const stories = [
         story('I swapped the ferry rota round in a day when two crews were off sick.'),
         story('I moved the night crossing to the morning when the fog came in.'),
@@ -174,9 +174,7 @@ describe('a queued run’s drafts', () => {
       let bank: readonly BankEntry[] = stories;
       const { write, asked } = drafts(() => Promise.resolve(bank));
       await write([{ id: 'q1', question: ADAPT }], AT);
-      bank = stories.map((one) =>
-        one.id === asked[0]?.entry.id ? { ...one, private: isHidden } : one,
-      );
+      bank = stories.flatMap((one) => (one.id === asked[0]?.entry.id ? since(one) : [one]));
       await write(
         [{ id: 'q2', question: 'Tell us about a time you solved a problem for a passenger.' }],
         AT,
@@ -184,8 +182,9 @@ describe('a queued run’s drafts', () => {
       expect(asked).toHaveLength(2);
       return asked[1]?.shown?.beside;
     };
-    expect(await beside(false)).toEqual([expect.stringMatching(/^Written: I /)]);
-    expect(await beside(true)).toEqual([]);
+    expect(await beside((one) => [one])).toEqual([expect.stringMatching(/^Written: I /)]);
+    expect(await beside((one) => [{ ...one, private: true }])).toEqual([]);
+    expect(await beside(() => [])).toEqual([]);
   });
 
   it('never tells one story twice in an application, on its next page either', async () => {
