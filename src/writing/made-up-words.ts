@@ -41,7 +41,7 @@ const AT_WORK = [
 ].join('|');
 
 /** How a question says a patient, and not how somebody is: "a patient approach". */
-const A_PATIENT = String.raw`(?:an?|the|your|another|each|every|one) (?:(?:very|really|particularly|\p{L}+ (?:or|and)) )?(?:\p{L}+ )?patient(?! (?:person|people|listener|teacher|manager|leader|nurse|colleague|approach|way|manner|attitude|style|tone|voice)(?!\p{L}))`;
+const A_PATIENT = String.raw`(?:an?|the|your|another|each|every|one) (?:(?:very|really|particularly|most|\p{L}+ (?:or|and)) )?(?:\p{L}+ )?patient(?! (?:(?:and|but) \p{L}+ )?(?:person|people|listener|teacher|manager|leader|nurse|colleague|approach|way|manner|attitude|style|tone|voice)(?!\p{L}))`;
 
 /** Who a draft brings in. A kind of person that isn't here is one a story seldom gains. */
 export const PEOPLE: readonly Group[] = [
@@ -66,6 +66,7 @@ export const PEOPLE: readonly Group[] = [
   [any('recruiters?', 'interns?', 'investors?')],
 ];
 
+const A_ROLE = '(?:manager|supervisor|team lead|director)';
 const ANY_OF_THEM = `(?:${PEOPLE.map(([said]) => said.source).join('|')})`;
 
 /**
@@ -74,7 +75,9 @@ const ANY_OF_THEM = `(?:${PEOPLE.map(([said]) => said.source).join('|')})`;
  */
 export const NOT_IN_THE_STORY = new RegExp(
   [
-    String.raw`(?<!\p{L})(?:(?:(?<!such )as|promoted to)(?: an?| the)?|(?:like|you(?:’re| are| were)?|be|being|been|become|became|makes?) (?:an?|the)) (?:(?!(?:an?|the|your|with|to|from|by|for|of|you|who|how|when)(?!\p{L}))\p{L}+ ){0,3}?${ANY_OF_THEM}(?!’s| (?:services?|success|support|care)(?!\p{L}))(?:(?:,(?= (?:an? )?${ANY_OF_THEM}(?:,| or| and))| or| and)(?: an?)? ${ANY_OF_THEM})*`,
+    String.raw`(?<!\p{L})(?:(?<!such )as|like|you(?:’re| are| were)?|be|being|been|become|became) (?:an?|the) (?:or an? |(?!(?:an?|the|your|with|to|from|by|for|of|you|who|how|when)(?!\p{L}))\p{L}+ ){0,3}?${ANY_OF_THEM}(?!’s| (?:services?|success|support|care|\p{L}+ ${A_ROLE})(?!\p{L}))(?:(?:,(?= (?:an? )?${ANY_OF_THEM}(?:,| or| and))| or| and)(?: an?)? ${ANY_OF_THEM})*`,
+    // With no article before it, or none of theirs, only what somebody is made: "as manager".
+    String.raw`(?<!\p{L})(?:(?<!such )as|promoted to|makes? an?) (?:(?!(?:an?|the|your)(?!\p{L}))\p{L}+ ){0,2}${A_ROLE}(?!\p{L})`,
     String.raw`${ANY_OF_THEM} (?:role|position|job|title)(?!\p{L})|clients?-(?:side|server)`,
   ].join('|'),
   'giu',
