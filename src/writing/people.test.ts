@@ -153,8 +153,8 @@ describe('the people in their words', () => {
 
   it('are never a skill before the people who have it', () => {
     for (const text of [
-      'Interviewed React developers.',
-      'I coached React Native developers in React.',
+      'Interviewed Svelte developers.',
+      'I coached Ruby Rails developers in Ruby.',
       'We hired Kelp designers.',
     ])
       expect(said(text)).toBe(text);

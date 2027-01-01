@@ -71,7 +71,7 @@ const JOB =
 /** A name, with the title of their job where it comes first: "Store Manager Femi Bello". */
 const JOB_AND_NAME = String.raw`(?:(?:${WORD} ){0,2}(?:${JOB}) )?${NAME}`;
 
-/** Several people by what they do, after a skill: "developers" of "coached React developers". */
+/** Several people by what they do, after a skill: "developers" of "coached Svelte developers". */
 const SEVERAL = String.raw`(?: ${WORD})* (?:${ROLE_WORDS})s\b`;
 
 /** Where their words say who someone is: before the name ("my manager, Priya," or "(Priya)"). */
