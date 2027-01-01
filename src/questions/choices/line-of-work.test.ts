@@ -70,6 +70,8 @@ describe('the line of work a title says', () => {
       'Night Cleaner, $20/hr',
       'Systems Engineer',
       'Harbour Pilot',
+      'Outfitter',
+      'Cookery Writer',
       '',
     ])
       expect(lineOf(title), title).toBeUndefined();

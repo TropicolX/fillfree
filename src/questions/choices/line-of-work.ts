@@ -8,9 +8,9 @@ export const BY_WORK = { ...AT_A_DESK, ...ON_YOUR_FEET };
 
 export type LineOfWork = keyof typeof BY_WORK;
 
-/** Words as a title has them, each whole, with its plural. */
+/** Words as a title has them, each whole. */
 const any = (...words: readonly string[]) =>
-  new RegExp(`(?<![\\p{L}\\p{N}])(?:${words.join('|')})s?(?![\\p{L}\\p{N}])`, 'iu');
+  new RegExp(`(?<![\\p{L}\\p{N}])(?:${words.join('|')})(?![\\p{L}\\p{N}])`, 'iu');
 
 /**
  * What a title says somebody does, tried in this order, as one word can be in two: a "sales
@@ -101,7 +101,7 @@ export function workAt(
   if (where?.kind === 'school') return 'student';
   if (where?.kind !== 'job') return undefined;
   return profile?.experience
-    .filter(({ company }) => company.trim() === where.name)
+    .filter(({ company }) => company === where.name)
     .map(({ title }) => lineOf(title))
     .find((line) => line !== undefined);
 }
