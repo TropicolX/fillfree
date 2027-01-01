@@ -134,7 +134,7 @@ const STILL_ASKED = String.raw`(?<= to [^,;.]*)(?:\p{L}+ly |also |just )?(?:put|
 
 /** What somebody asked for, needed or let them do, up to what was then done: it's no doing of theirs. */
 const ASKED = new RegExp(
-  String.raw`(?<!\p{L})(?:(?:ask|tell|told|want|need)\p{L}*|(?:let|help\p{L}*|got|had|made) (?:me|us)(?!\p{L})|(?:trust|allow|expect|encourag|invit|train|teach|taught|show|left|leav)\p{L}* (?:it to )?(?:me|us) (?:how )?to(?!\p{L})|said to(?! (?:me|us|him|her|them)(?!\p{L})))(?:(?! (?:and|but|then|so) (?:then )?(?!${STILL_ASKED})${NEXT_DONE}(?!\p{L}))[^,;.])*`,
+  String.raw`(?<!\p{L})(?:(?:ask|tell|told|want|need)\p{L}*|(?:let|help\p{L}*|got|had|made) (?:me|us)(?!\p{L})|(?:trust|allow|expect|encourag|invit|train|teach|taught|show|left|leav)\p{L}* (?:it to )?(?:me|us) (?:how )?to(?!\p{L})|said to(?!\p{L}))(?:(?! (?:and|but|then|so) (?:then )?(?!${STILL_ASKED})${NEXT_DONE}(?!\p{L}))[^,;.])*`,
   'giu',
 );
 
