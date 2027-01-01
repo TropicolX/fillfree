@@ -58,7 +58,7 @@ function numberedParts(words: string): { lead: string; parts: string[] } | undef
  * What asks a thing: a question, or a sentence that tells them to ("Describe …", "Tell us …"),
  * after a word that only softens it ("Please describe …", "Briefly, tell us …").
  */
-const ASKS =
+export const ASKS =
   /^(?:(?:please|briefly|also|now|then|finally|in [^,]{1,40},)\s+)*(describe|tell|explain|share|give|list|walk|outline|include|name|summari[sz]e)\b/i;
 
 /** How a question's own language asks, where that isn't English. */

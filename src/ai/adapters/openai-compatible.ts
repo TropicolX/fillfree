@@ -161,6 +161,25 @@ function failureIn(
 const OPENROUTER_SEARCH = { perSearch: 0.007, quotes: true };
 
 /**
+ * What OpenRouter is asked for where a request wants no thinking, the least first (its docs on
+ * reasoning tokens, read 2027-01-01). A model that can't do without says so with a 400 ("Reasoning
+ * is mandatory for this endpoint and cannot be disabled."), and is asked for the next one down.
+ */
+const LESS_THINKING = [
+  { reasoning: { enabled: false } },
+  { reasoning: { effort: 'low' } },
+  {},
+] as const;
+
+/** How far down that list each model has been, so only the first request to one is turned down. */
+const takes = new Map<string, number>();
+
+const refusesToThinkLess = (error: unknown) =>
+  error instanceof ProviderError &&
+  error.details.status === 400 &&
+  /reasoning/i.test(error.message);
+
+/**
  * Any server with OpenAI's Chat Completions API: Ollama, LM Studio, OpenRouter and custom endpoints
  * (SPEC 2.3, providers 4 and 5). Structured output asks for a strict JSON schema, so every field in
  * a schema must be listed: use `.nullable()` rather than `.optional()`.
@@ -195,8 +214,31 @@ export function openAiCompatible(config: CompatibleConfig): Provider {
     return response;
   }
 
-  async function complete(body: object, signal?: AbortSignal) {
-    const response = await post(body, signal);
+  /** Sends a request, with its thinking turned off or down where it asks for that. */
+  async function postFor(request: Request, extra: object = {}): Promise<Response> {
+    const body = {
+      model: config.model,
+      messages: request.messages,
+      ...(request.maxOutputTokens === undefined ? {} : { max_tokens: request.maxOutputTokens }),
+      ...extra,
+    };
+    if (request.thinking === undefined || config.ref.kind !== 'openrouter') {
+      return post(body, request.signal);
+    }
+    for (;;) {
+      const at = takes.get(config.model) ?? 0;
+      try {
+        return await post({ ...body, ...LESS_THINKING[at] }, request.signal);
+      } catch (error) {
+        if (at >= LESS_THINKING.length - 1 || !refusesToThinkLess(error)) throw error;
+        takes.set(config.model, at + 1);
+      }
+    }
+  }
+
+  async function complete(request: Request, extra?: object) {
+    const { signal } = request;
+    const response = await postFor(request, extra);
     let json: unknown;
     try {
       json = await response.json();
@@ -219,12 +261,6 @@ export function openAiCompatible(config: CompatibleConfig): Provider {
     };
   }
 
-  const body = (request: Request) => ({
-    model: config.model,
-    messages: request.messages,
-    ...(request.maxOutputTokens === undefined ? {} : { max_tokens: request.maxOutputTokens }),
-  });
-
   const searches = config.ref.kind === 'openrouter';
 
   return {
@@ -240,10 +276,9 @@ export function openAiCompatible(config: CompatibleConfig): Provider {
            * charged to the account's credits, free models too (OpenRouter's docs).
            */
           async search(request: Request) {
-            const answer = await complete(
-              { ...body(request), plugins: [{ id: 'web', engine: 'exa', max_results: 5 }] },
-              request.signal,
-            );
+            const answer = await complete(request, {
+              plugins: [{ id: 'web', engine: 'exa', max_results: 5 }],
+            });
             const pages = answer.cites.flatMap(({ type, url_citation: cited }) =>
               type === 'url_citation' && cited
                 ? [{ url: cited.url, title: cited.title ?? '', words: cited.content ?? '' }]
@@ -262,22 +297,18 @@ export function openAiCompatible(config: CompatibleConfig): Provider {
       : {}),
 
     async text(request) {
-      const { content, model, usage } = await complete(body(request), request.signal);
+      const { content, model, usage } = await complete(request);
       return { text: content, model, usage };
     },
 
     async structured(request) {
       const schema = schemaFor(request.schema);
-      const answer = await complete(
-        {
-          ...body(request),
-          response_format: {
-            type: 'json_schema',
-            json_schema: { name: request.name, schema, strict: true },
-          },
+      const answer = await complete(request, {
+        response_format: {
+          type: 'json_schema',
+          json_schema: { name: request.name, schema, strict: true },
         },
-        request.signal,
-      );
+      });
       let json: unknown;
       try {
         json = JSON.parse(answer.content);
@@ -292,10 +323,10 @@ export function openAiCompatible(config: CompatibleConfig): Provider {
     },
 
     async *stream(request): AsyncGenerator<StreamEvent> {
-      const response = await post(
-        { ...body(request), stream: true, stream_options: { include_usage: true } },
-        request.signal,
-      );
+      const response = await postFor(request, {
+        stream: true,
+        stream_options: { include_usage: true },
+      });
       if (!response.body) throw unknownShape();
       let model = config.model;
       let usage: Usage | undefined;
