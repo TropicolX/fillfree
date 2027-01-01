@@ -24,6 +24,8 @@ export interface AnswerFrom {
   steps: readonly TappedStep[];
   job?: { title: string; company: string; posting: string };
   resume?: string;
+  /** What they gave and their resume with every sum as told, which code alone reads. */
+  sums?: string;
   beside?: readonly string[];
   voice?: readonly string[];
   /** How many of the form's answers are written already: each is told in another order. */
@@ -74,7 +76,8 @@ export function lengthOf(question: string, rules: readonly Rule[], found?: Rewri
 
 /** What the request is made from, with what code decides: its length, its order, its rules. */
 export function tappedOf(from: AnswerFrom): Tapped {
-  const { question, maxLength, hint = '', steps, job, resume, beside, voice, at = 0, found } = from;
+  const { question, maxLength, hint = '', steps, at = 0, found } = from;
+  const { job, resume, sums, beside, voice } = from;
   const limits = maxLength === undefined ? {} : { maxLength };
   const rules = [...rulesOf(question, limits), ...(hint === '' ? [] : rulesOf(hint))];
   return {
@@ -87,6 +90,7 @@ export function tappedOf(from: AnswerFrom): Tapped {
     examples: EXAMPLES,
     ...(job === undefined ? {} : { job }),
     ...(resume === undefined ? {} : { resume }),
+    ...(sums === undefined ? {} : { sums }),
     ...(beside === undefined ? {} : { beside }),
     ...(voice === undefined ? {} : { voice }),
     ...(found === undefined ? {} : { found }),

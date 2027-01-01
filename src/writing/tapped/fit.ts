@@ -10,7 +10,7 @@ import { isSureIn, madeUpIn, type MadeUpKind } from '../made-up';
 import { namesIn } from '../people';
 import { sentencesOf } from '../tell-tales';
 import { asThey } from '../telling/they';
-import { hasScene, type Tapped, type TappedStep } from './tapped';
+import { givenAt, hasScene, type Tapped } from './tapped';
 
 /*
  * Whether an answer written from taps is one to show (SPEC 2.4, 4.14: enforced in code, not
@@ -59,10 +59,6 @@ const plain = (answer: string): string =>
     .replace(/^["“]([^"“”]*)["”]$/, '$1')
     .replace(/'/g, '’');
 
-/** All they gave at a step, in its own words. */
-const givenAt = ({ tapped, typed = '' }: TappedStep): string =>
-  [...tapped.flatMap(({ name, scene = '' }) => [name, scene]), typed].join('\n');
-
 /**
  * What they gave that an answer leaves out: the thing that happened, or what they typed. None of
  * what was said in another language than the answer's, as none of its words are in it however well
@@ -98,7 +94,17 @@ const isOnlyItsStart = (name: string, words: string, told: string): boolean => {
 
 /** One answer, held to what they gave and to how a person writes. */
 export function fitOf(answer: string, tapped: Tapped): Fit {
-  const { question, rules, language, steps, resume = '', job, beside = [], examples } = tapped;
+  const {
+    question,
+    rules,
+    language,
+    steps,
+    resume = '',
+    sums,
+    job,
+    beside = [],
+    examples,
+  } = tapped;
   const isEnglish = language === 'en';
   const given = steps.map(givenAt).join('\n');
   // A line typed in another language is outweighed by the taps, so each is looked at alone as well.
@@ -116,6 +122,7 @@ export function fitOf(answer: string, tapped: Tapped): Fit {
     asked: question,
     known: [question, job?.title ?? ''].join('\n'),
     company: job?.company ?? '',
+    ...(sums === undefined ? {} : { sums }),
     // Their words and the answer's are held together only where they're one language's.
     isEnglish: isEnglish && isTheirs,
   }).flatMap((one) => {

@@ -3,12 +3,13 @@ import { figuresGiven, namesBeyond, toldIn } from './given';
 import { hasGeneralSums, hasUnconfirmed, withoutPointingBack, withoutSizes } from './figures';
 import { partsLeftOut } from '../questions/parts';
 import { brokenBy, isBulleted, wordsIn, type Broken } from '../questions/rules';
-import { askedOf, sentOf, writeTask, type Answering, type ModelAnswer } from './write';
+import { askedOf, sayingElse, sentOf, writeTask, type Answering, type ModelAnswer } from './write';
 import { claiming } from './claims';
 import { withoutLetter } from './as-a-letter';
 import { leftAsNow } from './still-there';
 import { theirsIn, withoutTellTales, type Ask } from './rewrite';
 import { answerTapped, type AnswerFrom } from './tapped/answer';
+import { givenAt, type TappedStep } from './tapped/tapped';
 import { tellsStory, tellStory } from './telling/tell';
 
 /*
@@ -164,20 +165,39 @@ async function toldPlainly(checked: Checked, answering: Answering, ask: Ask): Pr
   return { ok: true, words, broken: brokenBy(words, askedOf(answering).rules) };
 }
 
-/** What an answer from a card's taps is written from: none of their entry, which only names them. */
+/** All they gave at a card's steps, as it was given. */
+const givenIn = (steps: readonly TappedStep[]): string => steps.map(givenAt).join('\n');
+
+/**
+ * What an answer from a card's taps is written from: none of their entry, which only names them.
+ * All of it is said as any request says it, with no sum as told and nobody by name. Who's named is
+ * looked for in what they typed and never in a tap, whose words are their AI's own: a tool's name
+ * is read there as a person's too easily ("React Query, a client cache").
+ */
 function tappedFrom(answering: Answering): AnswerFrom {
   const { question, maxLength, hint, tapped, resume, voice, found, shown = {} } = answering;
+  const steps = tapped?.steps ?? [];
+  const typed = steps.map((step) => step.typed ?? '').join('\n');
+  const theirs = sayingElse(answering, typed);
   return {
     question,
-    steps: tapped?.steps ?? [],
+    steps: steps.map(({ prompt, tapped: taps, typed: said }) => ({
+      prompt,
+      tapped: taps.map(({ name, scene }) => ({
+        name: theirs(name),
+        ...(scene === undefined ? {} : { scene: theirs(scene) }),
+      })),
+      ...(said === undefined ? {} : { typed: theirs(said) }),
+    })),
     at: tapped?.at ?? 0,
+    sums: [givenIn(steps), resume ?? ''].join('\n'),
     ...(maxLength === undefined ? {} : { maxLength }),
     ...(hint === undefined ? {} : { hint }),
-    ...(resume === undefined ? {} : { resume }),
-    ...(voice === undefined ? {} : { voice }),
+    ...(resume === undefined ? {} : { resume: sayingElse(answering, resume)(resume) }),
+    ...(voice === undefined ? {} : { voice: voice.map(theirs) }),
     ...(found === undefined ? {} : { found }),
     ...(shown.job === undefined ? {} : { job: shown.job }),
-    ...(shown.beside === undefined ? {} : { beside: shown.beside }),
+    ...(shown.beside === undefined ? {} : { beside: shown.beside.map(theirs) }),
   };
 }
 

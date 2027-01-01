@@ -6,6 +6,7 @@ import { writeIn, type Language } from '../../questions/language';
 import type { Choice } from '../../questions/prepare/prepare';
 import type { Rule } from '../../questions/rules';
 import type { Example } from '../examples';
+import { hasGeneralSums, SUMS_WORDS } from '../figures';
 import type { Rewritten } from '../not-quite';
 import type { Length } from '../telling/length';
 import { ruleWords } from '../telling/telling';
@@ -37,6 +38,11 @@ export interface Tapped {
   order?: Order;
   job?: { title: string; company: string; posting: string };
   resume?: string;
+  /**
+   * What they gave and their resume with every sum of money as told, for code alone: an answer may
+   * say one by its size ("a six-figure budget"). Never sent.
+   */
+  sums?: string;
   /** The answers already on this form. */
   beside?: readonly string[];
   /** How they write, in plain words, where their writing says. */
@@ -106,6 +112,10 @@ const page = (source: string, text: string | undefined): PageText[] =>
 const choiceWords = ({ name, scene }: Choice): string =>
   scene === undefined ? name : `${name}: ${scene}`;
 
+/** All they gave at a step, in its own words. */
+export const givenAt = ({ tapped, typed = '' }: TappedStep): string =>
+  [...tapped.flatMap(({ name, scene = '' }) => [name, scene]), typed].join('\n');
+
 /** What they gave at each step, as the request shows it. */
 const stepWords = ({ prompt, tapped, typed = '' }: TappedStep): string =>
   [
@@ -140,7 +150,7 @@ const FOUND: Readonly<Record<Rewritten, string>> = {
   much: 'They read the last one and found it too far from how they said it: stay close to the words they tapped and typed.',
 };
 
-function taskOf(tapped: Tapped): string {
+function taskOf(tapped: Tapped, pages: readonly PageText[]): string {
   const { length, order, steps, rules, examples, language, wrong = [], found } = tapped;
   const [least, most] = length;
   return [
@@ -155,6 +165,7 @@ function taskOf(tapped: Tapped): string {
       ? ''
       : `The last ones couldn’t be used, for these reasons: ${wrong.join('; ')}.`,
     found === undefined ? '' : FOUND[found],
+    pages.some(({ text }) => hasGeneralSums(text)) ? SUMS_WORDS : '',
     writeIn(language),
   ]
     .filter((line) => line !== '')
@@ -177,7 +188,7 @@ export function tappedTask(
     async run(provider, signal) {
       const early = Promise.withResolvers<ModelAnswers['versions']>();
       const whole = provider.structured<ModelAnswers>({
-        messages: buildMessages({ system: SYSTEM, task: taskOf(tapped), pages }),
+        messages: buildMessages({ system: SYSTEM, task: taskOf(tapped, pages), pages }),
         name: 'answers',
         schema: ModelAnswers,
         // Two whole answers are its thinking: more only makes it slow.
