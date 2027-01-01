@@ -7,7 +7,7 @@ describe('the items typed so far', () => {
   const WHOLE = JSON.stringify({
     fits: true,
     versions: [
-      { says: 'It "sailed" } at [six\\' },
+      { says: 'It "sailed }" at [six\\' },
       { says: 'Late', from: [1, { of: 2 }] },
       { says: '' },
     ],
@@ -30,6 +30,7 @@ describe('the items typed so far', () => {
   it('are read however the JSON is laid out', () => {
     const laidOut = JSON.stringify(JSON.parse(WHOLE), null, 2);
     expect(itemsSoFar(laidOut, 'versions')).toEqual(versions);
+    expect(itemsSoFar('{ "versions" : [ {} ] }', 'versions')).toEqual([{}]);
     expect(itemsSoFar('{ "versions" : [ ] }', 'versions')).toEqual([]);
   });
 
