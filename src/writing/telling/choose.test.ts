@@ -524,6 +524,10 @@ describe('the one that’s taken', () => {
       ],
     };
     expect(cost(five, spanish) - cost(plain, spanish)).toBeLessThan(0.5);
+    // Nor is it known which of another language's words only join the rest.
+    const inSpanish = { ...spanish, language: 'es' as const };
+    const joined = saying('Porque entonces faltaba gente aquella tarde.');
+    expect(cost(joined, inSpanish) - cost(plain, inSpanish)).toBeLessThan(0.5);
   });
 
   it('says where it was, past its first words', () => {
