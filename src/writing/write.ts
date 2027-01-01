@@ -104,7 +104,7 @@ export interface Answering {
   theirParts?: readonly TheirPart[];
   /** Parts of the question, as `partsOf` splits it, left for them to write: no passage is asked. */
   leftToThem?: readonly string[];
-  /** Their resume, in words, for a story's request to show who's telling it (`resumeWords`). */
+  /** Their resume, in words, for a story's request to show who's telling it. */
   resume?: string;
   /** What else a story's request shows of the job, of them and of the form (`telling/tell.ts`). */
   shown?: Shown;
