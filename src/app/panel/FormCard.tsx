@@ -174,7 +174,7 @@ export function FormCard({
             <ThreeTaps
               question={card.question}
               places={story.wheres}
-              begun={story.begun}
+              begun={story.begun()}
               onBegun={onHoldStory}
               choicesAt={story.choicesAt}
               writes={story.writes}
@@ -191,9 +191,9 @@ export function FormCard({
                 onDealt();
                 onTypeStory(steps, where);
               }}
-              onNotAsked={() => {
+              onNotAsked={(steps, where) => {
                 onDealt();
-                void onTurnOffStory();
+                void onTurnOffStory(steps, where);
               }}
               speech={speech}
             />

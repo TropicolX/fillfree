@@ -559,8 +559,11 @@ export type Seen =
         writes: boolean;
         /** What the profile in use names, and its skills: nobody, where they say one themselves. */
         known: readonly string[];
-        /** The card as they left it, where they've begun. */
-        begun: Begun | undefined;
+        /**
+         * The card as they left it, where they've begun: as it is now and not as this look found it,
+         * as another card can take its place for a while with no new look ("Change my last answer").
+         */
+        begun: () => Begun | undefined;
         closed: boolean;
         told: string;
       } | null;

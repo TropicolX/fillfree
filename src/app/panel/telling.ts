@@ -62,6 +62,53 @@ export function telling(
     }
   };
 
+  /**
+   * Keeps the story as it was told, as one entry of the answer bank, and closes its card: the
+   * question's own card asks it now, offering what they told it. `then` is given the entry kept
+   * before the card closes, so the question's card comes with what it brings (the payoff). A
+   * story that can't be kept is still offered as they told it.
+   */
+  const tell = async (
+    steps: Steps,
+    where: Where | undefined,
+    then?: (kept: Kept) => Promise<void>,
+  ): Promise<void> => {
+    const now = shown();
+    if (stories === undefined || now === undefined) return;
+    const { seen, story, at } = now;
+    const fields = tappedFields(steps, {
+      question: story.question,
+      known: story.known,
+      ...(where === undefined ? {} : { where }),
+    });
+    const kept = await stories.keep(fields).catch(() => undefined);
+    if (kept !== undefined) {
+      await then?.({
+        tabId: seen.tabId,
+        title: seen.title,
+        question: story.question,
+        cardId: story.id,
+        id: kept.id,
+      });
+    }
+    closeAt(at, fields.words);
+  };
+
+  /** Closes the story card with nothing told: the question's own card asks it. */
+  const skip = (): void => {
+    const now = shown();
+    if (now !== undefined) closeAt(now.at, '');
+  };
+
+  /**
+   * Closes it for them to write the answer: the question's own card drafts nothing, and offers what
+   * they'd said in their own words (`steps`), where they had.
+   */
+  const type = async (steps: Steps | undefined, where: Where | undefined): Promise<void> => {
+    if (steps === undefined) skip();
+    else await tell(steps, where);
+  };
+
   return {
     /** Read beside the look's other reads; nothing where it can't be read, and no card then. */
     asking: (): Promise<StoryAsking | undefined> =>
@@ -89,54 +136,20 @@ export function telling(
         // What the profile names, and its skills: nobody, where they say one themselves.
         known: [...namedOn(profile), ...(profile?.skills ?? []).map(({ name }) => name)],
         writes: asking?.canHear === true,
-        begun: begun.get(at),
+        begun: () => begun.get(at),
         closed,
         told: words,
       };
     },
 
-    /**
-     * Keeps the story as it was told, as one entry of the answer bank, and closes its card: the
-     * question's own card asks it now, offering what they told it. `then` is given the entry kept
-     * before the card closes, so the question's card comes with what it brings (the payoff). A
-     * story that can't be kept is still offered as they told it.
-     */
-    tell: async (
-      steps: Steps,
-      where: Where | undefined,
-      then?: (kept: Kept) => Promise<void>,
-    ): Promise<void> => {
-      const now = shown();
-      if (stories === undefined || now === undefined) return;
-      const { seen, story, at } = now;
-      const fields = tappedFields(steps, {
-        question: story.question,
-        known: story.known,
-        ...(where === undefined ? {} : { where }),
-      });
-      const kept = await stories.keep(fields).catch(() => undefined);
-      if (kept !== undefined) {
-        await then?.({
-          tabId: seen.tabId,
-          title: seen.title,
-          question: story.question,
-          cardId: story.id,
-          id: kept.id,
-        });
-      }
-      closeAt(at, fields.words);
-    },
+    tell,
+    skip,
+    type,
 
     /** Holds the card shown as it is now. */
     hold: (now: Begun): void => {
       const open = shown();
       if (open !== undefined && !open.story.closed) begun.set(open.at, now);
-    },
-
-    /** Closes the story card with nothing told: the question's own card asks it. */
-    skip: (): void => {
-      const now = shown();
-      if (now !== undefined) closeAt(now.at, '');
     },
 
     /**
@@ -150,13 +163,12 @@ export function telling(
     },
 
     /**
-     * "Don't ask me for stories again": kept as a setting, and the card closed, for the question's
-     * own card to ask it.
+     * "Don't ask me for stories again": kept as a setting, and the card closed as `type` closes it,
+     * as what they'd said on it is still theirs.
      */
-    turnOff: async (): Promise<void> => {
-      const now = shown();
-      if (now === undefined) return;
-      closeAt(now.at, '');
+    turnOff: async (steps: Steps | undefined, where: Where | undefined): Promise<void> => {
+      if (shown() === undefined) return;
+      await type(steps, where);
       await turnOffKind?.('a-time-when').catch(() => undefined);
     },
   };

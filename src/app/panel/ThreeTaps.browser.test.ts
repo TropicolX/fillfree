@@ -58,6 +58,7 @@ function show({
 } = {}) {
   const done: [Steps, Where | undefined][] = [];
   const typed: (Steps | undefined)[] = [];
+  const notAsked: (Steps | undefined)[] = [];
   const said: string[] = [];
   const host = document.createElement('div');
   document.body.append(host);
@@ -75,11 +76,11 @@ function show({
         onDone: (steps, where) => done.push([steps, where]),
         onSkip: () => said.push('skipped'),
         onType: (steps) => typed.push(steps),
-        ...(canTurnOff ? { onNotAsked: () => said.push('not asked') } : {}),
+        ...(canTurnOff ? { onNotAsked: (steps: Steps | undefined) => notAsked.push(steps) } : {}),
       }),
     );
   });
-  return { done, typed, said };
+  return { done, typed, notAsked, said };
 }
 
 const press = (name: string | RegExp) => userEvent.click(page.getByRole('button', { name }));
@@ -370,8 +371,6 @@ describe('a story told in three taps', () => {
       'I’ll write the answer myself',
       'Don’t ask me for stories again',
     ]);
-    await fromMenu('Don’t ask me for stories again');
-    expect(taps.said).toEqual(['not asked']);
     await press(ABOUT);
     await press(DID);
     // Taps alone aren't the start of what they'd write.
@@ -384,7 +383,19 @@ describe('a story told in three taps', () => {
     await press(ABOUT);
     await userEvent.fill(line(), 'I rang him ');
     await fromMenu('I’ll write the answer myself');
-    expect(typed).toEqual([{ started: tap(ABOUT), did: theirs('I rang him'), ended: null }]);
+    const told = { started: tap(ABOUT), did: theirs('I rang him'), ended: null };
+    expect(typed).toEqual([told]);
+    root?.unmount();
+
+    // Never asked again, they have the same of it: what they'd said, and no taps alone.
+    const { notAsked } = show();
+    await press(ABOUT);
+    await userEvent.fill(line(), 'I rang him ');
+    await fromMenu('Don’t ask me for stories again');
+    root?.unmount();
+    const bare = show();
+    await fromMenu('Don’t ask me for stories again');
+    expect([...notAsked, ...bare.notAsked]).toEqual([told, undefined]);
   });
 
   it('says what the taps come to where no AI writes it, and takes the keyboard where asked', async () => {

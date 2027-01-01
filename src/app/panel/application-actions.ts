@@ -64,8 +64,8 @@ export interface ApplicationActions {
   onSkipStory: () => void;
   /** "I'll write the answer myself" on the story card, with what they'd said themselves. */
   onTypeStory: (steps: Steps | undefined, where: Where | undefined) => void;
-  /** "Don't ask me for stories again" on the story card. */
-  onTurnOffStory: () => Promise<void>;
+  /** "Don't ask me for stories again" on the story card, with the same. */
+  onTurnOffStory: (steps: Steps | undefined, where: Where | undefined) => Promise<void>;
   /** "Tell a story" or "Ask me a few questions" on a question's card: its capture card. */
   onTell: (id: string) => void;
   /** "Draft from my resume for now" on a question's card: its draft from the resume. */

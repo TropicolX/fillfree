@@ -85,8 +85,8 @@ export function ThreeTaps({
   onSkip: () => void;
   /** "I'll write the answer myself", with what they'd said in their own words, where they had. */
   onType: (steps: Steps | undefined, where: Where | undefined) => void;
-  /** "Don't ask me for stories again"; left out where the kind can't be turned off. */
-  onNotAsked?: () => void;
+  /** "Don't ask me for stories again", with the same; left out where it can't be turned off. */
+  onNotAsked?: (steps: Steps | undefined, where: Where | undefined) => void;
   /** Whether its question takes the keyboard as it's shown, after a card just answered. */
   takeFocus?: boolean;
   speech?: Speech | undefined;
@@ -205,14 +205,14 @@ export function ThreeTaps({
   };
 
   /**
-   * "I'll write the answer myself": what they'd said in their own words goes with them, and taps
-   * alone don't.
+   * Leaves the card by its menu, for the question's own: what they'd said in their own words goes
+   * with them, and taps alone don't.
    */
-  const typeIt = () => {
+  const leave = (by: typeof onType) => {
     setDone(true);
     const now = havingLine();
     const isTheirs = Object.values(now.given).some((step) => step.by === 'them');
-    onType(isTheirs ? storyFrom(now) : undefined, where);
+    by(isTheirs ? storyFrom(now) : undefined, where);
   };
 
   const leavePlaces = () => {
@@ -244,8 +244,8 @@ export function ThreeTaps({
             ...(onNotAsked === undefined ? [] : [{ id: 'not', label: NOT_ASKED['a-time-when'] }]),
           ]}
           onAction={(id) => {
-            if (id === 'type') typeIt();
-            else onNotAsked?.();
+            if (id === 'type') leave(onType);
+            else if (onNotAsked !== undefined) leave(onNotAsked);
           }}
         />
       </div>

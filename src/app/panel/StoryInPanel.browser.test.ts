@@ -135,6 +135,40 @@ describe('the story card in the side panel', () => {
     await expect.element(page.getByText('3 of 3')).toBeVisible();
   });
 
+  it('is as they left it once they’ve looked back at the answer before it', async () => {
+    const choice = (label: string) => ({ label, value: label, chosen: false });
+    await besideAForm([
+      field('e1', 'First name'),
+      field('e3', 'Will you now or in the future require visa sponsorship?', {
+        kind: 'choice',
+        options: [choice('Yes'), choice('No')],
+      }),
+      field('e5', DISAGREED, { kind: 'longText', required: true }),
+    ]);
+    await userEvent.click(page.getByRole('button', { name: /No/ }));
+    await userEvent.click(page.getByRole('button', { name: ownChoices(DISAGREED).about.first[0] }));
+    await userEvent.fill(page.getByRole('textbox', { name: /^What did you do/ }), 'I rang');
+
+    await userEvent.click(page.getByRole('button', { name: 'Change my last answer' }));
+    await expect.element(page.getByText('2 of 3')).not.toBeInTheDocument();
+    await userEvent.click(page.getByRole('button', { name: 'Keep it' }));
+
+    await expect.element(page.getByText('2 of 3')).toBeVisible();
+    await expect.element(page.getByRole('textbox')).toHaveValue('I rang');
+  });
+
+  it('puts what they’d said in the question’s box where they say never to ask again', async () => {
+    const { world } = await besideAForm();
+    await userEvent.fill(line(), 'The rota was short.');
+    await fromMenu('Don’t ask me for stories again');
+
+    await expect
+      .element(page.getByRole('textbox', { name: DISAGREED }))
+      .toHaveValue('The rota was short.');
+    expect(world.turnedOff).toEqual(['a-time-when']);
+    expect(world.stories.map(([story]) => story.words)).toEqual(['The rota was short.']);
+  });
+
   it('asks the question as it always has where it’s skipped', async () => {
     const { world } = await besideAForm();
 
