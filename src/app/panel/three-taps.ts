@@ -56,9 +56,9 @@ export const NOTHING_YET: Telling = { given: {}, passed: [] };
  */
 const TELLS_IT = 12;
 
-/** The steps after this one that what they said at it tells too. */
+/** What the words they said at a step tell besides, for the steps after it. */
 function toldBy({ words, by }: Step, at: StepName): readonly StepName[] {
-  if (at === 'ended' || by === 'tap' || words.split(/\s+/u).length < TELLS_IT) return [];
+  if (by === 'tap' || words.split(/\s+/u).length < TELLS_IT) return [];
   if (at === 'started') return toldBesides(words);
   return saysItEnded(words) ? ['ended'] : [];
 }
@@ -93,7 +93,7 @@ export function withStep(
   const now = at === 'started' ? choices(step.words) : undefined;
   const told = toldBy(step, at);
   const stays = (each: StepName, { words, by }: Step): boolean => {
-    if (each === 'started' || by === 'them') return true;
+    if (by === 'them') return true;
     if (told.includes(each)) return false;
     return now === undefined || [...now[each].first, ...now[each].other].includes(words);
   };

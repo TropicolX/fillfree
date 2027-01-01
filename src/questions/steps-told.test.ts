@@ -14,6 +14,9 @@ describe('what their words for what was going on tell besides', () => {
       'We had a customer who came in and shouted at everyone about the tickets',
       'I joined the crew in May, and nobody had written anything down about the rota',
       'I was tired and my manager asked for the numbers again',
+      'I was out when he came and shouted at everyone in the shop',
+      'I was late because the bus stopped and waited for the bridge',
+      'I was new and my manager came in and shouted at all of us',
       'The crew was short on the night run and it all went fine in the end',
     ])
       expect(toldBesides(words), words).toEqual([]);
@@ -30,6 +33,8 @@ describe('what their words for what was going on tell besides', () => {
       'The skipper was ill, so I took the crossing. I’d never done it better.',
       'Our lead left, so I took over. We kept the old rota for a week.',
       'The ramp iced over, so I salted it. I told her the boat was late',
+      'The crane was late and the boat never came, so I rang the yard',
+      "I wasn't sure it'd hold and rang him to ask",
       'I built my own sheet beside theirs, and now we had two of them to fill in',
     ])
       expect(toldBesides(words), words).toEqual(['did']);
@@ -46,6 +51,7 @@ describe('what their words for what was going on tell besides', () => {
       'I rang the yard about the crane, and now they ring us',
       'I rang the yard about the crane. Eventually, after a week of it, it came.',
       'I rang the yard about the crane and it didn’t help',
+      'I rang the yard about the crane and we ended up hiring two',
       'I sat down with the new starters and finished up learning as much as they did, and I’ve learned to ask first',
       'Two people rang in sick. I moved onto picking myself. Every boat left on time.',
       "I wrote the code out again and it didn't work",

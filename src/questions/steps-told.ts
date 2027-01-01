@@ -29,7 +29,7 @@ const IT_ENDED = new RegExp(
     String.raw`(?<!\p{L})(?:in the end|eventually|finally|since then)(?!\p{L}|,? I(?!\p{L}))`,
     String.raw`(?<!\p{L})now,? (?:I (?:always|never|check|make|ask)|(?:we|it|they|every\p{L}+) (?!had|was|were|need|want))`,
     String.raw`(?<!\p{L})(?:ended up|I(?:’ve)? (?:learned|learnt|shipped|launched|delivered|finished|passed|won|made it))(?!\p{L})`,
-    String.raw`(?:[.!?,;:–—]|(?<!\p{L})(?:and|but|so|then|until|till|because))\s+(?:(?:and|but|so|then) )*${SOMEBODY} (?:(?:all|both|still|then|only|just|nearly|almost) )?${CAME_OUT}(?!\p{L})`,
+    String.raw`(?:[.!?,;:–—]|(?<!\p{L})(?:and|but|so|then|until|till|because))\s+${SOMEBODY} (?:(?:all|both|still|then|only|just|nearly|almost) )?${CAME_OUT}(?!\p{L})`,
   ].join('|'),
   'iu',
 );
