@@ -112,6 +112,8 @@ const LONGEST = 100;
 const FEWEST_WORDS = 4;
 /** The fewest moments of theirs worth showing in place of fillfree's own. */
 const FEWEST_MOMENTS = 2;
+/** The words with a capital that name nobody. */
+const DAYS = /^(?:(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)days?|I(?:’\p{L}+)?)$/u;
 
 const wordsIn = (text: string) => text.match(/[\p{L}\p{N}][\p{L}\p{N}’+#./-]*/gu) ?? [];
 
@@ -132,10 +134,8 @@ function canShow(line: string, known: ReadonlySet<string>): boolean {
   return (
     line.length <= LONGEST &&
     words.length >= FEWEST_WORDS &&
-    !/[\p{N}()[\]{}<>:;/—–]|[.!?] |\?$/u.test(line) &&
-    words
-      .slice(1)
-      .every((word) => !/^\p{Lu}/u.test(word) || /^I(?:’|$)/u.test(word) || known.has(word)) &&
+    !/[\p{N}()[\]{}<>:;/—–]| - |[.!?] |\?$/u.test(line) &&
+    words.slice(1).every((word) => !/^\p{Lu}/u.test(word) || DAYS.test(word) || known.has(word)) &&
     habitsIn(`${line}.`).length === 0
   );
 }
