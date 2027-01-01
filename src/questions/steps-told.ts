@@ -23,13 +23,21 @@ const theyDid = (done: string, who = '(?:I|we)') =>
   );
 const THEY_DID = theyDid(DONE);
 
+/** That there was a mistake, and not what it was: "I made a mistake in my first month." */
+const NAMED =
+  /(?<!\p{L})(?:made (?:\p{L}+ ){0,3}(?:mistake|error|mess)|(?:messed|screwed|slipped) up)(?!\p{L})/iu;
 /** The mistake itself: the first thing they did, or didn't. */
 const WENT_WRONG = theyDid(
   String.raw`(?:${DONE}|(?:forgot|missed|lost|broke|left|misread|misheard)(?!\p{L}))`,
   '(?:I|we)(?:’d|’ve)?',
 );
-/** Where a story of a mistake goes on to what they did about it. */
-const WENT_ON = /[.!?;]|(?<!\p{L})(?:so|but|then)(?!\p{L})/iu;
+/**
+ * What somebody does about a mistake: puts it right, or tells someone it touches. Any other thing
+ * they did may be the mistake still, as in "I ran the night rota. I booked the wrong day."
+ */
+const PUT_RIGHT = theyDid(
+  String.raw`(?:(?:told|rang|called|phoned|emailed|messaged|asked|warned|let|wrote to|spoke to|went to) (?:my|our|them|him|her|both|every|everyone|everybody|the(?! whole))|owned up|apologi[sz]ed|explained|admitted|fixed|restored|corrected|replaced|refunded|swapped|sorted|repaired|reverted|rolled|cleaned|undid|redid|rewrote|rebuilt|resent|went back|(?:put|took) (?:it|them|that|things)|sent (?:(?:them|him|her|out|round) )?(?:a|the) (?:new|right|correct|short))(?!\p{L})(?![^.!?,;]* (?:(?:a|the) wrong|by (?:mistake|accident))(?!\p{L}))`,
+);
 
 const SOMEBODY = String.raw`(?:it|we|they|he|she|this|that|both|all of it|every(?:one|body|thing)|no(?:body| one|thing)|(?:the|our|my|his|her|their) \p{L}+)`;
 const CAME_OUT = String.raw`(?:shipped|launched|delivered|finished|worked|held|sailed|made it|hit|won|lost|passed|failed|doubled|halved|saved|agreed|apologi[sz]ed|thanked|came (?:back|round|right)|went (?:live|out|ok|okay|fine|well|great|badly|wrong|smoothly|ahead|later|down|up|with)|got (?:done|sorted|fixed|through|there)|ran (?:ok|okay|fine|well|smoothly|on time|late)|(?:was|were) (?:ok|okay|fine|right|happy|pleased|sorted|fixed|done|ready|late|on time)|didn’t (?:work|help|happen|go)|never)`;
@@ -53,11 +61,9 @@ const NOT_SO = /(?:n’t|(?<!\p{L})(?:not|never|if|unless|would))(?!\p{L})/iu;
 
 /** What a story of a mistake says after the mistake, as that's no part of what they did about it. */
 function afterTheMistake(said: string): string {
-  const wrong = WENT_WRONG.exec(said);
-  if (wrong === null) return '';
-  const rest = said.slice(wrong.index + wrong[0].length);
-  const on = WENT_ON.exec(rest);
-  return on === null ? '' : rest.slice(on.index);
+  const told = said.replace(NAMED, 'was');
+  const wrong = WENT_WRONG.exec(told);
+  return wrong === null ? '' : told.slice(wrong.index + wrong[0].length);
 }
 
 /**
@@ -66,8 +72,9 @@ function afterTheMistake(said: string): string {
  */
 export function toldBesides(words: string, kind: StoryKind): readonly ('did' | 'ended')[] {
   const all = words.replaceAll('\x27', '’');
-  const said = kind === 'mistake' ? afterTheMistake(all) : all;
-  const did = THEY_DID.exec(said);
+  const isMistake = kind === 'mistake';
+  const said = isMistake ? afterTheMistake(all) : all;
+  const did = (isMistake ? PUT_RIGHT : THEY_DID).exec(said);
   // An ending comes after what they did about it: "the tests weren’t finished" is how it stood.
   if (did === null) return [];
   return saysItEnded(said.slice(did.index + did[0].length)) ? ['did', 'ended'] : ['did'];
