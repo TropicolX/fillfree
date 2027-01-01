@@ -378,6 +378,27 @@ describe('the request that tells a story', () => {
     expect(asked).toEqual(['Late.']);
   });
 
+  it('gives none back early where it says the facts are no answer, or hasn’t said they are', async () => {
+    const asked: string[] = [];
+    const isEnough = ({ sentences: [first] }: Version) => {
+      asked.push(first?.text ?? '');
+      return true;
+    };
+    const { versions } = VERSIONS;
+    for (const said of [
+      { fits: false, versions },
+      { versions, fits: true },
+    ]) {
+      const json = JSON.stringify(said);
+      const provider = scriptedProvider([{ typed: [json.slice(0, -1), json.slice(-1)] }]);
+      const { value } = await tellTask({ ...TELLING, asksFit: true }, isEnough).run(provider);
+      expect(value.versions).toEqual(versions);
+      expect(value.fits).not.toBe(!said.fits);
+    }
+    // The second's only once it has said so, last of all.
+    expect(asked).toEqual(['It sailed.']);
+  });
+
   it('reads one that’s typed again from its start', async () => {
     const isEnough = ({ sentences }: Version) => sentences.length === 2;
     const provider = scriptedProvider([]);

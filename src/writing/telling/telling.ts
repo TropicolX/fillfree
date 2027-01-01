@@ -323,14 +323,22 @@ function taskOf(telling: Telling): string {
     .join('\n\n');
 }
 
-/** Reads each version once the last of it is typed, and gives `found` them all at the first that's enough. */
+/** That it has said the facts answer the question, which comes before any version. */
+const IT_FITS = /"fits"\s*:\s*true/u;
+
+/**
+ * Reads each version once the last of it is typed, and gives `found` them all at the first that's
+ * enough. None where it was asked whether the facts answer the question and hasn't said they do.
+ */
 function untilEnough(
-  shape: z.ZodType<Version>,
+  { parts, asksFit }: Telling,
   isEnough: (version: Version) => boolean,
   found: (versions: Version[]) => void,
 ): (soFar: string) => void {
+  const shape = parts.length > 1 ? PartVersion : OneVersion;
   let read = 0;
   return (soFar) => {
+    if (asksFit === true && !IT_FITS.test(soFar)) return;
     const typed = itemsSoFar(soFar, 'versions');
     const isNew = typed.length > read;
     // Fewer than before where it was asked again and starts over.
@@ -375,7 +383,7 @@ export function tellTask(
         ...(signal === undefined ? {} : { signal }),
         ...(isEnough === undefined
           ? {}
-          : { onText: untilEnough(isSplit ? PartVersion : OneVersion, isEnough, early.resolve) }),
+          : { onText: untilEnough(telling, isEnough, early.resolve) }),
       });
       return Promise.race([
         whole,
