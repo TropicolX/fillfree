@@ -3,6 +3,7 @@ import { ProviderError } from '../../ai/errors';
 import { runTask, type Task } from '../../ai/run-task';
 import { scriptedProvider } from '../../ai/scripted-provider';
 import { BankEntry } from '../../bank/entry';
+import { EXAMPLES } from '../examples';
 import type { Answering, Told } from '../write';
 import { tellingOf, tellsStory, tellStory } from './tell';
 import type { Sentence } from './telling';
@@ -73,6 +74,8 @@ describe('what’s told as a story', () => {
     );
     for (const [other, why] of [
       [answering({}, { shelf: 'how-i-work' }), 'a note on how they work'],
+      [answering({}, { id: 'resume:0' }), 'a line of their resume'],
+      [answering({}, { id: 'tapped:0' }), 'a few taps'],
       [answering({ tone: 'brief and positive' }), 'one said again in a tone'],
       [answering({ theirParts: [{ part: 'Why?', words: 'I like it.' }] }), 'one with a part apart'],
       [answering({ leftToThem: ['Why?'] }), 'one with a part left to them'],
@@ -103,6 +106,11 @@ describe('what a story is told from', () => {
     ]);
   });
 
+  it('is only what they tapped, where they said nothing', () => {
+    const { facts } = tellingOf(answering({}, { words: '', taps: ['It worked'] }));
+    expect(facts).toEqual([{ tells: 'ended', text: 'It worked' }]);
+  });
+
   it('is never a private one', () => {
     expect(() => tellingOf(answering({}, { private: true }))).toThrow('never sent');
   });
@@ -120,6 +128,41 @@ describe('what a story is told from', () => {
     expect(parts).toEqual(['What did you do', 'How did it end?']);
     expect(where).toBe('Kelp Ferries');
     expect(also?.join('\n')).toContain('When: 2023');
+  });
+
+  it('has how to tell it: the tense, what they found wrong, and a sum or a number held back', () => {
+    const job = { where: { kind: 'job', name: 'Kelp Ferries' } };
+    const left = answering({ jobs: { now: [], left: ['Kelp Ferries'] } }, job);
+    expect(tellingOf(left)).toMatchObject({
+      also: ['Tell it in the past tense: they no longer work there.'],
+      unsent: { hasLeft: true },
+    });
+    const now = answering({ jobs: { now: ['Kelp Ferries'], left: [] } }, job);
+    expect(tellingOf(now).unsent?.hasLeft).toBe(false);
+    expect(tellingOf(answering({ found: 'long' })).also).toEqual([
+      expect.stringContaining('too long'),
+    ]);
+    const spent = answering({}, { words: 'I spent £42,000 on a ramp.' });
+    expect(tellingOf(spent).also).toEqual([expect.stringContaining('how big a sum')]);
+    const unsure = answering(
+      {},
+      {
+        words: 'I trained 14 deckhands.',
+        facts: [{ id: 'f1', text: 'trained 14 deckhands', confirmed: false }],
+      },
+    );
+    expect(tellingOf(unsure).also).toEqual([expect.stringContaining('didn’t confirm')]);
+    expect(tellingOf(answering()).also).toEqual([]);
+  });
+
+  it('has the job, the examples and how their answers opened', () => {
+    const job = { title: 'Purser', company: 'Kelpline', posting: 'You’ll run the desk.' };
+    const telling = tellingOf(answering({ shown: { job }, openings: ['When the ramp stuck'] }));
+    expect(telling).toMatchObject({
+      job,
+      examples: EXAMPLES,
+      unsent: { openings: ['When the ramp stuck'] },
+    });
   });
 
   it('shows two more stories at most, never this one nor a private one', () => {
@@ -141,6 +184,24 @@ describe('what a story is told from', () => {
     expect(stories).toEqual(['Story b.', 'Story c.']);
   });
 
+  it('shows no story with nothing said in it', () => {
+    const empty = entry({ id: 'a', words: '', taps: ['It worked'] });
+    expect(tellingOf(answering({ shown: { stories: [empty] } })).stories).toEqual([]);
+  });
+
+  it('shows the last four answers on the form', () => {
+    const beside = ['One.', 'Two.', 'Three.', 'Four.', 'Five.'];
+    expect(tellingOf(answering({ shown: { beside } })).beside).toEqual(beside.slice(1));
+  });
+
+  it('keeps the names of their jobs and what’s on their profile, in their other stories too', () => {
+    const shown = { stories: [entry({ id: 'b', words: 'I rang Harrow, then Pike, about it.' })] };
+    const { stories } = tellingOf(
+      answering({ shown, jobs: { now: ['Harrow'], left: [] }, named: ['Pike'] }),
+    );
+    expect(stories).toEqual(['I rang Harrow, then Pike, about it.']);
+  });
+
   it('says no name and no sum, in the story, their other stories or the answers beside it', () => {
     const { facts, stories, beside, unsent } = tellingOf(
       answering(
@@ -159,6 +220,28 @@ describe('what a story is told from', () => {
     expect(sent).toContain('My manager');
     // Kept for code, which is never sent.
     expect(unsent?.theirs).toContain('£42,000');
+  });
+
+  it('says no name and no sum in what they confirmed, their resume, how they write or what they changed', () => {
+    const paid = 'My manager Femi gave me £42,000 to spend.';
+    const telling = tellingOf(
+      answering(
+        { resume: paid, voice: [paid], changes: [{ drafted: paid, filled: paid }] },
+        { facts: [{ id: 'f1', text: paid, confirmed: true }] },
+      ),
+    );
+    const { facts, resume, voice, changes, unsent } = telling;
+    for (const sent of [
+      facts[1]?.text,
+      resume,
+      voice?.[0],
+      changes?.[0]?.drafted,
+      changes?.[0]?.filled,
+    ]) {
+      expect(sent).toContain('My manager');
+      expect(sent).not.toMatch(/Femi|42,000/);
+    }
+    expect(unsent?.theirs).toContain(paid);
   });
 
   it('is told in another order each time, and told close where that’s how they like it', () => {
@@ -197,6 +280,14 @@ describe('a story as an answer', () => {
     expect(asked[1]).not.toContain('"fits"');
   });
 
+  it('says eight things that were wrong at most', async () => {
+    const numbers = ['11', '12', '13', '14', '15', '16', '17', '18', '19'];
+    const invented = { sentences: numbers.map((number) => say(`I asked ${number} deckhands.`)) };
+    const { asked } = await told(answering(), { versions: [invented] }, { versions: [GOOD] });
+    const [, wrong = ''] = asked[1]?.split('none of this again:\n') ?? [];
+    expect(wrong.split('\n\n')[0]?.split('\n')).toHaveLength(8);
+  });
+
   it('is none after two tries, and none where the second fails', async () => {
     const none = { ok: false, why: 'none good enough' };
     const twice = await told(answering(), { versions: [MADE_UP] }, { versions: [MADE_UP] });
@@ -229,6 +320,25 @@ describe('a story as an answer', () => {
       words: GOOD.sentences.map(({ text }) => text).join(' '),
       broken: [expect.anything()],
     });
+  });
+
+  it('is the one of those that costs least, with the parts it leaves to them', async () => {
+    const question = `${QUESTION} What did you do, and what would you change? (10 words max)`;
+    const all = (...more: Sentence[]) => ({
+      sentences: [...GOOD.sentences, ...more].map((one) => ({ ...one, part: 1 })),
+    });
+    const neat = all(say('In the end, it taught me that a good plan matters most.'));
+    for (const versions of [
+      [neat, all()],
+      [all(), neat],
+    ]) {
+      const { answer } = await told(answering({ question }), { versions }, { versions });
+      expect(answer).toMatchObject({
+        ok: true,
+        words: GOOD.sentences.map(({ text }) => text).join(' '),
+        left: [expect.stringContaining('What would you change?')],
+      });
+    }
   });
 
   it('has the parts nothing they said answers, for them to add', async () => {
