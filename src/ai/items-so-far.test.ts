@@ -34,6 +34,13 @@ describe('the items typed so far', () => {
     expect(itemsSoFar('{ "versions" : [ ] }', 'versions')).toEqual([]);
   });
 
+  it('end before one that isn’t JSON', () => {
+    for (const bad of ['{"says":"Late",}', '{"says":"La\nte"}', '{"says":"Late"]'])
+      expect(itemsSoFar(`{"versions":[{"says":"On time"},${bad},{}]}`, 'versions'), bad).toEqual([
+        { says: 'On time' },
+      ]);
+  });
+
   it('are none where there’s no such list, or it’s only spoken of', () => {
     expect(itemsSoFar('', 'versions')).toEqual([]);
     expect(itemsSoFar('{"drafts":[{"says":"Late"}]}', 'versions')).toEqual([]);

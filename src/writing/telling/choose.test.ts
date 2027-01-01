@@ -382,6 +382,17 @@ describe('the one that’s taken', () => {
     expect(isGoodAsIs(looksBack, TELLING)).toBe(false);
     // What it keeps of what they gave is no excuse for it.
     expect(judged(looksBack, TELLING).cost).toBeLessThan(3);
+    // One with a part of the question left out waits too, as another may have answered it.
+    const parts = ['What happened?', 'What did you do?'];
+    const owned = say(`I should have asked sooner. ${DID.text}`, [2]);
+    const saidFor = (...of: number[]): Version => ({
+      sentences: [START, owned, END].map((one, at) => ({ ...one, part: of[at] ?? 1 })),
+    });
+    const half = judged(saidFor(1, 1, 1), { ...TELLING, parts });
+    expect(half).toMatchObject({ refused: [], left: ['What did you do?'] });
+    expect(half.against).toBeLessThanOrEqual(3);
+    expect(isGoodAsIs(saidFor(1, 1, 1), { ...TELLING, parts })).toBe(false);
+    expect(isGoodAsIs(saidFor(1, 2, 1), { ...TELLING, parts })).toBe(true);
   });
 
   it('has no pleasure on the end that they never said', () => {

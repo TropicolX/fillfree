@@ -291,10 +291,13 @@ function costOf({ sentences }: Version, words: string, telling: Telling): number
 /** The most that can count against one that's shown without waiting for another: one serious fault. */
 const LITTLE = 3;
 
-/** Whether a version is one to show as it is: nothing in it turned down, and little against it. */
+/**
+ * Whether a version is one to show as it is: nothing in it turned down, every part of the question
+ * answered, and little against it.
+ */
 export const isGoodAsIs = (version: Version, telling: Telling): boolean => {
-  const { refused, against } = judged(version, telling);
-  return refused.length === 0 && against <= LITTLE;
+  const { refused, left, against } = judged(version, telling);
+  return refused.length === 0 && left.length === 0 && against <= LITTLE;
 };
 
 /** The version to show: the best of those not turned down, or none. */

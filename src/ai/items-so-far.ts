@@ -1,6 +1,7 @@
 /**
  * The items typed so far of the list `name` holds, in JSON whose end is still missing: each whole
  * one, in order, and not the one being typed. What the list holds is objects, as every answer's is.
+ * One that isn't JSON ends it: whoever reads the whole answer turns that down, and says so.
  */
 export function itemsSoFar(json: string, name: string): unknown[] {
   const opens = new RegExp(String.raw`"${name}"\s*:\s*\[`).exec(json);
@@ -21,7 +22,12 @@ export function itemsSoFar(json: string, name: string): unknown[] {
       // The list's own end.
       if (depth === 0) break;
       depth -= 1;
-      if (depth === 0) items.push(JSON.parse(json.slice(start, marks.lastIndex)));
+      if (depth > 0) continue;
+      try {
+        items.push(JSON.parse(json.slice(start, marks.lastIndex)));
+      } catch {
+        break;
+      }
     }
   }
   return items;
