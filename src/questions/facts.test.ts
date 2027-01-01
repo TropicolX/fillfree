@@ -244,5 +244,10 @@ describe('the numbers in some words', () => {
     ]);
     // "tenía" isn't "ten": an accented letter is a letter too.
     expect([...numbersIn('Cada equipo tenía su idea. Tenía razón.')]).toEqual([]);
+    expect([...numbersIn('fifteen minutes, sixty boats and a dozen skippers')]).toEqual([
+      '15',
+      '60',
+      '12',
+    ]);
   });
 });

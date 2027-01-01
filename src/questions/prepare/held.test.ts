@@ -56,7 +56,15 @@ describe('the steps a card asks', () => {
       'all 28 crossings are on one list',
       GOOD,
     ]);
-    expect(names(['two lists, one for each pier', GOOD])).toHaveLength(2);
+    for (const counted of [
+      'it cut late boats by 5%',
+      'the list loads in 2.5 seconds',
+      'it took fifteen minutes off the turnaround',
+      'a dozen boats a day',
+    ]) {
+      expect(names([counted, GOOD, ALSO]), counted).toEqual([GOOD, ALSO]);
+    }
+    expect(names(['two lists, one for each pier', '4 of us read it', GOOD])).toHaveLength(3);
   });
 
   it('offers no address, no gap to fill in and no way out of its own', () => {
@@ -64,10 +72,26 @@ describe('the steps a card asks', () => {
       'see https://kelpline.example',
       'I asked [name] to check it',
       'None of these',
+      'None of the above happened',
       'Something else',
+      'Other',
+      'Other (please say)',
+      'Other - please say',
+      'N/A',
+      'Skip this',
       '',
     ]) {
       expect(names([not, GOOD, ALSO]), not).toEqual([GOOD, ALSO]);
+    }
+  });
+
+  it('keeps an answer that only starts as a way out does', () => {
+    for (const real of [
+      'other skippers see the plan before it goes out',
+      'skip-level chats once a month',
+      'Something else was using the berth',
+    ]) {
+      expect(names([real, GOOD]), real).toEqual([real, GOOD]);
     }
   });
 
@@ -78,6 +102,8 @@ describe('the steps a card asks', () => {
 
   it('says each thing once', () => {
     expect(names([GOOD, `${GOOD.toUpperCase()}!`, ALSO])).toEqual([GOOD, ALSO]);
+    const languages = ['never used C++', 'never used C#', 'never used C'];
+    expect(names(languages)).toEqual(languages);
   });
 
   it('has six choices at most, three where each is a scene to pick one of, and two steps', () => {

@@ -24,19 +24,22 @@ const nameOf = (words: string): string =>
     .replace(/^[-–•*]\s*/u, '')
     .replace(/(?<!\.)\.$/u, '');
 
-/** As compared: small letters and digits alone. */
+/** As compared: small letters and digits alone, and the marks that tell "C++" and "C#" from "C". */
 const plain = (words: string): string =>
   words
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .replace(/[^\p{L}\p{N}+#]+/gu, ' ')
     .trim();
 
 /** An address, a tag or words in brackets to fill in: nothing anybody says of their work. */
 const NOT_SAID = /https?:|www\.|@\w|[[\]{}<>]/u;
 
-/** The card adds its own way out to each step, so none comes from their AI. */
+/**
+ * The card adds its own way out to each step, so none comes from their AI. Only where nothing else
+ * is said after it: "other teams see it first" is an answer.
+ */
 const WAY_OUT =
-  /^(?:none of (?:these|the above)|something else|other|not applicable|n\/?a|skip)\b/i;
+  /^(?:none of (?:these|the above)\b|(?:something else|other|not applicable|n\/?a|skip(?: this)?)(?=\s*(?:[^\p{L}\p{N}\s-]|-\s|$)))/iu;
 
 /** What's on a poster and in no mouth: a virtue, a benefit, or "why, not just what". */
 const ON_A_POSTER = any(
@@ -45,9 +48,12 @@ const ON_A_POSTER = any(
   'clear communication|open communication|continuous improvement|a culture of|not (?:just|only)',
 );
 
-/** A number nobody said: the person would have to look it up before they could say it's so. */
+/**
+ * A number nobody said: the person would have to look it up before they could say it's so. One
+ * digit alone is counted on a hand, as "4 of us", and "5%" or "2.5" isn't.
+ */
 const countsUp = (words: string, known: ReadonlySet<string>): boolean =>
-  [...numbersIn(words)].some((number) => /\d{2}/.test(number) && !known.has(number));
+  [...numbersIn(words)].some((number) => !/^\d$/.test(number) && !known.has(number));
 
 /** One choice as the card shows it, or none where it isn't one to offer. */
 function choiceHeld(
