@@ -633,6 +633,7 @@ describe('what a draft made up', () => {
       ['Tell us about a difficult patient.', 'The patient'],
       ['How did you help a patient who was upset?', 'The patient'],
       ['Tell us about a very difficult patient.', 'The patient'],
+      ['How did you deal with an angry or upset patient?', 'The patient'],
       ['When did you improve patient safety?', 'The patient'],
       ['Tell us about a time a patient complained.', 'The patient'],
       ['How do you calm somebody down, such as a customer?', 'The customer'],
@@ -673,6 +674,7 @@ describe('what a draft made up', () => {
       ['What did you own in your last manager role?', 'My manager'],
       // What only sounds like somebody.
       ['Tell us about a time you had to be patient.', 'The patient'],
+      ['Tell us about a time you stayed patient.', 'The patient'],
       ['Tell us about a time a patient approach paid off.', 'The patient'],
       ['How do you cope, as a patient and caring nurse?', 'The patient'],
       ['Tell us about a client-side bug you fixed.', 'The client'],

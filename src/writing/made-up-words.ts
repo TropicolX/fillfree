@@ -41,7 +41,7 @@ const AT_WORK = [
 ].join('|');
 
 /** How a question says a patient, and not how somebody is: "a patient approach". */
-const A_PATIENT = String.raw`(?:an?|the|your|another|each|every|one) (?:\p{L}+ ){0,2}patient(?! (?:person|people|listener|teacher|manager|leader|nurse|colleague|approach|way|manner|attitude|style|tone|voice)(?!\p{L}))`;
+const A_PATIENT = String.raw`(?:an?|the|your|another|each|every|one) (?:(?:very|really|particularly|\p{L}+ (?:or|and)) )?(?:\p{L}+ )?patient(?! (?:person|people|listener|teacher|manager|leader|nurse|colleague|approach|way|manner|attitude|style|tone|voice)(?!\p{L}))`;
 
 /** Who a draft brings in. A kind of person that isn't here is one a story seldom gains. */
 export const PEOPLE: readonly Group[] = [
