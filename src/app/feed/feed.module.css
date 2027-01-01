@@ -150,6 +150,7 @@
 .list {
   position: relative;
   container: jobs / inline-size;
+  height: var(--rows);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -160,6 +161,7 @@
    ground, so one passing over another as the list changes hides its words. */
 .row {
   position: absolute;
+  inset-block-start: var(--over);
   inset-inline: calc(var(--space-4) * -1);
   display: flex;
   gap: var(--space-4);
@@ -471,6 +473,38 @@
 /* Its button is the taller, so their words are level. */
 .best .ways {
   align-items: baseline;
+}
+
+/* At 200% zoom a row hasn't the width for its job and its ways side by side: the ways go under the
+   job, level with its words, each row is as tall as what's in it, and they follow one another. */
+@media (width < 720px) {
+  .list {
+    height: auto;
+  }
+
+  .row {
+    position: relative;
+    inset-block-start: auto;
+    flex-wrap: wrap;
+    row-gap: var(--space-3);
+    height: auto;
+    margin-inline: calc(var(--space-4) * -1);
+    padding-block: var(--space-4);
+    inset-inline: auto;
+  }
+
+  .best {
+    margin-block-end: var(--space-2);
+  }
+
+  /* As wide as leaves the fit and the logo beside it, so the ways have no room there. */
+  .job {
+    flex-basis: calc(100% - var(--feed-fit) - var(--feed-mark) - 2 * var(--space-4));
+  }
+
+  .ways {
+    flex-basis: 100%;
+  }
 }
 
 /* A way on, and where it failed, its code under it. */

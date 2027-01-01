@@ -1,7 +1,7 @@
 import { createElement, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import '../ui/tokens.css';
 import '../ui/base.css';
@@ -195,6 +195,10 @@ it('says over every page that the browser’s offline, and what still works, onl
 });
 
 describe('the rail’s look', () => {
+  // A window as the dashboard's is: in one as narrow as the tests', the rail is over the page.
+  beforeEach(() => page.viewport(1_280, 900));
+  afterEach(() => page.viewport(414, 896));
+
   /** A colour token as the browser gives a computed colour. */
   const token = (name: string) => {
     const hex = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -230,6 +234,33 @@ describe('the rail’s look', () => {
       window.scrollTo(0, 0);
       await page.viewport(414, 896);
     }
+  });
+
+  it('goes over the page at 200% zoom, its links side by side, and leaves the page the window', async () => {
+    await page.viewport(640, 450);
+    location.hash = '#/jobs';
+    const words: ReactNode = createElement('p', null, 'The page');
+    const pages = Object.fromEntries(ROUTES.map((each) => [each, words])) as Record<
+      Route,
+      ReactNode
+    >;
+    const host = document.createElement('div');
+    document.body.append(host);
+    root = createRoot(host);
+    flushSync(() => {
+      root?.render(createElement(Shell, { pages }));
+    });
+    await expect.element(link('Jobs')).toBeVisible();
+
+    const box = (element: Element) => element.getBoundingClientRect();
+    expect(box(link('Applications').element()).top).toBe(box(link('Jobs').element()).top);
+    const main = box(page.getByRole('main').element());
+    expect(main.top).toBeGreaterThanOrEqual(box(link('Settings').element()).bottom);
+    expect(main.width).toBeGreaterThan(600);
+    expect(document.documentElement.scrollWidth).toBe(innerWidth);
+    // The chip alone marks the page it's on: there's no edge for the bar.
+    const { content } = getComputedStyle(link('Jobs').element(), '::before');
+    expect(content).toBe('none');
   });
 
   it('leaves every page’s head to the page, Settings’ and the report’s too', async () => {

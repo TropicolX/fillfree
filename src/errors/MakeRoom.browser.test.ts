@@ -108,7 +108,7 @@ describe('what didn’t save, with no room on the computer', () => {
     await dialog().getByRole('button', { name: 'Clear those jobs' }).click();
 
     const made = page.getByRole('status').filter({ hasText: 'There’s room now.' });
-    await expect.element(made).toHaveTextContent('There’s room now. Try that again.');
+    await expect.element(made).toHaveTextContent('There’s room now.');
     await expect.element(made).toHaveFocus();
     expect(clearJobs).toHaveBeenCalledTimes(1);
     expect(dialog().elements()).toEqual([]);

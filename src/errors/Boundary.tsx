@@ -23,6 +23,8 @@ interface Props extends Shown {
   children: ReactNode;
   /** What goes round what's said: a page's head, for the page to keep its name. */
   around?: (said: ReactNode) => ReactNode;
+  /** Told as it fails, to end what it was showing: nothing goes on with no way to stop it. */
+  onFail?: () => void;
   /** Whether fillfree was updated under the page; asked as it fails. */
   updated?: () => boolean;
 }
@@ -37,6 +39,7 @@ export class Boundary extends Component<Props, { failed?: 'updated' | 'unloaded'
 
   override componentDidCatch(error: unknown) {
     logger.error('A page’s own code failed', error);
+    this.props.onFail?.();
     if ((this.props.updated ?? isUpdated)()) this.setState({ failed: 'updated' });
   }
 

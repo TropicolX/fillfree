@@ -10,7 +10,7 @@ import type { ResumeSummary } from '../../resume/summary';
 import { ERRORS } from '../../errors/errors';
 import { ResumeError } from '../../resume/text';
 import type { SettingsRepository } from '../../storage/settings';
-import { Highlighter, PanelLogo } from '../../ui/components/Brand';
+import { Highlighter } from '../../ui/components/Brand';
 import { Button } from '../../ui/components/Button';
 import { AiStep, type AiRead } from './AiStep';
 import { ConnectKey } from './ConnectKey';
@@ -26,6 +26,7 @@ import { SoFar, type SoFarStep } from './SoFar';
 import { settingsAt } from '../router';
 import { connectionName } from '../settings/connection-name';
 import { StepBar } from './StepBar';
+import { SetupPage } from './SetupPage';
 import { StepPage } from './StepPage';
 import { AnswerOnce } from './AnswerOnce';
 import { useFinishedSteps } from './finished';
@@ -1012,33 +1013,23 @@ export function Onboarding({
   ) : undefined;
   if (step) {
     return (
-      <div className={styles['page']}>
-        <header className={styles['header']}>
-          <PanelLogo />
-        </header>
-        <main className={styles['panel']}>
-          <p className={styles['eyebrow']}>Your AI</p>
-          {step}
-        </main>
-      </div>
+      <SetupPage>
+        <p className={styles['eyebrow']}>Your AI</p>
+        {step}
+      </SetupPage>
     );
   }
   return (
-    <div className={styles['page']}>
-      <header className={styles['header']}>
-        <PanelLogo />
-      </header>
-      <main className={styles['panel']}>
-        <h1 className={styles['title']}>This step isn’t here.</h1>
-        <p className={styles['lead']}>
-          The address may be from an older fillfree. The dashboard has everything.
-        </p>
-        <div className={styles['actions']}>
-          <Button variant="secondary" onPress={openDashboard}>
-            Open the dashboard
-          </Button>
-        </div>
-      </main>
-    </div>
+    <SetupPage>
+      <h1 className={styles['title']}>This step isn’t here.</h1>
+      <p className={styles['lead']}>
+        The address may be from an older fillfree. The dashboard has everything.
+      </p>
+      <div className={styles['actions']}>
+        <Button variant="secondary" onPress={openDashboard}>
+          Open the dashboard
+        </Button>
+      </div>
+    </SetupPage>
   );
 }

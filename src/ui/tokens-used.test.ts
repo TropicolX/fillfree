@@ -17,6 +17,8 @@ const SET_AT_RUN_TIME: Readonly<Record<string, string>> = {
   '--fit': 'FitScore, on a row’s bar, as far as its fill runs',
   '--pinned-height':
     'PanelFooter, on the panel’s footer while it’s pinned, as tall as it is with its fade',
+  '--rows': 'FeedList, on the list, how tall its rows are together',
+  '--over': 'FeedList, on a job’s row, how tall the rows over it are together',
   '--share': 'Progress, on a target’s bar past 15, and FieldWall, on a field, as far as each fills',
   '--turn':
     'FieldWall, on a field, its turn to rise in, and Loading, on a line, its turn to fill in',

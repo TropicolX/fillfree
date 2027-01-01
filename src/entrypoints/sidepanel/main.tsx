@@ -61,7 +61,7 @@ import { RecordsRepository } from '../../tracker/records-repository';
 import { toldTo } from '../../tracker/told';
 import { formIn, lookBeside, ringLine, watchBeside, watchOpened } from '../../app/panel/beside';
 import { holdRings } from '../../app/panel/rings';
-import { SidePanel } from '../../app/SidePanel';
+import { PanelSaid, SidePanel } from '../../app/SidePanel';
 import { Boundary } from '../../errors/Boundary';
 import { ClearableHere } from '../../errors/MakeRoom';
 import { DashboardAddress } from '../../errors/Failure';
@@ -622,7 +622,15 @@ async function start() {
                   <ClearableHere.Provider
                     value={clearableIn(getDb(), browser.runtime.getURL('/dashboard.html'))}
                   >
-                    <Boundary step="form">
+                    <Boundary
+                      step="form"
+                      around={(said) => <PanelSaid>{said}</PanelSaid>}
+                      onFail={() => {
+                        // A run's "Stop" went with the panel.
+                        application.stop();
+                        agent.stop();
+                      }}
+                    >
                       <SidePanel
                         notice={(alone) => (
                           <FinishSetupInPanel

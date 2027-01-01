@@ -509,7 +509,7 @@ export const ERRORS = {
   pageBroke: {
     code: 'E705',
     cause: 'One of fillfree’s own pages failed as it was drawn.',
-    words: 'This page stopped working. Reload the page to try again.',
+    words: 'fillfree stopped working here. Reload the page to try again.',
   },
   pageUnloaded: {
     code: 'E706',

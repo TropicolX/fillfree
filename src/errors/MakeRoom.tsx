@@ -77,7 +77,7 @@ export function MakeRoom({
   if (stands === 'made') {
     return (
       <p ref={made} role="status" tabIndex={-1} className={styles['made']}>
-        There’s room now. Try that again.
+        There’s room now.
       </p>
     );
   }

@@ -18,6 +18,7 @@ import { withJobsInWorker } from '../../app/feed/jobs-worker';
 import { listAhead } from '../../app/feed/list-ahead';
 import { comingNow } from '../../job-board/coming';
 import { Onboarding } from '../../app/onboarding/Onboarding';
+import { SetupPage } from '../../app/onboarding/SetupPage';
 import { Boundary } from '../../errors/Boundary';
 import { ClearableHere } from '../../errors/MakeRoom';
 import { DashboardAddress, ShownAt } from '../../errors/Failure';
@@ -111,7 +112,7 @@ async function start() {
                     value={clearableIn(getDb(), browser.runtime.getURL('/dashboard.html'))}
                   >
                     <ShownAt.Provider value={{ step: 'onboarding' }}>
-                      <Boundary step="onboarding">
+                      <Boundary step="onboarding" around={(said) => <SetupPage>{said}</SetupPage>}>
                         <Onboarding
                           connections={connections}
                           settings={settings}

@@ -47,6 +47,30 @@ import savingStyles from './panel/saving.module.css';
  * header); beside anything else, a way to start. On LinkedIn it holds everything fillfree shows
  * (SPEC 2.6).
  */
+/** The header's control while nothing runs: the way to the dashboard. */
+const ToDashboard = () => (
+  <Button
+    variant="secondary"
+    compact
+    onPress={() => {
+      void browser.tabs.create({ url: browser.runtime.getURL('/dashboard.html') });
+    }}
+  >
+    Dashboard
+  </Button>
+);
+
+/** What's said in the panel's place where its own code fails, its header over it. */
+export const PanelSaid = ({ children }: { children: ReactNode }) => (
+  <div className={styles['panel']}>
+    <header className={styles['header']}>
+      <PanelLogo />
+      <ToDashboard />
+    </header>
+    <main className={styles['body']}>{children}</main>
+  </div>
+);
+
 const NO_AGENT: AgentShown = { state: { is: 'ready' }, title: '' };
 const unsubscribed = () => () => undefined;
 
@@ -306,15 +330,7 @@ export function SidePanel({
             Stop
           </Button>
         ) : (
-          <Button
-            variant="secondary"
-            compact
-            onPress={() => {
-              void browser.tabs.create({ url: browser.runtime.getURL('/dashboard.html') });
-            }}
-          >
-            Dashboard
-          </Button>
+          <ToDashboard />
         )}
       </header>
       <main ref={body} className={styles['body']} data-glide-rows>

@@ -7,6 +7,7 @@ import '../ui/tokens.css';
 import '../ui/base.css';
 import { Shell } from '../app/Shell';
 import { ROUTES, type Route } from '../app/router';
+import { PanelSaid } from '../app/SidePanel';
 import { Boundary } from './Boundary';
 import { expectReportIt } from './report-it.fixture';
 
@@ -54,7 +55,7 @@ describe('a page whose own code fails', () => {
     draw(broken(new TypeError('x is undefined')));
     await expect
       .element(page.getByRole('alert'))
-      .toHaveTextContent('This page stopped working.fillfree hasn’t deleted anything.');
+      .toHaveTextContent('fillfree stopped working here.fillfree hasn’t deleted anything.');
     await expect.element(page.getByRole('button', { name: 'Reload' })).toBeVisible();
     await expectReportIt('E705', 'documents');
   });
@@ -78,6 +79,27 @@ describe('a page whose own code fails', () => {
     await expect.element(page.getByRole('link', { name: 'Report it' })).not.toBeInTheDocument();
   });
 
+  it('says it under the side panel’s header, once what ran there has been ended', async () => {
+    const onFail = vi.fn();
+    draw(
+      createElement(
+        Boundary,
+        {
+          step: 'form',
+          around: (said) => createElement(PanelSaid, null, said),
+          onFail,
+          children: null,
+        },
+        createElement(Broken, { with: new Error('No.') }),
+      ),
+    );
+    expect(onFail).toHaveBeenCalledOnce();
+    await expect
+      .element(page.getByRole('main').getByRole('alert'))
+      .toMatchTextContent(/^fillfree stopped working here\./);
+    await expect.element(page.getByRole('button', { name: 'Dashboard' })).toBeVisible();
+  });
+
   it('takes its own page alone: the rail still goes to the others, and they work', async () => {
     const pages = Object.fromEntries(
       ROUTES.map((each) => [
@@ -91,7 +113,7 @@ describe('a page whose own code fails', () => {
     draw(createElement(Shell, { pages }));
     await expect.element(page.getByRole('heading', { level: 1, name: 'Documents' })).toBeVisible();
     await expect
-      .element(page.getByRole('heading', { name: 'This page stopped working.' }))
+      .element(page.getByRole('heading', { name: 'fillfree stopped working here.' }))
       .toBeVisible();
 
     await page.getByRole('link', { name: 'Stories' }).click();
