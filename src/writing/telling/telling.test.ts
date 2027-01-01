@@ -90,6 +90,7 @@ describe('the request that tells a story', () => {
     expect(said.user).toContain('1. In their own words: Nobody was down, so I asked.');
     // Their words are kept, and what they tapped, which is fillfree's words, is said in others.
     expect(said.user).toContain('keep the ones that sound like them');
+    expect(said.user).toContain('joined to what they chose to do');
     expect(user).toContain('in other plain words than theirs');
   });
 

@@ -19,6 +19,18 @@ describe('how long an answer runs', () => {
     expect(asked(200)).toEqual([128, 160]);
   });
 
+  it('is theirs and a thought more where they told it in their own words', () => {
+    const told = (facts: number, ...rules: readonly Rule[]) =>
+      lengthFor([words(facts)], rules, true);
+    expect(told(87)).toEqual([84, 105]);
+    expect(told(50)).toEqual([50, 70]);
+    // Still an answer's length where they said little, and no more than anybody types.
+    expect(told(6)).toEqual([40, 56]);
+    expect(told(200)).toEqual([128, 160]);
+    // And never over what the form asks.
+    expect(told(87, { kind: 'most-words', count: 60 })).toEqual([43, 54]);
+  });
+
   it('is less in a small box, by its characters', () => {
     const [least, most] = asked(45, { kind: 'most-characters', count: 300 });
     expect([least, most]).toEqual([36, 45]);

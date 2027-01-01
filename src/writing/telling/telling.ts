@@ -223,7 +223,7 @@ const OWNING =
 const FACTS_IN = {
   taps: 'Use every fact, down to the small particulars, in other plain words than theirs where you can do it without making it neater or vaguer.',
   'their words':
-    'Use every fact that matters to the question, down to the small particulars. Where they told it in their own words, those are the best there are: keep the ones that sound like them, start where they start, and only put right what’s wrong. They’ve said what they thought, so add one thing from their head at most, in the middle, and nothing where it’s already there.',
+    'Use every fact that matters to the question, down to the small particulars. Where they told it in their own words, those are the best there are: keep the ones that sound like them, start where they start, and only put right what’s wrong. Add one thing from their head at most, and put it where it counts: joined to what they chose to do, as why they went that way, which is what whoever’s hiring looks for. Nothing where they’ve said why already. Every other sentence is theirs, told once and no longer than they told it.',
 } as const;
 
 /** A rule of the question's that how many words it runs to doesn't carry. */
