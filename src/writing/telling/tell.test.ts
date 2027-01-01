@@ -247,7 +247,6 @@ describe('what a story is told from', () => {
         { shown: { ...shown, beside: [...shown.beside, 'My manager Femi and my cousin Ada.'] } },
         { words: 'Femi was off, so Ada opened the ramp.' },
       ),
-      answering({ shown, resume: 'I worked with my manager Femi and my cousin Ada.' }),
       answering(
         { shown },
         {
@@ -289,36 +288,67 @@ describe('what a story is told from', () => {
     expect(facts[0]?.text).not.toContain('cousin');
   });
 
-  it('says who somebody is where one story does, whatever another says of the name', () => {
-    const asked = { words: 'Ruby asked me to open the ramp.' };
+  it('keeps a name in the one story they said to, and says who it is in every other', () => {
+    const asked = 'Ruby asked me to open the ramp.';
     const ruby = (as: string | null) => [{ name: 'Ruby', as }];
+    const words = 'I wrote it in Ruby.';
     for (const as of [null, 'Ruby']) {
-      const other = entry({ id: 'b', words: 'I wrote it in Ruby.', people: ruby(as) });
-      const from = answering(
-        { shown: { stories: [other] } },
-        { ...asked, people: ruby('my manager') },
-      );
-      expect(tellingOf(from).facts[0]?.text).toBe('My manager asked me to open the ramp.');
-      // And kept where none says.
-      const kept = answering({ shown: { stories: [other] } }, { ...asked, people: ruby(as) });
-      expect(tellingOf(kept).facts[0]?.text).toBe(asked.words);
+      const other = entry({ id: 'b', words, people: ruby(as) });
+      const of = (people: ReturnType<typeof ruby>) => {
+        const { facts, stories } = tellingOf(
+          answering({ shown: { stories: [other] } }, { words: asked, people }),
+        );
+        return [facts[0]?.text, stories];
+      };
+      expect(of(ruby('my manager'))).toEqual(['My manager asked me to open the ramp.', [words]]);
+      expect(of(ruby(as))).toEqual([asked, [words]]);
+      // Nothing said of them in this one, so nobody's name is kept in it.
+      expect(of([])).toEqual(['Someone asked me to open the ramp.', [words]]);
     }
   });
 
-  it('never takes a job’s title on the resume for a person, and still hides one named there', () => {
-    const resume = (who: string) => `Ran the desk and reported to ${who}.\nCrew Manager, Harrow`;
-    const from = (who: string, words: string) => {
-      const telling = tellingOf(answering({ resume: resume(who) }, { words }));
-      return [telling.facts[0]?.text, telling.resume];
-    };
-    const asked = 'The ramp stuck, so I asked our Duty Manager for help.';
-    for (const title of ['Operations Manager', 'Kelp Desk Supervisor'])
-      expect(from(title, asked)).toEqual([asked, resume(title)]);
-    for (const name of ['Femi Bello', 'Officer Bello'])
-      expect(from(name, `The ramp stuck, and only ${name} had the key.`)).toEqual([
-        'The ramp stuck, and only someone had the key.',
-        resume('someone'),
-      ]);
+  it('says two people of one name by who each is in the story they’re in', () => {
+    const femi = (as: string) => [{ name: 'Femi', as }];
+    const other = entry({ id: 'b', words: 'I rang Femi.', people: femi('my cousin') });
+    const { facts, stories } = tellingOf(
+      answering(
+        { shown: { stories: [other] } },
+        { words: 'I asked Femi.', people: femi('my manager') },
+      ),
+    );
+    expect([facts[0]?.text, stories]).toEqual(['I asked my manager.', ['I rang my cousin.']]);
+  });
+
+  it('says who somebody is, though another story keeps part of their name', () => {
+    const other = entry({
+      id: 'b',
+      words: 'I rang Femi.',
+      people: [{ name: 'Femi', as: 'Femi' }],
+    });
+    for (const story of [
+      {
+        words: 'Femi Bello asked me to open the ramp.',
+        people: [{ name: 'Femi Bello', as: 'my manager' }],
+      },
+      { words: 'My manager Femi asked me to open the ramp.' },
+    ]) {
+      const { facts, stories } = tellingOf(answering({ shown: { stories: [other] } }, story));
+      expect(facts[0]?.text).toBe('My manager asked me to open the ramp.');
+      expect(stories).toEqual(['I rang Femi.']);
+    }
+  });
+
+  it('hides a name on the resume, and never changes a story by what’s read as one there', () => {
+    const resume = 'I coached Kelp pickers.\nReported to Femi Bello.\nCrew Manager, Harrow';
+    const words = 'The ramp stuck, so I asked our Duty Manager and moved the Kelp cars.';
+    const telling = tellingOf(answering({ resume }, { words }));
+    expect(telling.facts[0]?.text).toBe(words);
+    expect(telling.resume).toBe(
+      'I coached someone pickers.\nReported to someone else.\nCrew Manager, Harrow',
+    );
+    // Somebody the story says who they are is said so on the resume too.
+    const known = answering({ resume }, { words: 'My manager Femi Bello had the key.' });
+    expect(tellingOf(known).resume).toContain('Reported to my manager.');
   });
 
   it('never takes the company it’s for for a person', () => {
