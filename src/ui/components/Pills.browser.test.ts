@@ -205,6 +205,7 @@ describe('pill answers, picked or ticked', () => {
     const [plain, unticked] = [ground(pill), ground(box)];
     const check = () => getComputedStyle(pill.querySelector('svg') ?? pill).opacity;
     expect(check()).toBe('0');
+    expect(pill.querySelectorAll('svg')).toHaveLength(1);
     // The box is at the start of its first line.
     expect(box.getBoundingClientRect().right).toBeLessThan(
       page.getByText('Hispanic or Latino').element().getBoundingClientRect().left,

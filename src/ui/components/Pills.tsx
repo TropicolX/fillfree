@@ -137,7 +137,7 @@ export function Pills({
                 words
               ) : (
                 <>
-                  <span className={styles['name']}>{words}</span>{' '}
+                  <span className={styles['name']}>{words}</span>
                   <span className={styles['more']}>{more}</span>
                 </>
               )}
