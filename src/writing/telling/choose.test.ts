@@ -185,6 +185,26 @@ describe('a version', () => {
     expect(why(withMore('There were 40 cars waiting.'), { facts })).toEqual(['a number']);
   });
 
+  it.each([
+    [
+      'Spanish',
+      'un cliente recibió el pedido equivocado',
+      'le pedí a un compañero que lo cambiara',
+    ],
+    ['German', 'falsche Bestellung', 'einen Kollegen gebeten, sie zu tauschen'],
+  ])('takes an English answer to a story told in a line of %s', (_, started, did) => {
+    const facts = [
+      { tells: 'started' as const, text: started },
+      { tells: 'did' as const, text: did },
+    ];
+    const order = [
+      say('A customer got the wrong order.', [1]),
+      say('I asked a colleague to swap it.', [2]),
+    ];
+    expect(why({ sentences: order }, { facts })).toEqual([]);
+    expect(why({ sentences: order.slice(0, 1) }, { facts })).toEqual(['a fact left out']);
+  });
+
   it('is held to their words where a few of them are another language’s too', () => {
     const facts = [
       'two customers had come in late',

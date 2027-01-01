@@ -89,6 +89,12 @@ describe('the habits that give an answer away', () => {
         `It was an efficient way to dry it. ${plain}`,
       ],
       [
+        'a reason by what they didn’t want',
+        `I rang the deck because I didn’t want the cars to slide. ${plain}`,
+        `We did not want to guess, so we rang the deck. ${plain}`,
+        `I just didn’t want a queue there, honestly. ${plain}`,
+      ],
+      [
         'written punctuation',
         `The ramp was wet; the cars were waiting. ${plain}`,
         `There was one thing to do: salt it. ${plain}`,
@@ -113,6 +119,8 @@ describe('the habits that give an answer away', () => {
     // An amount isn't a boast, nor is "better than it was" a twist.
     expect(habits(`I told more than 40 cars the wrong ramp. ${plain}`)).toEqual([]);
     expect(habits(`${plain} It was better than it was.`)).toEqual([]);
+    // Somebody else not wanting it is part of what happened.
+    expect(habits(`The mate didn’t want to wait, so I rang the deck. ${plain}`)).toEqual([]);
     // Nothing went wrong, so nothing is an apology.
     expect(habits(`We sold more tickets than the week before. ${plain}`)).toEqual([]);
   });
@@ -152,6 +160,20 @@ describe('the habits that give an answer away', () => {
     expect(habits('The gate broke. They thanked me and it taught me to look down.', told)).toEqual(
       [],
     );
+  });
+
+  it('aren’t a reason by what they didn’t want where they gave one, however they typed it', () => {
+    const answer = 'I rang the deck because I didn’t want the cars to slide.';
+    for (const theirs of [
+      'I didn\x27t want the cars to slide',
+      'I did not want the cars to slide',
+      'I really didn’t want them to slide',
+      'we didn’t want that',
+      'I didnt want the cars to slide',
+    ])
+      expect(habits(answer, theirs)).toEqual([]);
+    for (const theirs of ['The mate didn’t want to wait', 'I wanted the cars to stay put'])
+      expect(habits(answer, theirs)).toEqual(['a reason by what they didn’t want']);
   });
 
   it('are the AI’s beside theirs, as only a phrase they said is passed over', () => {
@@ -211,6 +233,12 @@ describe('the habits that give an answer away', () => {
 });
 
 describe('whether an answer reads as a machine’s', () => {
+  it('isn’t for what somebody didn’t want alone, which only costs it a little', () => {
+    const one = habitsIn('I rang the deck, as I didn’t want the cars to slide.');
+    expect(habitsCost(one)).toBe(1);
+    expect(readsAsMachine(one)).toBe(false);
+  });
+
   it('is what its habits cost together, as one alone is something people do', () => {
     expect(readsAsMachine([])).toBe(false);
     expect(readsAsMachine(habitsIn('I once ran a ramp alone.'))).toBe(false);
