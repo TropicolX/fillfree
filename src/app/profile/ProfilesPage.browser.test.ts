@@ -607,7 +607,7 @@ describe('the Profiles page', () => {
     await userEvent.click(remove);
     await expect
       .element(page.getByRole('alert'))
-      .toHaveTextContent('fillfree couldn’t remove it. Try again.');
+      .toHaveTextContent('fillfree couldn’t remove that line. Try again.');
     await expectReportIt('E716', 'profiles');
     await expect.element(remove).toHaveFocus();
     await expect.element(page.getByRole('button', { name: 'Done' })).toBeVisible();
@@ -625,7 +625,7 @@ describe('the Profiles page', () => {
     await userEvent.click(page.getByRole('button', { name: 'Remove this role' }));
     await userEvent.click(page.getByRole('button', { name: 'Undo' }));
     await expect
-      .element(page.getByText('fillfree couldn’t put it back. Try again. Code E717.'))
+      .element(page.getByText('fillfree couldn’t put that line back. Try again. Code E717.'))
       .toBeVisible();
     await userEvent.click(page.getByRole('button', { name: 'Undo' }));
     await expect

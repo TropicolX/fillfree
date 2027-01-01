@@ -521,8 +521,8 @@ export function tapping(
       if (now === undefined || site === undefined || address === undefined) return;
       const at = slot(address);
       const step = sites.get(at);
-      // Asked again after a no at the browser, as the question stays.
-      if (step?.step !== 'ask' && step?.step !== 'refused') return;
+      // Asked again after a no at the browser, as the question stays, and after it couldn't be read.
+      if (step?.step !== 'ask' && step?.step !== 'refused' && step?.step !== 'failed') return;
       const { domain } = step;
       const read = site.read(address, applicationAt(address, now.seen.title));
       siteNow(address, at, { domain, step: 'reading' });
@@ -551,8 +551,8 @@ export function tapping(
       if (now === undefined || webSearch === undefined || address === undefined) return;
       const at = slot(address);
       const step = searches.get(at);
-      if (step?.step !== 'ask') return;
-      const { name } = step;
+      if (step?.step !== 'ask' && step?.step !== 'failed') return;
+      const { name, account, price } = step;
       searchNow(address, at, { name, step: 'searching' });
       void webSearch
         .run(address, applicationAt(address, now.seen.title))
@@ -563,7 +563,7 @@ export function tapping(
             at,
             result.read
               ? { name, step: 'read', hooks: result.hooks, planted: result.planted }
-              : { name, step: 'failed' },
+              : { name, step: 'failed', account, price },
           );
         });
     },

@@ -142,6 +142,8 @@ export interface PanelServices {
   formIn: (tabId: number, frame: string) => FormPage;
   /** Loads a tab again. */
   reload: (tabId: number) => void;
+  /** Whether a tab's page holds anything a person put in (`holdsTyped`). */
+  typedIn: (tabId: number) => Promise<boolean>;
   /** Opens an address in a tab, as a link pressed there does; left out where it can't. */
   go?: (tabId: number, address: string) => void;
   /** Keeps a profile's resume as a file, for the forms to come; left out where nothing is kept. */

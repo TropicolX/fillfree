@@ -27,6 +27,7 @@ function beside() {
       fill: () => Promise.reject(new Error()),
     }),
     reload: () => undefined,
+    typedIn: () => Promise.resolve(false),
   });
   return { app, asks };
 }

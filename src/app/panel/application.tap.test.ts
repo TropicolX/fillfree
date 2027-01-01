@@ -717,15 +717,18 @@ describe('the company’s hooks on the why card', () => {
       }
     });
 
-    it('asks again after a no at the browser, and reads it on a yes', async () => {
+    it.each([
+      ['asks again after a no at the browser, and reads it on a yes', 'refused', 'refused'],
+      ['reads it again at a press, once it couldn’t be read', { read: false }, 'failed'],
+    ] as const)('%s', async (_what, first, step) => {
       const made = beside(POSTING);
       made.world.sites[POSTING] = { domain: DOMAIN, allowed: false };
-      made.world.siteReads[POSTING] = 'refused';
+      made.world.siteReads[POSTING] = first;
       made.app.start();
       await settled();
       made.app.readSite();
       await settled();
-      expect(siteNow(made)).toEqual({ domain: DOMAIN, step: 'refused' });
+      expect(siteNow(made)).toEqual({ domain: DOMAIN, step });
 
       made.world.siteReads[POSTING] = { read: true, hooks: [ON_SITE], planted: [] };
       made.app.readSite();

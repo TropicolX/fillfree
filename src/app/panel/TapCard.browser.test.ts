@@ -939,6 +939,9 @@ describe('a why card’s look at the company’s site', () => {
     render([], { domain: DOMAIN, step: 'failed' });
     await expect.element(page.getByRole('status')).toHaveTextContent(`${DOMAIN} couldn’t be read.`);
     await expectReportIt('E601', 'form');
+    await expect
+      .element(page.getByRole('button', { name: 'Try again' }))
+      .toHaveAccessibleDescription(`${DOMAIN} couldn’t be read.`);
     render([], { domain: DOMAIN, step: 'read', hooks: [], planted: [] });
     await expect
       .element(page.getByRole('status'))

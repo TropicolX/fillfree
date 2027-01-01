@@ -20,7 +20,8 @@ export type SearchStep = { name: string } &
     | { step: 'ask'; account: string; price?: number | undefined }
     | { step: 'searching' }
     | { step: 'read'; hooks: readonly Hook[]; planted: readonly PlantedInstruction[] }
-    | { step: 'failed' }
+    /** With what another try costs, as the first was asked. */
+    | { step: 'failed'; account: string; price?: number | undefined }
   );
 
 /**
@@ -28,8 +29,8 @@ export type SearchStep = { name: string } &
  * just "Search" where they cost nothing. What their AI charges to read the pages can't be known
  * before, so it's "about".
  */
-export const searchButton = (price: number | undefined): string =>
-  price === undefined ? 'Search' : `Search, about ${String(Math.round(price * 1000) / 10)}¢`;
+export const searchButton = (price: number | undefined, words = 'Search'): string =>
+  price === undefined ? words : `${words}, about ${String(Math.round(price * 1000) / 10)}¢`;
 
 /**
  * A web search as a source (DESIGN 6): its question, then one line while it searches, then its
@@ -117,7 +118,23 @@ export function SearchSource({
         <p id={said} ref={line} role="status" tabIndex={-1} className={styles['from']}>
           {words}
         </p>
-        {search.step === 'failed' && <ErrorCode error={ERRORS.searchFailed} {...shown} />}
+        {search.step === 'failed' && (
+          <>
+            <div>
+              <Button
+                variant="secondary"
+                aria-describedby={said}
+                onPress={() => {
+                  pressed();
+                  onSearch();
+                }}
+              >
+                {searchButton(search.price, 'Try again')}
+              </Button>
+            </div>
+            <ErrorCode error={ERRORS.searchFailed} {...shown} />
+          </>
+        )}
       </div>
       {search.step === 'read' && <PlantedLines planted={search.planted} />}
     </div>

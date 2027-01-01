@@ -32,6 +32,7 @@ import { sortQuestion } from '../../questions/sort';
 import { viewsFor } from '../../questions/views';
 import { waysFor } from '../../questions/ways';
 import { followAgent } from '../../app/panel/agent-notice';
+import { notifyOfAgent } from '../../background/agent-notices';
 import { agentPanel, countWhenPut, holdWhenAsked, lookWhenOver } from '../../app/panel/agent-panel';
 import { endAtSubmit } from '../../app/panel/at-the-submit';
 import { agentPolicy } from '../../app/panel/agent-policy';
@@ -46,7 +47,7 @@ import { createClient } from '../../messaging/protocol';
 import { listen, tabTransport } from '../../messaging/transports';
 import { IconNews } from '../../background/icon-press';
 import { iconHeard } from '../../app/panel/icon-heard';
-import { formToAllowIn } from '../../app/panel/page-script';
+import { formToAllowIn, typedInPage } from '../../app/panel/page-script';
 import { PageContract } from '../../page/contract';
 import { siteService } from '../../app/panel/site-service';
 import { tapEntry } from '../../app/panel/tap-facts';
@@ -247,6 +248,7 @@ async function start() {
     profileCount: () => sources.profiles.count(),
     formIn: (tabId, frame) => formIn(tabId, frame),
     reload: (tabId) => void browser.tabs.reload(tabId),
+    typedIn: (tabId) => typedInPage(tabId),
     go: (tabId, address) => void browser.tabs.update(tabId, { url: address }),
     keepResume: (profileId, file) => sources.files.keepResume(profileId, file),
     keepAnswer: ({ question, topic, words, company }) =>
@@ -579,14 +581,9 @@ async function start() {
   holdWhenAsked(agent, application.hold);
   endAtSubmit(agent, application);
   followAgent(agent, {
-    notify: ({ title, message }) => {
-      void browser.notifications.create({
-        type: 'basic',
-        // The manifest's own icon, by its path in the build: drawn there from the brand's SVGs.
-        iconUrl: browser.runtime.getManifest().icons?.['128'] ?? '',
-        title,
-        message,
-      });
+    // Its press is answered in the background, which outlives the panel.
+    notify: (notice) => {
+      notifyOfAgent(notice, agent.shown().tabId);
     },
     mark: (on) => {
       const yellow = getComputedStyle(document.documentElement).getPropertyValue('--highlighter');

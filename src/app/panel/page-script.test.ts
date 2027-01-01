@@ -5,6 +5,7 @@ import {
   formToAllowIn,
   isToAsk,
   putPageScriptIn,
+  typedInPage,
   type Counting,
   type Putting,
 } from './page-script';
@@ -16,12 +17,18 @@ import {
 
 const TAB = 7;
 const EMPLOYER = 'https://careers.practice-studio.example/jobs/harbour-pilot/apply';
+const BOARD = 'https://jobs.lever.co/practice-studio/4100/apply';
 
 /**
  * The browser, with the tab at `url`, the employer's site allowed or not, and scripting that goes
  * in or `refuses`; what it was asked.
  */
-function browserWith(url: string | undefined, refuses?: Error, allowed = true) {
+function browserWith(
+  url: string | undefined,
+  refuses?: Error,
+  allowed = true,
+  status = 'complete',
+) {
   const put: unknown[] = [];
   const asked: string[] = [];
   const api: Putting = {
@@ -32,7 +39,7 @@ function browserWith(url: string | undefined, refuses?: Error, allowed = true) {
     tabs: {
       get: (tabId) =>
         tabId === TAB
-          ? Promise.resolve(url === undefined ? {} : { url })
+          ? Promise.resolve(url === undefined ? { status } : { url, status })
           : Promise.reject(new Error('No tab with id: 9.')),
     },
     scripting: {
@@ -62,12 +69,22 @@ describe('putting fillfree’s page script into a tab', () => {
     ]);
   });
 
+  it('puts it into a board’s application page that came without it, so nothing typed is lost', async () => {
+    const { api, put } = browserWith(BOARD, undefined, false);
+
+    expect(await putPageScriptIn(TAB, api)).toBe(true);
+    expect(put).toHaveLength(1);
+  });
+
+  it('leaves a board’s page still loading to the manifest, which puts it in', async () => {
+    const { api, put } = browserWith(BOARD, undefined, false, 'loading');
+
+    expect(await putPageScriptIn(TAB, api)).toBe(false);
+    expect(put).toEqual([]);
+  });
+
   it.each([
     ['a tab whose address the browser keeps from fillfree', undefined],
-    [
-      'a board’s page, which has it from the manifest',
-      'https://jobs.lever.co/practice-studio/4100',
-    ],
     ['a feed’s site', 'https://remoteok.com/remote-jobs/4100'],
     ['the browser’s own page', 'chrome://newtab/'],
   ])('leaves %s alone', async (_what, url) => {
@@ -215,5 +232,32 @@ describe('a form on a site the person hasn’t allowed', () => {
       ['warn', 'Page script: the browser didn’t let fillfree count the page’s fields'],
     ]);
     expect(JSON.stringify(logged[0]?.details)).toContain('cannot be scripted');
+  });
+});
+
+describe('whether a page holds anything a person put in', () => {
+  const scripting = (answer: () => Promise<{ result?: unknown }[]>) => ({ executeScript: answer });
+
+  it.each([
+    ['isn’t so where no frame does', [{ result: false }, { result: false }], false],
+    ['is so where one frame does', [{ result: false }, { result: true }], true],
+    ['is so where a frame can’t say', [{ result: false }, {}], true],
+    ['is so where no frame answers', [], true],
+  ])('%s', async (_what, frames, typed) => {
+    expect(
+      await typedInPage(
+        TAB,
+        scripting(() => Promise.resolve(frames)),
+      ),
+    ).toBe(typed);
+  });
+
+  it('is so where the browser won’t let fillfree look', async () => {
+    unsink = setLogSink(() => undefined);
+    const refuses = scripting(() =>
+      Promise.reject(new Error('Cannot access contents of the page.')),
+    );
+
+    expect(await typedInPage(TAB, refuses)).toBe(true);
   });
 });

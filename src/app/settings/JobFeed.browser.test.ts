@@ -229,6 +229,22 @@ describe('settings’ “Job feed”', () => {
     await expect.element(field()).toHaveFocus();
   });
 
+  it('says what goes in the field where “Add” is pressed with nothing in it, and puts them there', async () => {
+    show([NORTHWIND]);
+    await userEvent.click(page.getByRole('button', { name: 'Add' }));
+
+    await expect.element(field()).toHaveFocus();
+    await expect
+      .element(field())
+      .toHaveAccessibleDescription('Paste the address of their jobs page.');
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('Paste the address of their jobs page.');
+
+    await userEvent.type(field(), 'https');
+    expect(page.getByRole('alert').elements()).toEqual([]);
+  });
+
   it('puts one removed back in its place at “Undo”, the focus on its “Remove”', async () => {
     const { kept } = show([NORTHWIND, PIKE, KELPLINE]);
     await pressInRow(page.getByRole('button', { name: 'Remove Pike And Harrow' }));

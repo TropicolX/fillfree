@@ -2542,6 +2542,18 @@ describe('a company fillfree doesn’t know, on the Jobs page', () => {
     expect(where().elements()).toEqual([]);
   });
 
+  it('says what goes in the field where “Look there” is pressed with nothing in it', async () => {
+    await showWith(job('1'));
+    await notFound();
+    await press('Look there').click();
+
+    await expect.element(where()).toHaveFocus();
+    await expect
+      .element(where())
+      .toHaveAccessibleDescription('Paste its address as your browser shows it.');
+    expect(asked).toEqual([]);
+  });
+
   it('is looked for by its page on a job board with nothing asked of the browser', async () => {
     await showWith(job('1'));
     await notFound();
@@ -2586,8 +2598,6 @@ describe('a company fillfree doesn’t know, on the Jobs page', () => {
   it('says so where what they paste is no site, and asks nothing', async () => {
     await showWith(job('1'));
     await notFound();
-    await press('Look there').click();
-    expect(page.getByRole('alert').elements()).toEqual([]);
     await userEvent.fill(where(), 'Kelpline Ports');
     await press('Look there').click();
     const wrong = 'That isn’t a company’s website. Paste its address as your browser shows it.';

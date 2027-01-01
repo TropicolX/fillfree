@@ -1,5 +1,7 @@
 import { Fragment, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Button, VisuallyHidden } from 'react-aria-components';
+import { ERRORS } from '../../errors/errors';
+import { Failure } from '../../errors/Failure';
 import { logger } from '../../lib/logger';
 import type { SettingsRepository } from '../../storage/settings';
 import styles from './finish-setup.module.css';
@@ -244,6 +246,8 @@ export function FinishSetupInPanel({
   // Put away just now: it gives way to a line with "Undo", until the panel shows another page.
   const [justHidden, setJustHidden] = useState(false);
   const [backFromUndo, setBackFromUndo] = useState(false);
+  // Putting it away, or back, wasn't kept: it shows, and says so.
+  const [unkept, setUnkept] = useState(false);
   const line = useRef<HTMLParagraphElement>(null);
   const hide = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -276,8 +280,13 @@ export function FinishSetupInPanel({
     setHidden(put);
     setJustHidden(put);
     setBackFromUndo(!put);
+    setUnkept(false);
     settings.set('setupHiddenInPanel', put).catch((error: unknown) => {
       logger.error('Setup: the panel’s setup couldn’t be put away or back', error);
+      setHidden(false);
+      setJustHidden(false);
+      setBackFromUndo(true);
+      setUnkept(true);
     });
   };
 
@@ -317,6 +326,9 @@ export function FinishSetupInPanel({
       </svg>
     </Button>
   );
+  const problem = unkept && (
+    <Failure error={ERRORS.settingSaved} step="settings" className={styles['problem']} />
+  );
   if (!inSteps) {
     return (
       <div className={styles['foot']}>
@@ -333,6 +345,7 @@ export function FinishSetupInPanel({
           <span className={styles['counted']}>{setupCount(done)}</span>
           {putAway}
         </div>
+        {problem}
       </div>
     );
   }
@@ -345,6 +358,7 @@ export function FinishSetupInPanel({
         <p className={styles['far']}>{setupCount(done)}</p>
         {putAway}
       </div>
+      {problem}
       <SetupSteps next={next} done={done} open={open} />
     </section>
   );

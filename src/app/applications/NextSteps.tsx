@@ -1,4 +1,5 @@
 import { useContext, useId, useLayoutEffect, useRef, useState } from 'react';
+import { VisuallyHidden } from 'react-aria-components';
 import { ERRORS, withCode, type ErrorEntry } from '../../errors/errors';
 import { Failure, ShownAt } from '../../errors/Failure';
 import { logger } from '../../lib/logger';
@@ -16,6 +17,7 @@ import { useHeld } from './held';
 import { listOf, WORDS_MOST } from './next-steps';
 import { StepEdit, StepRow, type StepDraft } from './StepRow';
 import styles from './application.module.css';
+import { STEP_MISSING } from './step-missing';
 
 /*
  * What's left to do on an application, on its page: each step a checkbox with its day under it,
@@ -82,6 +84,8 @@ export function NextSteps({
   /** What couldn't be kept, said under the part: a change, or a delete. */
   const [failed, setFailed] = useState<ErrorEntry | undefined>(undefined);
   const [words, setWords] = useState('');
+  /** They pressed "Add" with nothing written: what goes there is said, and it's theirs to write. */
+  const [missing, setMissing] = useState(false);
   const [due, setDue] = useState('');
   /** The step being edited, and what's written in it. */
   const [editing, setEditing] = useState<Editing | undefined>(undefined);
@@ -210,7 +214,11 @@ export function NextSteps({
 
   const add = () => {
     const written = words.trim();
-    if (written === '') return;
+    if (written === '') {
+      setMissing(true);
+      part.current?.querySelector<HTMLElement>('[data-adding] textarea')?.focus();
+      return;
+    }
     const day = due;
     // Cleared at once for the next; put back where it can't be kept, unless more was written.
     setWords('');
@@ -245,7 +253,7 @@ export function NextSteps({
   const save = (step: Step | undefined, draft: Editing) => {
     const written = draft.words.trim();
     if (written === '') {
-      setEditing({ ...draft, error: 'Write the step.' });
+      setEditing({ ...draft, error: STEP_MISSING });
       return;
     }
     const day = draft.due;
@@ -435,8 +443,14 @@ export function NextSteps({
               grows
               value={words}
               maxLength={WORDS_MOST}
-              onChange={setWords}
+              onChange={(next) => {
+                setWords(next);
+                setMissing(false);
+              }}
+              {...(missing && { error: STEP_MISSING })}
             />
+            {/* Read out as it comes, as the focus can have been there already. */}
+            {missing && <VisuallyHidden role="alert">{STEP_MISSING}</VisuallyHidden>}
           </div>
           <DateField
             label="Due (optional)"

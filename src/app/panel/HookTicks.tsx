@@ -166,7 +166,23 @@ function SiteSource({
         <p id={said} ref={line} role="status" tabIndex={-1} className={styles['from']}>
           {words}
         </p>
-        {site.step === 'failed' && <ErrorCode error={NAMED_ERRORS.siteUnread} {...shown} />}
+        {site.step === 'failed' && (
+          <>
+            <div>
+              <Button
+                variant="secondary"
+                aria-describedby={said}
+                onPress={() => {
+                  pressed();
+                  onSite();
+                }}
+              >
+                Try again
+              </Button>
+            </div>
+            <ErrorCode error={NAMED_ERRORS.siteUnread} {...shown} />
+          </>
+        )}
       </div>
       {site.step === 'read' && <PlantedLines planted={site.planted} on={() => domain} />}
     </div>

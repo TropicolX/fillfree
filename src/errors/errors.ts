@@ -65,7 +65,7 @@ export const ERRORS = {
   settingSaved: {
     code: 'E109',
     cause:
-      'A change made in Settings wasn’t saved: a choice, an employer added to the job feed or taken off it, a kind of question asked about again, reminders turned on or off, or a calendar added, removed or put back.',
+      'A change made in Settings wasn’t saved: a choice, an employer added to the job feed or taken off it, a kind of question asked about again, reminders turned on or off, a calendar added, removed or put back, or setup put away in the side panel or brought back.',
     words: 'That didn’t save. Try again.',
   },
   feedRead: {
@@ -572,12 +572,12 @@ export const ERRORS = {
     code: 'E716',
     cause:
       'A line wasn’t taken out of the profile, on setup’s “check your profile” or the Profiles page.',
-    words: 'fillfree couldn’t remove it. Try again.',
+    words: 'fillfree couldn’t remove that line. Try again.',
   },
   lineUnreturned: {
     code: 'E717',
     cause: 'Undoing the removal of a line of the profile didn’t put it back.',
-    words: 'fillfree couldn’t put it back. Try again.',
+    words: 'fillfree couldn’t put that line back. Try again.',
   },
   storyUnheard: {
     code: 'E718',

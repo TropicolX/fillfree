@@ -204,6 +204,11 @@ button.way {
   margin-top: auto;
 }
 
+/* Putting it away, or back, wasn't kept: said under its name, over the steps. */
+.problem {
+  margin-block: var(--space-2);
+}
+
 /* Kept whole: where it doesn't fit beside the name, it goes under it. */
 .counted {
   white-space: nowrap;

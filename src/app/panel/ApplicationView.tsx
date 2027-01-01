@@ -9,6 +9,7 @@ import { FitScore } from '../../ui/components/Progress';
 import { ErrorState } from '../../ui/components/States';
 import keptLine from '../../ui/components/tap-card.module.css';
 import { WaitWords } from '../../ui/components/Waiting';
+import { LoadAgain } from './LoadAgain';
 import { ERRORS, NAMED_ERRORS, named } from '../../errors/errors';
 import { ErrorCode, Failure, ShownAt } from '../../errors/Failure';
 import { Trouble } from '../../errors/Trouble';
@@ -109,14 +110,7 @@ export function ApplicationView({
   seen: Exclude<Seen, { is: 'looking' | 'loading' | 'opened' | 'elsewhere' | 'ask' | 'allow' }>;
 }) {
   if (seen.is === 'unread') {
-    return (
-      <ErrorState
-        title="fillfree can’t read this page yet."
-        action={{ label: 'Load it again', onPress: actions.onReload }}
-      >
-        Load it again and fillfree can read it. Anything typed into it will be cleared.
-      </ErrorState>
-    );
+    return <LoadAgain key={seen.tabId} isTypedIn={actions.isTypedIn} onReload={actions.onReload} />;
   }
   if (seen.is === 'failed') {
     return (

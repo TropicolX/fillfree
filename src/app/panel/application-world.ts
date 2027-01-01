@@ -67,6 +67,7 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
     fills: [],
     forms: [],
     reloaded: [],
+    typedIn: false,
     went: [],
     changed: () => undefined,
     watching: false,
@@ -339,6 +340,7 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
       return world.page ?? page;
     },
     reload: (tabId) => world.reloaded.push(tabId),
+    typedIn: () => Promise.resolve(world.typedIn),
     go: (tabId, address) => {
       world.went.push({ tabId, address });
     },

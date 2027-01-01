@@ -129,7 +129,7 @@ describe('the why card’s web search for the company', () => {
     );
   });
 
-  it('says when the search didn’t work, or their AI failed', async () => {
+  it('says when the search didn’t work, or their AI failed, and tries again', async () => {
     for (const gave of [{ read: false }, 'fails'] as const) {
       const made = beside(POSTING);
       made.world.searches[POSTING] = { name: NAME, account: 'OpenRouter' };
@@ -138,7 +138,12 @@ describe('the why card’s web search for the company', () => {
       await settled();
       made.app.searchWeb();
       await settled();
-      expect(searchNow(made)).toEqual({ name: NAME, step: 'failed' });
+      expect(searchNow(made)).toEqual({ name: NAME, step: 'failed', account: 'OpenRouter' });
+
+      made.world.searchRuns[POSTING] = { read: true, hooks: [FOUND], planted: [] };
+      made.app.searchWeb();
+      await settled();
+      expect(searchNow(made)).toMatchObject({ step: 'read', hooks: [FOUND] });
     }
   });
 

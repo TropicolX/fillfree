@@ -48,7 +48,8 @@ const READY = agentShowing({ state: { is: 'ready' }, title: TITLE });
 
 /**
  * Setup left at a step, with those done, put away from the panel or not, by someone who has used
- * the panel or not; never begun, by default, as it is after installing. What's kept is in `kept`.
+ * the panel or not; never begun, by default, as it is after installing. What's kept is in `kept`,
+ * and nothing more is while `full.now`.
  */
 function leftAt(
   step: string | null = null,
@@ -57,6 +58,7 @@ function leftAt(
   used: boolean | 'unreadable' = false,
 ) {
   const kept: [string, unknown][] = [];
+  const full = { now: false };
   const read = (key: string) =>
     key === 'onboardingStep'
       ? step
@@ -74,11 +76,12 @@ function leftAt(
         ? Promise.reject(new Error('The store is closed.'))
         : Promise.resolve(read(key)),
     set: (key: string, value: unknown) => {
+      if (full.now) return Promise.reject(new Error('The disk is full.'));
       kept.push([key, value]);
       return Promise.resolve();
     },
   } as unknown as Parameters<typeof FinishSetupInPanel>[0]['settings'];
-  return Object.assign(settings, { kept });
+  return Object.assign(settings, { kept, full });
 }
 
 /** The panel, 320px wide (its narrowest), beside a form or nothing, setup left at "Your profile"
@@ -314,6 +317,31 @@ describe('what’s left of setting up, in the side panel', () => {
       ['setupHiddenInPanel', true],
       ['setupHiddenInPanel', false],
     ]);
+  });
+
+  it.each([
+    ['as its steps', false],
+    ['as its one line', true],
+  ])('stays, %s, and says so where putting it away isn’t kept', async (_as, used) => {
+    const settings = leftAt('profile', ['resume', 'ai'], false, used);
+    await shown(false, READY, settings);
+    const hide = page.getByRole('button', { name: 'Hide Finish setting up' });
+    settings.full.now = true;
+
+    await userEvent.click(hide);
+
+    await expect.element(page.getByRole('alert')).toHaveTextContent('That didn’t save. Try again.');
+    await expect.element(hide).toHaveFocus();
+    expect(page.getByText('Setup hidden here.', { exact: false }).elements()).toEqual([]);
+
+    // Pressed again once it can be, it goes, and what was said with it.
+    settings.full.now = false;
+    await userEvent.click(hide);
+    await expect.element(page.getByText('Setup hidden here.', { exact: false })).toBeVisible();
+    expect(page.getByRole('alert').elements()).toEqual([]);
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+    await expect.element(hide).toBeVisible();
+    expect(page.getByRole('alert').elements()).toEqual([]);
   });
 
   it('puts away: a line with Undo where it was, read out, and kept hidden; Undo brings it back', async () => {

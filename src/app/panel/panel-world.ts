@@ -38,6 +38,8 @@ export interface World {
   /** Which tab and frame each run's form was asked for. */
   forms: [number, string][];
   reloaded: number[];
+  /** Whether the page beside it holds anything they put in. */
+  typedIn: boolean;
   /** The addresses opened in a tab, as `go` was asked. */
   went: { tabId: number; address: string }[];
   changed: (turned?: Turned) => void;

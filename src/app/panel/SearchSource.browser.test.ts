@@ -217,9 +217,18 @@ describe('a why card’s web search for the company', () => {
   });
 
   it('says when the search didn’t work, or found nothing more to tick', async () => {
-    const { render } = show([POSTING_HOOK], { name: NAME, step: 'failed' });
+    const { render } = show([POSTING_HOOK], {
+      name: NAME,
+      step: 'failed',
+      account: 'Anthropic',
+      price: 0.01,
+    });
     await expect.element(page.getByText('The search didn’t work.')).toBeVisible();
     await expectReportIt('E228', 'form');
+    // Another try costs as the first did, said before it's pressed as it was then.
+    await expect
+      .element(page.getByRole('button', { name: 'Try again, about 1¢' }))
+      .toHaveAccessibleDescription('The search didn’t work.');
     render(found([{ ...SEARCH_HOOK, words: 'the Four-Day  Week' }]));
     await expect.element(page.getByText('The search found nothing more to tick.')).toBeVisible();
     expect(page.getByRole('checkbox').all()).toHaveLength(1);

@@ -104,6 +104,7 @@ export function createApplication({
   profileCount,
   formIn,
   reload,
+  typedIn,
   go,
   keepResume,
   keepAnswer,
@@ -1191,6 +1192,8 @@ export function createApplication({
     reload: () => {
       if (seen.is === 'unread' || seen.is === 'application') reload(seen.tabId);
     },
+    /** Whether the page beside the panel holds anything they put in. */
+    isTypedIn: () => (seen.is === 'unread' ? typedIn(seen.tabId) : Promise.resolve(false)),
     /**
      * Opens the job's form in the tab, from its posting on a board where the form is a page of its
      * own (DESIGN 7, "A posting with its form elsewhere"). The tab's new page is looked at as any is.
