@@ -1,5 +1,5 @@
 import type { BrowserContext, Locator, Page, Route } from '@playwright/test';
-import { connectAnthropic, message } from './anthropic-stand-in';
+import { answerWith, connectAnthropic } from './anthropic-stand-in';
 import { expect } from './fixtures';
 import { giveResume } from './onboarding-steps';
 import { cardIn, runStatus, skipTo } from './sites';
@@ -37,7 +37,7 @@ export async function tappedToItsEnd(panel: Page): Promise<{ card: Locator; answ
     );
     await asked.promise;
     const answer = asksToTell(format) ? toldAs(TAPPED_TOLD) : {};
-    await route.fulfill({ json: message([{ type: 'text', text: JSON.stringify(answer) }]) });
+    await answerWith(route, [{ type: 'text', text: JSON.stringify(answer) }]);
   });
   await panel.getByRole('button', { name: 'Fill it' }).click();
   await expect(runStatus(panel)).toHaveText(/^Filled/u);

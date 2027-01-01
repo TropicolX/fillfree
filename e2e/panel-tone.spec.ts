@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { API_SITES } from '../src/ai/sites';
-import { connectAnthropic, message } from './anthropic-stand-in';
+import { answerWith, connectAnthropic } from './anthropic-stand-in';
 import { expect, test } from './fixtures';
 import { beside, card, NEVER_GUESSED, withResume } from './panel-page';
 import { runStatus } from './sites';
@@ -42,7 +42,7 @@ async function serveAnthropic(panel: Page, said: string[]) {
   await panel.route('https://api.anthropic.com/**', async (route: Route) => {
     sent.push(route.request().postData() ?? '');
     const parts = [said.shift() ?? ''];
-    await route.fulfill({ json: message([{ type: 'text', text: JSON.stringify({ parts }) }]) });
+    await answerWith(route, [{ type: 'text', text: JSON.stringify({ parts }) }]);
   });
   return sent;
 }

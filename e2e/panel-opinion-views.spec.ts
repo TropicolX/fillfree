@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { API_SITES } from '../src/ai/sites';
-import { connectAnthropic, message } from './anthropic-stand-in';
+import { answerWith, connectAnthropic } from './anthropic-stand-in';
 import { expect, test } from './fixtures';
 import { beside, card, TAKE, withResume } from './panel-page';
 import { applicationsWorkedOn, runStatus } from './sites';
@@ -20,9 +20,7 @@ async function serveAnthropic(panel: Page) {
     const sent = route.request().postDataJSON() as { output_config?: unknown };
     const shape = JSON.stringify(sent.output_config ?? {});
     asked.push(shape.includes('"views"') ? 'views' : shape);
-    await route.fulfill({
-      json: message([{ type: 'text', text: JSON.stringify({ views: VIEWS }) }]),
-    });
+    await answerWith(route, [{ type: 'text', text: JSON.stringify({ views: VIEWS }) }]);
   });
   return asked;
 }

@@ -1,5 +1,5 @@
 import { API_SITES } from '../src/ai/sites';
-import { connectAnthropic, message } from './anthropic-stand-in';
+import { answerWith, connectAnthropic } from './anthropic-stand-in';
 import { expect, test } from './fixtures';
 import { putSetting } from './onboarding-steps';
 import { putRecord } from './storage';
@@ -87,7 +87,7 @@ test('a job’s closer read is asked at the press, shown as far as it held up, a
   const sent: string[] = [];
   await page.route('https://api.anthropic.com/**', async (route) => {
     sent.push(route.request().postData() ?? '');
-    await route.fulfill({ json: message([{ type: 'text', text: JSON.stringify(ANSWER) }]) });
+    await answerWith(route, [{ type: 'text', text: JSON.stringify(ANSWER) }]);
   });
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
   await putRecord(page, 'fillfree', 'jobs', JOB);
