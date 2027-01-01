@@ -31,7 +31,7 @@ export const AFTER: Readonly<Record<StoryKind, Omit<Steps, 'about'>>> = {
       'I asked somebody who’d been there longer what they thought',
     ],
     ended: [
-      'We did it the way I’d suggested, and it went fine',
+      'We did it my way after that, and it went fine',
       'They were right about part of it, so we met in the middle',
       'We went with their way, and it turned out better than I’d thought',
       'We never really agreed, but it got done',
@@ -39,7 +39,7 @@ export const AFTER: Readonly<Record<StoryKind, Omit<Steps, 'about'>>> = {
   },
   mistake: {
     did: [
-      'I owned up straight away, before anybody else noticed',
+      'I owned up straight away, before anybody had to ask',
       'I did what I could to put it right, then told the people it affected',
       'I went back over it from the start, to see what else I’d missed',
       'I asked somebody who’d done it before to help me put it right',
@@ -67,7 +67,7 @@ export const AFTER: Readonly<Record<StoryKind, Omit<Steps, 'about'>>> = {
   },
   learning: {
     did: [
-      'I asked somebody who knew it to show me once, and wrote down every step',
+      'I asked somebody who knew it to go through it with me, and wrote down each step',
       'I tried it on something that didn’t matter until I stopped getting it wrong',
       'I read enough to start, and worked out the rest as I went',
       'I got it wrong a few times, and kept asking until it made sense',
@@ -95,7 +95,7 @@ export const AFTER: Readonly<Record<StoryKind, Omit<Steps, 'about'>>> = {
   },
   proud: {
     did: [
-      'I asked the people who’d use it what annoyed them before I started',
+      'I asked what annoyed people about the way it was before I started',
       'I kept it small to begin with and added to it when people asked',
       'I did it in the quiet bits between my usual work',
       'I got it wrong the first time and started again',
@@ -125,7 +125,7 @@ export const AFTER: Readonly<Record<StoryKind, Omit<Steps, 'about'>>> = {
     did: [
       'I asked a few questions first, to find out what was really going on',
       'I dealt with the most urgent bit and came back to the rest',
-      'I talked to the person it mattered to most and we worked it out',
+      'I talked to the person it mattered to most before I did anything',
       'I asked somebody who knew more about it than me',
     ],
     ended: [
@@ -145,15 +145,15 @@ export const QUIETER: Readonly<Record<StoryKind, Steps>> = {
   disagreement: {
     about: [
       'I disagreed but went along with it',
-      'We saw something small differently, and it was over in a minute',
-      'Somebody disagreed with me, and they had a point',
+      'We didn’t see eye to eye on something small',
+      'Somebody disagreed with me, and I could see why',
       'Two other people couldn’t agree and I was in the middle',
     ],
     did: [
       'I said what I thought once, and left it there',
-      'I let it go, as it wasn’t worth falling out over',
+      'I didn’t push it, as I wasn’t completely sure myself',
       'I waited to see how it went before I said anything',
-      'I asked somebody else to decide',
+      'I asked them to show me how they’d do it',
     ],
     ended: [
       'It blew over, and we were fine after',
@@ -166,7 +166,7 @@ export const QUIETER: Readonly<Record<StoryKind, Steps>> = {
     about: [
       'Somebody else spotted something I’d missed',
       'I got a small detail wrong in something other people used',
-      'I took longer over something than I’d said I would',
+      'I got two things mixed up',
       'I didn’t ask when I should have',
     ],
     did: [
@@ -177,23 +177,23 @@ export const QUIETER: Readonly<Record<StoryKind, Steps>> = {
     ],
     ended: [
       'It was fine, and nobody brought it up again',
-      'Somebody else had put it right before I could',
+      'Somebody else finished putting it right',
       'It was annoying for a day and then it was forgotten',
       'I never found out if it caused any trouble',
     ],
   },
   lead: {
     about: [
-      'I offered to do something nobody else wanted to do',
+      'There was something nobody else wanted to do',
       'Somebody was away and I looked after their part',
       'I had a small idea for doing something better',
-      'Somebody asked me to look after something, and I said yes',
+      'Somebody asked if I’d look after something',
     ],
     did: [
       'I just got on with it and told people after',
-      'I asked what needed doing and did that',
+      'I did a little bit of it each day',
       'I did it together with somebody else',
-      'I kept an eye on it and asked when I wasn’t sure',
+      'I asked for help with the bits I wasn’t sure of',
     ],
     ended: [
       'It got done, and that was that',
@@ -206,7 +206,7 @@ export const QUIETER: Readonly<Record<StoryKind, Steps>> = {
     about: [
       'Somebody showed me a better way to do something I already did',
       'I had to use something I’d only heard of',
-      'I had to get used to how a new place did things',
+      'I had to follow instructions I didn’t understand at first',
       'I had to do something I hadn’t done for years',
     ],
     did: [
@@ -244,10 +244,10 @@ export const QUIETER: Readonly<Record<StoryKind, Steps>> = {
   },
   proud: {
     about: [
-      'I finished something that took me a long time',
+      'I worked on something that took me a long time',
       'I kept something going that could easily have stopped',
       'I did something I didn’t think I could do',
-      'Somebody thanked me for something small I’d done',
+      'I did something properly when it would’ve been easier not to',
     ],
     did: [
       'I kept at it a bit at a time',
@@ -265,9 +265,9 @@ export const QUIETER: Readonly<Record<StoryKind, Steps>> = {
   helping: {
     about: [
       'Somebody asked me a question and it turned into a longer chat',
-      'Somebody needed cover and I could do it',
-      'Somebody was having a bad day',
-      'Somebody was doing a job that needed two people',
+      'Somebody was struggling with a job and hadn’t said so',
+      'Somebody was having a bad day and their work was piling up',
+      'Somebody had to do something for the first time and was nervous',
     ],
     did: [
       'I gave them a hand for a bit',
