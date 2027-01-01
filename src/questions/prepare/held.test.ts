@@ -133,6 +133,10 @@ describe('the steps a card asks', () => {
     );
     const held = (...choices: Parameters<typeof step>[0]) => stepsHeld([step(choices)], '')[0];
     expect(held(...plain, ...scenes)).toMatchObject({ many: true, choices: { length: 6 } });
+    expect(held(...plain.slice(3), ...scenes)).toMatchObject({
+      many: false,
+      choices: { length: 6 },
+    });
     expect(held(...scenes, ...plain)?.choices.map(({ name }) => name)).toEqual([
       'Late boats',
       'One berth',
@@ -159,6 +163,8 @@ describe('the steps a card asks', () => {
       'How do you choose which boat goes first?',
       'How did the crew at Kelpline Inc. choose which boats went first?',
       'The late boats. Pick one: what did you do about it?',
+      'How the crew at Kelpline Inc. choose a berth.',
+      'The crossings planned in Ropebook Pick',
     ]) {
       expect(prompt(whole)).toBe(whole);
     }
