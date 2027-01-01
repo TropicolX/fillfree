@@ -195,11 +195,13 @@ describe('what a story is told from', () => {
   });
 
   it('keeps the names of their jobs and what’s on their profile, in their other stories too', () => {
-    const shown = { stories: [entry({ id: 'b', words: 'I rang Harrow, then Pike, about it.' })] };
+    const shown = {
+      stories: [entry({ id: 'b', words: 'I rang Harrow about it. I rang Pike too.' })],
+    };
     const { stories } = tellingOf(
       answering({ shown, jobs: { now: ['Harrow'], left: [] }, named: ['Pike'] }),
     );
-    expect(stories).toEqual(['I rang Harrow, then Pike, about it.']);
+    expect(stories).toEqual(['I rang Harrow about it. I rang Pike too.']);
   });
 
   it('says no name and no sum, in the story, their other stories or the answers beside it', () => {
@@ -324,18 +326,20 @@ describe('a story as an answer', () => {
 
   it('is the one of those that costs least, with the parts it leaves to them', async () => {
     const question = `${QUESTION} What did you do, and what would you change? (10 words max)`;
-    const all = (...more: Sentence[]) => ({
-      sentences: [...GOOD.sentences, ...more].map((one) => ({ ...one, part: 1 })),
+    const ending = (last: string) => ({
+      sentences: [...GOOD.sentences.slice(0, 2), say(last)].map((one) => ({ ...one, part: 1 })),
     });
-    const neat = all(say('In the end, it taught me that a good plan matters most.'));
+    // Both run over, and one stops dead on a sentence of five words.
+    const good = ending('It sailed on the hour, which I was glad about.');
+    const curt = ending('It sailed on the hour.');
     for (const versions of [
-      [neat, all()],
-      [all(), neat],
+      [curt, good],
+      [good, curt],
     ]) {
       const { answer } = await told(answering({ question }), { versions }, { versions });
       expect(answer).toMatchObject({
         ok: true,
-        words: GOOD.sentences.map(({ text }) => text).join(' '),
+        words: good.sentences.map(({ text }) => text).join(' '),
         left: [expect.stringContaining('What would you change?')],
       });
     }
