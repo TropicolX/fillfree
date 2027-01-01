@@ -650,63 +650,6 @@ describe('what a draft made up', () => {
       expect(madeUp(added), added).toEqual([]);
   });
 
-  it('is a few of what they said was one', () => {
-    const said = (answer: string, told: string) =>
-      madeUpIn(answer, { told }).map(({ what, words }) => `${what}: ${words}`);
-    for (const few of ['A few', 'Several', 'Another few long', 'A couple of'])
-      expect(said(`${few} weeks went by.`, 'It took a week.'), few).toEqual([
-        'a length of time: weeks',
-      ]);
-    for (const told of ['I had a week of it.', 'It took the whole week.', 'It broke last week.'])
-      expect(said('A few weeks went by.', told), told).toHaveLength(1);
-    for (const told of [
-      'It took a week or the rest of it.',
-      'It took a week, and two people left.',
-    ])
-      expect(said('A few weeks went by.', told), told).toHaveLength(1);
-    // Of the units said more ways than one, too.
-    for (const [few, one, more] of [
-      ['I stayed for a few nights.', 'I stayed one night.', 'I stayed three evenings.'],
-      ['I stayed for a few nights.', 'I stayed Friday night.', 'I stayed Friday and Sunday night.'],
-      ['I stayed a few evenings.', 'I stayed one evening.', 'I stayed two nights.'],
-      ['I stayed for a few nights.', 'I stayed one evening.', 'I stayed two evenings.'],
-      ['It took several minutes.', 'It took a minute.', 'It took 10 mins.'],
-      ['It took several minutes.', 'It took a min.', 'It took 10 minutes.'],
-    ] as const) {
-      expect(said(few, one), few).toHaveLength(1);
-      expect(said(few, more), few).toEqual([]);
-    }
-    for (const told of [
-      'It took two weeks.',
-      'It took weeks.',
-      'It was a two-week wait.',
-      'It was a 3 week wait.',
-      'It took a week or two.',
-      'It took a week or so.',
-      'It took a week or 2.',
-      'It took a week or maybe two.',
-      'It took a week, maybe two.',
-      'It took a week, or two.',
-      'It took a week, if not two.',
-      'It took a week and a half.',
-      'It took a week at least.',
-      'It took over a week.',
-      'I did it week after week.',
-      'I did it every week.',
-      'It took a week, and then another week.',
-      'It was an eighteen-week wait.',
-      'The first took a week, and the others took weeks.',
-    ])
-      expect(said('A few weeks went by.', told), told).toEqual([]);
-    // Said as they said it, or of one of them alone.
-    expect(said('It took a week.', 'It took two weeks.')).toEqual([]);
-    expect(said('I like weeks like that.', 'It took a week.')).toEqual([]);
-    expect(said('A few weeks went by, and it was a long week.', 'It took weeks.')).toEqual([]);
-    expect(said('A few weeks went by, and it was a long week.', 'It took a week.')).toEqual([
-      'a length of time: weeks',
-    ]);
-  });
-
   it('is an ending better than theirs', () => {
     const better = (last: string, ending = ENDED) =>
       madeUpIn(`${PLAIN} ${last}`, { told: `${PLAIN} ${ending}`, ending }).map(

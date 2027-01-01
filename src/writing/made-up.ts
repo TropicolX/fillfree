@@ -105,7 +105,6 @@ export function madeUpIn(answer: string, given: Given): MadeUp[] {
   hold('he or she', text, HE_OR_SHE);
   hold('something done', claimed, DONE);
   hold('a length of time', happened, timesIn(happened));
-  for (const words of fewOfOne(happened, told)) found.push({ what: 'a length of time', words });
   hold('a result', happened, RESULTS);
   for (const { words } of sentencesOf(claimed)) {
     for (const claim of claimsOf(words, told)) found.push({ what: 'a bigger part', words: claim });
@@ -286,35 +285,6 @@ const timesIn = (text: string): Group[] =>
     any(unit),
     SAME_TIME.find((same) => same.test(unit)) ?? anyJoined(...saysUnit(unit.replace(/s$/u, ''))),
   ]);
-
-/** What follows a unit said as one where it was more: "a week or two", "a day, maybe more". */
-const OR_MORE = String.raw`(?:,? (?:or|maybe|perhaps|possibly|probably|if not|nearly)(?: \p{L}+){0,2} (?:\p{N}+|two|three|four|so|more)| and a half| at least)`;
-
-/** One of a unit: "a week", "the whole week", "Friday night". */
-const ONE_OF = String.raw`(?<!(?:over|than|least|nearly) )(?:an?|one|the|that|this|last|next|(?<!(?:and|or|to) )(?:mon|tues|wednes|thurs|fri|satur|sun)day)(?: (?:whole|full|single|long|other|same|very|busy|bad))?`;
-
-const A_FEW =
-  /(?<!\p{L})(?:few|several|couple of|many) (?:\p{L}+ )?((?:min(?:ute)?|hour|day|week|weekend|month|year|morning|afternoon|evening|night)s)(?!\p{L})/giu;
-
-/**
- * "A few weeks" of what they told once, and as one: "it took a week". Told any other way ("week
- * after week", "an eighteen-week wait"), it can have been a few.
- */
-const fewOfOne = (text: string, told: string): string[] =>
-  [...text.matchAll(A_FEW)].flatMap(([, units = '']) => {
-    const one = units.toLowerCase().slice(0, -1);
-    const unit = one.startsWith('min')
-      ? 'min(?:ute)?'
-      : /^(?:night|evening)$/u.test(one)
-        ? '(?:night|evening)'
-        : one;
-    const said = told.match(new RegExp(String.raw`(?<!\p{L})${unit}s?(?!\p{L})`, 'giu')) ?? [];
-    const asOne = new RegExp(
-      String.raw`(?<!\p{L})${ONE_OF} ${unit}(?!\p{L}|${OR_MORE}(?!\p{L}))`,
-      'iu',
-    );
-    return said.length === 1 && asOne.test(told) ? [units] : [];
-  });
 
 /**
  * The last of a draft where their story ended with something not right and the draft doesn't say
