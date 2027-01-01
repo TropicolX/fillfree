@@ -201,6 +201,14 @@ const SETTINGS = {
   /** How much fillfree changes their words in an answer (SPEC 4.14): "Polish it" until they say. */
   writingPolish: { schema: z.enum(POLISHES), fallback: POLISHES[0] },
   /**
+   * The shapes their stories have been told in, by the kind of question, latest last (SPEC 4.14):
+   * the next of a kind is told in another (`nextShape`).
+   */
+  shapesTold: {
+    schema: z.record(z.string().max(40), z.array(z.string().max(80)).max(20)),
+    fallback: {},
+  },
+  /**
    * What the person chose where an employer asks them not to use AI (SPEC 2.4), by company as
    * `companyKey` reads its name: to write their answers themselves, or to use their AI anyway.
    */
