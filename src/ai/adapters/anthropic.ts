@@ -59,11 +59,14 @@ const TAKES_FALLBACKS = /^claude-(?:(?:fable|mythos)-5(?:-[12])?|opus-5(?:-5)?|s
 const NO_EFFORT = /^claude-(?:3|(?:haiku|sonnet)-4-5|(?:opus|sonnet)-4(?:-[01])?(?:-\d{8})?$)/;
 
 /**
- * The one of today's Claudes that can do without thinking (Anthropic's docs, read 2027-01-01). At
- * the lowest effort it still thinks for most of the time an answer takes. Claude Sonnet 5.5 has a
- * setting of its own for it, which the model a declined request goes on to would refuse.
+ * How a Claude that thinks unless it's told not to is told, where it can be (Anthropic's docs, read
+ * 2027-01-01): at the lowest effort it may still think for most of the time an answer takes. Where
+ * a declined request goes on to a model that refuses the setting, that model does as it would.
  */
-const CAN_STOP_THINKING = /^claude-haiku-5-5(?:-\d{8})?$/;
+const WITHOUT_THINKING = [
+  [/^claude-(?:haiku-5-5|opus-5|sonnet-5)(?:-\d{8})?$/, { type: 'disabled' }],
+  [/^claude-sonnet-5-5(?:-\d{8})?$/, { type: 'between_tools' }],
+] as const;
 
 /**
  * What a request with no thinking says besides, in the words Anthropic's docs give for it (read
@@ -92,17 +95,19 @@ export function anthropic(config: AnthropicConfig): Provider {
     ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const }
     : {};
   const takesEffort = !NO_EFFORT.test(model);
+  const without = WITHOUT_THINKING.find(([models]) => models.test(model))?.[1];
   const params = (request: Request, mostTokens: number) => {
-    // Most of the newest Claudes can't do without thinking, so this asks those for the least of it.
+    // The newest Claudes can't do without thinking, so this asks them for the least of it.
     const isQuick = request.thinking === 'off' && takesEffort;
-    const isOff = isQuick && CAN_STOP_THINKING.test(model);
     return {
       model,
       max_tokens: request.maxOutputTokens ?? mostTokens,
-      ...split(isQuick && !isOff ? [...request.messages, STRAIGHT_AWAY] : request.messages),
+      ...split(
+        isQuick && without === undefined ? [...request.messages, STRAIGHT_AWAY] : request.messages,
+      ),
       ...fallbacks,
       ...(isQuick ? { output_config: { effort: 'low' as const } } : {}),
-      ...(isOff ? { thinking: { type: 'disabled' as const } } : {}),
+      ...(isQuick && without !== undefined ? { thinking: without } : {}),
     };
   };
 

@@ -161,10 +161,9 @@ describe('the Anthropic adapter', () => {
         'claude-opus-4-5-20251101',
         'claude-opus-4-6',
         'claude-sonnet-4-6',
-        'claude-sonnet-5',
         'claude-opus-5-5',
         'claude-opus-5-6',
-        'claude-sonnet-5-5',
+        'claude-sonnet-5-6',
         'claude-fable-5-2',
         // One that isn't out yet.
         'claude-sonnet-6',
@@ -179,16 +178,22 @@ describe('the Anthropic adapter', () => {
       for (const model of older) expect(await asked(model), model).toEqual({ isToldTo: false });
       for (const model of since)
         expect(await asked(model), model).toEqual({ effort: low, isToldTo: true });
-      // One can do without it altogether, and needs no telling.
-      for (const model of ['claude-haiku-5-5', 'claude-haiku-5-5-20261001'])
+      // Some can do without it altogether, and need no telling.
+      for (const [model, type] of [
+        ['claude-haiku-5-5', 'disabled'],
+        ['claude-haiku-5-5-20261001', 'disabled'],
+        ['claude-opus-5', 'disabled'],
+        ['claude-sonnet-5', 'disabled'],
+        ['claude-sonnet-5-5', 'between_tools'],
+      ] as const)
         expect(await asked(model), model).toEqual({
           effort: low,
-          thinking: { type: 'disabled' },
+          thinking: { type },
           isToldTo: false,
         });
     });
 
-    it('is only where the request wants it on that one too', async () => {
+    it('is only where the request wants it on those too', async () => {
       const { sent, fakeFetch } = api(message('ok'));
       await claude(fakeFetch, 'claude-haiku-5-5').text(ask());
       expect(sent[0]?.body['thinking']).toBeUndefined();
