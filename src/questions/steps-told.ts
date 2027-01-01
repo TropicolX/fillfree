@@ -23,17 +23,14 @@ const theyDid = (done: string, who = '(?:I|we)') =>
   );
 const THEY_DID = theyDid(DONE);
 
-/** That there was a mistake, and not what it was: "I made a mistake in my first month." */
-const NAMED =
-  /(?<!\p{L})(?:made (?:\p{L}+ ){0,3}(?:mistake|error|mess)|(?:messed|screwed|slipped) up)(?!\p{L})/iu;
 /** The mistake itself: the first thing they did, or didn't. */
 const WENT_WRONG = theyDid(
   String.raw`(?:${DONE}|(?:forgot|missed|lost|broke|left|misread|misheard)(?!\p{L}))`,
   '(?:I|we)(?:’d|’ve)?',
 );
-/** That something had gone wrong, without which there's nothing yet to put right. */
+/** What had gone wrong, without which there's nothing yet to put right: "a mistake" isn't what. */
 const SAYS_WRONG =
-  /(?<!\p{L})(?:wrong|mistake|accident|forgot|missed|lost|broke|misread|misheard|left (?:it|the|a|my|our)|instead|too|late|badly|went down|failed|never)(?!\p{L})|n’t(?!\p{L})/iu;
+  /(?<!\p{L})(?:wrong|by (?:mistake|accident)|forgot|missed|lost|broke|misread|misheard|left (?:it|the|a|my|our)|instead|too|late|badly|went down|failed|never)(?!\p{L})|n’t(?!\p{L})/iu;
 /**
  * What somebody does about a mistake: puts it right, or tells someone it touches. Any other thing
  * they did may be the mistake still, as in "I ran the night rota. I booked the wrong day."
@@ -73,14 +70,13 @@ function afterDoing(said: string): string | undefined {
  * mistake itself, which is the first thing they did, and after they've said something went wrong.
  */
 function afterPuttingRight(said: string): string | undefined {
-  const told = said.replace(NAMED, 'was');
-  const mistake = WENT_WRONG.exec(told);
+  const mistake = WENT_WRONG.exec(said);
   if (mistake === null) return undefined;
   const from = mistake.index + mistake[0].length;
-  const did = PUT_RIGHT.exec(told.slice(from));
+  const did = PUT_RIGHT.exec(said.slice(from));
   if (did === null) return undefined;
   const end = from + did.index + did[0].length;
-  return SAYS_WRONG.test(told.slice(0, end)) ? told.slice(end) : undefined;
+  return SAYS_WRONG.test(said.slice(0, end)) ? said.slice(end) : undefined;
 }
 
 /**
