@@ -23,9 +23,9 @@ const SAYS: readonly (readonly [LineOfWork, RegExp])[] = [
   [
     'service',
     any(
-      '(?:sales|shop|store|retail|counter|checkout) (?:assistant|associate|supervisor|clerk|crew)',
-      '(?:store|shop|restaurant|cafe|café|bar|kitchen|retail) (?:(?:assistant|deputy) )?(?:manager|supervisor|leader|porter|assistant|server|staff)',
-      'barista|bar ?tender|waiter|waitress|waiting staff|chef(?! (?:de p(?!artie)|d[’\x27]))|cook|cashier|salesperson|key ?holder|front of house|kitchen staff|busser',
+      '(?:sales|shop|store|retail|counter|checkout|deli|grocery|bakery) (?:assistant|associate|supervisor|clerk|crew)',
+      '(?:store|(?<!machine )shop|restaurant|cafe|café|bar|kitchen|retail) (?:(?:assistant|deputy) )?(?:manager|supervisor|leader|porter|assistant|server|staff)',
+      'barista|bar ?tender|waiter|waitress|waiting staff|chef(?! (?:de (?!partie|cuisine)|d[’\x27]))|cook|cashier|salesperson|key ?holder|front of house|kitchen staff|busser',
     ),
   ],
   [
