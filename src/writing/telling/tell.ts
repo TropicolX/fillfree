@@ -132,7 +132,7 @@ export function tellingOf(answering: Answering): Telling {
     // "Outside work" says what it was and names nowhere, so no answer has to say it.
     where === undefined || isPlace ? undefined : `Where it happened: ${where.name}.`,
     when === undefined ? undefined : `When: ${when}.`,
-    timing === undefined ? undefined : TIMING_WORDS[timing],
+    timing === undefined ? undefined : TENSE_WORDS[timing],
     found === undefined ? undefined : FOUND_WORDS[found],
     hasGeneralSums(said) ? SUMS_WORDS : undefined,
     hasUnconfirmed(said) ? UNCONFIRMED_WORDS : undefined,
@@ -172,6 +172,18 @@ export function tellingOf(answering: Answering): Telling {
     },
   };
 }
+
+/**
+ * The tense a story's told in: what happened is over, wherever they work now. "We spend a week
+ * mapping every message", of a week that's long gone, is nobody's way of telling it.
+ */
+const TENSE_WORDS: typeof TIMING_WORDS = {
+  ...TIMING_WORDS,
+  'their job now':
+    'It was in the job they have now. Tell what happened in the past tense, and only what’s still so today in the present.',
+  'going on':
+    'It’s still going on. Tell what has happened in the past tense, and only what’s still so today in the present.',
+};
 
 /** What was wrong with a version, as the next request says it. */
 const WRONG: Readonly<Record<Refused, (words: string) => string>> = {

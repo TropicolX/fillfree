@@ -35,16 +35,13 @@ const answering = (more: Partial<Answering> = {}, fields: Record<string, unknown
 const say = (text: string, part?: number): Sentence => ({
   text,
   from: [1],
-  added: '',
-  without: '',
-  instead: [],
   ...(part === undefined ? {} : { part }),
 });
 const GOOD = {
   sentences: [
     say('Nobody was down to open the ramp on Friday night.'),
-    say('I asked the day crew who could stay and we swapped two of the breaks.'),
-    say('It sailed on the hour, which I was glad about.'),
+    say('I asked the day crew who could stay, as people were waiting, and we swapped two breaks.'),
+    say('It still sailed on the hour that night.'),
   ],
 };
 const MADE_UP = { sentences: [...GOOD.sentences.slice(0, 2), say('My manager was impressed.')] };
@@ -187,6 +184,12 @@ describe('what a story is told from', () => {
     });
     const now = answering({ jobs: { now: ['Kelp Ferries'], left: [] } }, job);
     expect(tellingOf(now).unsent?.hasLeft).toBe(false);
+    // What happened is over, wherever they work now.
+    const since = answering({}, { when: { start: '2022', end: null } });
+    for (const going of [now, since])
+      expect(tellingOf(going).also).toContainEqual(
+        expect.stringMatching(/happened in the past tense, and only what’s still so today in the/u),
+      );
     expect(tellingOf(answering({ found: 'long' })).also).toEqual([
       expect.stringContaining('too long'),
     ]);
@@ -608,7 +611,7 @@ describe('a story as an answer', () => {
       sentences: [...GOOD.sentences.slice(0, 2), say(last)].map((one) => ({ ...one, part: 1 })),
     });
     // Both run over, and one stops dead on a sentence of five words.
-    const good = ending('It sailed on the hour, which I was glad about.');
+    const good = ending('It still sailed on the hour that night.');
     const curt = ending('It sailed on the hour.');
     for (const versions of [
       [curt, good],

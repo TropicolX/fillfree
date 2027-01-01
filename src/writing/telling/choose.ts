@@ -135,14 +135,39 @@ const leftOut = ({ sentences }: Version, words: string, telling: Telling): Fact[
 
 /** A version with nobody a he or a she that they never said was one. */
 const withThey = ({ sentences }: Version, told: string): Version => ({
-  sentences: sentences.map((sentence) => ({
-    ...sentence,
-    text: asThey(sentence.text, told),
-    added: asThey(sentence.added, told),
-    without: asThey(sentence.without, told),
-    instead: sentence.instead.map((other) => asThey(other, told)),
-  })),
+  sentences: sentences.map((sentence) => ({ ...sentence, text: asThey(sentence.text, told) })),
 });
+
+/** Being pleased with it, as they'd have to have said themselves. */
+const PLEASED = '(?:proud|pleased|happy|glad|chuffed|thrilled)';
+const PLEASING = '(?:nice|great|good|lovely|satisfying|rewarding)';
+/**
+ * ... and put on the end, where whoever hires reads it as filler: "which I was really happy about",
+ * "which is nice to see".
+ */
+const PLEASED_AT_THE_END = new RegExp(
+  [
+    String.raw`(?:^|,? (?:and|which|so) )I(?:’m| am| was) (?!not |never |less )(?:\p{L}+ ){0,2}${PLEASED}(?: (?:about|of|with|that|it)(?: \p{L}+){0,4})?[.!]?$`,
+    String.raw`(?:,? which|^(?:it|that)|,? and (?:it|that)) (?:is|was|felt) (?!not |never |less )(?:\p{L}+ ){0,2}${PLEASING}(?: to (?:see|hear))?[.!]?$`,
+  ].join('|'),
+  'iu',
+);
+
+/** A version that stops on what happened, with no pleasure in it that they never said. */
+function endingThere({ sentences }: Version, told: string): Version {
+  const last = sentences.at(-1);
+  if (
+    last === undefined ||
+    new RegExp(`(?<!\\p{L})(?:${PLEASED}|${PLEASING})(?!\\p{L})`, 'iu').test(told)
+  )
+    return { sentences };
+  const text = curled(last.text).trim().replace(PLEASED_AT_THE_END, '');
+  if (text === curled(last.text).trim()) return { sentences };
+  const before = sentences.slice(0, -1);
+  if (text !== '') return { sentences: [...before, { ...last, text: `${text}.` }] };
+  // The only thing said for its part of the question stays.
+  return { sentences: before.some(({ part }) => part === last.part) ? before : sentences };
+}
 
 /** One version, held to what they gave and to how a person writes. */
 export function judged(written: Version, telling: Telling): Judged {
@@ -151,7 +176,7 @@ export function judged(written: Version, telling: Telling): Judged {
   const told = facts.map(({ text }) => text).join('\n');
   const isEnglish = language === 'en';
   const isTheirs = !isTranslated(telling);
-  const version = isEnglish && isTheirs ? withThey(written, told) : written;
+  const version = isEnglish && isTheirs ? endingThere(withThey(written, told), told) : written;
   const isBullets = rules.some(({ kind }) => kind === 'bullets');
   const words = wordsOf(version, isBullets);
   const known = [question, resume ?? '', job?.title ?? '', where ?? '', ...also].join('\n');
@@ -224,14 +249,11 @@ function costOf({ sentences }: Version, words: string, telling: Telling): number
   const { facts, length } = telling;
   const told = facts.map(({ text }) => text).join('\n');
   const known = [told, telling.question, telling.where ?? '', ...(telling.also ?? [])].join('\n');
-  const thoughts = sentences.filter(({ added }) => added.trim() !== '').length;
   const last = sentences.at(-1);
   const count = wordsIn(words).length;
   const said = curled(words);
   const over = Math.max(0, count - length[1], length[0] - count);
-  // What they told themselves has their own thoughts in it already.
   const isToldByThem = isTold(facts);
-  const [few, many] = isToldByThem ? [0, 1] : [1, 2];
   return (
     2 * tellTalesIn(words, told, telling.question).flatMap(({ why }) => why).length +
     (opensLike(words, telling.unsent?.openings ?? []) ? 3 : 0) +
@@ -239,15 +261,12 @@ function costOf({ sentences }: Version, words: string, telling: Telling): number
     (endsBadly(facts) && !OWNED.test(said) ? 1.5 : 0) +
     (DOUBT.test(said) ? 3 : 0) +
     (SAYS_IT_BACK.test(said) ? 2 : 0) +
-    // One thought makes it theirs, and one beside every step is what a machine does.
-    1.5 * (Math.max(0, few - thoughts) + Math.max(0, thoughts - many)) +
     // Where it was is what a reader can check.
     (telling.where === undefined || shareOf(telling.where, words) > 0.5 ? 0 : 1) +
     // Every answer of theirs that starts "At Kelpline," is one answer too many.
     (/^At \p{Lu}/u.test(words) ? 0.7 : 0) +
     // It stops on what happened, in a sentence as long as any other.
     (last?.from.length === 0 ? 3 : 0) +
-    (isToldByThem && last?.added.trim() !== '' ? 1.5 : 0) +
     (wordsIn(last?.text ?? '').length <= 6 ? 1.5 : 0) +
     // Of three told from their own words, the one with the most that aren't is the one that has
     // something in it they never said, of a kind no list of words could have. Only English is

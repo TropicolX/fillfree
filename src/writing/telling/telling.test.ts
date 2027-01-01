@@ -29,7 +29,7 @@ const TELLING: Telling = {
   examples: [],
 };
 
-const SENTENCE = { text: 'It sailed.', from: [3], added: '', without: '', instead: [] };
+const SENTENCE = { text: 'It sailed.', from: [3] };
 const VERSIONS = { versions: [{ sentences: [SENTENCE] }] };
 
 /** What their AI is sent, as the scripted provider saw it, and what came back of it. */
