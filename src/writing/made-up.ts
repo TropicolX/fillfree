@@ -72,6 +72,43 @@ export interface Given {
 /** Two of something, with no number in it. */
 const TWO = any('twice|both|second|couple|pair|another');
 
+const HOURS = 'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve'.split('|');
+
+/** What can follow an hour and never a count: "at 3 we had customers", "à 3 heures". */
+const NO_THING = String.raw`(?:[ap]\.?m|ish|h|heures|uhr|o’?clock|all|some|no|in|on|at|by|to|till|until|from|before|after|and|or|but|so|then|when|while|as|because|if|for|with|every|most|each|an?|the|that|this|my|our|his|her|their|last|next|i|we|they|he|she|it|is|was|were)(?!\p{L})`;
+
+/** What ends as a plural does, and is none: "at 3 nobody was left". */
+const NO_PLURAL = String.raw`(?:was|is|has|does|this|us|always|sometimes)(?!\p{L})`;
+
+/** A word between a number and what it counts: "3 new starters", "3 on-site engineers". */
+const OF_WHICH = String.raw`(?!${NO_THING}(?!-\p{L}))`;
+
+/** A clock's minutes, and the end of a range, which can be hours worked: "9 to 5 weekdays". */
+const NO_COUNT = String.raw`(?<![:.]\p{N}{2}|\p{N}(?: ?[ap]\.?m)?(?:[-–]| to |-to-)\p{N}{1,2})`;
+
+/** What makes a number plainly a count: "3 crews", "3 new starters", "a 3-day course", "3%". */
+const OF_THINGS = String.raw`${NO_COUNT}(?:[%+]|-(?!(?:ish|to|till|until|o’?clock)(?!\p{L}))\p{L}|(?!${NO_THING})\p{L}| ${OF_WHICH}(?:${OF_WHICH}[\p{L}’-]+ ){0,2}(?:people|men|women|children|staff|(?!${NO_PLURAL})[\p{L}’-]*[^s\P{L}]s)(?!\p{L}))`;
+
+/** What a number after it says which of: "a Level 3 Diploma", "Technician 2". It's no time either. */
+const WHICH = String.raw`(?<!(?<!\p{L})(?:level|class|band|grade|tier|year|stage|phase|step|part|figure|type|engineer|technician|operator|analyst|specialist) )`;
+
+/**
+ * The times of day a text says whose number is known only as how many of something: "3am", of
+ * someone who led 3 crews. Said in any way that isn't plainly a count, it can have been a time. One
+ * whose number isn't known at all is a number made up already, but for a 1, which is never one.
+ */
+const timesOfDayBeyond = (text: string, known: string, numbers: ReadonlySet<string>): string[] =>
+  [...text.matchAll(/(?<![\p{N}.:])0?(\p{N}{1,2})(?:[:.]\p{N}{2})? ?[ap]\.?m(?!\p{L})/giu)]
+    .filter(([, hour = '']) => {
+      const word = HOURS[Number(hour) - 1] ?? hour;
+      const late = `${hour === '12' ? '00' : String(Number(hour) + 12)}[:.]\\p{N}{2}`;
+      const number = String.raw`(?<![\p{L}\p{N}\p{Sc}.,:])${WHICH}(?:0?${hour}(?!\p{N}|,\p{N}|\.(?:\p{N}(?!\p{N})|[6-9]\p{N}))|${word}(?!\p{L})|${late})`;
+      const mentions = (after = '') =>
+        [...known.matchAll(new RegExp(number + after, 'giu'))].length;
+      return (hour === '1' || numbers.has(hour)) && mentions() === mentions(OF_THINGS);
+    })
+    .map(([said]) => said);
+
 /** What a draft says that nothing they gave accounts for, each kind of thing once. */
 export function madeUpIn(answer: string, given: Given): MadeUp[] {
   const { known = '', company = '', isEnglish = true, sums = '' } = given;
@@ -89,6 +126,7 @@ export function madeUpIn(answer: string, given: Given): MadeUp[] {
     ...namesBeyond(text, all).map((words) => ({ what: 'a name' as const, words })),
   ];
   if (!isEnglish) return found;
+  for (const words of timesOfDayBeyond(text, all, numbers)) found.push({ what: 'a number', words });
   const happened = text.replace(THOUGHTS, ' ');
   // An opinion claims nothing, unless it's of what they did: "I believe I led it well".
   const claimed = text.replace(THOUGHTS, (thought) => DOES_THEMSELVES.exec(thought)?.[0] ?? ' ');
