@@ -46,18 +46,19 @@ export function LookThere({
   const site = is === 'not-found' && on !== undefined && 'site' in on ? on : undefined;
   return (
     <form ref={form} noValidate className={styles['lookThere']} onSubmit={look}>
-      <Field
-        label="Its website or careers page"
-        inputMode="url"
-        autoComplete="off"
-        value={typed}
-        onChange={(value) => {
-          setTyped(value);
-          setWrong(undefined);
-        }}
-        {...(wrong !== undefined && { error: wrong })}
-        action={
-          <NeedsInternet>
+      {/* Over the box, as beside it the line would take its width. */}
+      <NeedsInternet>
+        <Field
+          label="Its website or careers page"
+          inputMode="url"
+          autoComplete="off"
+          value={typed}
+          onChange={(value) => {
+            setTyped(value);
+            setWrong(undefined);
+          }}
+          {...(wrong !== undefined && { error: wrong })}
+          action={
             <Button
               variant="secondary"
               type="submit"
@@ -66,9 +67,9 @@ export function LookThere({
             >
               Look there
             </Button>
-          </NeedsInternet>
-        }
-      />
+          }
+        />
+      </NeedsInternet>
       {wrong !== undefined && (
         // Read out as it comes, as the focus stays in the field.
         <VisuallyHidden role="alert">{wrong}</VisuallyHidden>

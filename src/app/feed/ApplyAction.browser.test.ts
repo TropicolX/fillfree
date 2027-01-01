@@ -3,6 +3,9 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import type { Job } from '../../jobs/job';
+import { backOnline, goOnline } from '../../ui/components/offline.fixture';
+import '../../ui/base.css';
+import '../../ui/tokens.css';
 import { PanelBeside } from '../panel-beside';
 import { ApplyAction } from './ApplyAction';
 
@@ -105,4 +108,22 @@ it('opens no panel while it’s only looking for where to apply', async () => {
   await page.getByRole('button', { name: 'Find where to apply: Harbour Pilot' }).click();
   await expect.poll(() => find.mock.calls.length).toBe(1);
   expect(openPanel).not.toHaveBeenCalled();
+});
+
+it('says under the button that the look needs the internet, the button where it was', async () => {
+  show({});
+  const button = page.getByRole('button', { name: 'Find where to apply: Harbour Pilot' });
+  await expect.element(button).toBeVisible();
+  const box = () => button.element().getBoundingClientRect();
+  const before = box();
+  try {
+    goOnline(false);
+    const line = page.getByText('This works once you’re back online.');
+    await expect.element(line).toBeVisible();
+    expect(box().top).toBe(before.top);
+    expect(box().right).toBe(before.right);
+    expect(line.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(before.bottom);
+  } finally {
+    backOnline();
+  }
 });

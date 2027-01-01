@@ -30,6 +30,7 @@ import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { sayPressed } from '../router';
 import { jobBoard, type JobBoard } from './job-board';
+import { backOnline, goOnline } from '../../ui/components/offline.fixture';
 import { JobsPage } from './JobsPage';
 import { employerLookUp } from './look-for';
 import { jobsReader, type ReadBoard } from './read-jobs';
@@ -2552,6 +2553,22 @@ describe('a company fillfree doesn’t know, on the Jobs page', () => {
       .element(where())
       .toHaveAccessibleDescription('Paste its address as your browser shows it.');
     expect(asked).toEqual([]);
+  });
+
+  it('keeps the field its width with no connection, and says over it that the look needs one', async () => {
+    await showWith(job('1'));
+    await notFound();
+    const wide = () => where().element().getBoundingClientRect().width;
+    const before = wide();
+    try {
+      goOnline(false);
+      await expect
+        .element(press('Look there'))
+        .toHaveAccessibleDescription('This works once you’re back online.');
+      expect(wide()).toBe(before);
+    } finally {
+      backOnline();
+    }
   });
 
   it('is looked for by its page on a job board with nothing asked of the browser', async () => {

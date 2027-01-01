@@ -26,7 +26,7 @@ describe('holdsTyped', () => {
         <input type="checkbox" /><input type="radio" /><input type="file" />
         <select><option>Select</option><option>Norway</option></select>
         <select><option>Select</option><option selected>Norway</option></select>
-        <div contenteditable="true"> </div>
+        <div contenteditable="true"> </div><textarea> </textarea>
       </form>`);
 
     expect(holdsTyped()).toBe(false);
@@ -67,8 +67,12 @@ describe('holdsTyped', () => {
     expect(holdsTyped()).toBe(true);
   });
 
-  it('doesn’t count a field the page keeps out of sight', () => {
-    draw('<input name="country" style="display: none" value="Norway" />');
+  it.each([
+    '<input name="country" style="display: none" value="Norway" />',
+    '<input type="checkbox" style="display: none" checked />',
+    '<div hidden><div contenteditable="true">I ran the docks.</div></div>',
+  ])('doesn’t count a field the page keeps out of sight: %s', (html) => {
+    draw(html);
 
     expect(holdsTyped()).toBe(false);
   });

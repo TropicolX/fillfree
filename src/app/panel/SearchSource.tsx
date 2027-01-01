@@ -76,7 +76,7 @@ export function SearchSource({
           pages it finds say is kept.
         </p>
         <div>
-          <NeedsInternet>
+          <NeedsInternet alone>
             <Button
               variant="secondary"
               aria-describedby={`${question} ${why}`}
@@ -124,7 +124,7 @@ export function SearchSource({
         {search.step === 'failed' && (
           <>
             <div>
-              <NeedsInternet>
+              <NeedsInternet alone>
                 <Button
                   variant="secondary"
                   aria-describedby={said}

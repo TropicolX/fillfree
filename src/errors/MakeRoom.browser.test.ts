@@ -33,15 +33,19 @@ function show({
   clear = () => Promise.resolve(),
   any = true,
   picks = false,
+  lowercase = false,
 }: {
   error?: ErrorEntry;
   clear?: () => Promise<unknown>;
-  any?: boolean;
+  /** Whether any jobs are kept here, or that it can't be told. */
+  any?: boolean | 'unread';
   picks?: boolean;
+  lowercase?: boolean;
 } = {}) {
   const clearJobs = vi.fn(clear);
   const value: Clearable = {
-    hasJobs: () => Promise.resolve(any),
+    hasJobs: () =>
+      any === 'unread' ? Promise.reject(new Error('The store is closed.')) : Promise.resolve(any),
     clearJobs,
     countries: COUNTRIES,
   };
@@ -55,7 +59,7 @@ function show({
         { value },
         picks
           ? createElement(NotSaved, { again: () => Promise.resolve(), step: 'settings' })
-          : createElement(Failure, { error, step: 'settings' }),
+          : createElement(Failure, { error, step: 'settings', lowercase }),
       ),
     );
   });
@@ -89,6 +93,21 @@ describe('what didn’t save, with no room on the computer', () => {
     await expect.element(way()).toBeVisible();
   });
 
+  it('is under a contact the panel couldn’t add, whose code is the page’s', async () => {
+    show({ error: ERRORS.personUnkept });
+    noRoom();
+    await expect.element(way()).toBeVisible();
+  });
+
+  it('is in lower case on the welcome, as all its words are', async () => {
+    show({ lowercase: true });
+    noRoom();
+    await expect.element(page.getByRole('button', { name: 'make room' })).toBeVisible();
+    await expect
+      .element(page.getByText('this computer has no room left for it.', { exact: false }))
+      .toBeVisible();
+  });
+
   it('isn’t under a failure that isn’t to save', async () => {
     show({ error: ERRORS.boardUnreached });
     noRoom();
@@ -114,6 +133,31 @@ describe('what didn’t save, with no room on the computer', () => {
     expect(dialog().elements()).toEqual([]);
   });
 
+  it('waits on its button while they’re cleared, and still says there’s room once a save has gone in', async () => {
+    const cleared = Promise.withResolvers<undefined>();
+    show({ clear: () => cleared.promise });
+    noRoom();
+    await way().click();
+    await dialog().getByRole('button', { name: 'Clear those jobs' }).click();
+    await expect.element(dialog().getByRole('button', { name: 'Clearing' })).toBeVisible();
+
+    others.postMessage([]);
+    cleared.resolve(undefined);
+    await expect.element(page.getByText('There’s room now.')).toBeVisible();
+  });
+
+  it('offers it again where the save still finds no room after', async () => {
+    show({ picks: true });
+    noRoom();
+    await way().click();
+    await dialog().getByRole('button', { name: 'Clear those jobs' }).click();
+    await expect.element(page.getByText('There’s room now.')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect.element(way()).toBeVisible();
+    expect(page.getByText('There’s room now.').elements()).toEqual([]);
+  });
+
   it('says so where they can’t be cleared, and stays open to try again', async () => {
     const restore = setLogSink(() => undefined);
     show({ clear: () => Promise.reject(new Error('The store is closed.')) });
@@ -127,8 +171,11 @@ describe('what didn’t save, with no room on the computer', () => {
     restore();
   });
 
-  it('says what they can do themselves where fillfree keeps no jobs', async () => {
-    const clearJobs = show({ any: false });
+  it.each([
+    ['keeps no jobs', false],
+    ['can’t tell', 'unread'],
+  ] as const)('says what they can do themselves where fillfree %s', async (_, any) => {
+    const clearJobs = show({ any });
     noRoom();
     await way().click();
     await expect.element(dialog()).toMatchTextContent(/Delete some files you don’t need/);

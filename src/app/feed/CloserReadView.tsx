@@ -192,7 +192,7 @@ export function CloserReadView({
         </p>
         {offer !== undefined && (
           <div>
-            <NeedsInternet ai>
+            <NeedsInternet ai alone>
               <Button
                 variant="secondary"
                 onPress={() => {
@@ -237,7 +237,7 @@ export function CloserReadView({
       </p>
       {step.step === 'ask' && (
         <div>
-          <NeedsInternet ai>
+          <NeedsInternet ai alone>
             <Button
               variant="secondary"
               aria-describedby={why}
@@ -264,7 +264,7 @@ export function CloserReadView({
           />
           <div>
             {step.action === undefined || step.action.kind === 'retry' ? (
-              <NeedsInternet ai>
+              <NeedsInternet ai alone>
                 <Button
                   ref={again}
                   variant="secondary"

@@ -173,7 +173,7 @@ describe('a press that needs a connection', () => {
     dispatchEvent(new Event(on ? 'online' : 'offline'));
   };
   const button = () => page.getByRole('button', { name: 'Write it' });
-  const press = (props: { ai?: boolean; where?: boolean }) =>
+  const press = (props: { ai?: boolean; where?: boolean; alone?: boolean }) =>
     createElement(NeedsInternet, {
       ...props,
       children: createElement(Button, { variant: 'primary', children: 'Write it' }),
@@ -195,6 +195,39 @@ describe('a press that needs a connection', () => {
     turn(true);
     await expect.element(line).not.toBeInTheDocument();
     await expect.element(button()).toHaveFocus();
+  });
+
+  it('says it beside what the press is described by already', async () => {
+    online = false;
+    show(
+      createElement('div', null, [
+        createElement('p', { key: 'why', id: 'why' }, 'Your account pays for it.'),
+        createElement(NeedsInternet, {
+          key: 'press',
+          children: createElement(Button, {
+            variant: 'primary',
+            'aria-describedby': 'why',
+            children: 'Write it',
+          }),
+        }),
+      ]),
+    );
+    await expect
+      .element(button())
+      .toHaveAccessibleDescription('Your account pays for it. This works once you’re back online.');
+    turn(true);
+    await expect.element(button()).toHaveAccessibleDescription('Your account pays for it.');
+  });
+
+  it('keeps the line off the press where nothing round them does', async () => {
+    online = false;
+    const host = show(press({ alone: true }));
+    await expect.element(button()).toBeVisible();
+    const line = host.querySelector('p');
+    if (line === null) throw new Error('no line');
+    const gap =
+      button().element().getBoundingClientRect().top - line.getBoundingClientRect().bottom;
+    expect(gap).toBe(8);
   });
 
   it('says it of their AI, unless it runs on this computer', async () => {

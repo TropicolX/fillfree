@@ -1,5 +1,5 @@
 import { createContext, useContext, useId, useSyncExternalStore, type ReactNode } from 'react';
-import { ButtonContext } from 'react-aria-components';
+import { NeedsHere } from './needs-here';
 import styles from './offline.module.css';
 import { Told } from './Told';
 
@@ -50,12 +50,15 @@ export const AiIsHere = createContext<{
 export function NeedsInternet({
   ai = false,
   where = true,
+  alone = false,
   children,
 }: {
   /** It's their AI that answers, which may be on this computer. */
   ai?: boolean;
   /** Whether it needs one now: a press that changes with what it does is one and the same. */
   where?: boolean;
+  /** Nothing round it spaces what's in it, so the line keeps the press off itself. */
+  alone?: boolean;
   children: ReactNode;
 }) {
   const offline = useOffline();
@@ -66,13 +69,11 @@ export function NeedsInternet({
   return (
     <>
       {waits && (
-        <p id={id} className={styles['needs']}>
+        <p id={id} className={`${styles['needs'] ?? ''} ${alone ? (styles['alone'] ?? '') : ''}`}>
           {ai ? 'Your AI answers once you’re back online.' : 'This works once you’re back online.'}
         </p>
       )}
-      <ButtonContext.Provider value={waits ? { 'aria-describedby': id } : {}}>
-        {children}
-      </ButtonContext.Provider>
+      <NeedsHere.Provider value={waits ? id : undefined}>{children}</NeedsHere.Provider>
     </>
   );
 }

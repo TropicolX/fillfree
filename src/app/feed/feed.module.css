@@ -850,6 +850,20 @@
   place-items: center start;
 }
 
+/* That it needs the internet goes under the button, as a failure of it does, so neither moves it. */
+.way > p {
+  order: 1;
+}
+
+.ways .way > p {
+  text-align: end;
+}
+
+.detailActions .way > p {
+  grid-row: 2;
+  order: 0;
+}
+
 .detailActions .sent {
   min-height: var(--button-primary-height);
 }

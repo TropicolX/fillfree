@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { pastedKey } from '../../ai/change-key';
 import type { Connection } from '../../ai/connection';
 import { toProviderError } from '../../ai/errors';
+import { PROVIDERS } from '../../ai/providers';
 import { Button } from '../../ui/components/Button';
 import { NeedsInternet } from '../../ui/components/Offline';
 import { Field } from '../../ui/components/Field';
@@ -155,7 +156,7 @@ function Paste({ connection, changeKey, limit, onChanged, onClose }: PasteProps)
         <Failure error={problem} step="settings" className={styles['failed']} />
       )}
       <OverlayActions>
-        <NeedsInternet ai>
+        <NeedsInternet where={!PROVIDERS[connection.kind].local}>
           <Button
             variant="primary"
             isPending={trying}

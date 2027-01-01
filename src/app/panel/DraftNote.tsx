@@ -37,7 +37,7 @@ export function DraftNote({
       role="status"
       way={
         again !== undefined && (
-          <NeedsInternet ai>
+          <NeedsInternet ai alone>
             <Button variant="link" onPress={again}>
               Ask my AI again
             </Button>

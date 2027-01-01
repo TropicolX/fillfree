@@ -1,4 +1,4 @@
-import { useEffect, useId, type ReactNode, type Ref } from 'react';
+import { useContext, useEffect, useId, type ReactNode, type Ref } from 'react';
 import {
   Button as AriaButton,
   Link,
@@ -10,6 +10,7 @@ import { Filling } from './Brand';
 import styles from './button.module.css';
 import { DrawnCheck } from './DrawnCheck';
 import { useLongWait } from './long-wait';
+import { NeedsHere } from './needs-here';
 import taking from './taking.module.css';
 
 /**
@@ -200,9 +201,12 @@ export function Button({
   const own = useId();
   const buttonId = id ?? own;
   useSaidWithButton(buttonId, props['aria-labelledby'] !== undefined);
+  const needs = useContext(NeedsHere);
+  const describedBy = [props['aria-describedby'], needs].filter(Boolean).join(' ');
   return (
     <AriaButton
       {...props}
+      {...(describedBy === '' ? {} : { 'aria-describedby': describedBy })}
       id={buttonId}
       className={[
         styles['button'],

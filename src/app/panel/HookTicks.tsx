@@ -118,7 +118,7 @@ function SiteSource({
             : 'To read their home page and the pages their posting links to, for more to tick.'}
         </p>
         <div>
-          <NeedsInternet>
+          <NeedsInternet alone>
             <Button
               ref={again}
               variant="secondary"
@@ -172,7 +172,7 @@ function SiteSource({
         {site.step === 'failed' && (
           <>
             <div>
-              <NeedsInternet>
+              <NeedsInternet alone>
                 <Button
                   variant="secondary"
                   aria-describedby={said}

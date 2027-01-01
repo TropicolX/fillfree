@@ -67,7 +67,6 @@ export function MakeRoom({
     setStands('clearing');
     try {
       await clearable?.clearJobs();
-      setAsking(undefined);
       setStands('made');
     } catch (error) {
       logger.error('Room: the jobs kept here couldn’t be cleared', error);

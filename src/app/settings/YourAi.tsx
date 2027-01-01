@@ -3,6 +3,7 @@ import { pastedKey } from '../../ai/change-key';
 import { canChangeModel, type OfferedModel } from '../../ai/change-model';
 import type { Connection } from '../../ai/connection';
 import type { Connections } from '../../ai/connections';
+import { PROVIDERS } from '../../ai/providers';
 import { ERRORS } from '../../errors/errors';
 import { ErrorCode, Failure } from '../../errors/Failure';
 import { Trouble } from '../../errors/Trouble';
@@ -434,7 +435,7 @@ export function YourAi({
                       </span>
                     </span>
                     <span className={styles['test']}>
-                      <NeedsInternet ai>
+                      <NeedsInternet where={!PROVIDERS[connection.kind].local}>
                         <Button
                           variant="link"
                           aria-describedby={nameId}

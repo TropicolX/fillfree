@@ -17,6 +17,10 @@
   font: var(--type-small);
 }
 
+.alone {
+  margin-block-end: var(--space-2);
+}
+
 [data-surface='brand'] .needs {
   color: var(--brand-muted);
 }

@@ -5,10 +5,14 @@ import { SiteAccessDenied } from '../../ai/sites';
 import { connection, show, unmount } from './your-ai.fixture';
 import { answeredIn } from './YourAi';
 import { expectReportIt } from '../../errors/report-it.fixture';
+import { backOnline, goOnline } from '../../ui/components/offline.fixture';
 
 /* Settings' "Your AI" on its own, with a stand-in for the person's connections. */
 
-afterEach(unmount);
+afterEach(() => {
+  unmount();
+  backOnline();
+});
 
 const rows = () => page.getByRole('listitem');
 
@@ -112,6 +116,29 @@ describe('settings’ “Your AI”', () => {
     await userEvent.click(rows().nth(1).getByRole('button', { name: 'Use this one' }));
     await expect.element(rows().nth(1)).toMatchTextContent(/In use$/);
     await expect.element(page.getByRole('status')).toHaveTextContent('fillfree uses Ollama now.');
+  });
+
+  it('says with no connection that one needs it, under its row, which stays as it was', async () => {
+    show([
+      connection('openrouter-free', 'openrouter', 'heron/lark-70b:free'),
+      connection('ollama', 'ollama', 'llama-local'),
+    ]);
+    const name = page.getByText('Free AI with OpenRouter', { exact: true });
+    await expect.element(name).toBeVisible();
+    const boxOf = (element: Element) => element.getBoundingClientRect();
+    const wide = () => boxOf(name.element().parentElement ?? document.body).width;
+    const test = () => boxOf(rows().first().getByRole('button', { name: 'Test it' }).element());
+    const before = { wide: wide(), left: test().left };
+
+    goOnline(false);
+
+    // The one on this computer answers all the same.
+    const line = page.getByText('This works once you’re back online.');
+    await expect.element(line).toBeVisible();
+    expect(line.all()).toHaveLength(1);
+    expect(rows().first().element().contains(line.element())).toBe(true);
+    expect({ wide: wide(), left: test().left }).toEqual(before);
+    expect(boxOf(line.element()).top).toBeGreaterThanOrEqual(test().bottom);
   });
 
   it('“Test it” says it’s testing, then that the AI answered, and how fast', async () => {

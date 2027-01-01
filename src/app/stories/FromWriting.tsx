@@ -149,7 +149,7 @@ export function FromWriting({
           }}
         />
         <span>
-          <NeedsInternet ai>
+          <NeedsInternet ai alone>
             <Button
               variant="secondary"
               isPending={finding}

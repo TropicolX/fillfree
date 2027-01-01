@@ -20,6 +20,8 @@ export function NotSaved({
   error?: ErrorEntry;
 }) {
   const [going, setGoing] = useState(false);
+  // A try that fails again says what there is to say of room afresh, not that there's some now.
+  const [tries, setTries] = useState(0);
   const here = useRef(true);
   useEffect(() => {
     here.current = true;
@@ -40,14 +42,16 @@ export function NotSaved({
           onPress={() => {
             setGoing(true);
             void again().finally(() => {
-              if (here.current) setGoing(false);
+              if (!here.current) return;
+              setGoing(false);
+              setTries((count) => count + 1);
             });
           }}
         >
           Try again
         </Button>
       </p>
-      <MakeRoom code={error.code} {...shown} />
+      <MakeRoom key={tries} code={error.code} {...shown} />
       <ErrorCode error={error} {...shown} />
     </div>
   );

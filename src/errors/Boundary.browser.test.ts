@@ -79,6 +79,22 @@ describe('a page whose own code fails', () => {
     await expect.element(page.getByRole('link', { name: 'Report it' })).not.toBeInTheDocument();
   });
 
+  it('knows it was by the browser having cut the page off from fillfree', async () => {
+    vi.stubGlobal('chrome', { runtime: {} });
+    try {
+      draw(
+        createElement(
+          Boundary,
+          { step: 'documents', children: null },
+          createElement(Broken, { with: new TypeError('x is undefined') }),
+        ),
+      );
+      await expect.element(page.getByRole('alert')).toMatchTextContent(/^fillfree was updated\./);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('says it under the side panel’s header, once what ran there has been ended', async () => {
     const onFail = vi.fn();
     draw(
