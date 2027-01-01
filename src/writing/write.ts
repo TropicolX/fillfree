@@ -399,36 +399,35 @@ const notPeople = ({ question, entry, shown, jobs, named = [] }: Answering): str
 ];
 
 /**
- * What they said of each person named, over several stories: who they are wherever one says so, as a
- * name another story keeps, or has as no one ("Ruby" the language), is still theirs in this one.
+ * What they said of the people in one story, and who anyone is that only another says. A name kept
+ * there, or no one's ("Ruby" the language), is kept in that story alone.
  */
-function saidOnce(all: readonly Told['people'][number][]): Told['people'] {
-  const isSomeone = ({ name, as }: Told['people'][number]) => as !== null && as !== name;
-  const someone = new Set(all.filter(isSomeone).map(({ name }) => name));
-  return all.filter((one) => isSomeone(one) || !someone.has(one.name));
+function toldIn(story: Told, all: readonly Told[]): Told['people'] {
+  const here = new Set(story.people.map(({ name }) => name));
+  const others = all
+    .flatMap(({ people }) => people)
+    .filter(({ name, as }) => !here.has(name) && as !== null && as !== name);
+  return [...story.people, ...others];
 }
 
-/**
- * How a request says their words: the other people in all it sends of theirs each said by who they
- * are, never by name (SPEC 4.14), and what's named that isn't a person left as it is. Somebody one
- * part of it says who they are is known in every other. Their sums of money are said by how big they
- * are, unless the story they're in keeps them as told (`isExact`).
- */
-export function sayingOf(
+/** How a request says some of their words: see `sayingOf` and `sayingElse`. */
+function saying(
   answering: Answering,
-  isExact = answering.entry.exactFigures,
+  story: Told,
+  isExact: boolean,
+  alone = '',
 ): (text: string) => string {
-  const { entry, theirParts = [], changes = [], resume = '', shown } = answering;
+  const { entry, theirParts = [], changes = [], shown } = answering;
   const stories = [entry, ...besideIt(shown)];
   const known = notPeople(answering);
-  const told = saidOnce(stories.flatMap(({ people }) => people));
+  const told = toldIn(story, stories);
   const people = peopleIn(
     [
       ...stories.flatMap(({ words, facts }) => [words, ...facts.map(({ text }) => text)]),
       ...theirParts.map(({ words }) => words),
       ...changes.flatMap(({ drafted, filled }) => [drafted, filled]),
       ...(shown?.beside ?? []),
-      resume,
+      alone,
     ],
     known,
     told,
@@ -436,6 +435,25 @@ export function sayingOf(
   const leave = [...known, ...keptIn(told)];
   return (text) => saidByRole(isExact ? text : madeGeneral(text), people, leave);
 }
+
+/**
+ * How a request says a story's words, the one it's about or another shown with it: the other people
+ * in all it sends of theirs each said by who they are, never by name (SPEC 4.14), and what's named
+ * that isn't a person left as it is. Somebody one part says who they are is known in every other.
+ * Their sums of money are said by how big they are, unless the story keeps them as told.
+ */
+export const sayingOf = (
+  answering: Answering,
+  story = answering.entry,
+): ((text: string) => string) => saying(answering, story, story.exactFigures);
+
+/**
+ * How it says what isn't a story's: never a sum as told. `alone` is a text with no story in it, as
+ * a resume is: who seems to be named there is somebody in that text only, as a skill or a title
+ * reads as a name too easily to change a story by.
+ */
+export const sayingElse = (answering: Answering, alone?: string): ((text: string) => string) =>
+  saying(answering, answering.entry, false, alone);
 
 /**
  * Their words as the request sends them: where they have facts, a figure no fact they confirmed

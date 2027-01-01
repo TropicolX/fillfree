@@ -137,6 +137,32 @@ describe('the people in their words', () => {
     }
   });
 
+  it('are someone after the title of their job, which stays, and a title alone is nobody', () => {
+    const crew = 'Crew Manager, and the Duty Manager too.';
+    for (const [words, as] of [
+      ['I reported to Store Manager Femi Bello.', 'I reported to Store Manager someone.'],
+      ['Reported to Femi Bello.', 'Reported to someone.'],
+      ['I asked Leadbetter.', 'I asked someone.'],
+      ['I asked Officer Bello.', 'I asked Officer someone.'],
+      ['Store Manager Femi Bello said yes.', 'Store Manager someone said yes.'],
+      ['I reported to Operations Manager.', 'I reported to Operations Manager.'],
+      ['I reported to Kelp Desk Supervisor.', 'I reported to Kelp Desk Supervisor.'],
+    ] as const)
+      expect(said(`${words} ${crew}`)).toBe(`${as} ${crew}`);
+  });
+
+  it('are never a skill before the people who have it', () => {
+    for (const text of [
+      'Interviewed React developers.',
+      'I coached React Native developers in React.',
+      'We hired Kelp designers.',
+    ])
+      expect(said(text)).toBe(text);
+    expect(said('I coached Femi, and developers asked Femi too.')).toBe(
+      'I coached someone, and developers asked someone too.',
+    );
+  });
+
   it('are said as the person said who they are: first as they said it, then with “the”', () => {
     const told = [{ name: 'Tunde', as: 'a colleague' }];
     const text = 'I covered for Tunde. Tunde said it would hold.';
