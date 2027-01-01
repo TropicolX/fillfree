@@ -173,9 +173,7 @@ export interface PanelServices {
    * first time and changed after (`id`). Left out, no question gets the card.
    */
   stories?: {
-    /**
-     * Also whether the person has an AI: to write a draft on a question's card with.
-     */
+    /** Also whether the person has an AI, to write a draft on a question's card with. */
     asking: () => Promise<{
       entries: readonly BankEntry[];
       notAsked: readonly QuestionKind[];

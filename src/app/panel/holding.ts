@@ -10,9 +10,10 @@ export type AiServices = Pick<
  * The panel's services that ask the person's AI something, held while `held` says so: for an
  * application whose employer asks for no AI, until they choose to use theirs (SPEC 2.4; DESIGN 6,
  * "An employer that asks for no AI"). Held, nothing reaches their AI, and the panel works as it
- * does with none: no card drafts, as `canHear` says; an opinion card gets no views, nor a how-you-work card ways of working; no question is sorted or matched to
- * an answer kept before; the posting's hooks are read in code alone; and neither the company's
- * site nor a web search is offered, nor read where one was offered before.
+ * does with none: no card drafts, as `canHear` says; an opinion card gets no views, nor a
+ * how-you-work card ways of working; no question is sorted or matched to an answer kept before; the
+ * posting's hooks are read in code alone; and neither the company's site nor a web search is
+ * offered, nor read where one was offered before.
  */
 export function holding(
   held: () => boolean,
