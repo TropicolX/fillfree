@@ -94,6 +94,17 @@ describe('the request that tells a story', () => {
     expect(user).toContain('in other plain words than theirs');
   });
 
+  it('asks for no more than they told only where the length has room for that', async () => {
+    const facts = [{ tells: 'said' as const, text: 'rope '.repeat(80) }];
+    const cap = 'no longer than they told it';
+    expect((await sent({ facts, length: [75, 100] })).user).toContain(cap);
+    expect((await sent({ facts, length: [100, 120] })).user).toContain(cap);
+    // A form that asks for 150 words of somebody who told 80.
+    const more = (await sent({ facts, length: [156, 195] })).user;
+    expect(more).not.toContain(cap);
+    expect(more).toContain('Every other sentence is theirs, told once.');
+  });
+
   it('leaves out a step told from something they never gave', async () => {
     const { user } = await sent({ facts: TELLING.facts.slice(0, 1) });
     expect(user).toContain('- what was going on [1]\n- what was on your mind\n\n');
@@ -247,6 +258,9 @@ describe('the request that tells a story', () => {
       'it never turned out as planned',
       'it didn’t end well',
       'it didn’t go to plan',
+      'It didn’t go very well',
+      'it didn’t go as well as we hoped',
+      'it hasn’t gone all that well',
     ])
       expect(endsBadly(ended(bad)), bad).toBe(true);
     for (const good of [
@@ -255,6 +269,7 @@ describe('the request that tells a story', () => {
       'They still use it today.',
       'Nothing broke.',
       'it went well in the end',
+      'it didn’t take long and it went really well',
       'we didn’t lose the customer',
       'it cut the cost by a third',
       'nobody was annoyed',

@@ -38,6 +38,15 @@ const toFive = (words: number) => Math.round(words / 5) * 5;
 const under = (limit: number, fewest: number) =>
   Math.max(limit * 0.9, fewest < limit ? (fewest + limit) / 2 : 0);
 
+const wordsOf = (facts: readonly string[]) => wordsIn(facts.join('\n')).length;
+
+/**
+ * Whether it has to run longer than what they told with a thought beside it, as where the form asks
+ * for more than that, or they told it in a few words.
+ */
+export const asksForMore = ([least]: Length, facts: readonly string[]): boolean =>
+  least > wordsOf(facts) + A_THOUGHT;
+
 /**
  * The length for an answer from some facts, within what the question and its box ask: under a most,
  * with room to spare as an AI counts badly, and over a fewest.
@@ -48,7 +57,7 @@ export function lengthFor(
   rules: readonly Rule[],
   isTold = false,
 ): Length {
-  const given = facts.reduce((sum, fact) => sum + wordsIn(fact).length, 0);
+  const given = wordsOf(facts);
   const longest = given > 90 ? LONGEST_TOLD : LONGEST;
   const room = isTold ? given + A_THOUGHT : given * MOST;
   const enough = given * (isTold ? LEAST_TOLD : LEAST);
