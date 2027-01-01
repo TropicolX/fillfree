@@ -40,7 +40,7 @@ const ROLE = String.raw`(?:[Mm]y|[Oo]ur|[Tt]he|[Aa]n?|[Oo]ne of (?:my|our|the)) 
 const PERSON = String.raw`(?:[Mm]y|[Oo]ur|[Tt]he|[Aa]n?) (?:[a-z-]+ ){0,2}?(?:${ROLE_WORDS}|man|woman|guy|lady|girl|boy|person|chap)(?![\p{L}-])`;
 
 /** What comes before a name and says it's a person's: "Mrs", "Dr". */
-const TITLE = String.raw`(?:Mr|Mrs|Ms|Miss|Mx|Dr|Prof|Professor|Sir|Dame|Chief|Alhaji|Alhaja|Pastor|Rev|Engr)\.? `;
+const TITLE = String.raw`(?:Mr|Mrs|Ms|Miss|Mx|Dr|Prof|Professor|Sir|Dame|Chief|Matron|Alhaji|Alhaja|Pastor|Rev|Engr)\.? `;
 
 /**
  * What only a person does, said of a name after it: "Tunde said", "Priya asked". Not "showed",
@@ -71,13 +71,16 @@ const JOB =
 /** A name, with the title of their job where it comes first: "Store Manager Femi Bello". */
 const JOB_AND_NAME = String.raw`(?:(?:${WORD} ){0,2}(?:${JOB}) )?${NAME}`;
 
+/** What goes on about the one just named: "Priya and her son", "Tunde from the yard". */
+const STILL_THEM = 'of|who|whose|that|from|at|in|on|with|and|but|to|for|as';
+
 /**
  * Where their words say who someone is: before the name ("my manager, Priya," or "(Priya)"). "On
  * the client" is where code runs too, and what does something there is no one: "On the client, React
  * caches it".
  */
 const ROLE_BEFORE = new RegExp(
-  String.raw`(?<!\b[Oo]n (?=the client, ${NAME} \p{Ll}))(${ROLE})(?:(,? )((?:${TITLE})?${NAME})(,(?= ))?| \(((?:${TITLE})?${NAME})\))`,
+  String.raw`(?<!\b[Oo]n (?=the client, ${NAME} (?!(?:${STILL_THEM})\b)\p{Ll}))(${ROLE})(?:(,? )((?:${TITLE})?${NAME})(,(?= ))?| \(((?:${TITLE})?${NAME})\))`,
   'gu',
 );
 
@@ -89,27 +92,6 @@ const ROLE_AFTER = new RegExp(
   String.raw`((?:${TITLE})?${NAME})(?:, (${ROLE}),?| \((${ROLE})\))`,
   'gu',
 );
-
-/** What's followed by "at" and where somebody works: "the team at", "I was at", "nights at". */
-const WORKS_THERE = `(?:${ROLE_WORDS}|team|crew|staff|[Ss]upport|[Ss]ales|nobody|everyone|worker|ward|office|shop|desk|shift|night|day|week|month|year|job|role)s?|was|were|is|am|are|be|been|work|worked|working|based|started|bounces`;
-
-/** What's followed by "in" and what a thing is kept or made in: "it was in", "I built it in". */
-const MADE_IT =
-  'it|them|this|that|all|everything|be|is|was|were|been|built|made|wrote|written|kept|done|stored|saved|tracked';
-
-/**
- * Words just before a name that say it's where they were or what they used: "the team at Harbour
- * Ferries", "at Kelp & Line", "it was in Excel", "using Knotwise". Only where they plainly do, as a
- * name sent by mistake is worse than a tool's left out: "I shouted at Tunde" and "I called in Priya"
- * are of people.
- */
-const NOT_SOMEONE = new RegExp(
-  String.raw`(?:(?:^|[.!?:\n]["”)]*)\s*(?:At|In)|\b(?:${WORKS_THERE}) at|\b(?:${MADE_IT}) in|\b[Uu]s(?:ing|ed)|\b(?:University|College|School|Bank|City|Port) of) (?:(?:\p{Lu}[\p{L}\p{N}’'-]* )+(?:&|or) )?$`,
-  'u',
-);
-
-/** What follows who someone is, and goes on about them: "a client of ours", "a cook who left". */
-const STILL_THEM = /^ (?:of|who|whose|that|from|at|in|on|with|and|but|to|for|as)\b/;
 
 /** A name before what only a person does: "Tunde said", "Priya also asked". */
 const DOING = new RegExp(
@@ -142,6 +124,33 @@ const SOMEONE = [
   new RegExp(String.raw`(?<=\b(?:I|[Mm]e|[Uu]s) and )${NAME}`, 'gu'),
 ];
 
+/** What somebody is at where they work: "the team at", "I was at", "nights at", never "all night at". */
+const WORKS_THERE = String.raw`\b(?:${ROLE_WORDS}|team|crew|staff|[Ss]upport|nobody|everyone|worker|ward|office|job|role)s?|(?<!\b(?:all|every|each|whole) )\b(?:shift|night|day|week|month|year)s?|\b(?:was|were|is|am|are|been|work|worked|working|based|started)`;
+
+/** A thing, and what it's kept or made in: "it used to be in", "I built it in". */
+const KEPT =
+  '(?:[Ii]t|[Tt]his|[Tt]hat|which|[Ee]verything|list|sheet|data)(?: (?:was|is|were|used to be|all|just|still|only))+|(?:built|rebuilt|made|wrote|written|kept|did|done|stored|saved|tracked)(?: (?:it|them|this|that|all|everything))*';
+
+/** Another before it: "at Kelp & Line", "at Kelpline or Pinemark". */
+const ANOTHER = String.raw`(?:(?:\p{Lu}[\p{L}\p{N}’'-]* )+(?:&|or) )?`;
+
+/**
+ * Where a name is a place or a tool, though what comes after it would say a person. Only where the
+ * words before it plainly say so, as a name sent by mistake is worse than a tool's left out: "He
+ * shouted at Tunde and I" and "I called in Priya, who" are of people.
+ */
+const NO_ONE = [
+  new RegExp(String.raw`(?<=(?:${WORKS_THERE}) at ${ANOTHER})${NAME}`, 'uy'),
+  new RegExp(String.raw`(?<=\b(?:${KEPT}) in ${ANOTHER})${NAME}(?= and I\b)`, 'uy'),
+  new RegExp(String.raw`(?<=\b(?:using|used) )${NAME}(?= and I\b)`, 'uy'),
+  new RegExp(String.raw`(?<=\b(?:University|College|School|Bank|City|Port) of )${NAME}`, 'uy'),
+];
+const isNoOne = (text: string, at: number) =>
+  NO_ONE.some((cue) => {
+    cue.lastIndex = at;
+    return cue.test(text);
+  });
+
 /**
  * Words with a capital that aren't anyone's name: the days and months, words a sentence starts
  * with, everyone and no one, and a team by what it does ("Finance asked").
@@ -156,7 +165,7 @@ const NOT_NAMES = new Set(
     'What Who Which There Here Now Today Yesterday Tomorrow Last Next After Before Once If So But ' +
     'And Or Yet Because Although Though While Since Until Unless Later Soon First Finally Also ' +
     'Even Still Just Only Again Instead However Meanwhile Eventually Together In On At For With ' +
-    'As During From To By Of Using Used Over Under Within Without About Across Around Between Through Like ' +
+    'As During From To By Of Over Under Within Without About Across Around Between Through Like ' +
     'Despite Dear Thanks Yes Hi Well Mr Mrs Ms Miss Mx Dr Prof Professor Sir Dame Chief Alhaji ' +
     'Alhaja Pastor Rev Engr ' +
     'Management Leadership Finance Sales Marketing Support Legal Operations Engineering Product ' +
@@ -290,8 +299,7 @@ export function peopleIn(
   const maybe = (words: string, text: string, at: number) => {
     const name = nameIn(words);
     const from = at + words.indexOf(name);
-    if (name === '' || isKnown(name, names, text, from)) return;
-    if (!NOT_SOMEONE.test(text.slice(0, from))) sure(name);
+    if (name !== '' && !isKnown(name, names, text, from) && !isNoOne(text, from)) sure(name);
   };
   // The words their texts use without a capital: never a name where one starts a sentence.
   const lower = new Set(
@@ -302,20 +310,9 @@ export function peopleIn(
       sure(name ?? within ?? '', role);
     for (const [, role = '', name = ''] of text.matchAll(CALLED)) sure(name, role);
     // A name the profile names before a role is the place, not the person: in "At Tola Foods, my
-    // manager, Tola, showed me round", the manager is Tola. So is one that's plainly where it was,
-    // where who comes after it goes on to do something: "At Kelpline, a customer gets an email".
-    for (const { 0: all, 1: found = '', 2: after = '', 3: within, index } of text.matchAll(
-      ROLE_AFTER,
-    )) {
-      const name = nameIn(found);
-      const rest = text.slice(index + all.length);
-      const isWhere =
-        !all.endsWith(',') &&
-        /^(?: \p{Ll}|[’']s )/u.test(rest) &&
-        !STILL_THEM.test(rest) &&
-        NOT_SOMEONE.test(text.slice(0, index + found.indexOf(name)));
-      if (!holds(name, names) && !isWhere) sure(found, within ?? after);
-    }
+    // manager, Tola, showed me round", the manager is Tola.
+    for (const [, name = '', after, within] of text.matchAll(ROLE_AFTER))
+      if (!holds(nameIn(name), names)) sure(name, after ?? within);
     for (const [name] of text.matchAll(TITLED_NAME)) sure(name);
     for (const doing of text.matchAll(DOING))
       if (!likeAThing(doing[0], text, doing.index, lower)) maybe(doing[0], text, doing.index);
