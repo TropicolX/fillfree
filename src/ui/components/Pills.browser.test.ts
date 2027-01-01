@@ -2,7 +2,7 @@ import { createElement, type ReactElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { cdp, page, server, userEvent } from 'vitest/browser';
 import '../tokens.css';
 import '../base.css';
 import { withMotion } from '../browser-test-motion';
@@ -216,15 +216,45 @@ describe('pill answers, picked or ticked', () => {
     expect(pill.getAttribute('aria-pressed')).toBe('true');
     await expect.poll(() => ground(box)).not.toBe(unticked);
     await expect.poll(check).toBe('1');
-    // The check's drawn in a colour that forced colours change, and not its pill's.
-    const drawn = getComputedStyle(pill.querySelector('svg') ?? pill);
-    expect(drawn.stroke).toBe(drawn.color);
-    expect(drawn.stroke).not.toBe(getComputedStyle(pill).color);
     expect(ground(pill)).toBe(plain);
     await userEvent.click(pill);
     expect(onToggle).toHaveBeenLastCalledWith('hispanic');
     await page.viewport(414, 896);
   });
+
+  it.runIf(server.browser === 'chromium')(
+    'have a check seen in a ticked sentence’s box where the system forces its colours',
+    async () => {
+      const ticks = { choices: CHOICES, labelledBy: 'q', onToggle: () => undefined };
+      show(createElement(TickPills, { ...ticks, ticked: ['hispanic'], sentences: true }));
+      const check = host?.querySelector('svg');
+      const box = check?.parentElement;
+      if (!check || !box) throw new Error('No check');
+      const colours = () => [getComputedStyle(check).stroke, getComputedStyle(box).backgroundColor];
+      // White on the box's fill, as the system's own checkbox is.
+      const [drawn, filled] = colours();
+      expect(drawn).toBe('rgb(255, 255, 255)');
+      expect(filled).not.toBe(drawn);
+      // Set all together, so what the other tests run with is kept.
+      const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const isDark = matchMedia('(prefers-color-scheme: dark)').matches;
+      const forced = async (value: 'active' | 'none') => {
+        const features = [
+          { name: 'forced-colors', value },
+          { name: 'prefers-reduced-motion', value: isStill ? 'reduce' : 'no-preference' },
+          { name: 'prefers-color-scheme', value: isDark ? 'dark' : 'light' },
+        ];
+        await cdp().send('Emulation.setEmulatedMedia', { features });
+      };
+      await forced('active');
+      try {
+        const [line, ground] = colours();
+        expect(line).not.toBe(ground);
+      } finally {
+        await forced('none');
+      }
+    },
+  );
 
   it('keep a ticked answer’s words where they were', async () => {
     const pills = (ticked: string[]) =>

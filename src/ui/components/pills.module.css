@@ -114,14 +114,11 @@
   stroke-linejoin: round;
 }
 
-/* In the box at a sentence's start (`.tick`), as the system's own checkbox has it. It's the colour
-   that's set, and not the stroke, as forced colours change only the one: a stroke left white would
-   be lost on a box whose fill they've taken away. */
+/* In the box at a sentence's start (`.tick`), as the system's own checkbox has it. */
 .tick .check {
   width: var(--icon-check);
   height: var(--icon-check);
   margin: 0;
-  color: var(--on-done);
 }
 
 .pill[data-ticks] .check {
@@ -188,7 +185,9 @@
 }
 
 /* Sentences to tick: the system's own box at each one's start, filled once it's ticked, and the pill
-   keeps its ground, as several filled ones would be all anybody saw. */
+   keeps its ground, as several filled ones would be all anybody saw. The check's colour is the box's,
+   as forced colours leave alone what an svg sets of its own: a check left white would be lost on a
+   box whose fill they've taken away. */
 .tick {
   display: flex;
   flex: none;
@@ -202,6 +201,7 @@
   border: var(--border-control) solid var(--input-border);
   border-radius: var(--radius-checkbox);
   background: var(--panel);
+  color: var(--on-done);
 }
 
 .pills[data-sentences] > .pill[data-ticks] .face {
