@@ -13,6 +13,8 @@ const SET: readonly (readonly [question: string, language: Language])[] = [
   ['Varför vill du arbeta hos oss och vad kan du bidra med?', 'sv'],
   ['Hvorfor vil du jobbe hos oss, og hva kan du bidra med?', 'no'],
   ['Hvorfor vil du arbejde hos os, og hvad kan du bidrage med?', 'da'],
+  // Two of its everyday words are enough, where they're two different ones.
+  ['Come gestisci le priorità per rispettare le scadenze?', 'it'],
 ];
 
 /**
@@ -131,6 +133,11 @@ describe('the language an answer is written in', () => {
   it('counts a word two languages both use all the time for neither', () => {
     // Italian's "su" is Spanish's too: as many of each, and nothing else, says nothing.
     expect(languageOf('Ho lavorato su un progetto su Kajplan.')).toBeUndefined();
+  });
+
+  it('tells no other language than English from one word said twice', () => {
+    expect(languageOf('They had come in late, so I asked them to come back.')).not.toBe('it');
+    expect(languageOf('Would you relocate if you could?')).toBe('en');
   });
 
   it('says nothing from too few words to tell', () => {
