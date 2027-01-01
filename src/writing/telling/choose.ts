@@ -1,4 +1,4 @@
-import { languageOf } from '../../questions/language';
+import { isToldInAnother } from '../../questions/language';
 import { brokenBy, wordsIn } from '../../questions/rules';
 import { opensStock } from '../as-a-letter';
 import { echoesIn } from '../echoes';
@@ -109,10 +109,8 @@ const GERMAN_OPENS =
  * Whether they told it in another language than the answer's: its words are then none of theirs,
  * and only what a version says each sentence is from can say what it keeps.
  */
-const isTranslated = ({ facts, language }: Telling): boolean => {
-  const its = languageOf(facts.map(({ text }) => text).join('\n')) ?? 'en';
-  return its !== language;
-};
+const isTranslated = ({ facts, language }: Telling): boolean =>
+  isToldInAnother(facts.map(({ text }) => text).join('\n'), language);
 
 /**
  * The facts a version leaves out: one no sentence says it's from, or that has next to none of its
