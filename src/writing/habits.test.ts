@@ -162,6 +162,20 @@ describe('the habits that give an answer away', () => {
     );
   });
 
+  it('aren’t a reason by what they didn’t want where they gave one, however they typed it', () => {
+    const answer = 'I rang the deck because I didn’t want the cars to slide.';
+    for (const theirs of [
+      'I didn\x27t want the cars to slide',
+      'I did not want the cars to slide',
+      'I really didn’t want them to slide',
+      'we didn’t want that',
+      'I didnt want the cars to slide',
+    ])
+      expect(habits(answer, theirs)).toEqual([]);
+    for (const theirs of ['The mate didn’t want to wait', 'I wanted the cars to stay put'])
+      expect(habits(answer, theirs)).toEqual(['a reason by what they didn’t want']);
+  });
+
   it('are the AI’s beside theirs, as only a phrase they said is passed over', () => {
     const plain = 'So I put salt down and let the cars off.';
     // Whether in one sentence, further on, or by another sign in the last line.
