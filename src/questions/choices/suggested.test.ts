@@ -197,9 +197,9 @@ describe('what of their AI’s suggestions can be tapped', () => {
       expect(shownAs(line, { resume }), resume).toBe(line);
     for (const resume of ['Deckhand', 'Wrote it in Ropebooks'])
       expect(shownAs(line, { resume }), resume).toBe(OWN);
-    expect(shownAs('I wrote the thing in C++ that night', { resume: 'Wrote C++.' })).toContain(
-      'C++',
-    );
+    const inC = 'I wrote the whole thing in C++ that night';
+    expect(shownAs(inC, { resume: 'Wrote C++.' })).toBe(inC);
+    expect(shownAs(inC, { resume: 'Wrote C.' })).toBe(OWN);
   });
 
   it('leaves out a moment that can’t be shown, and the steps written for it', () => {
