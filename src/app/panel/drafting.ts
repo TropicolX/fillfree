@@ -283,6 +283,8 @@ export function drafting(
       const draft = draftOf(one, next);
       one.entry = next;
       change(one, draft);
+      // What it lets go is another question's now, before that one's card comes up with none.
+      deal(one);
       return;
     }
     for (const each of [...one.stories, ...one.notes]) {

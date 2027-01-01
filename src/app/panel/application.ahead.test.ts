@@ -256,6 +256,28 @@ describe('the draft written ahead of its card', () => {
     }
   });
 
+  it('that goes on to another story gives the first on before the next card comes', async () => {
+    const led = field('e8', 'Tell us about a time you led a team.', { kind: 'longText' });
+    const made = await beside([NOTICE, led, ADAPTED], (world) => {
+      const calm = BankEntry.parse({
+        ...story('story-4', 1, 'Calmed a passenger'),
+        questionKinds: ['a-time-when', 'helping'],
+      });
+      world.bank = [story('story-3', 2, 'Had to adapt the rota quickly'), calm];
+    });
+    await made.app.fill();
+    const from = () => made.now().drafts.map((draft) => [draft.id, draft.from.id]);
+    expect(from()).toEqual([['e5', 'story-3']]);
+
+    made.world.written = { ok: false, why: 'not an answer to it' };
+    await made.app.writeDraft('e5', true);
+    await settled();
+    expect(from()).toEqual([
+      ['e8', 'story-3'],
+      ['e5', 'story-4'],
+    ]);
+  });
+
   it('that a story doesn’t answer leaves it to swap to on the card that’s up', async () => {
     const made = await beside([SURPRISED, ADAPTED]);
     await made.app.fill();
