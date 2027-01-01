@@ -203,6 +203,7 @@ const NEVER_SAID = new Map([
   ['src/questions/choices/by-theme.ts', 'what somebody can tap of a story of theirs'],
   ['src/questions/choices/for-anyone.ts', 'what somebody can tap of a story of theirs'],
   ['src/questions/choices/on-your-feet.ts', 'what somebody can tap of a story of theirs'],
+  ['src/questions/choices/suggested.ts', 'what their AI is asked for'],
   ['src/questions/made-up-people.ts', 'made-up people’s stories and answers, for practice'],
   ['src/writing/examples.ts', 'answers their AI is shown, to learn how one is told'],
   ['src/writing/figures.ts', 'what their AI is told of the figures they didn’t confirm'],

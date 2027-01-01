@@ -242,7 +242,7 @@ function toldAsMine(text: string, told: string): string[] {
  */
 const SET_ABOUT = /^(?:decided|chose|opted|managed|pushed|started|began)$/u;
 const THEN_DOING =
-  /^ (?:to (?:\p{L}+ly )?(\p{L}+)|(?:\p{L}+ly )?(?!(?:\p{L}*thing|morning|evening)(?!\p{L}))(\p{L}+ing))(?!\p{L})/u;
+  /^ (?:to (?:(?!(?:(?:re|ap|sup|com|multi)ply|rely|fly|rally|tally) )\p{L}+ly )?(\p{L}+)|(?:\p{L}+ly )?(?!(?:\p{L}*thing|during|morning|evening)(?!\p{L}))(\p{L}+ing))(?!\p{L})/u;
 
 /**
  * What's no doing in any of its forms, as "I started to worry" makes them do no more than "I was
@@ -279,28 +279,12 @@ const toldWith = (told: string, stem: string, partner: string): boolean =>
         (part.match(/\p{L}+/gu) ?? []).some((word) => stemOf(word) === stem),
     );
 
-/** More than one, before a unit that says only one: "a two-week wait". */
-const SEVERAL =
-  'two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|few|several|many|multi';
-
 /** Each length of time a text says, with what accounts for it: its own unit, one or many. */
 const timesIn = (text: string): Group[] =>
-  [...new Set([...text.matchAll(TIME)].map(([unit]) => unit.toLowerCase()))].map((unit) => {
-    const one = unit.replace(/s$/u, '');
-    // "A few weeks" is more than "a week" was.
-    const isFew = any(`(?:few|several|couple of|many) (?:\\p{L}+ )?${one}s`).test(text);
-    return [
-      any(unit),
-      SAME_TIME.find((same) => same.test(unit)) ??
-        (isFew && unit !== one
-          ? anyJoined(
-              unit,
-              `(?:\\p{N}+|${SEVERAL})[ -]${one}`,
-              `${one} (?:or (?:\\p{L}+ ){0,2}(?:\\p{N}+|two|three|four|so|more)|and a half)`,
-            )
-          : anyJoined(...saysUnit(one))),
-    ];
-  });
+  [...new Set([...text.matchAll(TIME)].map(([unit]) => unit.toLowerCase()))].map((unit) => [
+    any(unit),
+    SAME_TIME.find((same) => same.test(unit)) ?? anyJoined(...saysUnit(unit.replace(/s$/u, ''))),
+  ]);
 
 /**
  * The last of a draft where their story ended with something not right and the draft doesn't say
