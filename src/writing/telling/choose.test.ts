@@ -372,6 +372,7 @@ describe('the one that’s taken', () => {
       ', and I’m still pleased about that.',
       " and I'm really proud of it.",
       ', so I was glad!',
+      ', and I’m genuinely proud of it.',
       ', which I am very glad of',
       ', which is really nice to see.',
       ', and it felt great.',
