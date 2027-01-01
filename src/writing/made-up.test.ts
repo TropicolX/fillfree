@@ -692,12 +692,7 @@ describe('what a draft made up', () => {
     ])
       expect(said(LATE, `Led 3 crews. I salted it ${when}`), when).toEqual([]);
     expect(said('It was ready for 3pm.', 'Led 3 crews, and had the 15:00 sailings.')).toEqual([]);
-    for (const hours of [
-      'the 3 to 11 shifts',
-      '3-11 weekdays',
-      '3pm-11 jobs',
-      '3-to-11 jobs',
-    ])
+    for (const hours of ['the 3 to 11 shifts', '3-11 weekdays', '3pm-11 jobs', '3-to-11 jobs'])
       expect(said('It was quiet by 11pm.', `Led 11 crews. I had ${hours}.`), hours).toEqual([]);
     expect(said('It’s bad by 03:30am.', 'Led 3 crews of 30.')).toEqual(['a number: 03:30am']);
     expect(said('It was late at 12:30am.', 'Led 12 crews, and rang at 00:30.')).toEqual([]);
