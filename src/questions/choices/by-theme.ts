@@ -25,7 +25,7 @@ export interface Steps {
 export const AFTER: Readonly<Record<StoryKind, Omit<Steps, 'about'>>> = {
   disagreement: {
     did: [
-      'I asked what was really bothering them about it, and let them finish',
+      'I asked why it mattered to them, and let them finish',
       'We’d been going round in circles, so I talked it through with just them',
       'I showed them an example of what I was worried about',
       'I asked somebody who’d been there longer what they thought',
@@ -41,8 +41,8 @@ export const AFTER: Readonly<Record<StoryKind, Omit<Steps, 'about'>>> = {
     did: [
       'I owned up straight away, before anybody had to ask',
       'I did what I could to put it right, then told the people it affected',
-      'I went back over it from the start, to see what else I’d missed',
-      'I asked somebody who’d done it before to help me put it right',
+      'I thought back over what I’d done, to see what else I should check',
+      'I asked somebody who knew more than me to help me put it right',
     ],
     ended: [
       'It was put right the same day and didn’t cause much trouble',
@@ -53,13 +53,13 @@ export const AFTER: Readonly<Record<StoryKind, Omit<Steps, 'about'>>> = {
   },
   lead: {
     did: [
-      'I said I’d do it, and started with the bit causing the most trouble',
-      'I made a rough version and asked people what was wrong with it',
+      'I said I’d sort it out, and started with the bit causing the most trouble',
+      'I wrote down a simple way to do it and asked people what was wrong with it',
       'I asked the people it affected what they’d want, and wrote it down',
-      'I asked if anybody minded, and when nobody did I got on with it',
+      'I said I’d have a go, and people seemed happy with that',
     ],
     ended: [
-      'It worked, and people carried on doing it that way',
+      'It worked, and it’s been done like that since',
       'It helped, though not everybody took to it',
       'Most of it got sorted, and the rest is still a bit of a mess',
       'It was better for a few weeks, and then people slipped back',
@@ -82,7 +82,7 @@ export const AFTER: Readonly<Record<StoryKind, Omit<Steps, 'about'>>> = {
   deadline: {
     did: [
       'I wrote down everything that was left and did what people were waiting for first',
-      'I kept telling the people waiting for it how it was going',
+      'I kept telling the people who were waiting how it was going',
       'I asked somebody to help with the part I was slowest at',
       'I stayed later than usual and kept going',
     ],
@@ -90,12 +90,12 @@ export const AFTER: Readonly<Record<StoryKind, Omit<Steps, 'about'>>> = {
       'All of it was done in time, but only just',
       'The main part was done in time, and the rest came a bit later',
       'It was late, but not by much, and people were fine about it',
-      'We didn’t get all of it done, and some of it was dropped',
+      'Some of it didn’t get done, and had to be dropped',
     ],
   },
   proud: {
     did: [
-      'I asked what annoyed people about the way it was before I started',
+      'I asked a few people what would help before I started',
       'I kept it small to begin with and added to it when people asked',
       'I did it in the quiet bits between my usual work',
       'I got it wrong the first time and started again',
@@ -152,8 +152,8 @@ export const QUIETER: Readonly<Record<StoryKind, Steps>> = {
     did: [
       'I said what I thought once, and left it there',
       'I didn’t push it, as I wasn’t completely sure myself',
-      'I waited to see how it went before I said anything',
-      'I asked them to show me how they’d do it',
+      'I waited to see how it went before I said any more',
+      'I said we should try it and see',
     ],
     ended: [
       'It blew over, and we were fine after',
@@ -245,8 +245,8 @@ export const QUIETER: Readonly<Record<StoryKind, Steps>> = {
   proud: {
     about: [
       'I worked on something that took me a long time',
-      'I kept something going that could easily have stopped',
-      'I did something I didn’t think I could do',
+      'I stuck with something I nearly gave up on',
+      'I took on something I didn’t think I could do',
       'I did something properly when it would’ve been easier not to',
     ],
     did: [
@@ -264,21 +264,21 @@ export const QUIETER: Readonly<Record<StoryKind, Steps>> = {
   },
   helping: {
     about: [
-      'Somebody asked me a question and it turned into a longer chat',
+      'Somebody asked me a quick question about something they were stuck on',
       'Somebody was struggling with a job and hadn’t said so',
       'Somebody was having a bad day and their work was piling up',
       'Somebody had to do something for the first time and was nervous',
     ],
     did: [
       'I gave them a hand for a bit',
-      'I listened, and didn’t try to fix it',
+      'I listened first, and then made a suggestion',
       'I told them who to ask',
       'I did part of it for them',
     ],
     ended: [
       'They said thanks and got on with it',
       'It made the day a bit easier for them',
-      'It was sorted before anybody else knew about it',
+      'It was sorted by the end of the day',
       'I’m not sure how much it helped',
     ],
   },
@@ -287,13 +287,13 @@ export const QUIETER: Readonly<Record<StoryKind, Steps>> = {
       'Something small went wrong and had to be put right',
       'Somebody needed something and I was the one there',
       'It was an ordinary day and then it got busy',
-      'I had to say no to somebody',
+      'I ended up with a job that wasn’t really mine',
     ],
     did: [
       'I did the next thing that needed doing',
-      'I asked what they needed',
-      'I said I didn’t know, and went to find out',
-      'I waited a bit, and then tried again',
+      'I asked somebody what was needed first',
+      'I didn’t know what to do at first, so I went and found out',
+      'I stopped for a minute to think, and then got on with it',
     ],
     ended: [
       'It was sorted, and everybody moved on',
