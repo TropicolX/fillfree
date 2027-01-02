@@ -349,16 +349,23 @@ export function Onboarding({
       if (file.size > LARGEST_RESUME) {
         counted('resume not read');
         setResume(({ summary }) => ({ status: 'unread', fileName, unread: TOO_BIG, summary }));
+        // The one still being read before it, if any, is the one they have, for their AI to go over.
+        void reads.current.queue.then(readWithAi);
         return;
       }
       setResume(({ summary }) => ({ status: 'reading', fileName, summary }));
       reads.current.queue = reads.current.queue.then(async () => {
         try {
           const summary = await importResume(file, into);
-          if (ticket !== reads.current.latest) return;
-          counted('resume read');
           // What's on the paper comes with the words that say it's read.
           setOwn(await profiles.get(summary.profileId).catch(() => undefined));
+          if (ticket !== reads.current.latest) {
+            // Kept all the same, and it stays the one they have if the file given since can't be read.
+            setResume((shown) => ({ ...shown, summary }));
+            await finishRef.current('resume');
+            return;
+          }
+          counted('resume read');
           setResume({ status: 'read', fileName, summary });
           if (stepOf(location.hash) === 'resume' && !doneRef.current.includes('resume')) {
             setResumeJustFinished(true);
@@ -378,6 +385,7 @@ export function Onboarding({
             at: stepOf(location.hash),
             summary,
           }));
+          readWithAi();
         }
       });
     },
@@ -692,6 +700,7 @@ export function Onboarding({
         profiles={profiles}
         own={own}
         summary={summary}
+        isRead={resume.summary?.profileId === summary.profileId}
         bar={bar('profile')}
         onLooksRight={() =>
           // The person vouches for what was read into this profile, doubts and all. What was last

@@ -2,7 +2,15 @@ import type { Page } from '@playwright/test';
 import { OPENROUTER_SITES } from '../src/ai/openrouter/connect';
 import { test as base, expect } from './fixtures';
 import { signInOn, startMockOpenRouter, type MockOpenRouter } from './mock-openrouter';
-import { giveResume, storedSetting } from './onboarding-steps';
+import {
+  dropFile,
+  dropResume,
+  giveResume,
+  holdReads,
+  ownPaper,
+  releaseReads,
+  storedSetting,
+} from './onboarding-steps';
 import { readStore } from './storage';
 
 /*
@@ -107,4 +115,39 @@ test("says when the AI couldn't read the resume, quietly, and leaves it to try a
 
   await says(page, 'Your resume’s fine. Your AI couldn’t read it this time.');
   expect(await storedSetting(page, 'resumeImport')).not.toHaveProperty('aiFilledAt');
+});
+
+test('it reads the resume they have, where the file given over it can’t be read', async ({
+  page,
+  extensionId,
+  openRouter,
+}) => {
+  await connectAfterResume(page, extensionId);
+  await expect.poll(() => openRouter.seen.fillRequests.length).toBe(1);
+  await holdReads(page);
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+  await page.reload();
+  const heading = page.getByRole('heading', { level: 1 });
+  await expect(heading).toHaveText('2 roles, 1 degree, 4 skills.');
+
+  // One that won't open, then one too big to read: each time the good one is still being read.
+  for (const [nth, { bytes, said }] of [
+    { bytes: Buffer.from('%PDF-1.7 and nothing else'), said: 'that one won’t open.' },
+    { bytes: Buffer.alloc(21_000_000), said: 'that one’s too big.' },
+  ].entries()) {
+    openRouter.fills.push({
+      field: 'headline',
+      value: 'Senior Product Designer',
+      quote: 'Senior Product Designer, Parcel',
+    });
+    await dropResume(page);
+    await expect(page.getByText('Reading alex-rivera.pdf on this device')).toBeVisible();
+    await dropFile(page, { name: 'over.pdf', type: 'application/pdf', bytes });
+    await releaseReads(page);
+    await expect(heading).toHaveText(said);
+    await expect.poll(() => openRouter.seen.fillRequests.length).toBe(nth + 2);
+    await expect(ownPaper(page).locator('mark')).toHaveText('Senior Product Designer');
+    await page.reload();
+    await expect(heading).toHaveText('2 roles, 1 degree, 4 skills.');
+  }
 });
