@@ -60,6 +60,17 @@ export function ConnectPage({
   const trial = useMemo(() => firstLine(own), [own]);
   const way = useRef<ListedWayIn>(undefined);
   const { now, start, stop, leave } = useWayIn({ connections, trial, onConnected, say: setNews });
+  // Left while it's being tried, it isn't wanted: kept later, it would bring them back here.
+  const atTheEnd = useRef(stop);
+  useEffect(() => {
+    atTheEnd.current = stop;
+  });
+  useEffect(
+    () => () => {
+      atTheEnd.current();
+    },
+    [],
+  );
   const isRefused = now?.is === 'ended' && now.ending.onField === true;
   const isTyping = now === undefined || isRefused;
   // Where the keyboard is as it's refused: the field that puts it right.

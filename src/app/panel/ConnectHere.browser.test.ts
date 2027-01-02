@@ -169,6 +169,15 @@ describe('with no AI to go on with', () => {
     expect(done).toEqual(['other ways', 'back']);
   });
 
+  it('takes back a sign-in nothing came of as they go back to the form', async () => {
+    const { done, openRouter } = show('none-connected');
+    await button('Connect OpenRouter').click();
+    openRouter.fail(CLOSED);
+    await button('Back to the form').click();
+    expect(done).toEqual(['back']);
+    expect(openRouter.undone).toHaveLength(1);
+  });
+
   it('keeps one that can’t answer yet, and leads back to the form', async () => {
     const { done, openRouter } = show('none-connected');
     await button('Connect OpenRouter').click();
@@ -215,6 +224,14 @@ describe('with theirs signed out', () => {
     await button('Continue with ChatGPT').click();
     chatGpt.finish();
     await expect.poll(() => done).toEqual(['goes on']);
+  });
+
+  it('leaves it signed in as they go back to the form, where only its models were out of reach', async () => {
+    const { chatGpt } = show('signed-out', { signedOut: CHATGPT });
+    await button('Continue with ChatGPT').click();
+    chatGpt.fail(CLOSED);
+    await button('Back to the form').click();
+    expect(chatGpt.undone).toHaveLength(0);
   });
 
   it('opens where a key is pasted, for one with a key', async () => {

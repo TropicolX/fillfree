@@ -168,7 +168,15 @@ export function ConnectHere({
       {said !== '' && <Told key={said}>{said}</Told>}
       {now?.is !== 'going' && !isBack && (
         <PanelFooter pinned>
-          <Button ref={back} variant="secondary" onPress={onWithout}>
+          <Button
+            ref={back}
+            variant="secondary"
+            onPress={() => {
+              // One of theirs they've signed in to again is theirs to keep.
+              if (signedOut === undefined) leave();
+              onWithout();
+            }}
+          >
             Back to the form
           </Button>
         </PanelFooter>

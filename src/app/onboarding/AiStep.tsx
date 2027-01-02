@@ -219,7 +219,13 @@ export function AiStep({
   const hasFree = connected.some(({ id }) => id === FREE_CONNECTION_ID);
   const withoutAi =
     connected.length === 0
-      ? { words: 'Go on without AI', onPress: onWithoutAi }
+      ? {
+          words: 'Go on without AI',
+          onPress: () => {
+            leave();
+            onWithoutAi();
+          },
+        }
       : {
           words: 'Keep the one you have',
           onPress: () => {

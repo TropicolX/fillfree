@@ -248,6 +248,29 @@ test('leads to OpenAI\'s "Manage usage" when the plan\'s usage is used up, and s
   await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeVisible();
 });
 
+test('signs out again where nothing came of it and they go on without an AI', async ({
+  page,
+  extensionId,
+}) => {
+  const isSignedIn = async () => {
+    const name = 'provider:chatgpt:account';
+    const kept = (await readStore(page, 'fillfree-secrets', 'secrets', name)) as
+      { value: string } | undefined;
+    return 'tokens' in (JSON.parse(kept?.value ?? '{}') as object);
+  };
+  await page.route('https://api.openai.com/v1/models', (route) => route.abort());
+  await open(page, extensionId);
+  await chatGpt(page).getByRole('button', { name: 'Continue with ChatGPT' }).click();
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+  // Kept till they leave it, so that "Try again" goes straight to the plan.
+  expect(await isSignedIn()).toBe(true);
+
+  await page.getByRole('button', { name: 'Go on without AI' }).click();
+
+  await expect(page).toHaveURL(/#\/profile$/);
+  await expect.poll(isSignedIn).toBe(false);
+});
+
 test.describe('with a resume read', () => {
   /** The employer's question on the desk, with what's under it. */
   const sheet = (page: Page) =>

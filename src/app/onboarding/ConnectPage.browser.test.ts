@@ -129,6 +129,17 @@ describe('connecting an AI by what’s typed', () => {
     await expect.element(key()).not.toHaveAttribute('aria-invalid', 'true');
   });
 
+  it('stops as the page is left, so an answer that comes later brings nobody back', async () => {
+    const it = await show();
+    await userEvent.fill(key(), 'a-key');
+    await press('Find my models');
+    root?.unmount();
+    expect(it.tries[0]?.options.signal.aborted).toBe(true);
+    it.finish();
+    await new Promise((done) => setTimeout(done, 50));
+    expect(it.came).toEqual([]);
+  });
+
   it('has a model picked on the step that waits for it, and says to where none is', async () => {
     const it = await show();
     await userEvent.fill(key(), 'a-key');
