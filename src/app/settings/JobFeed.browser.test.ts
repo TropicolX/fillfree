@@ -179,6 +179,35 @@ describe('settings’ “Job feed”', () => {
     await expect.element(said).toHaveTextContent('');
   });
 
+  it('looks at the same address again, as where its board was down', async () => {
+    const asked: PromiseWithResolvers<Added>[] = [];
+    const { kept } = show([], {
+      at: () => {
+        const answer = Promise.withResolvers<Added>();
+        asked.push(answer);
+        return answer.promise;
+      },
+    });
+    const add = async (answer: Added) => {
+      await userEvent.click(page.getByRole('button', { name: 'Add' }));
+      // Nothing's wrong with it while it's being asked.
+      await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+      asked.at(-1)?.resolve(answer);
+    };
+    await userEvent.fill(field(), 'jobs.lever.co/tidewater');
+    for (const tries of [1, 2]) {
+      await add({ is: 'no-answer' });
+      await expect.element(page.getByRole('alert')).toBeVisible();
+      await expect.element(field()).toHaveAttribute('aria-invalid', 'true');
+      expect(asked).toHaveLength(tries);
+    }
+
+    await add({ is: 'employer', employer: TIDEWATER, open: 14 });
+
+    await expect.element(listed()).toHaveLength(1);
+    expect(kept).toEqual([[TIDEWATER]]);
+  });
+
   it('knows one it has by an address with other capitals, on a board that takes any', async () => {
     const TIDE: Employer = { board: 'lever', name: 'tide', company: 'Tide' };
     const answers: Record<string, Employer> = {

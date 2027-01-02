@@ -48,7 +48,7 @@ export function ComboBox({
   return (
     <AriaComboBox
       {...props}
-      {...(error === undefined ? {} : { isInvalid: true })}
+      {...(error === undefined ? {} : { isInvalid: true, validationBehavior: 'aria' })}
       defaultItems={options}
       // The list stays open when nothing matches, so it can say so.
       allowsEmptyCollection
