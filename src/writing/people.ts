@@ -40,7 +40,7 @@ const ROLE = String.raw`(?:[Mm]y|[Oo]ur|[Tt]he|[Aa]n?|[Oo]ne of (?:my|our|the)) 
 const PERSON = String.raw`(?:[Mm]y|[Oo]ur|[Tt]he|[Aa]n?) (?:[a-z-]+ ){0,2}?(?:${ROLE_WORDS}|man|woman|guy|lady|girl|boy|person|chap)(?![\p{L}-])`;
 
 /** What comes before a name and says it's a person's: "Mrs", "Dr". */
-const TITLE = String.raw`(?:Mr|Mrs|Ms|Miss|Mx|Dr|Prof|Professor|Sir|Dame|Chief|Alhaji|Alhaja|Pastor|Rev|Engr)\.? `;
+const TITLE = String.raw`(?:Mr|Mrs|Ms|Miss|Mx|Dr|Prof|Professor|Sir|Dame|Chief|Matron|Alhaji|Alhaja|Pastor|Rev|Engr)\.? `;
 
 /**
  * What only a person does, said of a name after it: "Tunde said", "Priya asked". Not "showed",
@@ -71,9 +71,13 @@ const JOB =
 /** A name, with the title of their job where it comes first: "Store Manager Femi Bello". */
 const JOB_AND_NAME = String.raw`(?:(?:${WORD} ){0,2}(?:${JOB}) )?${NAME}`;
 
-/** Where their words say who someone is: before the name ("my manager, Priya," or "(Priya)"). */
+/**
+ * Where their words say who someone is: before the name ("my manager, Priya," or "(Priya)"). "On
+ * the client" is where code runs too, and what does something there is no one: "On the client, React
+ * caches it".
+ */
 const ROLE_BEFORE = new RegExp(
-  String.raw`(${ROLE})(?:(,? )((?:${TITLE})?${NAME})(,(?= ))?| \(((?:${TITLE})?${NAME})\))`,
+  String.raw`(?<!\bOn (?=the client, ${NAME} (?!\p{Ll}{2,3} \p{Lu})\p{Ll}))(${ROLE})(?:(,? )((?:${TITLE})?${NAME})(,(?= ))?| \(((?:${TITLE})?${NAME})\))`,
   'gu',
 );
 
@@ -117,6 +121,39 @@ const SOMEONE = [
   new RegExp(String.raw`(?<=\b(?:I|[Mm]e|[Uu]s) and )${NAME}`, 'gu'),
 ];
 
+/** Who or what a place has: "the team at", "a customer at", "the ward at". */
+const THEY_ARE = `(?:${ROLE_WORDS}|team|crew|staff|[Ss]upport|nobody|everyone|worker|ward|office)s?`;
+
+/** Their own time at one: "I was at", "nights at", "a job at". Never "all night at". */
+const THEIR_TIME = String.raw`(?<!\b(?:all|every|each|whole) )\b(?:shift|night|day|week|month|year|job|role)s?|\b(?:was|were|am|are|been|work|worked|working|based|started)`;
+
+/** A thing, and what it's kept or made in: "it used to be in", "I built it in". */
+const KEPT =
+  '(?:[Ii]t|[Tt]his|[Tt]hat|which|[Ee]verything|list|sheet|data)(?: (?:was|is|were|used to be|all|just|still|only))+|(?:built|rebuilt|made|wrote|written|kept|did|done|stored|saved|tracked)(?: (?:it|them|this|that|all|everything))*';
+
+/** Another before it: "at Kelp & Line", "in Kelpscript or Knotwise". */
+const ANOTHER = String.raw`(?:(?:\p{Lu}[\p{L}\p{N}’'-]* )+(?:&|or) )?`;
+
+/**
+ * Where a name is a place or a tool, though what comes after it would say a person. Only where the
+ * words before it plainly say so, as a name sent by mistake is worse than a tool's left out: "He
+ * shouted at Tunde and I" and "I called in Priya, who" are of people. What they were at or used is
+ * one only where they go on to themselves: in "I was at Kelpline Priya asked", somebody did.
+ */
+const NO_ONE = [
+  new RegExp(String.raw`(?<=\b(?:${THEY_ARE}) at ${ANOTHER})${NAME}`, 'uy'),
+  new RegExp(
+    String.raw`(?<=(?:(?:${THEIR_TIME}) at|\b(?:${KEPT}) in|\b(?:using|used)) ${ANOTHER})${NAME}(?= and I\b)`,
+    'uy',
+  ),
+  new RegExp(String.raw`(?<=\b(?:University|College|School|Bank|City|Port) of )${NAME}`, 'uy'),
+];
+const isNoOne = (text: string, at: number) =>
+  NO_ONE.some((cue) => {
+    cue.lastIndex = at;
+    return cue.test(text);
+  });
+
 /**
  * Words with a capital that aren't anyone's name: the days and months, words a sentence starts
  * with, everyone and no one, and a team by what it does ("Finance asked").
@@ -136,6 +173,7 @@ const NOT_NAMES = new Set(
     'Alhaja Pastor Rev Engr ' +
     'Management Leadership Finance Sales Marketing Support Legal Operations Engineering Product ' +
     'Design Security Compliance Procurement Customers Clients Users People Staff Team Board ' +
+    'Matron Theatre Maintenance Reception Pharmacy Warehouse Kitchen Dispatch Payroll Accounts ' +
     'Mum Mom Dad Christmas Easter Ramadan Eid English British'
   ).split(' '),
 );
@@ -263,7 +301,8 @@ export function peopleIn(
   /** Someone only what they did says is a person, unless it's what the profile names. */
   const maybe = (words: string, text: string, at: number) => {
     const name = nameIn(words);
-    if (name !== '' && !isKnown(name, names, text, at + words.indexOf(name))) sure(name);
+    const from = at + words.indexOf(name);
+    if (name !== '' && !isKnown(name, names, text, from) && !isNoOne(text, from)) sure(name);
   };
   // The words their texts use without a capital: never a name where one starts a sentence.
   const lower = new Set(
