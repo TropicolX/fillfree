@@ -198,7 +198,7 @@ function planned(
   if (files.length === 0) return undefined;
   const some: Readonly<Record<Check, readonly string[]>> = {
     format: ['exec', 'prettier', '--check', '--ignore-unknown', ...files],
-    lint: ['exec', 'eslint', '--max-warnings', '0', '--no-warn-ignored', ...files],
+    lint: ['lint:files', '--no-warn-ignored', ...files],
     node: [...full.node, ...files],
     chromium: [...vitest(PROJECT.chromium), ...files],
     firefox: [...vitest(PROJECT.firefox), ...files],

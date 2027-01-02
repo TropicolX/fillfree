@@ -53,9 +53,10 @@ test('with every free allowance used up, the queue rests with one notification, 
   );
   // One at a time, so what the hold keeps from starting is plain.
   await putSetting(page, 'queueAtOnce', 1);
-  // OpenRouter's free requests, the only free AI connected, are used up till two and a quarter
-  // minutes on: a reset within two minutes is the per-minute limit's, waited out as one.
-  const back = Date.now() + 135_000;
+  // OpenRouter's free requests, the only free AI connected, are used up for the next ten minutes: a
+  // reset within two minutes of the request is the per-minute limit's, waited out as one, and a slow
+  // machine can take a while to get to it.
+  const back = Date.now() + 10 * 60_000;
   openRouter.agentUsedUpUntil = back;
   openRouter.agentSteps.push(SUBMIT, SUBMIT);
   await page.goto(`chrome-extension://${extensionId}/dashboard.html`);
