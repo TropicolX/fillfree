@@ -307,6 +307,16 @@ describe('the Applications page', () => {
     await expect.element(page.getByText('Each one shows up here once it’s sent.')).toBeVisible();
   });
 
+  it('leaves those over out of its head, and has none yet where that’s all there is', async () => {
+    const over = queued('1', 'Fleet Planner', { state: 'ended', why: 'skipped' });
+    show([over, queued('2', 'Harbour Pilot', {})]);
+    await expect.element(page.getByText('1 in your queue.')).toBeVisible();
+    root?.unmount();
+    show([over]);
+    await expect.element(page.getByText('no applications yet.')).toBeVisible();
+    await expect.element(page.getByText('Everything in your queue is done.')).toBeVisible();
+  });
+
   it('shows the queue a group at a time, what needs the person first, each with where it stands', async () => {
     show([
       queued('1', 'Fleet Planner', { state: 'ended', why: 'sent' }),
