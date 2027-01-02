@@ -198,7 +198,7 @@ it('takes the next place where another program has the first', async () => {
 });
 
 it('leaves the one door where it is as an earlier place comes free', async () => {
-  const other = createServer().listen(ports[0], '127.0.0.1');
+  const other = createServer((socket) => socket.destroy()).listen(ports[0], '127.0.0.1');
   run(CHROME);
   await expect.poll(() => at(ports[1], CHROME), OPEN).toBeTypeOf('object');
   run(CHROME);

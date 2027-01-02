@@ -296,14 +296,15 @@ export class Hub {
    * line, or one another session has had for too long.
    */
   private pick(holder: string): Open | undefined {
-    for (const open of this.stillAsked()) {
+    const asked = this.stillAsked();
+    for (const open of asked) {
       const isPassedOver =
         open.state === 'given' && (open.holder === holder || this.now() - open.givenAt > MOST_TIME);
       if (!isPassedOver) continue;
       if (open.tries < MOST_TRIES) return open;
       this.end(open, { is: 'failed', why: 'unanswered' });
     }
-    return this.stillAsked().find(({ state }) => state === 'queued');
+    return asked.find(({ state }) => state === 'queued');
   }
 }
 
