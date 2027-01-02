@@ -384,7 +384,10 @@ describe('settings’ “Your AI”', () => {
 
     await expect.element(dialog).not.toBeInTheDocument();
     await expect.element(rows().first()).toMatchTextContent(/The model llama-big/);
-    await expect.element(page.getByRole('status')).toHaveTextContent('Ollama uses llama-big now.');
+    await expect.element(rows().first()).toMatchTextContent(/Changed\. llama-big works\.$/);
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('Ollama: Changed. llama-big works.');
     // What the test said was about the model before.
     expect(rows().first().element().textContent).not.toContain('It answered');
   });

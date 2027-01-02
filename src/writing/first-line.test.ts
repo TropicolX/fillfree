@@ -53,8 +53,13 @@ describe('what an AI is asked first', () => {
     // The job they’re in leads, though the resume lists it last.
     expect(sent.indexOf('Harbour Ferries')).toBeLessThan(sent.indexOf('Kelpline'));
     expect(sent).toContain('Skills: Seamark');
-    // A few lines of each job, not all of them.
+    // A few lines of each job, not all of them, and of the newest two alone.
     expect(sent).not.toContain('lifeboat');
+    const older = { id: 'older', title: 'Night Cook', company: 'Kelp Kitchen', end: '2015' };
+    const long = trialFor(person({ experience: [older, ...ADA.experience] }));
+    const all = long.messages.map(({ content }) => content).join('\n');
+    expect(all).toContain('Kelpline');
+    expect(all).not.toContain('Kelp Kitchen');
   });
 
   it('sends nobody’s name, no way to reach them, and a sum only by its size', () => {
@@ -95,7 +100,10 @@ describe('the answer, as it’s shown', () => {
     ['a sum by its size in brackets', 'At Harbour Ferries I cut [a sum in the hundreds] of fuel.'],
     ['an answer cut short', 'I’m a deck officer at Harbour Ferries, where I plan the'],
     ['a word or two', 'Deck officer.'],
-    ['a list', 'I do this at work:\n- Plan the winter timetable\n- Write the crew rota.'],
+    [
+      'a list, though every line of it is true',
+      'I’m a deck officer at Harbour Ferries:\n- I planned the winter timetable.\n- I helped rewrite the crew rota.',
+    ],
     ['an AI speaking for itself', 'As an AI, I can’t tell you about myself beyond the crew rota.'],
     ['more than the sheet holds', `I’m a deck officer${' at Harbour Ferries'.repeat(20)}.`],
   ])('isn’t shown with %s', (_, answer) => {

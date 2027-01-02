@@ -8,6 +8,7 @@ import { ERRORS } from '../../errors/errors';
 import { ErrorCode, Failure } from '../../errors/Failure';
 import { Trouble } from '../../errors/Trouble';
 import { Button } from '../../ui/components/Button';
+import { DrawnCheck } from '../../ui/components/DrawnCheck';
 import { NeedsInternet } from '../../ui/components/Offline';
 import { useGlide } from '../../ui/components/Glide';
 import { Dialog, OverlayActions } from '../../ui/components/Overlay';
@@ -39,9 +40,13 @@ const allSignedOut = (count: number): string =>
 /** What the section shows: nothing yet, what's connected, or that it couldn't be read. */
 type Loaded = Shown | 'failed' | undefined;
 
-/** How a connection's test went: under way, answered after `ms`, or failed, said in words. */
+/**
+ * How a connection's test went: under way, answered after `ms`, or failed, said in words; or that
+ * its key or its model has been changed, or it's connected again, which its try has just proved.
+ */
 type Tested =
   | { status: 'testing' }
+  | { status: 'changed'; words: string }
   | { status: 'answered'; ms: number }
   | { status: 'failed'; failed: Outcome };
 
@@ -268,11 +273,13 @@ export function YourAi({
    */
   const back = (connection: Connection, why?: Ending) => {
     const { id } = connection;
-    setTested(({ [id]: _, ...others }) =>
-      why === undefined
-        ? others
-        : { ...others, [id]: { status: 'failed', failed: outcomeOf(why) } },
-    );
+    setTested((all) => ({
+      ...all,
+      [id]:
+        why === undefined
+          ? { status: 'changed', words: 'Connected again.' }
+          : { status: 'failed', failed: outcomeOf(why) },
+    }));
     const again = `${connectionName(connection)} is connected again.`;
     setSaid(why === undefined ? again : `${again} ${why.title} ${why.body}`);
     void refresh((before) => ({
@@ -280,6 +287,12 @@ export function YourAi({
       inUse: before.inUse ?? id,
       signedOut: new Set([...before.signedOut].filter((each) => each !== id)),
     }));
+  };
+
+  /** A key or a model is changed: its row says so, in place of what a test said of the one before. */
+  const isChanged = (connection: Connection, words: string) => {
+    setTested((all) => ({ ...all, [connection.id]: { status: 'changed', words } }));
+    setSaid(`${connectionName(connection)}: ${words}`);
   };
 
   /**
@@ -497,6 +510,14 @@ export function YourAi({
                     </span>
                     {/* Under the row, across it, so an error's words have the room to be read. */}
                     {result?.status === 'failed' && <RowOutcome outcome={result.failed} />}
+                    {result?.status === 'changed' && (
+                      <div className={styles['result']} data-status="changed">
+                        <span className={styles['tick']}>
+                          <DrawnCheck />
+                        </span>
+                        {result.words}
+                      </div>
+                    )}
                     {result?.status === 'answered' && (
                       <div className={styles['result']} data-status="answered">
                         {answeredIn(result.ms)}
@@ -546,9 +567,7 @@ export function YourAi({
         }}
         onChanged={(changed, model) => {
           setChoosing(false);
-          // What a test said was about the model before.
-          setTested(({ [changed.id]: _, ...others }) => others);
-          setSaid(`${connectionName(changed)} uses ${model.name} now.`);
+          isChanged(changed, `Changed. ${model.name} works.`);
           void refresh((before) => ({
             ...before,
             all: before.all.map((each) => (each.id === changed.id ? changed : each)),
@@ -566,17 +585,14 @@ export function YourAi({
         }}
         onChanged={(changed, kept) => {
           setPasting(false);
-          // What a test said was about the key before.
-          setTested(({ [changed.id]: _, ...others }) => others);
           if (isKeyMissing) {
             focusOn.current = changed.id;
             back(changed);
             return;
           }
-          setSaid(
-            kept
-              ? `${connectionName(changed)} has its new key.`
-              : `${connectionName(changed)} sends no key now.`,
+          isChanged(
+            changed,
+            kept ? 'Changed. The new key works.' : 'Changed. It works without a key.',
           );
         }}
       />

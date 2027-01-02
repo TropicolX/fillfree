@@ -8,7 +8,7 @@ import { DrawnCheck } from '../../ui/components/DrawnCheck';
 import styles from './followed.module.css';
 import { PickModel } from './PickModel';
 import type { Standing } from './use-way-in';
-import type { Does, WayOn } from './way-in';
+import type { Does, WayOn, WayStep } from './way-in';
 
 /**
  * How it's drawn: a step of setup's, on its own white card; a row's, in a page's list or the side
@@ -39,7 +39,9 @@ export function Followed({
   size,
   onStop,
 }: {
-  now: Standing & { is: 'going' };
+  now: Omit<Standing & { is: 'going' }, 'is' | 'way'> & {
+    way: { steps: readonly Pick<WayStep, 'words'>[] };
+  };
   size: FollowedSize;
   onStop: () => void;
 }) {

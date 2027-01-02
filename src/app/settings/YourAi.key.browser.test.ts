@@ -32,7 +32,8 @@ describe('settings’ “Change key”, from a connection’s row', () => {
     await expect.element(dialog).not.toBeInTheDocument();
     await expect
       .element(page.getByRole('status'))
-      .toHaveTextContent('Your OpenAI key has its new key.');
+      .toHaveTextContent('Your OpenAI key: Changed. The new key works.');
+    await expect.element(rows().first()).toMatchTextContent(/Changed\. The new key works\.$/);
     expect(pasted).toEqual(['key-for-a-test-not-real']);
     // What the test said was about the key before.
     expect(rows().first().element().textContent).not.toContain('It answered');
@@ -46,7 +47,8 @@ describe('settings’ “Change key”, from a connection’s row', () => {
 
     await expect
       .element(page.getByRole('status'))
-      .toHaveTextContent('Your endpoint sends no key now.');
+      .toHaveTextContent('Your endpoint: Changed. It works without a key.');
+    await expect.element(rows().first()).toMatchTextContent(/Changed\. It works without a key\.$/);
   });
 
   it('is offered only where a key was pasted', async () => {

@@ -363,7 +363,7 @@ describe('a signed-out AI in settings’ “Your AI”', () => {
     await expect
       .element(rows().first())
       .toMatchTextContent(
-        /^Your ChatGPT planThe model gpt-luna ChangeTest itSign outUse this one$/,
+        /^Your ChatGPT planThe model gpt-luna ChangeTest itSign outUse this oneConnected again\.$/,
       );
   });
 

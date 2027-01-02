@@ -302,6 +302,17 @@ describe('once it’s over', () => {
       expect(onConnected).toHaveBeenCalledExactlyOnceWith({ connection: FREE });
     });
 
+    it('puts away that the jobs couldn’t be had while it’s followed, and says so again after', async () => {
+      show({ back, coming: { status: 'failed', told: undefined }, ...ways });
+      const problem = page.getByText(/^the job board couldn’t be reached\. /);
+      await expect.element(problem).toBeVisible();
+      await button('Continue with ChatGPT').click();
+      await expect.element(button('Stop')).toBeVisible();
+      await expect.element(problem).not.toBeInTheDocument();
+      await button('Stop').click();
+      await expect.element(problem).toBeVisible();
+    });
+
     it('is signed out again once they stop it', async () => {
       show({ back, coming: HERE, ...ways });
       await button('Continue with ChatGPT').click();

@@ -9,9 +9,10 @@ import { Dialog, OverlayActions } from '../../ui/components/Overlay';
 import { Select } from '../../ui/components/Select';
 import { Waiting } from '../../ui/components/Waiting';
 import { MODEL_FIRST } from '../onboarding/connect-first';
-import { connectionName } from './connection-name';
+import { connectionName, connectionNameInSentence } from './connection-name';
 import { Failure } from '../../errors/Failure';
 import { failureWords, type Failed } from './failure-words';
+import { useTryOut } from './use-try-out';
 import styles from './your-ai.module.css';
 
 /** What "Change model" asks of the AI layer. */
@@ -46,8 +47,8 @@ interface ChooseProps extends ModelChange {
  * Settings' "Change model": the models the connection's provider offers, asked for
  * as it's opened with the key or sign-in the connection has, the one in use chosen to start with.
  * "Test and use it" tries the chosen one with one small request and keeps it only once it
- * answers, so a connection never ends up on a model that doesn't work. Closing it stops a try
- * under way. `connection` stays as it was while the dialog closes, so its words don't change
+ * answers, so a connection never ends up on a model that doesn't work: followed in the list's place,
+ * and stopped as the dialog closes. `connection` stays as it was while the dialog closes, so its words don't change
  * under it.
  */
 export function ChangeModel({
@@ -80,7 +81,6 @@ function Choose({ connection, listing, models, change, limit, onChanged, onClose
   // The list being waited on: the one asked for as the dialog opened, then each "Try again"'s.
   const [asked, setAsked] = useState(listing);
   const [chosen, setChosen] = useState<string | null>(null);
-  const [trying, setTrying] = useState(false);
   const [problem, setProblem] = useState<Failed>();
   useEffect(() => {
     let open = true;
@@ -101,14 +101,8 @@ function Choose({ connection, listing, models, change, limit, onChanged, onClose
       open = false;
     };
   }, [asked, connection]);
-  // A try still under way when the dialog goes is stopped: nothing is kept from it.
-  const running = useRef(new Set<AbortController>());
-  useEffect(() => {
-    const all = running.current;
-    return () => {
-      for (const controller of all) controller.abort();
-    };
-  }, []);
+  const button = useRef<HTMLButtonElement>(null);
+  const { start, shown, aloud } = useTryOut({ limit, otherwise: button });
 
   const list = found.status === 'found' ? found.models : [];
   const picked = list.find(({ id }) => id === chosen);
@@ -116,34 +110,27 @@ function Choose({ connection, listing, models, change, limit, onChanged, onClose
   const [early, setEarly] = useState(false);
   if (early && picked !== undefined) setEarly(false);
   const field = useId();
-  const use = async () => {
-    if (trying) return;
+  const use = () => {
     if (picked === undefined) {
       setEarly(true);
       document.getElementById(field)?.focus();
       return;
     }
-    const controller = new AbortController();
-    running.current.add(controller);
-    // A model that takes the request and never answers would leave it trying for good.
-    const late = AbortSignal.timeout(limit);
     setProblem(undefined);
-    setTrying(true);
-    try {
-      const changed = await change(connection, picked, AbortSignal.any([controller.signal, late]));
-      // Called off while it was trying: whatever came back, it isn't theirs to hear about.
-      if (controller.signal.aborted) return;
-      onChanged(changed, picked);
-    } catch (error) {
-      if (controller.signal.aborted) return;
-      // With one model listed there's no other to choose: it says what a list not got says.
-      setProblem(
-        failureWords(error, connection, late.aborted, list.length > 1 ? 'choosing' : 'listing'),
-      );
-    } finally {
-      running.current.delete(controller);
-      setTrying(false);
-    }
+    start({
+      step: `Try ${picked.name}`,
+      asks: connectionNameInSentence(connection),
+      attempt: (signal) => change(connection, picked, signal),
+      onCame: (changed) => {
+        onChanged(changed, picked);
+      },
+      onFailed: (error, isLate) => {
+        // With one model listed there's no other to choose: it says what a list not got says.
+        setProblem(
+          failureWords(error, connection, isLate, list.length > 1 ? 'choosing' : 'listing'),
+        );
+      },
+    });
   };
   const none = found.status === 'found' && list.length === 0;
 
@@ -153,64 +140,63 @@ function Choose({ connection, listing, models, change, limit, onChanged, onClose
         <span className={styles['name']}>{connectionName(connection)}</span>
         <span className={styles['model']}>The model {connection.model}</span>
       </p>
-      {found.status === 'finding' && <Waiting>Finding its models</Waiting>}
-      {found.status === 'failed' && (
-        <Failure error={found.failed} step="settings" className={styles['failed']} />
-      )}
-      {none && (
-        <p role="alert" className={styles['failed']}>
-          {connectionName(connection)} has no models to choose from right now.
-        </p>
-      )}
-      {list.length > 0 && (
-        <Select
-          id={field}
-          label="Model"
-          options={list.map(({ id, name }) => ({ id, label: name }))}
-          value={chosen}
-          onChange={(selected) => {
-            setChosen(typeof selected === 'string' ? selected : null);
-            setProblem(undefined);
-          }}
-          {...(connection.id === FREE_CONNECTION_ID
-            ? { help: 'Only the free models your OpenRouter account can use.' }
-            : {})}
-          {...(early ? { error: MODEL_FIRST } : {})}
-          isDisabled={trying}
-        />
-      )}
-      {problem !== undefined && (
-        <Failure error={problem} step="settings" className={styles['failed']} />
-      )}
-      <OverlayActions>
-        {list.length > 0 && (
-          <NeedsInternet where={!PROVIDERS[connection.kind].local}>
-            <Button
-              variant="primary"
-              isPending={trying}
-              working="Trying it"
-              onPress={() => void use()}
-            >
-              Test and use it
+      {aloud}
+      {shown ?? (
+        <>
+          {found.status === 'finding' && <Waiting>Finding its models</Waiting>}
+          {found.status === 'failed' && (
+            <Failure error={found.failed} step="settings" className={styles['failed']} />
+          )}
+          {none && (
+            <p role="alert" className={styles['failed']}>
+              {connectionName(connection)} has no models to choose from right now.
+            </p>
+          )}
+          {list.length > 0 && (
+            <Select
+              id={field}
+              label="Model"
+              options={list.map(({ id, name }) => ({ id, label: name }))}
+              value={chosen}
+              onChange={(selected) => {
+                setChosen(typeof selected === 'string' ? selected : null);
+                setProblem(undefined);
+              }}
+              {...(connection.id === FREE_CONNECTION_ID
+                ? { help: 'Only the free models your OpenRouter account can use.' }
+                : {})}
+              {...(early ? { error: MODEL_FIRST } : {})}
+            />
+          )}
+          {problem !== undefined && (
+            <Failure error={problem} step="settings" className={styles['failed']} />
+          )}
+          <OverlayActions>
+            {list.length > 0 && (
+              <NeedsInternet where={!PROVIDERS[connection.kind].local}>
+                <Button ref={button} variant="primary" onPress={use}>
+                  Test and use it
+                </Button>
+              </NeedsInternet>
+            )}
+            {(found.status === 'failed' || none) && (
+              <Button
+                variant="primary"
+                onPress={() => {
+                  setFound({ status: 'finding' });
+                  // Asked for here, in the press, as the first one was.
+                  setAsked(models(connection));
+                }}
+              >
+                Try again
+              </Button>
+            )}
+            <Button variant="link" onPress={onClose}>
+              Cancel
             </Button>
-          </NeedsInternet>
-        )}
-        {(found.status === 'failed' || none) && (
-          <Button
-            variant="primary"
-            onPress={() => {
-              setFound({ status: 'finding' });
-              // Asked for here, in the press, as the first one was.
-              setAsked(models(connection));
-            }}
-          >
-            Try again
-          </Button>
-        )}
-        <Button variant="link" onPress={onClose}>
-          Cancel
-        </Button>
-      </OverlayActions>
+          </OverlayActions>
+        </>
+      )}
     </>
   );
 }

@@ -43,7 +43,8 @@ function show(
   {
     changeKey = () => Promise.resolve(),
     limit = 60_000,
-  }: Partial<KeyChange> & { limit?: number } = {},
+    isMissing = false,
+  }: Partial<KeyChange> & { limit?: number; isMissing?: boolean } = {},
 ) {
   const seen = {
     tried: [] as { key: string | undefined; signal: AbortSignal }[],
@@ -59,6 +60,7 @@ function show(
       shown.render(
         createElement(ChangeKey, {
           connection: changing,
+          isMissing,
           isOpen,
           changeKey: (asked: Connection, key: string | undefined, signal: AbortSignal) => {
             seen.tried.push({ key, signal });
@@ -125,9 +127,12 @@ describe('settings’ “Change key”', () => {
     // About what they typed: no code, and nothing to report.
     expect(dialog().getByRole('link', { name: 'Report it' }).elements()).toHaveLength(0);
     expect(seen.changed).toEqual([]);
+    // What they typed is there to be put right, with the keyboard on it.
+    await expect.element(field()).toHaveValue(NEW);
+    await expect.element(field()).toHaveFocus();
     // Typing again clears what the last try said.
     await userEvent.fill(field(), `${NEW}-again`);
-    await expect.element(field()).not.toHaveAccessibleDescription(/didn't accept/);
+    await expect.element(field()).not.toHaveAccessibleDescription(/didn’t accept/);
   });
 
   it('says what else went wrong under the field', async () => {
@@ -165,9 +170,9 @@ describe('settings’ “Change key”', () => {
     });
     await userEvent.fill(field(), NEW);
     await userEvent.click(keep());
-    await expect.element(dialog().getByRole('button', { name: 'Trying it' })).toBeVisible();
+    await expect.element(dialog().getByText('Try the new key')).toBeVisible();
 
-    await userEvent.click(dialog().getByRole('button', { name: 'Cancel' }));
+    await userEvent.keyboard('{Escape}');
     await expect.element(dialog()).not.toBeInTheDocument();
     expect(seen.tried[0]?.signal.aborted).toBe(true);
     answer.resolve(undefined);
@@ -175,6 +180,46 @@ describe('settings’ “Change key”', () => {
     await new Promise((settled) => setTimeout(settled, 0));
     expect(seen.changed).toEqual([]);
     expect(seen.closed).toBe(1);
+  });
+
+  it('follows the try where the field was, and brings it back as it was on “Stop”', async () => {
+    const seen = show(connection('openai', 'openai', 'gpt-sol'), {
+      changeKey: () => new Promise(() => undefined),
+    });
+    await userEvent.fill(field(), NEW);
+    // By the keyboard, from the field.
+    await userEvent.keyboard('{Enter}');
+    await expect.element(dialog().getByRole('listitem')).toMatchTextContent(/^Try the new key/);
+    await expect
+      .element(dialog().getByRole('status'))
+      .toHaveTextContent(
+        'Try the new key. One small question to gpt-sol. Nothing changes until it answers.',
+      );
+    // One thing to do while it goes on, with the keyboard on it.
+    await expect.element(dialog().getByRole('button')).toHaveTextContent('Stop');
+    await expect.element(dialog().getByRole('button')).toHaveFocus();
+    expect(field().elements()).toHaveLength(0);
+
+    await userEvent.keyboard('{Enter}');
+    await expect.element(field()).toHaveValue(NEW);
+    await expect.element(field()).toHaveFocus();
+    await expect.element(dialog().getByRole('status')).toHaveTextContent('Stopped.');
+    expect(seen.tried[0]?.signal.aborted).toBe(true);
+    expect([seen.changed, seen.closed]).toEqual([[], 0]);
+  });
+
+  it.each([
+    { kind: 'compatible', isMissing: false, key: '', step: 'Try it without a key' },
+    { kind: 'openai', isMissing: true, key: NEW, step: 'Try the key' },
+  ] as const)('calls the try what it is: “$step”', async ({ kind, isMissing, key, step }) => {
+    show(connection(kind, kind, 'llama-far'), {
+      changeKey: () => new Promise(() => undefined),
+      isMissing,
+    });
+    const open = page.getByRole('dialog');
+    await userEvent.fill(open.getByRole('textbox'), key);
+    await userEvent.click(open.getByRole('button', { name: 'Test and keep it' }));
+    await expect.element(open.getByText(step, { exact: true })).toBeVisible();
   });
 
   it('gives up on a provider that never answers, and says so', async () => {

@@ -1,6 +1,7 @@
 import { KEY_KEPT, keyName, type Connection } from './connection';
 import { providerFor, testConnection, type Connections, type ProviderDeps } from './connections';
 import { ProviderError } from './errors';
+import { keeping } from './not-kept';
 import { FREE_CONNECTION_ID } from './openrouter/free-connection';
 import { PROVIDERS } from './providers';
 
@@ -51,5 +52,5 @@ export async function changeKey(
   await testConnection(provider, signal);
   // Stopped as the answer came in: the person called it off, so nothing is kept.
   signal?.throwIfAborted();
-  await connections.setKey(connection.id, pasted);
+  await keeping(connections.setKey(connection.id, pasted));
 }

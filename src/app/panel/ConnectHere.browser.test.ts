@@ -198,6 +198,13 @@ describe('with no AI to go on with', () => {
     expect(names()).not.toContain('Connect OpenRouter');
     await expect.element(button('Continue with ChatGPT')).toBeVisible();
   });
+
+  it('has both ways in where one they have can’t do it, whatever else is signed out', async () => {
+    show('needs-stronger', { here: [theirs('chrome-ai', 'chrome-ai')], signedOut: GEMINI });
+    await expect.element(button('Continue with ChatGPT')).toBeVisible();
+    await expect.element(button('Connect OpenRouter')).toBeVisible();
+    expect(names()).not.toContain('Connect your AI again');
+  });
 });
 
 describe('with theirs signed out', () => {

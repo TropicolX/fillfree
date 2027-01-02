@@ -178,8 +178,14 @@ describe('a way in, followed', () => {
     await expect.poll(() => it.tries.length).toBe(2);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(it.undone).toEqual([]);
+    // Only the newest is still asking anyone.
+    expect(it.tries.map(({ options }) => options.signal.aborted)).toEqual([true, false]);
     it.finish();
     await expect.element(page.getByText('It’s here.')).toBeVisible();
+    // A word that comes late from one that’s over brings none of it back.
+    it.at(1);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(steps()).toEqual([]);
   });
 });
 
@@ -229,6 +235,17 @@ describe('how it ended', () => {
     await expect.poll(() => said.at(-1)).toBe('Stopped.');
     await press('Leave it');
     await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(it.undone).toEqual([]);
+  });
+
+  it('leaves one that’s connected as it is, where they turn from it at once', async () => {
+    const it = led();
+    show(it.way);
+    await press('Connect it');
+    it.finish(BUSY);
+    await expect.element(page.getByText('They’re all busy.')).toBeVisible();
+    await press('Leave it');
+    await expect.element(page.getByText('They’re all busy.')).not.toBeInTheDocument();
     expect(it.undone).toEqual([]);
   });
 
