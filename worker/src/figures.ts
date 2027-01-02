@@ -77,6 +77,7 @@ const STEP_LABELS = [
 const AI_LABELS: Readonly<Record<(typeof AI_KINDS)[number], string>> = {
   chatgpt: 'ChatGPT',
   gemini: 'Gemini',
+  desktop: 'Claude’s app',
   'chrome-ai': 'Chrome’s built-in AI',
   ollama: 'Ollama',
   'lm-studio': 'LM Studio',

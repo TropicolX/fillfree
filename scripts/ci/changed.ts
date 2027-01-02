@@ -49,6 +49,7 @@ const WXT = [
   /^wxt\.config\.ts$/,
   /^scripts\/brand\/render-icons\.ts$/,
   /^scripts\/build\/(?!.*\.test\.ts$)/,
+  /^src\/ai\/desktop\/offered\.ts$/,
   /^src\/permissions\/hosts\.ts$/,
 ];
 

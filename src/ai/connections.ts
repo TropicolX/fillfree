@@ -9,6 +9,8 @@ import { openAiCompatible } from './adapters/openai-compatible';
 import { type ChatGptAccount, isSignedIn } from './chatgpt/account';
 import { chatGptProvider } from './chatgpt/provider';
 import { FREE_CONNECTION_ID, KEY_KEPT, keyName, type Connection } from './connection';
+import { desktopClaude } from './desktop/claude';
+import { Door } from './desktop/door';
 import { ProviderError, toProviderError, type ProviderErrorKind } from './errors';
 import { failuresLogged } from './failures-logged';
 import { freeOpenRouterModels, type FreeModel } from './models';
@@ -25,6 +27,8 @@ import type { Spent } from './spent';
  */
 export const DEFAULT_CAPABILITIES: Readonly<Record<ProviderKind, Capabilities>> = {
   chatgpt: { strong: true, structured: true, streaming: true, contextTokens: 200_000 },
+  // The helper takes 400,000 characters at most, the shape asked for included.
+  desktop: { strong: true, structured: true, streaming: false, contextTokens: 120_000 },
   gemini: { strong: true, structured: true, streaming: true, contextTokens: 1_000_000 },
   'chrome-ai': { strong: false, structured: true, streaming: true, contextTokens: 4_000 },
   ollama: { strong: true, structured: true, streaming: true, contextTokens: 8_000 },
@@ -124,6 +128,8 @@ async function build(connection: Connection, deps: ProviderDeps): Promise<Provid
         throw new ProviderError('unavailable', 'This browser doesn’t have Chrome’s built-in AI.');
       }
       return chromeAi({ id, api: deps.languageModel, capabilities });
+    case 'desktop':
+      return desktopClaude({ id, door: new Door(await apiKey(), deps.fetch), capabilities });
     case 'gemini':
       return gemini({ id, apiKey: await apiKey(), model, capabilities, ...send });
     case 'openai':

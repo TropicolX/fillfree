@@ -129,6 +129,11 @@ describe('from fillfree to Claude and back', () => {
     expect(await (await asked).json()).toEqual({ is: 'answered', text: 'Because of the boats.' });
   });
 
+  it('a question waits no longer than it’s told to, and says how Claude stands', async () => {
+    const asked = await send('/ask', from(MINE), { id: 'a', text: 'Why?', within: 50 });
+    expect(await asked.json()).toEqual({ is: 'open', standing: 'away' });
+  });
+
   it('says how Claude stands, and the folder to open it in', async () => {
     expect(await state()).toEqual({
       version: 1,

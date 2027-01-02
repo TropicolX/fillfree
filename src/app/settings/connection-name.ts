@@ -4,6 +4,7 @@ import { FREE_CONNECTION_ID } from '../../ai/openrouter/free-connection';
 /** What each kind of connection is, as the person connected it: their plan, their key, a server. */
 const NAMES: Readonly<Record<Connection['kind'], string>> = {
   chatgpt: 'Your ChatGPT plan',
+  desktop: 'Your Claude plan',
   gemini: 'Your Gemini key',
   'chrome-ai': 'Chrome’s built-in AI',
   ollama: 'Ollama',

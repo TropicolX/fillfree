@@ -45,7 +45,7 @@ function run(pair: Pair): ChildProcess {
   const files = {
     ...helperProgram('helper'),
     'pair.json': JSON.stringify(pair),
-    'ports.mjs': `export const PORTS = ${JSON.stringify(ports)};`,
+    'ports.mjs': `export const DOOR_VERSION = 1;\nexport const PORTS = ${JSON.stringify(ports)};`,
   };
   for (const [name, text] of Object.entries(files)) writeFileSync(join(folder, name), text);
   const program = spawn(process.execPath, [join(folder, 'main.mjs')], {

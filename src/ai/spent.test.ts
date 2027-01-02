@@ -16,10 +16,10 @@ describe('what costs the person nothing more a request', () => {
     const kindOf = (kind: ProviderKind, id: string = kind) => isFree({ id, ref: { kind } });
 
     expect(
-      (['chatgpt', 'gemini', 'chrome-ai', 'ollama', 'lm-studio', 'local'] as const).map((kind) =>
-        kindOf(kind),
+      (['chatgpt', 'desktop', 'gemini', 'chrome-ai', 'ollama', 'lm-studio', 'local'] as const).map(
+        (kind) => kindOf(kind),
       ),
-    ).toEqual([true, true, true, true, true, true]);
+    ).toEqual([true, true, true, true, true, true, true]);
     expect(kindOf('openrouter', FREE_CONNECTION_ID)).toBe(true);
     expect(
       (['openrouter', 'openai', 'anthropic', 'compatible'] as const).map((kind) => kindOf(kind)),

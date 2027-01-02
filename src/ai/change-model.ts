@@ -30,8 +30,9 @@ export interface OfferedModel extends ModelChoice {
   structured?: boolean;
 }
 
-/** Whether a connection has more than one model to choose from: Chrome's built-in AI has one. */
-export const canChangeModel = ({ kind }: Connection): boolean => kind !== 'chrome-ai';
+/** Whether a connection has more than one model to choose from here. */
+export const canChangeModel = ({ kind }: Connection): boolean =>
+  kind !== 'chrome-ai' && kind !== 'desktop';
 
 /**
  * The models a connection could use instead of the one it has: its provider's own list, asked for
@@ -45,7 +46,7 @@ export async function modelsFor(
 ): Promise<OfferedModel[]> {
   const { id, kind } = connection;
   const send = deps.fetch === undefined ? {} : { fetch: deps.fetch };
-  if (kind === 'chrome-ai') return [];
+  if (kind === 'chrome-ai' || kind === 'desktop') return [];
   if (kind === 'chatgpt') {
     const account = deps.chatgpt;
     invariant(account, 'A ChatGPT connection needs the ChatGPT account.');

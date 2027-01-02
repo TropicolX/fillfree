@@ -1,9 +1,11 @@
 /**
  * The AI providers SPEC 2.3 allows, in the order onboarding recommends them. There is no Claude
- * sign-in: Claude is supported through an Anthropic API key only.
+ * sign-in: Claude answers through an Anthropic API key, or in its own desktop app, where a session
+ * the person started answers by way of the helper program (`helper/`).
  */
 export const PROVIDER_KINDS = [
   'chatgpt', // the user's ChatGPT plan, through Sign in with ChatGPT
+  'desktop', // the user's Claude plan, in Claude's desktop app
   'gemini', // a Gemini API key, free from Google AI Studio or paid
   'chrome-ai', // Chrome's built-in model (Gemini Nano), on the device
   'ollama', // local model servers
@@ -26,6 +28,8 @@ interface ProviderFacts {
 
 export const PROVIDERS: Readonly<Record<ProviderKind, ProviderFacts>> = {
   chatgpt: { name: 'ChatGPT', local: false },
+  // On this computer, but what it's asked goes to Anthropic: it needs the internet, as the others do.
+  desktop: { name: 'Claude', local: false },
   gemini: { name: 'Gemini', local: false },
   'chrome-ai': { name: 'Chrome’s built-in AI', local: true },
   ollama: { name: 'Ollama', local: true },

@@ -23,6 +23,7 @@ export const STEP_IDS = [
 /** The kinds of AI a person can connect. */
 export const AI_KINDS = [
   'chatgpt',
+  'desktop',
   'gemini',
   'chrome-ai',
   'ollama',
