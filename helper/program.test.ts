@@ -1,5 +1,6 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer as createWebServer, type IncomingHttpHeaders } from 'node:http';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -194,6 +195,25 @@ it('takes the next place where another program has the first', async () => {
   run(CHROME);
   await expect.poll(() => at(ports[1], CHROME), OPEN).toBeTypeOf('object');
   expect(read('.mcp.json')).toContain(`:${String(ports[1])}/session`);
+  other.close();
+});
+
+it.each([
+  ['the same to everything', '{"proof":"00"}'],
+  ['and never stops', undefined],
+])('isn’t taken in by another program that answers %s, and tells it no key', async (_says, all) => {
+  const told: IncomingHttpHeaders[] = [];
+  const other = createWebServer((request, response) => {
+    told.push(request.headers);
+    response.write('well, ');
+    if (all === undefined) setInterval(() => response.write('well, '), 50).unref();
+    else response.end(all);
+  }).listen(ports[0], '127.0.0.1');
+  run(CHROME);
+  await expect.poll(() => at(ports[1], CHROME), OPEN).toBeTypeOf('object');
+  expect(told.length).toBeGreaterThan(0);
+  expect(told.filter(({ authorization }) => authorization !== undefined)).toEqual([]);
+  other.closeAllConnections();
   other.close();
 });
 

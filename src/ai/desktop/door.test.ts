@@ -1,4 +1,4 @@
-import type { Server } from 'node:http';
+import { createServer as createWebServer, type Server } from 'node:http';
 import { createServer, type AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openDoor } from '../../../helper/door';
@@ -82,10 +82,74 @@ describe('the door', () => {
     expect(await door('another').ask({ id: 'a', text: 'Why?' }, 10)).toEqual({ is: 'refused' });
   });
 
+  it('refuses one whose key another file took the place of', async () => {
+    await helperAt(places[0]);
+    const before = new Door('mine.before', fromHere, places);
+    expect(await before.state()).toEqual({ is: 'refused' });
+  });
+
+  it('is told no key and no question where another program only says it’s the helper', async () => {
+    const told: string[] = [];
+    const other = createWebServer((request, response) => {
+      const parts: Buffer[] = [];
+      request.on('data', (part: Buffer) => parts.push(part));
+      request.on('end', () => {
+        told.push(`${request.headers.authorization ?? ''} ${Buffer.concat(parts).toString()}`);
+        const says = { proof: 'a'.repeat(64), version: 1, standing: 'waiting', folder: '/home' };
+        response.end(JSON.stringify(says));
+      });
+    });
+    await new Promise<void>((done) => other.listen(places[0], '127.0.0.1', done));
+    servers.push({ close: () => other.close() });
+    const mine = door();
+    expect(await mine.ask({ id: 'a', text: 'Why the lighthouse?' }, 10)).toEqual({ is: 'refused' });
+    await helperAt(places[1]);
+    expect(await mine.ask({ id: 'a', text: 'Why the lighthouse?' }, 10)).toMatchObject({
+      is: 'open',
+    });
+    expect(told.length).toBeGreaterThan(1);
+    expect(told.join('\n')).not.toMatch(/lighthouse|mine\.key/);
+  });
+
+  it('shows it again for every question, as another program can have had its place since', async () => {
+    const asked: string[] = [];
+    await helperAt(places[0]);
+    const mine = new Door(
+      MINE.key,
+      (input, init) => {
+        asked.push((input as string).replace(/^.*\//, '/'));
+        return fromHere(input, init);
+      },
+      places,
+    );
+    await mine.ask({ id: 'a', text: 'Why?' }, 10);
+    await mine.ask({ id: 'a', text: 'Why?' }, 10);
+    expect(asked).toEqual(['/who', '/state', '/ask', '/who', '/state', '/ask']);
+  });
+
   it('is an older one where it says another version', async () => {
-    const older: typeof fetch = () =>
-      Promise.resolve(Response.json({ version: 0, standing: 'waiting', folder: '/home' }));
+    await helperAt(places[0]);
+    const older: typeof fetch = async (input, init) =>
+      (input as string).endsWith('/state')
+        ? Response.json({ version: 0, standing: 'waiting', folder: '/home' })
+        : fromHere(input, init);
     expect(await new Door(MINE.key, older, places).state()).toEqual({ is: 'older' });
+  });
+
+  it('that says nothing is left, in time or as the person stops', async () => {
+    const silent = createServer();
+    await new Promise<void>((done) => silent.listen(places[0], '127.0.0.1', done));
+    servers.push({ close: () => silent.close() });
+    await helperAt(places[1]);
+    expect(await door().state()).toMatchObject({ is: 'there' });
+
+    const stop = new AbortController();
+    const since = Date.now();
+    setTimeout(() => {
+      stop.abort();
+    }, 50);
+    await new Door(MINE.key, fromHere, places.slice(0, 1)).state(stop.signal);
+    expect(Date.now() - since).toBeLessThan(1000);
   });
 });
 
@@ -125,7 +189,6 @@ describe('a question at the door', () => {
     first.closeAllConnections();
     first.close();
     await helperAt(places[1]);
-    expect(await mine.ask(ask, 10)).toEqual({ is: 'closed' });
     expect(await mine.ask(ask, 10)).toMatchObject({ is: 'open' });
   });
 });

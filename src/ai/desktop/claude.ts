@@ -33,9 +33,6 @@ const WHY: Readonly<Record<DesktopReason, string>> = {
 };
 const failure = (why: DesktopReason) =>
   new ProviderError(why === 'refused' ? 'auth' : 'unavailable', WHY[why], { code: why });
-const goOn = (signal: AbortSignal | undefined) => {
-  if (signal?.aborted === true) throw new ProviderError('cancelled', 'Stopped by the user');
-};
 
 /** Why nobody would answer now, where that's so. */
 const nobodyIn = (asked: Asked): DesktopReason | undefined => {
@@ -68,9 +65,8 @@ export function desktopClaude({
     let nobodySince: number | undefined;
     let within = LOOKS_FOR;
     for (;;) {
-      goOn(signal);
       const asked = await door.ask(ask, within, signal);
-      goOn(signal);
+      if (signal?.aborted === true) throw new ProviderError('cancelled', 'Stopped by the user');
       if (asked.is === 'answered' || asked.is === 'failed') return asked;
       const nobody = nobodyIn(asked);
       within = nobody === undefined ? ASKS_FOR : LOOKS_FOR;

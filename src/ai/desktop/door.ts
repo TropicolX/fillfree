@@ -1,7 +1,9 @@
 import type { Pair } from '../../../helper/door';
 import type { Answer, Ask, Standing } from '../../../helper/hub';
 import { DOOR_VERSION, PORTS } from '../../../helper/ports';
+import { proofOf } from '../../../helper/proof';
 import { ProviderError } from '../errors';
+import { randomToken } from '../pkce';
 
 /** What fillfree finds as it knocks: how Claude stands, or why there's nobody to ask. */
 export type Found =
@@ -30,14 +32,22 @@ interface State {
   folder: string;
 }
 
-const isState = (value: unknown): value is State => {
-  const { version, standing, folder } = (value ?? {}) as Partial<State>;
+const isState = (value: object): value is State => {
+  const { version, standing, folder } = value as Partial<State>;
   return typeof version === 'number' && typeof standing === 'string' && typeof folder === 'string';
+};
+
+/** What was answered, where that's anything to read. */
+const said = async (response: Response | undefined): Promise<object> => {
+  const value: unknown =
+    response?.ok === true ? await response.json().catch(() => undefined) : undefined;
+  return typeof value === 'object' && value !== null ? value : {};
 };
 
 /**
  * fillfree's side of the helper's door (`helper/door.ts`): which of its places it's at, and what's
- * said there. Nothing is asked at a place that hasn't first answered as the helper does.
+ * said there. Any program on the computer can have one of those places, so the key and the person's
+ * words go only where the helper has just shown that it knows the key.
  */
 export class Door {
   /** Where the helper was last found. */
@@ -72,17 +82,14 @@ export class Door {
 
   /** Asks, and waits up to `within` for the answer. The same id asked again is the same question. */
   async ask(ask: Ask, within: number, signal?: AbortSignal): Promise<Asked> {
-    if (this.port === undefined) {
-      const found = await this.state(signal);
-      if (found.is !== 'there') return found;
-    }
-    const answered = await this.post('/ask', { ...ask, within }, within + LATE, signal);
+    const found = await this.state(signal);
+    if (found.is !== 'there') return found;
+    const answered = await this.post('/ask', { ...ask, within }, within + LATE, { signal });
     if (answered?.ok === true) return (await answered.json()) as Asked;
     if (answered?.status === 413) {
       throw new ProviderError('too-large', 'More than Claude can be handed at once.');
     }
-    // Gone since, or another copy of it has the door now: looked for again the next time.
-    this.port = undefined;
+    // Gone in the middle of it, or another copy has the door now: looked for again the next time.
     return { is: 'closed' };
   }
 
@@ -92,10 +99,18 @@ export class Door {
   }
 
   private async knock(port: number, signal?: AbortSignal): Promise<Found> {
-    const answered = await this.post('/state', {}, KNOCKS_FOR, signal, port);
-    if (answered === undefined) return { is: 'closed' };
-    if (answered.status === 401 || answered.status === 403) return { is: 'refused' };
-    const state: unknown = answered.ok ? await answered.json().catch(() => undefined) : undefined;
+    const question = randomToken();
+    const shown = await this.post('/who', { question }, KNOCKS_FOR, {
+      port,
+      signal,
+      isTold: false,
+    });
+    // It says it knows no key for this address.
+    if (shown?.status === 403) return { is: 'refused' };
+    const { proof } = (await said(shown)) as { proof?: unknown };
+    if (typeof proof !== 'string') return { is: 'closed' };
+    if (proof !== (await proofOf(this.key, port, question))) return { is: 'refused' };
+    const state = await said(await this.post('/state', {}, KNOCKS_FOR, { port, signal }));
     if (!isState(state)) return { is: 'closed' };
     if (state.version !== DOOR_VERSION) return { is: 'older' };
     return { is: 'there', standing: state.standing, folder: state.folder };
@@ -106,15 +121,23 @@ export class Door {
     path: string,
     body: object,
     most: number,
-    signal?: AbortSignal,
-    port = this.port,
+    {
+      port = this.port,
+      signal,
+      isTold = true,
+    }: {
+      port?: number | undefined;
+      signal?: AbortSignal | undefined;
+      /** Whether it's told the key. */
+      isTold?: boolean;
+    } = {},
   ): Promise<Response | undefined> {
     if (port === undefined) return undefined;
     const late = AbortSignal.timeout(most);
     try {
       return await this.send(`http://127.0.0.1:${String(port)}${path}`, {
         method: 'POST',
-        headers: { authorization: `Bearer ${this.key}` },
+        headers: isTold ? { authorization: `Bearer ${this.key}` } : {},
         body: JSON.stringify(body),
         signal: signal === undefined ? late : AbortSignal.any([signal, late]),
       });

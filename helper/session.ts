@@ -25,6 +25,12 @@ const BEAT = 20_000;
  */
 export const MOST_TEXT = 400_000;
 
+/** Either tool may answer with a whole question, as “Saved” has the next one along with it. */
+const HOLDS_A_QUESTION = {
+  'anthropic/alwaysLoad': true,
+  'anthropic/maxResultSizeChars': 500_000,
+};
+
 const TOOLS = [
   {
     name: 'next_request',
@@ -32,7 +38,7 @@ const TOOLS = [
       'Waits for the next writing request from fillfree and returns it. It can wait for hours with nothing to show, which is normal: it isn’t stuck. Never poll, and never start another wait beside it.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true, openWorldHint: false },
-    _meta: { 'anthropic/alwaysLoad': true, 'anthropic/maxResultSizeChars': 500_000 },
+    _meta: HOLDS_A_QUESTION,
   },
   {
     name: 'save_answer',
@@ -53,7 +59,7 @@ const TOOLS = [
       additionalProperties: false,
     },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
-    _meta: { 'anthropic/alwaysLoad': true },
+    _meta: HOLDS_A_QUESTION,
   },
 ] as const;
 

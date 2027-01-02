@@ -73,6 +73,7 @@ describe('a request', () => {
     expect(asks[1]?.ask.text).toBe(
       'They said:\nWhy the lighthouse?\n\nYou answered:\nThe view.\n\nThey said:\nSay more.',
     );
+    expect(asks[1]?.ask.id).not.toBe(asks[0]?.ask.id);
   });
 
   it('asks for a shape by its schema, and checks what comes', async () => {
@@ -144,23 +145,26 @@ describe('a request nobody answers', () => {
   });
 });
 
-it('stopped by the person, is over at the door too', async () => {
-  const stop = new AbortController();
-  const cancel = vi.fn(() => Promise.resolve());
-  const claude = desktopClaude({
-    id: 'desktop',
-    capabilities: DEFAULT_CAPABILITIES.desktop,
-    door: {
-      ask: () => {
-        stop.abort();
-        return Promise.resolve({ is: 'closed' });
+it.each<Asked>([{ is: 'closed' }, { is: 'answered', text: 'For the view.' }])(
+  'stopped by the person, is over at the door too, where it just said %o',
+  async (says) => {
+    const stop = new AbortController();
+    const cancel = vi.fn(() => Promise.resolve());
+    const claude = desktopClaude({
+      id: 'desktop',
+      capabilities: DEFAULT_CAPABILITIES.desktop,
+      door: {
+        ask: () => {
+          stop.abort();
+          return Promise.resolve(says);
+        },
+        cancel,
       },
-      cancel,
-    },
-  });
-  expect(await failed(claude.text({ messages: USER, signal: stop.signal }))).toEqual([
-    'cancelled',
-    undefined,
-  ]);
-  expect(cancel).toHaveBeenCalledOnce();
-});
+    });
+    expect(await failed(claude.text({ messages: USER, signal: stop.signal }))).toEqual([
+      'cancelled',
+      undefined,
+    ]);
+    expect(cancel).toHaveBeenCalledOnce();
+  },
+);
