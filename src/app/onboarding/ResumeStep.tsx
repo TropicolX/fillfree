@@ -64,7 +64,7 @@ export function ResumeStep({
     onFile(file);
   };
   const dragging = useWholePageDrop(given);
-  const canGoOn = !isTyping && (state.status === 'reading' || state.status === 'read');
+  const canGoOn = state.status === 'reading' || state.status === 'read';
   useEnterToContinue(onContinue, canGoOn);
   const choose = (files: FileList | null) => {
     const file = files?.[0];

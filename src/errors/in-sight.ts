@@ -9,9 +9,9 @@ export function useInSight(part: RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
     const at = document.activeElement;
     const box = part.current;
-    if (box === null || at === null || at === document.body) return;
+    if (box === null || at === null) return;
     const from = at.getBoundingClientRect().top;
-    if (from < 0 || box.getBoundingClientRect().bottom - from > innerHeight) return;
+    if (box.getBoundingClientRect().bottom - from > innerHeight) return;
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     box.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
   }, [part]);

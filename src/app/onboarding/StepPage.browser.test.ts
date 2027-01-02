@@ -202,6 +202,13 @@ it('brings new words in as the step moves on, and only then', async () => {
   expect(comes()).toBe(1);
 });
 
+it('takes the keyboard as it opens, from whatever had it', () => {
+  const before = document.body.appendChild(document.createElement('button'));
+  before.focus();
+  show({ state: 'one' });
+  expect(document.activeElement?.tagName).toBe('H1');
+});
+
 describe('the way out', () => {
   it('says it’s saving once that has taken a while, and takes one press', async () => {
     let over: () => void = () => undefined;
