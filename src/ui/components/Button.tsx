@@ -40,6 +40,8 @@ export interface ButtonProps extends Omit<AriaButtonProps, 'className' | 'style'
   inLine?: boolean;
   /** An answer just pressed, going in: its fill sweeps in, and it keeps its colour while it goes. */
   picked?: boolean;
+  /** A screen's one main press, as setup's are. */
+  big?: boolean;
   /** In a panel's header: drawn short, so it keeps the header's inset, its target still 44px. */
   compact?: boolean;
   /**
@@ -190,6 +192,7 @@ export function Button({
   inLine = false,
   picked = false,
   compact = false,
+  big = false,
   working,
   done,
   isDone = false,
@@ -215,6 +218,7 @@ export function Button({
         inLine ? styles['inLine'] : '',
         picked ? `${styles['picked'] ?? ''} ${taking['taking'] ?? ''}` : '',
         compact ? styles['compact'] : '',
+        big ? styles['big'] : '',
       ]
         .join(' ')
         .trim()}
@@ -255,17 +259,30 @@ export interface ButtonLinkProps extends Omit<LinkProps, 'className' | 'style' |
   ref?: Ref<HTMLAnchorElement>;
   /** A link that ends a line of words: in the line's size, not the buttons'. */
   inLine?: boolean;
+  /** A screen's one main press, as a button's. */
+  big?: boolean;
 }
 
 /**
  * A link that looks as a button does, for a way that goes somewhere: an email, a page elsewhere, or
  * another page of fillfree's. It's still a link, so it can be opened in a new tab or copied.
  */
-export function ButtonLink({ variant, children, inLine = false, ...props }: ButtonLinkProps) {
+export function ButtonLink({
+  variant,
+  children,
+  inLine = false,
+  big = false,
+  ...props
+}: ButtonLinkProps) {
   return (
     <Link
       {...props}
-      className={[styles['button'], styles[variant], inLine ? styles['inLine'] : ''].join(' ')}
+      className={[
+        styles['button'],
+        styles[variant],
+        inLine ? styles['inLine'] : '',
+        big ? styles['big'] : '',
+      ].join(' ')}
     >
       {variant === 'link' ? <span data-words>{children}</span> : children}
     </Link>

@@ -98,7 +98,7 @@ test('fixes a doubt in place: "done" keeps it, the doubt goes, and focus moves o
   await expect(page.getByLabel('Name')).toHaveValue('Alex Rivera');
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByRole('button', { name: 'Looks right' })).toBeFocused();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('nothing to check.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('nothing left to check.');
 });
 
 test('Escape leaves a doubt as it was, and focus goes back to its "fix"', async ({
@@ -178,7 +178,7 @@ test("removes skills the AI filled in that aren't the person's, from the keyboar
   await page.getByRole('button', { name: 'Remove user research' }).click();
   await page.getByRole('button', { name: 'Done' }).click();
 
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('nothing to check.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('nothing left to check.');
   await expect(read(page)).toContainText('Skills · 2');
   await expect(read(page)).toContainText('Fixed');
   expect(
@@ -271,8 +271,8 @@ test('a fix pays off by 300 ms, and leaves its line spaced as any other', async 
     .evaluate((element) => /^inset\(0\S* ([\d.]+)%/.exec(getComputedStyle(element).clipPath)?.[1]);
   expect(Number(undrawn)).toBeLessThanOrEqual(25);
 
-  // Once it's done, the name sits as close to the dot after it as the email does to its own: no
-  // room is left from its highlight, as a double space.
+  // Once it's done, the name sits as close to the dot after it as the phone, on the line under it,
+  // does to its own: no room is left from its highlight, as a double space.
   await page.evaluate(() => {
     for (const animation of document.getAnimations()) animation.finish();
   });
@@ -290,7 +290,7 @@ test('a fix pays off by 300 ms, and leaves its line spaced as any other', async 
       }
       return Number.NaN;
     };
-    return [after('Alex Rivera'), after('alex.rivera@example.com')];
+    return [after('Alex Rivera'), after('+1 555 0100 200')];
   });
   expect(Math.abs((gaps[0] ?? 0) - (gaps[1] ?? 0))).toBeLessThanOrEqual(1);
 });
@@ -345,7 +345,7 @@ test('a date the check turned back can be put right and kept', async ({ page, ex
   await to.fill('Jun 2021');
   await page.getByRole('button', { name: 'Done' }).click();
 
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('nothing to check.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('nothing left to check.');
   expect(await readStore(page, 'fillfree', 'profiles', profileId)).toMatchObject({
     experience: [{}, { end: '2021-06' }],
   });

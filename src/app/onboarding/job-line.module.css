@@ -1,0 +1,164 @@
+/* The welcome's jobs, coming up a line out of the distance (`JobLine.tsx`). */
+
+.line {
+  position: absolute;
+  inset: 0;
+  transform-origin: 100% 0;
+  pointer-events: none;
+}
+
+.place {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: var(--app-paper-width);
+  transform-origin: 100% 0;
+  transition:
+    transform var(--line-step) var(--ease-in-out),
+    opacity var(--moment-type) linear;
+}
+
+.paper {
+  position: relative;
+  box-sizing: border-box;
+  width: var(--app-paper-width);
+  height: var(--app-paper-height);
+  padding: var(--space-4-5) var(--space-4);
+  border-radius: var(--radius-paper);
+  background: var(--document-paper);
+  color: var(--panel-text);
+  box-shadow: var(--paper-shadow-high);
+}
+
+.paper strong {
+  display: block;
+  font: var(--type-app-title);
+  letter-spacing: var(--type-job-title-tracking);
+  white-space: nowrap;
+}
+
+.paper small {
+  display: block;
+  margin: var(--space-0-5) 0 var(--space-3);
+  color: var(--panel-muted);
+  font: var(--type-app-line);
+}
+
+/* Far off, where it's drawn small, as dark and as heavy as the title, so it's no fainter for its
+   size. */
+.place[data-far] small {
+  color: var(--panel-text);
+  font-weight: 600;
+}
+
+.paper s {
+  position: relative;
+  display: block;
+  height: 20px;
+  margin-bottom: var(--space-2);
+  overflow: hidden;
+  border-radius: var(--radius-checkbox);
+  box-shadow: inset 0 0 0 var(--border-control) var(--input-border);
+}
+
+/* As wide as the field is filled in the end, so the fill and its caret go to its edge. */
+.paper s > i {
+  position: absolute;
+  inset: 4px 12px 4px 4px;
+}
+
+.paper s > i::before,
+.paper s > i::after {
+  position: absolute;
+  inset: 0 calc(100% - var(--full)) 0 0;
+  content: '';
+}
+
+.paper s > i::before {
+  border-radius: var(--radius-stop);
+  background: var(--highlighter);
+  clip-path: inset(0 100% 0 0);
+}
+
+/* Only the field being filled has a caret. */
+.paper s > i::after {
+  inset-block: -1px;
+  border-inline-end: var(--border-caret) solid var(--panel-text);
+  opacity: 0;
+  transform: translateX(-100%);
+}
+
+.paper s[data-is] > i::before {
+  clip-path: inset(0);
+  transition: clip-path var(--line-field) var(--ease-in-out);
+}
+
+.paper s[data-is] > i::after {
+  transform: translateX(4px);
+  transition: transform var(--line-field) var(--ease-in-out);
+}
+
+.paper s[data-is='filling'] > i::after {
+  opacity: 1;
+}
+
+/* Stops the line, and starts it again: in the corner, clear of their own sheet. */
+.hold {
+  position: absolute;
+  z-index: 4;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  display: grid;
+  width: var(--target);
+  height: var(--target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted-on-wall);
+  box-shadow: inset 0 0 0 var(--border-control) currentcolor;
+  cursor: pointer;
+  place-items: center;
+}
+
+.hold[data-hovered] {
+  color: inherit;
+}
+
+.hold svg {
+  width: 52%;
+  fill: currentcolor;
+}
+
+@media (width <= 1320px) {
+  .line {
+    transform: scale(0.84);
+  }
+}
+
+@media (width <= 1140px) {
+  .line {
+    transform: scale(0.62);
+  }
+}
+
+@media (width <= 1000px) {
+  .line {
+    transform: scale(0.56);
+  }
+}
+
+/* Where there's only room for the words. */
+@media (width <= 760px) or (height <= 560px) or ((width <= 860px) and (height <= 760px)) {
+  .line,
+  .hold {
+    display: none;
+  }
+}
+
+/* It stands still, so there's nothing to pause. */
+@media (prefers-reduced-motion: reduce) {
+  .hold {
+    display: none;
+  }
+}

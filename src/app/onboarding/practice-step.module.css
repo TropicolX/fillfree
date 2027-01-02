@@ -1,0 +1,6 @@
+/* The practice form on setup's desk (SPEC 4.1, step 7; DESIGN.md section 7, "Setup on their own
+   paper"): a sheet laid straight, as it's used, with the plane it folds into over it. */
+
+.sheet {
+  position: relative;
+}

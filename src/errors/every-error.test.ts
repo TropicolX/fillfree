@@ -23,6 +23,26 @@ const FAILURE =
  * change what they typed, a pause, or a way to report. They have no code.
  */
 const NOT_ERRORS = new Map([
+  ...[
+    'It opened, but fillfree couldn’t tell what’s what in it. Another copy may work, or type the basics.',
+    'couldn’t read that one.',
+    'Something went wrong as it was read or kept. Try it again, or type the basics.',
+  ].map(
+    (words) =>
+      [words, 'setup’s resume step: what to do about a file, said with the table’s code'] as const,
+  ),
+  [
+    'didn’t open.',
+    'the welcome’s title over a backup that wasn’t restored, its reason from the table under it',
+  ],
+  [
+    'Your resume’s fine. Your AI couldn’t read it this time.',
+    'setup’s AI step: what fillfree read stays, and it’s read again once an AI connects',
+  ],
+  ...[
+    'The yellow … what it wasn’t sure of.',
+    'Yellow is what fillfree wasn’t sure of. Blue is what your AI filled in.',
+  ].map((words) => [words, 'setup’s details step: what its marks mean'] as const),
   [
     'I couldn’t find anything to keep in that. Say what you did and how it ended.',
     'asks them to tell more of the story (Stories)',
@@ -69,13 +89,8 @@ const NOT_ERRORS = new Map([
     'says what a job saved from its page didn’t show (the side panel’s saved job); it was saved',
   ],
   [
-    'Couldn’t read your resume',
-    'the top bar’s line on the steps after the resume, a way back to where the error shows with its code',
-  ],
-  ['Couldn’t read that file', 'the same line as it shows, before its link back to the resume step'],
-  [
-    'Couldn’t read it',
-    'the resume step’s note beside the file’s size, over the error and its code',
+    'fillfree couldn’t read your resume.',
+    'the line on setup’s steps after the resume, a way back to where the error shows with its code',
   ],
   [
     'Lead with one want, not a list: their own words if they wrote any, in their wording; else their mission or impact, by what they said it is about; else the pick that matters most. Fold in at most one other pick. Never drop what they said their mission or impact is about. If they picked a mission but didn’t say what it’s about, leave the mission out: a mission with no name reads as filler.',

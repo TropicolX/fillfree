@@ -257,6 +257,33 @@ describe('importing a resume', () => {
     expect(await settings.get('resumeText')).toBeNull();
   });
 
+  it('refuses a file nothing of a resume is found in, and leaves what an earlier one filled', async () => {
+    const { profileId } = await importResume(file('sam-okoro.pdf'), {
+      ...{ profiles, settings },
+      read: () => Promise.resolve(SAM),
+    });
+    const before = await profiles.get(profileId);
+
+    await expect(
+      importResume(file('minutes.pdf'), {
+        ...{ profiles, settings },
+        read: () => Promise.resolve(lines('- - -', '12')),
+      }),
+    ).rejects.toMatchObject({ problem: 'unreadable', code: 'E407' });
+    expect(await profiles.get(profileId)).toEqual(before);
+    expect(await settings.get('resumeImport')).toMatchObject({ fileName: 'sam-okoro.pdf' });
+  });
+
+  it.each([
+    ['a name', lines('# Ama Mensah')],
+    ['an email', lines('ama@example.com')],
+    ['a skill', lines('# SKILLS', 'Knotwise')],
+  ])('reads one with no more in it than %s', async (_, read) => {
+    await expect(
+      importResume(file('cv.pdf'), { profiles, settings, read: () => Promise.resolve(read) }),
+    ).resolves.toMatchObject({ fileName: 'cv.pdf' });
+  });
+
   it('keeps the file itself for its profile, a second in place of the first', async () => {
     const files = new FilesRepository(db);
     const first = await importResume(file('sam-okoro.pdf', 1_200), {

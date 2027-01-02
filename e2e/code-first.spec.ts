@@ -89,11 +89,10 @@ async function everythingSaved(
   });
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
   await giveResume(page);
-  await page.getByRole('button', { name: 'continue' }).click();
-  const card = page.getByRole('group', { name: 'Free AI with OpenRouter' });
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
   if (ai) {
-    await signInOn(card);
-    await expect(card).toContainText('Connected using its free models');
+    await signInOn(page.getByRole('group', { name: 'Not paying?' }));
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('your AI is connected.');
   } else {
     await page.getByRole('button', { name: 'Go on without AI' }).click();
     // Read by code alone, the resume leaves nothing to check.
@@ -120,9 +119,7 @@ async function everythingSaved(
   }
   // The AI is there: it read the resume once it was connected, and is done with it, so any
   // request after this is the run's.
-  await expect(
-    page.locator('p:not([role="status"])', { hasText: 'Your AI read your resume.' }),
-  ).toBeVisible();
+  await expect(page.getByText('Your AI read your resume too. Nothing was missing.')).toBeVisible();
   expect(openRouter.seen.fillRequests).toHaveLength(1);
 }
 

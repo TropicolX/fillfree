@@ -1,0 +1,25 @@
+/* A resume that couldn't be read after they went on (SPEC 4.1, step 1), between a step's bar and its
+   title. */
+
+.late {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  align-items: baseline;
+  height: var(--space-8);
+  margin-bottom: calc(-1 * var(--space-8));
+  font: var(--type-step-note);
+}
+
+.late p {
+  margin: 0;
+  color: var(--error-text);
+}
+
+/* With no room over the title for it, it makes its own. */
+@media (width <= 700px) or (height < 620px) {
+  .late {
+    height: auto;
+    margin: var(--space-4) 0 0;
+  }
+}

@@ -201,6 +201,18 @@
   background: var(--logo-tile);
 }
 
+/* On setup's wall. */
+.panelLogo[data-wall] {
+  gap: var(--space-3);
+  font: var(--type-wordmark-wall);
+}
+
+.panelLogo[data-wall] .tile {
+  width: var(--logo-tile-wall);
+  height: var(--logo-tile-wall);
+  border-radius: var(--radius-input);
+}
+
 /* The app icon in a drawing of the browser: cobalt whatever the theme, its caret ink, as the
    browser shows it, whatever the product's own mark is drawn in. */
 .tile[data-app] {
@@ -212,6 +224,11 @@
 .tile .mark {
   width: var(--logo-mark-sm);
   height: var(--logo-mark-sm);
+}
+
+.panelLogo[data-wall] .mark {
+  width: var(--logo-mark-wall);
+  height: var(--logo-mark-wall);
 }
 
 /* At a tab's or a menu's icon size, the mark in the tile's proportions, as the app's own icon is
@@ -240,6 +257,13 @@
 .highlight[data-size='step'] {
   padding: 0 var(--space-2-5) var(--space-0-75);
   border-radius: var(--radius-highlight-step);
+}
+
+/* On setup's titles, which go by the window's width, so it goes by theirs. */
+.highlight[data-size='setup'] {
+  display: inline-block;
+  padding: var(--highlight-setup);
+  border-radius: var(--radius-highlight-setup);
 }
 
 /* In a title-sized line, in the proportions of the reference's fit badge. */
@@ -347,6 +371,12 @@
 .ahead::after {
   -webkit-text-fill-color: currentcolor;
   animation: ahead-word var(--moment-sweep) var(--ease-out) var(--at, 0s) backwards;
+}
+
+/* Setup's word is a box as tall as its line, not as its letters. */
+.highlight[data-size='setup'] .inked::after,
+.highlight[data-size='setup'] .ahead::after {
+  line-height: inherit;
 }
 
 @keyframes inked-window {

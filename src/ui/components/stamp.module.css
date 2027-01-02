@@ -12,6 +12,10 @@
   animation: stamp var(--moment-stamp) var(--ease-out) var(--at, 0s) both;
 }
 
+.stamp[data-still] {
+  animation: none;
+}
+
 .stamp svg {
   width: 50%;
   height: 50%;

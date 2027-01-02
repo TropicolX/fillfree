@@ -1,0 +1,41 @@
+/* An employer's question on setup's desk (DESIGN.md section 7): a white sheet in both themes. */
+
+.sheet {
+  box-sizing: border-box;
+  min-height: 330px;
+  padding: var(--space-8);
+  border-radius: var(--radius-paper);
+  background: var(--document-paper);
+  color: var(--panel-text);
+  box-shadow: var(--paper-shadow-high);
+}
+
+.sheet p {
+  margin: 0;
+}
+
+.who {
+  color: var(--panel-muted);
+  font: var(--type-own-line);
+  font-weight: 600;
+}
+
+.question {
+  font: var(--type-own-title);
+}
+
+.answer {
+  display: grid;
+  gap: var(--space-5);
+  margin-top: var(--space-6);
+}
+
+.answer .line {
+  height: 14px;
+}
+
+/* Nothing's being written, so they hold still. */
+.answer i::before,
+.answer i::after {
+  display: none;
+}

@@ -1,0 +1,46 @@
+/* A wait whose end is known (DESIGN.md section 6): a field, filling by what has come. Only the fill
+   and its caret move, by transforms, inside the field's own shape. */
+
+.known {
+  position: relative;
+  height: var(--known-height);
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: var(--brand-field);
+  box-shadow: inset 0 0 0 var(--border-chosen) var(--input-border);
+}
+
+[data-surface='brand'] .known {
+  box-shadow: inset 0 0 0 var(--border-control) var(--brand-field-edge);
+}
+
+.known > i {
+  position: absolute;
+  inset: 9px 22px 9px 9px;
+  overflow: hidden;
+  border-radius: var(--radius-tile);
+}
+
+.known > i::before {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-tile);
+  background: var(--highlighter);
+  content: '';
+}
+
+/* The caret goes the fill's own way, a little ahead of it. */
+.known::after {
+  --ahead: 9px;
+
+  position: absolute;
+  inset: 11px 22px 11px 9px;
+  border-inline-end: var(--line-caret) solid var(--on-brand-field);
+  content: '';
+}
+
+.known > i::before,
+.known::after {
+  transform: translateX(calc((var(--done, 0) - 1) * 100% + var(--ahead, 0px)));
+  transition: transform var(--wait-known) var(--ease-out);
+}

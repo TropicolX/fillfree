@@ -1,8 +1,9 @@
-import { createContext, useContext, type ReactElement, type ReactNode } from 'react';
+import { createContext, useContext, useRef, type ReactElement, type ReactNode } from 'react';
 import { reportAddress, type SiteName, type Step } from '../report/report';
 import { useErrorShown } from '../totals/shown';
 import type { ErrorEntry } from './errors';
 import styles from './failure.module.css';
+import { useInSight } from './in-sight';
 import { DOT } from '../lib/text';
 import { keptWhole } from '../ui/components/Whole';
 import { MakeRoom } from './MakeRoom';
@@ -101,6 +102,8 @@ export function Failure({
   role?: 'alert' | 'status';
 }) {
   const { code } = error;
+  const whole = useRef<HTMLDivElement>(null);
+  useInSight(whole);
   const words = (
     <p
       role={details === undefined ? role : undefined}
@@ -110,7 +113,7 @@ export function Failure({
     </p>
   );
   return (
-    <div className={styles['failure']}>
+    <div ref={whole} className={styles['failure']}>
       {details === undefined ? (
         words
       ) : (

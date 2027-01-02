@@ -32,7 +32,7 @@ for (const { channel, browser } of [
       const opened = context.waitForEvent('page');
 
       await page
-        .getByRole('group', { name: 'Free AI with OpenRouter' })
+        .getByRole('group', { name: 'Not paying?' })
         .getByRole('button', { name: 'Connect OpenRouter' })
         .click();
 

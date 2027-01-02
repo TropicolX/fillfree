@@ -1,44 +1,22 @@
-/* Practice done (SPEC 4.1, step 8), as the onboarding reference lays it out: the numbers, the line,
-   then on. */
-
-.line {
-  max-width: var(--measure-step);
-  margin: 0;
-  color: var(--panel-muted);
-  font: var(--type-step-lead);
-}
-
-.actions {
-  display: flex;
-}
-
-/* The practice application as it went, tilted a little, with the stamp landing on its corner. */
-.stamped {
-  --stamp-ring: var(--space-1-5);
-
-  position: relative;
-  padding: var(--space-8) var(--space-8) 0 0;
-}
+/* Practice done (SPEC 4.1, step 8): the practice application as it went, over their own paper, with
+   the stamp landing on its corner. */
 
 .sheet {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   box-sizing: border-box;
-  padding: var(--space-6);
-  border: var(--border-hairline) solid var(--card-edge);
-  border-radius: var(--radius-input);
-  background: var(--panel);
-  rotate: -1.5deg;
+  padding: var(--space-6) var(--space-7) var(--space-7);
+  border-radius: var(--radius-paper);
+  background: var(--document-paper);
+  color: var(--panel-text);
+  box-shadow: var(--paper-shadow-high);
 }
 
-/* The heading keeps clear of the stamp: its width into the sheet, less the sheet's own padding,
-   then the ring of the page round it and a gap. */
+/* The heading keeps clear of the stamp. */
 .employer,
 .job {
-  padding-inline-end: calc(
-    var(--stamp-size) - var(--space-8) - var(--space-6) + var(--stamp-ring) + var(--space-4)
-  );
+  padding-inline-end: var(--stamp-size);
 }
 
 .employer {
@@ -82,11 +60,8 @@
   -webkit-line-clamp: 2;
 }
 
-/* The stamp on the sheet's corner, cut out of the page by a ring of the canvas. The numbers beside
-   it finish as it lands. */
 .stamp {
   position: absolute;
-  top: 0;
-  right: 0;
-  box-shadow: 0 0 0 var(--stamp-ring) var(--canvas);
+  top: calc(-1 * var(--space-6));
+  right: calc(-1 * var(--space-4));
 }

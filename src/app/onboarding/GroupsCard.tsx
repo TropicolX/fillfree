@@ -1,4 +1,4 @@
-import { useState, type RefObject } from 'react';
+import { useState, type ReactNode, type RefObject } from 'react';
 import {
   ETHNIC_GROUPS,
   GROUP_WORDS,
@@ -11,6 +11,7 @@ import field from '../../ui/components/field.module.css';
 import { TickPills } from '../../ui/components/TickPills';
 import { keysFor } from './AnswerCard';
 import { SELF_ID_WHY } from './answer-once-questions';
+import { CardFoot } from './CardFoot';
 import styles from './answer-once.module.css';
 
 /** The card's choices: each group, then "Prefer not to say", which stands alone. */
@@ -33,8 +34,9 @@ export function GroupsCard({
   current,
   onAnswer,
   onLater,
-  laterWords = 'Ask me when it comes up',
+  laterWords,
   onDeclineAll,
+  unsaved,
   still = false,
   heading: Heading = 'h2',
 }: {
@@ -47,6 +49,8 @@ export function GroupsCard({
   onLater: (() => void) | undefined;
   laterWords?: string | undefined;
   onDeclineAll: (() => void) | undefined;
+  /** That their answer wasn't saved, and the way to try again. */
+  unsaved?: ReactNode;
   still?: boolean;
   /** The question's heading, by its place on the page, as an `AnswerCard`'s is. */
   heading?: 'h2' | 'h4';
@@ -75,7 +79,7 @@ export function GroupsCard({
   };
   return (
     <>
-      <span className={styles['label']}>{label}</span>
+      {Heading !== 'h2' && <span className={styles['label']}>{label}</span>}
       {still ? (
         <p className={styles['question']}>{asked}</p>
       ) : (
@@ -99,41 +103,33 @@ export function GroupsCard({
         keys={!still}
         onToggle={toggle}
       />
-      <div className={styles['save']}>
-        <Button variant="secondary" onPress={save}>
-          Save
-        </Button>
-        {error !== undefined && (
-          <p role="alert" className={field['error']}>
-            <svg
-              className={field['errorIcon']}
-              viewBox="0 0 24 24"
-              strokeWidth="2.2"
-              aria-hidden="true"
-            >
-              <circle cx="12" cy="12" r="9.5" />
-              <path d="M12 7.5v5.5M12 16.5v.01" strokeLinecap="round" />
-            </svg>
-            {error}
-          </p>
-        )}
-      </div>
-      <p className={styles['note']}>{SELF_ID_WHY}</p>
-      {onDeclineAll !== undefined && (
-        <div>
-          <Button variant="link" onPress={onDeclineAll}>
-            Prefer not to say to all of these
-          </Button>
-        </div>
+      {unsaved}
+      {error !== undefined && (
+        <p role="alert" className={field['error']}>
+          <svg
+            className={field['errorIcon']}
+            viewBox="0 0 24 24"
+            strokeWidth="2.2"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="9.5" />
+            <path d="M12 7.5v5.5M12 16.5v.01" strokeLinecap="round" />
+          </svg>
+          {error}
+        </p>
       )}
-      <div className={styles['foot']}>
-        {onLater !== undefined && (
-          <Button variant="link" onPress={onLater}>
-            {laterWords}
+      <p className={styles['note']}>{SELF_ID_WHY}</p>
+      <CardFoot
+        save={
+          <Button variant="primary" onPress={save}>
+            Save
           </Button>
-        )}
-        <span className={styles['keys']}>{keysFor(CHOICES.length)}, then Save</span>
-      </div>
+        }
+        onLater={onLater}
+        laterWords={laterWords}
+        onDeclineAll={onDeclineAll}
+        keys={`${keysFor(CHOICES.length)}, then Save`}
+      />
     </>
   );
 }

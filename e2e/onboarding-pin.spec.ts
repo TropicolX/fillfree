@@ -43,6 +43,10 @@ async function atPin(
 const title = (page: Page) => page.getByRole('heading', { level: 1 });
 const steps = (page: Page) =>
   page.getByRole('list', { name: 'How to pin fillfree' }).getByRole('listitem');
+/** The bar's field for this step, the fifth of its six. */
+const field = (page: Page) => page.getByRole('banner').locator('[data-state]').nth(4);
+/** The line that says it's waiting, for the eye and for screen readers. */
+const waiting = (page: Page) => page.getByRole('status').filter({ hasText: 'Waiting' });
 const finished = async (page: Page) =>
   ((await storedSetting(page, 'onboardingDone')) ?? []) as string[];
 
@@ -56,9 +60,8 @@ test('names where the extensions menu is, and notices the moment fillfree is pin
     /Open Extensions, the puzzle piece in your toolbar$/,
     /Click the pin next to fillfree$/,
   ]);
-  await expect(
-    page.getByText('This page notices the moment it’s pinned, with nothing more to click.'),
-  ).toBeVisible();
+  await expect(waiting(page)).toHaveText('Waiting for you to pin it');
+  await expect(field(page)).toHaveAttribute('data-state', 'current');
 
   await page.evaluate(() => {
     (globalThis as unknown as { pinNow: () => void }).pinNow();
@@ -67,13 +70,10 @@ test('names where the extensions menu is, and notices the moment fillfree is pin
   await expect(page.getByRole('status').filter({ hasText: 'pinned' })).toHaveText(
     'fillfree is pinned.',
   );
-  // What setup has so far says so too, on the highlighter, as this step's news.
-  const toolbar = page
-    .getByRole('region', { name: 'So far' })
-    .locator('dt', { hasText: /^Toolbar$/ })
-    .locator('+ dd');
-  await expect(toolbar).toHaveText('Pinned');
-  await expect(toolbar.locator('[data-sweep]')).toHaveCount(1);
+  // Nothing is waited for any more, and the step's field in the bar fills.
+  await expect(waiting(page)).toHaveCount(0);
+  await expect(field(page)).toHaveAttribute('data-state', 'done');
+  await expect(field(page)).toHaveAttribute('data-filling', '');
   await expect.poll(() => finished(page)).toContain('pin');
   await page.getByRole('button', { name: 'Try it on a practice form' }).click();
   await expect(page).toHaveURL(/#\/practice$/);
@@ -150,14 +150,14 @@ test('draws fillfree’s icon as the browser shows it, cobalt in dark mode too',
   ).toBe('#1824bf');
 });
 
-test('in dark mode, the drawing’s address bar sits below the page and its open menu above it', async ({
+test('in dark mode, the drawing’s address bar is darker than its window, and its open menu lighter', async ({
   page,
   extensionId,
 }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await atPin(page, extensionId);
-  // How light each part is drawn: the page round the drawing, the toolbar, its address bar, and
-  // the menu open over the page. A shadow barely shows on dark, so lighter is what lifts.
+  // How light each part is drawn: the toolbar, its address bar, and the menu open over the page. A
+  // shadow barely shows on dark, so lighter is what lifts.
   const light = await page.locator('[data-menu]').evaluate((menu) => {
     const lightness = (element: Element) => {
       const [r = 0, g = 0, b = 0] = (getComputedStyle(element).backgroundColor.match(/\d+/g) ?? [])
@@ -170,20 +170,14 @@ test('in dark mode, the drawing’s address bar sits below the page and its open
     // The toolbar's frame, and in it the toolbar, its address bar first.
     const frame = drawing?.firstElementChild;
     const strip = frame?.firstElementChild?.firstElementChild;
-    let ground = drawing?.parentElement;
-    while (ground != null && getComputedStyle(ground).backgroundColor === 'rgba(0, 0, 0, 0)') {
-      ground = ground.parentElement;
-    }
-    if (frame == null || strip == null || ground == null) throw new Error('No drawing.');
+    if (frame == null || strip == null) throw new Error('No drawing.');
     return {
-      ground: lightness(ground),
       window: lightness(frame),
       strip: lightness(strip),
       menu: lightness(menu),
     };
   });
-  expect(light.strip).toBeLessThan(light.ground);
-  expect(light.window).toBeGreaterThan(light.ground);
+  expect(light.strip).toBeLessThan(light.window);
   expect(light.menu).toBeGreaterThan(light.window);
 });
 
@@ -200,7 +194,7 @@ test('says so at once when fillfree is pinned already, and Enter goes on', async
 
 test('going on without pinning leaves the step for later', async ({ page, extensionId }) => {
   await atPin(page, extensionId);
-  await page.getByRole('button', { name: 'Continue without pinning' }).click();
+  await page.getByRole('button', { name: 'Go on without pinning' }).click();
   await expect(page).toHaveURL(/#\/practice$/);
   expect(await finished(page)).not.toContain('pin');
 });
@@ -209,8 +203,10 @@ test("where the browser can't say, continue finishes the step", async ({ page, e
   await atPin(page, extensionId, { says: false });
   await expect(title(page)).toHaveText('pin it to your toolbar.');
   await expect(
-    page.getByText('This browser doesn’t say when it’s pinned, so continue once it is.'),
+    page.getByText('Continue once it’s pinned. This browser doesn’t say when.'),
   ).toBeVisible();
+  // It can't wait for what it will never hear.
+  await expect(waiting(page)).toHaveCount(0);
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(page).toHaveURL(/#\/practice$/);
   await expect.poll(() => finished(page)).toContain('pin');
@@ -229,18 +225,17 @@ const pinNow = (page: Page) =>
     (globalThis as unknown as { pinNow: () => void }).pinNow();
   });
 
-test('waiting, it rings what to click and breathes its dot, both gone with the pin', async ({
+test('waiting, it rings what to click, and no more once it’s pinned', async ({
   page,
   extensionId,
 }) => {
   await withMotion(page);
   await atPin(page, extensionId);
-  // DESIGN 5.4: a ring goes out from the control three times; the dot breathes while it listens.
+  // DESIGN 5.4: a ring goes out from the control three times.
   expect(await playing(page, '_beckon_')).toBe(1);
-  expect(await playing(page, '_breathe_')).toBe(1);
   await pinNow(page);
   await expect(title(page)).toHaveText('fillfree is pinned.');
-  expect(await playing(page, '_beckon_|_breathe_')).toBe(0);
+  expect(await playing(page, '_beckon_')).toBe(0);
 });
 
 test('pinned while the step is open, the medium moment plays', async ({ page, extensionId }) => {
@@ -251,15 +246,14 @@ test('pinned while the step is open, the medium moment plays', async ({ page, ex
   await expect(title(page)).toHaveText('fillfree is pinned.');
 
   // SPEC 4.1: fillfree's icon travels from the menu into the toolbar (DESIGN 5.4, rising and going
-  // across) and a ring pulses from it, the key word gets the highlighter, and so does "Pinned" in
-  // what setup has so far, the step's segment fills, and the checks pop: the button's, each
-  // step's, and the Toolbar row's in So far.
+  // across) and a ring pulses from it, the key word gets the highlighter, the step's field fills,
+  // and the checks pop: the button's, and each step's.
   expect(await playing(page, '_travel-up_')).toBe(1);
   expect(await playing(page, '_travel-across_')).toBe(1);
   expect(await playing(page, '_pulse_')).toBe(1);
-  expect(await playing(page, 'highlight-sweep')).toBe(2);
-  expect(await playing(page, '_sweep_')).toBe(1);
-  expect(await playing(page, '_pop_')).toBe(4);
+  expect(await playing(page, 'highlight-sweep')).toBe(1);
+  expect(await playing(page, '_fills_')).toBe(1);
+  expect(await playing(page, '_pop_')).toBe(3);
 });
 
 /** Holds the moment's animations `ms` after they began; the screen's own entrance stays done. */
@@ -283,12 +277,12 @@ test('pinned, the drawing shows it first, and only once it has does anything say
   await withMotion(page);
   await atPin(page, extensionId);
   // When fillfree's icon first sets off in the drawing, and when each thing first says it's
-  // pinned: the title, the steps' checks, the Toolbar row in what setup has so far, the way on.
+  // pinned: the title, the steps' checks, the step's field in the bar, the way on.
   interface Marks {
     icon?: number;
     title?: number;
     checks?: number;
-    soFar?: number;
+    bar?: number;
     button?: number;
   }
   await page.evaluate(() => {
@@ -301,17 +295,19 @@ test('pinned, the drawing shows it first, and only once it has does anything say
       mark('icon', document.querySelector('[class*="_traveller_"]') !== null);
       mark('title', document.querySelector('h1')?.textContent === 'fillfree is pinned.');
       mark('checks', document.querySelector('ol [class*="_disc_"]') !== null);
-      mark(
-        'soFar',
-        document.querySelector('[aria-label="So far"]')?.textContent.includes('Pinned') === true,
-      );
+      mark('bar', document.querySelector('header [data-filling]') !== null);
       mark(
         'button',
         [...document.querySelectorAll('button')].some(
           (button) => button.textContent === 'Try it on a practice form',
         ),
       );
-    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    }).observe(document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributeFilter: ['data-filling'],
+    });
   });
   await pinNow(page);
   await expect(title(page)).toHaveText('fillfree is pinned.');
@@ -321,12 +317,12 @@ test('pinned, the drawing shows it first, and only once it has does anything say
   // together (DESIGN 5.4, "Pin it").
   const said = marks.title ?? Number.NaN;
   expect(said - (marks.icon ?? Number.NaN)).toBeGreaterThanOrEqual(880);
-  for (const then of [marks.checks, marks.soFar, marks.button]) {
+  for (const then of [marks.checks, marks.bar, marks.button]) {
     expect(Math.abs((then ?? Number.NaN) - said)).toBeLessThan(50);
   }
 });
 
-test('pinned again after an earlier visit’s pin, what setup has so far stays pinned throughout', async ({
+test('pinned again after an earlier visit’s pin, the step’s field stays done throughout', async ({
   page,
   extensionId,
 }) => {
@@ -336,27 +332,28 @@ test('pinned again after an earlier visit’s pin, what setup has so far stays p
   await putSetting(page, 'onboardingDone', ['pin']);
   await page.reload();
   await expect(title(page)).toHaveText('pin it to your toolbar.');
-  await expect(
-    page
-      .getByRole('region', { name: 'So far' })
-      .locator('dt', { hasText: /^Toolbar$/ })
-      .locator('+ dd'),
-  ).toHaveText('Pinned');
-  await page.evaluate(() => {
-    const said = { unpinned: false };
+  const drawn = await field(page).getAttribute('data-state');
+  await page.evaluate((state) => {
+    const said = { changed: false };
     Object.assign(globalThis, { said });
     new MutationObserver(() => {
-      const soFar = document.querySelector('[aria-label="So far"]');
-      if (soFar !== null && !soFar.textContent.includes('Pinned')) said.unpinned = true;
-    }).observe(document.body, { subtree: true, childList: true, characterData: true });
-  });
+      const now = document.querySelectorAll('header [data-state]')[4];
+      if (now?.getAttribute('data-state') !== state || now.hasAttribute('data-filling')) {
+        said.changed = true;
+      }
+    }).observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributeFilter: ['data-state', 'data-filling'],
+    });
+  }, drawn);
   await pinNow(page);
   await expect(title(page)).toHaveText('fillfree is pinned.');
   await expect(page.getByRole('button', { name: 'Try it on a practice form' })).toBeVisible();
   // Only the pin that finishes the step waits for the drawing; this one finished nothing.
   expect(
     await page.evaluate(
-      () => (globalThis as unknown as { said: { unpinned: boolean } }).said.unpinned,
+      () => (globalThis as unknown as { said: { changed: boolean } }).said.changed,
     ),
   ).toBe(false);
 });
@@ -384,12 +381,13 @@ test('pinned, it pays off within 300 ms, each step’s number turning to its che
   await momentAt(page, 150);
   const lifted = await travelling.boundingBox();
   expect((from?.y ?? 0) - (lifted?.y ?? 0)).toBeGreaterThan(20);
-  // By 300 ms, both checks are in, and the highlighter, 300 ms into its own sweep (it starts as
-  // the title says it), is most of the way across "pinned.".
+  // By 300 ms, both checks are in.
   await momentAt(page, 300);
   for (const check of await checks.all()) {
     expect(await opacityOf(check)).toBeGreaterThanOrEqual(0.75);
   }
+  // Then the title's highlighter, most of the way across "pinned." 300 ms after it sets off.
+  await momentAt(page, 600);
   const highlight = await title(page)
     .locator('[data-sweep]')
     .evaluate((word) => new DOMMatrix(getComputedStyle(word, '::before').transform).a);
@@ -412,7 +410,7 @@ test('with reduced motion the pin lands at once, with the same words', async ({
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await atPin(page, extensionId);
-  expect(await playing(page, '_beckon_|_breathe_')).toBe(0);
+  expect(await playing(page, '_beckon_')).toBe(0);
   await pinNow(page);
   await expect(title(page)).toHaveText('fillfree is pinned.');
   await expect(page.getByRole('button', { name: 'Try it on a practice form' })).toBeVisible();

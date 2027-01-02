@@ -1,0 +1,210 @@
+/* The person's own paper, on setup's desk (DESIGN.md section 7): a white sheet in both themes, its
+   lines each cut at the sheet's edge, but for what's marked on it. Where it lies and how
+   wide it is are its caller's. */
+
+.paper {
+  box-sizing: border-box;
+  min-height: var(--own-paper-height);
+  padding: var(--space-8);
+  border-radius: var(--radius-paper);
+  background: var(--document-paper);
+  color: var(--panel-text);
+  box-shadow: var(--paper-shadow-high);
+  transition:
+    rotate var(--wait-land) var(--ease-out),
+    translate var(--wait-land) var(--ease-out),
+    scale var(--wait-land) var(--ease-out);
+}
+
+.paper p {
+  margin: 0;
+}
+
+.name {
+  font: var(--type-own-name);
+  letter-spacing: var(--type-own-name-tracking);
+}
+
+.nobody {
+  color: var(--nobody-yet);
+}
+
+.title {
+  font: var(--type-own-title);
+}
+
+.line {
+  font: var(--type-own-line);
+}
+
+.small {
+  color: var(--panel-muted);
+  font: var(--type-own-small);
+}
+
+/* A rule in ink between two parts of it. */
+.block + .block {
+  margin-top: var(--space-5);
+}
+
+.block + .block::before {
+  display: block;
+  height: var(--border-chosen);
+  margin-bottom: var(--space-5);
+  background: var(--panel-text);
+  content: '';
+}
+
+.nobody::after {
+  display: block;
+  height: var(--border-chosen);
+  margin-top: var(--space-5);
+  background: var(--panel-text);
+  content: '';
+}
+
+.title:not(:first-child) {
+  margin-top: var(--space-3-5);
+}
+
+.name + .line {
+  margin-top: var(--space-1-5);
+}
+
+/* Where a resume goes. */
+.box {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-5);
+  padding: var(--space-6) var(--space-5);
+  border: var(--border-chosen) dashed var(--input-border);
+  border-radius: var(--radius-input);
+  transition:
+    border-color var(--duration-base) linear,
+    background-color var(--duration-base) linear;
+}
+
+.box strong {
+  font: var(--type-own-box);
+}
+
+.box span {
+  color: var(--panel-muted);
+  font: var(--type-row);
+}
+
+.paper[data-over] .box {
+  border-color: var(--accent);
+  background: var(--calm);
+}
+
+/* A line that's coming and the words that take its place, in one place. */
+.cell {
+  display: grid;
+}
+
+.cell > * {
+  grid-area: 1 / 1;
+  align-self: center;
+  min-width: 0;
+}
+
+.words {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* But not what's marked: it's what there is to check, so all of it shows. */
+.words:has(mark) {
+  white-space: normal;
+}
+
+/* The name is cut lower than its line, or its tails would be. */
+.name .words {
+  margin-bottom: calc(var(--space-2) * -1);
+  padding-bottom: var(--space-2);
+}
+
+.cell .coming .lineName {
+  height: 26px;
+}
+
+.cell .coming .lineTitle {
+  height: 14px;
+}
+
+.cell .coming .lineWords {
+  height: 11px;
+}
+
+/* What fillfree doubts is on the highlighter; what their AI added is in the colour of what's on its
+   way, until they've read it. */
+.words mark {
+  padding: var(--space-0-5) var(--space-1);
+  border-radius: var(--radius-mark);
+  box-decoration-break: clone;
+  background: var(--highlighter);
+  color: var(--on-highlighter);
+}
+
+.words mark[data-mark='added'] {
+  background: var(--coming);
+  color: var(--on-coming);
+}
+
+/* The words take the line's place behind one moving edge: no frame has both, or neither. */
+[data-lands] .words {
+  animation: words-land var(--wait-land) var(--ease-out) calc(var(--n, 0) * var(--wait-land-turn))
+    both;
+}
+
+[data-lands] .coming {
+  clip-path: inset(0 0 0 100%);
+  animation: line-goes var(--wait-land) var(--ease-out) calc(var(--n, 0) * var(--wait-land-turn))
+    backwards;
+}
+
+/* Its fill holds where it was. */
+[data-lands] .coming i::before,
+[data-lands] .coming i::after {
+  animation-play-state: paused;
+}
+
+/* What's beside it is what moves, so its lines are only where the words will be. */
+.paper[data-still] .coming i::before,
+.paper[data-still] .coming i::after {
+  display: none;
+}
+
+@keyframes words-land {
+  from {
+    clip-path: inset(-8px 100% -8px -8px);
+  }
+
+  to {
+    clip-path: inset(-8px 0% -8px -8px);
+  }
+}
+
+@keyframes line-goes {
+  from {
+    clip-path: inset(0);
+  }
+}
+
+/* An entry taken out comes up off the sheet and is gone. */
+.paper [data-lifts] {
+  opacity: 0;
+  animation: lifts var(--duration-slow) var(--ease-in-out) both;
+}
+
+@keyframes lifts {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    transform: translateY(calc(var(--space-6) * -1)) rotate(-2deg);
+  }
+}

@@ -74,12 +74,20 @@ async function chromeAi(page: Page, availability: Availability) {
 const open = async (page: Page, extensionId: string) => {
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/ai`);
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
-  // Among the other ways, a press away (DESIGN 6, "The AI step asks one question first").
-  await page.getByRole('button', { name: 'Other ways to connect' }).click();
+  // Among the other ways, a press away.
+  await page.getByRole('button', { name: 'Other ways' }).click();
 };
 
 /** Chrome's card on the AI step. */
 const card = (page: Page) => page.getByRole('group', { name: 'Chrome’s built-in AI' });
+
+/** The step saying it's in use, and for what. */
+const isConnected = async (page: Page) => {
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('your AI is connected.');
+  await expect(
+    page.getByText(/^fillfree gives Chrome’s built-in AI the small tasks, on this computer\./),
+  ).toBeVisible();
+};
 
 const connections = async (page: Page) =>
   (
@@ -96,8 +104,9 @@ test('connects it when it is ready on this computer, after one small request', a
 
   await card(page).getByRole('button', { name: 'Use it' }).click();
 
-  await expect(card(page)).toContainText('Connected on this computer');
-  await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeFocused();
+  await isConnected(page);
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeVisible();
   expect(await connections(page)).toEqual([
     expect.objectContaining({ id: 'chrome-ai', kind: 'chrome-ai', model: 'gemini-nano' }),
   ]);
@@ -110,7 +119,7 @@ test('in settings, it is tested, switched away from and back to, and removed', a
   await chromeAi(page, 'available');
   await open(page, extensionId);
   await card(page).getByRole('button', { name: 'Use it' }).click();
-  await expect(card(page)).toContainText('Connected on this computer');
+  await isConnected(page);
 
   await livesInSettings(page, extensionId, {
     name: 'Chrome’s built-in AI',
@@ -134,7 +143,7 @@ test('downloads the model from the press, showing how far it has got, then conne
 
   await expect(card(page).getByText('40% of Chrome’s built-in AI.')).toBeVisible();
   // The same press goes on to try it: no second button once it's here.
-  await expect(card(page)).toContainText('Connected on this computer');
+  await isConnected(page);
 });
 
 test("says what to do when this computer can't run it, and offers nothing to connect", async ({

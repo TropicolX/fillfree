@@ -898,8 +898,13 @@ export const ERRORS = {
   },
   pdfUnopened: {
     code: 'E403',
-    cause: 'A PDF chosen as the resume wouldn’t open: damaged, locked, or a page in it broken.',
-    words: 'fillfree couldn’t open that PDF. It may be damaged or locked.',
+    cause: 'A PDF chosen as the resume wouldn’t open: damaged, or a page in it broken.',
+    words: 'fillfree couldn’t open that PDF. It may be damaged.',
+  },
+  pdfLocked: {
+    code: 'E411',
+    cause: 'A PDF chosen as the resume asks for a password.',
+    words: 'That PDF is locked with a password. Save a copy without one, then try again.',
   },
   pdfNoText: {
     code: 'E404',
@@ -919,7 +924,8 @@ export const ERRORS = {
   },
   resumeMadeNoSense: {
     code: 'E407',
-    cause: 'A resume was read, but what was found in it couldn’t be made into a profile.',
+    cause:
+      'A resume was read, but nothing was found in it, or what was couldn’t be made into a profile.',
     words: 'fillfree couldn’t make sense of that resume. Try another file, or type the basics.',
   },
   resumeUnread: {

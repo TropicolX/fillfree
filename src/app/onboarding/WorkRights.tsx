@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type RefObject } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Button as AriaButton, RadioButton, RadioField, RadioGroup } from 'react-aria-components';
 import {
   CHOICES,
@@ -15,7 +15,9 @@ import { FieldMessage } from '../../ui/components/Field';
 import moment from '../../ui/components/moment.module.css';
 import { elsewhere } from '../../ui/components/Pills';
 import pills from '../../ui/components/pills.module.css';
+import { showToast } from '../../ui/components/Toast';
 import { keysFor } from './AnswerCard';
+import { CardFoot } from './CardFoot';
 import type { WorkRow } from './work-rights';
 import card from './answer-once.module.css';
 import styles from './work-rights.module.css';
@@ -89,7 +91,8 @@ export function WorkRights({
   question,
   onSave,
   onLater,
-  laterWords = 'Ask me when it comes up',
+  laterWords,
+  unsaved,
   still = false,
 }: {
   start: readonly WorkRow[];
@@ -98,6 +101,8 @@ export function WorkRights({
   onLater: () => void;
   /** Its words, which are "Keep my answer" when the card is brought back to change them. */
   laterWords?: string | undefined;
+  /** That the rows weren't saved, and the way to try again. */
+  unsaved?: ReactNode;
   still?: boolean;
 }) {
   const [rows, setRows] = useState<readonly WorkRow[]>(start);
@@ -140,12 +145,35 @@ export function WorkRights({
     setBoxes((times) => times + 1);
   };
 
+  const isHere = useRef(true);
+  useEffect(() => {
+    isHere.current = true;
+    return () => {
+      isHere.current = false;
+    };
+  }, []);
+
   const remove = (code: string) => {
     const at = rows.findIndex(({ country }) => country === code);
-    const after = rows[at + 1];
+    const gone = rows[at];
+    if (gone === undefined) return;
     setRows((shown) => shown.filter(({ country }) => country !== code));
     setMissing((before) => new Set([...before].filter((each) => each !== code)));
-    focusOn(after?.country ?? '');
+    focusOn(rows[at + 1]?.country ?? '');
+    showToast({
+      text: `${nameOf(code)} removed.`,
+      // Back where it was, as it was answered; not once the rows have been saved without it, nor
+      // where it has been added again.
+      undo: (): Promise<false | undefined> => {
+        if (!isHere.current) return Promise.resolve(false);
+        setRows((shown) =>
+          covered(shown).has(code) ? shown : [...shown.slice(0, at), gone, ...shown.slice(at)],
+        );
+        focusOn(code);
+        return Promise.resolve(undefined);
+      },
+      back: 'It’s back.',
+    });
   };
 
   const choose = (code: string, choice: 'yes' | 'later') => {
@@ -200,7 +228,6 @@ export function WorkRights({
 
   return (
     <>
-      <span className={card['label']}>Right to work</span>
       {still ? (
         <p className={card['question']}>Where can you already work?</p>
       ) : (
@@ -345,21 +372,21 @@ export function WorkRights({
             }}
           />
         </div>
-        {/* The card's main action, at its foot with the way to leave it for a form: set apart from
-            the box above, so it doesn't read as the box's own button. */}
-        <div className={styles['foot']}>
-          <Button variant="primary" type="submit">
-            Save
-          </Button>
-          <Button variant="link" onPress={onLater}>
-            {laterWords}
-          </Button>
-          {rows.length > 0 && (
-            <span className={card['keys']}>
-              {keysFor(Math.min(rows.length, KEYED_ROWS) * ANSWERS.length)}, then Save
-            </span>
-          )}
-        </div>
+        {unsaved}
+        <CardFoot
+          save={
+            <Button variant="primary" type="submit">
+              Save
+            </Button>
+          }
+          onLater={onLater}
+          laterWords={laterWords}
+          keys={
+            rows.length === 0
+              ? undefined
+              : `${keysFor(Math.min(rows.length, KEYED_ROWS) * ANSWERS.length)}, then Save`
+          }
+        />
       </form>
     </>
   );

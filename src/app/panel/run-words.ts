@@ -38,7 +38,8 @@ export type RunState =
       from?: string;
       still?: number;
     }
-  | { state: 'filling' }
+  /** With `at`, the field it's on, counted from one, of how many: where that's told as it goes. */
+  | { state: 'filling'; at?: number; total?: number }
   /**
    * An undo is emptying what fillfree filled, the last first: `out`, the fields emptied so far, by
    * their IDs, and what the one in hand asks.
@@ -92,11 +93,10 @@ export function statusOf(run: RunState): string {
     case 'undoing':
       return 'Emptying what fillfree filled.';
     case 'stopped': {
-      const count = `${String(run.filled)} of ${String(run.total)} ${fields(run.total)}`;
-      if (run.added === undefined) return `Stopped after ${count}.`;
-      const { jobs, schools } = run.added;
-      const joined = jobs > 0 && schools > 0 ? ', ' : ' and ';
-      return `Stopped after ${count}${joined}${addingWords(run.added)}.`;
+      const { filled, total, added } = run;
+      const adding = added === undefined ? '' : addingWords(added);
+      const areIn = `${String(filled)} of ${String(total)} ${filled === 1 ? 'is' : 'are'} in`;
+      return adding === '' ? `Stopped. ${areIn}.` : `Stopped. ${areIn}, and ${adding}.`;
     }
     case 'filled': {
       const finish = finishOf(run);
@@ -106,6 +106,10 @@ export function statusOf(run: RunState): string {
     }
   }
 }
+
+/** How far a fill is, beside its "Stop": "Filling 4 of 10". */
+export const fillingWords = ({ at, total }: { at: number; total: number }): string =>
+  `Filling ${String(at)} of ${String(total)}`;
 
 /**
  * The count a ready line puts on the highlighter: what one press fills ("5 of 7"), the line's one

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { giveResume, putSetting, storedSetting } from './onboarding-steps';
+import { changeAnything, giveResume, putSetting, storedSetting } from './onboarding-steps';
 import { putRecord, readStore } from './storage';
 
 /*
@@ -9,7 +9,10 @@ import { putRecord, readStore } from './storage';
  * read it. A doubted line keeps its "Fix" until it's fixed.
  */
 
-/** A resume read (Alex Rivera's unless named), with `doubts` as fillfree's, then the profile step. */
+/**
+ * A resume read (Alex Rivera's unless named), with `doubts` as fillfree's, then the profile step
+ * with all of the profile open to change.
+ */
 async function checkProfile(
   page: Page,
   extensionId: string,
@@ -24,6 +27,7 @@ async function checkProfile(
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/profile`);
   await page.reload();
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await changeAnything(page);
   return summary['profileId'] as string;
 }
 
@@ -49,8 +53,8 @@ test('edits a line fillfree had no doubt about: every field, kept, marked, focus
   await expect(edited).toBeFocused();
   await expect(read(page)).toContainText('Senior Product Designer, Parcel Labs');
   await expect(read(page).getByText('Saved', { exact: true })).toBeVisible();
-  // An edit isn't a doubt: the title still has nothing to check.
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('nothing to check.');
+  // An edit isn't a doubt, and there's still nothing to check.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('nothing left to check.');
   expect(await readStore(page, 'fillfree', 'profiles', profileId)).toMatchObject({
     experience: [{ title: 'Senior Product Designer', company: 'Parcel Labs', current: true }, {}],
   });
@@ -146,7 +150,7 @@ test('a doubted line has its "Fix", and once fixed, its "Edit"', async ({ page, 
   await page.getByLabel('To').fill('2020');
   await page.getByRole('button', { name: 'Done' }).click();
 
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('nothing to check.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('nothing left to check.');
   await expect(editTessel).toBeVisible();
 });
 
@@ -193,6 +197,7 @@ test('an edit of a line fillfree had no doubt about keeps its place, with no hig
   });
   await page.reload();
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await changeAnything(page);
   await page.evaluate(() => document.fonts.ready);
   const before = await read(page)
     .getByText('Product designer for clinic tools', { exact: true })
@@ -221,6 +226,7 @@ test("a fixed doubt keeps its place when it's edited again", async ({ page, exte
   await putRecord(page, 'fillfree', 'profiles', { ...profile, headline: 'OPEN TO WORK' });
   await page.reload();
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await changeAnything(page);
   await page.evaluate(() => document.fonts.ready);
   await read(page).getByRole('button', { name: 'Fix', exact: true }).click();
   await page.getByLabel('Headline', { exact: true }).fill('Product designer for clinic tools');

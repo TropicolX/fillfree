@@ -2,23 +2,20 @@
    onboarding reference draw the panel: 24px corners, a 64px header, 16px in, floating over the
    canvas. */
 
-/* Beside the form, it's as tall as what's in it, up to the height its column allows. */
+/* Beside the form, it's as tall as what's in it: the page brings all of it into view, so nothing in
+   it is cut or scrolls on its own. */
 .panel {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-height: 0;
   overflow: hidden;
   border: var(--panel-edge-width) solid var(--panel-edge);
   border-radius: var(--radius-panel);
   background: var(--panel);
   color: var(--panel-text);
   box-shadow: var(--panel-shadow);
+  max-width: 460px;
 }
 
 .header {
   display: flex;
-  flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
   height: var(--panel-header-height);
@@ -26,9 +23,17 @@
   border-bottom: var(--border-hairline) solid var(--panel-divider);
 }
 
+/* How far it is, beside the way to stop it. */
+.going {
+  display: flex;
+  gap: var(--space-3-5);
+  align-items: center;
+  font: var(--type-body-strong);
+  font-variant-numeric: tabular-nums;
+}
+
 .heading {
   display: flex;
-  flex: none;
   flex-direction: column;
   gap: var(--space-1);
   padding: var(--space-4-5) var(--space-4) var(--space-1-5);
@@ -46,52 +51,11 @@
   overflow-wrap: anywhere;
 }
 
-/* Held to the window's height at most, what's under the header fits it: a card with more to
-   offer than there's room for gives up height and scrolls inside itself (tap-card.module.css), so
-   its whole outline and what fillfree did last, under it, stay in view. Only when even that isn't
-   enough (a very short window) does all of it scroll, on its own, never the page. */
-.scroll {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
 .body {
   display: flex;
-  flex: 0 1 auto;
   flex-direction: column;
   gap: var(--space-3-5);
-  min-height: 0;
-  padding: var(--space-3-5) var(--space-4) 0;
-}
-
-.body > * {
-  flex: none;
-}
-
-/* The body's foot is the last thing in it, not its padding: when the window is too short even for
-   the card at its least, what's in the body runs past it, and a box's padding isn't part of what
-   that scrolls to, so the log's line came to rest on the panel's edge. With the
-   gap above it, it makes the room the body's sides have. */
-.body::after {
-  flex: none;
-  height: calc(var(--space-4) - var(--space-3-5));
-  content: '';
-}
-
-/* The card's place. A card that can give up height (it says so with `data-fits`) does, before
-   anything else, down to its question, a couple of rows of what it holds, and its buttons. */
-.body > .cardRoom {
-  display: flex;
-  flex-direction: column;
-}
-
-.body > .cardRoom:has(> [data-fits]) {
-  flex: 0 1 auto;
-  min-height: 280px;
+  padding: var(--space-3-5) var(--space-4) var(--space-4);
 }
 
 /* The segments, then the steps under them, the body's own gap apart. */
@@ -144,6 +108,11 @@
   margin: 0;
   color: var(--status-text);
   font: var(--type-body);
+}
+
+/* As it fills, how far it is is beside "Stop": its line keeps its room, and is heard. */
+.unseen {
+  opacity: 0;
 }
 
 /* The log, under the steps, with a divider, as the reference sets it. It grows as the run goes, so

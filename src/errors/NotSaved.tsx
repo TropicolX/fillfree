@@ -3,6 +3,7 @@ import { Button } from '../ui/components/Button';
 import { ERRORS, type ErrorEntry } from './errors';
 import { ErrorCode, type Shown } from './Failure';
 import styles from './failure.module.css';
+import { useInSight } from './in-sight';
 import { MakeRoom } from './MakeRoom';
 
 /**
@@ -23,6 +24,8 @@ export function NotSaved({
   // A try that fails again says what there is to say of room afresh, not that there's some now.
   const [tries, setTries] = useState(0);
   const here = useRef(true);
+  const whole = useRef<HTMLDivElement>(null);
+  useInSight(whole);
   useEffect(() => {
     here.current = true;
     return () => {
@@ -30,7 +33,7 @@ export function NotSaved({
     };
   }, []);
   return (
-    <div className={styles['failure']}>
+    <div ref={whole} className={styles['failure']}>
       <p className={styles['unsaved']}>
         <b role="alert" className={styles['first']}>
           Not saved.

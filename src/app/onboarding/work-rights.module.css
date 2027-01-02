@@ -7,15 +7,6 @@
   gap: var(--space-4-5);
 }
 
-/* "Save" and "Ask me when it comes up", a step further down than the form's other parts. */
-.foot {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-  align-items: center;
-  margin-top: var(--space-2);
-}
-
 /* The rows are one list inside the card, set apart by hairlines, not cards of their own. */
 .rows {
   display: flex;

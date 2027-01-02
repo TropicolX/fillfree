@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { connectAis } from './your-ais';
 
 /*
  * fillfree's big display type, set as its pages set it, keeps apart the letters people read
@@ -152,22 +153,34 @@ test('in a 320px window the step’s type, at its smallest, keeps the same lette
   ).toEqual([]);
 });
 
-// A highlighted word never wraps, so the step's size scales with a narrow window (DESIGN 5): the
-// longest, "never again.", stays inside its title from 320px up.
-test('a step title’s longest highlighted words stay inside it from a 320px window up', async ({
+// A highlighted word never wraps, so a setup title's size scales with a narrow window (DESIGN 5):
+// "connected.", and a practice run's own time, the longest, stay inside the title from 320px up.
+test('a setup title’s longest highlighted words stay inside it from a 320px window up', async ({
   page,
   extensionId,
 }) => {
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/ai`);
+  await connectAis(page, [
+    {
+      id: 'openrouter-free',
+      kind: 'openrouter',
+      model: 'heron/lark-70b:free',
+      capabilities: { strong: true, structured: true, streaming: true, contextTokens: 131072 },
+    },
+  ]);
+  await page.reload();
+  const title = page.getByRole('heading', { level: 1 });
+  await expect(title).toHaveText('your AI is connected.');
   for (const width of [320, 360, 400, 440]) {
     await page.setViewportSize({ width, height: 800 });
-    await page.goto(`chrome-extension://${extensionId}/onboarding.html#/answers`);
-    const title = page.getByRole('heading', { level: 1 });
-    await expect(title).toHaveText('answer once, never again.');
-    const over = await title.evaluate((heading) => {
-      const marked = heading.querySelector('[data-sweep]');
-      if (marked === null) throw new Error('The title has no highlighter');
-      return marked.getBoundingClientRect().right - heading.getBoundingClientRect().right;
-    });
-    expect(over, `${String(width)}px`).toBeLessThanOrEqual(0);
+    for (const words of ['connected.', '128 seconds.']) {
+      const over = await title.evaluate((heading, said) => {
+        const marked = heading.querySelector('[data-size="setup"]');
+        if (marked === null) throw new Error('The title has no highlighter');
+        marked.textContent = said;
+        return marked.getBoundingClientRect().right - heading.getBoundingClientRect().right;
+      }, words);
+      expect(over, `${words} at ${String(width)}px`).toBeLessThanOrEqual(0);
+    }
   }
 });

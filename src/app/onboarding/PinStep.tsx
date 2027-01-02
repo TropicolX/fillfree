@@ -1,27 +1,30 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Highlighter } from '../../ui/components/Brand';
 import { Button } from '../../ui/components/Button';
+import type { Profile } from '../../profiles/profile';
 import { at, timeOf } from '../../ui/components/moment';
 import moment from '../../ui/components/moment.module.css';
+import { Waiting } from '../../ui/components/Waiting';
+import { OwnPaper } from './OwnPaper';
 import { useEnterToContinue } from './enter';
 import { PIN_STEPS, type Browser } from './pin-words';
 import { PinDrawing } from './PinDrawing';
 import { isPinned, whenPinned, type ToolbarApi } from './pinned';
 import styles from './pin-step.module.css';
-import { StepPage } from './StepPage';
+import { Acts, StepPage } from './StepPage';
 
 /** What the browser says of fillfree's place on the toolbar, or that it can't say. */
 type Pinned = 'yes' | 'no' | 'unknown';
 
 /**
- * Onboarding's step 5, "pin it" (SPEC 4.1, step 6): where the extensions menu is and what pins
- * fillfree in it, in this browser's own words, and the moment it's pinned, noticed with nothing to
- * click. Pinned, the step is finished; "continue without pinning" leaves it in "finish setting
- * up". Where the browser can't say, "continue" finishes it.
+ * Setup's "your toolbar" (SPEC 4.1, step 6): where the extensions menu is and what pins fillfree in
+ * it, in this browser's own words, with the toolbar drawn across the desk, and the moment it's
+ * pinned, noticed with nothing to press. Pinned, the step is finished; going on without leaves it in
+ * "finish setting up". Where the browser can't say, "Continue" finishes it.
  */
 export function PinStep({
   bar,
-  beside,
+  own,
   toolbar,
   browser,
   onPinned,
@@ -29,21 +32,21 @@ export function PinStep({
   onContinue,
 }: {
   bar: ReactNode;
-  /** What setup has given fillfree so far, beside the title: first setup only. */
-  beside?: ReactNode;
+  /** Their own paper, which the drawn toolbar's menu hangs over. */
+  own: Profile | undefined;
   toolbar: ToolbarApi;
   browser: Browser;
   /** The step is finished; `now` says whether it was pinned on this visit, for its moment. */
   onPinned: (now: boolean) => void;
   /**
    * Pinned on this visit, its moment has landed: the icon in its place and the menu's room shut,
-   * as the step says it's pinned, for what's beside it and the bar to say so with it.
+   * as the step says it's pinned, for the bar to say so with it.
    */
   onLanded?: () => void;
   /** On to the practice run; `finished` says whether this step is done. */
   onContinue: (finished: boolean) => void;
 }) {
-  // Nothing shows until the browser has said, so the title never changes as the page opens.
+  // None until the browser has said, moments after the step comes in.
   const [pinned, setPinned] = useState<Pinned>();
   // Pinned while the step is open: SPEC 4.1's medium moment plays, once.
   const [landing, setLanding] = useState(false);
@@ -98,35 +101,44 @@ export function PinStep({
   useEnterToContinue(() => {
     onContinue(finished);
   }, pinned !== undefined);
-  if (pinned === undefined) return null;
-  const done = pinned === 'yes';
-  const titled = done && (!landing || announced);
+  const isPinnedNow = pinned === 'yes';
+  const titled = isPinnedNow && (!landing || announced);
   return (
     <StepPage
       bar={bar}
-      {...(beside !== undefined && { beside })}
-      // The step's display headline, lowercase (DESIGN 4).
+      state={titled ? 'pinned' : 'waiting'}
       title={
         titled ? (
           <>
             fillfree is{' '}
-            <Highlighter size="step" {...(landing ? { sweepAt: 0 } : {})}>
+            <Highlighter size="setup" {...(landing ? { sweepAt: 3 } : {})}>
               pinned.
             </Highlighter>
           </>
         ) : (
-          <>
-            pin it to your <Highlighter size="step">toolbar.</Highlighter>
-          </>
+          'pin it to your toolbar.'
         )
       }
       lead={
         titled
-          ? 'It’s in your toolbar now, one click away on any job page.'
-          : 'Then fillfree is one click away on any job page.'
+          ? 'It’s in your toolbar now, one press away on any job page.'
+          : 'Then fillfree is one press away on any job page.'
+      }
+      // Said as it happens, before the title comes to say it to everyone else.
+      says={isPinnedNow ? 'fillfree is pinned.' : ''}
+      deskAs="part"
+      desk={
+        <div className={styles['desk']}>
+          <OwnPaper className={styles['own']} profile={own} />
+          <PinDrawing
+            className={styles['drawing']}
+            pinned={isPinnedNow}
+            landing={landing}
+            browser={browser}
+          />
+        </div>
       }
     >
-      <PinDrawing pinned={done} landing={landing} browser={browser} />
       <ol className={styles['steps']} aria-label="How to pin fillfree">
         {PIN_STEPS[browser].map((words, index) => (
           <li key={words} className={styles['step']}>
@@ -150,57 +162,52 @@ export function PinStep({
           </li>
         ))}
       </ol>
-      {!done && (
-        <p className={styles['note']}>
-          {/* Listening: a dot in the accent, as a live thing is marked, breathing for as long as
-              the page watches for the pin (DESIGN 5.4's one loop). */}
-          {pinned === 'no' && <span className={styles['listening']} aria-hidden="true" />}
-          {pinned === 'no'
-            ? 'This page notices the moment it’s pinned, with nothing more to click.'
-            : 'This browser doesn’t say when it’s pinned, so continue once it is.'}
-        </p>
-      )}
-      {/* Said to screen readers as it happens; the title says it to everyone else. */}
-      <p role="status" className={styles['said']}>
-        {done ? 'fillfree is pinned.' : ''}
-      </p>
-      {/* Its way on comes in with the title, once the menu's room has shut, so it rises where it
-          stays rather than riding up with the steps. */}
-      <div
-        className={`${styles['actions'] ?? ''} ${titled && landing ? (moment['up'] ?? '') : ''}`}
-        {...(titled && landing ? at(1) : {})}
-      >
-        {done ? (
-          titled && (
-            <Button
-              variant="primary"
-              onPress={() => {
-                onContinue(true);
-              }}
-            >
-              Try it on a practice form
-            </Button>
-          )
-        ) : pinned === 'unknown' ? (
-          <Button
-            variant="primary"
-            onPress={() => {
-              onContinue(true);
-            }}
-          >
-            Continue
-          </Button>
-        ) : (
+      {/* The browser says within moments whether it's pinned: what there is to press waits for it,
+          so nothing that's pressed here is ever swapped for something else. */}
+      {pinned === 'no' && (
+        <div className={styles['waits']}>
+          <Waiting>Waiting for you to pin it</Waiting>
           <Button
             variant="link"
             onPress={() => {
               onContinue(false);
             }}
           >
-            Continue without pinning
+            Go on without pinning
           </Button>
-        )}
-      </div>
+        </div>
+      )}
+      {pinned === 'unknown' && (
+        <>
+          <p className={styles['note']}>
+            Continue once it’s pinned. This browser doesn’t say when.
+          </p>
+          <Acts>
+            <Button
+              variant="primary"
+              big
+              onPress={() => {
+                onContinue(true);
+              }}
+            >
+              Continue
+            </Button>
+          </Acts>
+        </>
+      )}
+      {titled && (
+        <Acts>
+          <Button
+            variant="primary"
+            big
+            onPress={() => {
+              onContinue(true);
+            }}
+          >
+            Try it on a practice form
+          </Button>
+        </Acts>
+      )}
     </StepPage>
   );
 }

@@ -10,8 +10,8 @@ describe("you're set's words", () => {
   });
 
   it('says how many answers are saved, one by itself, and nothing for none', () => {
-    expect(answersLine(38)).toBe('38 answers saved. you won’t type these again.');
-    expect(answersLine(1)).toBe('1 answer saved. you won’t type it again.');
+    expect(answersLine(38)).toBe('38 answers saved. You won’t type these again.');
+    expect(answersLine(1)).toBe('1 answer saved. You won’t type it again.');
     expect(answersLine(0)).toBe('');
   });
 });

@@ -1,33 +1,22 @@
 /* The corner of a browser drawn on "pin it", close up: the toolbar's right end and the extensions
    menu, at one and a half times a toolbar's size. Every value comes from tokens.css. */
 
-/* The column's width: the toolbar, and the menu hanging from it over the page's ground. */
+/* The toolbar, and the menu hanging from it over what's under it. */
 .drawing {
   /* From the toolbar's right edge to its puzzle piece's left, where the menu's right edge is. */
   --puzzle-inset: calc(var(--space-7) + var(--pin-avatar) + var(--space-5));
 
   position: relative;
-  width: 100%;
-  max-width: var(--pin-window-max);
 }
 
-/*
- * The toolbar, its left edge fading into the ground, so it reads as a crop of the person's own
- * browser. The fade ends at 40% of the width, or before fillfree's place where that's nearer.
- */
+/* The toolbar's right end, lying over their paper and running off the window. */
 .window {
-  --buttons-reach: calc(var(--puzzle-inset) + 2 * var(--pin-slot) + 2 * var(--space-5));
-
   box-sizing: border-box;
   overflow: hidden;
   border: var(--border-hairline) solid var(--card-edge);
   border-radius: var(--radius-window);
   background: var(--panel);
-  mask-image: linear-gradient(
-    to right,
-    transparent,
-    currentcolor min(40%, 100% - var(--buttons-reach))
-  );
+  box-shadow: var(--paper-shadow);
 }
 
 .toolbar {
@@ -36,7 +25,7 @@
   align-items: center;
   box-sizing: border-box;
   height: var(--pin-toolbar);
-  padding: 0 var(--space-7) 0 0;
+  padding: 0 var(--space-7) 0 var(--space-5);
   color: var(--panel-muted);
 }
 

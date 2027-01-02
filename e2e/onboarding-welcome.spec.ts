@@ -1,10 +1,11 @@
+import { readFile } from 'node:fs/promises';
 import type { Locator, Page } from '@playwright/test';
 import { CURRENT_SCHEMA_VERSION } from '../src/storage/backup';
 import { violations } from './accessibility';
 import { hostBoard, madeUp } from './board-files';
 import { expect, test, withMotion } from './fixtures';
 import { backUp } from './agent-setup';
-import { giveResume, settled } from './onboarding-steps';
+import { dropFile, giveResume, resumeRead, settled } from './onboarding-steps';
 import { readStore } from './storage';
 
 /*
@@ -24,6 +25,7 @@ const GEMINI = {
   model: 'gemini-made-up',
   capabilities: { strong: true, structured: true, streaming: true, contextTokens: 32_000 },
 };
+const NOTE = 'About 3 minutes. No account, no email.';
 const SIGNED_OUT = /^you’re signed out of your ai\. backups never hold keys or sign-ins\./;
 /** What a restore brings, a field each. */
 const back = (page: Page) => page.getByRole('list', { name: 'what’s back' });
@@ -37,11 +39,14 @@ test('opens on the brand moment, with the way in and a way back to a backup', as
 }) => {
   await open(page, extensionId);
 
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('never fill a job form again.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'finds the jobs. fills the forms. all free.',
+  );
+  await expect(page.getByText('The whole job hunt, in your browser.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'start applying' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'restore a backup' })).toBeVisible();
   // How long setup takes.
-  await expect(page.getByText('about 3 minutes. no account, no email.')).toBeVisible();
+  await expect(page.getByText(NOTE)).toBeVisible();
 });
 
 /** Where something is on the page, which it must be. */
@@ -51,32 +56,18 @@ async function boxOf(locator: Locator) {
   return box;
 }
 
-test('is DESIGN 8’s moment 1, with "restore a backup" beside the button and one line under it', async ({
+test('says what it does on the highlighter, over the way in and the way back', async ({
   page,
   extensionId,
 }) => {
   await open(page, extensionId);
   await settled(page);
-  // "again." on the highlighter, and the three promises.
-  const again = page.getByText('again.', { exact: true });
-  expect(await again.evaluate((word) => getComputedStyle(word, '::before').backgroundColor)).toBe(
-    'rgb(255, 228, 92)',
-  );
-  for (const promise of ['applies for you.', 'sounds like you.', 'stays true to you.']) {
-    await expect(page.getByText(promise, { exact: true })).toBeVisible();
-  }
-  // The drawing whole on the brand ground, its fields and the card under them, beside the words,
-  // their middles level.
-  const ground = await boxOf(page.locator('[data-surface="brand"]'));
-  const fields = await boxOf(page.getByRole('main').locator('xpath=following-sibling::*[1]'));
-  const words = await boxOf(page.getByRole('main'));
-  expect(fields.y + fields.height).toBeLessThanOrEqual(ground.y + ground.height);
-  expect(fields.x).toBeGreaterThanOrEqual(words.x + words.width);
-  expect(Math.abs(fields.y + fields.height / 2 - (words.y + words.height / 2))).toBeLessThan(1);
+  const free = page.getByText('all free.', { exact: true }).first();
+  await expect(free).toHaveCSS('background-color', 'rgb(255, 228, 92)');
   // "restore a backup" beside "start applying" and level with it, and one line under the two.
   const start = await boxOf(page.getByRole('button', { name: 'start applying' }));
   const restore = await boxOf(page.getByRole('button', { name: 'restore a backup' }));
-  const line = await boxOf(page.getByText('about 3 minutes. no account, no email.'));
+  const line = await boxOf(page.getByText(NOTE));
   expect(restore.x).toBeGreaterThanOrEqual(start.x + start.width);
   expect(restore.y + restore.height / 2).toBeCloseTo(start.y + start.height / 2, 0);
   expect(line.y).toBeGreaterThanOrEqual(
@@ -85,7 +76,7 @@ test('is DESIGN 8’s moment 1, with "restore a backup" beside the button and on
   expect(line.x).toBeCloseTo(start.x, 0);
 });
 
-test('fits whole in the window a laptop opens it in, the drawing no taller than the words', async ({
+test('fits whole in the window a laptop opens it in, their own sheet in sight', async ({
   page,
   extensionId,
 }) => {
@@ -99,21 +90,37 @@ test('fits whole in the window a laptop opens it in, the drawing no taller than 
     await page.setViewportSize({ width, height });
     await open(page, extensionId);
     await settled(page);
-    const note = await boxOf(page.getByText('about 3 minutes. no account, no email.'));
-    const words = await boxOf(page.getByRole('main'));
-    const drawing = await boxOf(page.getByRole('main').locator('xpath=following-sibling::*[1]'));
+    const size = `${String(width)} by ${String(height)}`;
+    const note = await boxOf(page.getByText(NOTE));
+    const own = await boxOf(page.getByText('Your name', { exact: true }));
     const scrolls = await page.evaluate(
       () => document.documentElement.scrollHeight - window.innerHeight,
     );
-    const size = `${String(width)} by ${String(height)}`;
-    // No taller than the words, so the drawing sets neither the stage's height nor where the
-    // words sit in it.
-    expect.soft(drawing.height, size).toBeLessThanOrEqual(words.height);
-    // The way in and the line under it, the last thing on the stage, are in the window, and
-    // nothing runs past its foot (DESIGN 8, moment 1).
+    // Their own sheet is in sight (onboarding-covers.spec.ts holds it clear of the words).
+    expect.soft(own.y + own.height, size).toBeLessThanOrEqual(height);
+    // The way in and the line under it, the last of the words, are in the window, and nothing runs
+    // past its foot.
     expect.soft(note.y + note.height, size).toBeLessThanOrEqual(height);
     expect.soft(scrolls, size).toBeLessThanOrEqual(0);
   }
+});
+
+test('takes a resume dropped on it, and reads it on the next step', async ({
+  page,
+  extensionId,
+}) => {
+  await open(page, extensionId);
+  await dropFile(
+    page,
+    {
+      name: 'alex-rivera.pdf',
+      type: 'application/pdf',
+      bytes: await readFile('src/resume/fixtures/alex-rivera.pdf'),
+    },
+    () => expect(page.getByText('Let go', { exact: true })).toBeVisible(),
+  );
+  await expect(page).toHaveURL(/#\/resume$/);
+  await expect(resumeRead(page)).toBeAttached();
 });
 
 test('start applying, or Enter, goes on to the resume step, and back comes back', async ({
@@ -146,13 +153,14 @@ test("restores a backup and welcomes them back, or says why a file isn't one", a
     mimeType: 'text/plain',
     buffer: Buffer.from('not a backup'),
   });
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('that backup didn’t open.');
   await expect(page.getByRole('alert')).toHaveText(
-    'that file isn’t a fillfree backup. nothing changed.',
+    'That file isn’t a fillfree backup. Nothing on this device has changed.',
   );
   // Not a backup is the person's to change, so it has no code.
   await expect(page.getByRole('link', { name: 'report it' })).toHaveCount(0);
 
-  // One fillfree couldn't read has its code, in the welcome's lower case.
+  // One fillfree couldn't read has its code.
   await backupInput(page).setInputFiles({
     name: 'fillfree-backup.json',
     mimeType: 'application/json',
@@ -166,8 +174,8 @@ test("restores a backup and welcomes them back, or says why a file isn't one", a
       }),
     ),
   });
-  await expect(page.getByRole('alert')).toHaveText(
-    'that backup couldn’t be read, so nothing changed.',
+  await expect(page.getByRole('alert')).toContainText(
+    'It may be damaged. Nothing on this device has changed.',
   );
   const report = page.getByRole('link', { name: 'report it' });
   await expect(report.locator('..')).toHaveText('E401 · report it');
@@ -175,14 +183,8 @@ test("restores a backup and welcomes them back, or says why a file isn't one", a
     'href',
     `chrome-extension://${extensionId}/dashboard.html#/report?code=E401&step=onboarding`,
   );
-  // On the brand ground it takes the ground's colours, as the note and the link beside it do.
-  const colour = (locator: Locator) => locator.evaluate((e) => getComputedStyle(e).color);
-  expect(await colour(report.locator('..'))).toBe(
-    await colour(page.getByText('about 3 minutes. no account, no email.')),
-  );
-  expect(await colour(report)).toBe(
-    await colour(page.getByRole('button', { name: 'restore a backup' })),
-  );
+  // And the way on without it.
+  await expect(page.getByRole('button', { name: 'start fresh' })).toBeVisible();
 
   await backupInput(page).setInputFiles({
     name: 'fillfree-backup.json',
@@ -367,27 +369,37 @@ test('the way on to the dashboard fades from one page to the other, but not with
     else await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(`chrome-extension://${extensionId}/onboarding.html#/set`);
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
-    await page.getByRole('button', { name: 'open the dashboard' }).click();
+    await page.getByRole('button', { name: 'Open the dashboard' }).click();
     await expect(page).toHaveURL(`chrome-extension://${extensionId}/dashboard.html`);
     await expect(page.locator('html')).toHaveAttribute('data-faded', String(faded));
   }
 });
 
-test('its moment plays once and settles, and reduced motion shows the same screen at once', async ({
+test('its words come in once, the line of jobs goes until it’s paused, and reduced motion shows the same screen at once', async ({
   page,
   extensionId,
 }) => {
   await withMotion(page);
   const running = () =>
     page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length);
+  const pause = page.getByRole('button', { name: 'Pause the jobs' });
   await open(page, extensionId);
   expect(await running()).toBeGreaterThan(0);
-  // Nothing loops: every animation has finished well after the last one starts.
+  const filling = page.locator('[data-is="filling"]');
+  await expect(filling).toHaveCount(1);
+  // Paused, nothing on the page moves.
+  await pause.click();
+  await expect(pause).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(running, { timeout: 3000 }).toBe(0);
+  await page.waitForTimeout(1000);
+  expect(await running()).toBe(0);
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.reload();
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await page.waitForTimeout(1000);
   expect(await running()).toBe(0);
-  await expect(page.getByText('again.')).toBeVisible();
+  await expect(filling).toHaveCount(0);
+  await expect(pause).toHaveCount(0);
+  await expect(page.getByText('all free.').first()).toBeVisible();
 });

@@ -1,0 +1,229 @@
+/* “Saved answers” on setup's desk (DESIGN.md section 7, "Setup on their own paper"): a white sheet
+   in both themes, over their own paper, whose lines are there from the start. */
+
+.sheet {
+  /* As tall as the window gives its thirteen lines, up to a target each. */
+  --row: clamp(30px, (100vh - 336px) / 13, var(--target));
+
+  position: relative;
+  box-sizing: border-box;
+  width: min(460px, 94%);
+  margin: var(--space-14) 0 0 auto;
+  padding: var(--space-5) var(--space-6) var(--space-4);
+  border-radius: var(--radius-paper);
+  background: var(--document-paper);
+  color: var(--panel-text);
+  box-shadow: var(--paper-shadow-high);
+  rotate: 1.2deg;
+}
+
+.head {
+  display: flex;
+  gap: var(--space-3);
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0 0 var(--space-2);
+  padding-bottom: var(--space-3);
+  border-bottom: var(--border-chosen) solid var(--panel-text);
+  font: var(--type-own-title);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The count's old number fading over its new one, in one place. */
+.turn {
+  display: inline-grid;
+  justify-items: end;
+}
+
+.turn > * {
+  grid-area: 1 / 1;
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 9.4em minmax(0, 1fr) var(--space-6);
+  gap: var(--space-3);
+  align-items: center;
+  min-height: var(--row);
+  font: var(--type-row);
+}
+
+.row + .row {
+  border-top: var(--border-hairline) solid var(--control-border);
+}
+
+.label {
+  overflow: hidden;
+  color: var(--panel-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* What they said, all of it: on two lines where the sheet is narrow. */
+.field {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.field strong,
+.later {
+  min-width: 0;
+  padding: var(--space-0-5) var(--space-1-5);
+  margin-left: calc(-1 * var(--space-1-5));
+  border-radius: var(--radius-mark);
+  overflow-wrap: anywhere;
+}
+
+.field strong {
+  font-weight: 600;
+}
+
+.later {
+  color: var(--panel-muted);
+}
+
+/* A line not answered yet. */
+.blank {
+  position: relative;
+  flex: 1;
+  height: 12px;
+  border-radius: var(--radius-mark);
+  background: var(--blank-line);
+}
+
+/* The one asked now needs them: it's in yellow, filling from the left as its question comes in. */
+.blank::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--highlighter);
+  clip-path: inset(0 100% 0 0);
+  content: '';
+}
+
+[data-asked] .blank::after {
+  clip-path: inset(0);
+  animation: fills var(--wait-land) var(--ease-out) backwards;
+}
+
+[data-asked='soon'] .blank::after {
+  animation-delay: calc(7 * var(--moment-stagger));
+}
+
+[data-asked] .field strong,
+[data-asked] .later {
+  background: var(--highlighter);
+  color: var(--on-highlighter);
+}
+
+/* An answer is written in behind one moving edge, on the highlighter until the next is asked. */
+.field .lands {
+  background: var(--highlighter);
+  color: var(--on-highlighter);
+  animation: fills var(--wait-land) var(--ease-out) var(--at, 0s) backwards;
+}
+
+/* As wide as the desk in a narrow window, so an answer keeps to its line. */
+@media (width <= 1200px) {
+  .sheet {
+    width: 100%;
+    padding-inline: var(--space-5);
+  }
+
+  .row {
+    gap: var(--space-2);
+  }
+}
+
+@keyframes fills {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0);
+  }
+}
+
+/* The way back to a line's question is a pencil at its end, and all of the line is its target, which
+   its ring goes round. */
+.change {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-6);
+  height: var(--space-6);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--panel-muted);
+  cursor: pointer;
+}
+
+.whole {
+  position: absolute;
+  inset: 0 calc(-1 * var(--space-2-5));
+  border-radius: var(--radius-input);
+}
+
+.change svg {
+  width: var(--icon-state);
+  height: var(--icon-state);
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.change[data-hovered],
+.change[data-pressed] {
+  color: var(--panel-text);
+}
+
+.change[data-hovered] > .whole,
+.change[data-pressed] > .whole {
+  box-shadow: inset 0 0 0 var(--border-hairline) var(--panel-muted);
+}
+
+.change[data-focus-visible] {
+  outline-color: transparent;
+}
+
+.change[data-focus-visible] > .whole {
+  outline: var(--focus-width) solid var(--focus);
+}
+
+/* Off the sheet's near corner, over their own paper: clear of every line and its pencil. */
+.stamp {
+  --stamp-size: 96px;
+
+  position: absolute;
+  bottom: -34px;
+  left: -76px;
+}
+
+/* In one column it lies flat under the words, its paper left out. */
+@media (width <= 1000px) {
+  .sheet {
+    --row: var(--target);
+
+    width: min(560px, 100%);
+    margin: 0;
+    rotate: none;
+  }
+
+  .stamp {
+    right: 0;
+    bottom: -84px;
+    left: auto;
+  }
+}

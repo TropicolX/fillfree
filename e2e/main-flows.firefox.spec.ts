@@ -86,7 +86,7 @@ test('reads a resume on this device, says what it found, and goes on', async () 
 
   await firefox.setFiles(tab, 'input[type=file]', [RESUME]);
 
-  await expect.poll(() => said(tab), { timeout: 20_000 }).toContain('Read.');
+  await expect.poll(() => said(tab), { timeout: 20_000 }).toContain('Your resume is read:');
   const stored = await storedSetting<{ fileName: string; counts: { skills: number } }>(
     tab,
     'resumeImport',

@@ -59,10 +59,10 @@ export function MarkTile({
   );
 }
 
-/** The logo in a panel header: the mark on its tile. */
-export function PanelLogo() {
+/** The logo in a panel header: the mark on its tile; or, with `wall`, larger, as on setup's. */
+export function PanelLogo({ wall = false }: { wall?: boolean }) {
   return (
-    <span className={styles['panelLogo']}>
+    <span className={styles['panelLogo']} data-wall={wall || undefined}>
       <MarkTile />
       fillfree
     </span>
@@ -82,7 +82,7 @@ export function Highlighter({
   sweepAt,
 }: {
   children: ReactNode;
-  size?: 'hero' | 'title' | 'step' | 'label';
+  size?: 'hero' | 'title' | 'step' | 'setup' | 'label';
   sweepAt?: Stagger;
 }) {
   // A sweep begun is seen through, though whoever drew it stops asking for one (the next question's

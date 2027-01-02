@@ -14,8 +14,8 @@ import tailoring from '../app/documents/tailoring-ask.module.css';
 import practice from '../app/onboarding/practice-form.module.css';
 import step from '../app/onboarding/step.module.css';
 import onboarding from '../app/onboarding/onboarding.module.css';
-import welcome from '../app/onboarding/welcome.module.css';
-import resume from '../app/onboarding/resume-step.module.css';
+import welcome from '../app/onboarding/welcome-wall.module.css';
+import back from '../app/onboarding/welcome-back.module.css';
 import connect from './components/connect-card.module.css';
 import states from './components/states.module.css';
 import log from './components/log.module.css';
@@ -142,7 +142,7 @@ describe('running text', () => {
       step['lead'],
       onboarding['lead'],
       welcome['lead'],
-      resume['hint'],
+      back['lead'],
       connect['line'],
     ]) {
       const text = document.createElement('p');

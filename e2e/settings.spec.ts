@@ -631,14 +631,11 @@ test('setup’s AI step, opened from settings, has the signed-out one’s sign-i
   await expect(page).toHaveURL(/\/onboarding\.html\?from=settings#\/ai$/);
   await expect(page.getByRole('heading', { level: 2 })).toHaveText([
     'Paying for ChatGPT?',
-    'Ollama',
+    'Not paying?',
   ]);
-  const card = page.getByRole('group', { name: 'Your ChatGPT plan' });
+  const card = page.getByRole('group', { name: 'Paying for ChatGPT?' });
   await expect(card.getByRole('button', { name: 'Continue with ChatGPT' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Use a different AI' })).toHaveAttribute(
-    'aria-expanded',
-    'false',
-  );
+  await expect(page.getByRole('button', { name: 'Keep the one you have' })).toBeVisible();
 });
 
 test('“Connect another AI” opens setup’s AI step, which leads back to settings', async ({
@@ -652,14 +649,14 @@ test('“Connect another AI” opens setup’s AI step, which leads back to sett
   // With none connected, it's the one thing to do there.
   await section.getByRole('button', { name: 'Connect an AI' }).click();
   await expect(page).toHaveURL(/\/onboarding\.html\?from=settings#\/ai$/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('pick your ai.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('pick your AI.');
   // The bar's way out goes back to settings, where they came from, not past setup.
   const bar = page.getByRole('banner');
   await expect(page.getByRole('button', { name: 'Skip setup' })).toHaveCount(0);
   await bar.getByRole('button', { name: 'Back to settings' }).click();
   await expect(page).toHaveURL(/\/dashboard\.html#\/settings$/);
 
-  // With one connected, the link is under the list, and the step's way on is the way back.
+  // With one connected, the link is under the list, and keeping it is the way back.
   await connectAis(page, [
     {
       id: 'ollama',
@@ -672,12 +669,9 @@ test('“Connect another AI” opens setup’s AI step, which leads back to sett
   await page.reload();
   await section.getByRole('button', { name: 'Connect another AI' }).click();
   await expect(page).toHaveURL(/\/onboarding\.html\?from=settings#\/ai$/);
-  // The title says what's true; the cards under it are where another is added.
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('your ai is connected.');
-  const back = page.getByRole('main').getByRole('button', { name: 'Back to settings' });
-  await expect(back).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Continue', exact: true })).toHaveCount(0);
-  await back.click();
+  // They came to add another, so the step opens on the ways to, not on the one they have.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('pick your AI.');
+  await page.getByRole('button', { name: 'Keep the one you have' }).click();
   await expect(page).toHaveURL(/\/dashboard\.html#\/settings$/);
   await expect(section.getByRole('listitem')).toHaveCount(1);
   // Two visits to the step later, setup is still where they left it.

@@ -13,6 +13,11 @@
     calc(var(--space-7) + var(--border-hairline));
 }
 
+/* With only what's doubted shown (`onlyDoubts`), and nothing doubted, there's no card. */
+.panel:empty {
+  display: none;
+}
+
 /* The card itself, behind its rows, so its foot moves with them as a line opens (`glideRows`). */
 .panel::before {
   position: absolute;
@@ -132,6 +137,15 @@
   content: '';
 }
 
+/* What their AI filled in, until they've read it. */
+.mark[data-added] {
+  color: var(--on-coming);
+}
+
+.mark[data-added]::before {
+  background: var(--coming);
+}
+
 /* As its fix lands, the highlight wipes away to the right (SPEC 4.1's small moment), and with
    reduced motion it's simply gone. */
 .clearing {
@@ -178,6 +192,10 @@
 
 .prose .mark {
   background: var(--highlighter);
+}
+
+.prose .mark[data-added] {
+  background: var(--coming);
 }
 
 .prose .mark::before,
@@ -306,9 +324,12 @@
   flex: 2 1 calc(var(--fix-field-min) * 2);
 }
 
-/* A date is short: its field stays the size of one. */
+/* A date is short: its field is never longer than one, and gives up a quarter of that before the
+   two part. */
 .date {
-  flex: 0 1 var(--fix-field-min);
+  flex: 1 1 calc(var(--fix-field-min) * 0.75);
+  min-width: 0;
+  max-width: var(--fix-field-min);
 }
 
 /* A line's dates, "from" and "to", side by side: a wrap takes them to a row of their own together,
@@ -411,6 +432,11 @@
 .chip[data-doubted='true'] {
   background: var(--highlighter);
   color: var(--on-highlighter);
+}
+
+.chip[data-doubted='added'] {
+  background: var(--coming);
+  color: var(--on-coming);
 }
 
 /* "2 more": unfolds the rest of a row, and folds it away again; quiet, as "Edit" beside it is. */

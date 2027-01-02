@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { firstSentence, secondsBetween, secondsWords, statWords } from './practice-done';
+import { firstSentence, outcomeWords, secondsBetween, secondsWords } from './practice-done';
 
 describe('practice done’s words', () => {
   it('says the time in seconds, one in the singular', () => {
@@ -13,11 +13,16 @@ describe('practice done’s words', () => {
     expect(secondsBetween(1000, 1200)).toBe(1);
   });
 
-  it('reads on from each number, one in the singular', () => {
-    expect(statWords.filled(8)).toBe('fields filled for you');
-    expect(statWords.filled(1)).toBe('field filled for you');
-    expect(statWords.fromYou(1)).toBe('answer from you, saved for next time');
-    expect(statWords.fromYou(2)).toBe('answers from you, saved for next time');
+  it('says what came of it, one in the singular, and that nothing was sent', () => {
+    expect(outcomeWords({ filled: 9, fromYou: 1 })).toBe(
+      '9 fields filled for you, and 1 answer from you, kept for next time. Nothing was sent: it was practice.',
+    );
+    expect(outcomeWords({ filled: 1, fromYou: 2 })).toBe(
+      '1 field filled for you, and 2 answers from you, kept for next time. Nothing was sent: it was practice.',
+    );
+    expect(outcomeWords({ filled: 8, fromYou: 0 })).toBe(
+      '8 fields filled for you. Nothing was sent: it was practice.',
+    );
   });
 });
 

@@ -1,9 +1,15 @@
-import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { API_SITES } from '../src/ai/sites';
 import { expect, test } from './fixtures';
 import { noBuiltInModel, watchAi } from './no-ai';
-import { bankShelf, MORE_ABOUT_YOU as MORE, storedSetting } from './onboarding-steps';
+import {
+  bankShelf,
+  dropResume,
+  MORE_ABOUT_YOU as MORE,
+  ownPaper,
+  resumeRead,
+  storedSetting,
+} from './onboarding-steps';
 import { GREENHOUSE, panelBeside, runStatus, siteSaw, skipEvery } from './sites';
 import { readStore } from './storage';
 
@@ -76,18 +82,8 @@ test('the whole flow works with AI turned off, from onboarding to the tracker, a
   // 1 and 2. Welcome, then the resume dropped and read on this device.
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/welcome`);
   await button('start applying').click();
-  const bytes = [...(await readFile('src/resume/fixtures/alex-rivera.pdf'))];
-  const dropped = await page.evaluateHandle((data) => {
-    const transfer = new DataTransfer();
-    transfer.items.add(
-      new File([new Uint8Array(data)], 'alex-rivera.pdf', { type: 'application/pdf' }),
-    );
-    return transfer;
-  }, bytes);
-  await page.dispatchEvent('main', 'dragenter', { dataTransfer: dropped });
-  await page.dispatchEvent('main', 'drop', { dataTransfer: dropped });
-  const step = page.getByRole('main');
-  await expect(step.getByRole('status')).toContainText('Read.');
+  await dropResume(page);
+  await expect(resumeRead(page)).toBeAttached();
   const { summary, profile } = await stored(page);
   // The counts kept with the resume are the profile's own.
   expect(summary.counts).toEqual({
@@ -95,30 +91,30 @@ test('the whole flow works with AI turned off, from onboarding to the tracker, a
     degrees: profile.education.length,
     skills: profile.skills.length,
   });
-  const found = `${counted(summary.counts.roles, 'role')}, ${counted(summary.counts.degrees, 'degree')} and ${counted(summary.counts.skills, 'skill')}`;
-  await expect(step.getByRole('status')).toContainText(`Found ${found}.`);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    `${counted(summary.counts.roles, 'role')}, ${counted(summary.counts.degrees, 'degree')}, ${counted(summary.counts.skills, 'skill')}.`,
+  );
   await button('Continue').click();
 
-  // 3. Your AI: none. What setup has so far says how the resume read went, in the same numbers.
-  await expect(page.getByRole('region', { name: 'So far' }).getByRole('status')).toHaveText(
-    `Resume read: ${found}`,
-  );
+  // 3. Your AI: none. Their paper came along, with what was read on it.
+  await expect(ownPaper(page)).toContainText(profile.contact.fullName);
   await button('Go on without AI').click();
   expect((await storedSetting(page, 'aiConnections')) ?? []).toEqual([]);
 
-  // 4. Check your profile: the doubts and each group, counted as stored.
+  // 4. Your details: the doubts counted as stored, and each group once all of it is opened.
   const doubts = summary.unsure.length;
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     doubts === 0 ? 'nothing to check.' : `check ${doubts === 1 ? 'this' : 'these'} ${doubts}.`,
   );
+  await button(doubts === 0 ? 'Change something' : 'Change something else').click();
   const read = page.getByRole('region', { name: 'What fillfree read' });
   await expect(read).toContainText(`Experience · ${profile.experience.length}`);
   await expect(read).toContainText(`Education · ${profile.education.length}`);
   await expect(read).toContainText(`Skills · ${profile.skills.length}`);
   await expect(read).not.toContainText('Your AI filled this in');
-  await button('Looks right').click();
+  await button(doubts === 0 ? 'Continue' : 'Looks right').click();
 
-  // 5. Answer once: every question answered, and the list and its count are what the bank holds.
+  // 5. Your answers: every question answered, and the list and its count are what the bank holds.
   await page
     .getByRole('radiogroup', { name: 'United States' })
     .getByText('No sponsorship needed')
@@ -138,17 +134,17 @@ test('the whole flow works with AI turned off, from onboarding to the tracker, a
     await expect(question(asked)).toBeFocused();
     await page.keyboard.press(key);
   }
-  await expect(question('That’s all of them.')).toBeFocused();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('your answers are saved.');
   const answers = (await bankShelf(page, 'answers')) as { words: string }[];
-  const saved = page.getByRole('region', { name: /^Saved/ });
+  const saved = page.getByRole('region', { name: /^Saved answers/ });
   await expect(saved.getByRole('heading')).toHaveText(
-    `Saved · ${answers.length} of ${answers.length}`,
+    `Saved answers ${answers.length} of ${answers.length}`,
   );
   await expect(saved.getByRole('listitem')).toHaveCount(answers.length);
   for (const { words } of answers) await expect(saved).toContainText(words);
   await button('Continue').click();
 
-  // 6. Pin it.
+  // 6. Their toolbar.
   await page.evaluate(() => {
     (globalThis as unknown as { pinNow: () => void }).pinNow();
   });
@@ -202,18 +198,18 @@ test('the whole flow works with AI turned off, from onboarding to the tracker, a
   // why card's, now in the bank.
   const why = await bankShelf(page, 'why');
   expect(why).toHaveLength(1);
-  await expect(page.getByRole('listitem')).toHaveText([
-    new RegExp(`${fields + 1} fields filled for you$`),
-    new RegExp(`${why.length} answer from you, saved for next time$`),
-    /0 sent anywhere: it was practice\.$/,
-  ]);
+  await expect(
+    page.getByText(
+      `${fields + 1} fields filled for you, and ${why.length} answer from you, kept for next time. Nothing was sent: it was practice.`,
+    ),
+  ).toBeVisible();
 
   // 9. You're set: their name as stored, and every answer the bank holds, what they want next too.
   await button('Finish setup').click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(`you’re set, ${first}.`);
-  await expect(page.locator('[class*="spoken"]')).toHaveText(
-    `${answers.length + why.length} answers saved. you won’t type these again.`,
-  );
+  await expect(
+    page.getByText(`${answers.length + why.length} answers saved. You won’t type these again.`),
+  ).toBeVisible();
 
   // 10. A board's own form, beside the side panel: code fills what the profile, the resume and the
   // answers saved in 5 hold, and nothing is sent.

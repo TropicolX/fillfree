@@ -3,11 +3,18 @@ import { join } from 'node:path';
 import { OPENROUTER_SITES } from '../src/ai/openrouter/connect';
 import { test as base, expect } from './fixtures';
 import { signInOn, startMockOpenRouter, type MockOpenRouter } from './mock-openrouter';
-import { putSetting, settled, storedSetting } from './onboarding-steps';
+import {
+  dropFile,
+  ownPaper,
+  putSetting,
+  resumeRead,
+  settled,
+  storedSetting,
+} from './onboarding-steps';
 
 /*
  * Onboarding's gallery (SPEC 4.1, "Built to the mockup" and "Success moments"): every screen at
- * the onboarding reference's 1440 by 900, in light and dark, and frames at 0, 150, 300 and 600 ms
+ * 1440 by 900, in light and dark, and frames at 0, 150, 300 and 600 ms
  * of each success moment. It runs only when asked, with somewhere to put the pictures:
  *
  *   GALLERY_DIR=<folder> pnpm exec playwright test --project=chromium e2e/onboarding-gallery.spec.ts
@@ -44,7 +51,7 @@ test.use({
 });
 test.skip(OUT === undefined, 'Run with GALLERY_DIR set, to keep the pictures.');
 
-/** What fillfree is unsure of on step 3, as the reference draws it: three things to check. */
+/** What fillfree is unsure of on step 3: three things to check. */
 const DOUBTS = [
   { field: 'contact.fullName', reason: 'Changed from all capitals' },
   {
@@ -110,10 +117,8 @@ for (const theme of ['light', 'dark'] as const) {
      * animations as they started, so a log that had risen in came out faint; with animations
      * finished first, it's drawn as it is.
      *
-     * The practice run's screens are taller than the window, and its side panel runs the window's
-     * height with what fillfree did last at its foot. A full-page picture in Chromium leaves that
-     * line out (it's drawn as it was before it rose in, though a real resize doesn't touch it), so
-     * those are the window, as the person first sees them: `whole` is false.
+     * The practice run's screens are taller than the window, and what's asked is brought into it
+     * beside the panel, so those are the window, as the person sees them: `whole` is false.
      */
     const shot = async (name: string, { whole = true } = {}) => {
       await settled(page);
@@ -187,53 +192,31 @@ for (const theme of ['light', 'dark'] as const) {
     });
     await shot('01-welcome');
 
-    // 2. The resume: dropped, read, and on to the AI step, whose bar says how it went.
+    // 2. The resume: dropped, read onto their paper, and on to the AI step.
     await button('start applying').click();
     await expect(heading()).toHaveText('drop your resume.');
     await shot('02-resume');
-    const bytes = [...(await readFile('src/resume/fixtures/alex-rivera.pdf'))];
-    const dropped = await page.evaluateHandle((data) => {
-      const transfer = new DataTransfer();
-      transfer.items.add(
-        new File([new Uint8Array(data)], 'alex-rivera.pdf', { type: 'application/pdf' }),
-      );
-      return transfer;
-    }, bytes);
-    // As it's read: each box written in turn, then the words saying it's read as the last is
-    // filled, on the page's clock, and its highlighter wiping off.
-    await frames('resume-filling', {
-      start: async () => {
-        await page.dispatchEvent('main', 'dragenter', { dataTransfer: dropped });
-        await page.dispatchEvent('main', 'drop', { dataTransfer: dropped });
-      },
-      drawn: () =>
-        expect(
-          page.getByRole('region', { name: 'Your resume file' }).locator('dd').first(),
-        ).toHaveText('Alex Rivera'),
-      timed: true,
-      times: [0, 350, 850, 1350, 1750, 2500],
-    });
-    await expect(page.getByRole('main').getByRole('status')).toContainText('Read.');
-    await shot('03-resume-read');
+    const bytes = await readFile('src/resume/fixtures/alex-rivera.pdf');
     await frames('resume-read', {
-      start: () => button('Continue').click(),
-      drawn: () =>
-        expect(page.getByRole('region', { name: 'So far' }).getByRole('status')).toContainText(
-          'Resume read',
-        ),
+      start: () => dropFile(page, { name: 'alex-rivera.pdf', type: 'application/pdf', bytes }),
+      drawn: () => expect(ownPaper(page)).toContainText('Alex Rivera'),
       timed: true,
+      times: [0, 350, 850, 1350],
     });
+    await expect(resumeRead(page)).toBeVisible();
+    await shot('03-resume-read');
+    await button('Continue').click();
+    await expect(heading()).toHaveText('pick your AI.');
     await shot('04-ai');
 
     // 3. Your AI: OpenRouter connected in place.
-    const openRouterCard = page.getByRole('group', { name: 'Free AI with OpenRouter' });
     await frames('ai-connected', {
-      start: () => signInOn(openRouterCard),
-      drawn: () => expect(openRouterCard).toContainText('Connected using its free models'),
+      start: () => signInOn(page.getByRole('group', { name: 'Not paying?' })),
+      drawn: () => expect(heading()).toHaveText('your AI is connected.'),
     });
     await shot('05-ai-connected');
 
-    // 4. Check your profile, with three things to check, as the reference draws it.
+    // 4. Check your details, with three lines to check, each marked on their paper too.
     const summary = (await storedSetting(page, 'resumeImport')) as Record<string, unknown>;
     await putSetting(page, 'resumeImport', { ...summary, unsure: DOUBTS });
     await page.goto(`chrome-extension://${extensionId}/onboarding.html#/profile`);
@@ -270,10 +253,7 @@ for (const theme of ['light', 'dark'] as const) {
       await page.keyboard.press(key);
       await page.waitForTimeout(50);
     }
-    await expect(question('That’s all of them.')).toBeFocused();
-    // At rest: the card just answered stays a moment, faded, on a timer that finishing the
-    // animations doesn't move, and the card keeps its height until it goes.
-    await expect(page.getByRole('main').locator('[inert]')).toHaveCount(0);
+    await expect(heading()).toHaveText('your answers are saved.');
     await shot('08-answers-done');
     await button('Continue').click();
 
@@ -333,12 +313,16 @@ for (const theme of ['light', 'dark'] as const) {
     await card.getByRole('button', { name: 'Use this' }).click();
     await expect(card.getByRole('status')).toContainText('fillfree will use this');
 
-    // 8. Practice done, with its stamp; then "you're set".
-    await frames('stamp', {
+    // 8. The form folds into a plane and goes; then practice done, with its stamp; then "you're set".
+    await frames('sent', {
       start: () =>
         page.getByRole('form').getByRole('button', { name: 'Submit application' }).click(),
+      drawn: () => expect(page.locator('[class*="_fold_"]')).toBeVisible(),
+      times: [0, 300, 600, 900],
+    });
+    await frames('stamp', {
+      start: () => Promise.resolve(),
       drawn: () => expect(heading()).toHaveText(/^done in \d+ seconds?\.$/),
-      timed: true,
     });
     await shot('15-practice-done');
     await frames('set', {

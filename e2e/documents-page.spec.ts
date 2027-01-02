@@ -82,8 +82,8 @@ test('with no resume read, takes one through setup’s resume and check, then ba
 
   await giveResume(page);
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.getByRole('region', { name: 'What fillfree read' })).toBeVisible();
-  await page.getByRole('button', { name: 'Looks right' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('nothing to check.');
+  await page.getByRole('button', { name: 'Continue' }).click();
 
   await expect(page).toHaveURL(`chrome-extension://${extensionId}/dashboard.html#/documents`);
   await expect(page.getByRole('group', { name: /^Page 1 of \d+$/u })).toContainText('Alex Rivera');

@@ -1,25 +1,30 @@
 import { expect, test } from './fixtures';
 import { spills } from './gallery';
+import { ownPaper, settled } from './onboarding-steps';
 
-/** Onboarding's page (SPEC 4.1): one panel on the canvas, at every width the dashboard takes. */
+/** Onboarding's page (SPEC 4.1): one lit wall, at every width the dashboard takes. */
 
 for (const width of [1024, 2560]) {
-  test(`onboarding's page holds its panel at ${String(width)}px, and says when a step isn't there`, async ({
+  test(`onboarding's page fits at ${String(width)}px, and says when a step isn't there`, async ({
     page,
     extensionId,
   }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.goto(`chrome-extension://${extensionId}/onboarding.html#/nowhere`);
 
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('This step isn’t here.');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('that step isn’t here.');
+    await expect(page.getByText('The dashboard has everything.', { exact: false })).toBeVisible();
     await expect(page.getByRole('banner').getByText('fillfree', { exact: true })).toBeVisible();
     // Measured in its own fonts, which swap in once loaded.
-    await page.evaluate(() => document.fonts.ready);
+    await settled(page);
     expect(await spills(page.locator('body'))).toEqual([]);
-    const panel = await page.getByRole('main').boundingBox();
-    // Centred, at the sheet's width.
-    expect(Math.abs((panel?.x ?? 0) * 2 + (panel?.width ?? 0) - width)).toBeLessThan(2);
-    expect(panel?.width).toBe(600);
+    // Its words at the left and their paper at the right, as every step has them.
+    const words = await page.getByRole('heading', { level: 1 }).boundingBox();
+    const paper = await ownPaper(page).boundingBox();
+    if (words === null || paper === null) throw new Error('Not on the page');
+    expect(paper.x).toBeGreaterThanOrEqual(words.x + words.width);
+    expect(paper.x + paper.width).toBeLessThanOrEqual(width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   });
 }
 

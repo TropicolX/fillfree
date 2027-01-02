@@ -34,7 +34,7 @@ test('picks up at the step the person was on, after they leave', async ({
 }) => {
   const tab = await opened(context);
   await tab.goto(`chrome-extension://${extensionId}/onboarding.html#/ai`);
-  await expect(tab.getByRole('heading', { level: 1 })).toHaveText('pick your ai.');
+  await expect(tab.getByRole('heading', { level: 1 })).toHaveText('pick your AI.');
   // Onboarding saves the step once it's drawn; a person leaving has been on it longer than that.
   await expect.poll(() => storedSetting(tab, 'onboardingStep')).toBe('ai');
   await tab.close();
@@ -52,7 +52,7 @@ test('goes back to the step the person was on when the address loses its step', 
 }) => {
   const tab = await opened(context);
   await tab.goto(`chrome-extension://${extensionId}/onboarding.html#/profile`);
-  await expect(tab.getByRole('heading', { level: 1 })).toHaveText('your profile.');
+  await expect(tab.getByRole('heading', { level: 1 })).toHaveText('no details yet.');
   await expect.poll(() => storedSetting(tab, 'onboardingStep')).toBe('profile');
 
   // Edited to a bare address, in the same page.
@@ -61,5 +61,5 @@ test('goes back to the step the person was on when the address loses its step', 
   });
 
   await expect(tab).toHaveURL(`chrome-extension://${extensionId}/onboarding.html#/profile`);
-  await expect(tab.getByRole('heading', { level: 1 })).toHaveText('your profile.');
+  await expect(tab.getByRole('heading', { level: 1 })).toHaveText('no details yet.');
 });

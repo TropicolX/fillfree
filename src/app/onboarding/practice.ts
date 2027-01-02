@@ -10,6 +10,9 @@ export const PRACTICE_EMPLOYER = 'Practice Studio';
  * and plain about what it offers on each common want, so most people's picks find an answer; a
  * mission it doesn't serve finds none, as it should.
  */
+/** The form's own button, where what's next is named: a control goes by its ID. */
+export const SUBMIT = 'submit';
+
 export const PRACTICE_POSTING =
   'Practice Studio is a small team building tools for independent shops. You’d work closely with the people who design and build the product, ship something every week, and talk with customers every month. Leads rotate, so everyone gets to run a project and grow into bigger work, and there’s time each month to learn something outside your role. The team is remote-first, with flexible hours.';
 

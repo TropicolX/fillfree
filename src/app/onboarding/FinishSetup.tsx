@@ -6,8 +6,9 @@ import { logger } from '../../lib/logger';
 import type { SettingsRepository } from '../../storage/settings';
 import styles from './finish-setup.module.css';
 import { Button as PillButton, ButtonLink } from '../../ui/components/Button';
-import { Segments, StepMarker } from '../../ui/components/Progress';
+import { StepMarker } from '../../ui/components/Progress';
 import { live } from '../live';
+import { SetupFields } from './SetupFields';
 import {
   addressOf,
   NUMBERED_STEPS,
@@ -49,18 +50,20 @@ function useLeft(settings: Settings): Left | undefined {
   return useSyncExternalStore(left.subscribe, left.value);
 }
 
+/** Setup's six fields as they are out of setup: what's done filled, and the rest empty. */
+const statesOf = (done: readonly string[]) =>
+  NUMBERED_STEPS.map(({ id }) => (done.includes(id) ? ('done' as const) : ('upcoming' as const)));
+
 /**
- * The six segments, each finished step's filled and the rest empty, and how far setup has come
- * after them. The bar counts what's done; the step to do next is named beside it, not marked in
+ * Setup's six fields, each finished step's filled and the rest empty, and how far setup has come
+ * after them. They count what's done; the step to do next is named beside it, not marked in
  * it (DESIGN 7, "The body").
  */
 function HowFar({ done }: Pick<Left, 'done'>) {
   return (
     <>
-      <span className={styles['segments']}>
-        <Segments
-          states={NUMBERED_STEPS.map(({ id }) => (done.includes(id) ? 'done' : 'upcoming'))}
-        />
+      <span className={styles['fields']}>
+        <SetupFields states={statesOf(done)} small />
       </span>
       <span className={styles['counted']}>{setupCount(done)}</span>
     </>
@@ -342,7 +345,7 @@ export function FinishSetupInPanel({
           >
             Finish setting up
           </PillButton>
-          <span className={styles['counted']}>{setupCount(done)}</span>
+          <HowFar done={done} />
           {putAway}
         </div>
         {problem}
@@ -355,7 +358,9 @@ export function FinishSetupInPanel({
         <h2 id={heading} className={styles['label']}>
           Finish setting up
         </h2>
-        <p className={styles['far']}>{setupCount(done)}</p>
+        <p className={styles['far']}>
+          <HowFar done={done} />
+        </p>
         {putAway}
       </div>
       {problem}

@@ -95,12 +95,12 @@ test('setup counts each step reached and finished once, the resume read and the 
   await page.goBack();
   await expect(page).toHaveURL(/#\/resume$/);
   await page.goForward();
-  await page.getByRole('button', { name: 'Other ways to connect' }).click();
+  await page.getByRole('button', { name: 'Other ways', exact: true }).click();
   await page
     .getByRole('group', { name: 'Chrome’s built-in AI' })
     .getByRole('button', { name: 'Use it' })
     .click();
-  await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeFocused();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('your AI is connected.');
 
   const setup = {
     'setup reached: welcome': 1,
@@ -137,7 +137,7 @@ test('setup counts a resume it couldn’t read and the step skipped, and an AI c
       buffer: Buffer.from('%PDF-1.7 and nothing else'),
     });
   await expect(page.getByText('E403 · Report it')).toBeVisible();
-  await page.getByRole('button', { name: 'Go on without a resume' }).click();
+  await page.getByRole('button', { name: 'Go on without it' }).click();
   await expect(page).toHaveURL(/#\/ai$/);
 
   const setup = {
@@ -154,7 +154,7 @@ test('setup counts a resume it couldn’t read and the step skipped, and an AI c
   // The AI step wasn't finished in setup. Finished on a visit from settings, it isn't counted, nor
   // the AI connected: the step is kept as finished, and a second later there's still no count.
   await page.goto(`${onboarding}?from=settings#/ai`);
-  await page.getByRole('button', { name: 'Other ways to connect' }).click();
+  await page.getByRole('button', { name: 'Other ways', exact: true }).click();
   await page
     .getByRole('group', { name: 'Chrome’s built-in AI' })
     .getByRole('button', { name: 'Use it' })
@@ -205,7 +205,7 @@ test('a step finished as setup is left for the dashboard is kept, and its count'
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/set`);
   await expect.poll(() => today(page)).toEqual({ 'setup reached: set': 1 });
   await holdTotals(serviceWorker, 700);
-  await page.getByRole('button', { name: 'open the dashboard' }).click();
+  await page.getByRole('button', { name: 'Open the dashboard' }).click();
   await expect(page).toHaveURL(`chrome-extension://${extensionId}/dashboard.html`);
   await expect
     .poll(() => readStore(page, 'fillfree', 'settings', 'onboardingDone'))

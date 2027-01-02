@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { expect } from './fixtures';
 import { standingEntry, type Standing } from '../src/bank/standing';
@@ -32,10 +33,48 @@ export async function settled(page: Page): Promise<void> {
   });
 }
 
+/** Their own paper, which setup fills as it goes: a picture, hidden from screen readers. */
+export const ownPaper = (page: Page) =>
+  page.locator('[data-theme="light"][aria-hidden="true"]').first();
+
+/** What's said aloud of a resume once it's read. */
+export const resumeRead = (page: Page) =>
+  page.getByRole('status').filter({ hasText: /^Your resume is read/ });
+
+/** Chooses a fixture resume on onboarding's resume step. */
+export const chooseResume = (page: Page, fixture = 'alex-rivera.pdf'): Promise<void> =>
+  page.locator('input[type=file]').first().setInputFiles(`src/resume/fixtures/${fixture}`);
+
 /** Gives onboarding's resume step a fixture resume, and waits until it has been read. */
-export async function giveResume(page: Page, fixture = 'alex-rivera.pdf'): Promise<void> {
-  await page.locator('input[type=file]').first().setInputFiles(`src/resume/fixtures/${fixture}`);
-  await expect(page.getByRole('status')).toContainText('Read.');
+export async function giveResume(page: Page, fixture?: string): Promise<void> {
+  await chooseResume(page, fixture);
+  await expect(resumeRead(page)).toBeAttached();
+}
+
+/** Drops a fixture resume on the page, as a person does from their files. */
+export async function dropResume(page: Page, fixture = 'alex-rivera.pdf'): Promise<void> {
+  const bytes = await readFile(`src/resume/fixtures/${fixture}`);
+  await dropFile(page, { name: fixture, type: 'application/pdf', bytes });
+}
+
+/** Drops a file on the page, held over it first while `over` looks. */
+export async function dropFile(
+  page: Page,
+  { name, type, bytes }: { name: string; type: string; bytes: Buffer },
+  over: () => Promise<void> = () => Promise.resolve(),
+): Promise<void> {
+  const dataTransfer = await page.evaluateHandle(
+    (file) => {
+      const transfer = new DataTransfer();
+      const held = Uint8Array.from(atob(file.bytes), (letter) => letter.charCodeAt(0));
+      transfer.items.add(new File([held], file.name, { type: file.type }));
+      return transfer;
+    },
+    { name, type, bytes: bytes.toString('base64') },
+  );
+  await page.dispatchEvent('body', 'dragenter', { dataTransfer });
+  await over();
+  await page.dispatchEvent('body', 'drop', { dataTransfer });
 }
 
 /**
@@ -144,6 +183,45 @@ export function putSetting(page: Page, key: string, value: unknown): Promise<voi
   );
 }
 
+/**
+ * Keeps the settings busy, as a long write in another tab does, so what other pages read or write
+ * there waits. Gives back what ends it.
+ */
+export async function keepSettingsBusy(elsewhere: Page): Promise<() => Promise<void>> {
+  await elsewhere.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const opening = indexedDB.open('fillfree');
+        opening.onerror = () => {
+          reject(new Error(String(opening.error)));
+        };
+        opening.onsuccess = () => {
+          const db = opening.result;
+          const settings = db.transaction('settings', 'readwrite').objectStore('settings');
+          let busy = true;
+          Object.assign(window, {
+            letSettingsGo: () => {
+              busy = false;
+            },
+          });
+          // Asked something for as long as it's busy, as a transaction asked nothing ends.
+          const ask = () => {
+            settings.count().onsuccess = () => {
+              if (busy) ask();
+              else db.close();
+              resolve();
+            };
+          };
+          ask();
+        };
+      }),
+  );
+  return () =>
+    elsewhere.evaluate(() => {
+      (window as unknown as { letSettingsGo: () => void }).letSettingsGo();
+    });
+}
+
 /** The answer bank's entries on one shelf, as fillfree stored them, read from its database. */
 export function bankShelf(page: Page, shelf: string): Promise<unknown[]> {
   return page.evaluate(
@@ -195,6 +273,10 @@ export function keptFiles(page: Page): Promise<{ kind: string; name: string; siz
   );
 }
 
+/** Opens all of the profile on the details step, which shows only what's doubted till asked. */
+export const changeAnything = (page: Page) =>
+  page.getByRole('button', { name: /^Change something( else)?$/ }).click();
+
 /** "Not found"'s one "Add" on "check your profile", whose menu offers what fillfree found none of. */
 export const missingAdd = (page: Page) =>
   page
@@ -217,10 +299,8 @@ export async function missingOffered(page: Page): Promise<string[]> {
   return items;
 }
 
-/** "Answer once"'s "More about you": the self-ID questions fewer forms ask, as one card first. */
-export const MORE_ABOUT_YOU =
-  'Some forms also ask about sexual orientation, being transgender, religion and pronouns. ' +
-  'Answer these now?';
+/** “More about you”: the self-ID questions fewer forms ask, as one card first. */
+export const MORE_ABOUT_YOU = 'Answer four more now?';
 
 /**
  * Saves "answer once" answers straight into the bank, as onboarding's step saves them, and where

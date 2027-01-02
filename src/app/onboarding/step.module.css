@@ -1,169 +1,167 @@
-/* An onboarding step's page, as the onboarding reference lays it out (SPEC 4.1). */
+/* One step of setup (DESIGN.md section 7, "Setup on their own paper"): its words and its one action
+   at the left, and a desk at the right with their own paper on it. */
 
+/* The wall behind setup, lit from the upper right as a desk's lamp would. */
 .page {
+  position: relative;
   display: flex;
   flex-direction: column;
+  box-sizing: border-box;
   min-height: 100vh;
-  background: var(--canvas);
+  padding: var(--space-8) var(--step-edge) var(--space-14);
+  overflow-x: clip;
+  background:
+    radial-gradient(ellipse 62% 74% at 76% 24%, var(--wall-light), transparent), var(--wall);
   color: var(--panel-text);
 }
 
-/* The step's column, as tall as what it holds, starting at the same line under the bar on every
-   step, whatever its height, so nothing moves between steps and what opens on one grows it down;
-   the room under it keeps the footer at the window's foot (DESIGN 7, "Onboarding's pages use the
-   window", "A step starts at one line"). */
-.column {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-7);
-  box-sizing: border-box;
-  width: 100%;
-  max-width: var(--step-column);
-  margin: 0 auto auto;
-  padding: var(--space-12) var(--space-10) var(--space-8);
-}
-
-.intro {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3-5);
-}
-
-/* What's beside the title and lead (what setup has given fillfree so far): its own column on a
-   wide window, starting level with the title's highlighter and spanning the title's row and the
-   lead's, so the two halves share their top line. Narrower, it takes no room (below). */
-@media (width > 1000px) {
-  /* 276px holds "12 roles · 3 degrees · 40 skills" after each row's marker and its label, the
-     current one in bold (measured, 275px), and leaves the longest title, "answer once, never
-     again.", its one line at 1440 and 1280 wide. When what's beside is taller than the title and a
-     one-line lead, the room it needs goes under the lead, not between it and the title. */
-  .intro[data-beside] {
-    display: grid;
-    grid-template-rows: auto 1fr;
-    grid-template-columns: minmax(0, 1fr) 276px;
-    gap: var(--space-3-5) var(--space-10);
-    align-items: start;
-  }
-
-  .intro[data-beside] > * {
-    grid-column: 1;
-  }
-
-  .intro[data-beside] > .beside {
-    margin-top: calc(-1 * var(--step-title-rise));
-    grid-row: 1 / span 2;
-    grid-column: 2;
-  }
-}
-
-/* Narrower, what's beside the title may be heard and not seen, so it takes no room of its own. */
-@media (width <= 1000px) {
-  .intro > .beside {
-    display: contents;
-  }
-}
-
-/* Something beside the step (the practice run's side panel): under the title on a narrow window,
-   its own column on a wide one, beside the title and what follows, staying in view on a scroll. */
-.aside {
-  width: 100%;
-  max-width: var(--panel-width);
-}
-
-.body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-7);
-  min-width: 0;
-}
-
-@media (width > 960px) {
-  /* The title's row keeps the title's height and the next takes the rest, so a tall panel beside
-     what the step asks (the practice run's, with its card) lengthens only that row, never moving
-     the form down. */
-  .column[data-aside] {
-    display: grid;
-    grid-template-rows: auto 1fr;
-    grid-template-columns: minmax(0, 1fr) var(--panel-width);
-    gap: var(--space-7) var(--space-8);
-    align-items: start;
-  }
-
-  .column[data-aside] > * {
-    grid-column: 1;
-  }
-
-  /* What's beside the step starts level with the title's highlighter, so the two halves share
-     their top line. It spans the title's row and the next, lengthening only the next (a flexible
-     row), so what the step asks never moves down for it. Never taller than the window from where
-     it starts: something taller scrolls inside. */
-  .column[data-aside] > .aside {
-    position: sticky;
-    top: var(--space-6);
-    display: flex;
-    flex-direction: column;
-    max-height: calc(
-      100vh - var(--step-bar-height) - var(--space-12) - var(--space-6) + var(--step-title-rise)
-    );
-    margin-top: calc(-1 * var(--step-title-rise));
-    grid-row: 1 / span 2;
-    grid-column: 2;
-  }
-
-  /* A side panel ends under its last line and grows as the run's log and its card do, up to the
-     window's foot, past which what's in it scrolls inside (DESIGN 7, "Onboarding's pages use the
-     window"). Run to the foot whatever it held, as a browser's side panel runs its height, it
-     read as a panel with nothing in it. */
-  .column[data-aside='panel'] > .aside {
-    /* Held where it starts, so it stays put as the form beside it scrolls, as a browser's side
-       panel does. Held at the window's top instead, it rose with the form and left a band of
-       page under it. */
-    top: calc(var(--step-bar-height) + var(--space-12) - var(--step-title-rise));
-  }
+.two {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: var(--step-gap);
+  align-items: start;
+  padding-top: var(--step-top);
 }
 
 .title {
   margin: 0;
-  font: var(--type-step);
-  letter-spacing: var(--type-step-tracking);
+  font: var(--type-setup);
+  letter-spacing: var(--type-setup-tracking);
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
-/* A step's lead is two sentences, so it fills its measure with no last word alone: balanced, it
-   broke mid-sentence to even its lines ("Skip / any, and it'll ask"). */
+.title > span {
+  display: block;
+}
+
+/* A few words that stay on one line. */
+.whole {
+  white-space: nowrap;
+}
+
 .lead {
-  max-width: var(--measure-step);
-  margin: 0;
-  color: var(--panel-muted);
-  font: var(--type-step-lead);
+  max-width: 30em;
+  margin: var(--step-lead-gap) 0 0;
+  color: var(--muted-on-wall);
+  font: var(--type-setup-lead);
   text-wrap: wrap;
   text-wrap: pretty;
 }
 
-.footer {
+.acts {
   display: flex;
-  gap: var(--space-2);
-  align-items: flex-start;
-  box-sizing: border-box;
-  width: 100%;
-  max-width: var(--step-column);
-  margin: 0 auto;
-  padding: 0 var(--space-10) var(--space-7);
-  color: var(--panel-muted);
-  font: var(--type-small);
+  flex-wrap: wrap;
+  gap: var(--space-2-5) var(--space-6);
+  align-items: center;
+  margin-top: var(--space-8);
 }
 
-/* Its icon whole, and level with the first line where a phone wraps the words. */
-.footer > svg {
-  flex: none;
-  height: 1lh;
+.foot {
+  max-width: 34em;
+  margin-top: var(--space-6);
+  color: var(--muted-on-wall);
+  font: var(--type-step-note);
 }
 
-/* In a phone-sized window the column and its footer keep the bar's 20px sides, level with the
-   logo: 40px each side left a 320px window's cards too narrow for their buttons. */
-@media (width <= 600px) {
-  .column,
-  .footer {
-    padding-inline: var(--space-5);
+.foot p {
+  margin: 0;
+}
+
+@media (height < 800px) {
+  .acts {
+    margin-top: var(--space-5);
+  }
+}
+
+/* What's new on a step comes up into its place, one part after another. */
+.comes,
+.words > * {
+  --n: 0;
+}
+
+.comes {
+  animation: comes var(--wait-land) var(--ease-out) calc(var(--n) * var(--wait-comes)) backwards;
+}
+
+.words > :nth-child(2) {
+  --n: 1;
+}
+
+.words > :nth-child(n + 3) {
+  --n: 2;
+}
+
+.words > :last-child:nth-child(n + 4) {
+  --n: 3;
+}
+
+@keyframes comes {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-4-5));
+  }
+}
+
+/* As tall as the window leaves it, so what's on it never makes a step scroll. */
+.desk {
+  position: relative;
+  min-width: 0;
+}
+
+.desk[data-as='picture'] {
+  height: min(660px, 74vh);
+  margin-top: var(--step-desk-rise);
+}
+
+/* Someone else's page: under the title, with fillfree's panel at its right, where the browser has
+   the real one, no wider than that one opens. */
+.two[data-desk='page'] {
+  grid-template:
+    'title beside' auto
+    'desk beside' 1fr / minmax(0, 760px) clamp(380px, 32vw, 460px);
+  gap: var(--space-6) var(--step-gap);
+  justify-content: start;
+}
+
+[data-desk='page'] .words {
+  display: contents;
+}
+
+[data-desk='page'] .title {
+  grid-area: title;
+}
+
+[data-desk='page'] .desk {
+  grid-area: desk;
+}
+
+/* It stays as the page goes by: from its top, or taller than the window, by its foot, so the page
+   brings all of it into view and nothing in it scrolls on its own. */
+.beside {
+  position: sticky;
+  grid-area: beside;
+  top: min(var(--space-5), calc(100vh - var(--beside-height, 0px) - var(--space-5)));
+}
+
+/* Narrower, and at 200% zoom, it's one column: a picture goes, as the words say what it shows, and
+   what has something to use comes under them. */
+@media (width <= 1000px) {
+  .two {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-10);
+  }
+
+  .desk[data-as='picture'] {
+    display: none;
+  }
+
+  .two[data-desk='page'] {
+    grid-template: 'title' auto 'beside' auto 'desk' auto / minmax(0, 1fr);
+  }
+
+  .beside {
+    position: static;
   }
 }

@@ -52,8 +52,8 @@ test('with no resume read, takes one through setup’s resume and check, then ba
 
   await giveResume(page);
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.getByRole('region', { name: 'What fillfree read' })).toBeVisible();
-  await page.getByRole('button', { name: 'Looks right' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('nothing to check.');
+  await page.getByRole('button', { name: 'Continue' }).click();
 
   await expect(page).toHaveURL(`chrome-extension://${extensionId}/dashboard.html#/profiles`);
   await expect(page.getByText('Alex Rivera', { exact: false }).first()).toBeVisible();
@@ -152,7 +152,7 @@ test('a visit from Profiles to “check your profile” with no resume read lead
   const check = `chrome-extension://${extensionId}/onboarding.html?from=profiles#/profile`;
   const profiles = `chrome-extension://${extensionId}/dashboard.html#/profiles`;
   await page.goto(check);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('your profile.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('no details yet.');
   const bar = page.getByRole('banner');
   await bar.getByRole('button', { name: 'Back to profiles' }).click();
   await expect(page).toHaveURL(profiles);
@@ -329,7 +329,12 @@ test('a resume read from Profiles for a profile of its own goes into it, and lea
     id: 'profile-for-pilotage',
     createdAt: read.createdAt + 1,
     name: 'Pilotage roles',
-    contact: {},
+    contact: {
+      fullName: '',
+      email: '',
+      phone: '',
+      location: { city: '', region: '', country: '', postalCode: '' },
+    },
     experience: [],
   });
 
@@ -340,8 +345,8 @@ test('a resume read from Profiles for a profile of its own goes into it, and lea
   await expect(page.getByRole('button', { name: 'Choose a file' })).toBeVisible();
   await giveResume(page);
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.getByRole('region', { name: 'What fillfree read' })).toBeVisible();
-  await page.getByRole('button', { name: 'Looks right' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('nothing to check.');
+  await page.getByRole('button', { name: 'Continue' }).click();
 
   await expect(page).toHaveURL(
     `chrome-extension://${extensionId}/dashboard.html?profile=profile-for-pilotage#/profiles`,
@@ -376,7 +381,8 @@ test('a resume read for a profile deleted meanwhile goes into one of its own, sh
     profileId: string;
   };
   await page.getByRole('button', { name: 'Continue' }).click();
-  await page.getByRole('button', { name: 'Looks right' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('nothing to check.');
+  await page.getByRole('button', { name: 'Continue' }).click();
 
   expect(madeId).not.toBe(profileId);
   await expect(page).toHaveURL(
@@ -404,7 +410,8 @@ test('a new profile from another resume is read through setup and shown after', 
   const madeId = new URL(page.url()).searchParams.get('profile') ?? '';
   await giveResume(page);
   await page.getByRole('button', { name: 'Continue' }).click();
-  await page.getByRole('button', { name: 'Looks right' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('nothing to check.');
+  await page.getByRole('button', { name: 'Continue' }).click();
 
   await expect(page.getByRole('button', { name: /\bProfile\b/u })).toContainText('Pilotage roles');
   expect(await storedSetting(page, 'profileInUse')).toBe(profileId);

@@ -1,145 +1,154 @@
-import { useEffect, useRef, useState } from 'react';
-import { profileInUse } from '../answers';
-import type { ProfilesRepository } from '../../profiles/profiles-repository';
-import type { SettingsRepository } from '../../storage/settings';
-import { Highlighter, Lockup } from '../../ui/components/Brand';
-import { Button } from '../../ui/components/Button';
-import { CountUp } from '../../ui/components/CountUp';
-import { at } from '../../ui/components/moment';
-import moment from '../../ui/components/moment.module.css';
+import { type ReactNode, useEffect, useState } from 'react';
+import type { Profile } from '../../profiles/profile';
+import { Highlighter } from '../../ui/components/Brand';
+import { Button, ButtonLink } from '../../ui/components/Button';
+import { Stamp } from '../../ui/components/Stamp';
 import { useEnterToContinue } from './enter';
-import type { ResumeState } from './ResumeStep';
-import { SoFar } from './SoFar';
-import set from './you-are-set.module.css';
-// The brand page's layout, the welcome's: the same surface, as the reference draws them both.
-import styles from './welcome.module.css';
-import { DOT } from '../../lib/text';
+import { OwnPaper } from './OwnPaper';
+import { Acts, StepPage } from './StepPage';
+import { addressOf, type NumberedStep, unfinished, WHAT_FOR } from './steps';
+import styles from './you-are-set.module.css';
 
 /** Their first name as they wrote it ("Ada" from "Ada Okafor"), or nothing. */
 export const firstNameOf = (fullName: string): string => fullName.trim().split(/\s+/)[0] ?? '';
 
-/** The noun for a count of answers, said for the number shown as it rolls. */
-const answers = (count: number) => (count === 1 ? 'answer' : 'answers');
-
-/** What follows the count and its noun. */
-const afterAnswers = (count: number) =>
-  count === 1 ? 'saved. you won’t type it again.' : 'saved. you won’t type these again.';
-
-/** "38 answers saved. you won't type these again.", or nothing when none are saved. */
+/** "38 answers saved. You won’t type these again.", or nothing when none are saved. */
 export function answersLine(count: number): string {
   if (count === 0) return '';
-  return `${String(count)} ${answers(count)} ${afterAnswers(count)}`;
+  return count === 1
+    ? '1 answer saved. You won’t type it again.'
+    : `${String(count)} answers saved. You won’t type these again.`;
 }
 
-/** What setup gave fillfree, for the record beside the words: as So far takes it. */
+/** The button of each step passed over, short enough for its small sheet, which names the step. */
+const TAKE_UP: Readonly<Record<NumberedStep['id'], string>> = {
+  resume: 'Add it',
+  ai: 'Pick one',
+  profile: 'Check them',
+  answers: 'Answer them',
+  pin: 'Pin it',
+  practice: 'Watch it',
+  'practice-done': 'Watch it',
+};
+
+/** What setup made, read whole before it's shown. */
 export interface SetRecord {
-  /** Left out where a read was still going when the record was read: it's shown as it goes. */
-  resume?: ResumeState | undefined;
+  /** The AI in use, by its name. */
   ai?: string | undefined;
   /** Every answer saved, what they want next from the practice run among them. */
   answers: number;
+  /** The steps finished. */
   done: readonly string[];
 }
 
-/** The record when it can't be read: nothing given, so every row says "Not now". */
-const NOTHING: SetRecord = { resume: { status: 'empty' }, answers: 0, done: [] };
+/** The sheets behind their paper: one for each thing setup made, and nothing for what it didn't. */
+const madeOf = ({ ai, answers, done }: SetRecord) => [
+  ...(done.includes('practice') ? [{ what: 'A practice form', is: 'Filled' }] : []),
+  ...(ai === undefined ? [] : [{ what: 'Your AI', is: ai }]),
+  ...(answers > 0 ? [{ what: 'Saved answers', is: String(answers) }] : []),
+];
 
 /**
- * Onboarding's last screen (SPEC 4.1, screen 9): the brand surface again, with SPEC 4.1's biggest
- * moment. Their name as written ("you're set, Ada."), how many answers are saved, rolling up, a
- * line that fillfree asks before it works on a new site, and the way on, to the dashboard. Enter
- * goes there too. Beside the words, in the brand fields' slab, the record of what setup gave
- * fillfree, each row swept in on the highlighter (DESIGN 7, "So far").
+ * Setup's last screen (SPEC 4.1, screen 9): "you're set, Ada.", their own paper in front of what
+ * setup made, stamped, and the way on, to the dashboard. Enter goes there too. Each step they
+ * passed over is a small blank sheet of its own, with its one button. Their paper and the words are
+ * there at once; what setup made comes as it's read. With no resume yet, their paper is blank, not
+ * stamped, and it says they're in.
  */
 export function YouAreSet({
-  settings,
-  profiles,
+  bar,
+  own,
+  isComing = false,
   readRecord,
-  resume,
   onDashboard,
 }: {
-  settings: Pick<SettingsRepository, 'get'>;
-  profiles: Pick<ProfilesRepository, 'get'>;
+  bar: ReactNode;
+  own: Profile | undefined;
+  /** Whether their resume is still being read onto it. */
+  isComing?: boolean;
   readRecord: () => Promise<SetRecord>;
-  /** The resume as it's read now, for a record read while its read was still going. */
-  resume: ResumeState;
   onDashboard: () => void;
 }) {
-  // Read before anything shows, so the moment plays with the screen, and every number is real.
-  const [read, setRead] = useState<{ name: string; record: SetRecord }>();
+  const [record, setRecord] = useState<SetRecord>();
   useEffect(() => {
     let open = true;
-    const name = profileInUse({ settings, profiles })
-      .then((profile) => firstNameOf(profile?.contact.fullName ?? ''))
-      .catch(() => '');
-    const record = readRecord().catch(() => NOTHING);
-    void Promise.all([name, record]).then(([first, given]) => {
-      if (open) setRead({ name: first, record: given });
-    });
+    readRecord().then(
+      (read) => {
+        if (open) setRecord(read);
+      },
+      // Unread, nothing's said of what was made or passed over: the way on is still there.
+      () => undefined,
+    );
     return () => {
       open = false;
     };
-  }, [settings, profiles, readRecord]);
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    heading.current?.focus();
-  }, [read]);
-  useEnterToContinue(onDashboard, read !== undefined);
-  if (read === undefined) return null;
-  const { record } = read;
-  const line = answersLine(record.answers);
+  }, [readRecord]);
+  useEnterToContinue(onDashboard, true);
+  // With no resume there's nothing to fill a form from yet, so it doesn't say they're set.
+  const isBlank = own === undefined && !isComing;
+  const name = firstNameOf(own?.contact.fullName ?? '');
+  const made = record === undefined ? [] : madeOf(record);
+  const passed = record === undefined ? [] : unfinished(record.done);
   return (
-    <div className={styles['welcome']} data-surface="brand">
-      <header className={styles['header']}>
-        <Lockup />
-        <span className={styles['tag']}>{`free${DOT}no account${DOT}your ai`}</span>
-      </header>
-      <div className={`${styles['stage'] ?? ''} ${set['centred'] ?? ''}`}>
-        <main className={styles['main']}>
-          <div className={styles['intro']}>
-            <h1
-              ref={heading}
-              tabIndex={-1}
-              className={`${styles['hero'] ?? ''} ${moment['up'] ?? ''}`}
-            >
-              you’re <Highlighter sweepAt={0}>{read.name === '' ? 'set.' : 'set,'}</Highlighter>
-              {read.name === '' ? '' : ` ${read.name}.`}
-            </h1>
-            {line !== '' && (
-              <p className={`${styles['lead'] ?? ''} ${moment['up'] ?? ''}`} {...at(1)}>
-                {/* The number rolls up as the line comes in, so no wrong count stands to be read;
-                  screen readers hear the line once, whole. */}
-                <span aria-hidden="true" className={set['counted']}>
-                  {/* Its noun is said for the number shown as it rolls: never "1 answers". */}
-                  <CountUp to={record.answers} play startAt={1} noun={answers} />{' '}
-                  {afterAnswers(record.answers)}
-                </span>
-                <span className={set['spoken']}>{line}</span>
-              </p>
-            )}
+    <StepPage
+      bar={bar}
+      title={
+        <>
+          you’re{' '}
+          <Highlighter size="setup" sweepAt={3}>
+            {isBlank ? 'in.' : name === '' ? 'set.' : 'set,'}
+          </Highlighter>
+          {name === '' ? '' : ` ${name}.`}
+        </>
+      }
+      lead={
+        isBlank
+          ? 'Add your resume when you’re ready, and fillfree fills your forms from it.'
+          : record === undefined || record.answers === 0
+            ? 'fillfree fills your forms from here on.'
+            : answersLine(record.answers)
+      }
+      footer="On a new site, fillfree asks before it does anything."
+      desk={
+        <div className={styles['desk']}>
+          {made.map(({ what, is }) => (
+            <p key={what} className={styles['made']} data-theme="light">
+              <b>{what}</b>
+              <span>{is}</span>
+            </p>
+          ))}
+          <div className={styles['front']}>
+            <OwnPaper className={styles['own']} profile={own} isComing={isComing} />
+            {!isBlank && <Stamp className={styles['stamp']} startAt={5} />}
           </div>
-          <div className={`${styles['start'] ?? ''} ${moment['up'] ?? ''}`} {...at(2)}>
-            <div className={styles['actions']}>
-              <Button variant="cta" onPress={onDashboard}>
-                open the dashboard
-              </Button>
-            </div>
-            <span className={styles['note']}>
-              on a new site, fillfree asks before it does anything.
-            </span>
-          </div>
-        </main>
-        {/* It rises once the words and the button are in, as the drawing it stands for did. */}
-        <div className={`${set['record'] ?? ''} ${moment['up'] ?? ''}`} {...at(3)}>
-          <SoFar
-            step="set"
-            resume={record.resume ?? resume}
-            ai={record.ai}
-            answers={record.answers}
-            done={record.done}
-          />
         </div>
-      </div>
-    </div>
+      }
+    >
+      <Acts>
+        <Button variant="primary" big onPress={onDashboard}>
+          Open the dashboard
+        </Button>
+      </Acts>
+      {passed.length > 0 && (
+        <section className={styles['passed']} aria-labelledby="passed-over">
+          <h2 id="passed-over">Left for later</h2>
+          <ul>
+            {passed.map(({ id, name: step }) => (
+              <li key={id} data-theme="light">
+                <h3>{step}</h3>
+                <p>{WHAT_FOR[id]}</p>
+                <ButtonLink
+                  variant="secondary"
+                  href={addressOf(id)}
+                  aria-label={`${TAKE_UP[id]}: ${step}`}
+                >
+                  {TAKE_UP[id]}
+                </ButtonLink>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </StepPage>
   );
 }

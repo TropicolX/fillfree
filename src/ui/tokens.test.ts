@@ -206,10 +206,10 @@ const PAIRS: [string, string, number][] = [
   ['--site-muted', '--site', TEXT],
   ['--site', '--site-text', TEXT],
   ['--site-input-border', '--site', NON_TEXT],
-  ['--focus', '--site', NON_TEXT],
-  ['--accent', '--site', NON_TEXT],
   // A document's page, as it prints.
   ['--document-ink', '--document-paper', TEXT],
+  // Someone's own paper in setup, before there's a name on it.
+  ['--nobody-yet', '--document-paper', TEXT],
   // What paper lies on: the line over a made-up resume, and words, ways and a card straight on it.
   ['--panel-muted', '--desk', TEXT],
   ['--accent', '--desk', TEXT],
@@ -231,12 +231,12 @@ const PAIRS: [string, string, number][] = [
   ]),
   // The AI's words until they've been read.
   ['--on-coming', '--coming', TEXT],
-  // The record on "you're set", in the brand fields' slab: its words, a done row's yellow disc, and
-  // an empty ring for a row passed over.
-  ['--brand-text', '--mark-caret', TEXT],
-  ['--slab-muted', '--mark-caret', TEXT],
-  ['--highlighter', '--mark-caret', NON_TEXT],
-  ['--slab-ring', '--mark-caret', NON_TEXT],
+];
+
+/** fillfree's own marks on the practice form, which is light in both themes, and so are they. */
+const ON_THE_SITE: [string, string, number][] = [
+  ['--focus', '--site', NON_TEXT],
+  ['--accent', '--site', NON_TEXT],
 ];
 
 /** What sits straight on the card that needs the person: checked in light, and in dark on the card. */
@@ -263,7 +263,6 @@ const EXEMPT: Record<string, string> = {
   '--control-border': 'every pill button is named by its label',
   '--card-edge': 'a card is told apart by its fill and named by its title',
   '--brand-edge': 'a brand card is named by its title; its edge only marks it off the panel',
-  '--site-edge': 'the practice form is told apart by its fill and named by its title',
   '--attention-border': 'under 3:1 in light, where the card is known by its fill and its title',
   '--attention-rule': 'hairlines only separate the card’s rows and parts',
   '--upcoming-segment': 'a still skeleton, or a fill behind words that carry the meaning',
@@ -283,6 +282,17 @@ const EXEMPT: Record<string, string> = {
   '--blank-line': 'faint lines on that sheet, where its words will go',
   '--brand-line': 'a line on its way on the brand ground, said in words to screen readers',
   '--brand-line-coming': 'the fill of that line',
+  ...Object.fromEntries(
+    [
+      '--fold-near',
+      '--fold-far',
+      '--fold-far-flown',
+      '--fold-keel',
+      '--fold-corner',
+      '--fold-corner-far',
+      '--fold-shadow',
+    ].map((name) => [name, 'a side of the paper plane, a picture of what’s said beside it']),
+  ),
 };
 
 const channel = (hex: string, index: number) => {
@@ -303,7 +313,7 @@ describe('contrast, WCAG 2.2 AA', () => {
   });
 
   it.each([
-    ['light', light, [...PAIRS, ...ON_THE_CARD]],
+    ['light', light, [...PAIRS, ...ON_THE_CARD, ...ON_THE_SITE]],
     ['dark', dark, PAIRS],
     ['dark, on the card that needs the person', card, [...PAIRS, ...ON_THE_CARD]],
   ])('passes for every pair in %s', (theme, values, pairs) => {

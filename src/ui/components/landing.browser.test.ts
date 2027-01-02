@@ -6,9 +6,9 @@ import '../tokens.css';
 import landing from './landing.module.css';
 
 /*
- * Words written in on the highlighter, as they're drawn (DESIGN 5.4, the resume step's read; DESIGN
- * 6, a draft just written): read from the picture, as Firefox drew the same styles as solid bars
- * over the words where Chromium drew the words.
+ * Words written in on the highlighter, as they're drawn (DESIGN 6, a draft just written): read from
+ * the picture, as Firefox drew the same styles as solid bars over the words where Chromium drew the
+ * words.
  */
 
 afterEach(() => {
@@ -16,15 +16,15 @@ afterEach(() => {
 });
 
 /** Words written in on their mark, held where the mark is `wiped` of the way off them, or on them. */
-async function held(kind: 'typed' | 'written', theme: 'light' | 'dark', wiped: number) {
+async function held(theme: 'light' | 'dark', wiped: number) {
   await withMotion();
   const ground = document.createElement('p');
   ground.dataset['theme'] = theme;
   ground.style.cssText =
     'margin: 0; padding: 12px; width: 300px; background: var(--panel); color: var(--panel-text); font: 600 20px Arial';
   const mark = document.createElement('span');
-  mark.className = `${landing['landing'] ?? ''} ${landing[kind] ?? ''}`;
-  // Each on one line, as a box's words and a draft's line are.
+  mark.className = `${landing['landing'] ?? ''} ${landing['written'] ?? ''}`;
+  // On one line, as a draft's are.
   mark.style.cssText =
     '--letters: 20; --line-letters: 20; display: inline-block; white-space: nowrap';
   const ink = document.createElement('span');
@@ -65,9 +65,9 @@ function shareOf(
   return is / all;
 }
 
-describe.each(['typed', 'written'] as const)('words %s in on the highlighter', (kind) => {
+describe('words written in on the highlighter', () => {
   it.each(['light', 'dark'] as const)('are ink on the yellow all along, in %s', async (theme) => {
-    const picture = await held(kind, theme, 0);
+    const picture = await held(theme, 0);
 
     expect(shareOf(picture, [0.05, 0.95], YELLOW)).toBeGreaterThan(0.4);
     const ink = shareOf(picture, [0.05, 0.95], INK);
@@ -79,7 +79,7 @@ describe.each(['typed', 'written'] as const)('words %s in on the highlighter', (
     'are the page’s own where the yellow has gone, and ink where it hasn’t, in %s',
     async (theme) => {
       // Halfway through a wipe that eases the same in as out, the edge is halfway across.
-      const picture = await held(kind, theme, 0.5);
+      const picture = await held(theme, 0.5);
       const [gone, still] = [
         [0.05, 0.44],
         [0.56, 0.95],

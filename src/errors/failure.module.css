@@ -4,6 +4,9 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+
+  /* Brought into the window as it appears, clear of its edge. */
+  scroll-margin-block-end: var(--space-4);
 }
 
 /* An error's words wrap as running text (DESIGN.md section 6, "Error states"), to the width they

@@ -1,13 +1,14 @@
-/* "Pin it" (SPEC 4.1, step 6), as the onboarding reference draws its steps: each with its number,
-   or once pinned its check, in a 22px disc. Every value comes from tokens.css. */
+/* "Your toolbar" (SPEC 4.1, step 6; DESIGN.md section 7, "Setup on their own paper"): its two steps,
+   each with its number, or once pinned its check, in a 22px disc, and the desk. Every value comes
+   from tokens.css. */
 
 .steps {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  margin: 0;
+  margin: var(--space-8) 0 0;
   padding: 0;
-  font: var(--type-row);
+  font: var(--type-step-note);
   list-style: none;
 }
 
@@ -54,46 +55,54 @@
   stroke-linejoin: round;
 }
 
+/* What it's waiting for, and the way on without it under that. */
+.waits {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: start;
+  margin-top: var(--space-8);
+}
+
 .note {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  margin: 0;
-  color: var(--panel-muted);
-  font: var(--type-small);
+  margin: var(--space-8) 0 0;
+  color: var(--muted-on-wall);
+  font: var(--type-step-note);
 }
 
-/* Breathes while the page listens for the pin (DESIGN 5.4): it goes with the pin, and it's still
-   with reduced motion. */
-.listening {
-  flex: none;
-  width: var(--step-dot);
-  height: var(--step-dot);
-  border-radius: var(--radius-pill);
-  background: var(--accent);
-  animation: breathe var(--moment-breathe) var(--ease-in-out) infinite alternate;
+/* The toolbar runs off the window's right edge, as their own does, and its menu hangs over their
+   paper. */
+.desk {
+  --own-paper-height: clamp(380px, 74vh - 110px, 530px);
+
+  position: relative;
+  min-height: min(620px, 66vh);
 }
 
-@keyframes breathe {
-  to {
-    opacity: 0.35;
-  }
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-5);
-  align-items: center;
-}
-
-/* Said to screen readers; the title shows it to everyone else. */
-.said {
+.own {
   position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  clip-path: inset(50%);
+  top: calc(var(--pin-toolbar) - var(--space-3));
+  left: 4%;
+  width: min(var(--own-paper-width), 78%);
+  rotate: -3deg;
+}
+
+.desk .drawing {
+  position: absolute;
+  top: 0;
+  right: calc(-1 * var(--step-edge));
+  left: 0;
+}
+
+@media (width <= 1000px) {
+  .desk {
+    min-height: 0;
+  }
+
+  .own {
+    display: none;
+  }
+
+  .desk .drawing {
+    position: relative;
+  }
 }

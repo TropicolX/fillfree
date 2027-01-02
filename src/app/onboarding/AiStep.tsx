@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CHATGPT_CONNECTION_ID } from '../../ai/chatgpt/connect';
 import type { Connection } from '../../ai/connection';
 import type { Connections } from '../../ai/connections';
@@ -9,51 +9,27 @@ import { ERRORS } from '../../errors/errors';
 import { ErrorCode } from '../../errors/Failure';
 import { Trouble } from '../../errors/Trouble';
 import { capitalized } from '../../lib/text';
+import type { Profile } from '../../profiles/profile';
 import type { SettingsRepository } from '../../storage/settings';
+import { Highlighter } from '../../ui/components/Brand';
 import { Button } from '../../ui/components/Button';
 import { ConnectCard } from '../../ui/components/ConnectCard';
-import { Menu, MenuTrigger, type MenuGroup } from '../../ui/components/Menu';
+import { useLongWait } from '../../ui/components/long-wait';
+import { Menu, MenuTrigger } from '../../ui/components/Menu';
+import { WaitWords } from '../../ui/components/Waiting';
+import { AskSheet } from './AskSheet';
 import styles from './ai-step.module.css';
+import { inUseWords } from './ai-words';
 import { ChatGptCard } from './ChatGptCard';
 import { ChromeAiCard } from './ChromeAiCard';
+import desk from './desk.module.css';
 import { useEnterToContinue } from './enter';
+import { lockIcon } from './lock-icon';
 import { OpenRouterCard } from './OpenRouterCard';
-
-const CHROME = 'Chrome’s built-in AI';
-
-/** Whether a connection has a card of its own among the four, rather than one after them. */
-const hasItsOwnCard = ({ id, kind }: Connection) =>
-  kind === 'chatgpt' || kind === 'gemini' || kind === 'chrome-ai' || id === FREE_CONNECTION_ID;
-
-/** A connection made another way, such as with a pasted key, on a card after the others. */
-const OTHER_CARDS: Readonly<Record<Connection['kind'], { title: string; inUse: string }>> = {
-  ollama: { title: 'Ollama', inUse: 'on this computer' },
-  'lm-studio': { title: 'LM Studio', inUse: 'on this computer' },
-  local: { title: 'Your local model server', inUse: 'on this computer' },
-  compatible: { title: 'Your endpoint', inUse: 'at its address' },
-  openai: { title: 'Your OpenAI key', inUse: 'with your key' },
-  anthropic: { title: 'Your Anthropic key', inUse: 'with your key' },
-  openrouter: { title: 'Your OpenRouter key', inUse: 'with your key' },
-  // These have cards of their own; the entries keep the table whole.
-  chatgpt: { title: 'Your ChatGPT plan', inUse: 'on your ChatGPT plan' },
-  gemini: { title: 'A free Gemini key', inUse: 'with your key' },
-  'chrome-ai': { title: CHROME, inUse: 'on this computer' },
-};
-
-/** A way in, in its place on the step, and whether it's the person's now. */
-interface Way {
-  key: string;
-  chosen: boolean;
-  /** Whether they'd connected it and its sign-in isn't here, as after a restore. */
-  isSignedOut?: boolean;
-  card: ReactNode;
-}
-
-/**
- * A way in after the two the step leads with: a row of the list under its title. Chosen while the
- * others are folded away, that title is gone too, so its own heading is the step's next level.
- */
-const row = (alone: boolean) => ({ shape: 'row', level: alone ? 2 : 3 }) as const;
+import { OwnPaper } from './OwnPaper';
+import { doubtsOf, type ResumeState } from './ResumeStep';
+import { Acts, StepPage } from './StepPage';
+import step from './step.module.css';
 
 /** How the person's AI reading the resume for what code missed is going (SPEC 4.1, step 3). */
 export type AiRead =
@@ -65,24 +41,34 @@ export type AiRead =
 /** Your AI's read of the resume, when it failed: it's tried again later. */
 const RESUME_UNREAD = aiWords('aiResumeRead', { name: 'Your AI' });
 
-/** What the step says about it, in a line under the cards. */
+/** What came of it: what it added is on their paper, in the colour of what they've yet to read. */
 function readWords(read: AiRead): string {
   switch (read.status) {
-    case 'idle':
-      return '';
-    case 'reading':
-      return 'Your AI is reading your resume for what fillfree missed.';
     case 'read':
       return read.filled === 0
-        ? 'Your AI read your resume. There was nothing more to fill in.'
-        : read.filled === 1
-          ? 'Your AI filled in 1 part of your profile. You’ll check it in step 3.'
-          : `Your AI filled in ${String(read.filled)} parts of your profile. You’ll check them in step 3.`;
-    case 'failed': {
-      const { title, body } = RESUME_UNREAD;
-      return `${title}. ${body}`;
-    }
+        ? 'Your AI read your resume too. Nothing was missing.'
+        : `Your AI added ${read.filled === 1 ? 'a line' : `${String(read.filled)} lines`} to your resume. You’ll check ${read.filled === 1 ? 'it' : 'them'} in step 3.`;
+    case 'failed':
+      return 'Your resume’s fine. Your AI couldn’t read it this time.';
+    case 'idle':
+    case 'reading':
+      return '';
   }
+}
+
+/** A line on their AI reading their resume, said as it starts, past a moment, and as it ends. */
+function ReadLine({ read }: { read: AiRead }) {
+  const isLong = useLongWait(read.status === 'reading');
+  return (
+    <>
+      <p role="status" className={styles['read']}>
+        {read.status === 'reading'
+          ? isLong && <WaitWords>Your AI is reading your resume for what fillfree missed</WaitWords>
+          : readWords(read)}
+      </p>
+      {read.status === 'failed' && <ErrorCode error={RESUME_UNREAD} step="resume" />}
+    </>
+  );
 }
 
 /**
@@ -91,46 +77,50 @@ function readWords(read: AiRead): string {
  */
 const way = (kind: ProviderKind) => ({ id: kind, label: capitalized(PROVIDERS[kind].name) });
 
-/** The other ways in, grouped as SPEC 2.3 groups them: providers 4 and 5. */
-const MORE_WAYS: readonly MenuGroup[] = [
-  {
-    title: 'A model on this computer',
-    items: [way('ollama'), way('lm-studio'), way('local')],
-  },
-  {
-    title: 'Your own key',
-    items: [way('openai'), way('anthropic'), way('gemini'), way('openrouter'), way('compatible')],
-  },
-];
+const LOCAL = [way('ollama'), way('lm-studio'), way('local')];
+const WITH_A_KEY = [way('openai'), way('anthropic'), way('openrouter'), way('compatible')];
+
+const toConnect = (kind: string | number) => {
+  location.assign(`#/connect/${kind}`);
+};
 
 /**
- * Onboarding's AI step (SPEC 4.1, step 2): the ways in, in SPEC 2.3's order, each with one plain
- * line. The two it recommends lead, side by side, the answers to one question: the person's
- * ChatGPT plan, or else OpenRouter's free models. The others are a list under them, folded under
- * "Other ways to connect" until it's pressed: a free Gemini key, Chrome's built-in AI, and "More
- * ways" to the other connect pages. ChatGPT, OpenRouter and Chrome's built-in AI connect in place.
- * The way on is "No AI for now?", what still works and "Go on without AI" until something is
- * connected, and "Continue" once it is, in the same place. `onConnected` marks the step done, as soon as something is connected, whether here or
- * before; it gets the connection when one is made on this screen. Cards
- * for what's `fresh`, connected on this visit, play SPEC 4.1's medium moment. Under the cards, a
- * line says what the person's AI is doing with their resume (`aiRead`).
+ * Setup's AI step (SPEC 4.1, step 2): their plan or free models, side by side with what an AI is
+ * for, an employer's question waiting for its answer (DESIGN.md section 7, "Setup on their own
+ * paper"). The other ways in are a press away, and so is going on with none. ChatGPT, OpenRouter
+ * and Chrome's built-in AI connect in place. Once one is connected the step says so, and “Use
+ * something else” leads back to the ways. Their paper goes on filling beside it, from a resume
+ * still being read and from what their AI finds in it (`aiRead`).
+ *
+ * `onConnected` marks the step done, as soon as something is connected, whether here or before; it
+ * gets the connection when one is made on this screen.
  */
 export function AiStep({
+  bar,
+  own,
+  resume,
   connections,
   settings,
   fresh,
   aiRead = { status: 'idle' },
+  startsOpen = false,
   onConnected,
   onWithoutAi,
   onContinue,
   continueWords = 'Continue',
 }: {
+  bar: ReactNode;
+  /** The profile their resume filled, as it's kept now. */
+  own?: Profile | undefined;
+  resume: ResumeState;
   connections: Connections;
   settings: Pick<SettingsRepository, 'get' | 'set'>;
   /** The connections made on this visit to the step, here or on a connect page. */
   fresh: readonly string[];
   /** How the person's AI reading their resume is going. */
   aiRead?: AiRead;
+  /** Whether it opens on the ways in, though one is connected: from Settings, to connect another. */
+  startsOpen?: boolean;
   onConnected: (here?: Connection) => void;
   onWithoutAi: () => void;
   onContinue: () => void;
@@ -138,23 +128,13 @@ export function AiStep({
   continueWords?: string;
 }) {
   const [list, setList] = useState<readonly Connection[]>();
+  /** The one fillfree uses, which the step's words are about. */
+  const [inUse, setInUse] = useState<Connection>();
   const [unread, setUnread] = useState(false);
-  /** The ones they'd connected whose key or sign-in isn't here, by their ids. */
-  const [signedOut, setSignedOut] = useState<ReadonlySet<string>>(new Set());
   const [news, setNews] = useState('');
-  // Once an AI is connected, the ways not chosen fold away under "Use a different AI".
-  const [othersOpen, setOthersOpen] = useState(false);
-  // The ways after the two it leads with, a press away (DESIGN 6, "The AI step asks one question
-  // first").
-  const [listOpen, setListOpen] = useState(false);
-  const grid = useId();
-  const listId = useId();
-  /** Connected on this screen just now: "Continue" takes focus from the card that did it. */
-  const [justConnected, setJustConnected] = useState(false);
-  const continueButton = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (justConnected) continueButton.current?.focus();
-  }, [justConnected]);
+  const [showing, setShowing] = useState<'ways' | 'others' | undefined>(
+    startsOpen && fresh.length === 0 ? 'ways' : undefined,
+  );
   // An AI connected before, here or anywhere else, means the step is done: "finish setting up"
   // shouldn't ask for one the person has.
   const markDone = useRef(onConnected);
@@ -163,12 +143,11 @@ export function AiStep({
   });
   useEffect(() => {
     let shown = true;
-    Promise.all([connections.connected(), connections.list()]).then(
-      ([found, all]) => {
+    Promise.all([connections.connected(), connections.default()]).then(
+      ([found, standing]) => {
         if (!shown) return;
-        const here = new Set(found.map(({ id }) => id));
-        setSignedOut(new Set(all.map(({ id }) => id).filter((id) => !here.has(id))));
         setList(found);
+        setInUse(standing);
         if (found.length > 0) markDone.current();
       },
       () => {
@@ -180,245 +159,223 @@ export function AiStep({
     };
   }, [connections]);
   const connected = list ?? [];
-  const any = connected.length > 0;
-  useEnterToContinue(onContinue, any);
-  if (unread) return <Trouble page error={ERRORS.aiRead} step="ai" />;
-  // The connections take a moment to read, and a card that changes as they arrive would jump.
-  if (list === undefined) return null;
-  const has = (kind: Connection['kind']) =>
-    connected.some((connection) => connection.kind === kind);
-  /** A card connected on this screen: it shows, the step is done, and "Continue" takes focus. */
-  const connectedHere = (connection: Connection, news: string) => {
+  const isConnected = connected.length > 0 && showing === undefined;
+  useEnterToContinue(onContinue, isConnected);
+
+  const paper = (
+    <>
+      <OwnPaper
+        className={desk['own']}
+        profile={resume.status === 'reading' ? undefined : own}
+        unsure={doubtsOf(resume, own)}
+        isComing={resume.status === 'reading'}
+      />
+      <AskSheet className={desk['front']} />
+    </>
+  );
+  if (unread) {
+    return (
+      <StepPage bar={bar} title="pick your AI." desk={paper}>
+        <Trouble error={ERRORS.aiRead} step="ai" />
+      </StepPage>
+    );
+  }
+
+  const has = (kind: Connection['kind']) => connected.find((each) => each.kind === kind);
+  const plan = connected.find(({ id }) => id === CHATGPT_CONNECTION_ID);
+  const free = connected.find(({ id }) => id === FREE_CONNECTION_ID);
+  /** One connected on this screen: the step says so, and is done. */
+  const connectedHere = (connection: Connection) => {
     setList((shown) => [...(shown ?? []).filter(({ id }) => id !== connection.id), connection]);
-    setJustConnected(true);
-    setNews(news);
+    setInUse(connection);
+    setShowing(undefined);
+    setNews('');
     onConnected(connection);
   };
-
-  // Once something is connected, it leads, and the ways not chosen fold away until asked for. One
-  // of theirs that's signed out stays, as "Sign in again" in Settings leads here.
-  const folded = any && !othersOpen;
-  // The ways in, in SPEC 2.3's order, each with whether it's the person's now: first the two it
-  // recommends, the plan they pay for or else free models, then the others, a list under them.
-  const lead: Way[] = [
-    {
-      key: 'chatgpt',
-      chosen: has('chatgpt'),
-      isSignedOut: signedOut.has(CHATGPT_CONNECTION_ID),
-      card: (
+  const ways = (
+    <div
+      key="ways"
+      className={`${styles['ways'] ?? ''} ${step['comes'] ?? ''}`}
+      hidden={showing === 'others' || isConnected}
+    >
+      <div className={styles['cell']}>
         <ChatGptCard
           connections={connections}
           settings={settings}
-          connected={has('chatgpt')}
-          beside={!folded}
-          celebrate={fresh.includes(CHATGPT_CONNECTION_ID)}
+          connected={plan !== undefined}
           say={setNews}
-          onConnected={(connection) => {
-            connectedHere(connection, 'ChatGPT connected. fillfree is using your plan.');
-          }}
+          onConnected={connectedHere}
         />
-      ),
-    },
-    {
-      key: 'openrouter',
-      chosen: connected.some(({ id }) => id === FREE_CONNECTION_ID),
-      isSignedOut: signedOut.has(FREE_CONNECTION_ID),
-      card: (
+      </div>
+      <div className={styles['cell']}>
         <OpenRouterCard
           connections={connections}
-          connected={connected.some(({ id }) => id === FREE_CONNECTION_ID)}
-          beside={!folded}
-          celebrate={fresh.includes(FREE_CONNECTION_ID)}
+          connected={free !== undefined}
           say={setNews}
-          onConnected={(connection) => {
-            connectedHere(connection, 'OpenRouter connected. fillfree is using its free models.');
-          }}
+          onConnected={connectedHere}
         />
-      ),
-    },
-  ];
-  const others: Way[] = [
-    {
-      key: 'gemini',
-      chosen: has('gemini'),
-      card: (
-        <ConnectCard
-          {...row(folded && has('gemini'))}
-          title="A free Gemini key"
-          // What Google's free tier does with what it's sent is its cost, so its line says it,
-          // before the button. The key's page says it whole, and what to do about it, before a
-          // key is pasted.
-          line="Free from Google, which may use what you send."
-          look={has('gemini') ? 'connected' : 'open'}
-          inUse="with your key"
-          celebrate={fresh.includes('gemini')}
-          action={
-            <Button
-              variant="secondary"
-              onPress={() => {
-                location.assign('#/connect/gemini');
-              }}
-            >
-              Set it up
-            </Button>
-          }
-        />
-      ),
-    },
-    {
-      key: 'chrome-ai',
-      chosen: has('chrome-ai'),
-      card: (
-        <ChromeAiCard
-          place={row(folded && has('chrome-ai'))}
-          connections={connections}
-          connected={has('chrome-ai')}
-          celebrate={fresh.includes('chrome-ai')}
-          say={setNews}
-          onConnected={(connection) => {
-            connectedHere(
-              connection,
-              'Chrome’s built-in AI connected. fillfree gives it small tasks.',
-            );
-          }}
-        />
-      ),
-    },
-    ...connected
-      .filter((connection) => !hasItsOwnCard(connection))
-      .map((connection) => {
-        const { title, inUse } = OTHER_CARDS[connection.kind];
-        return {
-          key: connection.id,
-          chosen: true,
-          card: (
-            <ConnectCard
-              {...row(folded)}
-              title={title}
-              line={`The model ${connection.model}`}
-              look="connected"
-              inUse={inUse}
-              celebrate={fresh.includes(connection.id)}
-            />
-          ),
-        };
-      }),
-    {
-      key: 'more',
-      chosen: false,
-      card: (
-        // The ways in for fewer people, under one button.
-        <ConnectCard
-          {...row(false)}
-          title="More ways"
-          line="A model on this computer, or your own key."
-          look="quiet"
-          action={
-            <MenuTrigger>
-              <Button variant="secondary">Choose one</Button>
-              <Menu
-                label="More ways to connect an AI"
-                items={MORE_WAYS}
-                onAction={(kind) => {
-                  location.assign(`#/connect/${kind}`);
-                }}
-              />
-            </MenuTrigger>
-          }
-        />
-      ),
-    },
-  ];
-  // The others show once asked for, and always where the one in use is among them, which is then
-  // under their own title as before.
-  const otherInUse = others.some(({ chosen }) => chosen);
-  const listShown = listOpen || otherInUse;
-  // Each way keeps its place, folded or not, so none is drawn afresh and loses what it was saying,
-  // such as ChatGPT's notice on the plan it's using.
-  const place =
-    (other: boolean) =>
-    ({ key, chosen, isSignedOut = false, card }: Way) => (
-      <div
-        key={key}
-        className={styles['cell']}
-        hidden={(folded && !chosen && !isSignedOut) || (other && !listShown)}
-      >
-        {card}
       </div>
-    );
-
+      <div className={styles['or']}>
+        <span>Or</span>
+        <Button
+          variant="secondary"
+          onPress={() => {
+            setShowing('others');
+          }}
+        >
+          Other ways
+        </Button>
+        {connected.length === 0 ? (
+          <Button variant="secondary" onPress={onWithoutAi}>
+            Go on without AI
+          </Button>
+        ) : (
+          <Button
+            variant="secondary"
+            onPress={() => {
+              // Here only to connect another: with none wanted after all, there's nothing to stay for.
+              if (startsOpen && fresh.length === 0) onContinue();
+              else setShowing(undefined);
+            }}
+          >
+            Keep the one you have
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+  const gemini = has('gemini');
+  const local = connected.find(({ kind }) => PROVIDERS[kind].local && kind !== 'chrome-ai');
+  const keyed = connected.find(
+    ({ id, kind }) => id !== FREE_CONNECTION_ID && WITH_A_KEY.some((each) => each.id === kind),
+  );
+  const others = (
+    <div
+      key="others"
+      className={`${styles['few'] ?? ''} ${step['comes'] ?? ''}`}
+      hidden={showing !== 'others'}
+    >
+      <ConnectCard
+        small
+        title="A free Gemini key"
+        // What Google's free tier does with what it's sent is its cost, so its line says it, before
+        // the button. The key's page says it whole, and what to do about it, before one is pasted.
+        line="Make one on Google’s page and paste it here. Google may use what you send."
+        look={gemini === undefined ? 'open' : 'connected'}
+        inUse="with your key"
+        action={
+          <Button
+            variant="secondary"
+            onPress={() => {
+              toConnect('gemini');
+            }}
+          >
+            Use a Gemini key
+          </Button>
+        }
+      />
+      <ChromeAiCard
+        connections={connections}
+        connected={has('chrome-ai') !== undefined}
+        say={setNews}
+        onConnected={connectedHere}
+      />
+      <ConnectCard
+        small
+        title="A model on this computer"
+        line="For Ollama, LM Studio and others."
+        look={local === undefined ? 'open' : 'connected'}
+        inUse={local?.model}
+        action={
+          <MenuTrigger>
+            <Button variant="secondary">Connect it</Button>
+            <Menu label="A model on this computer" items={LOCAL} onAction={toConnect} />
+          </MenuTrigger>
+        }
+      />
+      <ConnectCard
+        small
+        title="Your own key"
+        line="From OpenAI, Anthropic or another company."
+        look={keyed === undefined ? 'open' : 'connected'}
+        inUse={keyed === undefined ? undefined : capitalized(PROVIDERS[keyed.kind].name)}
+        action={
+          <MenuTrigger>
+            <Button variant="secondary">Paste a key</Button>
+            <Menu label="Your own key" items={WITH_A_KEY} onAction={toConnect} />
+          </MenuTrigger>
+        }
+      />
+    </div>
+  );
+  const readLine = aiRead.status !== 'idle' && <ReadLine read={aiRead} />;
+  const isJustConnected = inUse !== undefined && fresh.includes(inUse.id);
   return (
-    <>
-      <div id={grid} className={styles['ways']} data-folded={folded ? '' : undefined}>
-        <div className={styles['lead']}>{lead.map(place(false))}</div>
-        <div id={listId} className={styles['others']}>
-          {/* The rest a press away, on a line under the two answers. Where the one in use is
-              among the rest, they show under their own title. */}
-          {otherInUse ? (
-            <h2 className={styles['othersTitle']} hidden={folded}>
-              Other ways
-            </h2>
-          ) : (
-            <div className={styles['fold']} hidden={folded}>
-              <h2 className={styles['foldTitle']}>
-                <Button
-                  variant="link"
-                  aria-expanded={listOpen}
-                  aria-controls={listId}
-                  onPress={() => {
-                    setListOpen((open) => !open);
-                  }}
-                >
-                  Other ways to connect
-                </Button>
-              </h2>
-            </div>
-          )}
-          {others.map(place(true))}
-        </div>
-      </div>
-      {aiRead.status !== 'idle' && (
-        <div className={styles['read']}>
-          <p className={styles['reading']}>{readWords(aiRead)}</p>
-          {aiRead.status === 'failed' && <ErrorCode error={RESUME_UNREAD} step="resume" />}
-        </div>
-      )}
-      {!any && (
-        <div className={styles['actions']}>
-          {/* No AI is a way on too, saying what still works (SPEC 4.1, step 3). */}
-          <p className={styles['without']}>
-            <strong>No AI for now?</strong> fillfree still fills everything it knows and asks you
-            the rest.{' '}
-            <Button variant="link" inLine onPress={onWithoutAi}>
-              Go on without AI
-            </Button>
+    <StepPage
+      bar={bar}
+      state={isConnected ? 'connected' : (showing ?? 'ways')}
+      title={
+        isConnected ? (
+          <>
+            your AI is{' '}
+            <Highlighter size="setup" {...(isJustConnected ? { sweepAt: 0 as const } : {})}>
+              connected.
+            </Highlighter>
+          </>
+        ) : showing === 'others' ? (
+          'other ways.'
+        ) : (
+          'pick your AI.'
+        )
+      }
+      lead={
+        isConnected
+          ? `${inUseWords(inUse ?? connected[0])} You read every word before it goes.`
+          : showing === 'others'
+            ? undefined
+            : 'It writes your answers and letters from your own resume. Everything else works without one.'
+      }
+      desk={paper}
+      says={news}
+      footer={
+        showing === 'others' ? (
+          <Button
+            variant="link"
+            onPress={() => {
+              setShowing('ways');
+            }}
+          >
+            Back to the first two
+          </Button>
+        ) : isConnected ? (
+          readLine || undefined
+        ) : (
+          <p className={styles['private']}>
+            {lockIcon}
+            Your AI reads your resume once, then only what each question needs.
           </p>
-        </div>
-      )}
-      {any && (
-        <div className={styles['actions']}>
-          <Button variant="primary" onPress={onContinue} ref={continueButton}>
+        )
+      }
+    >
+      {isConnected && (
+        <Acts>
+          <Button variant="primary" big onPress={onContinue}>
             {continueWords}
           </Button>
           <Button
             variant="link"
-            aria-expanded={othersOpen}
-            aria-controls={grid}
+            big
             onPress={() => {
-              setOthersOpen((open) => !open);
+              setShowing('ways');
             }}
           >
-            Use a different AI
+            Use something else
           </Button>
-        </div>
+        </Acts>
       )}
-      <p role="status" className={styles['spoken']}>
-        {news}
-      </p>
-      {/* Its own region, so a connection's words and the reading's don't cut each other off. */}
-      <p role="status" className={styles['spoken']}>
-        {readWords(aiRead)}
-      </p>
-    </>
+      {/* Both stay while the other shows, so neither loses what it was saying. */}
+      {ways}
+      {others}
+    </StepPage>
   );
 }

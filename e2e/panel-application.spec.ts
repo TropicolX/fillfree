@@ -197,7 +197,7 @@ test('“Stop” takes the place of “Dashboard” while it fills, and “Fill 
 
   // The field under way is finished; the next isn't started.
   // The resume and three fields: the fill held open was the third.
-  await expect(runStatus(panel)).toHaveText('Stopped after 4 of 7 fields.');
+  await expect(runStatus(panel)).toHaveText('Stopped. 4 of 7 are in.');
   await expect(job.getByLabel('Email')).toHaveValue('alex.rivera@example.com');
   await expect(job.getByLabel('Phone')).toHaveValue('');
   const rest = panel.getByRole('button', { name: 'Fill the rest' });

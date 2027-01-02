@@ -1,0 +1,36 @@
+/* Their own sheet, to type the basics on (`BasicsForm.tsx`): flat, as what's typed on is. */
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 440px;
+  padding: var(--space-8);
+  border-radius: var(--radius-paper);
+  background: var(--document-paper);
+  color: var(--panel-text);
+  box-shadow: var(--paper-shadow-high);
+}
+
+.rule {
+  width: 100%;
+  height: var(--border-chosen);
+  margin: var(--space-1) 0 0;
+  border: 0;
+  background: var(--panel-text);
+}
+
+.job {
+  margin: 0;
+  font: var(--type-own-title);
+}
+
+.keep {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: flex-start;
+  margin-top: var(--space-2);
+}

@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
@@ -577,176 +577,6 @@ describe('the why card', () => {
     expect(Math.abs(link.top + link.height / 2 - (button.top + button.height / 2))).toBeLessThan(1);
   });
 
-  /** The card in a room 300 pixels tall, less than its chips need, as a short panel gives it. */
-  async function showInShortRoom() {
-    // Only a short window leaves the practice panel so little for its card.
-    const { innerWidth, innerHeight } = window;
-    onTestFinished(() => page.viewport(innerWidth, innerHeight));
-    await page.viewport(innerWidth, 640);
-    const host = document.createElement('div');
-    host.style.cssText = 'display: flex; flex-direction: column; width: 348px; height: 300px';
-    document.body.append(host);
-    root = createRoot(host);
-    root.render(
-      createElement(WhyCard, {
-        question: 'What are you looking for in your next role?',
-        onUse: vi.fn(),
-      }),
-    );
-  }
-  /** What scrolls the chips: the box their group is in. */
-  const scroller = () => {
-    const box = card().getByRole('button', { name: 'Growth' }).element()
-      .parentElement?.parentElement;
-    if (!box) throw new Error('The chips are in nothing.');
-    return box;
-  };
-  /** Which of its edges are marked as having more past them. */
-  const marked = () => ({
-    above: scroller().hasAttribute('data-above'),
-    below: scroller().hasAttribute('data-below'),
-  });
-
-  it('in less room than it needs, keeps its question and its button and scrolls its chips, marking the edge with more past it', async () => {
-    await showInShortRoom();
-    const button = card().getByRole('button', { name: 'Write it' });
-    await expect.element(button).toBeVisible();
-    await expect.poll(marked).toEqual({ above: false, below: true });
-    // The card is the room's height, its button inside it, and the chips scroll.
-    const outline = card().element().getBoundingClientRect();
-    expect(outline.height).toBe(300);
-    expect(button.element().getBoundingClientRect().bottom).toBeLessThan(outline.bottom);
-    expect(scroller().scrollHeight).toBeGreaterThan(scroller().clientHeight);
-
-    scroller().scrollTop = 40;
-    await expect.poll(marked).toEqual({ above: true, below: true });
-    scroller().scrollTop = scroller().scrollHeight;
-    await expect.poll(marked).toEqual({ above: true, below: false });
-  });
-
-  it('in less room than it needs, what “Say it” says comes into view under the box', async () => {
-    // A stand-in for the browser's recognition, on this device, that hears nothing.
-    class Hears {
-      lang = '';
-      interimResults = false;
-      continuous = true;
-      onresult = null;
-      onerror = null;
-      onend = null;
-      start() {
-        return undefined;
-      }
-      stop() {
-        return undefined;
-      }
-      abort() {
-        return undefined;
-      }
-    }
-    const host = document.createElement('div');
-    host.style.cssText = 'display: flex; flex-direction: column; width: 348px; height: 300px';
-    document.body.append(host);
-    root = createRoot(host);
-    root.render(
-      createElement(WhyCard, {
-        question: 'What are you looking for in your next role?',
-        speech: {
-          Class: Hears as unknown as RecognitionClass,
-          hearing: { kind: 'device' },
-          agreed: false,
-          onAgreed: () => undefined,
-        },
-        onUse: vi.fn(),
-      }),
-    );
-    const say = card().getByRole('button', { name: 'Say it' });
-    await expect.element(say).toBeVisible();
-    // The box is past the foot of what the card shows, so the microphone is pressed by keyboard.
-    say.element().focus();
-    await userEvent.keyboard('{Enter}');
-    const status = card()
-      .getByText('Listening on this device… fillfree keeps your words, never the sound.', {
-        exact: true,
-      })
-      .first();
-    await expect.element(status).toBeVisible();
-    // Inside what the card shows of its chips: it was under the fold of what scrolls, unseen.
-    const [shown, words] = [
-      scroller().getBoundingClientRect(),
-      status.element().getBoundingClientRect(),
-    ];
-    expect(words.top).toBeGreaterThanOrEqual(shown.top);
-    expect(words.bottom).toBeLessThanOrEqual(shown.bottom);
-  });
-
-  it('in a room it only just fits, what “Say it” says ends at the box’s end, with room under it', async () => {
-    class Hears {
-      lang = '';
-      interimResults = false;
-      continuous = true;
-      onresult = null;
-      onerror = null;
-      onend = null;
-      start() {
-        return undefined;
-      }
-      stop() {
-        return undefined;
-      }
-      abort() {
-        return undefined;
-      }
-    }
-    const host = document.createElement('div');
-    host.style.cssText = 'display: flex; flex-direction: column; width: 348px';
-    document.body.append(host);
-    root = createRoot(host);
-    root.render(
-      createElement(WhyCard, {
-        question: 'What are you looking for in your next role?',
-        speech: {
-          Class: Hears as unknown as RecognitionClass,
-          hearing: { kind: 'device' },
-          agreed: false,
-          onAgreed: () => undefined,
-        },
-        onUse: vi.fn(),
-      }),
-    );
-    const say = card().getByRole('button', { name: 'Say it' });
-    await expect.element(say).toBeVisible();
-    // Its own height, to the pixel: all of it fits, until one more line shows under the box.
-    host.style.height = `${String(Math.ceil(card().element().getBoundingClientRect().height))}px`;
-    expect(marked()).toEqual({ above: false, below: false });
-    await userEvent.click(say);
-    const status = card()
-      .getByText('Listening on this device… fillfree keeps your words, never the sound.', {
-        exact: true,
-      })
-      .first();
-    await expect.element(status).toBeVisible();
-    // The box now scrolls, by that line, and is at its end: nothing more under it, so no
-    // hairline there, and the line isn't against the box's edge (it stopped 5 pixels short,
-    // the box having got that much shorter as it began to scroll).
-    await expect.poll(marked).toEqual({ above: true, below: false });
-    const [shown, words] = [
-      scroller().getBoundingClientRect(),
-      status.element().getBoundingClientRect(),
-    ];
-    expect(shown.bottom - words.bottom).toBeGreaterThanOrEqual(4);
-  });
-
-  it('still marks the edge when the chips come back from the draft', async () => {
-    await showInShortRoom();
-    await tap('Growth');
-    await write();
-    await userEvent.click(card().getByRole('button', { name: 'Change my taps' }));
-    await expect.element(card().getByRole('button', { name: 'Growth' })).toBeVisible();
-    await expect.poll(marked).toEqual({ above: false, below: true });
-    scroller().scrollTop = scroller().scrollHeight;
-    await expect.poll(marked).toEqual({ above: true, below: false });
-  });
-
   it('writes a new draft in over its box a line at a time, then hands it to the box', async () => {
     await withMotion();
     show();
@@ -915,27 +745,20 @@ describe('the why card', () => {
     expect(getComputedStyle(draft.element()).color).not.toBe(UNSEEN);
   });
 
-  it('in less room than it needs, the draft’s box gets shorter, and its buttons stay in the card', async () => {
-    await showInShortRoom();
+  it('gives the draft its four lines, with no grip to drag, and says who wrote it', async () => {
+    show();
     await tap('Growth');
     await write();
     const draft = card().getByLabelText('The answer');
     await expect.element(draft).toBeVisible();
-    const outline = card().element().getBoundingClientRect();
-    expect(outline.height).toBe(300);
-    const use = card().getByRole('button', { name: 'Use this' }).element().getBoundingClientRect();
-    expect(use.bottom).toBeLessThan(outline.bottom);
-    // Shorter than the four lines it has with room, never under two.
     const box = draft.element();
-    const { lineHeight, paddingTop, paddingBottom } = getComputedStyle(box);
+    const { lineHeight, paddingTop, paddingBottom, resize } = getComputedStyle(box);
     const lines =
       (box.clientHeight - parseFloat(paddingTop) - parseFloat(paddingBottom)) /
       parseFloat(lineHeight);
-    expect(lines).toBeGreaterThanOrEqual(2);
-    expect(lines).toBeLessThan(4);
-    // It sizes with the card, so it has no grip of its own to drag.
-    expect(getComputedStyle(box).resize).toBe('none');
-    // Who wrote it is in the type a connect card's note is in, not the caption's 12 pixels.
+    expect(lines).toBeCloseTo(4, 0);
+    expect(resize).toBe('none');
+    // In the type a connect card's note is in, not the caption's 12 pixels.
     const note = card().getByText('From your taps. Change anything before you use it.').element();
     expect(getComputedStyle(note).fontSize).toBe('14px');
   });

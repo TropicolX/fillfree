@@ -65,7 +65,7 @@ describe('a run’s state in a sentence', () => {
       'Ready to fill 2 of 5 fields, and add a job. 1 is filled already.',
     ],
     [{ state: 'filling' } as const, 'Filling the form.'],
-    [{ state: 'stopped', filled: 2, total: 9 } as const, 'Stopped after 2 of 9 fields.'],
+    [{ state: 'stopped', filled: 2, total: 9 } as const, 'Stopped. 2 of 9 are in.'],
     [
       { state: 'filled', filled: 6, total: 9, yours: 3 } as const,
       'Filled 6 of 9 fields. 3 left for you.',
@@ -105,11 +105,11 @@ describe('a run’s state in a sentence', () => {
     ],
     [
       { state: 'stopped', filled: 5, total: 8, added: { jobs: 2, schools: 1 } } as const,
-      'Stopped after 5 of 8 fields, 2 jobs and a school.',
+      'Stopped. 5 of 8 are in, and 2 jobs and a school.',
     ],
     [
       { state: 'stopped', filled: 5, total: 8, added: { jobs: 0, schools: 1 } } as const,
-      'Stopped after 5 of 8 fields and a school.',
+      'Stopped. 5 of 8 are in, and a school.',
     ],
   ])('%o', (run, words) => {
     expect(statusOf(run)).toBe(words);

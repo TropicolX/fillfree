@@ -201,7 +201,7 @@ describe('a fill on a form that takes jobs and schools one at a time', () => {
       return result;
     };
     await app.fill();
-    expect(says()).toBe('Stopped after 3 of 5 fields and a job.');
+    expect(says()).toBe('Stopped. 3 of 5 are in, and a job.');
     expect(seen().proposed.map(({ asked, value }) => `${asked}: ${value}`)).toContain(
       'Experience: Harbour Pilot, Practice Studio',
     );

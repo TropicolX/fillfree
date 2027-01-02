@@ -4,7 +4,7 @@ import { giveResume } from './onboarding-steps';
 
 /*
  * A title's word on the highlighter keeps the highlighter's room from its first frame, so the
- * highlighter sweeps in as the word first shows.
+ * highlighter sweeps in once the word shows; and only a title with news has one.
  */
 
 // Its tests are of the motion itself, which the rest run without (playwright.config.ts).
@@ -29,27 +29,21 @@ function sweepAndWord(page: Page): Promise<{ sweep: string; shows: string }> {
     });
 }
 
-test('the welcome’s highlighter sweeps in as its line rises', async ({ page, extensionId }) => {
-  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/welcome`);
+const open = async (page: Page, extensionId: string, route: string) => {
+  await page.goto('about:blank');
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/${route}`);
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
-  expect(await sweepAndWord(page)).toEqual({ sweep: '0.1s', shows: '0.1s' });
-});
+};
 
-test('each step’s title sweeps its highlighter in as the title shows', async ({
-  page,
-  extensionId,
-}) => {
-  const open = async (route: string) => {
-    await page.goto(`chrome-extension://${extensionId}/onboarding.html#/${route}`);
-    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
-  };
-  await open('resume');
-  expect(await sweepAndWord(page)).toEqual({ sweep: '0s', shows: '0s' });
-  await giveResume(page);
-  for (const route of ['ai', 'profile', 'answers', 'practice', 'set']) {
-    await open(route);
-    expect(await sweepAndWord(page), route).toEqual({ sweep: '0s', shows: '0s' });
+test('only a title with news sweeps a highlighter in', async ({ page, extensionId }) => {
+  for (const route of ['welcome', 'resume', 'ai', 'profile', 'answers', 'pin', 'practice']) {
+    await open(page, extensionId, route);
+    await expect(page.locator('h1 [data-sweep]'), route).toHaveCount(0);
   }
+  await open(page, extensionId, 'resume');
+  await giveResume(page);
+  await open(page, extensionId, 'set');
+  expect(await sweepAndWord(page)).toEqual({ sweep: '0.3s', shows: '0s' });
 });
 
 test('practice done’s highlighter sweeps in with its headline', async ({ page, extensionId }) => {
@@ -68,5 +62,5 @@ test('practice done’s highlighter sweeps in with its headline', async ({ page,
     .selectOption('No');
   await form.getByRole('button', { name: 'Submit application' }).click();
   await expect(page).toHaveURL(/#\/practice-done$/);
-  expect(await sweepAndWord(page)).toEqual({ sweep: '0s', shows: '0s' });
+  expect(await sweepAndWord(page)).toEqual({ sweep: '0.3s', shows: '0s' });
 });

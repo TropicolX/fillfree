@@ -1,0 +1,31 @@
+/* What lies on setup's desk (DESIGN.md section 7, "Setup on their own paper"): their own paper, in
+   the same place on every step, and what a step puts in front of it. */
+
+.own {
+  position: absolute;
+  top: 2%;
+  left: 2%;
+  width: min(var(--own-paper-width), 78%);
+  rotate: -3deg;
+}
+
+/* A file over the page lifts it. */
+.own[data-over] {
+  rotate: -1deg;
+  scale: 1.03;
+}
+
+.front {
+  position: absolute;
+  right: 0;
+  bottom: 2%;
+  width: min(440px, 88%);
+  rotate: 2.4deg;
+}
+
+/* Under a part of the step, which has the narrow column to itself. */
+@media (width <= 1000px) {
+  .under {
+    display: none;
+  }
+}

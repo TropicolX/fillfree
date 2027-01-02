@@ -108,6 +108,17 @@ export async function exportData(db: AppDb, now = new Date()): Promise<ExportFil
   };
 }
 
+/** How far an import is, as one table is about to be put in. */
+export interface Importing {
+  table: string;
+  /** What's going into it, checked and brought up to date. */
+  rows: readonly unknown[];
+  /** How much of the whole was in before it, 0 to 1, by rows. */
+  done: number;
+  /** Everything that's coming, by table. */
+  every: Readonly<Record<string, readonly unknown[]>>;
+}
+
 /**
  * Replaces everything of the person's in `db` with the file's contents (all but
  * `KEPT_ON_RESTORE`), or changes nothing and throws ImportError.
@@ -117,7 +128,14 @@ export async function exportData(db: AppDb, now = new Date()): Promise<ExportFil
 export async function importData(
   db: AppDb,
   input: unknown,
-  { migrations = MIGRATIONS }: { migrations?: readonly Migration[] } = {},
+  {
+    migrations = MIGRATIONS,
+    tell,
+  }: {
+    migrations?: readonly Migration[];
+    /** Told as each table is about to be put in, in turn: which, of the ones with anything in them. */
+    tell?: (now: Importing) => void;
+  } = {},
 ): Promise<Record<string, number>> {
   const parsed = ExportFile.safeParse(input);
   if (!parsed.success) throw new ImportError('not-fillfree', 'This file isn’t a fillfree export.');
@@ -130,10 +148,16 @@ export async function importData(
   }
   const rows = await migrateRows(file, migrations);
   const restored = db.tables.filter((table) => !KEPT_ON_RESTORE.has(table.name));
+  const all = restored.reduce((sum, { name }) => sum + (rows[name]?.length ?? 0), 0);
   await db.transaction('rw', [...restored, db.board], async () => {
+    let done = 0;
     for (const table of restored) {
+      const coming = rows[table.name] ?? [];
+      if (coming.length > 0)
+        tell?.({ table: table.name, rows: coming, done: done / all, every: rows });
       await table.clear();
-      await table.bulkPut(rows[table.name] ?? []);
+      await table.bulkPut(coming);
+      done += coming.length;
     }
     await db.board.delete(LIST_AS_LEFT);
   });

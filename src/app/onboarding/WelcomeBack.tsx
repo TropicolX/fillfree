@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { VisuallyHidden } from 'react-aria-components';
 import { countryName } from '../../bank/standing';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
@@ -8,16 +9,16 @@ import { DOT } from '../../lib/text';
 import { figure } from '../../lib/written-in';
 import { Highlighter, Lockup } from '../../ui/components/Brand';
 import { Button } from '../../ui/components/Button';
+import { useHandsOn } from '../../ui/components/hand-on';
+import { Known } from '../../ui/components/Known';
 import { at } from '../../ui/components/moment';
 import moment from '../../ui/components/moment.module.css';
 import { useEnterToContinue } from './enter';
 import { FieldWall, type WallField } from './FieldWall';
 import type { Restored } from './restore';
-import rows from './so-far.module.css';
 import { useEased } from '../use-eased';
 import { broughtBack } from './welcome-back-words';
-import own from './welcome-back.module.css';
-import styles from './welcome.module.css';
+import styles from './welcome-back.module.css';
 
 /** Someone's things as a restore left them: whose, and how many of each. */
 export interface Back {
@@ -54,7 +55,8 @@ function useIsLate(isWaiting: boolean, late: number): boolean {
       setIsLate(false);
     };
   }, [isWaiting, late]);
-  return isLate;
+  // Never a moment past the wait itself: the timer's answer is cleared a frame after it ends.
+  return isLate && isWaiting;
 }
 
 /** What a shelf of the board is called on its field: a country, but for the two that aren't one. */
@@ -103,10 +105,24 @@ function fieldsOf(
   ];
 }
 
+/** Asks for the jobs again: gone once it has, so the headline takes the keyboard from it. */
+function Again({ onAgain }: { onAgain: () => void }) {
+  const part = useRef<HTMLSpanElement>(null);
+  useHandsOn(part);
+  return (
+    <span ref={part}>
+      <Button variant="link" onPress={onAgain}>
+        try again
+      </Button>
+    </span>
+  );
+}
+
 /**
  * What the welcome turns into once a backup is restored (DESIGN 7, "Welcome back"): a form as wide
  * as the page, filled in as things come, what was in the backup first and then the job board's
- * jobs, a field for each country, with how many are here counting up as the headline. So the
+ * jobs, a field for each country, with how many are here counting up as the headline and one field
+ * for all of them under the words, where the way on comes. So the
  * dashboard has all of them as it opens. Once they're here it's "you're set" for someone who has
  * been here: their name and the way on. An AI of theirs is the one field that stays empty, as a
  * backup has no keys and no sign-ins in it, with the way to connect it again. Where the board's
@@ -149,22 +165,21 @@ export function WelcomeBack({
   const whose = name === '' ? '' : `, ${name}`;
   /** The words of now, each fading in over the last. */
   const now = !isWaiting ? 'over' : isLate ? 'late' : filled === 1 ? 'fit' : 'jobs';
+  /** How many are here, of how many, once that's known. */
+  const count = all === undefined ? undefined : figure(Math.round(all * filled));
   /** The headline's: a count once there's one, and what goes on until then. */
   const [first, second] =
     filled === 0
       ? ['putting it', 'all back.']
-      : [
-          figure(Math.round((all ?? 0) * filled)),
-          filled === 1 ? 'jobs, all here.' : 'jobs and counting.',
-        ];
+      : [count ?? figure(0), filled === 1 ? 'jobs, all here.' : 'jobs and counting.'];
   return (
     <div className={styles['welcome']} data-surface="brand">
       <header className={styles['header']}>
         <Lockup />
         <span className={styles['tag']}>{`free${DOT}no account${DOT}your ai`}</span>
       </header>
-      <main className={own['main']}>
-        <div className={own['top']}>
+      <main className={styles['main']}>
+        <div className={styles['top']}>
           <h1
             ref={heading}
             tabIndex={-1}
@@ -173,7 +188,7 @@ export function WelcomeBack({
           >
             {isWaiting ? (
               <>
-                <span className={`${styles['line'] ?? ''} ${own['count'] ?? ''}`}>{first}</span>{' '}
+                <span className={`${styles['line'] ?? ''} ${styles['count'] ?? ''}`}>{first}</span>{' '}
                 <span key={second} className={`${styles['line'] ?? ''} ${moment['up'] ?? ''}`}>
                   {second}
                 </span>
@@ -187,7 +202,7 @@ export function WelcomeBack({
               </>
             )}
           </h1>
-          <div className={`${own['say'] ?? ''} ${moment['up'] ?? ''}`} {...at(1)}>
+          <div className={`${styles['say'] ?? ''} ${moment['up'] ?? ''}`} {...at(1)}>
             <p key={now} className={`${styles['lead'] ?? ''} ${moment['in'] ?? ''}`}>
               {now === 'over' &&
                 (hasFailed
@@ -196,8 +211,24 @@ export function WelcomeBack({
               {now === 'jobs' &&
                 `your backup is restored${whose}. now ${all === undefined ? 'every open job' : `all ${figure(all)} open jobs`}, so they’re there as you go in. you only wait for them once.`}
               {now === 'fit' && 'last thing: putting the ones that fit you best first.'}
-              {now === 'late' && 'this is taking a while. the rest can come while you look around.'}
+              {now === 'late' &&
+                (count === undefined || all === undefined
+                  ? 'this is taking a while. the jobs can come while you look around.'
+                  : `this is taking a while. ${count} of ${figure(all)} jobs are here, and the rest can come while you look around.`)}
             </p>
+            {isWaiting && (
+              <div className={styles['known']}>
+                <Known
+                  done={filled}
+                  label="open jobs"
+                  saying={
+                    count === undefined || all === undefined
+                      ? undefined
+                      : `${count} of ${figure(all)}`
+                  }
+                />
+              </div>
+            )}
             {isLate && (
               <Button variant="link" onPress={onDashboard}>
                 go in now
@@ -208,18 +239,11 @@ export function WelcomeBack({
                 <Button variant="cta" onPress={onDashboard}>
                   open the dashboard
                 </Button>
-                {hasFailed && (
-                  <Button variant="link" onPress={onAgain}>
-                    try again
-                  </Button>
-                )}
+                {hasFailed && <Again onAgain={onAgain} />}
               </div>
             )}
             {!isWaiting && mustReconnect && (
-              <span
-                className={`${styles['note'] ?? ''} ${own['note'] ?? ''} ${moment['up'] ?? ''}`}
-                {...at(3)}
-              >
+              <span className={`${styles['note'] ?? ''} ${moment['up'] ?? ''}`} {...at(3)}>
                 you’re signed out of your ai. backups never hold keys or sign-ins.{' '}
                 <Button variant="link" onPress={onConnect}>
                   connect it again
@@ -239,18 +263,10 @@ export function WelcomeBack({
             )}
           </div>
         </div>
-        {isWaiting && (
-          <div
-            className={rows['heard']}
-            role="progressbar"
-            aria-label="open jobs"
-            aria-valuenow={Math.round(filled * 100)}
-          />
-        )}
         <FieldWall label="what’s back" fields={fields} />
-        <p role="status" className={rows['heard']}>
+        <VisuallyHidden role="status">
           {isHere && !isWaiting ? 'every open job is here.' : ''}
-        </p>
+        </VisuallyHidden>
       </main>
     </div>
   );

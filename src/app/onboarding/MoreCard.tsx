@@ -1,7 +1,7 @@
-import type { RefObject } from 'react';
-import { Button } from '../../ui/components/Button';
+import type { ReactNode, RefObject } from 'react';
 import { Pills } from '../../ui/components/Pills';
 import { keysFor } from './AnswerCard';
+import { CardFoot } from './CardFoot';
 import styles from './answer-once.module.css';
 
 /** The card's two answers: their cards now, or "Prefer not to say" to each of them. */
@@ -20,6 +20,7 @@ export function MoreCard({
   picked,
   onPick,
   onLater,
+  unsaved,
   still = false,
 }: {
   question: RefObject<HTMLHeadingElement | null> | undefined;
@@ -27,14 +28,13 @@ export function MoreCard({
   picked: string | undefined;
   onPick: (choice: 'now' | 'not-say') => void;
   onLater: (() => void) | undefined;
+  /** That "Prefer not to say to all" wasn't saved, and the way to try again. */
+  unsaved?: ReactNode;
   still?: boolean;
 }) {
-  const asked =
-    'Some forms also ask about sexual orientation, being transgender, religion and pronouns. ' +
-    'Answer these now?';
+  const asked = 'Answer four more now?';
   return (
     <>
-      <span className={styles['label']}>More about you</span>
       {still ? (
         <p className={styles['question']}>{asked}</p>
       ) : (
@@ -43,6 +43,7 @@ export function MoreCard({
         </h2>
       )}
       <p className={styles['note']}>
+        Some forms also ask about sexual orientation, being transgender, religion and pronouns.
         fillfree fills them only where a form asks, and never shows them to an AI.
       </p>
       <Pills
@@ -55,14 +56,8 @@ export function MoreCard({
           onPick(id === 'now' ? 'now' : 'not-say');
         }}
       />
-      <div className={styles['foot']}>
-        {onLater !== undefined && (
-          <Button variant="link" onPress={onLater}>
-            Ask me when it comes up
-          </Button>
-        )}
-        <span className={styles['keys']}>{keysFor(CHOICES.length)}</span>
-      </div>
+      {unsaved}
+      <CardFoot onLater={onLater} keys={keysFor(CHOICES.length)} />
     </>
   );
 }

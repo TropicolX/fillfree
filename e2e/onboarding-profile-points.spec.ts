@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { addMissing, giveResume, storedSetting } from './onboarding-steps';
+import { addMissing, changeAnything, giveResume, storedSetting } from './onboarding-steps';
 import { putRecord, readStore } from './storage';
 
 /*
@@ -21,6 +21,7 @@ async function checkProfile(page: Page, extensionId: string, rest: object = {}) 
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/profile`);
   await page.reload();
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await changeAnything(page);
   return id;
 }
 
