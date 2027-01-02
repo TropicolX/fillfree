@@ -1,12 +1,14 @@
-import { realpathSync, writeFileSync } from 'node:fs';
+import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { basename, relative, resolve } from 'node:path';
 import { defineConfig } from 'wxt';
 import { ICON_SIZES, renderIcons, type IconSize } from './scripts/brand/render-icons';
 import { bundledPackages, type BundledPackage } from './scripts/build/bundled-packages';
 import { contentScriptsWithoutPageSignals } from './scripts/build/content-scripts-without-page-signals';
+import { helperProgram } from './scripts/build/helper-program';
 import { pdfjsWithoutDynamicImport } from './scripts/build/pdfjs-without-dynamic-import';
 import { renderBlockingScripts } from './scripts/build/render-blocking-scripts';
 import { zodWithoutEval } from './scripts/build/zod-without-eval';
+import { isOffered, PROGRAM_FILE } from './src/ai/desktop/offered';
 import { OPTIONAL_HOSTS, REQUIRED_HOSTS } from './src/permissions/hosts';
 
 /*
@@ -98,6 +100,13 @@ export default defineConfig({
       // gives the licence to the downloads (no type) and the notices too (Markdown).
       for (const [name, shipped] of SHIPPED_LICENCES) {
         files.push({ absoluteSrc: resolve(wxt.config.root, name), relativeDest: shipped });
+      }
+      // The helper program, for the file a person adds to Claude's app. Nothing here runs it.
+      if (isOffered(wxt.config.mode, process.env['WXT_HELPER'] ?? '')) {
+        const program = resolve(wxt.config.wxtDir, PROGRAM_FILE);
+        mkdirSync(wxt.config.wxtDir, { recursive: true });
+        writeFileSync(program, JSON.stringify(helperProgram(resolve(wxt.config.root, 'helper'))));
+        files.push({ absoluteSrc: program, relativeDest: PROGRAM_FILE });
       }
     },
     // What went into the build, beside it rather than in it: `pnpm notices` and e2e/notices read it.

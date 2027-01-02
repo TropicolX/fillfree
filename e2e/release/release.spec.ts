@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { PROGRAM_FILE } from '../../src/ai/desktop/offered';
 import { FIREFOX_ADDON_ID } from '../../wxt.config';
 import { FirefoxBidi } from '../firefox/bidi';
 import { buildFiles } from '../page-traces';
@@ -92,6 +93,14 @@ test('the release zips leave out the gallery and the harness, which are only for
       /(^|\/)(gallery|harness)[.-]/.test(name),
     );
     expect(pages, target).toEqual([]);
+  }
+});
+
+test('the release zips leave out the helper program, unless they were built to have it', () => {
+  for (const target of ['chrome', 'edge', 'firefox']) {
+    expect(entries(zipFor(target)).includes(PROGRAM_FILE), target).toBe(
+      process.env['WXT_HELPER'] === 'true',
+    );
   }
 });
 
