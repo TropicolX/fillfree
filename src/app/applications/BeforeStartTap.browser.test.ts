@@ -188,6 +188,13 @@ function show(
 
 const button = (name: string) => page.getByRole('button', { name, exact: true });
 
+it('has its choices quiet on the step’s card, as they are in the panel', async () => {
+  show([capture(WHY, 'why', ['1'])]);
+  const choice = button('The mission');
+  await expect.element(choice).toBeVisible();
+  expect(getComputedStyle(choice.element()).backgroundColor).toBe('rgb(241, 243, 251)');
+});
+
 describe('the tap cards asked before a queue starts', () => {
   it('asks a tap card inside the step’s card, and keeps its answer for the runs and on its shelf', async () => {
     const { kept, shelved, step } = show([capture(DRILL, 'how-you-work', ['1', '2'])]);

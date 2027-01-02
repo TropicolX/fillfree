@@ -7,7 +7,7 @@ import '../tokens.css';
 import '../base.css';
 import { withMotion } from '../browser-test-motion';
 import { Button } from './Button';
-import { OneForYou } from './OneForYou';
+import { Notice, OneForYou } from './OneForYou';
 import { Pills } from './Pills';
 
 /* A question the panel asks is on the panel itself, in both themes (DESIGN 5.1). */
@@ -43,6 +43,7 @@ async function drawn(theme: 'light' | 'dark') {
     tag: colours(card.getByText('One for you').element()),
     question: colours(card.getByText('Will you now or in the future need sponsorship?').element()),
     answer: colours(card.getByRole('button', { name: 'No' }).element()),
+    caption: colours(card.getByText('fillfree never guesses this.', { exact: false }).element()),
   };
   root.unmount();
   host.remove();
@@ -62,7 +63,28 @@ it('asks straight on the panel, its tag the one yellow thing, in light and in da
     'rgb(14, 15, 26)',
     'rgb(243, 245, 255)',
   ]);
+  expect([light.caption.words, dark.caption.words]).toEqual([
+    'rgb(91, 95, 122)',
+    'rgb(169, 176, 214)',
+  ]);
   expect([light.answer.fill, dark.answer.fill]).toEqual(['rgb(241, 243, 251)', 'rgb(35, 40, 71)']);
+});
+
+it('marks the title of something to know first as it does a question’s tag', async () => {
+  const root = createRoot(document.body.appendChild(document.createElement('div')));
+  onTestFinished(() => {
+    root.unmount();
+  });
+  flushSync(() => {
+    root.render(
+      createElement(Notice, { title: 'Before you use a free key', children: 'It may be read.' }),
+    );
+  });
+  const note = page.getByRole('region', { name: 'Before you use a free key' });
+  await expect.element(note.getByText('It may be read.')).toBeVisible();
+  const title = note.getByRole('heading', { level: 3 }).getByText('Before you use a free key');
+  expect(getComputedStyle(title.element()).backgroundColor).toBe('rgb(255, 228, 92)');
+  expect(getComputedStyle(note.element()).backgroundColor).toBe('rgba(0, 0, 0, 0)');
 });
 
 it('fills a picked answer from its own colour in dark', async () => {
