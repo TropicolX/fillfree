@@ -190,6 +190,14 @@ it('takes the next place where another program has the first', async () => {
   other.close();
 });
 
+it('takes a browser’s newest file in place of its last', async () => {
+  await end(run(CHROME));
+  const NEWER = { ...CHROME, id: 'chrome-again', key: 'newer-key' };
+  run(NEWER);
+  await expect.poll(() => at(ports[0], NEWER), OPEN).toBeTypeOf('object');
+  expect(await at(ports[0], CHROME)).toBe(401);
+});
+
 it('answers every browser it was connected in, until each turns it off, and then leaves nothing', async () => {
   const first = run(CHROME);
   await expect.poll(() => at(ports[0], CHROME), OPEN).toBeTypeOf('object');
