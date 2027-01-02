@@ -3,24 +3,27 @@ import type { Connection } from '../../ai/connection';
 import type { Connections } from '../../ai/connections';
 import type { Made } from '../../ai/first-to-answer';
 import { Button } from '../../ui/components/Button';
-import { ChatGptButton } from '../../ui/components/ChatGptButton';
 import { NeedsInternet } from '../../ui/components/Offline';
 import { Ended, Followed } from '../ai-sign-in/Followed';
+import { OWN_BUTTON } from '../ai-sign-in/own-button';
 import { useHandOver } from '../ai-sign-in/use-hand-over';
 import { useWayIn } from '../ai-sign-in/use-way-in';
 import type { Ending, WayIn } from '../ai-sign-in/way-in';
 import { SignedOutRow, type SignedOutRowProps } from './SignedOutRow';
 
-/** What the row says by the connection's name, as it's signed in to. */
-function saysOf(isBack: boolean, isSignedIn: boolean): string {
+/** What the row says by the connection's name, as it's signed in to, or added to Claude's app. */
+function saysOf(kind: Connection['kind'], isBack: boolean, isSignedIn: boolean): string {
   if (isBack) return 'Connected again.';
+  if (kind === 'desktop') {
+    return isSignedIn ? 'It’s in Claude.' : 'Connect it again and fillfree can use it.';
+  }
   return isSignedIn ? 'You’re signed in.' : 'Sign in again and fillfree can use it.';
 }
 
 /**
- * The row of a signed-out connection that's signed in to on its company's page: the sign-in's
- * followed from here, its steps under the row, and so is how it ended where it didn't connect.
- * ChatGPT's button is OpenAI's own.
+ * The row of a signed-out connection that's signed in to on its company's page, or is in Claude's
+ * own app: the way back's followed from here, its steps under the row, and so is how it ended where
+ * it didn't connect.
  */
 export function SignInRow({
   isNext,
@@ -56,6 +59,7 @@ export function SignInRow({
   });
   useHandOver(now, under, button);
 
+  const Own = OWN_BUTTON[row.connection.kind];
   const isUnderWay = now?.is === 'going' || isBack;
   const isIn = now?.is === 'going' && now.at > 0;
   const go = () => {
@@ -65,7 +69,7 @@ export function SignInRow({
   return (
     <SignedOutRow
       {...row}
-      says={saysOf(isBack, isIn)}
+      says={saysOf(row.connection.kind, isBack, isIn)}
       isSigningIn={isUnderWay}
       isSignedIn={isBack || isIn}
       under={
@@ -85,19 +89,17 @@ export function SignInRow({
         )
       }
     >
-      {now === undefined &&
-        !isBack &&
-        (row.connection.kind === 'chatgpt' ? (
-          <NeedsInternet alone>
-            <ChatGptButton {...again} />
-          </NeedsInternet>
-        ) : (
-          <NeedsInternet alone>
+      {now === undefined && !isBack && (
+        <NeedsInternet alone>
+          {Own !== undefined ? (
+            <Own {...again} />
+          ) : (
             <Button variant={isNext ? 'primary' : 'secondary'} {...again}>
               Sign in again
             </Button>
-          </NeedsInternet>
-        ))}
+          )}
+        </NeedsInternet>
+      )}
     </SignedOutRow>
   );
 }

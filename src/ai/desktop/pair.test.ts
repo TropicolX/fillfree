@@ -17,7 +17,8 @@ it('is made once and kept with the other keys, so a file downloaded again has th
   const first = await pairOf(mine, ORIGIN);
   expect(first).toMatchObject({ origin: ORIGIN });
   expect(await pairOf(mine, ORIGIN)).toEqual(first);
-  expect([...mine.kept]).toEqual([['provider:desktop:api-key', first.key]]);
+  // Not where a connection's own key is: with one there, it's taken for one that works.
+  expect([...mine.kept]).toEqual([['desktop:pair', first.key]]);
 });
 
 it('is another for every browser, with 32 random bytes the id says nothing of', async () => {

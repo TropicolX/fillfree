@@ -21,8 +21,9 @@ const first = createRef<HTMLButtonElement>();
 /** A place with a field of its own, what's pressed first, and then whatever there is at each turn. */
 function Place({ now }: { now: Now }) {
   useHandOver(now, part, first);
-  const names =
-    now?.is === 'going' ? ['Show me the tab', 'Stop'] : now ? ['Try again', 'Another way'] : [];
+  const going =
+    now?.is === 'going' && (now.press ? ['Open it', 'Stop'] : ['Show me the tab', 'Stop']);
+  const names = going || (now ? ['Try again', 'Another way'] : []);
   return createElement(
     'main',
     null,
@@ -74,6 +75,22 @@ describe('the keyboard, as a way in moves on', () => {
     expect(on()).toBe('Try again');
     to(undefined);
     expect(on()).toBe('Connect it');
+  });
+
+  it('goes from “Stop” to what’s theirs to do once there’s something, unless they’ve moved it', () => {
+    const to = show();
+    press('Connect it');
+    to({ is: 'going', at: 0 });
+    expect(on()).toBe('Stop');
+    const theirs = { is: 'going', at: 0, press: {} } as const;
+    to(theirs);
+    expect(on()).toBe('Open it');
+    // Shown again, as each look at it does: wherever they've taken it, it stays.
+    press('Stop');
+    to({ ...theirs });
+    expect(on()).toBe('Stop');
+    to({ ...theirs, at: 1 });
+    expect(on()).toBe('Open it');
   });
 
   it('stays where they’ve gone meanwhile', () => {

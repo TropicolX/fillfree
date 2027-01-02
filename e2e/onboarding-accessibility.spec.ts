@@ -102,7 +102,7 @@ for (const colorScheme of SCHEMES) {
     await button('Other ways').click();
     await expect(heading()).toHaveText('other ways.');
     await check('your AI, other ways');
-    await button('Back to the first two').click();
+    await button('Back to the first ones').click();
     await signInOn(page.getByRole('group', { name: 'Not paying?' }));
     await expect(heading()).toHaveText('it works.');
     await check('your AI, connected');

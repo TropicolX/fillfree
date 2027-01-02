@@ -631,6 +631,7 @@ test('setup’s AI step, opened from settings, has the signed-out one’s sign-i
   await expect(page).toHaveURL(/\/onboarding\.html\?from=settings#\/ai$/);
   await expect(page.getByRole('heading', { level: 2 })).toHaveText([
     'Paying for ChatGPT?',
+    'Paying for Claude?',
     'Not paying?',
   ]);
   const card = page.getByRole('group', { name: 'Paying for ChatGPT?' });

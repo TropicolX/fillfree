@@ -1,10 +1,10 @@
 import { timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { START } from './folder.ts';
 import type { Ask, Hub } from './hub.ts';
 import { DOOR_VERSION } from './ports.ts';
 import { proofOf } from './proof.ts';
 import { answerSession, MOST_TEXT } from './session.ts';
+import { START } from './start.ts';
 
 /** A fillfree that may ask: the extension in one browser, by its own address, with its own key. */
 export interface Pair {

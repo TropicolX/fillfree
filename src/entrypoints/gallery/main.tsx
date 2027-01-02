@@ -5,6 +5,7 @@ import { Highlighter, Lockup, PanelLogo } from '../../ui/components/Brand';
 import { BrandFields } from '../../ui/components/BrandFields';
 import { Button } from '../../ui/components/Button';
 import { ChatGptButton } from '../../ui/components/ChatGptButton';
+import { ClaudeButton } from '../../ui/components/ClaudeButton';
 import { ConnectCard } from '../../ui/components/ConnectCard';
 import { Checkbox, Radio, RadioGroup, Switch } from '../../ui/components/Choice';
 import { Field } from '../../ui/components/Field';
@@ -123,6 +124,7 @@ function Gallery() {
         </div>
         <div className={styles['row']}>
           <ChatGptButton onPress={press('Continue with ChatGPT')} />
+          <ClaudeButton onPress={press('Continue with Claude')} />
         </div>
         <div className={styles['footer']}>
           <Button variant="primary" onPress={press('primary')}>

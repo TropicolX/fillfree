@@ -57,6 +57,7 @@ async function openAiStep(page: Page, extensionId: string, chromeAi: ChromeAi = 
 /** A way in, by its card's title: what it's for while it's a choice, and its name once connected. */
 const card = (page: Page, title: string) => page.getByRole('group', { name: title });
 const PLAN = 'Paying for ChatGPT?';
+const CLAUDE = 'Paying for Claude?';
 const FREE = 'Not paying?';
 
 const title = (page: Page) => page.getByRole('heading', { level: 1 });
@@ -76,15 +77,15 @@ const FREE_AI = {
   capabilities: CAPABLE,
 } as const;
 
-test('offers the two ways it recommends, the rest a press away, and goes on without an AI', async ({
+test('offers the three ways it recommends, the rest a press away, and goes on without an AI', async ({
   page,
   extensionId,
 }) => {
   await openAiStep(page, extensionId);
 
-  // The plan they pay for, or else free models (SPEC 2.3), each led by who it's for.
+  // A plan they pay for, or else free models (SPEC 2.3), each led by who it's for.
   await expect(title(page)).toHaveText('pick your AI.');
-  await expect(ways(page)).toHaveText([PLAN, FREE]);
+  await expect(ways(page)).toHaveText([PLAN, CLAUDE, FREE]);
   await otherWays(page).click();
   // Providers 2 to 5.
   await expect(title(page)).toHaveText('other ways.');
@@ -95,10 +96,10 @@ test('offers the two ways it recommends, the rest a press away, and goes on with
     'A model on this computer',
     'Your own key',
   ]);
-  await page.getByRole('button', { name: 'Back to the first two' }).click();
+  await page.getByRole('button', { name: 'Back to the first ones' }).click();
   await expect(title(page)).toHaveText('pick your AI.');
   await expect(title(page)).toBeFocused();
-  await expect(ways(page)).toHaveText([PLAN, FREE]);
+  await expect(ways(page)).toHaveText([PLAN, CLAUDE, FREE]);
 
   // Nothing to continue with yet: the way on is "Go on without AI".
   await expect(goesOn(page)).toHaveCount(0);
@@ -330,7 +331,7 @@ test("says so when the person says no on OpenRouter's page, and keeps nothing", 
   await expect(page.getByRole('link', { name: 'Report it' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
   await page.getByRole('button', { name: 'Pick another way' }).click();
-  await expect(ways(page)).toHaveText([PLAN, FREE]);
+  await expect(ways(page)).toHaveText([PLAN, CLAUDE, FREE]);
   await expect(title(page)).toBeFocused();
   expect(openRouter.seen.exchanges).toBe(0);
   expect(await storedSetting(page, 'aiConnections')).toBeUndefined();
@@ -356,7 +357,7 @@ test('stops a sign-in the person leaves, and closes its tab', async ({
   await expect.poll(() => signIn.isClosed()).toBe(true);
   await expect(title(page)).toHaveText('pick your AI.');
   await expect(title(page)).toBeFocused();
-  await expect(ways(page)).toHaveText([PLAN, FREE]);
+  await expect(ways(page)).toHaveText([PLAN, CLAUDE, FREE]);
   expect(openRouter.seen.exchanges).toBe(0);
   expect(await storedSetting(page, 'aiConnections')).toBeUndefined();
 });
@@ -426,7 +427,7 @@ test('“Use something else” shows the ways again, the one in use marked, and 
   await expect(title(page)).toHaveText('pick your AI.');
   await expect(title(page)).toBeFocused();
   // In the same order, the one in use by its name.
-  await expect(ways(page)).toHaveText([PLAN, 'Free AI with OpenRouter']);
+  await expect(ways(page)).toHaveText([PLAN, CLAUDE, 'Free AI with OpenRouter']);
   await expect(card(page, 'Free AI with OpenRouter')).toContainText(
     'Connected using its free models',
   );
@@ -484,13 +485,22 @@ test('the whole step is in the window, each button beside its words, and nothing
     if (box === null) throw new Error('It isn’t on screen.');
     return { ...box, right: box.x + box.width, foot: box.y + box.height };
   };
-  const [plan, free] = [await boxOf(card(page, PLAN)), await boxOf(card(page, FREE))];
-  expect(free.x).toBeCloseTo(plan.x, 0);
-  expect(free.width).toBeCloseTo(plan.width, 0);
-  // One panel: each row starts where the one above it ends.
-  expect(free.y).toBeGreaterThanOrEqual(plan.foot);
+  const rows = [
+    await boxOf(card(page, PLAN)),
+    await boxOf(card(page, CLAUDE)),
+    await boxOf(card(page, FREE)),
+  ];
+  for (const [index, row] of rows.slice(1).entries()) {
+    const above = rows[index];
+    if (above === undefined) throw new Error('A row is missing.');
+    expect(row.x).toBeCloseTo(above.x, 0);
+    expect(row.width).toBeCloseTo(above.width, 0);
+    // One panel: each row starts where the one above it ends.
+    expect(row.y).toBeGreaterThanOrEqual(above.foot);
+  }
   for (const [name, button] of [
     [PLAN, 'Continue with ChatGPT'],
+    [CLAUDE, 'Continue with Claude'],
     [FREE, 'Connect OpenRouter'],
   ] as const) {
     const words = await boxOf(card(page, name).getByRole('heading').locator('..'));
@@ -523,7 +533,7 @@ test('the whole step is in the window, each button beside its words, and nothing
     expect(right.box.x, right.name).toBeGreaterThan(left.box.right);
     expect(right.press.foot, right.name).toBeCloseTo(left.press.foot, 0);
   }
-  await expect(page.getByRole('button', { name: 'Back to the first two' })).toBeInViewport({
+  await expect(page.getByRole('button', { name: 'Back to the first ones' })).toBeInViewport({
     ratio: 1,
   });
 
@@ -533,7 +543,7 @@ test('the whole step is in the window, each button beside its words, and nothing
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
     expect(over).toBe(0);
-    if (back) await page.getByRole('button', { name: 'Back to the first two' }).click();
+    if (back) await page.getByRole('button', { name: 'Back to the first ones' }).click();
   }
 });
 

@@ -14,6 +14,17 @@ export interface Going {
   small?: string | undefined;
   /** How much of it is done, 0 to 1, where that's known, as for a download. */
   done?: number;
+  /** What only the person can do next, in another app, and the button that leads there. */
+  press?: {
+    words: string;
+    /** They've pressed it, so it's being waited for, and this is for doing it over. */
+    isAgain: boolean;
+    /** Where it leads, as another app's own address. */
+    href?: string;
+    onPress: () => void;
+  };
+  /** A page for somebody who can't do that yet. */
+  help?: { words: string; href: string };
 }
 
 /** What a press under an ending does. Which of them a place can do is its own to say. */

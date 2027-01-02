@@ -143,6 +143,7 @@ const PAIRS: [string, string, number][] = [
   ['--brand-field-edge', '--brand-ground', NON_TEXT],
   ['--brand-field-edge', '--head-ground', NON_TEXT],
   ['--on-chatgpt-button', '--chatgpt-button', TEXT],
+  ['--claude-mark', '--chatgpt-button', NON_TEXT],
   ['--focus-on-brand', '--brand-ground', NON_TEXT],
   ['--brand-text', '--head-ground', TEXT],
   ['--brand-muted', '--head-ground', TEXT],

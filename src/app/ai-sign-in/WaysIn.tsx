@@ -2,6 +2,7 @@ import { useId, type ReactNode } from 'react';
 import { Highlighter } from '../../ui/components/Brand';
 import { Button } from '../../ui/components/Button';
 import { ChatGptButton } from '../../ui/components/ChatGptButton';
+import { ClaudeButton } from '../../ui/components/ClaudeButton';
 import { NeedsInternet } from '../../ui/components/Offline';
 import { OpenRouterLogo } from '../../ui/components/OpenRouterLogo';
 import { MoreInfo } from '../onboarding/MoreInfo';
@@ -46,16 +47,21 @@ function WayIn({
 export function WaysIn({
   isPlain = false,
   hasPlan,
+  hasClaude,
   hasFree,
   onChatGpt,
+  onClaude,
   onOpenRouter,
 }: {
   /** With no panel of its own, where it's on one already, as in the side panel. */
   isPlain?: boolean;
-  /** Whether their ChatGPT plan is connected, and OpenRouter's free models. */
+  /** Whether their ChatGPT plan is connected, their Claude plan, and OpenRouter's free models. */
   hasPlan: boolean;
+  hasClaude: boolean;
   hasFree: boolean;
   onChatGpt: () => void;
+  /** Left out where this build doesn't offer it. */
+  onClaude: (() => void) | undefined;
   onOpenRouter: () => void;
 }) {
   return (
@@ -77,6 +83,24 @@ export function WaysIn({
         >
           <ChatGptButton onPress={onChatGpt} />
         </WayIn>
+        {onClaude !== undefined && (
+          <WayIn
+            title={hasClaude ? 'Your Claude plan' : 'Paying for Claude?'}
+            line={
+              <>
+                Your Pro or Max plan, through Claude’s app.{' '}
+                <MoreInfo label="How this works">
+                  You add one small file to Claude’s app on this computer, and Claude writes for
+                  fillfree while it’s open. What fillfree asks goes to Anthropic and counts toward
+                  your plan’s limits. fillfree sends your AI only what a question needs.
+                </MoreInfo>
+              </>
+            }
+            inUse={hasClaude ? 'on your Claude plan' : undefined}
+          >
+            <ClaudeButton onPress={onClaude} />
+          </WayIn>
+        )}
         <WayIn
           title={hasFree ? 'Free AI with OpenRouter' : 'Not paying?'}
           line={

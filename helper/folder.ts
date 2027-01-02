@@ -2,9 +2,6 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
-/** What a session in the folder is started with. */
-export const START = '/start';
-
 const TOOLS = ['mcp__fillfree__next_request', 'mcp__fillfree__save_answer'] as const;
 
 const NO_OTHER = 'This folder only answers for fillfree, so no other tool can be used.';

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CHATGPT_CONNECTION_ID } from '../../ai/chatgpt/connect';
+import { isOffered } from '../../ai/desktop/offered';
+import { DESKTOP_ID } from '../../ai/desktop/pair';
 import type { Connection } from '../../ai/connection';
 import type { Connections } from '../../ai/connections';
 import type { Made } from '../../ai/first-to-answer';
@@ -21,6 +23,7 @@ import { WaitWords } from '../../ui/components/Waiting';
 import { firstLine } from '../../writing/first-line';
 import { chatGptWayIn } from '../ai-sign-in/chatgpt';
 import { chromeAiWayIn } from '../ai-sign-in/chrome-ai';
+import { claudeWayIn } from '../ai-sign-in/claude';
 import { Ended, Followed } from '../ai-sign-in/Followed';
 import { takesOver } from '../ai-sign-in/in-use';
 import { openRouterWayIn } from '../ai-sign-in/openrouter';
@@ -176,6 +179,7 @@ export function AiStep({
   const connected = list ?? [];
 
   const [chatGpt] = useState(chatGptWayIn);
+  const [claude] = useState(claudeWayIn);
   const [openRouter] = useState(openRouterWayIn);
   const trial = useMemo(() => firstLine(own), [own]);
   const { now, start, stop, leave } = useWayIn({
@@ -203,7 +207,7 @@ export function AiStep({
   const asked: Asked =
     isConnected && wrote !== undefined
       ? { is: 'here', wrote, isNew: isJustConnected }
-      : now?.is === 'going' && now.at > 0 && trial !== undefined
+      : now?.is === 'going' && now.at > 0 && now.press === undefined && trial !== undefined
         ? { is: 'writing' }
         : { is: 'waiting' };
   const paper = <AiDesk own={own} resume={resume} asked={asked} isStill={now?.is === 'going'} />;
@@ -243,10 +247,18 @@ export function AiStep({
     >
       <WaysIn
         hasPlan={connected.some(({ id }) => id === CHATGPT_CONNECTION_ID)}
+        hasClaude={connected.some(({ id }) => id === DESKTOP_ID)}
         hasFree={hasFree}
         onChatGpt={() => {
           start(chatGpt);
         }}
+        onClaude={
+          isOffered()
+            ? () => {
+                start(claude);
+              }
+            : undefined
+        }
         onOpenRouter={() => {
           start(openRouter);
         }}
@@ -390,7 +402,7 @@ export function AiStep({
               setShowing('ways');
             }}
           >
-            Back to the first two
+            Back to the first ones
           </Button>
         ),
       };

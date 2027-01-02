@@ -50,7 +50,7 @@ test('in a 320px window, the AI step’s buttons stay inside their cards', async
   extensionId,
 }) => {
   await open(page, extensionId, 'ai');
-  for (const title of ['Paying for ChatGPT?', 'Not paying?']) {
+  for (const title of ['Paying for ChatGPT?', 'Paying for Claude?', 'Not paying?']) {
     const card = page.getByRole('group', { name: title });
     await expect(card).toBeVisible();
     expect(await outOf(card), title).toEqual([]);
