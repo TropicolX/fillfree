@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { proofOf } from '../../helper/proof';
 import { setLogSink } from '../lib/logger';
 import { AppDb } from '../storage/db';
 import { SettingsRepository } from '../storage/settings';
@@ -71,15 +72,18 @@ describe('providerFor', () => {
 
   it('asks Claude’s own app at the helper’s door, with the key made for it', async () => {
     const sent: string[] = [];
-    const fetch: typeof globalThis.fetch = (input, init) => {
+    const fetch: typeof globalThis.fetch = async (input, init) => {
       const url = input as string;
-      sent.push(`${url} ${new Headers(init?.headers).get('authorization') ?? ''}`);
-      return Promise.resolve(
-        Response.json(
-          url.endsWith('/state')
-            ? { version: 1, standing: 'waiting', folder: '/home/ada/.fillfree/fillfree' }
-            : { is: 'answered', text: 'Hello.' },
-        ),
+      const path = url.replace('http://127.0.0.1:47821', '');
+      sent.push(`${path} ${new Headers(init?.headers).get('authorization') ?? 'no key'}`);
+      if (path === '/who') {
+        const { question } = JSON.parse(init?.body as string) as { question: string };
+        return Response.json({ proof: await proofOf('made.for-it', 47821, question) });
+      }
+      return Response.json(
+        path === '/state'
+          ? { version: 1, standing: 'waiting', folder: '/home/ada/.fillfree/fillfree' }
+          : { is: 'answered', text: 'Hello.' },
       );
     };
     const provider = await providerFor(
@@ -88,10 +92,7 @@ describe('providerFor', () => {
     );
 
     expect(await provider.text(ask)).toEqual({ text: 'Hello.', model: 'Claude Sonnet' });
-    expect(sent).toEqual([
-      'http://127.0.0.1:47821/state Bearer made.for-it',
-      'http://127.0.0.1:47821/ask Bearer made.for-it',
-    ]);
+    expect(sent).toEqual(['/who no key', '/state Bearer made.for-it', '/ask Bearer made.for-it']);
   });
 
   it('writes a request the provider refuses to the console, with its answer', async () => {
