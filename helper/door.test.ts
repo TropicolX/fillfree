@@ -165,6 +165,17 @@ describe('from fillfree to Claude and back', () => {
     expect(await said(await call('save_answer', { id: 'a', text: 'Yes.' }))).toContain('over');
   });
 
+  it('a question too long for Claude’s session to read is turned away, its shape counted', async () => {
+    const long = 'a'.repeat(300_000);
+    const ask = (body: object) => send('/ask', from(MINE), { id: 'a', ...body });
+    expect((await ask({ text: long + long })).status).toBe(413);
+    expect((await ask({ text: long, schema: { description: long } })).status).toBe(413);
+    expect(await state()).toMatchObject({ standing: 'away' });
+    const next = call('next_request');
+    void ask({ text: long }).catch(() => undefined);
+    expect(await said(await next)).toContain(long);
+  });
+
   it('a session that ends leaves its question for the next', async () => {
     send('/ask', from(MINE), { id: 'a', text: 'Why?' }).catch(() => undefined);
     await said(await call('next_request'));

@@ -19,7 +19,10 @@ const MCP_VERSION = '2025-06-18';
 /** How often a wait says it's still going. With no news for five minutes, Claude Code ends a call. */
 const BEAT = 20_000;
 
-/** The most text one question may hold: past it Claude Code puts it in a file, which can't be read. */
+/**
+ * The most characters one question may hold, its shape with it: past what a tool may give back,
+ * Claude Code puts it in a file, which a session here can't read.
+ */
 export const MOST_TEXT = 400_000;
 
 const TOOLS = [

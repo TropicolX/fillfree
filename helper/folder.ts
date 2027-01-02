@@ -1,4 +1,5 @@
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
 /** What a session in the folder is started with. */
@@ -109,7 +110,12 @@ export function layFolder(folder: string, url: string, key: string): void {
   }
 }
 
-/** Takes the folder away, and everything in it. */
-export function takeFolder(folder: string): void {
-  rmSync(folder, { recursive: true, force: true });
+/**
+ * Takes the folder away, and everything in it. Windows keeps a folder a session is still open in, so
+ * what can't go yet goes the next time this program starts.
+ */
+export async function takeFolder(folder: string): Promise<void> {
+  await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(
+    () => undefined,
+  );
 }

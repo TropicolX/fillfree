@@ -92,7 +92,6 @@ export class Hub {
    * connection to it, and one nobody asks after any more is let go.
    */
   async ask(ask: Ask, within: number, signal?: AbortSignal): Promise<Answer | undefined> {
-    this.letGo();
     const open = this.open.get(ask.id) ?? this.queue(ask);
     open.askedAt = this.now();
     this.feed();
@@ -175,8 +174,10 @@ export class Hub {
   /** A session that ended: what it had and didn't answer is for the next one. */
   left(holder: string): void {
     this.answered.delete(holder);
-    for (const open of this.open.values()) {
-      if (open.state === 'given' && open.holder === holder) open.state = 'queued';
+    for (const open of this.stillAsked()) {
+      if (open.state !== 'given' || open.holder !== holder) continue;
+      if (open.tries < MOST_TRIES) open.state = 'queued';
+      else this.end(open, { is: 'failed', why: 'unanswered' });
     }
     this.feed();
   }
@@ -184,7 +185,7 @@ export class Hub {
   /** How Claude stands. */
   standing(): Standing {
     if (this.waiters.length > 0) return 'waiting';
-    const given = [...this.open.values()].filter(({ state }) => state === 'given');
+    const given = this.stillAsked().filter(({ state }) => state === 'given');
     if (given.length > 0) {
       return given.some((each) => this.now() - each.givenAt < MOST_TIME) ? 'writing' : 'stopped';
     }
@@ -250,12 +251,16 @@ export class Hub {
     });
   }
 
-  /** What's been left: one nobody asks after, and an answer nobody came for. */
-  private letGo(): void {
+  /**
+   * The ones somebody still asks after, in order. What's been left goes first: one nobody asks
+   * after, and an answer nobody came for.
+   */
+  private stillAsked(): Open[] {
     for (const open of this.open.values()) {
       const kept = open.answer === undefined ? LEFT_AFTER : KEPT_FOR;
       if (open.told.size === 0 && this.now() - open.askedAt > kept) this.open.delete(open.id);
     }
+    return [...this.open.values()];
   }
 
   private isRoundOver(holder: string): boolean {
@@ -264,12 +269,11 @@ export class Hub {
   }
 
   private isWaitedFor(): boolean {
-    return [...this.open.values()].some(({ state }) => state === 'queued');
+    return this.stillAsked().some(({ state }) => state === 'queued');
   }
 
   /** Gives what's waiting to whoever's waiting for it. */
   private feed(): void {
-    this.letGo();
     for (const waiter of [...this.waiters]) {
       const open = this.pick(waiter.holder);
       if (open === undefined) continue;
@@ -292,14 +296,14 @@ export class Hub {
    * line, or one another session has had for too long.
    */
   private pick(holder: string): Open | undefined {
-    for (const open of this.open.values()) {
+    for (const open of this.stillAsked()) {
       const isPassedOver =
         open.state === 'given' && (open.holder === holder || this.now() - open.givenAt > MOST_TIME);
       if (!isPassedOver) continue;
       if (open.tries < MOST_TRIES) return open;
       this.end(open, { is: 'failed', why: 'unanswered' });
     }
-    return [...this.open.values()].find(({ state }) => state === 'queued');
+    return this.stillAsked().find(({ state }) => state === 'queued');
   }
 }
 

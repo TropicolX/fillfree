@@ -2,7 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { START } from './folder.ts';
 import type { Ask, Hub } from './hub.ts';
-import { answerSession } from './session.ts';
+import { answerSession, MOST_TEXT } from './session.ts';
 
 /** A fillfree that may ask: the extension in one browser, by its own address, with its own key. */
 export interface Pair {
@@ -30,7 +30,7 @@ const STARTS = new RegExp(`^${START}\\s*$`, 'm');
 /** What fillfree is told of this program. Raised where what's said between the two changes. */
 export const DOOR_VERSION = 1;
 
-/** The most a question's words and shape may come to, in bytes. */
+/** The most that's read of one request, in bytes: more than a question may hold in any script. */
 const MOST_BYTES = 2_000_000;
 /** How long fillfree's own ask stays open. It asks again after, so nothing hangs on one connection. */
 const ASK_STAYS = 20_000;
@@ -70,6 +70,8 @@ function askIn(body: unknown): Ask {
   if (typeof id !== 'string' || !/^[\w-]{1,64}$/.test(id) || typeof text !== 'string') {
     throw new Refused(400);
   }
+  const shape = schema === undefined ? '' : JSON.stringify(schema);
+  if (text.length + shape.length > MOST_TEXT) throw new Refused(413);
   return { id, text, ...(schema !== undefined && { schema }) };
 }
 
@@ -133,8 +135,8 @@ export function openDoor({ hub, pairs, sessionKey, folder, onOff }: DoorFacts): 
         reply({});
         return;
       case '/off':
-        reply({});
         onOff(pair);
+        reply({});
         return;
       default:
         throw new Refused(404);

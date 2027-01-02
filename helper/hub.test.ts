@@ -95,6 +95,16 @@ describe('a question', () => {
     expect(await fourth).toContain('Question b');
   });
 
+  it('fails where two sessions in a row ended with it, rather than going round for ever', async () => {
+    const asked = asks('a');
+    await hub.next('one', going());
+    hub.left('one');
+    expect(await hub.next('two', going())).toContain('Question a');
+    hub.left('two');
+    await settle();
+    expect(asked.answer).toEqual({ is: 'failed', why: 'unanswered' });
+  });
+
   it('is dropped once it’s stopped, and so is an answer that comes after', async () => {
     const asked = asks('a');
     await hub.next('one', going());
@@ -113,6 +123,16 @@ describe('a question', () => {
     const next = hub.next('one', wait.signal);
     wait.abort();
     expect(await next).toBeUndefined();
+  });
+
+  it('isn’t given along with a word once nobody asks after it', async () => {
+    const left = ['a', 'b', 'c'].map((id) => asks(id));
+    await hub.next('one', going());
+    for (const each of left) each.stopped = true;
+    // The last ask of each ends in twenty seconds, and forty after that it’s taken as given up.
+    await vi.advanceTimersByTimeAsync(61 * SECOND);
+    expect(hub.standing()).toBe('away');
+    expect(hub.save('one', 'a', { text: 'Yes.' }).words).not.toContain('Question');
   });
 
   it('asked for again under the same id is the same one', async () => {

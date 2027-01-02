@@ -79,6 +79,22 @@ async function at(port: number | undefined, { origin, key }: Pair, path = '/stat
     return undefined;
   }
 }
+const A_LOOK = 1500;
+const aWhile = (time = A_LOOK) => new Promise((done) => setTimeout(done, time));
+/** Claude's wait for the next question, with the key in the folder it's opened in. */
+function waitAt(port: number | undefined, signal: AbortSignal | null = null): Promise<Response> {
+  const { fillfree } = (
+    JSON.parse(read('.mcp.json')) as {
+      mcpServers: { fillfree: { headers: { authorization: string } } };
+    }
+  ).mcpServers;
+  return fetch(`http://127.0.0.1:${String(port)}/session`, {
+    method: 'POST',
+    signal,
+    headers: fillfree.headers,
+    body: JSON.stringify({ id: 1, method: 'tools/call', params: { name: 'next_request' } }),
+  });
+}
 /** What Claude Code runs a hook's command in, where Windows has no Git Bash. */
 const SHELL = process.platform === 'win32' ? 'powershell.exe' : true;
 const OPEN = { timeout: 10_000 };
@@ -150,16 +166,7 @@ it('keeps who may ask, and nothing that’s asked or answered', async () => {
     headers: { origin: CHROME.origin, authorization: `Bearer ${CHROME.key}` },
     body: JSON.stringify({ id: 'a', text: 'Why the lighthouse?' }),
   }).catch(() => undefined);
-  const { authorization } = (
-    JSON.parse(read('.mcp.json')) as {
-      mcpServers: { fillfree: { headers: { authorization: string } } };
-    }
-  ).mcpServers.fillfree.headers;
-  const next = await fetch(`http://127.0.0.1:${String(ports[0])}/session`, {
-    method: 'POST',
-    headers: { authorization },
-    body: JSON.stringify({ id: 1, method: 'tools/call', params: { name: 'next_request' } }),
-  });
+  const next = await waitAt(ports[0]);
   expect(await next.text()).toContain('Why the lighthouse?');
   asked.abort();
   await end(program);
@@ -174,7 +181,7 @@ it('leaves one copy with the door, and the next takes it as that one goes', asyn
   await expect.poll(() => at(ports[0], CHROME), OPEN).toBeTypeOf('object');
   const keys = read('.mcp.json');
   run(CHROME);
-  await new Promise((done) => setTimeout(done, 1500));
+  await aWhile();
   expect(await at(ports[1], CHROME)).toBeUndefined();
   expect(await end(first)).toBe(0);
   await expect.poll(() => at(ports[0], CHROME), OPEN).toBeTypeOf('object');
@@ -188,6 +195,45 @@ it('takes the next place where another program has the first', async () => {
   await expect.poll(() => at(ports[1], CHROME), OPEN).toBeTypeOf('object');
   expect(read('.mcp.json')).toContain(`:${String(ports[1])}/session`);
   other.close();
+});
+
+it('leaves the one door where it is as an earlier place comes free', async () => {
+  const other = createServer().listen(ports[0], '127.0.0.1');
+  run(CHROME);
+  await expect.poll(() => at(ports[1], CHROME), OPEN).toBeTypeOf('object');
+  run(CHROME);
+  await aWhile(500);
+  other.close();
+  await aWhile();
+  expect(await at(ports[0], CHROME)).toBeUndefined();
+  expect(read('.mcp.json')).toContain(`:${String(ports[1])}/session`);
+});
+
+it('has one door while browsers come and go, and none once the last is off, however many copies', async () => {
+  run(CHROME);
+  await expect.poll(() => at(ports[0], CHROME), OPEN).toBeTypeOf('object');
+  run(FIREFOX);
+  await expect.poll(() => at(ports[0], FIREFOX), OPEN).toBeTypeOf('object');
+
+  // The one each copy came to know first is the one that goes.
+  await at(ports[0], CHROME, '/off');
+  await aWhile();
+  expect(await at(ports[0], FIREFOX)).toBeTypeOf('object');
+  expect(await at(ports[1], FIREFOX)).toBeUndefined();
+
+  await at(ports[0], FIREFOX, '/off');
+  await expect.poll(() => existsSync(folder()), OPEN).toBe(false);
+  await aWhile();
+  expect(await at(ports[0], FIREFOX)).toBeUndefined();
+  expect(existsSync(folder())).toBe(false);
+});
+
+it('tells a session that’s waiting to end as the last browser turns it off', async () => {
+  run(CHROME);
+  await expect.poll(() => at(ports[0], CHROME), OPEN).toBeTypeOf('object');
+  const waiting = await waitAt(ports[0]);
+  await at(ports[0], CHROME, '/off');
+  expect(await waiting.text()).toContain('fillfree was turned off. End now');
 });
 
 it('takes a browser’s newest file in place of its last', async () => {
@@ -212,12 +258,12 @@ it('answers every browser it was connected in, until each turns it off, and then
   expect(await at(ports[0], CHROME)).toBeTypeOf('object');
   await at(ports[0], CHROME, '/off');
   await expect.poll(() => at(ports[0], CHROME), OPEN).toBeUndefined();
-  expect(existsSync(folder())).toBe(false);
+  await expect.poll(() => existsSync(folder()), OPEN).toBe(false);
 
   // Claude's app runs it again with the same file: it stays off.
   await end(second);
   const again = run(FIREFOX);
-  await new Promise((done) => setTimeout(done, 1500));
+  await aWhile();
   expect(again.exitCode).toBeNull();
   expect(await at(ports[0], FIREFOX)).toBeUndefined();
   expect(existsSync(folder())).toBe(false);

@@ -17,6 +17,8 @@ import { PORTS } from './ports.ts';
 
 /** How often a copy that isn't the one with the door looks whether it's free. */
 const LOOKS = 1000;
+/** How long the last words to a session have to get there, as the door closes. */
+const LAST_WORDS = 500;
 
 const home = join(homedir(), '.fillfree');
 /** Its own name is the one Claude's app shows beside the session. */
@@ -37,10 +39,13 @@ function open(port: number): Promise<boolean> {
       onOff: (off: Pair) => {
         keeper.turnOff(off);
         if (keeper.pairs.length > 0) return;
-        hub.close('fillfree was turned off. End now with the one word “Done”.');
-        takeFolder(folder);
         door.close();
-        door.closeAllConnections();
+        hub.close('fillfree was turned off. End now with the one word “Done”.');
+        // Once that's been said.
+        setTimeout(() => {
+          door.closeAllConnections();
+          void takeFolder(folder);
+        }, LAST_WORDS);
       },
     });
     door.once('error', (error: NodeJS.ErrnoException) => {
@@ -54,13 +59,16 @@ function open(port: number): Promise<boolean> {
   });
 }
 
-/** Whether what has a port is another copy of this program: Claude's app can run more than one. */
-function isOurs(port: number, { origin, key }: Pair): Promise<boolean> {
+/**
+ * Whether what has a port is another copy of this program: Claude's app can run more than one. It's
+ * asked with the sessions' key, which stays as it is while browsers come and go.
+ */
+function isOurs(port: number): Promise<boolean> {
   return new Promise((resolve) => {
     const asked = request(
       {
-        ...{ host: '127.0.0.1', port, path: '/state', method: 'POST', timeout: LOOKS },
-        headers: { origin, authorization: `Bearer ${key}` },
+        ...{ host: '127.0.0.1', port, path: '/session', method: 'POST', timeout: LOOKS },
+        headers: { authorization: `Bearer ${keeper.sessionKey}` },
       },
       (response) => {
         response.resume();
@@ -71,19 +79,24 @@ function isOurs(port: number, { origin, key }: Pair): Promise<boolean> {
     asked.on('error', () => {
       resolve(false);
     });
-    asked.end();
+    asked.end(JSON.stringify({ jsonrpc: '2.0', id: 0, method: 'ping' }));
   });
 }
 
 /** Takes the door, or waits beside the copy that has it, to take it over as that one goes. */
 async function start(): Promise<void> {
-  const [first] = keeper.pairs;
-  if (first === undefined) return;
   for (;;) {
-    let isBeside = false;
-    for (const port of PORTS) {
+    // At every place before any is taken: two doors would each have half of what's asked.
+    let isBeside = (await Promise.all(PORTS.map(isOurs))).includes(true);
+    // Read after that look: a door that's gone may have gone as the last browser turned it off.
+    if (keeper.pairs.length === 0) {
+      await takeFolder(folder);
+      return;
+    }
+    for (const port of isBeside ? [] : PORTS) {
       if (await open(port)) return;
-      isBeside = await isOurs(port, first);
+      // Another copy that was starting too may have just taken it.
+      isBeside = await isOurs(port);
       if (isBeside) break;
     }
     await new Promise((done) => setTimeout(done, isBeside ? LOOKS : LOOKS * 10));
