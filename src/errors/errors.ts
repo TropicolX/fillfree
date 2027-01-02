@@ -924,7 +924,8 @@ export const ERRORS = {
   },
   resumeMadeNoSense: {
     code: 'E407',
-    cause: 'A resume was read, but what was found in it couldn’t be made into a profile.',
+    cause:
+      'A resume was read, but nothing was found in it, or what was couldn’t be made into a profile.',
     words: 'fillfree couldn’t make sense of that resume. Try another file, or type the basics.',
   },
   resumeUnread: {

@@ -104,13 +104,6 @@
   }
 }
 
-/* Words that stay as a tall desk goes by: from their top, or taller than the window, by their foot,
-   so the page brings all of them into view and nothing in them scrolls on its own. */
-.words[data-held] {
-  position: sticky;
-  top: min(var(--space-5), calc(100vh - var(--words-height, 0px) - var(--space-5)));
-}
-
 /* As tall as the window leaves it, so what's on it never makes a step scroll. */
 .desk {
   position: relative;
@@ -120,6 +113,36 @@
 .desk[data-as='picture'] {
   height: min(660px, 74vh);
   margin-top: var(--step-desk-rise);
+}
+
+/* Someone else's page: under the title, with fillfree's panel at its right, where the browser has
+   the real one, no wider than that one opens. */
+.two[data-desk='page'] {
+  grid-template:
+    'title beside' auto
+    'desk beside' 1fr / minmax(0, 760px) clamp(380px, 32vw, 460px);
+  gap: var(--space-6) var(--step-gap);
+  justify-content: start;
+}
+
+[data-desk='page'] .words {
+  display: contents;
+}
+
+[data-desk='page'] .title {
+  grid-area: title;
+}
+
+[data-desk='page'] .desk {
+  grid-area: desk;
+}
+
+/* It stays as the page goes by: from its top, or taller than the window, by its foot, so the page
+   brings all of it into view and nothing in it scrolls on its own. */
+.beside {
+  position: sticky;
+  grid-area: beside;
+  top: min(var(--space-5), calc(100vh - var(--beside-height, 0px) - var(--space-5)));
 }
 
 /* Narrower, and at 200% zoom, it's one column: a picture goes, as the words say what it shows, and
@@ -134,7 +157,11 @@
     display: none;
   }
 
-  .words[data-held] {
+  .two[data-desk='page'] {
+    grid-template: 'title' auto 'beside' auto 'desk' auto / minmax(0, 1fr);
+  }
+
+  .beside {
     position: static;
   }
 }

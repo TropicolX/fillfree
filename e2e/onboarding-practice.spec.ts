@@ -57,12 +57,12 @@ test('shows a practice application for the job they do, marked as practice, ever
   });
   expect(looks.face).toMatch(/^"?fillfree text"?/);
   expect(looks.corners).toBe('3px');
-  // The side panel beside it, the form on the desk at its right, each level with some of the other.
+  // The side panel beside it, at its right, each level with some of the other.
   const panel = panelOf(page);
   await expect(panel).toBeVisible();
   const [formBox, panelBox] = await Promise.all([form.boundingBox(), panel.boundingBox()]);
   if (formBox === null || panelBox === null) throw new Error('Not on screen.');
-  expect(formBox.x).toBeGreaterThanOrEqual(panelBox.x + panelBox.width);
+  expect(panelBox.x).toBeGreaterThanOrEqual(formBox.x + formBox.width);
   expect(panelBox.y).toBeLessThan(formBox.y + formBox.height);
   expect(panelBox.y + panelBox.height).toBeGreaterThan(formBox.y);
   for (const question of QUESTIONS) {
@@ -131,9 +131,9 @@ test('“Fill it” fills it from their profile, and says what is left for them'
   for (const [question, value] of Object.entries(filled)) {
     await expect(form.getByLabel(question, { exact: true })).toHaveValue(value);
   }
-  // Sponsorship has no saved answer here, so it's theirs, and first: it takes focus.
+  // Sponsorship has no saved answer here, so it's theirs too, after the one the card asks.
   const [sponsorship = '', nextRole = ''] = QUESTIONS.slice(8);
-  await expect(form.getByLabel(sponsorship)).toBeFocused();
+  await expect(cardOf(panel).getByRole('button', { name: 'Growth' })).toBeFocused();
   await expect(form.getByLabel(sponsorship)).toHaveValue('');
   await expect(form.getByLabel(nextRole)).toHaveValue('');
   await expect(panel.getByRole('button', { name: /^(Fill it|Stop)$/ })).toHaveCount(0);
@@ -318,7 +318,7 @@ const inView = (control: Locator) =>
     return box.top >= 0 && box.bottom <= innerHeight && middle !== null && element.contains(middle);
   });
 
-test('the panel stands under the title, and the form on the desk starts level with it', async ({
+test('the form is under the title, and the panel at its right, as the browser has the real one', async ({
   page,
   extensionId,
 }) => {
@@ -332,9 +332,10 @@ test('the panel stands under the title, and the form on the desk starts level wi
     title.boundingBox(),
   ]);
   if (panel === null || form === null || words === null) throw new Error('Not on screen.');
-  expect(Math.round(panel.x)).toBe(Math.round(words.x));
-  expect(panel.y).toBeGreaterThanOrEqual(words.y + words.height);
-  expect(Math.round(form.y)).toBe(Math.round(words.y));
+  expect(Math.round(form.x)).toBe(Math.round(words.x));
+  expect(form.y).toBeGreaterThanOrEqual(words.y + words.height);
+  expect(panel.x).toBeGreaterThan(form.x + form.width);
+  expect(Math.round(panel.y)).toBe(Math.round(words.y));
   // As tall as what's in it, and no taller: 16 pixels under its last line ("Fill it").
   const fill = await panelOf(page).getByRole('button', { name: 'Fill it' }).boundingBox();
   const spare = panel.y + panel.height - (fill?.y ?? 0) - (fill?.height ?? 0);
@@ -841,7 +842,158 @@ test('the why card says what it needs when nothing is tapped or written', async 
   await expect(card.getByRole('alert')).toHaveCount(0);
 });
 
-test('when the why card is the first thing left, it arrives with focus', async ({
+/** What's marked theirs on the form, by its tag, and what it marks. */
+const turnOf = (page: Page) =>
+  page.getByRole('form').evaluate((form) =>
+    [...form.querySelectorAll<HTMLElement>('[data-turn], [data-asked]')].map((slot) => {
+      const control = slot.querySelector<HTMLElement>('input, select, textarea, button');
+      const label = control?.id ? form.querySelector(`[for="${control.id}"]`) : control;
+      return [slot.querySelector('span')?.textContent, label?.textContent];
+    }),
+  );
+
+test('once the card has its answer, what’s next is marked as on a real form: the field left, and then the form’s own button', async ({
+  page,
+  extensionId,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await withAlexAtPractice(page, extensionId);
+  const [sponsorship = '', nextRole = ''] = QUESTIONS.slice(8);
+  const form = page.getByRole('form');
+  const send = form.getByRole('button', { name: 'Submit application' });
+  expect(await turnOf(page)).toEqual([]);
+  const panel = panelOf(page);
+  await panel.getByRole('button', { name: 'Fill it' }).click();
+  const card = cardOf(panel);
+  await card.getByRole('button', { name: 'Growth' }).click();
+  // One thing is theirs at a time: the card's question, while it asks.
+  expect(await turnOf(page)).toEqual([['One for you', nextRole]]);
+  await card.getByRole('button', { name: 'Write it' }).click();
+  await card.getByRole('button', { name: 'Use this' }).click();
+  await expect.poll(() => turnOf(page)).toEqual([['Your turn', sponsorship]]);
+
+  await form.getByLabel(sponsorship).selectOption('No');
+  await expect.poll(() => turnOf(page)).toEqual([['Your turn', 'Submit application']]);
+  await settled(page);
+  expect(await inView(send)).toBe(true);
+  // It's theirs to press: fillfree doesn't.
+  await expect(page).toHaveURL(/#\/practice$/);
+
+  // Taken out of the form again, that field is next again.
+  await form.getByLabel(sponsorship).selectOption('');
+  await expect.poll(() => turnOf(page)).toEqual([['Your turn', sponsorship]]);
+  // And with the fill undone, nothing is.
+  await panel.getByRole('button', { name: 'Undo the fill' }).click();
+  await expect.poll(() => turnOf(page)).toEqual([]);
+});
+
+test('the mark waits while they type, and goes on to the button once they pause or leave the field', async ({
+  page,
+  extensionId,
+}) => {
+  await withAlexAtPractice(page, extensionId);
+  await page.clock.install();
+  const [sponsorship = '', nextRole = ''] = QUESTIONS.slice(8);
+  const form = page.getByRole('form');
+  await form.getByLabel(sponsorship).selectOption('No');
+  const panel = panelOf(page);
+  await panel.getByRole('button', { name: 'Fill it' }).click();
+  await cardOf(panel).getByRole('button', { name: 'I’ll type it myself' }).click();
+  const field = form.getByLabel(nextRole);
+  await expect(field).toBeFocused();
+  await expect.poll(() => turnOf(page)).toEqual([['Your turn', nextRole]]);
+
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+  await field.pressSequentially('Tools people');
+  await page.clock.runFor(600);
+  await field.pressSequentially(' use');
+  await page.clock.runFor(900);
+  expect(await turnOf(page)).toEqual([['Your turn', nextRole]]);
+  await page.clock.runFor(200);
+  await expect.poll(() => turnOf(page)).toEqual([['Your turn', 'Submit application']]);
+  await expect(field).toBeFocused();
+
+  // Cleared, it's next again once they pause; written and left, the button is, at once.
+  await field.press('ControlOrMeta+a');
+  await field.press('Backspace');
+  await page.clock.runFor(1_100);
+  await expect.poll(() => turnOf(page)).toEqual([['Your turn', nextRole]]);
+  await field.pressSequentially('Tools');
+  await field.press('Shift+Tab');
+  await expect.poll(() => turnOf(page)).toEqual([['Your turn', 'Submit application']]);
+});
+
+test('a press on the form’s button as soon as they’ve typed isn’t lost to the page moving', async ({
+  page,
+  extensionId,
+}) => {
+  // The button is at the window's foot, in view but for its last few pixels.
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await withAlexAtPractice(page, extensionId);
+  const form = page.getByRole('form');
+  await form.getByLabel(QUESTIONS[8] ?? '').selectOption('No');
+  const panel = panelOf(page);
+  await panel.getByRole('button', { name: 'Fill it' }).click();
+  await cardOf(panel).getByRole('button', { name: 'I’ll type it myself' }).click();
+  await form.getByLabel(QUESTIONS[9] ?? '').pressSequentially('Tools');
+  const send = form.getByRole('button', { name: 'Submit application' });
+  await send.evaluate((button) => {
+    scrollBy(0, button.getBoundingClientRect().bottom - innerHeight - 8);
+  });
+  const box = await send.boundingBox();
+  if (box === null) throw new Error('Not on screen.');
+  expect(box.y + box.height).toBeGreaterThan(720);
+  await page.mouse.move(box.x + box.width / 2, box.y + 12);
+  await page.mouse.down();
+  await settled(page);
+  await page.mouse.up();
+  await expect(page).toHaveURL(/#\/practice-done$/);
+});
+
+test('as “Fill it” starts in a short window, the page goes to the form, and the panel stays beside it', async ({
+  page,
+  extensionId,
+}) => {
+  await withMotion(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.clock.install();
+  await withAlexAtPractice(page, extensionId);
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+  const form = page.getByRole('form');
+  const title = form.getByLabel('Current title', { exact: true });
+  expect(await inView(title)).toBe(false);
+  const panel = panelOf(page);
+  await panel.getByRole('button', { name: 'Fill it' }).click();
+  // Before the first is filled, all it fills is in view, with the way to stop it.
+  await expect.poll(() => inView(title)).toBe(true);
+  expect(await inView(form.getByLabel('First name', { exact: true }))).toBe(true);
+  expect(await inView(panel.getByRole('button', { name: 'Stop' }))).toBe(true);
+});
+
+test('in one column the card that asks comes into view, and then the form’s button', async ({
+  page,
+  extensionId,
+}) => {
+  await page.setViewportSize({ width: 900, height: 900 });
+  await withAlexAtPractice(page, extensionId);
+  const form = page.getByRole('form');
+  await form.getByLabel(QUESTIONS[8] ?? '').selectOption('No');
+  const panel = panelOf(page);
+  await panel.getByRole('button', { name: 'Fill it' }).click();
+  const card = cardOf(panel);
+  await expect(card).toBeVisible();
+  await settled(page);
+  expect(await inView(card.getByText('What are you looking for in your next role?'))).toBe(true);
+  expect(await inView(card.getByRole('button', { name: 'Write it' }))).toBe(true);
+  await card.getByRole('button', { name: 'Growth' }).click();
+  await card.getByRole('button', { name: 'Write it' }).click();
+  await card.getByRole('button', { name: 'Use this' }).click();
+  await expect
+    .poll(() => inView(form.getByRole('button', { name: 'Submit application' })))
+    .toBe(true);
+});
+
+test('the why card arrives with focus, and leaves it where they’re typing', async ({
   page,
   extensionId,
 }) => {

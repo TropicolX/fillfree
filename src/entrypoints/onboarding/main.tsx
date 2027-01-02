@@ -32,7 +32,7 @@ import { FilesRepository } from '../../files/files-repository';
 import { ProfilesRepository } from '../../profiles/profiles-repository';
 import { fillWithAi } from '../../resume/fill-with-ai';
 import { importResume } from '../../resume/import';
-import { ThemeProvider } from '../../app/theme';
+import { firstTheme, ThemeProvider } from '../../app/theme';
 import { SecretStore } from '../../secrets/secret-store';
 import { logger } from '../../lib/logger';
 import { createClient } from '../../messaging/protocol';
@@ -48,10 +48,13 @@ import '../../ui/base.css';
 import '../../ui/between-pages.css';
 import { AiIsHere } from '../../ui/components/Offline';
 
-/** Onboarding. The saved theme is applied before the first paint, as on the dashboard. */
+/**
+ * Onboarding. The saved theme is applied before the first paint, as on the dashboard, but the paint
+ * isn't held for it: where it's slow to read, the page is there without it.
+ */
 async function start() {
   const settings = new SettingsRepository(getDb());
-  const theme = await settings.get('theme').catch(() => 'system' as const);
+  const { initial: theme, saved } = await firstTheme(settings);
   applyTheme(
     document.documentElement,
     resolveTheme(theme, matchMedia('(prefers-color-scheme: dark)').matches),
@@ -104,7 +107,7 @@ async function start() {
     createRoot(root).render(
       <StrictMode>
         <InUiLanguage>
-          <ThemeProvider initial={theme} settings={settings}>
+          <ThemeProvider initial={theme} saved={saved} settings={settings}>
             <DashboardAddress.Provider value={browser.runtime.getURL('/dashboard.html')}>
               <CountedIn.Provider value={totals}>
                 <AiIsHere.Provider value={aiIsHere}>

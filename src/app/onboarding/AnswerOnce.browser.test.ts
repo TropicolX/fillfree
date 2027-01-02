@@ -153,6 +153,17 @@ describe('the sheet of saved answers', () => {
     expect(count()).toBe('0 of 13');
   });
 
+  it('says what it waits for once that’s long, and not a moment after', async () => {
+    const workIn = held<null>();
+    show({ workIn: workIn.promise });
+    const waits = page.getByRole('status').filter({ hasText: 'Getting your answers' });
+    expect(waits.elements()).toEqual([]);
+    await expect.element(waits).toBeVisible();
+    workIn.settle(null);
+    await expect.element(sheet()).toBeVisible();
+    expect(waits.elements()).toEqual([]);
+  });
+
   it('has a line to each question from the start, each as tall as the last, and an answer lands on its own', async () => {
     show({ workIn: Promise.resolve(['SE']), saved: [answerTo('elsewhere')] });
     await expect.element(sheet()).toBeVisible();

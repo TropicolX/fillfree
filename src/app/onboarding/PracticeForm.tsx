@@ -1,17 +1,18 @@
 import { useId, type ReactNode, type Ref } from 'react';
-import { PRACTICE_EMPLOYER, PRACTICE_POSTING } from './practice';
+import { PRACTICE_EMPLOYER, PRACTICE_POSTING, SUBMIT } from './practice';
 import styles from './practice-form.module.css';
 
 const NONE: ReadonlySet<string> = new Set();
 
 /**
  * What fillfree marks on the form: the controls it filled on this visit, the one it's writing now,
- * and the one it asks about.
+ * the one it asks about, and what's the person's to do next.
  */
 interface Marks {
   filled: ReadonlySet<string>;
   writing: string | undefined;
   asked: string | undefined;
+  turn: string | undefined;
 }
 
 /**
@@ -21,19 +22,22 @@ interface Marks {
  */
 function Slot({ id, marks, children }: { id: string; marks: Marks; children: ReactNode }) {
   const asked = marks.asked === id;
+  const isTheirTurn = marks.turn === id;
   return (
     <div
       className={styles['slot']}
       data-filled={marks.filled.has(id) ? '' : undefined}
       data-writing={marks.writing === id ? '' : undefined}
       data-asked={asked ? '' : undefined}
+      data-turn={isTheirTurn ? '' : undefined}
     >
       {children}
-      {/* The card's name on a tag, so the mark and the card read as one thing. A mark on the
-          page, not part of its form: the card says it to screen readers. */}
-      {asked && (
+      {/* The card's name on a tag, so the mark and the card read as one thing; with no card, the
+          words a real form's button gets (marks.ts). A mark on the page, not part of its form: the
+          panel says it to screen readers. */}
+      {(asked || isTheirTurn) && (
         <span className={styles['askedTag']} aria-hidden="true">
-          One for you
+          {asked ? 'One for you' : 'Your turn'}
         </span>
       )}
     </div>
@@ -75,6 +79,7 @@ export function PracticeForm({
   filled = NONE,
   writing,
   asked,
+  turn,
   onInput,
   onSubmit,
   ref,
@@ -86,8 +91,10 @@ export function PracticeForm({
   writing?: string | undefined;
   /** The ID of the control the panel's card asks the person for, while it asks. */
   asked?: string | undefined;
+  /** What's theirs to do next, with no card asking it: a control's ID, or `SUBMIT`. */
+  turn?: string | undefined;
   /** Something in it changed: fillfree filled a field, or the person typed or chose. */
-  onInput?: () => void;
+  onInput?: (event: Event) => void;
   onSubmit: () => void;
   /** The form itself, for fillfree's engine to read and fill. */
   ref?: Ref<HTMLFormElement>;
@@ -95,7 +102,7 @@ export function PracticeForm({
   const title = useId();
   const sponsorship = useId();
   const nextRole = useId();
-  const marks = { filled, writing, asked };
+  const marks = { filled, writing, asked, turn };
   return (
     <form
       ref={ref}
@@ -104,7 +111,9 @@ export function PracticeForm({
       aria-labelledby={title}
       // The practice checks nothing: what's in it is the person's to judge, as on a real form.
       noValidate
-      onInput={onInput}
+      onInput={(event) => {
+        onInput?.(event.nativeEvent);
+      }}
       onSubmit={(event) => {
         event.preventDefault();
         onSubmit();
@@ -151,9 +160,13 @@ export function PracticeForm({
           <textarea id={nextRole} className={styles['input']} rows={3} />
         </Slot>
       </div>
-      <button type="submit" className={styles['submit']}>
-        Submit application
-      </button>
+      <div className={styles['send']}>
+        <Slot id={SUBMIT} marks={marks}>
+          <button type="submit" className={styles['submit']}>
+            Submit application
+          </button>
+        </Slot>
+      </div>
     </form>
   );
 }

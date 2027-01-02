@@ -103,7 +103,8 @@ export function ResumeStep({
   const paper = (
     <OwnPaper
       className={desk['own']}
-      profile={state.status === 'reading' || state.status === 'unread' ? undefined : own}
+      // One that couldn't be read changed nothing: what was read before it is still theirs.
+      profile={state.status === 'reading' ? undefined : own}
       unsure={state.status === 'read' ? state.summary.unsure : undefined}
       isComing={state.status === 'reading'}
       box={

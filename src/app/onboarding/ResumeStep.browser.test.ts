@@ -213,6 +213,12 @@ describe('a resume that couldn’t be read', () => {
     expect(code.length > 0).toBe(unread.code !== undefined);
     expect(paper().textContent).toContain('Drop it here');
   });
+
+  it('leaves what was read before it on their paper, as it leaves it in their profile', () => {
+    show({ status: 'unread', fileName: 'cv.pdf', unread: TOO_BIG }, { own: AMA });
+    expect(paper().textContent).toContain('Ama Mensah');
+    expect(paper().textContent).not.toContain('Drop it here');
+  });
 });
 
 describe('the basics typed instead', () => {

@@ -127,6 +127,7 @@ textarea.input {
 
 .slot[data-writing]::before,
 .slot[data-asked]::before,
+.slot[data-turn]::before,
 .slot[data-filled]::after {
   content: '';
   position: absolute;
@@ -152,6 +153,23 @@ textarea.input {
 .slot[data-asked]::before {
   border-width: var(--space-1);
   border-color: var(--highlighter);
+}
+
+/* What's theirs to do next, with no card asking it, a field still empty and then the form's own
+   button: the ring a real form's gets (marks.css), cobalt inside and the highlighter outside,
+   fading to a quarter and back twice as it comes. */
+.slot[data-turn]::before {
+  inset: calc(-1 * var(--space-0-5));
+  border: var(--border-fill-ring) solid var(--focus);
+  border-radius: calc(var(--radius-input) + var(--space-0-5));
+  box-shadow: 0 0 0 var(--border-fill-ring) var(--highlighter);
+  animation: turn calc(2 * var(--duration-slow)) var(--ease-in-out) 2;
+}
+
+@keyframes turn {
+  50% {
+    opacity: 0.25;
+  }
 }
 
 .slot[data-filled]::after {
@@ -184,10 +202,19 @@ textarea.input {
 
 /* The employer's own button, square-cornered like its fields, so it reads as the form's, not
    fillfree's. */
-.submit {
+.send {
   align-self: flex-start;
-  height: var(--target);
   margin-top: var(--space-1-5);
+}
+
+/* Further out round it than round a field, so the two dark edges don't run together. */
+.send > .slot[data-turn]::before {
+  inset: calc(-1 * var(--space-1));
+  border-radius: calc(var(--radius-input) + var(--space-1));
+}
+
+.submit {
+  height: var(--target);
   padding: 0 var(--space-5);
   border: none;
   border-radius: var(--radius-input);

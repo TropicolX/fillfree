@@ -18,7 +18,6 @@ export function StepPage({
   desk,
   deskAs = 'picture',
   says,
-  isHeld = false,
   children,
 }: {
   /** The bar across the top: how far they are, and the ways out. */
@@ -34,13 +33,13 @@ export function StepPage({
   desk?: ReactNode;
   /**
    * A picture of what the words say, which a narrow window does without; or a part of the step,
-   * with something in it to use, which a narrow one has under the words.
+   * with something in it to use, which a narrow one has under the words; or a page of someone
+   * else's, which lies under the title with what the step presses beside it at the right, as the
+   * browser has fillfree's panel, in view as the page scrolls by.
    */
-  deskAs?: 'picture' | 'part';
+  deskAs?: 'picture' | 'part' | 'page';
   /** What's said aloud as it comes, where the words that say it come in without a press. */
   says?: string | undefined;
-  /** Whether the words stay in view as a tall desk scrolls by. */
-  isHeld?: boolean;
   children?: ReactNode;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -53,24 +52,25 @@ export function StepPage({
     isOpen.current = true;
     heading.current?.focus();
   }, [state]);
-  const words = useRef<HTMLDivElement>(null);
+  const isBeside = deskAs === 'page';
+  const beside = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const held = words.current;
-    if (!isHeld || held === null) return;
+    const held = beside.current;
+    if (!isBeside || held === null) return;
     const watch = new ResizeObserver(() => {
-      held.style.setProperty('--words-height', `${String(held.offsetHeight)}px`);
+      held.style.setProperty('--beside-height', `${String(held.offsetHeight)}px`);
     });
     watch.observe(held);
     return () => {
       watch.disconnect();
     };
-  }, [isHeld]);
+  }, [isBeside]);
   return (
     <div className={styles['page']}>
       <Offline>Everything here works without it, except connecting an AI.</Offline>
       {bar}
-      <main className={styles['two']}>
-        <div ref={words} className={styles['words']} data-held={isHeld ? '' : undefined}>
+      <main className={styles['two']} data-desk={deskAs}>
+        <div className={styles['words']}>
           <h1 ref={heading} tabIndex={-1} className={styles['title']}>
             <span key={state} className={styles['comes']}>
               {title}
@@ -84,7 +84,13 @@ export function StepPage({
               {lead}
             </div>
           )}
-          {children}
+          {isBeside ? (
+            <div ref={beside} className={styles['beside']}>
+              {children}
+            </div>
+          ) : (
+            children
+          )}
           {footer !== undefined && (
             <div
               key={`foot ${state ?? ''}`}

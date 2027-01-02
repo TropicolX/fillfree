@@ -89,31 +89,60 @@ describe('where things are', () => {
     expect(hasDesk()).toBeNull();
   });
 
-  it('keeps held words in view from their top as a tall desk scrolls by', async () => {
-    await page.viewport(1_280, 720);
-    show({ isHeld: true, deskAs: 'part', desk: block(2_400), children: block(300) });
-    await document.fonts.ready;
-    const words = () => box('[data-held]');
-    window.scrollTo(0, 900);
-    await expect.poll(() => window.scrollY).toBe(900);
-    expect(words().top).toBe(20);
-    expect(words().bottom).toBeLessThan(window.innerHeight);
+  /** A page of someone else's, so tall, with a panel beside it, so tall. */
+  const showPage = (panel: number, tall = 2_400) => {
+    show({ deskAs: 'page', desk: block(tall, 'page'), children: block(panel, 'panel') });
+  };
+  const panel = () => box('[data-name="panel"]');
+
+  it('has someone else’s page under its title, and what it presses at the right, level with it', async () => {
+    await page.viewport(1_440, 900);
+    showPage(300);
+    const [title, under] = [box('h1'), box('[data-name="page"]')];
+    expect(under.left).toBe(title.left);
+    expect(under.top).toBeGreaterThanOrEqual(title.bottom);
+    expect(panel().left).toBeGreaterThan(under.right);
+    expect(panel().top).toBe(title.top);
+    // The page is a page's width and the panel a panel's, in a wide window too.
+    expect(under.width).toBeGreaterThan(panel().width);
+    await page.viewport(2_560, 900);
+    expect(panel().width).toBe(460);
+    expect(panel().left - box('[data-name="page"]').right).toBeLessThanOrEqual(84);
   });
 
-  it('keeps held words taller than the window in view by their foot, with nothing of them cut', async () => {
-    await page.viewport(1_280, 720);
-    show({ isHeld: true, deskAs: 'part', desk: block(2_400), children: block(300) });
-    // They grow once they're there, as the practice panel does as its card comes.
-    show({ isHeld: true, deskAs: 'part', desk: block(2_400), children: block(900) });
-    await document.fonts.ready;
-    const words = () => box('[data-held]');
-    const grown = box('[data-held] [data-name]');
-    expect(grown.height).toBe(900);
-    expect(words().bottom).toBeGreaterThan(window.innerHeight);
+  it('has them one over another in a narrow window, what it presses first', async () => {
+    await page.viewport(900, 900);
+    showPage(300);
+    expect(panel().top).toBeGreaterThanOrEqual(box('h1').bottom);
+    expect(box('[data-name="page"]').top).toBeGreaterThanOrEqual(panel().bottom);
     window.scrollTo(0, 900);
     await expect.poll(() => window.scrollY).toBe(900);
-    await expect.poll(() => Math.round(words().bottom)).toBe(window.innerHeight - 20);
-    expect(words().top).toBeLessThan(0);
+    // It goes by with the page: held, it would lie over it.
+    expect(panel().bottom).toBeLessThan(0);
+  });
+
+  it('keeps what’s beside a page in view from its top as the page scrolls by', async () => {
+    await page.viewport(1_280, 720);
+    showPage(300);
+    await document.fonts.ready;
+    window.scrollTo(0, 900);
+    await expect.poll(() => window.scrollY).toBe(900);
+    expect(panel().top).toBe(20);
+    expect(panel().bottom).toBeLessThan(window.innerHeight);
+  });
+
+  it('keeps it in view by its foot where it’s taller than the window, with nothing of it cut', async () => {
+    await page.viewport(1_280, 720);
+    showPage(300);
+    // It grows once it's there, as the practice panel does as its card comes.
+    showPage(900);
+    await document.fonts.ready;
+    expect(panel().height).toBe(900);
+    expect(panel().bottom).toBeGreaterThan(window.innerHeight);
+    window.scrollTo(0, 900);
+    await expect.poll(() => window.scrollY).toBe(900);
+    await expect.poll(() => Math.round(panel().bottom)).toBe(window.innerHeight - 20);
+    expect(panel().top).toBeLessThan(0);
   });
 
   it('never runs wider than the window, down to the narrowest', async () => {

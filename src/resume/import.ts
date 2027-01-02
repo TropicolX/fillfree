@@ -28,8 +28,8 @@ export interface ImportDeps {
  * Reads a resume on this device into the profile in use (SPEC 4.1 and 4.2), or the one named, and
  * keeps its summary, and the file itself where there's somewhere to keep it. Another file replaces
  * what that profile holds, under the name it has now, and the file kept for it. With no profile to
- * read into, it makes one, and where none is in use, it's the one in use. A file that can't be read
- * throws its ResumeError and changes nothing.
+ * read into, it makes one, and where none is in use, it's the one in use. A file that can't be read,
+ * or that nothing of a resume is found in, throws its ResumeError and changes nothing.
  */
 export async function importResume(
   file: File,
@@ -38,6 +38,7 @@ export async function importResume(
   const lines = await read(file);
   const parsed = parseResume(lines, { fileName: file.name });
   const { content, cut } = fitted(parsed.profile);
+  if (isNobodys(content)) throw new ResumeError('unreadable', ERRORS.resumeMadeNoSense);
   const inUse = await settings.get('profileInUse');
   const target = into ?? inUse;
   const existing = target === null ? undefined : await profiles.get(target);
@@ -79,6 +80,16 @@ export async function importResume(
   await files?.keepResume(profile.id, file).catch(() => undefined);
   return summary;
 }
+
+/** Whether nothing a resume says was found: no name, no way to reach them, no work, school or skill. */
+const isNobodys = ({
+  contact: { fullName, email, phone },
+  experience,
+  education,
+  skills,
+}: ReturnType<typeof Content.parse>): boolean =>
+  [fullName, email, phone].every((each) => each === '') &&
+  [experience, education, skills].every((each) => each.length === 0);
 
 /**
  * The parsed resume cut to what a profile keeps. A long resume can go past a profile's limits (a

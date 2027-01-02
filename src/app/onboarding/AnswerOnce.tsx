@@ -21,6 +21,7 @@ import { Button } from '../../ui/components/Button';
 import { at } from '../../ui/components/moment';
 import moment from '../../ui/components/moment.module.css';
 import { Toasts } from '../../ui/components/Toast';
+import { Waiting } from '../../ui/components/Waiting';
 import desk from './desk.module.css';
 import { lockIcon } from './lock-icon';
 import { OwnPaper } from './OwnPaper';
@@ -529,6 +530,7 @@ export function AnswerOnce({
         </>
       }
     >
+      {!isReady && <Waiting>Getting your answers</Waiting>}
       {isReady && (isAsking || landed !== undefined) && (
         <section className={styles['asking']} aria-labelledby="the-question">
           {/* The card just answered, as it was picked, fading as the next comes in. It keeps the

@@ -341,8 +341,17 @@ describe('reading a PDF resume, band by band', () => {
 
     await expect(readPdf(new Uint8Array(), brokenPage)).rejects.toMatchObject({
       problem: 'unreadable',
-      message: 'fillfree couldn’t open that PDF. It may be damaged or locked.',
+      message: 'fillfree couldn’t open that PDF. It may be damaged.',
       code: 'E403',
+    });
+  });
+});
+
+describe('a PDF with a password', () => {
+  it('says it’s locked, which its owner can change, not that it’s damaged', async () => {
+    await expect(readResume(await fixture('locked.pdf'))).rejects.toMatchObject({
+      problem: 'unreadable',
+      code: 'E411',
     });
   });
 });

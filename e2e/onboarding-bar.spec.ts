@@ -1,6 +1,12 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { giveResume, putSetting, settled, storedSetting } from './onboarding-steps';
+import {
+  giveResume,
+  keepSettingsBusy,
+  putSetting,
+  settled,
+  storedSetting,
+} from './onboarding-steps';
 
 /*
  * The bar across onboarding's steps, "Skip setup", and "Finish setting up" on the dashboard and in
@@ -287,4 +293,43 @@ test('two onboarding tabs each finishing a step keep both', async ({
   await expect(
     page.getByRole('region', { name: 'Finish setting up' }).getByRole('link'),
   ).toHaveText(['Pick your AI', 'Your answers', 'Your toolbar', 'A practice form']);
+});
+
+test('setup is never a blank page while the browser is slow to give what’s saved', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  const other = await context.newPage();
+  await at(other, extensionId, 'resume');
+  const letGo = await keepSettingsBusy(other);
+
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+  // In the system's theme, as theirs isn't read yet, with what it's doing said.
+  await expect(page.getByRole('status').filter({ hasText: 'Opening setup' })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.getByRole('banner').getByText('fillfree', { exact: true })).toBeVisible();
+
+  await letGo();
+  await expect(page.getByRole('heading', { level: 1, name: 'drop your resume.' })).toBeFocused();
+  await expect(page.getByText('Opening setup')).toBeHidden();
+});
+
+test('skip setup says it’s saving where they got to while that waits, and leaves all the same', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  await at(page, extensionId, 'resume');
+  const other = await context.newPage();
+  await at(other, extensionId, 'resume');
+  await keepSettingsBusy(other);
+
+  // Going on is kept as a write, which waits behind the other tab's.
+  await page.getByRole('button', { name: 'Go on without one' }).click();
+  await expect(page).toHaveURL(/#\/ai$/);
+  await page.getByRole('button', { name: 'Skip setup' }).click();
+  await expect(page.getByRole('button', { name: 'Saving where you got to' })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`chrome-extension://${extensionId}/dashboard.html`));
 });

@@ -183,6 +183,45 @@ export function putSetting(page: Page, key: string, value: unknown): Promise<voi
   );
 }
 
+/**
+ * Keeps the settings busy, as a long write in another tab does, so what other pages read or write
+ * there waits. Gives back what ends it.
+ */
+export async function keepSettingsBusy(elsewhere: Page): Promise<() => Promise<void>> {
+  await elsewhere.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const opening = indexedDB.open('fillfree');
+        opening.onerror = () => {
+          reject(new Error(String(opening.error)));
+        };
+        opening.onsuccess = () => {
+          const db = opening.result;
+          const settings = db.transaction('settings', 'readwrite').objectStore('settings');
+          let busy = true;
+          Object.assign(window, {
+            letSettingsGo: () => {
+              busy = false;
+            },
+          });
+          // Asked something for as long as it's busy, as a transaction asked nothing ends.
+          const ask = () => {
+            settings.count().onsuccess = () => {
+              if (busy) ask();
+              else db.close();
+              resolve();
+            };
+          };
+          ask();
+        };
+      }),
+  );
+  return () =>
+    elsewhere.evaluate(() => {
+      (window as unknown as { letSettingsGo: () => void }).letSettingsGo();
+    });
+}
+
 /** The answer bank's entries on one shelf, as fillfree stored them, read from its database. */
 export function bankShelf(page: Page, shelf: string): Promise<unknown[]> {
   return page.evaluate(

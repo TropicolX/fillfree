@@ -11,8 +11,7 @@
   background: var(--panel);
   color: var(--panel-text);
   box-shadow: var(--panel-shadow);
-  width: min(460px, 100%);
-  margin-top: var(--space-6);
+  max-width: 460px;
 }
 
 .header {
