@@ -173,19 +173,61 @@
   margin-top: var(--space-3);
 }
 
+/* On a brand ground, as "Welcome back" has: white, with the logo's own colours, in lower case as
+   every word there is. A code is as it's written everywhere. */
+.followed[data-size='brand'],
+.ended[data-size='brand'],
+[data-size='brand'] > .steps > li {
+  color: var(--brand-text);
+}
+
+.followed[data-size='brand'],
+.ended[data-size='brand'] > :is(.title, .why),
+[data-size='brand'] > .ways > :is(a, button) {
+  text-transform: lowercase;
+}
+
+[data-size='brand'] :is(.why, small) {
+  font: var(--type-own-line);
+}
+
+[data-size='brand'] > .steps > li {
+  grid-template-columns: var(--follow-mark-step) minmax(0, 1fr);
+  font: var(--type-follow);
+}
+
+[data-size='brand'] > .steps > li[data-is='now'] {
+  font: var(--type-follow-now);
+}
+
+.ended[data-size='brand'] > .title {
+  font: var(--type-own-title);
+}
+
+.ended[data-size='row'] > .why {
+  font: var(--type-body-wrap);
+}
+
 /* In a list's row: the failure is in the error's colour, and there's no bar. */
 .ended[data-size='row']:not([data-calm]) > .title {
   color: var(--error-text);
 }
 
-/* On a brand ground, as "Welcome back" has: white, with the logo's own colours. */
-[data-surface='brand'] .followed,
-[data-surface='brand'] .ended,
-[data-surface='brand'] .steps > li,
-[data-surface='brand'] .steps small,
-[data-surface='brand'] [data-is='done'] > .mark,
-[data-surface='brand'] .ended[data-size='row'] > .title {
-  color: var(--brand-text);
+:is(.followed, .ended)[data-size='brand'] > .ways {
+  margin-top: var(--space-4);
+}
+
+[data-size='brand'] :is(.why, small),
+[data-size='brand'] > .steps > li[data-is='next'] {
+  color: var(--brand-muted);
+}
+
+[data-size='brand'] [data-is='done'] > .mark {
+  color: var(--highlighter);
+}
+
+[data-size='brand'] :is(.next, .known) {
+  border-color: var(--brand-field-edge);
 }
 
 @media (height < 800px) {

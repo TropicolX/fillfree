@@ -56,7 +56,6 @@ function show(first: AgentShown, sends?: FinishSends) {
           ...(week === undefined ? {} : { sends: week }),
           onBack: () => pressed.push('back'),
           onAgain: () => pressed.push('again'),
-          onConnect: () => pressed.push('connect'),
           onCarryOn: () => pressed.push('carry on'),
           onAllow: (host) => pressed.push(`allow ${host}`),
           onNoAi: (choice, { address, company }) =>
@@ -278,19 +277,8 @@ describe('the agent’s run in the side panel', () => {
     }
   });
 
-  it('with no AI that can drive a page, offers to connect one; where the AI failed, to try again', async () => {
-    const { pressed, draw } = show({ title: TITLE, state: { is: 'no-ai', why: 'none-connected' } });
-    await page.getByRole('button', { name: 'Connect an AI' }).click();
-
-    draw({ title: TITLE, state: { is: 'no-ai', why: 'signed-out' } });
-    await expect
-      .element(page.getByRole('status'))
-      .toHaveTextContent(
-        'Your AI is signed out. Connect it again and fillfree can fill and answer with it.',
-      );
-    await expect.element(page.getByRole('button', { name: 'Connect your AI again' })).toBeVisible();
-
-    draw({
+  it('where the AI failed, says how and offers to try again', async () => {
+    const { pressed } = show({
       title: TITLE,
       site: 'Lever',
       state: {
@@ -310,7 +298,7 @@ describe('the agent’s run in the side panel', () => {
     await expectReportIt('E204', 'form', 'Lever');
     await page.getByRole('button', { name: 'Try again' }).click();
 
-    expect(pressed).toEqual(['connect', 'again']);
+    expect(pressed).toEqual(['again']);
   });
 
   // SPEC 2.7: a no to the site skips the job and says why.
@@ -637,7 +625,6 @@ describe('the agent’s run once over, with a fill’s ways back (DESIGN 7)', ()
           ...(undo ? { onUndo: () => pressed.push('undo') } : {}),
           onBack: () => pressed.push('back'),
           onAgain: () => pressed.push('again'),
-          onConnect: () => pressed.push('connect'),
           onCarryOn: (every) => pressed.push(`carry on ${String(every)}`),
           onAllow: () => pressed.push('allow'),
           onNoAi: () => pressed.push('no AI'),

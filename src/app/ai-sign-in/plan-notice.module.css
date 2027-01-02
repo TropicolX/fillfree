@@ -1,0 +1,5 @@
+/* OpenAI's logo above its "You're using your ChatGPT plan". */
+.mark {
+  width: var(--icon-chatgpt-mark);
+  height: var(--icon-chatgpt-mark);
+}

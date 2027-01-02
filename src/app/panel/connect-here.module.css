@@ -1,0 +1,17 @@
+/* An AI connected in the panel (DESIGN.md section 7, "An AI connected, followed"). Every value is a
+   token. */
+
+.connect {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  min-width: 0;
+}
+
+.connect > * {
+  max-width: 100%;
+}
+
+.connect > div {
+  width: 100%;
+}

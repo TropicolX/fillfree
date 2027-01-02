@@ -49,6 +49,25 @@
   padding-inline: var(--space-2);
 }
 
+/* In the side panel, which is the panel they're on. */
+.ways[data-plain] {
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.ways[data-plain] > .way {
+  margin-inline: 0;
+}
+
+.ways[data-plain] > .way:first-child {
+  padding-top: 0;
+}
+
+.ways[data-plain] > .way:last-child {
+  padding-bottom: 0;
+}
+
 .inUse {
   display: flex;
   flex-wrap: wrap;

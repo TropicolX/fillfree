@@ -291,7 +291,7 @@
 
   /* A restore's form that fills in, and the words over it. */
   --welcome-back-say: min(26vw, 440px); /* added: the words beside "welcome back" */
-  --welcome-back-top: 232px; /* added: they and what's to press, at their tallest */
+  --welcome-back-top: 280px; /* added: they and what's to press, at their tallest */
   --welcome-back-top-narrow: max(
     390px,
     692px - 55vw

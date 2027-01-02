@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Connection } from '../../ai/connection';
 import type { Connections } from '../../ai/connections';
 import type { Made } from '../../ai/first-to-answer';
@@ -6,6 +6,7 @@ import { Button } from '../../ui/components/Button';
 import { ChatGptButton } from '../../ui/components/ChatGptButton';
 import { NeedsInternet } from '../../ui/components/Offline';
 import { Ended, Followed } from '../ai-sign-in/Followed';
+import { useHandOver } from '../ai-sign-in/use-hand-over';
 import { useWayIn } from '../ai-sign-in/use-way-in';
 import type { Ending, WayIn } from '../ai-sign-in/way-in';
 import { SignedOutRow, type SignedOutRowProps } from './SignedOutRow';
@@ -53,19 +54,7 @@ export function SignInRow({
       onConnected(made, made.waits && way.endingOf(made.waits, true));
     },
   });
-  // What's pressed goes as the row moves on, so the keyboard goes to what's in its place: "Stop"
-  // while it's followed, the way on where it ended, or the button once it's back. Not from
-  // anywhere else they've gone meanwhile.
-  const at = now?.is === 'going' ? now.at : now?.is;
-  const was = useRef(at);
-  useEffect(() => {
-    if (was.current === at) return;
-    was.current = at;
-    if (document.activeElement !== document.body) return;
-    const all = under.current?.querySelectorAll<HTMLElement>('button, a') ?? [];
-    const next = typeof at === 'number' ? all[all.length - 1] : all[0];
-    (next ?? button.current)?.focus();
-  }, [at]);
+  useHandOver(now, under, button);
 
   const isUnderWay = now?.is === 'going' || isBack;
   const isIn = now?.is === 'going' && now.at > 0;

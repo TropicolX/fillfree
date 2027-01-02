@@ -209,6 +209,17 @@ export class Connections {
     return all.find((connection) => connection.id === id) ?? all[0];
   }
 
+  /** One of theirs whose key or sign-in isn't here, to connect again: their own choice first. */
+  async signedOut(): Promise<Connection | undefined> {
+    const [all, here, id] = await Promise.all([
+      this.list(),
+      this.connected(),
+      this.settings.get('defaultConnection'),
+    ]);
+    const gone = all.filter((each) => !here.some((one) => one.id === each.id));
+    return gone.find((connection) => connection.id === id) ?? gone[0];
+  }
+
   /** When each connection's used-up free allowance comes back (SPEC 4.9's "Running out"). */
   spent(): Promise<Spent> {
     return this.settings.get('aiSpent');

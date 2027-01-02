@@ -26,8 +26,7 @@ import { withThemes } from '../../questions/themes';
 import { aiIsHereIn } from '../../app/ai-is-here';
 import { clearableIn } from '../../app/clearable';
 import { ClearableHere } from '../../errors/MakeRoom';
-import { chatGptWayIn } from '../../app/ai-sign-in/chatgpt';
-import { openRouterWayIn } from '../../app/ai-sign-in/openrouter';
+import { signInTo } from '../../app/ai-sign-in/way-back';
 import { edited } from '../../app/stories/edited';
 import { mergeInto } from '../../app/stories/merged';
 import { nameOf } from '../../app/stories/story-rows';
@@ -643,7 +642,7 @@ async function start() {
         changeKey(connection, key, { connections, deps, signal }),
       ),
     },
-    signInTo: ({ kind }) => (kind === 'chatgpt' ? chatGptWayIn() : openRouterWayIn()),
+    signInTo,
     connectAi: () => {
       location.assign(browser.runtime.getURL(`/onboarding.html?${FROM_SETTINGS}#/ai`));
     },

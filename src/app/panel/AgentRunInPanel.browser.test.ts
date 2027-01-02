@@ -184,11 +184,14 @@ describe('the form’s rows through the agent’s run', () => {
     ]);
   });
 
-  it('stand as they were with no AI to go on with, and aren’t shown for a form in another frame', async () => {
+  it('aren’t shown with no AI to go on with, nor for a form in another frame', async () => {
     const go = await beside();
+    await expect.element(rows()).toBeVisible();
     go(at({ is: 'no-ai', why: 'none-connected' }));
-    expect(said()).toEqual(['Contact details, to do', 'Documents, to do', 'Questions, to do']);
+    await expect.element(rows()).not.toBeInTheDocument();
 
+    go(working(['e1']));
+    await expect.element(rows()).toBeVisible();
     go(working(['e1'], undefined, 'cookies'));
     await expect.element(rows()).not.toBeInTheDocument();
   });

@@ -14,7 +14,8 @@ import { ResumeError } from '../../resume/text';
 import type { SettingsRepository } from '../../storage/settings';
 import { Button } from '../../ui/components/Button';
 import { Waiting } from '../../ui/components/Waiting';
-import { AiStep, takesOver, type AiRead } from './AiStep';
+import { putInUse } from '../ai-sign-in/in-use';
+import { AiStep, type AiRead } from './AiStep';
 import { ConnectKey } from './ConnectKey';
 import { ConnectServer, isServerKind } from './ConnectServer';
 import { profileInUse } from '../answers';
@@ -530,11 +531,7 @@ export function Onboarding({
   const cameIn = (made: Made) => {
     const { kind, id } = made.connection;
     if (visit === undefined) writes.keep(totals.countOnce(`AI connected: ${kind}`));
-    if (takesOver(made)) {
-      void connections.makeDefault(id).catch((error: unknown) => {
-        logger.warn('Setup: the AI just connected couldn’t be made the one in use', error);
-      });
-    }
+    void putInUse(connections, made);
     setFreshAi((ids) => [...ids, id]);
     setAiWrote(made.wrote);
     if (!done.includes('ai')) setAiJustFinished(true);
@@ -548,7 +545,12 @@ export function Onboarding({
       <WelcomeBack
         back={back}
         coming={coming}
+        connections={connections}
         onDashboard={() => void openDashboard()}
+        // One of theirs is in use again if it was before. Another takes its place.
+        onConnected={(made) => {
+          if (made.connection.id !== back.signedOut?.id) void putInUse(connections, made);
+        }}
         onConnect={toSettings}
         onAgain={waitForJobs}
       />
@@ -570,10 +572,9 @@ export function Onboarding({
         onRestore={async (file, tell) => {
           const restored = await restore(file, tell);
           // Whose they are is a nicety: what came back is said without it.
-          const [profile, ais, connected, places] = await Promise.all([
+          const [profile, signedOut, places] = await Promise.all([
             profileInUse({ settings, profiles }).catch(() => undefined),
-            connections.list().catch(() => []),
-            connections.connected().catch(() => []),
+            connections.signedOut().catch(() => undefined),
             placesSeen(settings).catch(() => [EVERYWHERE]),
           ]);
           if (places.length > 0) waitForJobs();
@@ -582,7 +583,7 @@ export function Onboarding({
           setBack({
             name: firstNameOf(profile?.contact.fullName ?? ''),
             restored,
-            mustReconnect: ais.length > connected.length,
+            signedOut,
           });
         }}
       />

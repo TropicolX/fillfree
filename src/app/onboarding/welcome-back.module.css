@@ -97,6 +97,11 @@
   margin-block: calc((var(--space-6) - var(--target)) / 2);
 }
 
+/* OpenAI's button has a line of its own under them. */
+.note > div {
+  margin-top: var(--space-3);
+}
+
 .problem {
   max-width: var(--measure-lead);
 }

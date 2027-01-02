@@ -144,6 +144,18 @@ async function start() {
   const deps = { secrets, chatgpt: chatGptAccount(), languageModel: browserLanguageModel() };
   const connections = new Connections(settings, secrets);
   const working = forWork(deps, connections);
+  // What an AI is connected with in the panel, its other ways in and its own each in a tab.
+  const connecting = {
+    ...{ connections, settings },
+    openOthers: () => {
+      openOnboarding(addressOf('ai'));
+    },
+    openTheirs: () => {
+      void browser.tabs.create({
+        url: `${browser.runtime.getURL('/dashboard.html')}${settingsAt('ai')}`,
+      });
+    },
+  };
   const usage = new UsageLog(getDb());
   // The drafts they changed (DESIGN 6, "Their changes teach it"), kept apart from the bank.
   const changed = new ChangesRepository(getDb());
@@ -647,9 +659,7 @@ async function start() {
                         onAddResume={() => {
                           openOnboarding(addressOf('resume'));
                         }}
-                        onConnectAi={() => {
-                          openOnboarding(addressOf('ai'));
-                        }}
+                        connecting={connecting}
                         onAllowSite={(url) => access.request(url)}
                         saving={saving}
                         people={people}

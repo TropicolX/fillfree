@@ -11,10 +11,11 @@ import type { Standing } from './use-way-in';
 import type { Does, WayOn } from './way-in';
 
 /**
- * How big it's drawn: a step of setup's, on its own white card; or a row's, in a page's list or the
- * side panel, with no card of its own. On a brand ground it's in the ground's white.
+ * How it's drawn: a step of setup's, on its own white card; a row's, in a page's list or the side
+ * panel, with no card of its own; or the same on a brand ground, in the ground's white, its words
+ * all in lower case and its button the ground's own.
  */
-export type FollowedSize = 'step' | 'row';
+export type FollowedSize = 'step' | 'row' | 'brand';
 
 /** What stands before a step: done, going on, or to come. Only the one going on moves. */
 function Mark({ is, done }: { is: 'done' | 'now' | 'next'; done: number | undefined }) {
@@ -78,8 +79,8 @@ export function Followed({
 }
 
 /** One way on: the first is the button, the rest are quieter. */
-function On({ way, isFirst, on }: { way: WayOn; isFirst: boolean; on: OnEach }) {
-  const variant = isFirst ? 'primary' : 'link';
+function On({ way, first, on }: { way: WayOn; first: 'primary' | 'cta' | undefined; on: OnEach }) {
+  const variant = first ?? 'link';
   return 'href' in way ? (
     <ButtonLink variant={variant} href={way.href} target="_blank">
       {way.words}
@@ -103,12 +104,15 @@ export function Ended({
   now: { ending },
   size,
   on,
+  wayOut,
   children,
   ...shown
 }: Shown & {
   now: Standing & { is: 'ended' };
   size: FollowedSize;
   on: OnEach;
+  /** What there is to do without it, last, where the place has nothing else on it by now. */
+  wayOut?: { words: string; onPress: () => void };
   children?: ReactNode;
 }) {
   const ways = ending.ways.filter((way) => 'href' in way || on[way.does] !== undefined);
@@ -120,15 +124,27 @@ export function Ended({
       {...(ending.isCalm === true ? { 'data-calm': '' } : {})}
     >
       <p className={styles['title']}>{ending.title}</p>
-      <p>{[ending.body, ...also].join(' ')}</p>
+      <p className={styles['why']}>{[ending.body, ...also].join(' ')}</p>
       {children}
       <MakeRoom code={ending.code} {...shown} />
       <div className={styles['ways']}>
         {ways.map((way, index) => (
-          <On key={way.words} way={way} isFirst={index === 0} on={on} />
+          <On
+            key={way.words}
+            way={way}
+            first={index > 0 ? undefined : size === 'brand' ? 'cta' : 'primary'}
+            on={on}
+          />
         ))}
+        {wayOut !== undefined && (
+          <Button variant="link" onPress={wayOut.onPress}>
+            {wayOut.words}
+          </Button>
+        )}
       </div>
-      {ending.code !== undefined && <ErrorCode error={{ code: ending.code }} {...shown} />}
+      {ending.code !== undefined && (
+        <ErrorCode error={{ code: ending.code }} lowercase={size === 'brand'} {...shown} />
+      )}
     </div>
   );
 }

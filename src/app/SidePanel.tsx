@@ -16,6 +16,7 @@ import { ApplicationView } from './panel/ApplicationView';
 import type { ApplicationActions } from './panel/application-actions';
 import { AllowHere } from './panel/AllowHere';
 import { AskHere } from './panel/AskHere';
+import type { Connecting } from './panel/ConnectHere';
 import { JobSaved } from './panel/JobSaved';
 import { OpenedPage } from './panel/OpenedPage';
 import { PageLoading } from './panel/PageLoading';
@@ -82,7 +83,7 @@ export function SidePanel({
   application,
   agent,
   onAddResume,
-  onConnectAi = () => undefined,
+  connecting,
   onAllowSite = () => Promise.resolve(false),
   onAllowMicrophone,
   saving,
@@ -114,8 +115,8 @@ export function SidePanel({
   agent?: AgentPanel;
   /** With nothing to fill a form with, the person goes to add their resume. */
   onAddResume: () => void;
-  /** With no AI that can drive a page, the person goes to connect one. */
-  onConnectAi?: () => void;
+  /** What an AI is connected with in the panel, where the agent has none that can drive a page. */
+  connecting?: Connecting;
   /**
    * Asks the browser to let fillfree work on the site at an address, at the person's press: asked at once, as
    * browsers only ask while handling the press. Says whether they allowed it.
@@ -396,7 +397,7 @@ export function SidePanel({
             sends={finishSends}
             onBack={agent.back}
             onAgain={agent.again}
-            onConnect={onConnectAi}
+            connecting={connecting}
             onCarryOn={agent.carryOn}
             onShow={agent.show}
             onAllow={(url) => {

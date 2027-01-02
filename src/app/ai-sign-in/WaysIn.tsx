@@ -4,7 +4,7 @@ import { Button } from '../../ui/components/Button';
 import { ChatGptButton } from '../../ui/components/ChatGptButton';
 import { NeedsInternet } from '../../ui/components/Offline';
 import { OpenRouterLogo } from '../../ui/components/OpenRouterLogo';
-import { MoreInfo } from './MoreInfo';
+import { MoreInfo } from '../onboarding/MoreInfo';
 import styles from './ways-in.module.css';
 
 /** One way in: the question that says who it's for, what it costs, and its button beside them. */
@@ -44,11 +44,14 @@ function WayIn({
  * the row before anything is sent, with the longer answer a press away.
  */
 export function WaysIn({
+  isPlain = false,
   hasPlan,
   hasFree,
   onChatGpt,
   onOpenRouter,
 }: {
+  /** With no panel of its own, where it's on one already, as in the side panel. */
+  isPlain?: boolean;
   /** Whether their ChatGPT plan is connected, and OpenRouter's free models. */
   hasPlan: boolean;
   hasFree: boolean;
@@ -57,7 +60,7 @@ export function WaysIn({
 }) {
   return (
     <NeedsInternet alone>
-      <div className={styles['ways']}>
+      <div className={styles['ways']} data-plain={isPlain || undefined}>
         <WayIn
           title={hasPlan ? 'Your ChatGPT plan' : 'Paying for ChatGPT?'}
           line={

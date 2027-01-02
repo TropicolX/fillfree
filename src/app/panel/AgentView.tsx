@@ -17,6 +17,7 @@ import { cardNow } from './cards';
 import { FormCard } from './FormCard';
 import type { Applying } from './seen';
 import { AskedFields } from './AskedFields';
+import { ConnectHere, type Connecting } from './ConnectHere';
 import { PanelFooter } from './PanelFooter';
 import { FormSections, JobHead } from './JobHead';
 import { RunSaid } from './RunSaid';
@@ -31,16 +32,16 @@ import own from './agent-view.module.css';
  * The form's sections at a run's state, from its press on (DESIGN 7, "The run shows the form's rows
  * from the press"): while it works, each as far as it's filled, the one with the field in hand the
  * current one, and what's left the run's to fill, whoever's it was before; once it's over, as the
- * run left them, each with how much is left, and the one a card asks in current. With no AI to go
- * on with, nothing went in, and they stand as they were.
+ * run left them, each with how much is left, and the one a card asks in current. None with no AI to
+ * go on with: nothing went in, and what there is to do is connect one.
  */
 function sectionsIn(state: AgentState, steps: readonly Step[], asked: Step | undefined) {
+  if (steps.length === 0 || state.is === 'no-ai') return undefined;
   const itsOwn = new Set(steps.map(({ field }) => field.id));
   if (state.is === 'ended' || state.is === 'failed') {
     const phase = agentFinishOf(state) === undefined ? 'stopped' : 'finished';
     return withLeft(sectionsOf(steps, phase, asked?.topic));
   }
-  if (state.is === 'no-ai') return sectionsOf(steps, 'ready', undefined, itsOwn);
   const acting = state.is === 'working' ? state.acting : undefined;
   const inHand = steps.find(({ field }) => field.id === acting);
   return sectionsOf(steps, 'filling', inHand?.topic, itsOwn);
@@ -62,7 +63,7 @@ export function AgentView({
   shown: { state, title, job, site: where, company, every },
   onBack,
   onAgain,
-  onConnect,
+  connecting,
   onCarryOn,
   onAllow,
   onNoAi,
@@ -75,7 +76,8 @@ export function AgentView({
   shown: AgentShown;
   onBack: () => void;
   onAgain: () => void;
-  onConnect: () => void;
+  /** What an AI is connected with here, where the run had none to go on with. */
+  connecting?: Connecting | undefined;
   /**
    * Goes on where the run stopped for the person, with their OK on a step it stopped before; with
    * `every`, once it's ready to send, with the fields left empty as the form can do without them.
@@ -203,8 +205,7 @@ export function AgentView({
       ? state.ending.pause
       : undefined;
   const over = state.is === 'ended' || state.is === 'failed';
-  const sections =
-    steps === undefined || steps.length === 0 ? undefined : sectionsIn(state, steps, asked);
+  const sections = steps && sectionsIn(state, steps, asked);
   // At the submit, or sent (DESIGN 7, "The finish"). Once "I sent it" has kept it so, the card
   // says it went; not offered once the page has said so, as it's sent and the week moved with it.
   const ended = agentFinishOf(state);
@@ -309,17 +310,25 @@ export function AgentView({
     </article>
   );
   if (busy) return view;
+  if (state.is === 'no-ai' && connecting !== undefined) {
+    return (
+      <>
+        {view}
+        <ConnectHere
+          why={state.why}
+          connecting={connecting}
+          onConnected={onAgain}
+          onWithout={onBack}
+        />
+      </>
+    );
+  }
   // Its way on once a run is over, after the view in the panel's footer (DESIGN 7): pinned, but
   // while a card asks, as the card has its own.
   return (
     <>
       {view}
       <PanelFooter pinned={handOver === undefined && !reading}>
-        {state.is === 'no-ai' && (
-          <Button variant="primary" onPress={onConnect}>
-            {state.why === 'signed-out' ? 'Connect your AI again' : 'Connect an AI'}
-          </Button>
-        )}
         {state.is === 'failed' && (
           <Button variant="primary" onPress={onAgain}>
             Try again

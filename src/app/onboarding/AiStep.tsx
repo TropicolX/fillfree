@@ -14,18 +14,19 @@ import type { Profile } from '../../profiles/profile';
 import type { SettingsRepository } from '../../storage/settings';
 import { Highlighter } from '../../ui/components/Brand';
 import { Button } from '../../ui/components/Button';
-import { ChatGptLogo } from '../../ui/components/ChatGptButton';
 import { ConnectCard } from '../../ui/components/ConnectCard';
 import { useLongWait } from '../../ui/components/long-wait';
 import { Menu, MenuTrigger } from '../../ui/components/Menu';
-import { Dialog, OverlayActions } from '../../ui/components/Overlay';
 import { WaitWords } from '../../ui/components/Waiting';
 import { firstLine } from '../../writing/first-line';
 import { chatGptWayIn } from '../ai-sign-in/chatgpt';
 import { chromeAiWayIn } from '../ai-sign-in/chrome-ai';
 import { Ended, Followed } from '../ai-sign-in/Followed';
+import { takesOver } from '../ai-sign-in/in-use';
 import { openRouterWayIn } from '../ai-sign-in/openrouter';
+import { usePlanNotice } from '../ai-sign-in/plan-notice';
 import { useWayIn } from '../ai-sign-in/use-way-in';
+import { WaysIn } from '../ai-sign-in/WaysIn';
 import { AiDesk } from './AiDesk';
 import type { Asked } from './AskSheet';
 import styles from './ai-step.module.css';
@@ -36,7 +37,6 @@ import { lockIcon } from './lock-icon';
 import type { ResumeState } from './ResumeStep';
 import { Acts, StepPage } from './StepPage';
 import step from './step.module.css';
-import { WaysIn } from './WaysIn';
 
 /** How the person's AI reading the resume for what code missed is going (SPEC 4.1, step 3). */
 export type AiRead =
@@ -87,13 +87,6 @@ const way = (kind: ProviderKind) => ({ id: kind, label: capitalized(PROVIDERS[ki
 const LOCAL = [way('ollama'), way('lm-studio'), way('local')];
 const WITH_A_KEY = [way('openai'), way('anthropic'), way('openrouter'), way('compatible')];
 
-/**
- * Whether one just connected is what fillfree uses from here on: picked for that, unless it can't
- * answer yet, or it's Chrome's own, which only does the small tasks.
- */
-export const takesOver = ({ connection, waits }: Made): boolean =>
-  waits === undefined && connection.kind !== 'chrome-ai';
-
 const toConnect = (kind: string | number) => {
   location.assign(`#/connect/${kind}`);
 };
@@ -101,34 +94,6 @@ const toConnect = (kind: string | number) => {
 const PICK = 'pick your AI.';
 const WHAT_FOR =
   'It writes your answers and letters from your own resume. Everything else works without one.';
-
-/**
- * OpenAI's "You're using your ChatGPT plan", once, as its guidelines ask: after the first sign-in,
- * as they go on from the step.
- */
-function PlanNotice({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
-  return (
-    <Dialog
-      title="You’re using your ChatGPT plan"
-      mark={<ChatGptLogo className={styles['mark']} />}
-      isOpen={isOpen}
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-      dismissable={false}
-    >
-      <p>
-        fillfree’s AI requests now use your ChatGPT plan. You can see and manage that usage in your
-        ChatGPT settings.
-      </p>
-      <OverlayActions>
-        <Button variant="primary" onPress={onClose}>
-          Got it
-        </Button>
-      </OverlayActions>
-    </Dialog>
-  );
-}
 
 /**
  * Setup's AI step (SPEC 4.1, step 2): their plan or free models in one panel, side by side with what
@@ -185,7 +150,6 @@ export function AiStep({
   const [showing, setShowing] = useState<'ways' | 'others' | undefined>(
     startsOpen && fresh.length === 0 ? 'ways' : undefined,
   );
-  const [isNoticeOpen, setNoticeOpen] = useState(false);
   // An AI connected before, here or anywhere else, means the step is done: "finish setting up"
   // shouldn't ask for one the person has.
   const markDone = useRef(onConnected);
@@ -229,27 +193,12 @@ export function AiStep({
   const isConnected = connected.length > 0 && showing === undefined && now === undefined;
   const isJustConnected = inUse !== undefined && fresh.includes(inUse.id);
 
+  const plan = usePlanNotice(settings);
   const goOn = () => {
-    if (inUse?.id !== CHATGPT_CONNECTION_ID || now !== undefined) {
-      onContinue();
-      return;
-    }
-    void settings
-      .get('chatGptPlanNoticeShown')
-      .catch(() => true)
-      .then((shown) => {
-        if (shown) onContinue();
-        else setNoticeOpen(true);
-      });
+    if (inUse?.id !== CHATGPT_CONNECTION_ID || now !== undefined) onContinue();
+    else plan.before(onContinue);
   };
-  const noticed = () => {
-    setNoticeOpen(false);
-    void settings
-      .set('chatGptPlanNoticeShown', true)
-      .catch(() => undefined)
-      .then(onContinue);
-  };
-  useEnterToContinue(goOn, isConnected && !isNoticeOpen);
+  useEnterToContinue(goOn, isConnected && !plan.isOpen);
 
   const asked: Asked =
     isConnected && wrote !== undefined
@@ -505,7 +454,7 @@ export function AiStep({
       {/* Both stay while the other shows, so neither loses what it was saying. */}
       {ways}
       {others}
-      <PlanNotice isOpen={isNoticeOpen} onClose={noticed} />
+      {plan.notice}
     </StepPage>
   );
 }
