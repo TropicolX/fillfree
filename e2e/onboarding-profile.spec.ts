@@ -3,9 +3,12 @@ import { expect, test } from './fixtures';
 import {
   changeAnything,
   dropFile,
+  dropResume,
   giveResume,
+  holdReads,
   ownPaper,
   putSetting,
+  releaseReads,
   settled,
   storedSetting,
 } from './onboarding-steps';
@@ -154,6 +157,43 @@ test('what’s to check stays so where a resume given since couldn’t be read',
   await page.getByRole('button', { name: 'Looks right' }).click();
   await expect(page).toHaveURL(/#\/answers$/);
   expect(await storedSetting(page, 'resumeImport')).toMatchObject({ unsure: [] });
+});
+
+test('a resume still being read is theirs, where the file given over it can’t be read', async ({
+  page,
+  extensionId,
+}) => {
+  await holdReads(page);
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+  const heading = page.getByRole('heading', { level: 1 });
+  await expect(heading).toBeFocused();
+  for (const over of [
+    { bytes: Buffer.from('%PDF-1.7 and nothing else'), said: 'that one won’t open.' },
+    { bytes: Buffer.alloc(21_000_000), said: 'that one’s too big.' },
+  ]) {
+    await test.step(over.said, async () => {
+      await dropResume(page);
+      await expect(page.getByText('Reading alex-rivera.pdf on this device')).toBeVisible();
+      await dropFile(page, { name: 'over.pdf', type: 'application/pdf', bytes: over.bytes });
+      await releaseReads(page);
+      await expect(heading).toHaveText(over.said);
+      await expect(ownPaper(page)).toContainText('Alex Rivera');
+      await expect.poll(() => storedSetting(page, 'onboardingDone')).toContain('resume');
+
+      await page.evaluate(() => {
+        location.hash = '#/profile';
+      });
+      await expect(heading).toHaveText('nothing to check.');
+      await expect(page.getByText('This is what fillfree read from your resume.')).toBeVisible();
+
+      // As on a first visit, for the next.
+      await clearStore(page, 'fillfree', 'profiles');
+      await clearStore(page, 'fillfree', 'settings');
+      await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+      await page.reload();
+      await expect(heading).toHaveText('drop your resume.');
+    });
+  }
 });
 
 test('going on from one profile’s details leaves another’s still to check', async ({

@@ -379,4 +379,13 @@ test('the basics typed on their own sheet are kept, and read back on the next st
   await expect(page).toHaveURL(/#\/ai$/);
   await expect(ownPaper(page)).toContainText('Ada Pike');
   await expect(ownPaper(page)).toContainText('Northwind Freight');
+
+  // And on their details, which came from them and no resume.
+  await page.evaluate(() => {
+    location.hash = '#/profile';
+  });
+  await expect(heading(page)).toHaveText('nothing to check.');
+  await expect(
+    page.getByText('This is what fillfree fills your forms with. You can change any of it.'),
+  ).toBeVisible();
 });

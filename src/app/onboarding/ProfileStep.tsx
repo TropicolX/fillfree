@@ -26,9 +26,11 @@ import { Acts, StepPage } from './StepPage';
 import step from './step.module.css';
 
 /** What there is to check, and whose it is: what fillfree doubted, and what their AI filled in. */
-function leadFor(doubts: readonly Unsure[]): string {
+function leadFor(doubts: readonly Unsure[], isRead: boolean): string {
   if (doubts.length === 0) {
-    return 'This is what fillfree read from your resume. It added nothing of its own.';
+    return isRead
+      ? 'This is what fillfree read from your resume. It added nothing of its own.'
+      : 'This is what fillfree fills your forms with. You can change any of it.';
   }
   const isOne = doubts.length === 1;
   const added = doubts.filter(({ reason }) => reason === FILLED_BY_AI).length;
@@ -152,6 +154,7 @@ export function CheckProfile({
   profiles,
   own,
   summary,
+  isRead = true,
   bar,
   onLooksRight,
   onLater,
@@ -165,6 +168,8 @@ export function CheckProfile({
   own?: Profile | undefined;
   /** Which profile it is, and what's doubted in it. */
   summary: Pick<ResumeSummary, 'profileId' | 'unsure'>;
+  /** Whether it was read from a resume, and not typed in by hand. */
+  isRead?: boolean;
   bar: ReactNode;
   /** Keeps that what was read is right, and goes on; rejects where it can't be kept. */
   onLooksRight: () => Promise<unknown>;
@@ -306,7 +311,7 @@ export function CheckProfile({
           'nothing to check.'
         )
       }
-      lead={leadFor(doubts)}
+      lead={leadFor(doubts, isRead)}
       desk={
         <OwnPaper
           className={desk['own']}
