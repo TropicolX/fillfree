@@ -434,7 +434,8 @@ describe('a story told in three taps', () => {
     await press(ABOUT);
     await press(DID);
     const card = document.querySelector('section');
-    const edge = card?.getBoundingClientRect().right ?? 0;
+    // The menu's target reaches into the panel's margin, which the card alone hasn't here.
+    const edge = (card?.getBoundingClientRect().right ?? 0) + 16;
     for (const each of card?.querySelectorAll('button, textarea') ?? []) {
       const { right, height } = each.getBoundingClientRect();
       expect(right, each.textContent).toBeLessThanOrEqual(edge);

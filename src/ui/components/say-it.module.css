@@ -113,7 +113,7 @@
    so what it says next is heard, though nothing is seen. */
 .status {
   margin: 0;
-  color: var(--attention-caption);
+  color: var(--panel-muted);
   font: var(--type-small);
 }
 

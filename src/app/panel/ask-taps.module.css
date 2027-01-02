@@ -10,7 +10,7 @@
 /* What they likely want to know, and what to do about it: the line under the question. */
 .after {
   margin: 0;
-  color: var(--attention-caption);
+  color: var(--panel-muted);
   font: var(--type-caption-wrap);
 }
 

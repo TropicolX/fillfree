@@ -24,7 +24,7 @@ export function OneForYou({
 }) {
   const title = useId();
   return (
-    <section className={styles['card']} aria-labelledby={title} data-ground="attention">
+    <section className={styles['card']} aria-labelledby={title}>
       <ForYou as="h3" id={title} />
       {children}
       <Asked as="p">{question}</Asked>
@@ -47,8 +47,8 @@ export function OneForYou({
 }
 
 /**
- * Something the person should know before they go on, on the attention card's surface, without
- * the card's answers: such as what Google's free tier does with what it's sent (SPEC 2.3). An
+ * Something the person should know before they go on, drawn as a question of the panel's is, without
+ * the answers: such as what Google's free tier does with what it's sent (SPEC 2.3). An
  * action under it is what to do about it, as a link.
  */
 export function Notice({
@@ -62,10 +62,10 @@ export function Notice({
 }) {
   const heading = useId();
   return (
-    <section className={styles['card']} aria-labelledby={heading} data-ground="attention">
-      <h3 id={heading} className={styles['title']}>
+    <section className={styles['card']} aria-labelledby={heading}>
+      <ForYou as="h3" id={heading}>
         {title}
-      </h3>
+      </ForYou>
       <p className={styles['question']}>{children}</p>
       {action !== undefined && (
         <div>

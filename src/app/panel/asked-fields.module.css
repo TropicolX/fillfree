@@ -7,7 +7,7 @@
   display: flex;
   flex-direction: column;
   padding-bottom: var(--space-2-5);
-  border-bottom: var(--border-hairline) solid var(--attention-rule);
+  border-bottom: var(--border-hairline) solid var(--panel-divider);
 }
 
 .asked {
@@ -40,7 +40,7 @@
 }
 
 .field + .field {
-  border-top: var(--border-hairline) solid var(--attention-rule);
+  border-top: var(--border-hairline) solid var(--panel-divider);
 }
 
 .field > :last-child {
@@ -63,13 +63,13 @@
   display: flex;
   align-items: center;
   height: var(--target);
-  color: var(--attention-caption);
+  color: var(--panel-muted);
   font: var(--type-caption-wrap);
 }
 
 .more {
   margin: 0;
-  color: var(--attention-caption);
+  color: var(--panel-muted);
   font: var(--type-caption-wrap);
 }
 
@@ -79,7 +79,7 @@
 }
 
 .whose {
-  color: var(--attention-caption);
+  color: var(--panel-muted);
   font: var(--type-label);
 }
 

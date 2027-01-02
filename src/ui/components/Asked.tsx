@@ -16,7 +16,7 @@ export function ForYou({
 }) {
   return (
     <Tag id={id} className={styles['forYou']}>
-      {children}
+      <span>{children}</span>
     </Tag>
   );
 }

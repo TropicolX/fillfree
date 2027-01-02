@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Step } from '../../engine/plan';
-import { Paper } from '../../ui/components/Paper';
+import moment from '../../ui/components/moment.module.css';
 import { Waiting } from '../../ui/components/Waiting';
 import type { Seen } from './application';
 import type { ApplicationActions } from './application-actions';
@@ -131,7 +131,7 @@ export function FormCard({
         <Waiting>{opening === shown ? 'Reading its choices' : 'Reading the next question'}</Waiting>
       )}
       {opening === null && card !== undefined && asked !== undefined && (
-        <Paper key={cardKey}>
+        <div key={cardKey} className={moment['up']}>
           {tapping ? (
             <TapCard
               kind={tap.kind}
@@ -272,7 +272,7 @@ export function FormCard({
               {...(found?.id === card.id ? { found } : {})}
             />
           )}
-        </Paper>
+        </div>
       )}
       {/* New facts in what they just wrote, offered to keep (DESIGN 6): under the card that
           came next, as it stops nothing. "No thanks" takes the block away, and with it

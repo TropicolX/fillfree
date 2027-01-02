@@ -404,7 +404,6 @@ export function StoryCard({
         ? {
             className: card['card'],
             'aria-labelledby': `${title} ${asked}`,
-            'data-ground': 'attention',
           }
         : { className: styles['inside'] })}
       inert={done}

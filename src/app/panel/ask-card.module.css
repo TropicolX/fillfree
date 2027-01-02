@@ -5,7 +5,7 @@
 /* What the question is part of, where the form groups it: "Home address" over "Line 2". */
 .about {
   margin: 0;
-  color: var(--attention-caption);
+  color: var(--panel-muted);
   font: var(--type-label);
   overflow-wrap: anywhere;
 }
@@ -13,7 +13,7 @@
 /* The form's own line about the question, under it. */
 .hint {
   margin: 0;
-  color: var(--attention-caption);
+  color: var(--panel-muted);
   font: var(--type-caption-wrap);
   overflow-wrap: anywhere;
 }
@@ -28,7 +28,7 @@
 /* fillfree's own line under the question: what was answered the last time a form asked it. */
 .last {
   margin: 0;
-  color: var(--attention-caption);
+  color: var(--panel-muted);
   font: var(--type-caption-wrap);
   overflow-wrap: anywhere;
 }

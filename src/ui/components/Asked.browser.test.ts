@@ -42,7 +42,7 @@ it('sets the question largest on its card, its label over it, 16px from its answ
     }),
   );
   const question = page.getByText(SHORT).element();
-  expect(getComputedStyle(question).font).toContain('700 20px');
+  expect(getComputedStyle(question).font).toContain('700 26px');
   expect(getComputedStyle(question).fontFamily).toContain('fillfree display');
   expect(sizeOf('One for you')).toBe('13px');
   const answer = page.getByRole('button', { name: 'Yes' }).element().getBoundingClientRect();
@@ -52,7 +52,7 @@ it('sets the question largest on its card, its label over it, 16px from its answ
 it('sets a question too long to take in at a glance to be read, in the text face', () => {
   draw(createElement(Asked, null, LONG));
   const question = page.getByRole('heading', { name: LONG }).element();
-  expect(getComputedStyle(question).font).toContain('600 16px');
+  expect(getComputedStyle(question).font).toContain('600 18px');
   expect(getComputedStyle(question).fontFamily).toContain('fillfree text');
 });
 
@@ -61,7 +61,7 @@ it('gives its room to the answers in a short window', async () => {
   onTestFinished(() => page.viewport(innerWidth, innerHeight));
   draw(createElement(Asked, null, SHORT));
   await page.viewport(innerWidth, 700);
-  expect(sizeOf(SHORT)).toBe('20px');
+  expect(sizeOf(SHORT)).toBe('26px');
   await page.viewport(innerWidth, 640);
   expect(sizeOf(SHORT)).toBe('15px');
 });

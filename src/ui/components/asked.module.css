@@ -3,15 +3,23 @@
 
 .forYou {
   margin: 0;
-  color: var(--attention-title);
   font: var(--type-small-strong);
 }
 
+/* On the highlighter, as the tag on the form's own field is: the one yellow thing on it. */
+.forYou > span {
+  display: inline-block;
+  padding: var(--space-0-5) var(--space-2);
+  border-radius: var(--radius-mark);
+  background: var(--highlighter);
+  color: var(--on-highlighter);
+}
+
 /* The form's own words, which can hold a URL or other long unbroken text. The card's own gap with
-   these is 12px under its label and 16px over what answers it: nearer the label, the menu at that
+   this is 12px under its label and 16px over what answers it: nearer the label, the menu at that
    line's end opened partway down the question's first line. */
 .asked {
-  margin: calc(var(--space-3) - var(--space-2-5)) 0 calc(var(--space-4) - var(--space-2-5));
+  margin: 0 0 calc(var(--space-4) - var(--space-3));
   color: var(--panel-text);
   font: var(--type-asked);
   letter-spacing: var(--type-asked-tracking);

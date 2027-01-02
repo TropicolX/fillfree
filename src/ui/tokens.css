@@ -36,7 +36,8 @@
   --wall-light: #ffffff;
   --muted-on-wall: #53577a; /* added: quieter words straight on the wall */
   --panel: #ffffff;
-  --lifted: #ffffff; /* added: a pill or a chip to press, lifted off the card in dark */
+  --lifted: #ffffff; /* added: a pill or a chip to press */
+  --choice: #f1f3fb; /* added: a choice on a question of the panel's, quiet inside its edge */
   --panel-text: #0e0f1a;
   --panel-muted: #5b5f7a;
   --panel-divider: #eef0f6;
@@ -89,13 +90,6 @@
   --upcoming-segment: #e8eaf3;
   --upcoming-ring: #c9ccdc;
   --disabled-opacity: 0.4; /* added: an unavailable button, its own look faded */
-
-  /* Colour: the "one for you" card. */
-  --attention: #fff8d6;
-  --attention-border: #f2dc6a;
-  --attention-rule: #f2dc6a; /* added: a line inside the card, quieter than its edge in dark */
-  --attention-title: #5c4a00;
-  --attention-caption: #5c5338;
 
   /* Colour: the mark (a filled form field) and the three stacked fields on brand grounds. */
   --mark-caret: #0e0f1a; /* also the bottom field */
@@ -227,9 +221,10 @@
   --type-answer: 600 16px / 1.3 var(--font-text); /* added: a pill answer on "answer once" */
   --type-card-question: 700 clamp(28px, min(2.8vw, 5vh), 40px) / 1.1 var(--font-display); /* added: "answer once"'s question */
   --type-card-question-tracking: -0.02em;
-  --type-asked: 700 20px / 1.25 var(--font-display); /* added: a question on the panel's card */
+  --type-asked: 700 26px / 1.12 var(--font-display); /* added: a question the panel asks */
   --type-asked-tracking: -0.01em;
-  --type-asked-long: 600 16px / 1.4 var(--font-text); /* added: one too long to be a headline */
+  --type-job-headline: 700 20px / 1.25 var(--font-display); /* added: the panel's job, saved */
+  --type-asked-long: 600 18px / 1.35 var(--font-text); /* added: one too long to be a headline */
   --type-body: 400 14px / normal var(--font-text);
   --type-body-strong: 700 14px / normal var(--font-text);
   --type-body-wrap: 400 14px / 1.5 var(--font-text); /* added: the report as it goes, line by line */
@@ -580,6 +575,7 @@
   --muted-on-wall: #bcc2f2;
   --panel: #171a2b;
   --lifted: #171a2b;
+  --choice: #232847;
   --panel-text: #f3f5ff;
   --panel-muted: #a9b0d6;
   --panel-divider: #262a42;
@@ -614,14 +610,6 @@
   --upcoming-segment: #2a2f4a;
   --upcoming-ring: #4a5070;
 
-  /* Changed: yellow at night, gold rather than olive, and as light as cobalt stands off at 3:1
-     (DESIGN 5.1, "The card that needs you is gold in dark"). */
-  --attention: #392c06;
-  --attention-border: #f2dc6a;
-  --attention-rule: #5d4d15;
-  --attention-title: #ffe45c;
-  --attention-caption: #d9d1a8;
-
   --logo-tile: #1824bf;
 
   --focus: #8ea0ff;
@@ -642,30 +630,6 @@
   --panel-edge: #262a42;
   --scrim: rgb(5 6 12 / 60%);
   --mark-edge: rgb(255 255 255 / 14%);
-}
-
-/* On the card that needs the person, in dark: the neutral colours in the card's own gold, so what's
-   put in it is drawn for it, and nothing on it is the panel's navy (DESIGN 5.1, "The card that needs
-   you is gold in dark"). A pill or a chip to press is a step lighter than the card, and a box to type
-   in the card's own ground inside its edge: near-black, each read as a hole. Words that take the
-   page's colour take the card's here. In light the neutrals sit on its cream as they are. */
-[data-theme='dark'] [data-ground='attention'] {
-  color: var(--panel-text);
-
-  --canvas: #1c1502;
-  --panel: #392c06;
-  --lifted: #4d3e11;
-  --panel-text: #fffbe8;
-  --panel-muted: #d9d1a8;
-  --panel-divider: #5d4d15;
-  --row-hover: #302505;
-  --control-border: #847227;
-  --card-edge: #756324;
-  --input-border: #b8a052;
-  --status-text: #f0e9cc;
-  --timestamp: #d9d1a8;
-  --upcoming-segment: #47390f;
-  --upcoming-ring: #847227;
 }
 
 /* Light paper on a dark page: a sheet that prints white, being written on (DESIGN 5.1). Every
@@ -692,6 +656,7 @@
   --muted-on-wall: #53577a;
   --panel: #ffffff;
   --lifted: #ffffff;
+  --choice: #f1f3fb;
   --panel-text: #0e0f1a;
   --panel-muted: #5b5f7a;
   --panel-divider: #eef0f6;
@@ -720,11 +685,6 @@
   --current-ring: #0e0f1a;
   --upcoming-segment: #e8eaf3;
   --upcoming-ring: #c9ccdc;
-  --attention: #fff8d6;
-  --attention-border: #f2dc6a;
-  --attention-rule: #f2dc6a;
-  --attention-title: #5c4a00;
-  --attention-caption: #5c5338;
   --logo-tile: #2b3bff;
   --focus: #2b3bff;
   --focus-on-inverse: #ffe45c;

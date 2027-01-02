@@ -106,7 +106,7 @@ describe('the card that asks a question', () => {
     await expect.element(card().getByText(HINT)).toBeVisible();
     const question = card().getByRole('heading').element().getBoundingClientRect();
     const hint = card().getByText(HINT).element().getBoundingClientRect();
-    expect(hint.top - question.bottom).toBeCloseTo(10, 0);
+    expect(hint.top - question.bottom).toBeCloseTo(12, 0);
   });
 
   it('keeps “Skip” near its foot, its words as far from the edge as the card’s others, a whole target to press', async () => {
@@ -123,7 +123,7 @@ describe('the card that asks a question', () => {
     expect(at.top - why.bottom).toBeLessThan(20);
     expect(skip.element().getBoundingClientRect().height).toBe(44);
     // All of the target is its own: the row's reach into the padding cuts none of it.
-    const middle = edge.left + 30;
+    const middle = edge.left + 12;
     expect(document.elementFromPoint(middle, edge.bottom - 6)).toBe(skip.element());
   });
 

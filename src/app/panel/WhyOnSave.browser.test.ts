@@ -97,11 +97,9 @@ async function saved(saving: Saving) {
   return { see };
 }
 
-/** The light theme's `--attention`, a form's question card's ground. */
-const ATTENTION = 'rgb(255, 248, 214)';
-/** The light theme's `--primary` and `--panel`: a primary button's fill, and a secondary's. */
+/** The light theme's `--primary` and `--choice`: a primary button's fill, and a secondary's. */
 const PRIMARY = 'rgb(43, 59, 255)';
-const PANEL = 'rgb(255, 255, 255)';
+const CHOICE = 'rgb(241, 243, 251)';
 
 const chip = (words: string) => page.getByRole('button', { name: words, exact: true });
 const line = () => page.getByRole('textbox', { name: 'In your own words (optional)' });
@@ -175,8 +173,6 @@ describe('what drew them to a job, asked as it’s saved', () => {
     expect(job.element().contains(asked)).toBe(false);
     expect(after(job.element(), asked)).toBe(true);
     expect(card?.contains(skip().element())).toBe(true);
-    // On the attention ground, as a form's question card is.
-    expect(card && getComputedStyle(card).backgroundColor).toBe(ATTENTION);
   });
 
   it('keeps the line written just before “Done”, and puts the panel back', async () => {
@@ -204,7 +200,7 @@ describe('what drew them to a job, asked as it’s saved', () => {
     };
 
     const skipped = look(skip().element());
-    expect(skipped.fill).toBe(PANEL);
+    expect(skipped.fill).toBe(CHOICE);
 
     await chip('Growth').click();
     const tapped = look(done().element());

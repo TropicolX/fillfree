@@ -43,10 +43,9 @@
 
 .tag {
   padding: var(--space-1-5) var(--space-3);
-  border: var(--border-control) solid var(--attention-border);
+  border: var(--border-control) solid var(--site-input-border);
   border-radius: var(--radius-pill);
-  background: var(--attention);
-  color: var(--attention-title);
+  color: var(--site-muted);
   font: var(--type-label);
 }
 

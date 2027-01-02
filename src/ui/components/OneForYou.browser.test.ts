@@ -10,14 +10,14 @@ import { Button } from './Button';
 import { OneForYou } from './OneForYou';
 import { Pills } from './Pills';
 
-/* The card that needs the person is gold in dark, and so is all that's on it (DESIGN 5.1). */
+/* A question the panel asks is on the panel itself, in both themes (DESIGN 5.1). */
 
 afterEach(() => {
   delete document.documentElement.dataset['theme'];
   document.body.replaceChildren();
 });
 
-/** "One for you" drawn in `theme`: the colours of its ground, edge, words and an answer. */
+/** "One for you" drawn in `theme`: the colours of what it's on, its tag, its words and an answer. */
 async function drawn(theme: 'light' | 'dark') {
   if (theme === 'dark') document.documentElement.dataset['theme'] = 'dark';
   const host = document.createElement('div');
@@ -35,16 +35,13 @@ async function drawn(theme: 'light' | 'dark') {
   const card = page.getByRole('region', { name: 'One for you' });
   await expect.element(card).toBeVisible();
   const colours = (element: Element) => {
-    const style = getComputedStyle(element);
-    return [style.backgroundColor, style.borderTopColor, style.color, style.colorScheme];
+    const { backgroundColor, borderTopWidth, color } = getComputedStyle(element);
+    return { fill: backgroundColor, edge: borderTopWidth, words: color };
   };
   const seen = {
     card: colours(card.element()),
-    title: colours(card.getByRole('heading').element()),
+    tag: colours(card.getByText('One for you').element()),
     question: colours(card.getByText('Will you now or in the future need sponsorship?').element()),
-    caption: colours(
-      card.getByText('fillfree never guesses this. Your answer is saved for next time.').element(),
-    ),
     answer: colours(card.getByRole('button', { name: 'No' }).element()),
   };
   root.unmount();
@@ -53,29 +50,25 @@ async function drawn(theme: 'light' | 'dark') {
   return seen;
 }
 
-it('draws “One for you” on cream in light and on gold in dark, its answers lifted off it', async () => {
+it('asks straight on the panel, its tag the one yellow thing, in light and in dark', async () => {
   const light = await drawn('light');
   const dark = await drawn('dark');
 
-  expect(light.card[0]).toBe('rgb(255, 248, 214)');
-  expect(light.answer[0]).toBe('rgb(255, 255, 255)');
-  expect(dark.card).toEqual(['rgb(57, 44, 6)', 'rgb(242, 220, 106)', 'rgb(255, 251, 232)', 'dark']);
-  expect(dark.title[2]).toBe('rgb(255, 228, 92)');
-  expect(dark.question[2]).toBe('rgb(255, 251, 232)');
-  expect(dark.caption[2]).toBe('rgb(217, 209, 168)');
-  // The panel's own pills there are navy: on the card they're the card's gold, a step lighter.
-  expect(dark.answer.slice(0, 3)).toEqual([
-    'rgb(77, 62, 17)',
-    'rgb(184, 160, 82)',
-    'rgb(255, 251, 232)',
+  for (const { card, tag } of [light, dark]) {
+    expect(card).toMatchObject({ fill: 'rgba(0, 0, 0, 0)', edge: '0px' });
+    expect(tag).toMatchObject({ fill: 'rgb(255, 228, 92)', words: 'rgb(14, 15, 26)' });
+  }
+  expect([light.question.words, dark.question.words]).toEqual([
+    'rgb(14, 15, 26)',
+    'rgb(243, 245, 255)',
   ]);
+  expect([light.answer.fill, dark.answer.fill]).toEqual(['rgb(241, 243, 251)', 'rgb(35, 40, 71)']);
 });
 
-it('fills a picked answer from its own colour in dark, not from the card’s', async () => {
+it('fills a picked answer from its own colour in dark', async () => {
   await withMotion();
   document.documentElement.dataset['theme'] = 'dark';
   const host = document.createElement('div');
-  host.dataset['ground'] = 'attention';
   document.body.append(host);
   const root = createRoot(host);
   onTestFinished(() => {
@@ -113,7 +106,7 @@ it('fills a picked answer from its own colour in dark, not from the card’s', a
     const unswept = styleOf(picked)
       .backgroundImage.match(/rgb\([^)]*\)/g)
       ?.at(-1);
-    expect(unswept).toBe('rgb(77, 62, 17)');
+    expect(unswept).toBe('rgb(23, 26, 43)');
     expect(unswept).toBe(styleOf(beside).backgroundColor);
   }
 });

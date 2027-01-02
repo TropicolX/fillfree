@@ -176,7 +176,7 @@ describe('the story card', () => {
     show(question);
     const size = (words: string) => getComputedStyle(page.getByText(words).element()).fontSize;
     await expect.element(page.getByText('Which comes to mind?')).toBeVisible();
-    expect([size(question), size('Which comes to mind?')]).toEqual(['20px', '13px']);
+    expect([size(question), size('Which comes to mind?')]).toEqual(['26px', '13px']);
     // “Skip” reaches into the card's padding, so its words sit near the foot.
     const skip = page.getByRole('button', { name: 'Skip' }).element().getBoundingClientRect();
     const foot = page.getByRole('region').element().getBoundingClientRect().bottom;
@@ -184,7 +184,7 @@ describe('the story card', () => {
 
     await userEvent.click(page.getByRole('button', { name: /A plan you pushed back on/ }));
     await expect.element(page.getByText('Where was it?')).toBeVisible();
-    expect([size(question), size('Where was it?')]).toEqual(['15px', '20px']);
+    expect([size(question), size('Where was it?')]).toEqual(['15px', '26px']);
     // Still the card's name, wherever it's drawn.
     await expect.element(page.getByRole('heading', { level: 2, name: question })).toBeVisible();
   });
@@ -1213,7 +1213,7 @@ describe('the story card', () => {
 
       it('keeps “Back” and “Skip” on one line where they don’t fit beside its way on', async () => {
         heard();
-        (document.body.lastElementChild as HTMLElement).style.width = '288px';
+        (document.body.lastElementChild as HTMLElement).style.width = '250px';
         await tellIt(CREW.replace(' with Tunde and Kemi', ''));
         await sees('What I heard');
         const top = (name: string) =>

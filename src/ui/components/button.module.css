@@ -129,8 +129,8 @@
   --own-veil: var(--on-destructive);
 }
 
-/* An answer in a "one for you" card: lifted off the card inside a field's edge, as the chips on such a
-   card have (DESIGN 5.1): on the card's yellow, its own border read as unavailable. Two short
+/* An answer to what the panel asks: quiet on it inside a field's edge, as its chips are
+   (DESIGN 5.1): a pill button's own edge there read as unavailable. Two short
    answers share a row at equal widths, as in the reference. A longer one takes a row of its own and
    wraps its words, so no answer leaves the card. */
 .answer {
