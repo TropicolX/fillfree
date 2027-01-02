@@ -6,8 +6,11 @@ import { page, userEvent } from 'vitest/browser';
 import { Standing, type StandingTopic } from '../../bank/standing';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { withMotion } from '../../ui/browser-test-motion';
+import stamps from '../../ui/components/stamp.module.css';
 import { AnswerOnce } from './AnswerOnce';
 import { QUESTIONS } from './answer-once-questions';
+import savedAnswers from './saved-answers.module.css';
 
 /*
  * "Your answers" as it opens, as it's answered, and as an answer is changed. What was saved, what
@@ -51,6 +54,8 @@ interface Stores {
   later?: Promise<readonly string[]>;
   /** What keeping an answer does. */
   keep?: () => Promise<void>;
+  /** What keeping what’s left for a form does. */
+  leave?: () => Promise<void>;
 }
 
 /** The step over stores that answer with these: nothing saved, nothing left, nowhere to work in. */
@@ -59,12 +64,18 @@ function show({
   workIn = Promise.resolve([]),
   later = Promise.resolve([]),
   keep = () => Promise.resolve(),
+  leave = () => Promise.resolve(),
 }: Stores = {}) {
+  const left: (readonly string[])[] = [];
   const settings = {
     get: (key: string) =>
       key === 'workIn' ? workIn : key === 'answersAskLater' ? later : Promise.resolve(null),
-    update: async (_: string, change: (stored: readonly string[]) => readonly string[]) =>
-      change(await later),
+    update: async (_: string, change: (stored: readonly string[]) => readonly string[]) => {
+      await leave();
+      const now = change(await later);
+      left.push(now);
+      return now;
+    },
   } as unknown as Props['settings'];
   const bank = {
     standingAnswers: () => Promise.resolve(saved),
@@ -88,7 +99,7 @@ function show({
       }),
     );
   });
-  return { went };
+  return { went, left };
 }
 
 const sheet = () => page.getByRole('region', { name: /^Saved answers/u });
@@ -242,14 +253,93 @@ describe('with nothing left to ask', () => {
     await expect.element(page.getByRole('button', { name: 'Continue' })).toBeVisible();
   });
 
+  it('stamps the sheet as the last answer lands, and leaves the stamp still once one is changed after', async () => {
+    const stamp = () =>
+      sheet()
+        .element()
+        .querySelector<HTMLElement>(`.${stamps['stamp'] ?? ''}`);
+    show({ saved: allBut('moving') });
+    await expect.element(sheet()).toBeVisible();
+    expect(stamp()).toBeNull();
+    await userEvent.keyboard('1');
+    await expect.poll(stamp, { timeout: 3_000 }).not.toBeNull();
+    expect(stamp()?.dataset['still']).toBeUndefined();
+
+    await page.getByRole('button', { name: 'Change Moving for a job' }).click();
+    expect(stamp()?.dataset['still']).toBe('');
+    await page.getByRole('button', { name: 'Keep my answer' }).click();
+    expect(stamp()?.dataset['still']).toBe('');
+  });
+
   it('says it’ll ask where every question was left for a form, and a line answers one all the same', async () => {
     show({ workIn: Promise.resolve(null), later: Promise.resolve(['work', ...topics]) });
     await expect.poll(title).toBe('asked when they come up.');
     expect(count()).toBe('0 of 13');
+    // Nothing's saved, so nothing's stamped as done.
+    expect(
+      sheet()
+        .element()
+        .querySelector(`.${stamps['stamp'] ?? ''}`),
+    ).toBeNull();
     await page.getByRole('button', { name: 'Answer Moving for a job' }).click();
     await expect
       .element(page.getByRole('heading', { name: 'Would you move for a job?' }))
       .toBeVisible();
+  });
+});
+
+describe('questions left for a form', () => {
+  it('leaves everywhere else with where they can work, but not where they’ve said', async () => {
+    const { left } = show({ workIn: Promise.resolve(null) });
+    await page.getByRole('button', { name: 'Ask me when it comes up' }).click();
+    await expect.poll(() => left).toEqual([['work', 'elsewhere']]);
+    root?.unmount();
+    document.body.replaceChildren();
+
+    const said = show({ workIn: Promise.resolve(null), saved: [answerTo('elsewhere')] });
+    await page.getByRole('button', { name: 'Ask me when it comes up' }).click();
+    await expect.poll(() => said.left).toEqual([['work']]);
+  });
+
+  it('leaves every one still open with “Skip the rest”, and goes on', async () => {
+    const { left, went } = show({ workIn: Promise.resolve(null), saved: [answerTo('moving')] });
+    await page.getByRole('button', { name: 'Skip the rest' }).click();
+    await expect.poll(() => went).toEqual([true]);
+    expect(left).toEqual([['work', ...topics.filter((topic) => topic !== 'moving')]]);
+  });
+
+  it('goes on all the same where that can’t be kept, the step not finished', async () => {
+    const { went } = show({ leave: () => Promise.reject(new Error('full')) });
+    await page.getByRole('button', { name: 'Skip the rest' }).click();
+    await expect.poll(() => went).toEqual([false]);
+  });
+});
+
+describe('an answer being saved', () => {
+  it('is saved once, whatever is pressed meanwhile, then lands on its line', async () => {
+    await withMotion();
+    const saving = held<undefined>();
+    const kept: number[] = [];
+    show({
+      saved: allBut('moving'),
+      keep: () => {
+        kept.push(1);
+        return saving.promise;
+      },
+    });
+    await expect.element(page.getByRole('button', { name: 'Open to it' })).toBeVisible();
+    await userEvent.keyboard('1');
+    await userEvent.keyboard('2');
+    await settle();
+    expect(kept).toHaveLength(1);
+    expect(count()).toBe('12 of 13');
+
+    saving.settle(undefined);
+    const words = sheet()
+      .getByRole('listitem')
+      .filter({ hasText: 'Moving for a job' })
+      .getByText('Open to it');
+    await expect.element(words).toHaveClass(savedAnswers['lands'] ?? '');
   });
 });
 

@@ -44,9 +44,8 @@ function shownOf<T extends { id: string }>(
   most: number,
   limit: number,
 ): readonly T[] {
-  const picked = new Set(list.slice(0, most));
-  for (const each of list) if (picked.size < limit && doubted(each)) picked.add(each);
-  return list.filter((each) => picked.has(each));
+  const more = list.slice(most).filter(doubted);
+  return [...list.slice(0, most), ...more].slice(0, Math.max(most, limit));
 }
 
 /** A profile's lines on the paper, in parts; nothing where it holds nothing to show. */

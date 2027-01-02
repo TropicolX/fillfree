@@ -202,6 +202,7 @@
   --type-job-title-tracking: -0.015em;
   --type-initials: 800 15px / 1 var(--font-display); /* added: a company's initials on its tile */
   --type-initials-small: 800 12px / 1 var(--font-display); /* added: on a card's smaller tile */
+  --type-stat: 800 48px / 1 var(--font-display); /* added: a number on the public totals page */
   --type-title: 800 26px / 1.05 var(--font-display);
   --type-trouble: 800 34px / 1.08 var(--font-display); /* added: why a page didn't come */
   --type-none-found: 800 44px / 1 var(--font-display); /* added: what was asked for, not found */

@@ -18,7 +18,10 @@ import type { StepId } from './steps';
 import styles from './step.module.css';
 
 /** Where the resume step is: nothing yet, reading, read, or a file it couldn't read. */
-export type ResumeState =
+export type ResumeState = {
+  /** What was last read and kept, whatever has come of a file given since. */
+  summary?: ResumeSummary | undefined;
+} & (
   | { status: 'empty' }
   | { status: 'reading'; fileName: string }
   | { status: 'read'; fileName: string; summary: ResumeSummary }
@@ -28,7 +31,12 @@ export type ResumeState =
       unread: Unread;
       /** The step they had gone on to as it failed. */
       at?: StepId | undefined;
-    };
+    }
+);
+
+/** What's still in doubt in their details: only where the last resume kept went into them. */
+export const doubtsOf = ({ summary }: ResumeState, own: Profile | undefined) =>
+  summary !== undefined && summary.profileId === own?.id ? summary.unsure : [];
 
 /** True, and no more than is: what's read goes to an AI only once one is connected. */
 const WHERE_IT_STAYS = 'It’s read on this device, and stays here unless you connect an AI.';
@@ -105,7 +113,7 @@ export function ResumeStep({
       className={desk['own']}
       // One that couldn't be read changed nothing: what was read before it is still theirs.
       profile={state.status === 'reading' ? undefined : own}
-      unsure={state.status === 'read' ? state.summary.unsure : undefined}
+      unsure={doubtsOf(state, own)}
       isComing={state.status === 'reading'}
       box={
         dragging
@@ -116,7 +124,8 @@ export function ResumeStep({
     />
   );
 
-  if (dragging) {
+  // What's typed stays on its sheet, whatever is carried over the page.
+  if (dragging && !isTyping) {
     return <StepPage bar={bar} state="over" title="let go." lead={WHERE_IT_STAYS} desk={paper} />;
   }
   if (isTyping) {
@@ -124,8 +133,12 @@ export function ResumeStep({
       <StepPage
         bar={bar}
         state="typing"
-        title="type the basics."
-        lead="Your name and your last job fill more of a form than you’d think. You can add the rest later."
+        title={dragging ? 'let go.' : 'type the basics.'}
+        lead={
+          dragging
+            ? WHERE_IT_STAYS
+            : 'Your name and your last job fill more of a form than you’d think. You can add the rest later.'
+        }
         desk={<BasicsForm start={basicsOf(own)} onKeep={onBasics} />}
         deskAs="part"
       >

@@ -31,7 +31,7 @@
 }
 
 .label {
-  color: var(--panel-muted);
+  color: var(--muted-on-wall);
   font: var(--type-small-strong);
 }
 
@@ -51,7 +51,7 @@
 
 .note {
   margin: 0;
-  color: var(--panel-muted);
+  color: var(--muted-on-wall);
   font: var(--type-body);
 }
 
@@ -86,7 +86,7 @@
 
 .keys {
   margin-left: auto;
-  color: var(--panel-muted);
+  color: var(--muted-on-wall);
   font: var(--type-small);
 }
 

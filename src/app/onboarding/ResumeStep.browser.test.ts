@@ -35,7 +35,7 @@ const SUMMARY: ResumeSummary = {
   fileName: 'ama-mensah.pdf',
   size: 30_000,
   readAt: 1,
-  profileId: 'p1',
+  profileId: 'profile-1',
   counts: { roles: 2, degrees: 1, skills: 4 },
   unsure: [],
 };
@@ -98,12 +98,16 @@ const coming = () => paper().querySelectorAll(`.${paperStyles['coming'] ?? ''}`)
 const button = (name: string) => page.getByRole('button', { name, exact: true });
 const title = (name: string) => page.getByRole('heading', { level: 1, name, exact: true });
 
-/** A file dragged over the page, and what's done with it. */
-function drag(type: 'dragenter' | 'dragleave' | 'drop', file?: File) {
+/** A file dragged over the page, or over one thing on it, and what's done with it. */
+function drag(
+  type: 'dragenter' | 'dragleave' | 'drop',
+  file?: File,
+  over: EventTarget = document.body,
+) {
   const dataTransfer = new DataTransfer();
   dataTransfer.items.add(file ?? new File(['x'], 'cv.pdf', { type: 'application/pdf' }));
   flushSync(() => {
-    dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }));
+    over.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }));
   });
 }
 
@@ -139,6 +143,23 @@ describe('the resume step before a file', () => {
     drag('dragenter');
     drag('drop', new File(['x'], 'ama-mensah.pdf', { type: 'application/pdf' }));
     expect(onFile.mock.calls.map(([file]) => file.name)).toEqual(['ama-mensah.pdf']);
+  });
+
+  it('asks for one again once the file is taken off the page, though what it came in over has gone', async () => {
+    show({ status: 'empty' });
+    const choose = button('Choose a file').element();
+    drag('dragenter', undefined, choose);
+    await expect.element(title('let go.')).toBeVisible();
+    // The button it came in over went with the page that asked: no leaving it is ever told.
+    expect(choose.isConnected).toBe(false);
+    const heading = title('let go.').element();
+    drag('dragenter', undefined, heading);
+    drag('dragenter', undefined, paper());
+    drag('dragleave', undefined, heading);
+    // From one thing to the next, it's still over the page.
+    await expect.element(title('let go.')).toBeVisible();
+    drag('dragleave', undefined, paper());
+    await expect.element(title('drop your resume.')).toBeVisible();
   });
 });
 
@@ -184,6 +205,16 @@ describe('the resume step as a file is read', () => {
     };
     show({ status: 'read', fileName: SUMMARY.fileName, summary }, { own: AMA });
     expect(paper().querySelector('mark')?.textContent).toBe('Ama Mensah');
+  });
+
+  it('marks it still where a file given since couldn’t be read, and never on another’s paper', () => {
+    const unsure = [{ field: 'contact.fullName', reason: 'Changed from all capitals' }];
+    const failed: ResumeState = { status: 'unread', fileName: 'cv.pdf', unread: TOO_BIG };
+    const { draw } = show({ ...failed, summary: { ...SUMMARY, unsure } }, { own: AMA });
+    expect(paper().querySelector('mark')?.textContent).toBe('Ama Mensah');
+    draw({ ...failed, summary: { ...SUMMARY, unsure, profileId: 'profile-2' } });
+    expect(paper().textContent).toContain('Ama Mensah');
+    expect(paper().querySelector('mark')).toBeNull();
   });
 
   it('read before this visit, has its words there with nothing landing', () => {
@@ -267,6 +298,22 @@ describe('the basics typed instead', () => {
       name: 'Ama Mensah',
       title: 'Second Mate',
     });
+  });
+
+  it('stay as typed while a file is carried over the page and off it', async () => {
+    const { onFile } = show({ status: 'empty' });
+    await userEvent.click(button('Type the basics'));
+    await userEvent.fill(page.getByLabelText('Your name'), 'Ama Mensah');
+    drag('dragenter');
+    await expect.element(title('let go.')).toBeVisible();
+    drag('dragleave');
+    await expect.element(title('type the basics.')).toBeVisible();
+    await expect.element(page.getByLabelText('Your name')).toHaveValue('Ama Mensah');
+    // Let go of, it's what they give instead.
+    drag('dragenter');
+    drag('drop');
+    expect(onFile).toHaveBeenCalledOnce();
+    await expect.element(title('drop your resume.')).toBeVisible();
   });
 
   it('lead back to a file', async () => {

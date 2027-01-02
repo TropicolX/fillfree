@@ -27,7 +27,7 @@ import { useEnterToContinue } from './enter';
 import { lockIcon } from './lock-icon';
 import { OpenRouterCard } from './OpenRouterCard';
 import { OwnPaper } from './OwnPaper';
-import type { ResumeState } from './ResumeStep';
+import { doubtsOf, type ResumeState } from './ResumeStep';
 import { Acts, StepPage } from './StepPage';
 import step from './step.module.css';
 
@@ -167,7 +167,7 @@ export function AiStep({
       <OwnPaper
         className={desk['own']}
         profile={resume.status === 'reading' ? undefined : own}
-        unsure={resume.status === 'read' ? resume.summary.unsure : undefined}
+        unsure={doubtsOf(resume, own)}
         isComing={resume.status === 'reading'}
       />
       <AskSheet className={desk['front']} />

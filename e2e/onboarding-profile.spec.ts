@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import {
   changeAnything,
+  dropFile,
   giveResume,
   ownPaper,
   putSetting,
@@ -122,6 +123,54 @@ test('"looks right" vouches for all of it: the doubts go, the step is done, and 
   await expect(page).toHaveURL(/#\/answers$/);
   expect(await storedSetting(page, 'resumeImport')).toMatchObject({ unsure: [] });
   expect(await storedSetting(page, 'onboardingDone')).toContain('profile');
+});
+
+test('what’s to check stays so where a resume given since couldn’t be read', async ({
+  page,
+  extensionId,
+}) => {
+  await checkProfile(page, extensionId);
+  const heading = page.getByRole('heading', { level: 1 });
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+  await expect(heading).toHaveText('2 roles, 1 degree, 4 skills.');
+  await dropFile(page, {
+    name: 'resume.pdf',
+    type: 'application/pdf',
+    bytes: Buffer.from('%PDF-1.7 and nothing else'),
+  });
+  await expect(heading).toHaveText('that one won’t open.');
+  await expect(ownPaper(page).locator('mark')).toHaveCount(3);
+
+  // On their AI's step, and on their details, whose one way on is still to vouch for them.
+  await page.evaluate(() => {
+    location.hash = '#/ai';
+  });
+  await expect(heading).toHaveText('pick your AI.');
+  await expect(ownPaper(page).locator('mark')).toHaveCount(3);
+  await page.evaluate(() => {
+    location.hash = '#/profile';
+  });
+  await expect(heading).toHaveText('check these 3.');
+  await page.getByRole('button', { name: 'Looks right' }).click();
+  await expect(page).toHaveURL(/#\/answers$/);
+  expect(await storedSetting(page, 'resumeImport')).toMatchObject({ unsure: [] });
+});
+
+test('going on from one profile’s details leaves another’s still to check', async ({
+  page,
+  extensionId,
+}) => {
+  await checkProfile(page, extensionId);
+  const summary = (await storedSetting(page, 'resumeImport')) as Record<string, unknown>;
+  await putSetting(page, 'resumeImport', { ...summary, profileId: 'another' });
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('nothing to check.');
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(page).toHaveURL(/#\/answers$/);
+  expect(await storedSetting(page, 'resumeImport')).toMatchObject({
+    profileId: 'another',
+    unsure: DOUBTS,
+  });
 });
 
 test('"fix these later" goes on, and leaves the doubts and the step for later', async ({

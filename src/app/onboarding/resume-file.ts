@@ -21,39 +21,42 @@ export function useWholePageDrop(onFile: (file: File) => void, takes = true): bo
   }, [onFile]);
   useEffect(() => {
     if (!takes) return undefined;
-    let inside = 0;
+    // What the file is over now. Not a count of what it has come in and out of: one taken off the
+    // page under it, as the page changes for the file, is never said to be left.
+    let over: EventTarget | null = null;
     const carriesFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files') === true;
     const enter = (event: DragEvent) => {
       if (!carriesFiles(event)) return;
       event.preventDefault();
-      inside++;
+      over = event.target;
       setDragging(true);
     };
-    const over = (event: DragEvent) => {
+    const hover = (event: DragEvent) => {
       if (!carriesFiles(event)) return;
       event.preventDefault();
       if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
     };
     const leave = (event: DragEvent) => {
-      if (!carriesFiles(event)) return;
-      inside = Math.max(0, inside - 1);
-      if (inside === 0) setDragging(false);
+      // Going from one part to the next, the next is come into before the last is left.
+      if (!carriesFiles(event) || event.target !== over) return;
+      over = null;
+      setDragging(false);
     };
     const drop = (event: DragEvent) => {
       if (!carriesFiles(event)) return;
       event.preventDefault();
-      inside = 0;
+      over = null;
       setDragging(false);
       const file = event.dataTransfer?.files[0];
       if (file) latest.current(file);
     };
     addEventListener('dragenter', enter);
-    addEventListener('dragover', over);
+    addEventListener('dragover', hover);
     addEventListener('dragleave', leave);
     addEventListener('drop', drop);
     return () => {
       removeEventListener('dragenter', enter);
-      removeEventListener('dragover', over);
+      removeEventListener('dragover', hover);
       removeEventListener('dragleave', leave);
       removeEventListener('drop', drop);
       setDragging(false);

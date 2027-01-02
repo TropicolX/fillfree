@@ -55,6 +55,7 @@
   max-width: 28em;
   margin: var(--step-lead-gap) 0 0;
   font: var(--type-setup-lead);
+  text-wrap: wrap;
   text-wrap: pretty;
 }
 

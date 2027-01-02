@@ -24,7 +24,7 @@ import { OwnPaper } from './OwnPaper';
 import { CheckProfile, NoDetails } from './ProfileStep';
 import { isKeyKind } from './key-providers';
 import styles from './onboarding.module.css';
-import { ResumeStep, type ResumeState } from './ResumeStep';
+import { doubtsOf, ResumeStep, type ResumeState } from './ResumeStep';
 import { LARGEST_RESUME, TOO_BIG, unreadBy, WRONG_KIND } from './resume-words';
 import { keepBasics } from './basics';
 import { settingsAt } from '../router';
@@ -105,9 +105,9 @@ class SetupWrites {
  * The last resume read, where it went into the profile a read now would: else it's another's, and
  * this one has none yet.
  */
-const readBefore = (summary: ResumeSummary | null, own: Profile | undefined): ResumeState =>
-  summary === null || summary.profileId !== own?.id
-    ? { status: 'empty' }
+const readBefore = (summary: ResumeSummary | undefined, own: Profile | undefined): ResumeState =>
+  summary === undefined || summary.profileId !== own?.id
+    ? { status: 'empty', summary }
     : { status: 'read', fileName: summary.fileName, summary };
 
 /** Whether the address names nothing yet, as when onboarding opens by itself. */
@@ -276,7 +276,11 @@ export function Onboarding({
     ])
       .then(([summary, profile]) => {
         setOwn(profile);
-        setResume((shown) => (shown.status === 'empty' ? readBefore(summary, profile) : shown));
+        const last = summary ?? undefined;
+        setResume((shown) => {
+          if (shown.status === 'read' || shown.summary !== undefined) return shown;
+          return shown.status === 'empty' ? readBefore(last, profile) : { ...shown, summary: last };
+        });
       })
       .finally(() => {
         setIsOpen(true);
@@ -311,7 +315,7 @@ export function Onboarding({
             // What it added is written onto their paper, with its marks.
             const [summary] = await Promise.all([settings.get('resumeImport'), readOwn()]);
             setResume((shown) =>
-              shown.status === 'read' && summary?.readAt === shown.summary.readAt
+              summary !== null && summary.readAt === shown.summary?.readAt
                 ? { ...shown, summary }
                 : shown,
             );
@@ -344,10 +348,10 @@ export function Onboarding({
       };
       if (file.size > LARGEST_RESUME) {
         counted('resume not read');
-        setResume({ status: 'unread', fileName, unread: TOO_BIG });
+        setResume(({ summary }) => ({ status: 'unread', fileName, unread: TOO_BIG, summary }));
         return;
       }
-      setResume({ status: 'reading', fileName });
+      setResume(({ summary }) => ({ status: 'reading', fileName, summary }));
       reads.current.queue = reads.current.queue.then(async () => {
         try {
           const summary = await importResume(file, into);
@@ -367,12 +371,13 @@ export function Onboarding({
           const isWrongKind = error instanceof ResumeError && error.problem === 'unsupported';
           const code =
             (error instanceof ResumeError ? error.code : undefined) ?? ERRORS.resumeUnread.code;
-          setResume({
+          setResume(({ summary }) => ({
             status: 'unread',
             fileName,
             unread: isWrongKind ? WRONG_KIND : unreadBy(code),
             at: stepOf(location.hash),
-          });
+            summary,
+          }));
         }
       });
     },
@@ -478,13 +483,7 @@ export function Onboarding({
   );
   /** With one that couldn't be read let go, back to what was read before it, if anything was. */
   const letGo = () => {
-    if (resume.status !== 'unread') return;
-    void settings
-      .get('resumeImport')
-      .catch(() => null)
-      .then((summary) => {
-        setResume(readBefore(summary, own));
-      });
+    if (resume.status === 'unread') setResume(readBefore(resume.summary, own));
   };
   /** The bar over `step`: back a step, and out; on a visit, only the way back where it came from. */
   const bar = (step: StepId, { justFinished = false, shownDone = done } = {}) => {
@@ -674,7 +673,7 @@ export function Onboarding({
         ? resume.summary
         : own === undefined
           ? undefined
-          : { profileId: own.id, unsure: [] };
+          : { profileId: own.id, unsure: doubtsOf(resume, own) };
     if (summary === undefined) {
       return (
         <NoDetails
@@ -695,15 +694,14 @@ export function Onboarding({
         summary={summary}
         bar={bar('profile')}
         onLooksRight={() =>
-          // The person vouches for what was read, doubts and all.
+          // The person vouches for what was read into this profile, doubts and all. What was last
+          // read may have gone into another, whose doubts they haven't seen here.
           settings
-            .update('resumeImport', (stored) => stored && { ...stored, unsure: [] })
+            .update('resumeImport', (stored) =>
+              stored?.profileId === summary.profileId ? { ...stored, unsure: [] } : stored,
+            )
             .then((stored) => {
-              if (stored) {
-                setResume((shown) =>
-                  shown.status === 'read' ? { ...shown, summary: stored } : shown,
-                );
-              }
+              if (stored) setResume((shown) => ({ ...shown, summary: stored }));
               return finish('profile');
             })
             .then(goOn)
@@ -727,9 +725,7 @@ export function Onboarding({
             field,
             values,
           );
-          if (fixed) {
-            setResume((shown) => (shown.status === 'read' ? { ...shown, summary: fixed } : shown));
-          }
+          if (fixed) setResume((shown) => ({ ...shown, summary: fixed }));
           return profile;
         }}
         onRemove={(field) => removeFromProfile({ profiles }, summary.profileId, field)}

@@ -136,10 +136,7 @@ export function AnswerOnce({
   // The answer being saved: its card shows it picked and takes no other until the next card.
   const [picking, setPicking] = useState<{ key: string; choice: string }>();
   /** What the card asking now couldn't save, and the way to save it again. */
-  const [unsaved, setUnsaved] = useState<{
-    key: string | undefined;
-    again: () => Promise<void>;
-  }>();
+  const [unsaved, setUnsaved] = useState<{ again: () => Promise<void> }>();
   // The answer just saved, SPEC 4.1's small moment: its row drops into the list, the count turns
   // over, and the card it answered stays a moment, as picked, fading as the next one comes in. The
   // countries card saves a row a country, `fresh`, each dropping in after the one before.
@@ -306,7 +303,7 @@ export function AnswerOnce({
       logger.error('Setup: an answer wasn’t saved', error);
       // The card stays as it was picked, and says so, to be tried again or answered another way.
       saving.current = false;
-      setUnsaved({ key, again: () => once(change) });
+      setUnsaved({ again: () => once(change) });
     }
   };
 
@@ -466,9 +463,7 @@ export function AnswerOnce({
   const isChanging = again !== undefined && (again === 'work' ? workIn !== null : answered(again));
   const keepWords = isChanging ? 'Keep my answer' : undefined;
   const notSaved =
-    unsaved !== undefined && unsaved.key === key ? (
-      <NotSaved step="onboarding" again={unsaved.again} />
-    ) : undefined;
+    unsaved !== undefined ? <NotSaved step="onboarding" again={unsaved.again} /> : undefined;
   const isReady = isRead && fromResume !== undefined;
 
   return (
