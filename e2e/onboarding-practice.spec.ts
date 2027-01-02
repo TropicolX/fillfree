@@ -939,41 +939,12 @@ test('what’s next stays where it is when it’s in view already', async ({ pag
     return { top: scrollY, left: document.documentElement.scrollHeight - innerHeight - scrollY };
   });
   expect(at.left).toBeGreaterThan(8);
+  // Not writing in another field, which would keep the page still by itself.
+  await form.getByLabel(sponsorship).focus();
   await form.getByLabel(sponsorship).selectOption('No');
   await expect.poll(() => turnOf(page)).toEqual([['Your turn', 'Submit application']]);
   await settled(page);
   expect(await page.evaluate(() => scrollY)).toBe(at.top);
-});
-
-test('while the card’s answer goes in, its field isn’t marked as theirs to do', async ({
-  page,
-  extensionId,
-}) => {
-  await withAlexAtPractice(page, extensionId);
-  const [sponsorship = '', nextRole = ''] = QUESTIONS.slice(8);
-  const form = page.getByRole('form');
-  await form.getByLabel(sponsorship).selectOption('No');
-  const panel = panelOf(page);
-  await panel.getByRole('button', { name: 'Fill it' }).click();
-  const card = cardOf(panel);
-  await card.getByRole('button', { name: 'Growth' }).click();
-  await card.getByRole('button', { name: 'Write it' }).click();
-  // Every control the mark is on from here, in turn.
-  const marked = await form.evaluateHandle((shown) => {
-    const seen = new Set<string>();
-    new MutationObserver(() => {
-      const control = shown.querySelector('[data-turn] :is(input, select, textarea, button)');
-      if (control !== null) seen.add(control.id);
-    }).observe(shown, { subtree: true, childList: true, attributeFilter: ['data-turn'] });
-    return seen;
-  });
-  await card.getByRole('button', { name: 'Use this' }).click();
-  await expect.poll(() => turnOf(page)).toEqual([['Your turn', 'Submit application']]);
-  const field = await form.getByLabel(nextRole).getAttribute('id');
-  expect(field).toBeTruthy();
-  const seen = await marked.evaluate((ids) => [...ids]);
-  expect(seen).toHaveLength(1);
-  expect(seen).not.toContain(field);
 });
 
 test('a press on the form’s button as soon as they’ve typed isn’t lost to the page moving', async ({

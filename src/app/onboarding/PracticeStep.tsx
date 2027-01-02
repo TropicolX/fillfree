@@ -417,10 +417,8 @@ export function PracticeStep({
   }, [asked]);
   // Then what's theirs to do next, as a real form has it (DESIGN 7, "The way on"): a field still
   // empty, and with none, the form's own button, which fillfree never presses. It waits for a card
-  // that asks, and for an answer on its way in.
-  const isGoingIn = answered !== undefined && answered.saved === undefined;
-  const next =
-    run?.state !== 'filled' || asked !== undefined || isGoingIn ? undefined : (firstLeft ?? SUBMIT);
+  // that asks.
+  const next = run?.state !== 'filled' || asked !== undefined ? undefined : (firstLeft ?? SUBMIT);
   // While they type, the mark stays where it is: it goes on once they pause, or leave the field.
   const [turn, setTurn] = useState(next);
   const [typing, setTyping] = useState(false);

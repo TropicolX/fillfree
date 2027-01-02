@@ -177,6 +177,15 @@ describe('the resume step as a file is read', () => {
       expect(getComputedStyle(line).clipPath).toBe('inset(0px 0px 0px 100%)');
   });
 
+  it('marks what fillfree wasn’t sure of on the paper', () => {
+    const summary = {
+      ...SUMMARY,
+      unsure: [{ field: 'contact.fullName', reason: 'Changed from all capitals' }],
+    };
+    show({ status: 'read', fileName: SUMMARY.fileName, summary }, { own: AMA });
+    expect(paper().querySelector('mark')?.textContent).toBe('Ama Mensah');
+  });
+
   it('read before this visit, has its words there with nothing landing', () => {
     show(read(), { own: AMA });
     expect(paper().textContent).toContain('Ama Mensah');
@@ -212,6 +221,18 @@ describe('a resume that couldn’t be read', () => {
     const code = page.getByText(new RegExp(unread.code ?? 'E\\d{3}', 'u')).elements();
     expect(code.length > 0).toBe(unread.code !== undefined);
     expect(paper().textContent).toContain('Drop it here');
+  });
+
+  it('lets them go on without it, but on a visit, whose bar leads back', async () => {
+    const unread: ResumeState = { status: 'unread', fileName: 'cv.pdf', unread: TOO_BIG };
+    const { onSkip } = show(unread);
+    await button('Go on without it').click();
+    expect(onSkip).toHaveBeenCalledTimes(1);
+    root?.unmount();
+    document.body.replaceChildren();
+    show(unread, { isVisit: true });
+    await expect.element(button('Choose another file')).toBeVisible();
+    expect(button('Go on without it').elements()).toEqual([]);
   });
 
   it('leaves what was read before it on their paper, as it leaves it in their profile', () => {
