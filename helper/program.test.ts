@@ -1,6 +1,10 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer as createWebServer, type IncomingHttpHeaders } from 'node:http';
+import {
+  createServer as createWebServer,
+  type IncomingHttpHeaders,
+  type ServerResponse,
+} from 'node:http';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -198,16 +202,16 @@ it('takes the next place where another program has the first', async () => {
   other.close();
 });
 
-it.each([
-  ['the same to everything', '{"proof":"00"}'],
-  ['and never stops', undefined],
-])('isn’t taken in by another program that answers %s, and tells it no key', async (_says, all) => {
+const SWITCHES = 'HTTP/1.1 101 Switching Protocols\r\nconnection: upgrade\r\nupgrade: x\r\n\r\n';
+it.each<[string, (response: ServerResponse) => unknown]>([
+  ['the same to everything', (response) => response.end('{"proof":"00"}')],
+  ['and never stops', (response) => setInterval(() => response.write('well, '), 50).unref()],
+  ['that it talks another way now', ({ socket }) => socket?.write(SWITCHES)],
+])('isn’t taken in by another program that answers %s, and tells it no key', async (_says, say) => {
   const told: IncomingHttpHeaders[] = [];
   const other = createWebServer((request, response) => {
     told.push(request.headers);
-    response.write('well, ');
-    if (all === undefined) setInterval(() => response.write('well, '), 50).unref();
-    else response.end(all);
+    say(response);
   }).listen(ports[0], '127.0.0.1');
   run(CHROME);
   await expect.poll(() => at(ports[1], CHROME), OPEN).toBeTypeOf('object');

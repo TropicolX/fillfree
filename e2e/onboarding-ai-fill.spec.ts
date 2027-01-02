@@ -124,6 +124,10 @@ test('it reads the resume they have, where the file given over it can’t be rea
 }) => {
   await connectAfterResume(page, extensionId);
   await expect.poll(() => openRouter.seen.fillRequests.length).toBe(1);
+  // Kept, and not only asked for: left before then, it's asked for again on the next page.
+  await expect
+    .poll(() => storedSetting(page, 'resumeImport'))
+    .toHaveProperty('aiFilledAt', expect.any(Number));
   await holdReads(page);
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
   await page.reload();
