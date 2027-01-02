@@ -30,7 +30,7 @@ describe('an AI just connected', () => {
 });
 
 describe('the way back to one that’s signed out', () => {
-  const pageOf = (kind: 'chatgpt' | 'openrouter', id: string) =>
+  const pageOf = (kind: 'chatgpt' | 'openrouter' | 'local', id: string) =>
     wayBackTo({ ...LARK, id, kind })?.steps[0]?.words;
 
   it('is its own company’s page', () => {
@@ -40,5 +40,6 @@ describe('the way back to one that’s signed out', () => {
 
   it('is none for a key, which has to be pasted', () => {
     expect(pageOf('openrouter', 'openrouter')).toBeUndefined();
+    expect(pageOf('local', 'local')).toBeUndefined();
   });
 });

@@ -196,8 +196,8 @@ test('asks Chrome again when the try fails, and offers the download if the model
 
   await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
   expect(await connections(page)).toBeUndefined();
+  // Back among the other ways, where they were.
   await page.getByRole('button', { name: 'Pick another way' }).click();
-  await page.getByRole('button', { name: 'Other ways' }).click();
   await expect(card(page).getByRole('button', { name: 'Download it' })).toBeVisible();
   await expect(card(page).getByRole('button', { name: 'Use it' })).toHaveCount(0);
 });

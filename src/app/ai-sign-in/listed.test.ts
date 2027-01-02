@@ -184,6 +184,14 @@ describe('an AI by its key', () => {
     expect(second.kept[0]?.[0]).toMatchObject({ model: 'lark-1' });
   });
 
+  it('offers no other model where there’s only the one', async () => {
+    vi.mocked(listModels).mockResolvedValue([LARK]);
+    answers(failing('overloaded'));
+    const way = keyWayIn('openai', KEY);
+    const { error } = await go(way);
+    expect(said(way.endingOf(error, false))?.ways).toEqual(['Try again', 'Pick another way']);
+  });
+
   it('says where to add credit when there’s none', async () => {
     answers(failing('quota'));
     const way = keyWayIn('openai', KEY);
