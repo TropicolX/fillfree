@@ -13,10 +13,13 @@ import { PROVIDERS } from './providers';
 /**
  * Whether the person can paste a key for this connection: always for their own key, maybe for a
  * server that may ask for one, never where there's none to paste. The key "Connect with
- * OpenRouter" made was signed in for, not pasted, so that connection is connected again instead.
+ * OpenRouter" made was signed in for, and the one for Claude's desktop app fillfree made itself, so
+ * those are connected again instead.
  */
 export const pastedKey = (connection: Connection): 'always' | 'maybe' | 'never' =>
-  connection.id === FREE_CONNECTION_ID ? 'never' : KEY_KEPT[connection.kind];
+  connection.id === FREE_CONNECTION_ID || connection.kind === 'desktop'
+    ? 'never'
+    : KEY_KEPT[connection.kind];
 
 /**
  * Tries the connection with `key` in place of the one it has, with one small request to the model

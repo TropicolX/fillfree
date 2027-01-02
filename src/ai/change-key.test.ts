@@ -128,6 +128,7 @@ describe('changeKey', () => {
     ['a ChatGPT plan, which is signed in to', connection('chatgpt')],
     ['Ollama, which takes none', connection('ollama')],
     ['Chrome’s built-in AI', connection('chrome-ai')],
+    ['Claude’s desktop app, whose key fillfree made', connection('desktop')],
     [
       'the free OpenRouter connection, whose key was signed in for',
       connection('openrouter', { id: FREE_CONNECTION_ID }),
