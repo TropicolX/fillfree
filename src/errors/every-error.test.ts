@@ -89,13 +89,8 @@ const NOT_ERRORS = new Map([
     'says what a job saved from its page didn’t show (the side panel’s saved job); it was saved',
   ],
   [
-    'Couldn’t read your resume',
-    'the top bar’s line on the steps after the resume, a way back to where the error shows with its code',
-  ],
-  ['Couldn’t read that file', 'the same line as it shows, before its link back to the resume step'],
-  [
-    'Couldn’t read it',
-    'the resume step’s note beside the file’s size, over the error and its code',
+    'fillfree couldn’t read your resume.',
+    'the line on setup’s steps after the resume, a way back to where the error shows with its code',
   ],
   [
     'Lead with one want, not a list: their own words if they wrote any, in their wording; else their mission or impact, by what they said it is about; else the pick that matters most. Fold in at most one other pick. Never drop what they said their mission or impact is about. If they picked a mission but didn’t say what it’s about, leave the mission out: a mission with no name reads as filler.',

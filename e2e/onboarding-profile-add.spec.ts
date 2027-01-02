@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import {
   addMissing,
+  changeAnything,
   giveResume,
   missingAdd,
   missingOffered,
@@ -41,6 +42,7 @@ async function checkProfile(
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/profile`);
   await page.reload();
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await changeAnything(page);
   return id;
 }
 

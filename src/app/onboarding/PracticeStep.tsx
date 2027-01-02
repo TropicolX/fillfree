@@ -55,6 +55,23 @@ function sendOff(form: HTMLFormElement, fold: HTMLElement): Promise<void> {
   return send(form, fold, { size: PLANE });
 }
 
+/** How far what's brought into view keeps from the window's foot, and from its top. */
+const CLEAR = 24;
+const UNDER_LABEL = 48;
+
+/**
+ * Scrolls the page until the question the card asks and the panel holding the card are both whole in
+ * the window: on a form longer than the window the one is past the fold, and the card's own buttons
+ * may be too.
+ */
+function bringIn(question: Element, panel: Element) {
+  const { top, bottom } = question.getBoundingClientRect();
+  const past = Math.max(bottom, panel.getBoundingClientRect().bottom) + CLEAR - innerHeight;
+  const by = past > 0 ? past : Math.min(0, top - UNDER_LABEL);
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (by !== 0) scrollBy({ top: by, behavior: still ? 'auto' : 'smooth' });
+}
+
 /** Empties a control as a person would, so the form hears it. */
 function empty(control: Control) {
   control.value = '';
@@ -111,6 +128,7 @@ export function PracticeStep({
   const [planned, setPlanned] = useState<readonly Step[]>([]);
   const [whyControl, setWhyControl] = useState<string>();
   const form = useRef<HTMLFormElement>(null);
+  const panel = useRef<HTMLElement>(null);
   const fold = useRef<HTMLDivElement>(null);
   const isSent = useRef(false);
   // The controls filled on this visit, each shown filling as it's added.
@@ -330,6 +348,10 @@ export function PracticeStep({
   const why = run?.state === 'filled' && !skipped ? planned.find(isWhy) : undefined;
   // The question the card asks is ringed in the form while it asks, as the reference rings it.
   const asked = why !== undefined && answered === undefined ? whyControl : undefined;
+  useEffect(() => {
+    const question = asked === undefined ? null : document.getElementById(asked);
+    if (question !== null && panel.current !== null) bringIn(question, panel.current);
+  }, [asked]);
   const asking = answered?.question ?? why?.field.label;
   const left = planned.filter((step) => step.by !== 'nobody').length;
   const job = answers === undefined ? undefined : practiceJob(answers.profile);
@@ -374,6 +396,7 @@ export function PracticeStep({
     >
       {job !== undefined && run !== undefined && (
         <PracticePanel
+          ref={panel}
           job={job}
           // What's left is counted as it stands: an answer given in the card or the form counts.
           run={run.state === 'filled' ? { ...run, yours: left } : run}

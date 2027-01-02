@@ -30,6 +30,7 @@ import { keepBasics } from './basics';
 import { settingsAt } from '../router';
 import { connectionName } from '../settings/connection-name';
 import { StepBar } from './StepBar';
+import { LateUnread } from './LateUnread';
 import { LogoBar, Opening, SetupPage } from './SetupPage';
 import { Acts, StepPage } from './StepPage';
 import { AnswerOnce } from './AnswerOnce';
@@ -99,6 +100,15 @@ class SetupWrites {
     ]);
   }
 }
+
+/**
+ * The last resume read, where it went into the profile a read now would: else it's another's, and
+ * this one has none yet.
+ */
+const readBefore = (summary: ResumeSummary | null, own: Profile | undefined): ResumeState =>
+  summary === null || summary.profileId !== own?.id
+    ? { status: 'empty' }
+    : { status: 'read', fileName: summary.fileName, summary };
 
 /** Whether the address names nothing yet, as when onboarding opens by itself. */
 const isBare = (hash: string) => hash === '' || hash === '#' || hash === '#/';
@@ -266,14 +276,7 @@ export function Onboarding({
     ])
       .then(([summary, profile]) => {
         setOwn(profile);
-        // The last resume read, where it went into the profile a read now would: else it's
-        // another's, and this one has none yet.
-        if (summary === null || summary.profileId !== profile?.id) return;
-        setResume((shown) =>
-          shown.status === 'empty'
-            ? { status: 'read', fileName: summary.fileName, summary }
-            : shown,
-        );
+        setResume((shown) => (shown.status === 'empty' ? readBefore(summary, profile) : shown));
       })
       .finally(() => {
         setIsOpen(true);
@@ -282,8 +285,7 @@ export function Onboarding({
   useEffect(() => {
     void findOwn().then(setOwn, () => undefined);
   }, [findOwn, current]);
-  // `failed`: the latest read's failure, once it's settled, for the record on "you're set".
-  const reads = useRef<{ queue: Promise<void>; latest: number; failed?: ResumeState | undefined }>({
+  const reads = useRef<{ queue: Promise<void>; latest: number }>({
     queue: Promise.resolve(),
     latest: 0,
   });
@@ -336,15 +338,13 @@ export function Onboarding({
     (file: File) => {
       const fileName = file.name;
       const ticket = ++reads.current.latest;
-      reads.current.failed = undefined;
       // Counted in the day's totals when read in setup, not on a visit to add another resume.
       const counted = (how: 'resume read' | 'resume not read') => {
         if (visit === undefined) writes.keep(totals.countOnce(how));
       };
       if (file.size > LARGEST_RESUME) {
         counted('resume not read');
-        reads.current.failed = { status: 'unread', fileName, unread: TOO_BIG };
-        setResume(reads.current.failed);
+        setResume({ status: 'unread', fileName, unread: TOO_BIG });
         return;
       }
       setResume({ status: 'reading', fileName });
@@ -367,12 +367,12 @@ export function Onboarding({
           const isWrongKind = error instanceof ResumeError && error.problem === 'unsupported';
           const code =
             (error instanceof ResumeError ? error.code : undefined) ?? ERRORS.resumeUnread.code;
-          reads.current.failed = {
+          setResume({
             status: 'unread',
             fileName,
             unread: isWrongKind ? WRONG_KIND : unreadBy(code),
-          };
-          setResume(reads.current.failed);
+            at: stepOf(location.hash),
+          });
         }
       });
     },
@@ -472,23 +472,40 @@ export function Onboarding({
   const outOfVisit = forResume
     ? { onSkip: backFromVisit, skipWords: backWords }
     : { onSkip: openDashboard };
+  /** A resume that couldn't be read once they had gone past its step, said on the one they're on. */
+  const late = resume.status === 'unread' && current !== 'resume' && (
+    <LateUnread isNews={resume.at === current} />
+  );
+  /** With one that couldn't be read let go, back to what was read before it, if anything was. */
+  const letGo = () => {
+    if (resume.status !== 'unread') return;
+    void settings
+      .get('resumeImport')
+      .catch(() => null)
+      .then((summary) => {
+        setResume(readBefore(summary, own));
+      });
+  };
   /** The bar over `step`: back a step, and out; on a visit, only the way back where it came from. */
   const bar = (step: StepId, { justFinished = false, shownDone = done } = {}) => {
     const before = stepBefore(step);
     return (
-      <StepBar
-        step={step}
-        done={shownDone}
-        justFinished={justFinished}
-        {...(fromSettings ? { onSkip: toSettings, skipWords: 'Back to settings' } : outOfVisit)}
-        onBack={
-          visit !== undefined || before === undefined
-            ? undefined
-            : () => {
-                location.assign(addressOf(before));
-              }
-        }
-      />
+      <>
+        <StepBar
+          step={step}
+          done={shownDone}
+          justFinished={justFinished}
+          {...(fromSettings ? { onSkip: toSettings, skipWords: 'Back to settings' } : outOfVisit)}
+          onBack={
+            visit !== undefined || before === undefined
+              ? undefined
+              : () => {
+                  location.assign(addressOf(before));
+                }
+          }
+        />
+        {late}
+      </>
     );
   };
   if (bare || !isOpen) return <Opening />;
@@ -553,6 +570,7 @@ export function Onboarding({
         onContinue={goOn}
         onBasics={async (basics) => {
           setOwn(await keepBasics({ profiles, settings, into }, basics));
+          letGo();
           await finish('resume');
           goOn();
         }}
@@ -560,6 +578,7 @@ export function Onboarding({
         {...(!forResume && {
           onSkip: () => {
             if (visit === undefined) writes.keep(totals.countOnce('resume skipped'));
+            letGo();
             goOn();
           },
         })}
@@ -814,7 +833,12 @@ export function Onboarding({
     return (
       <YouAreSet
         key="set"
-        bar={<StepBar step="set" done={done} />}
+        bar={
+          <>
+            <StepBar step="set" done={done} />
+            {late}
+          </>
+        }
         own={own}
         isComing={resume.status === 'reading'}
         readRecord={readRecord}

@@ -9,6 +9,33 @@ import { giveResume, settled } from './onboarding-steps';
  * saved), and nothing sent anywhere; then on to "you're set".
  */
 
+/** The application as it went, a picture of it on the desk. */
+const sheet = (page: Page) => page.locator('[class*="_sheet_"]');
+const stamp = (page: Page) => page.locator('[class*="_stamp_"]');
+
+/** Alex Rivera's resume read, and the practice run filled to its card. */
+async function filledToItsCard(page: Page, extensionId: string) {
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await giveResume(page, 'alex-rivera.pdf');
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/practice`);
+  const panel = page.getByRole('region', { name: 'fillfree’s side panel' });
+  await panel.getByRole('button', { name: 'Fill it' }).click();
+  return panel.getByRole('region', { name: 'One for you' });
+}
+
+/** The question the card asks left to them, sponsorship answered, and the application sent. */
+async function practised(page: Page, extensionId: string) {
+  const card = await filledToItsCard(page, extensionId);
+  await card.getByRole('button', { name: 'I’ll type it myself' }).click();
+  const form = page.getByRole('form');
+  await form
+    .getByLabel('Will you now or in the future need visa sponsorship to work in the UK?')
+    .selectOption('No');
+  await form.getByRole('button', { name: 'Submit application' }).click();
+  await expect(page).toHaveURL(/#\/practice-done$/);
+}
+
 /** A picture of `element` as it's drawn now: its width, and its pixels as RGBA. */
 async function pixelsOf(page: Page, element: Locator): Promise<{ width: number; data: number[] }> {
   return pixelsIn(page, await element.screenshot());
@@ -37,13 +64,8 @@ test('shows how long it took, what was filled, the answer saved, and nothing sen
   extensionId,
 }) => {
   await withMotion(page);
-  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
-  await giveResume(page, 'alex-rivera.pdf');
-  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/practice`);
-  const panel = page.getByRole('region', { name: 'fillfree’s side panel' });
+  const card = await filledToItsCard(page, extensionId);
   const form = page.getByRole('form');
-  await panel.getByRole('button', { name: 'Fill it' }).click();
-  const card = panel.getByRole('region', { name: 'One for you' });
   await card.getByRole('button', { name: 'Growth' }).click();
   await card.getByRole('button', { name: 'Write it' }).click();
   await card.getByRole('button', { name: 'Use this' }).click();
@@ -66,90 +88,55 @@ test('shows how long it took, what was filled, the answer saved, and nothing sen
   const title = page.getByRole('heading', { level: 1 });
   await expect(title).toBeFocused();
   await expect(title).toHaveText(/^done in \d+ seconds?\.$/);
-  // Screen readers hear each number once, with its words; the eye sees it roll up to the same.
-  await expect(page.getByRole('listitem')).toHaveText([
-    /8 fields filled for you$/,
-    /1 answer from you, saved for next time$/,
-    /0 sent anywhere: it was practice\.$/,
-  ]);
-  await expect(
-    page.getByRole('listitem').first().locator('[aria-hidden="true"]').first(),
-  ).toHaveText('8');
   await expect(
     page.getByText(
-      'That’s how fillfree applies for you: it fills the form, you check it, then you submit.',
+      '8 fields filled for you, and 1 answer from you, kept for next time. Nothing was sent: it was practice.',
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      'On a real form it’s the same: fillfree fills it, you check it, then you send it.',
     ),
   ).toBeVisible();
   // The stamp lands on a picture of the application as it went, its words as the form's were.
-  await expect(page.getByText('Practice Studio', { exact: true })).toBeVisible();
-  await expect(page.getByText('Alex Rivera', { exact: true })).toBeVisible();
-  await expect(page.getByText('alex.rivera@example.com', { exact: true })).toBeVisible();
+  await expect(sheet(page).getByText('Practice Studio', { exact: true })).toBeVisible();
+  await expect(sheet(page).getByText('Alex Rivera', { exact: true })).toBeVisible();
+  await expect(sheet(page).getByText('alex.rivera@example.com', { exact: true })).toBeVisible();
   expect(await playing(page, '_stamp_')).toBe(1);
   expect(sent).toEqual([]);
   await page.getByRole('button', { name: 'Finish setup' }).click();
   await expect(page).toHaveURL(/#\/set$/);
-  // The record counts the practice run with the rest.
-  const record = page.getByRole('region', { name: 'Your setup' });
-  await expect(record.locator('dd').last()).toHaveText('Tried');
+  // The practice form is among what setup made.
+  await expect(page.getByText('A practice form', { exact: true })).toBeVisible();
 });
 
-test('its picture starts level with the title, and each number’s words break where they read', async ({
+test('its picture and the stamp on it are whole in the window, beside the words and the way on', async ({
   page,
   extensionId,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
-  await giveResume(page, 'alex-rivera.pdf');
-  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/practice`);
-  const panel = page.getByRole('region', { name: 'fillfree’s side panel' });
-  const form = page.getByRole('form');
-  await panel.getByRole('button', { name: 'Fill it' }).click();
-  const card = panel.getByRole('region', { name: 'One for you' });
-  await card.getByRole('button', { name: 'Growth' }).click();
-  await card.getByRole('button', { name: 'Write it' }).click();
-  await card.getByRole('button', { name: 'Use this' }).click();
-  await expect(card.getByRole('status')).toContainText('Saved.');
-  await form
-    .getByLabel('Will you now or in the future need visa sponsorship to work in the UK?')
-    .selectOption('No');
-  await form.getByRole('button', { name: 'Submit application' }).click();
-  await expect(page).toHaveURL(/#\/practice-done$/);
+  await practised(page, extensionId);
   await settled(page);
-
-  // The two halves share their top line: the picture starts with the title's highlighter.
-  const [mark, picture] = await Promise.all([
-    page.getByRole('heading', { level: 1 }).locator('[data-sweep]').boundingBox(),
-    page.locator('main > div:nth-child(2)').boundingBox(),
-  ]);
-  if (mark === null || picture === null) throw new Error('Not on screen.');
-  expect(Math.abs(picture.y - mark.y)).toBeLessThanOrEqual(1);
-  expect(picture.x).toBeGreaterThan(mark.x + mark.width);
-
-  // Each number's words, line by line as drawn: none ends on the word that starts the next
-  // thought ("sent anywhere: it / was practice.").
-  const lines = await page.getByRole('listitem').evaluateAll((items) =>
-    items.map((item) => {
-      const text = item.querySelectorAll('[aria-hidden="true"]')[1]?.firstElementChild?.firstChild;
-      if (!(text instanceof Text)) return [];
-      const drawn: string[] = [];
-      let top: number | undefined;
-      for (const word of text.data.matchAll(/\S+/g)) {
-        const range = document.createRange();
-        range.setStart(text, word.index);
-        range.setEnd(text, word.index + word[0].length);
-        const y = Math.round(range.getBoundingClientRect().top);
-        if (y === top) drawn[drawn.length - 1] = `${drawn.at(-1) ?? ''} ${word[0]}`;
-        else drawn.push(word[0]);
-        top = y;
-      }
-      return drawn;
-    }),
-  );
-  expect(lines).toEqual([
-    ['fields filled for you'],
-    ['answer from you,', 'saved for next time'],
-    ['sent anywhere:', 'it was practice.'],
-  ]);
+  for (const [width, height] of [
+    [1440, 900],
+    [1280, 720],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await settled(page);
+    const words = await page.getByRole('heading', { level: 1 }).boundingBox();
+    const on = await page.getByRole('button', { name: 'Finish setup' }).boundingBox();
+    if (words === null || on === null) throw new Error('Not on screen.');
+    expect(on.y + on.height).toBeLessThanOrEqual(height);
+    for (const part of [sheet(page), stamp(page)]) {
+      const box = await part.boundingBox();
+      if (box === null) throw new Error('Not on screen.');
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(height);
+      expect(box.x).toBeGreaterThan(words.x + words.width / 2);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+    }
+  }
 });
 
 test('its picture’s heading keeps clear of the stamp, its eyebrow on one line', async ({
@@ -157,123 +144,44 @@ test('its picture’s heading keeps clear of the stamp, its eyebrow on one line'
   extensionId,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
-  await giveResume(page, 'alex-rivera.pdf');
-  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/practice`);
-  const panel = page.getByRole('region', { name: 'fillfree’s side panel' });
-  const form = page.getByRole('form');
-  await panel.getByRole('button', { name: 'Fill it' }).click();
-  await panel
-    .getByRole('region', { name: 'One for you' })
-    .getByRole('button', { name: 'I’ll type it myself' })
-    .click();
-  await form
-    .getByLabel('Will you now or in the future need visa sponsorship to work in the UK?')
-    .selectOption('No');
-  await form.getByRole('button', { name: 'Submit application' }).click();
-  await expect(page).toHaveURL(/#\/practice-done$/);
+  await practised(page, extensionId);
   await settled(page);
 
-  // The eyebrow's words as drawn, against the stamp's farthest left with the ring of the page round
-  // it: the stamp is turned, so its box is the most it reaches. One line is under two of its type,
-  // measured unturned.
-  const picture = page.locator('main > div:nth-child(2)');
-  const { height, size, end, ring } = await picture.evaluate((element) => {
-    const eyebrow = [...element.querySelectorAll('span')].find(
-      (each) => each.textContent === 'Practice Studio',
-    );
-    const stamp = element.querySelector('svg')?.parentElement ?? undefined;
-    if (eyebrow === undefined || stamp === undefined) throw new Error('No eyebrow or stamp.');
+  // The heading's words as drawn, against the stamp's farthest left: the stamp is turned, so its box
+  // is the most it reaches.
+  const { lines, end } = await sheet(page).evaluate((element) => {
     const range = document.createRange();
-    range.selectNodeContents(eyebrow);
-    const spread = /(\d+(?:\.\d+)?)px\s*$/.exec(getComputedStyle(stamp).boxShadow)?.[1];
+    const rects = [...element.querySelectorAll('span')].slice(0, 2).map((words) => {
+      range.selectNodeContents(words);
+      return [...range.getClientRects()];
+    });
+    const eyebrow = rects[0] ?? [];
     return {
-      height: eyebrow.offsetHeight,
-      size: Number.parseFloat(getComputedStyle(eyebrow).fontSize),
-      end: Math.max(...[...range.getClientRects()].map(({ right }) => right)),
-      ring: stamp.getBoundingClientRect().left - Number(spread),
+      lines: new Set(eyebrow.map(({ top }) => Math.round(top))).size,
+      end: Math.max(...rects.flat().map(({ right }) => right)),
     };
   });
-  expect(height).toBeLessThan(2 * size);
-  expect(end).toBeLessThanOrEqual(ring - 16);
+  const mark = await stamp(page).boundingBox();
+  expect(lines).toBe(1);
+  expect(end).toBeLessThanOrEqual((mark?.x ?? Number.NaN) - 8);
 });
 
-test('a number that rolled up leaves nothing of an earlier digit beside it', async ({
+test('its words lead, and the way on is in by 400 ms, the highlight soon after', async ({
   page,
   extensionId,
 }) => {
   await withMotion(page);
-  // At the reference's window, where the hairline stood in every run.
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
-  await giveResume(page, 'alex-rivera.pdf');
-  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/practice`);
-  const panel = page.getByRole('region', { name: 'fillfree’s side panel' });
-  const form = page.getByRole('form');
-  await panel.getByRole('button', { name: 'Fill it' }).click();
-  await panel
-    .getByRole('region', { name: 'One for you' })
-    .getByRole('button', { name: 'I’ll type it myself' })
-    .click();
-  await form
-    .getByLabel('Will you now or in the future need visa sponsorship to work in the UK?')
-    .selectOption('No');
-  await form.getByRole('button', { name: 'Submit application' }).click();
-  await expect(page).toHaveURL(/#\/practice-done$/);
-  const number = page.getByRole('listitem').first().locator('b');
-  await expect(number).toHaveText('8');
-  await settled(page);
-  // The page at rest, as the person goes on seeing it: the hairline wasn't there as the moment
-  // ended, and stood there a second later (Chromium draws the row again once nothing moves).
-  await page.waitForTimeout(1500);
-  const box = await number.boundingBox();
-  if (box === null) throw new Error('The number isn’t on screen.');
-  // The strip to the right of the number, its height: the page's ground and nothing else. A
-  // hairline stood there, the right edge of a digit it had rolled through.
-  const strip = await pixelsIn(
-    page,
-    await page.screenshot({
-      clip: { x: Math.ceil(box.x + box.width), y: box.y, width: 4, height: box.height },
-    }),
-  );
-  const ground = strip.data.slice(0, 4).join();
-  const marked = [];
-  for (let at = 0; at < strip.data.length; at += 4) {
-    if (strip.data.slice(at, at + 4).join() !== ground) marked.push(at / 4);
-  }
-  expect(marked).toEqual([]);
-});
-
-test('everything on it is in by 400 ms, “Finish setup” too', async ({ page, extensionId }) => {
-  await withMotion(page);
-  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
-  await giveResume(page, 'alex-rivera.pdf');
-  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/practice`);
-  const panel = page.getByRole('region', { name: 'fillfree’s side panel' });
-  const form = page.getByRole('form');
-  await panel.getByRole('button', { name: 'Fill it' }).click();
-  await panel
-    .getByRole('region', { name: 'One for you' })
-    .getByRole('button', { name: 'I’ll type it myself' })
-    .click();
-  await form
-    .getByLabel('Will you now or in the future need visa sponsorship to work in the UK?')
-    .selectOption('No');
-  await form.getByRole('button', { name: 'Submit application' }).click();
-  await expect(page).toHaveURL(/#\/practice-done$/);
-
-  // Its moment, held 400 ms in.
-  await page.evaluate(() => {
-    for (const animation of document.getAnimations()) {
-      if (
-        !(animation instanceof CSSAnimation) ||
-        !/_up_|_stamp_|highlight|inked|ahead/.test(animation.animationName)
-      )
-        continue;
-      animation.pause();
-      animation.currentTime = 400;
-    }
-  });
+  await practised(page, extensionId);
+  const title = page.getByRole('heading', { level: 1 });
+  await expect(title).toHaveText(/^done in/);
+  /** Every animation the screen came with, held `ms` after it set off. */
+  const held = (ms: number) =>
+    page.evaluate((time) => {
+      for (const animation of document.getAnimations()) {
+        animation.pause();
+        animation.currentTime = time;
+      }
+    }, ms);
   /** How much of it shows: its opacity, and every one it sits in. */
   const shown = (locator: Locator) =>
     locator.evaluate((element) => {
@@ -283,15 +191,14 @@ test('everything on it is in by 400 ms, “Finish setup” too', async ({ page, 
       }
       return opacity;
     });
+  await held(400);
+  expect(await shown(title)).toBeGreaterThanOrEqual(0.75);
+  expect(await shown(page.getByText(/^8 fields filled for you/))).toBeGreaterThanOrEqual(0.75);
   expect(await shown(page.getByRole('button', { name: 'Finish setup' }))).toBeGreaterThanOrEqual(
     0.75,
   );
-  expect(
-    await shown(page.getByText(/^That’s how fillfree applies for you/)),
-  ).toBeGreaterThanOrEqual(0.75);
-  expect(await shown(page.getByRole('listitem').first())).toBeGreaterThanOrEqual(0.75);
-  const highlight = await page
-    .getByRole('heading', { level: 1 })
+  await held(600);
+  const highlight = await title
     .locator('[data-sweep]')
     .evaluate((word) => new DOMMatrix(getComputedStyle(word, '::before').transform).a);
   expect(highlight).toBeGreaterThanOrEqual(0.5);
@@ -305,7 +212,8 @@ test('opened again later, it says the practice is done, with no numbers it doesn
   const title = page.getByRole('heading', { level: 1 });
   await expect(title).toBeFocused();
   await expect(title).toHaveText('practice done.');
-  await expect(page.getByRole('listitem')).toHaveCount(0);
+  await expect(page.getByText(/filled for you/)).toHaveCount(0);
+  await expect(sheet(page)).toHaveCount(0);
   // Enter goes on, as on every step.
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#\/set$/);
@@ -337,7 +245,9 @@ test('a field cleared and filled again counts once, in the panel and after', asy
   );
   await expect(form.getByLabel('First name', { exact: true })).toHaveValue('Alex');
   await form.getByRole('button', { name: 'Submit application' }).click();
-  await expect(page.getByRole('listitem').first()).toHaveText(/8 fields filled for you$/);
+  await expect(
+    page.getByText('8 fields filled for you. Nothing was sent: it was practice.', { exact: true }),
+  ).toBeVisible();
 });
 
 test('its picture shows a long answer’s first two lines, and nothing of a third', async ({
@@ -357,9 +267,9 @@ test('its picture shows a long answer’s first two lines, and nothing of a thir
   await form
     .getByLabel('What are you looking for in your next role?')
     .fill(
-      'I want work that helps small shops run their week, and room to grow as a designer. I like ' +
-        'that this team builds tools people open every morning, and I’d like to learn from people ' +
-        'who ship often.',
+      'I want work that helps small shops run their week, with room to grow as a designer, on a ' +
+        'team that builds tools people open every morning and ships them often enough for me to ' +
+        'see what worked, and to learn from the people who have done it for longer than I have.',
     );
   await form
     .getByLabel('Will you now or in the future need visa sponsorship to work in the UK?')

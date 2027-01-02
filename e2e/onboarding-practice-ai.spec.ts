@@ -47,11 +47,12 @@ async function atTheCardWithAi(page: Page, extensionId: string, onDevice?: strin
     });
   });
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   await giveResume(page);
-  await page.getByRole('button', { name: 'continue' }).click();
-  const ai = page.getByRole('group', { name: 'Free AI with OpenRouter' });
-  await signInOn(ai);
-  await expect(ai).toContainText('Connected using its free models');
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'pick your AI.' })).toBeFocused();
+  await signInOn(page.getByRole('group', { name: 'Not paying?' }));
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('your AI is connected.');
 
   if (onDevice !== undefined) {
     await page.evaluate((words) => {

@@ -153,7 +153,8 @@
   }
 }
 
-/* The way back to a line's question is a pencil at its end, and all of the line is its target. */
+/* The way back to a line's question is a pencil at its end, and all of the line is its target, which
+   its ring goes round. */
 .change {
   display: inline-flex;
   align-items: center;
@@ -167,11 +168,10 @@
   cursor: pointer;
 }
 
-.change::after {
+.whole {
   position: absolute;
   inset: 0 calc(-1 * var(--space-2-5));
   border-radius: var(--radius-input);
-  content: '';
 }
 
 .change svg {
@@ -189,26 +189,26 @@
   color: var(--panel-text);
 }
 
-.change[data-hovered]::after,
-.change[data-pressed]::after {
+.change[data-hovered] > .whole,
+.change[data-pressed] > .whole {
   box-shadow: inset 0 0 0 var(--border-hairline) var(--panel-muted);
 }
 
-/* The ring goes round the line, not the pencil alone. */
 .change[data-focus-visible] {
   outline-color: transparent;
 }
 
-.change[data-focus-visible]::after {
+.change[data-focus-visible] > .whole {
   outline: var(--focus-width) solid var(--focus);
 }
 
+/* Off the sheet's near corner, over their own paper: clear of every line and its pencil. */
 .stamp {
   --stamp-size: 96px;
 
   position: absolute;
-  right: -14px;
   bottom: -34px;
+  left: -76px;
 }
 
 /* In one column it lies flat under the words, its paper left out. */
@@ -223,5 +223,7 @@
 
   .stamp {
     right: 0;
+    bottom: -84px;
+    left: auto;
   }
 }

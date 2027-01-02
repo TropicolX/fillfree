@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode, type Ref } from 'react';
+import { useId, type ReactNode, type Ref } from 'react';
 import { PRACTICE_EMPLOYER, PRACTICE_POSTING } from './practice';
 import styles from './practice-form.module.css';
 
@@ -21,19 +21,8 @@ interface Marks {
  */
 function Slot({ id, marks, children }: { id: string; marks: Marks; children: ReactNode }) {
   const asked = marks.asked === id;
-  const place = useRef<HTMLDivElement>(null);
-  // What the card asks about comes into view, whole, as the card starts asking: on a form longer
-  // than the window it's past the fold.
-  useEffect(() => {
-    if (!asked) return;
-    place.current?.scrollIntoView({
-      block: 'nearest',
-      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-    });
-  }, [asked]);
   return (
     <div
-      ref={place}
       className={styles['slot']}
       data-filled={marks.filled.has(id) ? '' : undefined}
       data-writing={marks.writing === id ? '' : undefined}

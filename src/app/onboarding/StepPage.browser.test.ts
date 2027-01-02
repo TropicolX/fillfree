@@ -89,21 +89,31 @@ describe('where things are', () => {
     expect(hasDesk()).toBeNull();
   });
 
-  it('keeps held words in view, and all of them in the window, as a tall desk scrolls by', async () => {
+  it('keeps held words in view from their top as a tall desk scrolls by', async () => {
     await page.viewport(1_280, 720);
-    show({
-      isHeld: true,
-      deskAs: 'part',
-      desk: block(2_400),
-      children: createElement('div', { style: { minHeight: 0, overflow: 'auto' } }, block(1_200)),
-    });
+    show({ isHeld: true, deskAs: 'part', desk: block(2_400), children: block(300) });
     await document.fonts.ready;
     const words = () => box('[data-held]');
-    expect(words().bottom).toBeLessThanOrEqual(window.innerHeight);
     window.scrollTo(0, 900);
     await expect.poll(() => window.scrollY).toBe(900);
-    expect(words().top).toBeGreaterThanOrEqual(0);
-    expect(words().bottom).toBeLessThanOrEqual(window.innerHeight);
+    expect(words().top).toBe(20);
+    expect(words().bottom).toBeLessThan(window.innerHeight);
+  });
+
+  it('keeps held words taller than the window in view by their foot, with nothing of them cut', async () => {
+    await page.viewport(1_280, 720);
+    show({ isHeld: true, deskAs: 'part', desk: block(2_400), children: block(300) });
+    // They grow once they're there, as the practice panel does as its card comes.
+    show({ isHeld: true, deskAs: 'part', desk: block(2_400), children: block(900) });
+    await document.fonts.ready;
+    const words = () => box('[data-held]');
+    const grown = box('[data-held] [data-name]');
+    expect(grown.height).toBe(900);
+    expect(words().bottom).toBeGreaterThan(window.innerHeight);
+    window.scrollTo(0, 900);
+    await expect.poll(() => window.scrollY).toBe(900);
+    await expect.poll(() => Math.round(words().bottom)).toBe(window.innerHeight - 20);
+    expect(words().top).toBeLessThan(0);
   });
 
   it('never runs wider than the window, down to the narrowest', async () => {
@@ -125,6 +135,16 @@ describe('the keyboard', () => {
     await expect.element(title()).toHaveFocus();
     page.getByRole('button', { name: 'Start' }).element().focus();
     show({ state: 'done', title: 'done.' });
+    await expect.element(title()).toHaveFocus();
+  });
+
+  it('goes back to the title where a press hid its own button, not took it away', async () => {
+    const hides = (hidden: boolean) =>
+      createElement('div', { hidden }, createElement('button', { type: 'button' }, 'Other ways'));
+    show({ state: 'two cards', children: hides(false) });
+    page.getByRole('button', { name: 'Other ways' }).element().focus();
+    // Hidden, it keeps the keyboard until the browser next draws.
+    show({ state: 'every way', title: 'or your own.', children: hides(true) });
     await expect.element(title()).toHaveFocus();
   });
 

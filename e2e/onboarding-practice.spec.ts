@@ -47,7 +47,7 @@ test('shows a practice application for the job they do, marked as practice, ever
   // The job's posting above the questions, as an employer's form shows it.
   await expect(form.getByText(PRACTICE_POSTING)).toBeVisible();
   // Someone else's page, so not in fillfree's look: its title in the text face, not fillfree's
-  // display face, and a plain form's corners, not the panel's.
+  // display face, on a sheet with a sheet's corners, not the panel's.
   const looks = await form.evaluate((element) => {
     const heading = element.querySelector('h2');
     return {
@@ -56,14 +56,15 @@ test('shows a practice application for the job they do, marked as practice, ever
     };
   });
   expect(looks.face).toMatch(/^"?fillfree text"?/);
-  expect(looks.corners).toBe('12px');
-  // The side panel beside it: on its right and level with it, as a browser's own side panel is.
+  expect(looks.corners).toBe('3px');
+  // The side panel beside it, the form on the desk at its right, each level with some of the other.
   const panel = panelOf(page);
   await expect(panel).toBeVisible();
   const [formBox, panelBox] = await Promise.all([form.boundingBox(), panel.boundingBox()]);
-  expect(panelBox?.x).toBeGreaterThanOrEqual((formBox?.x ?? 0) + (formBox?.width ?? 0));
-  expect(panelBox?.y).toBeLessThan((formBox?.y ?? 0) + (formBox?.height ?? 0));
-  expect((panelBox?.y ?? 0) + (panelBox?.height ?? 0)).toBeGreaterThan(formBox?.y ?? 0);
+  if (formBox === null || panelBox === null) throw new Error('Not on screen.');
+  expect(formBox.x).toBeGreaterThanOrEqual(panelBox.x + panelBox.width);
+  expect(panelBox.y).toBeLessThan(formBox.y + formBox.height);
+  expect(panelBox.y + panelBox.height).toBeGreaterThan(formBox.y);
   for (const question of QUESTIONS) {
     await expect(form.getByLabel(question, { exact: true })).toHaveValue('');
   }
@@ -317,7 +318,7 @@ const inView = (control: Locator) =>
     return box.top >= 0 && box.bottom <= innerHeight && middle !== null && element.contains(middle);
   });
 
-test('the panel runs from the title’s highlighter to its last line, beside the form', async ({
+test('the panel stands under the title, and the form on the desk starts level with it', async ({
   page,
   extensionId,
 }) => {
@@ -325,30 +326,20 @@ test('the panel runs from the title’s highlighter to its last line, beside the
   await withAlexAtPractice(page, extensionId);
   await settled(page);
   const title = page.getByRole('heading', { level: 1 });
-  const [panel, form, mark, words] = await Promise.all([
+  const [panel, form, words] = await Promise.all([
     panelOf(page).boundingBox(),
     page.getByRole('form').boundingBox(),
-    title.getByText('work.').boundingBox(),
-    title.getByText('watch it').boundingBox(),
+    title.boundingBox(),
   ]);
-  if (panel === null || form === null || mark === null || words === null) {
-    throw new Error('Not on screen.');
-  }
-  // Level with the highlighter's top, as the reference draws it, and down to the 16 pixels under
-  // its last line ("Fill it"), well clear of the window's foot.
-  expect(Math.abs(panel.y - mark.y)).toBeLessThanOrEqual(1);
+  if (panel === null || form === null || words === null) throw new Error('Not on screen.');
+  expect(Math.round(panel.x)).toBe(Math.round(words.x));
+  expect(panel.y).toBeGreaterThanOrEqual(words.y + words.height);
+  expect(Math.round(form.y)).toBe(Math.round(words.y));
+  // As tall as what's in it, and no taller: 16 pixels under its last line ("Fill it").
   const fill = await panelOf(page).getByRole('button', { name: 'Fill it' }).boundingBox();
   const spare = panel.y + panel.height - (fill?.y ?? 0) - (fill?.height ?? 0);
   expect(spare).toBeGreaterThanOrEqual(16);
   expect(spare).toBeLessThanOrEqual(18);
-  expect(panel.y + panel.height).toBeLessThan(900 - 200);
-  // The form and the 380px panel, 32 apart, in the column every step has: from 180 to 1260
-  // pixels in this window, so the title doesn't move left as the practice run comes.
-  expect(Math.round(panel.width)).toBe(380);
-  expect(Math.round(panel.x - (form.x + form.width))).toBe(32);
-  expect(Math.round(form.x)).toBe(180);
-  expect(Math.round(words.x)).toBe(180);
-  expect(Math.round(panel.x + panel.width)).toBe(1260);
 });
 
 test('with its card waiting, the panel shows the whole card and the log’s latest line, at the reference’s size', async ({
@@ -384,7 +375,7 @@ for (const theme of ['light', 'dark'] as const) {
     page,
     extensionId,
   }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.setViewportSize({ width: 1280, height: 720 });
     await page.emulateMedia({ colorScheme: theme });
     await withAlexAtPractice(page, extensionId);
     await settled(page);
@@ -392,22 +383,19 @@ for (const theme of ['light', 'dark'] as const) {
     const asked = page.getByRole('form').getByLabel('What are you looking for in your next role?');
     // The form is longer than the window: the question the card will ask starts past the fold.
     expect(await uncut(asked)).toBe(false);
-    const where = await edgesOf(panel);
 
     await panel.getByRole('button', { name: 'Fill it' }).click();
     await expect(cardOf(panel).getByRole('button', { name: 'Write it' })).toBeVisible();
     await settled(page);
-    // The form has scrolled to it, with its label, and room under it; the panel's top hasn't
-    // moved, and its foot has come down with the card.
+    // The page has scrolled to it, with its label, and room under it, and the card that asks it has
+    // come with it, down to its buttons.
     expect(await uncut(asked)).toBe(true);
     expect(
       await uncut(page.getByRole('form').getByText('What are you looking for in your next role?')),
     ).toBe(true);
     const field = await edgesOf(asked);
     expect((await page.evaluate(() => innerHeight)) - field.bottom).toBeGreaterThanOrEqual(24);
-    const now = await edgesOf(panel);
-    expect(now.top).toBe(where.top);
-    expect(now.bottom).toBeGreaterThan(where.bottom);
+    await expectCardWhole(panel, 'Write it');
 
     // Its mark is the highlighter's, as the card is, not the cobalt that says fillfree is writing.
     const mark = await asked.evaluate((control) => {
@@ -483,17 +471,6 @@ const uncut = (part: Locator, { butRight = false } = {}) =>
     });
   }, butRight);
 
-/** Which edges of what the card offers show the hairline that says there's more past them. */
-const hairlinesOf = (card: Locator) =>
-  card.getByRole('button', { name: 'Growth' }).evaluate((chip) => {
-    // What scrolls is the box the chips' group is in.
-    const box = chip.parentElement?.parentElement;
-    if (!box) throw new Error('The chips are in nothing.');
-    const { borderTopColor, borderBottomColor } = getComputedStyle(box);
-    const clear = 'rgba(0, 0, 0, 0)';
-    return { above: borderTopColor !== clear, below: borderBottomColor !== clear };
-  });
-
 const edgesOf = (part: Locator) =>
   part.evaluate((element) => {
     const { top, bottom } = element.getBoundingClientRect();
@@ -517,6 +494,14 @@ async function expectCardWhole(panel: Locator, action: string) {
   expect(await uncut(card.getByText('What are you looking for in your next role?'))).toBe(true);
   expect(await uncut(card.getByRole('button', { name: action }))).toBe(true);
   expect(await uncut(panel.getByRole('button', { name: 'Show all', exact: true }))).toBe(true);
+  // And nothing in the panel scrolls on its own: what's in it is all there, or the page brings it.
+  const scrolling = await panel.evaluate((element) =>
+    [element, ...element.querySelectorAll<HTMLElement>('*:not(textarea)')]
+      .filter((part) => part.scrollHeight > part.clientHeight + 1)
+      .filter((part) => ['auto', 'scroll'].includes(getComputedStyle(part).overflowY))
+      .map((part) => part.getAttribute('class')),
+  );
+  expect(scrolling).toEqual([]);
 }
 
 test('at the reference’s size the card is whole at every step, nothing in it scrolling: its chips, what a mission is about, its draft', async ({
@@ -530,9 +515,7 @@ test('at the reference’s size the card is whole at every step, nothing in it s
   const card = cardOf(panel);
   await expect(card.getByRole('button', { name: 'Write it' })).toBeVisible();
   await settled(page);
-  // All of it fits, so no edge says there's more.
   await expectCardWhole(panel, 'Write it');
-  expect(await hairlinesOf(card)).toEqual({ above: false, below: false });
 
   // A mission tapped changes nothing else: its question isn't asked under the chips, where it
   // would make the card taller than its panel, and the chips would scroll the taps and the line
@@ -544,7 +527,6 @@ test('at the reference’s size the card is whole at every step, nothing in it s
     expect(await uncut(card.getByRole('button', { name }))).toBe(true);
   }
   expect(await uncut(card.getByRole('textbox'), { butRight: true })).toBe(true);
-  expect(await hairlinesOf(card)).toEqual({ above: false, below: false });
 
   // "Write it" asks it, as the card's next step, alone: all six answers to hand, the page still.
   const before = await page.evaluate(() => scrollY);
@@ -611,14 +593,13 @@ for (const theme of ['light', 'dark'] as const) {
     expect(fit.lines).toBe(1);
     expect(fit.spare).toBeGreaterThan(8);
     await expect(line).toContainText('Used your saved sponsorship answer');
-    // So the card keeps its room: all of it shows at rest, with nothing to scroll to.
+    // All of the card shows at rest.
     await expectCardWhole(panel, 'Write it');
     expect(await uncut(card.getByRole('textbox'), { butRight: true })).toBe(true);
-    expect(await hairlinesOf(card)).toEqual({ above: false, below: false });
   });
 }
 
-test('in a shorter window the card gives up height, never its outline, its buttons or the log’s line', async ({
+test('in a shorter window the card keeps its height, and the page brings it into view down to the log’s line', async ({
   page,
   extensionId,
 }) => {
@@ -629,13 +610,13 @@ test('in a shorter window the card gives up height, never its outline, its butto
   const card = cardOf(panel);
   await expect(card.getByRole('button', { name: 'Write it' })).toBeVisible();
   await settled(page);
-  // Its chips are more than fit already, from the first of them down.
   await expectCardWhole(panel, 'Write it');
-  expect(await uncut(card.getByRole('button', { name: 'Growth' }))).toBe(true);
-  expect(await hairlinesOf(card)).toEqual({ above: false, below: true });
+  for (const name of ['Growth', 'Flexibility']) {
+    expect(await uncut(card.getByRole('button', { name }))).toBe(true);
+  }
+  expect(await uncut(card.getByRole('textbox'), { butRight: true })).toBe(true);
 
-  // What a mission is about is the card's next step, from its question down, with the same
-  // outline and buttons. Its answers are more than fit too, so the foot says there's more.
+  // What a mission is about is the card's next step, from its question down, all of it there too.
   await card.getByRole('button', { name: 'A mission I believe in' }).click();
   await card.getByRole('button', { name: 'Write it' }).click();
   await expect(card.getByText('Which mission?')).toBeVisible();
@@ -643,21 +624,12 @@ test('in a shorter window the card gives up height, never its outline, its butto
   expect(await uncut(card.getByText('Which mission?'))).toBe(true);
   expect(await uncut(card.getByRole('radio', { name: 'Health' }))).toBe(true);
   await expectCardWhole(panel, 'Write it');
-  const more = await card.getByRole('radio', { name: 'Health' }).evaluate((first) => {
-    const box = first.parentElement?.parentElement?.parentElement;
-    if (!box) throw new Error('The answers are in nothing.');
-    return {
-      scrolls: box.scrollHeight > box.clientHeight,
-      marked: getComputedStyle(box).borderBottomColor !== 'rgba(0, 0, 0, 0)',
-    };
-  });
-  expect(more).toEqual({ scrolls: true, marked: true });
 
-  // The draft's box is what gives: shorter than its four lines, never less than two, so the card
-  // doesn't run on over the log's line.
+  // The draft has its four lines.
   await card.getByRole('button', { name: 'Write it' }).click();
   const draft = card.getByLabel('The answer');
   await expect(draft).toBeVisible();
+  await settled(page);
   await expectCardWhole(panel, 'Use this');
   expect(await uncut(card.getByRole('button', { name: 'Change my taps' }))).toBe(true);
   const lines = await draft.evaluate((box) => {
@@ -665,47 +637,7 @@ test('in a shorter window the card gives up height, never its outline, its butto
     const room = box.clientHeight - parseFloat(paddingTop) - parseFloat(paddingBottom);
     return room / parseFloat(lineHeight);
   });
-  expect(lines).toBeGreaterThanOrEqual(2);
-  expect(lines).toBeLessThan(4);
-});
-
-test('in a window too short for the card and the log’s line, the panel scrolls to the line, its foot’s room under it', async ({
-  page,
-  extensionId,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 640 });
-  await withAlexAtPractice(page, extensionId);
-  const panel = panelOf(page);
-  await panel.getByRole('button', { name: 'Fill it' }).click();
-  const card = cardOf(panel);
-  await expect(card.getByRole('button', { name: 'Write it' })).toBeVisible();
-  await settled(page);
-  // The card stops giving at its least, whole in the panel, and the log's line is past its foot.
-  const [around, outline] = await Promise.all([edgesOf(panel), edgesOf(card)]);
-  expect(outline.bottom - outline.top).toBe(280);
-  expect(outline.bottom).toBeLessThanOrEqual(around.bottom);
-  const more = panel.getByRole('button', { name: 'Show all', exact: true });
-  expect(await uncut(more)).toBe(false);
-
-  // Scrolled to its end, the panel shows the line with as much room under it as beside it: the
-  // body's foot isn't lost because what's in it ran past it.
-  const log = panel.getByRole('list', { name: 'What fillfree did' });
-  const room = await log.evaluate((list) => {
-    let scroller = list.parentElement;
-    while (scroller !== null && getComputedStyle(scroller).overflowY !== 'auto') {
-      scroller = scroller.parentElement;
-    }
-    if (scroller === null) throw new Error('Nothing scrolls the log.');
-    scroller.scrollTop = scroller.scrollHeight;
-    // The log's own block: the last of what the panel's body holds.
-    const last = scroller.lastElementChild?.lastElementChild;
-    if (!last?.contains(list)) throw new Error('The log isn’t last in the panel.');
-    const [inside, outside] = [last.getBoundingClientRect(), scroller.getBoundingClientRect()];
-    return { under: outside.bottom - inside.bottom, beside: inside.left - outside.left };
-  });
-  expect(await uncut(more)).toBe(true);
-  // To within the pixel a scroll stops on: the body starts a fraction of one down.
-  expect(Math.abs(room.under - room.beside)).toBeLessThan(1);
+  expect(lines).toBeCloseTo(4, 0);
 });
 
 /** How much of fillfree's ring shows round a control: 1 drawn in full, 0 none. */

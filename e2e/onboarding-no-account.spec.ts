@@ -1,6 +1,5 @@
-import { readFile } from 'node:fs/promises';
 import { expect, firstRunTab, test } from './fixtures';
-import { MORE_ABOUT_YOU as MORE, storedSetting } from './onboarding-steps';
+import { dropResume, MORE_ABOUT_YOU as MORE, resumeRead, storedSetting } from './onboarding-steps';
 
 /*
  * SPEC 4.1's first box: a new user goes from install to a working AI and an imported resume in
@@ -57,34 +56,30 @@ test('from install to a working AI and an imported resume, with no payment and n
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const question = (name: string) => page.getByRole('heading', { level: 2, name });
 
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('never fill a job form again.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'finds the jobs. fills the forms. all free.',
+  );
   await button('start applying').click();
 
   // The resume, dropped and read on this device.
-  const bytes = [...(await readFile('src/resume/fixtures/alex-rivera.pdf'))];
-  const dropped = await page.evaluateHandle((data) => {
-    const transfer = new DataTransfer();
-    transfer.items.add(
-      new File([new Uint8Array(data)], 'alex-rivera.pdf', { type: 'application/pdf' }),
-    );
-    return transfer;
-  }, bytes);
-  await page.dispatchEvent('main', 'dragenter', { dataTransfer: dropped });
-  await page.dispatchEvent('main', 'drop', { dataTransfer: dropped });
-  await expect(page.getByRole('main').getByRole('status')).toContainText('Read.');
+  await dropResume(page);
+  await expect(resumeRead(page)).toBeAttached();
   await button('Continue').click();
 
   // A working AI: Chrome's built-in one, free and on this computer, with no key and no sign-in,
   // among the other ways.
-  await button('Other ways to connect').click();
+  await button('Other ways').click();
   const chromeAi = page.getByRole('group', { name: 'Chrome’s built-in AI' });
   await expect(chromeAi).toContainText('Free, on this computer, for small tasks.');
   await chromeAi.getByRole('button', { name: 'Use it' }).click();
-  await expect(chromeAi).toContainText('Connected on this computer');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('your AI is connected.');
+  await expect(
+    page.getByText(/^fillfree gives Chrome’s built-in AI the small tasks/),
+  ).toBeVisible();
   await button('Continue').click();
 
   // The rest of the flow, on to "you're set".
-  await button('Looks right').click();
+  await button('Continue').click();
   await page
     .getByRole('radiogroup', { name: 'United States' })
     .getByText('No sponsorship needed')
@@ -104,8 +99,8 @@ test('from install to a working AI and an imported resume, with no payment and n
     await expect(question(asked)).toBeFocused();
     await page.keyboard.press(key);
   }
-  // The last question has a "Continue" of its own, which goes as its answer is saved.
-  await expect(question('That’s all of them.')).toBeFocused();
+  // The last question's own ways on go as its answer is saved.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('your answers are saved.');
   await button('Continue').click();
   await page.evaluate(() => {
     (globalThis as unknown as { pinNow: () => void }).pinNow();

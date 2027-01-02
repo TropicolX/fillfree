@@ -233,7 +233,9 @@ export function AiStep({
           <Button
             variant="secondary"
             onPress={() => {
-              setShowing(undefined);
+              // Here only to connect another: with none wanted after all, there's nothing to stay for.
+              if (startsOpen && fresh.length === 0) onContinue();
+              else setShowing(undefined);
             }}
           >
             Keep the one you have

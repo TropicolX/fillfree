@@ -29,6 +29,7 @@ const SET_AT_RUN_TIME: Readonly<Record<string, string>> = {
   '--done-to': 'SectionBar, on a section’s part, as far as its filled fields run',
   '--theirs-to': 'SectionBar, on a section’s part, as far as the person’s fields run',
   '--steps': 'TellingSteps, on the bar beside a question, how many questions there are',
+  '--words-height': 'StepPage, on words that stay in view, how tall they are',
   '--travel-left': 'PinDrawing, on fillfree’s icon travelling, where the toolbar’s place is',
   '--travel-top': 'PinDrawing, on fillfree’s icon travelling, where the toolbar’s place is',
   '--travel-x': 'PinDrawing, on fillfree’s icon travelling, how far across it starts',

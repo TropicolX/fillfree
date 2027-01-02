@@ -1,4 +1,5 @@
-import { useEffect, useRef, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { ToggleButton } from 'react-aria-components';
 import { Fold, send } from '../../ui/components/Plane';
 import styles from './job-line.module.css';
 
@@ -22,6 +23,9 @@ const PLACES = [
   [-54, 34, 0.4, 3],
 ] as const;
 
+/** The first place in the line that's drawn at under three quarters. */
+const FAR = 3;
+
 /** How full each of an application's fields ends. */
 const FIELDS = [100, 79, 93, 60, 88] as const;
 
@@ -29,6 +33,8 @@ const FIELDS = [100, 79, 93, 60, 88] as const;
 const REST = 700;
 const FIELD = 460;
 const DONE = 500;
+/** How often a paused line looks whether it's to go on. */
+const LOOK = 100;
 
 const wait = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve) => {
@@ -48,6 +54,7 @@ function stand(place: HTMLElement, at: number, isAtOnce = false) {
   const [x, y, size, turn] = PLACES[at] ?? PLACES[0];
   place.style.transitionDuration = isAtOnce ? '0s' : '';
   place.style.zIndex = String(PLACES.length - at);
+  place.toggleAttribute('data-far', at >= FAR);
   place.style.transform = `translate(${String(x)}px, ${String(y)}px) rotate(${String(turn)}deg) scale(${String(size)})`;
 }
 
@@ -56,13 +63,17 @@ function stand(place: HTMLElement, at: number, isAtOnce = false) {
  * out of the distance. The one in front is filled, a field at a time, folds into a plane and goes,
  * and the rest each take a step forward; it comes back as the next job, at the far end. It goes on
  * only while `isGoing`, the page is in view and motion is wanted: else the line stands. A picture of
- * what fillfree does, so it's hidden from screen readers.
+ * what fillfree does, so it's hidden from screen readers; the button that pauses it isn't, as
+ * anything that moves for longer than a moment has to have one (WCAG 2.2.2).
  */
 export function JobLine({ isGoing }: { isGoing: boolean }) {
   const line = useRef<HTMLDivElement>(null);
   const going = useRef(isGoing);
+  const [isPaused, setPaused] = useState(false);
+  const paused = useRef(isPaused);
   useEffect(() => {
     going.current = isGoing;
+    paused.current = isPaused;
   });
   useEffect(() => {
     const queue = [...(line.current?.children ?? [])].filter(
@@ -77,9 +88,14 @@ export function JobLine({ isGoing }: { isGoing: boolean }) {
       matchMedia('(prefers-reduced-motion: reduce)').matches ||
       // On a narrow window the line isn't there.
       line.current?.offsetParent === null;
+    /** A while of the line's own time, which stops while it's paused. */
+    const pass = async (ms: number) => {
+      await wait(ms, signal);
+      while (paused.current && !isOver()) await wait(LOOK, signal);
+    };
     const walk = async () => {
       while (!isOver()) {
-        await wait(REST, signal);
+        await pass(REST);
         const [front] = queue;
         if (isOver() || front === undefined) return;
         if (stands()) continue;
@@ -89,15 +105,15 @@ export function JobLine({ isGoing }: { isGoing: boolean }) {
         const fields = [...paper.querySelectorAll<HTMLElement>('s')];
         for (const field of fields) {
           field.dataset['is'] = 'filling';
-          await wait(FIELD, signal);
+          await pass(FIELD);
           field.dataset['is'] = 'filled';
         }
-        await wait(DONE, signal);
+        await pass(DONE);
         if (isOver()) return;
         await send(paper, fold);
         queue.push(...queue.splice(0, 1));
         for (const [at, place] of queue.slice(0, -1).entries()) stand(place, at);
-        await wait(REST, signal);
+        await pass(REST);
         if (isOver()) return;
         // It comes back as the next job, at the far end, blank.
         for (const field of fields) delete field.dataset['is'];
@@ -115,31 +131,50 @@ export function JobLine({ isGoing }: { isGoing: boolean }) {
     };
   }, []);
   return (
-    <div ref={line} className={styles['line']} aria-hidden="true">
-      {JOBS.map(([title, company], at) => {
-        const [x, y, size, turn] = PLACES[at] ?? PLACES[0];
-        return (
-          <div
-            key={title}
-            className={styles['place']}
-            style={{
-              zIndex: PLACES.length - at,
-              transform: `translate(${String(x)}px, ${String(y)}px) rotate(${String(turn)}deg) scale(${String(size)})`,
-            }}
-          >
-            <div data-paper="" data-theme="light" className={styles['paper']}>
-              <strong>{title}</strong>
-              <small>{company}</small>
-              {FIELDS.map((full) => (
-                <s key={full} style={{ '--full': `${String(full)}%` } as CSSProperties}>
-                  <i />
-                </s>
-              ))}
+    <>
+      <div ref={line} className={styles['line']} aria-hidden="true">
+        {JOBS.map(([title, company], at) => {
+          const [x, y, size, turn] = PLACES[at] ?? PLACES[0];
+          return (
+            <div
+              key={title}
+              className={styles['place']}
+              data-far={at >= FAR ? '' : undefined}
+              style={{
+                zIndex: PLACES.length - at,
+                transform: `translate(${String(x)}px, ${String(y)}px) rotate(${String(turn)}deg) scale(${String(size)})`,
+              }}
+            >
+              <div data-paper="" data-theme="light" className={styles['paper']}>
+                <strong>{title}</strong>
+                <small>{company}</small>
+                {FIELDS.map((full) => (
+                  <s key={full} style={{ '--full': `${String(full)}%` } as CSSProperties}>
+                    <i />
+                  </s>
+                ))}
+              </div>
+              <Fold />
             </div>
-            <Fold />
-          </div>
-        );
-      })}
-    </div>
+          );
+        })}
+      </div>
+      {isGoing && (
+        <ToggleButton
+          className={styles['hold'] ?? ''}
+          isSelected={isPaused}
+          onChange={setPaused}
+          aria-label="Pause the jobs"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            {isPaused ? (
+              <path d="M8 4.600v14.800L19.500 12Z" />
+            ) : (
+              <path d="M7 5h3.400v14H7Zm6.600 0H17v14h-3.400Z" />
+            )}
+          </svg>
+        </ToggleButton>
+      )}
+    </>
   );
 }

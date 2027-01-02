@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { giveResume, putSetting, settled, storedSetting } from './onboarding-steps';
+import { changeAnything, giveResume, putSetting, settled, storedSetting } from './onboarding-steps';
 import { putRecord, readStore } from './storage';
 
 /*
@@ -39,6 +39,7 @@ async function checkProfile(page: Page, extensionId: string, doubts: unknown[] =
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/profile`);
   await page.reload();
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await changeAnything(page);
   // The rows are measured in their own fonts, which swap in once loaded, and once the panel has
   // risen in.
   await settled(page);
@@ -96,7 +97,8 @@ test('on the skills row, "24 more" follows the chips and Edit comes last, on the
   const edit = skills.getByRole('button', { name: 'Edit skills' });
 
   await expect(skills.getByRole('button')).toHaveText(['24 more', 'Edit']);
-  const chip = await middle(skills.getByText('Power BI', { exact: true }));
+  // The last chip shown: a narrower card runs them over two lines, and the links follow on.
+  const chip = await middle(skills.getByText('R', { exact: true }));
   expect(Math.abs((await middle(more)) - chip)).toBeLessThan(1.5);
   expect(Math.abs((await middle(edit)) - chip)).toBeLessThan(1.5);
   // Every small link on a row looks alike: "1 more" and "Edit" on the languages row too.
@@ -148,6 +150,6 @@ test("a line's dates stay side by side in its editor, and wrap to a row of their
   expect(await top('From')).toBeGreaterThan(await top('Location'));
 
   // Only a window too narrow for both parts them.
-  await page.setViewportSize({ width: 390, height: 1100 });
+  await page.setViewportSize({ width: 320, height: 1100 });
   await expect.poll(() => top('To')).toBeGreaterThan(await top('From'));
 });

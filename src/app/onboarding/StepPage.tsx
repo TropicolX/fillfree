@@ -39,7 +39,7 @@ export function StepPage({
   deskAs?: 'picture' | 'part';
   /** What's said aloud as it comes, where the words that say it come in without a press. */
   says?: string | undefined;
-  /** Whether the words stay in view, no taller than the window, as a tall desk scrolls by. */
+  /** Whether the words stay in view as a tall desk scrolls by. */
   isHeld?: boolean;
   children?: ReactNode;
 }) {
@@ -47,18 +47,30 @@ export function StepPage({
   const isOpen = useRef(false);
   useEffect(() => {
     // Later, only where what had the keyboard has gone: a press that moves the step on takes its
-    // own button with it.
+    // own button with it, or hides it, and a hidden one still has the keyboard for a moment.
     const at = document.activeElement;
-    if (isOpen.current && at !== null && at !== document.body) return;
+    if (isOpen.current && at !== null && at !== document.body && at.checkVisibility()) return;
     isOpen.current = true;
     heading.current?.focus();
   }, [state]);
+  const words = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const held = words.current;
+    if (!isHeld || held === null) return;
+    const watch = new ResizeObserver(() => {
+      held.style.setProperty('--words-height', `${String(held.offsetHeight)}px`);
+    });
+    watch.observe(held);
+    return () => {
+      watch.disconnect();
+    };
+  }, [isHeld]);
   return (
     <div className={styles['page']}>
       <Offline>Everything here works without it, except connecting an AI.</Offline>
       {bar}
       <main className={styles['two']}>
-        <div className={styles['words']} data-held={isHeld ? '' : undefined}>
+        <div ref={words} className={styles['words']} data-held={isHeld ? '' : undefined}>
           <h1 ref={heading} tabIndex={-1} className={styles['title']}>
             <span key={state} className={styles['comes']}>
               {title}

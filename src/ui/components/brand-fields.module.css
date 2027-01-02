@@ -46,8 +46,7 @@
 }
 
 /* Each part starts with its top on the drawing's foot and rises from there, from behind the part
-   under it, so none shows before its turn where the drawing clips what's under its foot
-   (welcome.module.css). In the drawing's own units: the slab's height, then each part's top. */
+   under it, so none shows before its turn where the drawing clips what's under its foot. In the drawing's own units: the slab's height, then each part's top. */
 .bottom {
   --rise-from: 170px;
 

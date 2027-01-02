@@ -44,6 +44,21 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
+/** On the resume step, a file that won't open: its "Report it" is a link in a line of text. */
+async function refused(page: Page) {
+  await page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles({
+      name: 'resume.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.7 and nothing else'),
+    });
+  const report = page.getByRole('link', { name: 'Report it' });
+  await expect(report).toBeVisible();
+  return report;
+}
+
 test('text links and a card note answer the pointer too: their underline thickens', async ({
   page,
   extensionId,
@@ -52,15 +67,15 @@ test('text links and a card note answer the pointer too: their underline thicken
     target.evaluate((element) => getComputedStyle(element).textDecorationThickness);
 
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
-  const basics = page.getByRole('link', { name: 'type the basics' });
-  const resting = await thickness(basics);
-  await basics.hover();
-  expect(await thickness(basics)).toBe('2px');
+  const report = await refused(page);
+  const resting = await thickness(report);
+  await report.hover();
+  expect(await thickness(report)).toBe('2px');
   expect(resting).not.toBe('2px');
 
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/ai`);
   const more = page
-    .getByRole('group', { name: 'Free AI with OpenRouter' })
+    .getByRole('group', { name: 'Not paying?' })
     .getByRole('button', { name: 'How this works' });
   expect(await thickness(more)).not.toBe('2px');
   await more.hover();
@@ -134,13 +149,14 @@ test("every link's focus is its words highlighted, with small corners, and moves
   // A link in a line of text is highlighted itself, with the same corners, and focusing it moves
   // nothing: not the line, not what's below it.
   await at('resume');
-  const basics = page.getByRole('link', { name: 'type the basics' });
-  const below = page.getByRole('button', { name: 'Go on without a resume' });
-  const [before, line] = [await below.boundingBox(), await basics.boundingBox()];
-  await tabTo(page, basics);
-  const inLine = await ring(basics);
+  const report = await refused(page);
+  await settled(page);
+  const below = page.getByRole('button', { name: 'Go on without it' });
+  const [before, line] = [await below.boundingBox(), await report.boundingBox()];
+  await tabTo(page, report);
+  const inLine = await ring(report);
   expect(inLine).toMatchObject({ corners: '3px', fill: HIGHLIGHTER, ink: INK, underline: 'none' });
-  expect(await basics.boundingBox()).toEqual(line);
+  expect(await report.boundingBox()).toEqual(line);
   expect(await below.boundingBox()).toEqual(before);
 
   await page.goto(`chrome-extension://${extensionId}/dashboard.html`);

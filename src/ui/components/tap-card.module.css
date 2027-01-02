@@ -147,8 +147,8 @@ textarea.box.grows {
   resize: none;
 }
 
-/* The draft's box sizes with the card, so it has no grip of its own to drag: dragging it shoved
-   the card about in a panel held to the window. */
+/* The draft's box has its four lines, and no grip of its own to drag: dragging it shoved the card
+   about. */
 textarea.box.gives {
   max-height: 60vh;
   resize: none;
@@ -186,57 +186,6 @@ textarea.box.gives {
   flex-direction: column;
   gap: inherit;
   min-height: 0;
-}
-
-/*
- * The card fits the room it's given (the practice panel, held to the window), and says it can with
- * `data-fits`. Its question stays at its top and its buttons at its foot, inside its own edge, and
- * what's between them gives: the chips scroll, the draft's box gets shorter. Held at the panel's
- * foot instead, the buttons cut the chips mid-row and the card ran on past the panel's edge.
- */
-.fits {
-  flex: 0 1 auto;
-  min-height: 0;
-}
-
-/* What the card offers, edge to edge of the card, so the hairline at an edge with more past it
-   runs the card's width. There's room round what it holds for a chip's focus ring, which a
-   scrolling box would cut, kept as focus scrolls a chip into view too, and with nothing to scroll
-   all of it is taken back, so the card is spaced as it is anywhere else. */
-.choices {
-  display: flex;
-  flex: 0 1 auto;
-  flex-direction: column;
-  gap: var(--space-2-5);
-  min-height: 0;
-  margin: calc(-1 * var(--space-1) - var(--border-hairline)) calc(-1 * var(--space-3-5));
-  padding: var(--space-1) var(--space-3-5);
-  border-block: var(--border-hairline) solid transparent;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scroll-padding-block: var(--space-1);
-  scrollbar-width: thin;
-}
-
-/* Scrolling, the buttons keep the card's own gap from the box's foot, where its hairline shows.
-   It goes by whether the box scrolls at all, not by where it's scrolled to, so nothing moves as
-   it's scrolled. */
-.choices[data-scrolls] {
-  margin-bottom: 0;
-}
-
-.choices[data-above] {
-  border-top-color: var(--attention-rule);
-}
-
-.choices[data-below] {
-  border-bottom-color: var(--attention-rule);
-}
-
-/* The draft's box gives up height, down to two lines, and scrolls its own words. */
-.gives {
-  flex: 0 1 auto;
-  min-height: calc(2lh + 2 * var(--space-2-5) + 2 * var(--border-control));
 }
 
 /* The card's buttons, and what they answer with, at its foot. */

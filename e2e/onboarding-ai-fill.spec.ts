@@ -7,8 +7,8 @@ import { readStore } from './storage';
 
 /*
  * The model's fill in onboarding (SPEC 4.1, step 3): once an AI connects, fillfree has it read the
- * resume for what code missed, says so under the cards, and puts what it fills into the profile,
- * marked for the person to check. Against a stand-in for openrouter.ai; the build grants its
+ * resume for what code missed, says what came of it, and puts what it fills into the profile, on
+ * their paper in the colour of what they've yet to read and marked for them to check. Against a stand-in for openrouter.ai; the build grants its
  * sites, as the person's "Allow" would.
  */
 
@@ -26,10 +26,10 @@ const test = base.extend<{ openRouter: MockOpenRouter }>({
 });
 test.use({ grantedSites: OPENROUTER_SITES });
 
-/** The line under the cards, and its live region, both saying `words`. */
+/** The step's line on it, seen and heard, and said the once. */
 async function says(page: Page, words: string) {
-  await expect(page.locator('p:not([role="status"])', { hasText: words })).toBeVisible();
-  await expect(page.getByRole('status').filter({ hasText: words })).toHaveCount(1);
+  await expect(page.getByRole('status').filter({ hasText: words })).toBeVisible();
+  await expect(page.getByText(words)).toHaveCount(1);
 }
 
 /** Alex Rivera's resume read, then the AI step, with OpenRouter connected there. */
@@ -46,11 +46,10 @@ async function connectAfterResume(page: Page, extensionId: string) {
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   await giveResume(page);
-  await page.getByRole('button', { name: 'continue' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
-  const card = page.getByRole('group', { name: 'Free AI with OpenRouter' });
-  await signInOn(card);
-  await expect(card).toContainText('Connected using its free models');
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'pick your AI.' })).toBeFocused();
+  await signInOn(page.getByRole('group', { name: 'Not paying?' }));
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('your AI is connected.');
 }
 
 test('once an AI connects, it fills in what code missed, says so, and marks it to check', async ({
@@ -70,7 +69,7 @@ test('once an AI connects, it fills in what code missed, says so, and marks it t
 
   await connectAfterResume(page, extensionId);
 
-  await says(page, 'your AI filled in 1 part of your profile. you’ll check it in step 3.');
+  await says(page, 'Your AI added a line to your resume. You’ll check it in step 3.');
   // The resume went once, as marked data.
   expect(openRouter.seen.fillRequests).toHaveLength(1);
   const asked = openRouter.seen.fillRequests[0]?.find(({ role }) => role === 'user')?.content;
@@ -93,7 +92,7 @@ test('once an AI connects, it fills in what code missed, says so, and marks it t
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   await page.waitForLoadState('networkidle');
   expect(openRouter.seen.fillRequests).toHaveLength(1);
-  await expect(page.getByText('your AI filled in')).toHaveCount(0);
+  await expect(page.getByText('Your AI added')).toHaveCount(0);
 });
 
 test("says when the AI couldn't read the resume, quietly, and leaves it to try again", async ({
@@ -106,6 +105,6 @@ test("says when the AI couldn't read the resume, quietly, and leaves it to try a
 
   await connectAfterResume(page, extensionId);
 
-  await says(page, 'your AI couldn’t read your resume this time. fillfree will try again later.');
+  await says(page, 'Your resume’s fine. Your AI couldn’t read it this time.');
   expect(await storedSetting(page, 'resumeImport')).not.toHaveProperty('aiFilledAt');
 });

@@ -44,6 +44,13 @@
   font: var(--type-app-line);
 }
 
+/* Far off, where it's drawn small, as dark and as heavy as the title, so it's no fainter for its
+   size. */
+.place[data-far] small {
+  color: var(--panel-text);
+  font-weight: 600;
+}
+
 .paper s {
   position: relative;
   display: block;
@@ -95,6 +102,34 @@
   opacity: 1;
 }
 
+/* Stops the line, and starts it again: in the corner, clear of their own sheet. */
+.hold {
+  position: absolute;
+  z-index: 4;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  display: grid;
+  width: var(--target);
+  height: var(--target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted-on-wall);
+  box-shadow: inset 0 0 0 var(--border-control) currentcolor;
+  cursor: pointer;
+  place-items: center;
+}
+
+.hold[data-hovered] {
+  color: inherit;
+}
+
+.hold svg {
+  width: 52%;
+  fill: currentcolor;
+}
+
 @media (width <= 1320px) {
   .line {
     transform: scale(0.84);
@@ -114,8 +149,16 @@
 }
 
 /* Where there's only room for the words. */
-@media (width <= 760px) or (height <= 560px) {
-  .line {
+@media (width <= 760px) or (height <= 560px) or ((width <= 860px) and (height <= 760px)) {
+  .line,
+  .hold {
+    display: none;
+  }
+}
+
+/* It stands still, so there's nothing to pause. */
+@media (prefers-reduced-motion: reduce) {
+  .hold {
     display: none;
   }
 }

@@ -42,10 +42,9 @@ export async function setUp(page: Page, extensionId: string) {
   });
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
   await giveResume(page);
-  await page.getByRole('button', { name: 'continue' }).click();
-  const card = page.getByRole('group', { name: 'Free AI with OpenRouter' });
-  await signInOn(card);
-  await expect(card).toContainText('Connected using its free models');
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await signInOn(page.getByRole('group', { name: 'Not paying?' }));
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('your AI is connected.');
   await saveAnswers(
     page,
     ['NO'],

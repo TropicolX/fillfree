@@ -324,9 +324,12 @@
   flex: 2 1 calc(var(--fix-field-min) * 2);
 }
 
-/* A date is short: its field stays the size of one. */
+/* A date is short: its field is never longer than one, and gives up a quarter of that before the
+   two part. */
 .date {
-  flex: 0 1 var(--fix-field-min);
+  flex: 1 1 calc(var(--fix-field-min) * 0.75);
+  min-width: 0;
+  max-width: var(--fix-field-min);
 }
 
 /* A line's dates, "from" and "to", side by side: a wrap takes them to a row of their own together,

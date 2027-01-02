@@ -1,11 +1,10 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { giveResume } from './onboarding-steps';
 
 /*
  * Onboarding in a 320px window, which is what a 1280px window is at 400% zoom (DESIGN 5): nothing
- * runs past the window or out of its card, and the column keeps the bar's 20px sides, level with
- * the logo.
+ * runs past the window or out of its card, and the column keeps the bar's sides, level with the
+ * logo.
  */
 
 test.use({ viewport: { width: 320, height: 800 } });
@@ -51,31 +50,29 @@ test('in a 320px window, the AI step’s buttons stay inside their cards', async
   extensionId,
 }) => {
   await open(page, extensionId, 'ai');
-  for (const title of ['Your ChatGPT plan', 'Free AI with OpenRouter']) {
+  for (const title of ['Paying for ChatGPT?', 'Not paying?']) {
     const card = page.getByRole('group', { name: title });
     await expect(card).toBeVisible();
     expect(await outOf(card), title).toEqual([]);
   }
 });
 
-test('in a 320px window, the resume step’s words and what a read found stay inside the drop zone', async ({
+test('in a 320px window, the basics’ sheet and its fields stay inside it', async ({
   page,
   extensionId,
 }) => {
   await open(page, extensionId, 'resume');
+  await page.getByRole('button', { name: 'Type the basics' }).click();
+  const sheet = page.getByRole('form', { name: 'The basics' });
+  await expect(sheet.getByLabel('Your name')).toBeFocused();
   expect(await pastWindow(page)).toBeLessThanOrEqual(0);
-  await giveResume(page);
-  expect(await pastWindow(page)).toBeLessThanOrEqual(0);
-  // The drop zone is the box around what a read found: each box ends inside its padding.
-  const found = page.getByRole('region', { name: 'Your resume file' }).locator('dl');
-  const past = await found.evaluate((list) => {
-    const zone = list.parentElement;
-    if (zone === null) throw new Error('The found boxes have no zone around them');
+  // Each field ends inside the sheet's own edge.
+  const past = await sheet.evaluate((form) => {
     const edge =
-      zone.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(zone).paddingRight);
-    return [...list.querySelectorAll('dd')].map((box) =>
-      Math.max(0, Math.round(box.getBoundingClientRect().right - edge)),
+      form.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(form).paddingRight);
+    return [...form.querySelectorAll('input, button')].map((each) =>
+      Math.max(0, Math.round(each.getBoundingClientRect().right - edge)),
     );
   });
-  expect(past).toEqual([0, 0, 0]);
+  expect(past).toEqual([0, 0, 0, 0, 0]);
 });

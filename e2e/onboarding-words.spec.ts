@@ -35,12 +35,12 @@ test('no screen says API, OAuth or token', async ({ page, extensionId }) => {
   }
 });
 
-test('the resume, AI and answer once steps each say where the data goes, in one line', async ({
+test('the resume, AI and answers steps each say where the data goes, in one line', async ({
   page,
   extensionId,
 }) => {
   for (const [screen, line] of [
-    ['resume', 'It stays on this device unless you connect an AI.'],
+    ['resume', 'PDF or Word. It’s read on this device, and stays here unless you connect an AI.'],
     ['ai', 'Your AI reads your resume once, then only what each question needs.'],
     // The step that takes the questions fillfree never guesses, self-ID among them.
     [
@@ -63,9 +63,7 @@ test('on a phone, where that line wraps, its icon stays whole and level with the
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
   await giveResume(page, 'alex-rivera.pdf');
   for (const [screen, line] of [
-    ['resume', /^It stays on this device/u],
     ['ai', /^Your AI reads your resume once/u],
-    ['profile', /^fillfree never adds anything/u],
     ['answers', /^Your answers stay on this device/u],
   ] as const) {
     await page.goto('about:blank');

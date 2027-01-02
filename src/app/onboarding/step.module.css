@@ -104,17 +104,11 @@
   }
 }
 
-/* Words that stay as a tall desk goes by: what's in them that can scroll does, never the page. */
+/* Words that stay as a tall desk goes by: from their top, or taller than the window, by their foot,
+   so the page brings all of them into view and nothing in them scrolls on its own. */
 .words[data-held] {
   position: sticky;
-  top: var(--space-5);
-  display: flex;
-  flex-direction: column;
-  max-height: calc(100vh - var(--space-8) - var(--step-bar-height) - var(--step-top));
-}
-
-.words[data-held] > h1 {
-  flex: none;
+  top: min(var(--space-5), calc(100vh - var(--words-height, 0px) - var(--space-5)));
 }
 
 /* As tall as the window leaves it, so what's on it never makes a step scroll. */
@@ -142,6 +136,5 @@
 
   .words[data-held] {
     position: static;
-    max-height: none;
   }
 }

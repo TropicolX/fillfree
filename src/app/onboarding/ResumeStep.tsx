@@ -14,6 +14,7 @@ import { OwnPaper } from './OwnPaper';
 import { ACCEPTED, useWholePageDrop } from './resume-file';
 import { countsOf, type Unread } from './resume-words';
 import { Acts, StepPage } from './StepPage';
+import type { StepId } from './steps';
 import styles from './step.module.css';
 
 /** Where the resume step is: nothing yet, reading, read, or a file it couldn't read. */
@@ -21,7 +22,13 @@ export type ResumeState =
   | { status: 'empty' }
   | { status: 'reading'; fileName: string }
   | { status: 'read'; fileName: string; summary: ResumeSummary }
-  | { status: 'unread'; fileName: string; unread: Unread };
+  | {
+      status: 'unread';
+      fileName: string;
+      unread: Unread;
+      /** The step they had gone on to as it failed. */
+      at?: StepId | undefined;
+    };
 
 /** True, and no more than is: what's read goes to an AI only once one is connected. */
 const WHERE_IT_STAYS = 'It’s read on this device, and stays here unless you connect an AI.';
@@ -86,11 +93,12 @@ export function ResumeStep({
       Type the basics
     </Button>
   );
-  const withoutOne = onSkip !== undefined && (
-    <Button variant="link" onPress={onSkip}>
-      Go on without one
-    </Button>
-  );
+  const without = (which: 'one' | 'it') =>
+    onSkip !== undefined && (
+      <Button variant="link" onPress={onSkip}>
+        {`Go on without ${which}`}
+      </Button>
+    );
 
   const paper = (
     <OwnPaper
@@ -190,6 +198,7 @@ export function ResumeStep({
         desk={paper}
         footer={
           <>
+            {without('it')}
             {code !== undefined && <MakeRoom code={code} step="resume" />}
             {code !== undefined && <ErrorCode error={{ code }} step="resume" />}
           </>
@@ -213,7 +222,7 @@ export function ResumeStep({
       footer={
         <>
           <p>No file? On LinkedIn, More on your own profile saves it as a PDF.</p>
-          {withoutOne}
+          {without('one')}
         </>
       }
     >

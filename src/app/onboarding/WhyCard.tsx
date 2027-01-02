@@ -11,7 +11,6 @@ import { DraftNote, type DraftBy } from '../panel/DraftNote';
 import card from '../../ui/components/card.module.css';
 import moment from '../../ui/components/moment.module.css';
 import { SayIt, type Speech } from '../../ui/components/SayIt';
-import { useScrolled } from './use-scrolled';
 import { AREAS, areaTap, ASKS_ABOUT, sentenceOf, WANTS } from './why';
 import { LineBox } from '../../ui/components/LineBox';
 import styles from '../../ui/components/tap-card.module.css';
@@ -138,9 +137,6 @@ export function WhyCard({
   useEffect(() => {
     if (takeFocus) firstChip.current?.focus();
   }, [takeFocus]);
-  // What the card offers scrolls inside it when the card has less room than it needs, its
-  // question above and its buttons below staying put.
-  const [choices, scrolled] = useScrolled();
   const heading = (
     <>
       <ForYou as="h3" id={title} />
@@ -236,54 +232,37 @@ export function WhyCard({
       </Button>
     </div>
   );
-  // What scrolls, in the step with the chips and the step that follows it. Each step is its own (its
-  // key), so its box starts at its top: one box for both kept the first step's scroll, and the
-  // second step's question began out of sight above its answers.
-  const box = {
-    ref: choices,
-    className: styles['choices'],
-    'data-scrolls': scrolled.scrolls ? '' : undefined,
-    'data-above': scrolled.above ? '' : undefined,
-    'data-below': scrolled.below ? '' : undefined,
-  };
   if (draft === undefined && showing === 'about') {
     return (
-      <section
-        className={`${card['card'] ?? ''} ${styles['fits'] ?? ''}`}
-        data-ground="attention"
-        aria-labelledby={title}
-        data-fits=""
-      >
+      <section className={card['card']} data-ground="attention" aria-labelledby={title}>
         {heading}
         <div key="about" className={`${styles['step'] ?? ''} ${moment['onward'] ?? ''}`}>
-          <div {...box}>
-            <div className={styles['follow']}>
-              {/* What they're asked now, so it's the headline. */}
-              <Asked as="p" id={followId}>
-                {asking === 'mission' ? 'Which mission?' : 'Impact on what?'}
-              </Asked>
-              <ToggleButtonGroup
-                selectionMode="single"
-                selectedKeys={area === null ? [] : [area]}
-                onSelectionChange={(keys) => {
-                  setArea([...keys][0] ?? null);
-                }}
-                aria-labelledby={followId}
-                className={styles['chips']}
-              >
-                {AREAS.map(({ id, label }, index) => (
-                  <ToggleButton
-                    key={id}
-                    id={id}
-                    className={styles['chip']}
-                    {...(index === 0 ? { ref: firstArea } : {})}
-                  >
-                    <ChipCheck />
-                    {label}
-                  </ToggleButton>
-                ))}
-              </ToggleButtonGroup>
-            </div>
+          <div className={styles['follow']}>
+            {/* What they're asked now, so it's the headline. */}
+            <Asked as="p" id={followId}>
+              {asking === 'mission' ? 'Which mission?' : 'Impact on what?'}
+            </Asked>
+            <ToggleButtonGroup
+              selectionMode="single"
+              selectedKeys={area === null ? [] : [area]}
+              onSelectionChange={(keys) => {
+                setArea([...keys][0] ?? null);
+              }}
+              aria-labelledby={followId}
+              className={styles['chips']}
+            >
+              {AREAS.map(({ id, label }, index) => (
+                <ToggleButton
+                  key={id}
+                  id={id}
+                  className={styles['chip']}
+                  {...(index === 0 ? { ref: firstArea } : {})}
+                >
+                  <ChipCheck />
+                  {label}
+                </ToggleButton>
+              ))}
+            </ToggleButtonGroup>
           </div>
           <div className={styles['actions']}>
             {writing ? (
@@ -320,78 +299,71 @@ export function WhyCard({
   }
   if (draft === undefined) {
     return (
-      <section
-        className={`${card['card'] ?? ''} ${styles['fits'] ?? ''}`}
-        data-ground="attention"
-        aria-labelledby={title}
-        data-fits=""
-      >
+      <section className={card['card']} data-ground="attention" aria-labelledby={title}>
         {heading}
         <div
           key="taps"
           className={`${styles['step'] ?? ''} ${back ? (moment['back'] ?? '') : ''}`.trim()}
         >
-          <div {...box}>
-            <ToggleButtonGroup
-              selectionMode="multiple"
-              selectedKeys={taps}
-              onSelectionChange={(keys) => {
-                setTaps(keys);
-                setEmpty(false);
-              }}
-              aria-labelledby={asked}
-              className={styles['chips']}
-            >
-              {WANTS.map(({ id, label }, index) => (
-                <ToggleButton
-                  key={id}
-                  id={id}
-                  className={styles['chip']}
-                  {...(index === 0 ? { ref: firstChip } : {})}
-                >
-                  <ChipCheck />
-                  {label}
-                </ToggleButton>
-              ))}
-            </ToggleButtonGroup>
-            <label htmlFor={lineId} className={styles['label']}>
-              In your own words (optional)
-            </label>
-            {/* The line said rather than typed (SPEC 4.1, step 7: "an optional spoken line"): the
+          <ToggleButtonGroup
+            selectionMode="multiple"
+            selectedKeys={taps}
+            onSelectionChange={(keys) => {
+              setTaps(keys);
+              setEmpty(false);
+            }}
+            aria-labelledby={asked}
+            className={styles['chips']}
+          >
+            {WANTS.map(({ id, label }, index) => (
+              <ToggleButton
+                key={id}
+                id={id}
+                className={styles['chip']}
+                {...(index === 0 ? { ref: firstChip } : {})}
+              >
+                <ChipCheck />
+                {label}
+              </ToggleButton>
+            ))}
+          </ToggleButtonGroup>
+          <label htmlFor={lineId} className={styles['label']}>
+            In your own words (optional)
+          </label>
+          {/* The line said rather than typed (SPEC 4.1, step 7: "an optional spoken line"): the
               microphone in the end of the box it fills, and what it says under the box. */}
-            <SayIt
-              speech={speech}
-              look="icon"
-              value={line}
-              onChange={(said) => {
-                setLine(said);
-                setEmpty(false);
-              }}
-              onType={() => {
-                lineBox.current?.focus();
-              }}
-            >
-              {({ trigger, states }) => (
-                <>
-                  <div className={styles['line']}>
-                    <LineBox
-                      box={lineBox}
-                      words={line}
-                      id={lineId}
-                      className={`${styles['box'] ?? ''} ${styles['grows'] ?? ''}`}
-                      value={line}
-                      onChange={(event) => {
-                        setLine(event.target.value);
-                        setEmpty(false);
-                      }}
-                    />
-                    {trigger}
-                  </div>
-                  {states}
-                </>
-              )}
-            </SayIt>
-          </div>
+          <SayIt
+            speech={speech}
+            look="icon"
+            value={line}
+            onChange={(said) => {
+              setLine(said);
+              setEmpty(false);
+            }}
+            onType={() => {
+              lineBox.current?.focus();
+            }}
+          >
+            {({ trigger, states }) => (
+              <>
+                <div className={styles['line']}>
+                  <LineBox
+                    box={lineBox}
+                    words={line}
+                    id={lineId}
+                    className={`${styles['box'] ?? ''} ${styles['grows'] ?? ''}`}
+                    value={line}
+                    onChange={(event) => {
+                      setLine(event.target.value);
+                      setEmpty(false);
+                    }}
+                  />
+                  {trigger}
+                </div>
+                {states}
+              </>
+            )}
+          </SayIt>
           <div className={styles['actions']}>
             {empty && (
               <p role="alert" className={styles['error']}>
@@ -435,12 +407,7 @@ export function WhyCard({
     );
   }
   return (
-    <section
-      className={`${card['card'] ?? ''} ${styles['fits'] ?? ''}`}
-      data-ground="attention"
-      aria-labelledby={title}
-      data-fits=""
-    >
+    <section className={card['card']} data-ground="attention" aria-labelledby={title}>
       {heading}
       <div key="draft" className={`${styles['step'] ?? ''} ${moment['onward'] ?? ''}`}>
         <label htmlFor={draftId} className={styles['label']}>

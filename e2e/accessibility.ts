@@ -113,6 +113,12 @@ async function measured(page: Page, selector: string): Promise<string | null> {
         middle.top + middle.height / 2,
       );
       hittable.remove();
+      // Nor is text its line clips away, as the dot before a part that starts a line is.
+      const isCut = (on: Element | null): boolean =>
+        on !== null &&
+        on !== element.ownerDocument.body &&
+        (getComputedStyle(on).clipPath.startsWith('inset(') || isCut(on.parentElement));
+      if (!stack.includes(element) && isCut(element)) return null;
       for (const on of stack) {
         if (on.contains(first)) break;
         const [, , , alpha = '1'] = getComputedStyle(on).backgroundColor.match(/[\d.]+/gu) ?? [];

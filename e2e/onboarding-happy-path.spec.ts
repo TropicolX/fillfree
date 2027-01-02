@@ -1,9 +1,8 @@
-import { readFile } from 'node:fs/promises';
 import type { Locator } from '@playwright/test';
 import { OPENROUTER_SITES } from '../src/ai/openrouter/connect';
 import { test as base, expect } from './fixtures';
 import { signInOn, startMockOpenRouter, type MockOpenRouter } from './mock-openrouter';
-import { MORE_ABOUT_YOU as MORE } from './onboarding-steps';
+import { dropResume, MORE_ABOUT_YOU as MORE } from './onboarding-steps';
 
 /*
  * Onboarding's happy path (SPEC 4.1): a new person with a resume goes through every step, with
@@ -118,24 +117,8 @@ test('the happy path: a resume, OpenRouter and every step, in few actions and li
   );
 
   // 2. Resume: the file dropped on the page, as its title asks, and read while they go on.
-  const bytes = [...(await readFile('src/resume/fixtures/alex-rivera.pdf'))];
-  const dropped = await page.evaluateHandle((data) => {
-    const transfer = new DataTransfer();
-    transfer.items.add(
-      new File([new Uint8Array(data)], 'alex-rivera.pdf', { type: 'application/pdf' }),
-    );
-    return transfer;
-  }, bytes);
-  await person.does(
-    'drop the resume',
-    1,
-    async () => {
-      await page.dispatchEvent('main', 'dragenter', { dataTransfer: dropped });
-      await page.dispatchEvent('main', 'drop', { dataTransfer: dropped });
-    },
-    button('Continue'),
-  );
-  const openRouter = page.getByRole('group', { name: 'Free AI with OpenRouter' });
+  await person.does('drop the resume', 1, () => dropResume(page), button('Continue'));
+  const openRouter = page.getByRole('group', { name: 'Not paying?' });
   await person.does(
     'continue',
     1,
@@ -143,22 +126,24 @@ test('the happy path: a resume, OpenRouter and every step, in few actions and li
     openRouter.getByRole('button', { name: 'Connect OpenRouter' }),
   );
 
+  const details = page.getByRole('button', { name: 'Change something' });
+
   // 3. Your AI: OpenRouter's page, left out, then fillfree finishing the connection.
   person.actions.push('connect OpenRouter');
   await signInOn(openRouter);
   await person.waitFor('OpenRouter’s page', button('Continue'));
-  await expect(openRouter).toContainText('Connected using its free models');
-  await person.does('continue', 1, () => page.keyboard.press('Enter'), button('Looks right'));
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('your AI is connected.');
+  await person.does('continue', 1, () => page.keyboard.press('Enter'), details);
 
-  // 4. Check your profile: what was read is right.
+  // 4. Their details: nothing in them to check.
   await person.does(
-    'looks right',
+    'nothing to check',
     1,
-    () => button('Looks right').click(),
+    () => button('Continue').click(),
     question('Where can you already work?'),
   );
 
-  // 5. Answer once: the country on the resume is suggested ("Portland, OR").
+  // 5. Their answers: the country on the resume is suggested ("Portland, OR").
   const home = page.getByRole('radiogroup', { name: 'United States' });
   await person.does(
     'work in the United States',
@@ -178,10 +163,15 @@ test('the happy path: a resume, OpenRouter and every step, in few actions and li
     ['Which of these describe you?', '8', 'Do you have a disability?'],
     ['Do you have a disability?', '2', 'Are you a veteran?'],
     ['Are you a veteran?', '2', MORE],
-    [MORE, '2', 'That’s all of them.'],
+    [MORE, '2', undefined],
   ] as const) {
     await expect(question(asked)).toBeFocused();
-    await person.does(asked, 1, () => page.keyboard.press(key), question(next));
+    await person.does(
+      asked,
+      1,
+      () => page.keyboard.press(key),
+      next === undefined ? button('Continue') : question(next),
+    );
   }
   await person.does(
     'continue',
@@ -190,7 +180,7 @@ test('the happy path: a resume, OpenRouter and every step, in few actions and li
     page.getByRole('list', { name: 'How to pin fillfree' }),
   );
 
-  // 6. Pin it: the extensions menu and its pin, in the browser's own toolbar.
+  // 6. Their toolbar: the extensions menu and its pin, in the browser's own toolbar.
   await person.does(
     'pin fillfree',
     2,
@@ -243,7 +233,7 @@ test('the happy path: a resume, OpenRouter and every step, in few actions and li
     'finish setup',
     1,
     () => button('Finish setup').click(),
-    button('open the dashboard'),
+    button('Open the dashboard'),
   );
 
   // What it took, kept with the run's results, and SPEC's target.

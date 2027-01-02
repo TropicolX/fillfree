@@ -1,11 +1,19 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { giveResume, putSetting, settled, storedSetting } from './onboarding-steps';
+import {
+  changeAnything,
+  giveResume,
+  ownPaper,
+  putSetting,
+  settled,
+  storedSetting,
+} from './onboarding-steps';
+import { clearStore } from './storage';
 
 /*
- * Onboarding's step 3, "check your profile" (SPEC 4.1): what fillfree read, grouped with counts,
- * only its doubts marked, the rest folded away; "looks right" vouches for it all, and "fix these
- * later" leaves the doubts, and the step, for later.
+ * Onboarding's step 3, "check your profile" (SPEC 4.1): only what fillfree doubts, marked here and
+ * on their paper; all of it, grouped with counts, a press away; "looks right" vouches for it all,
+ * and "fix these later" leaves the doubts, and the step, for later.
  */
 
 const DOUBTS = [
@@ -69,7 +77,7 @@ test('a line’s doubts sit under it, a reason a line, each with its “Fix” b
   }
 });
 
-test('shows what the resume gave, grouped with counts, with only the doubts marked', async ({
+test('shows only what it doubts, the same lines as marked on their paper, and the rest a press away', async ({
   page,
   extensionId,
 }) => {
@@ -79,6 +87,16 @@ test('shows what the resume gave, grouped with counts, with only the doubts mark
   await expect(read(page)).toContainText(
     'Alex Rivera·alex.rivera@example.com·+1 555 0100 200·Portland, ORChanged from all capitals',
   );
+  await expect(read(page).locator('[data-entry]').filter({ hasText: 'Designer' })).toHaveText([
+    'Product Designer, Tessel·2017 to 2021·1 bulletThe dates were unclearFix',
+  ]);
+  await expect(read(page)).toContainText('Your AI filled this in');
+  await expect(read(page)).not.toContainText('Education');
+  // The whole of it is on the paper beside it, whose marks are for the eye.
+  await expect(ownPaper(page)).toContainText('Parcel');
+  await expect(ownPaper(page)).toContainText('Tessel');
+
+  await changeAnything(page);
   // The current role leads, as on the resume, and the older one in doubt follows it: with both
   // in view, nothing's folded.
   await expect(read(page)).toContainText('Experience · 2');
@@ -89,7 +107,8 @@ test('shows what the resume gave, grouped with counts, with only the doubts mark
   await expect(read(page).getByRole('button', { name: /^\d+ more$/u })).toHaveCount(0);
   await expect(read(page)).toContainText('Education · 1');
   await expect(read(page)).toContainText('Skills · 4');
-  await expect(read(page)).toContainText('Your AI filled this in');
+  await page.getByRole('button', { name: 'Show less' }).click();
+  await expect(read(page)).not.toContainText('Education');
 });
 
 test('"looks right" vouches for all of it: the doubts go, the step is done, and step 4 is next', async ({
@@ -118,11 +137,16 @@ test('"fix these later" goes on, and leaves the doubts and the step for later', 
   expect(await storedSetting(page, 'onboardingDone')).not.toContain('profile');
 });
 
-test('with nothing to check it says so, and Enter goes on', async ({ page, extensionId }) => {
+test('with nothing to check it says so, nothing to vouch for, and Enter goes on', async ({
+  page,
+  extensionId,
+}) => {
   await checkProfile(page, extensionId, []);
 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('nothing to check.');
   await expect(page.getByRole('button', { name: 'Fix these later' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Looks right' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#\/answers$/);
   expect(await storedSetting(page, 'onboardingDone')).toContain('profile');
@@ -139,16 +163,21 @@ test('says a reason once, though two parts of a role share it', async ({ page, e
   await expect(read(page).getByText('Your AI filled this in')).toHaveCount(1);
 });
 
-test('when the profile the resume filled is gone, the step still has a way on', async ({
+test('when the profile the resume filled is gone it says so, with a way to add it and a way on', async ({
   page,
   extensionId,
 }) => {
   await checkProfile(page, extensionId);
-  const summary = (await storedSetting(page, 'resumeImport')) as Record<string, unknown>;
-  await putSetting(page, 'resumeImport', { ...summary, profileId: 'a-profile-since-deleted' });
-  await page.reload();
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/ai`);
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  // Deleted in another tab, with setup still open in this one.
+  await clearStore(page, 'fillfree', 'profiles');
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/profile`);
 
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('your profile.');
-  await page.getByRole('button', { name: 'continue' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'that profile isn’t here any more.',
+  );
+  await expect(page.getByRole('button', { name: 'Add a resume' })).toBeVisible();
+  await page.getByRole('button', { name: 'Go on without one' }).click();
   await expect(page).toHaveURL(/#\/answers$/);
 });
