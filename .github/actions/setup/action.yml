@@ -22,7 +22,9 @@ runs:
         echo "COREPACK_ENABLE_DOWNLOAD_PROMPT=0" >> "$GITHUB_ENV"
         corepack enable
         COREPACK_ENABLE_DOWNLOAD_PROMPT=0 pnpm --version
+    # Not on Windows, where pnpm links packages with junctions, which a cache doesn't bring back.
     - id: modules
+      if: runner.os != 'Windows'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: node_modules
@@ -33,7 +35,7 @@ runs:
       shell: bash
       run: pnpm install --frozen-lockfile
     # Where several jobs miss at once, the first to get here saves it and the rest say it's taken.
-    - if: steps.modules.outputs.cache-hit != 'true'
+    - if: runner.os != 'Windows' && steps.modules.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: node_modules

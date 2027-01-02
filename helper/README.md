@@ -15,6 +15,8 @@ fillfree doesn’t use it yet.
 - fillfree, from its own address in your browser and with a key made for it. A web page, another extension and anything without the key get nothing.
 - Claude’s sessions in that folder, with a key of their own.
 
+Another program on the computer can have the door’s place, so the door shows it knows the key before it’s told a key or a question.
+
 A session in the folder can’t read or write files, run commands or open websites: `folder.ts` has the rules, and `program.test.ts` tries them.
 
 ## What it keeps
@@ -27,6 +29,7 @@ Who may ask, with which key, and the folder’s own files. No question and no an
 | --- | --- |
 | `hub.ts` | The questions: their order, tries and answers, and how Claude stands |
 | `door.ts` | The door: who’s let in, and what fillfree can ask |
+| `proof.ts` | How it shows that |
 | `session.ts` | What a Claude session is told, over MCP |
 | `folder.ts` | The folder Claude is opened in, and its rules |
 | `kept.ts` | Who may ask, as kept on disk |
