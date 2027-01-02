@@ -180,18 +180,29 @@ describe('settings’ “Job feed”', () => {
   });
 
   it('looks at the same address again, as where its board was down', async () => {
-    const answers: Added[] = [
-      { is: 'no-answer' },
-      { is: 'employer', employer: TIDEWATER, open: 14 },
-    ];
+    const asked: PromiseWithResolvers<Added>[] = [];
     const { kept } = show([], {
-      at: () => Promise.resolve(answers.shift() ?? { is: 'no-answer' }),
+      at: () => {
+        const answer = Promise.withResolvers<Added>();
+        asked.push(answer);
+        return answer.promise;
+      },
     });
+    const add = async (answer: Added) => {
+      await userEvent.click(page.getByRole('button', { name: 'Add' }));
+      // Nothing's wrong with it while it's being asked.
+      await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+      asked.at(-1)?.resolve(answer);
+    };
     await userEvent.fill(field(), 'jobs.lever.co/tidewater');
-    await userEvent.click(page.getByRole('button', { name: 'Add' }));
-    await expect.element(field()).toHaveAttribute('aria-invalid', 'true');
+    for (const tries of [1, 2]) {
+      await add({ is: 'no-answer' });
+      await expect.element(page.getByRole('alert')).toBeVisible();
+      await expect.element(field()).toHaveAttribute('aria-invalid', 'true');
+      expect(asked).toHaveLength(tries);
+    }
 
-    await userEvent.click(page.getByRole('button', { name: 'Add' }));
+    await add({ is: 'employer', employer: TIDEWATER, open: 14 });
 
     await expect.element(listed()).toHaveLength(1);
     expect(kept).toEqual([[TIDEWATER]]);

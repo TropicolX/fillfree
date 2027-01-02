@@ -191,6 +191,8 @@ export function JobFeed({
       setWrong(MISSING);
       return;
     }
+    // Gone while it's asked again, so the same answer twice is said twice.
+    setWrong(undefined);
     setAdded(undefined);
     setUnsaved(false);
     setAdding(true);
