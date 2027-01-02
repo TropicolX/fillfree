@@ -8,12 +8,14 @@ import { NotKeptError } from '../../ai/not-kept';
 import { connectFreeOpenRouter, freeConnection } from '../../ai/openrouter/free-connection';
 import { OpenRouterSignInError, type ConnectFailure } from '../../ai/openrouter/sign-in';
 import { chatGptWayIn } from './chatgpt';
+import { chromeAiWayIn } from './chrome-ai';
 import { openRouterWayIn } from './openrouter';
 import type { Ending, Going, WayIn } from './way-in';
 
 /*
- * The two ways in that sign in on a company's page: which of their steps they're on, where the next
- * try starts, and how each ending is said, over a stand-in for the AI layer.
+ * The two ways in that sign in on a company's page, and Chrome's own AI: which of their steps
+ * they're on, where the next try starts, and how each ending is said, over a stand-in for the AI
+ * layer.
  */
 
 const signOut = vi.hoisted(() => vi.fn<() => Promise<void>>());
@@ -207,6 +209,57 @@ describe('signing in with OpenRouter', () => {
       says: expect.stringMatching(/Check your internet connection\.$/) as string,
       ways: ['Try again', 'Continue'],
     });
+  });
+});
+
+describe('Chrome’s built-in AI', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  /** A stand-in for Chrome's own, each session of it made as `sessions` says, in turn. */
+  const chrome = (...sessions: ((monitor: EventTarget) => Promise<unknown>)[]) => {
+    const create = vi.fn((options: { monitor?: (monitor: EventTarget) => void }) => {
+      const monitor = new EventTarget();
+      options.monitor?.(monitor);
+      return sessions.shift()?.(monitor) ?? Promise.reject(new Error('Not in this test.'));
+    });
+    vi.stubGlobal('LanguageModel', { availability: () => Promise.resolve('available'), create });
+  };
+  const ready = () =>
+    Promise.resolve({ prompt: () => Promise.resolve('ready'), destroy: () => undefined });
+  const gone = () => Promise.reject(new DOMException('It’s gone.', 'InvalidStateError'));
+  const downloads = (monitor: EventTarget) => {
+    for (const loaded of [0.4, 1]) {
+      monitor.dispatchEvent(Object.assign(new Event('downloadprogress'), { loaded }));
+    }
+    return ready();
+  };
+
+  it('is downloaded first, its mark filling by what’s here, then tried', async () => {
+    chrome(downloads, ready);
+    expect(await go(chromeAiWayIn(false))).toEqual([
+      [0, { small: '0% downloaded.', done: 0 }],
+      [0, { small: '40% downloaded.', done: 0.4 }],
+      [0, { small: 'Chrome is unpacking it. This can take a minute.' }],
+      [1, { small: undefined }],
+    ]);
+  });
+
+  it('is tried at once where it’s here', async () => {
+    chrome(ready);
+    expect(await go(chromeAiWayIn(true))).toEqual([[1, { small: undefined }]]);
+  });
+
+  it('is fetched again on the next try, where Chrome dropped it since', async () => {
+    chrome(gone, downloads, ready);
+    const way = chromeAiWayIn(true);
+    await go(way);
+    expect((await go(way)).map(([step, going]) => [step, going?.small])).toEqual([
+      [0, 'Checking it’s still here.'],
+      [0, '40% downloaded.'],
+      [0, 'Chrome is unpacking it. This can take a minute.'],
+      [1, undefined],
+    ]);
   });
 });
 

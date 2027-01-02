@@ -32,13 +32,23 @@ const open = async (page: Page, extensionId: string) => {
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 };
 
-/** The plan's card, while it's a choice. */
+/** The plan's row, while it's a choice. */
 const chatGpt = (page: Page) => page.getByRole('group', { name: 'Paying for ChatGPT?' });
+const title = (page: Page) => page.getByRole('heading', { level: 1 });
+/** What the step says where the ways in were, which is read aloud beside it too. */
+const said = (page: Page, words: string) =>
+  page.getByRole('main').getByText(words, { exact: true });
 /** The step saying the plan is in use. */
 const isConnected = async (page: Page) => {
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('your AI is connected.');
+  await expect(title(page)).toHaveText('it works.');
   await expect(page.getByText(/^fillfree now uses your ChatGPT plan\./)).toBeVisible();
 };
+/** The plan's row in settings, whose own steps are list items too while it's signed in to. */
+const planRow = (page: Page) =>
+  page
+    .getByRole('region', { name: 'Your AI' })
+    .getByRole('listitem')
+    .filter({ hasText: 'Your ChatGPT plan' });
 const welcome = (page: Page) =>
   page.getByRole('dialog', { name: 'You’re using your ChatGPT plan' });
 /** From here on the plan's models answer that its usage is used up. */
@@ -60,23 +70,20 @@ test("connects the plan in place, says once that it's in use, and is ready to go
 
   await chatGpt(page).getByRole('button', { name: 'Continue with ChatGPT' }).click();
 
-  await expect(welcome(page)).toBeVisible();
   await isConnected(page);
-  // Enter while the notice is up never leaves the step behind it.
-  await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/#\/ai$/);
-  if (await welcome(page).isVisible()) {
-    await welcome(page).getByRole('button', { name: 'Got it' }).click();
-  }
-  await expect(welcome(page)).toBeHidden();
-  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await expect(title(page)).toBeFocused();
   expect(await storedSetting(page, 'aiConnections')).toEqual([
     expect.objectContaining({ id: 'chatgpt', kind: 'chatgpt', model: 'gpt-sol' }),
   ]);
-  expect(await storedSetting(page, 'chatGptPlanNoticeShown')).toBe(true);
   expect(await storedSetting(page, 'onboardingDone')).toContain('ai');
+  // OpenAI's notice comes as they go on, not over what their plan has just written.
+  await expect(welcome(page)).toHaveCount(0);
   await page.keyboard.press('Enter');
+  await expect(welcome(page)).toBeVisible();
+  await expect(page).toHaveURL(/#\/ai$/);
+  await welcome(page).getByRole('button', { name: 'Got it' }).click();
   await expect(page).toHaveURL(/#\/profile$/);
+  expect(await storedSetting(page, 'chatGptPlanNoticeShown')).toBe(true);
 });
 
 test('in settings, the plan is tested, switched away from and back to, and signed out of at OpenAI', async ({
@@ -116,14 +123,14 @@ test('in settings, a signed-out plan is signed in to again from its row, with th
 }) => {
   await open(page, extensionId);
   await chatGpt(page).getByRole('button', { name: 'Continue with ChatGPT' }).click();
-  await welcome(page).getByRole('button', { name: 'Got it' }).click();
+  await isConnected(page);
   const [plan] = (await storedSetting(page, 'aiConnections')) as { model: string }[];
   await putSetting(page, 'aiConnections', [{ ...plan, model: 'gpt-luna' }]);
   // As after a restore: a backup has no sign-in in it.
   await clearStore(page, 'fillfree-secrets', 'secrets');
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
 
-  const row = page.getByRole('region', { name: 'Your AI' }).getByRole('listitem');
+  const row = planRow(page);
   await expect(row).toContainText('Signed out');
   await row.getByRole('button', { name: 'Continue with ChatGPT' }).click();
   await expect(row).toContainText('In use');
@@ -144,12 +151,12 @@ test('in settings, a plan signed in to again with its usage used up works from i
 }) => {
   await open(page, extensionId);
   await chatGpt(page).getByRole('button', { name: 'Continue with ChatGPT' }).click();
-  await welcome(page).getByRole('button', { name: 'Got it' }).click();
+  await isConnected(page);
   await clearStore(page, 'fillfree-secrets', 'secrets');
   await usedUp(page);
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
 
-  const row = page.getByRole('region', { name: 'Your AI' }).getByRole('listitem');
+  const row = planRow(page);
   await expect(row).toContainText('Signed out');
   await row.getByRole('button', { name: 'Continue with ChatGPT' }).click();
   await expect(row).toContainText('You’ve reached your ChatGPT usage limit.');
@@ -163,14 +170,19 @@ test('in settings, a plan signed in to again with its usage used up works from i
 test('shows the notice after the first sign-in only', async ({ page, extensionId }) => {
   await open(page, extensionId);
   await chatGpt(page).getByRole('button', { name: 'Continue with ChatGPT' }).click();
-  await welcome(page).getByRole('button', { name: 'Got it' }).click();
   await isConnected(page);
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await welcome(page).getByRole('button', { name: 'Got it' }).click();
+  await expect(page).toHaveURL(/#\/profile$/);
 
   // Signing in again, with the connection gone: no notice this time.
   await putSetting(page, 'aiConnections', []);
+  await open(page, extensionId);
   await page.reload();
   await chatGpt(page).getByRole('button', { name: 'Continue with ChatGPT' }).click();
   await isConnected(page);
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(page).toHaveURL(/#\/profile$/);
   await expect(welcome(page)).toHaveCount(0);
 });
 
@@ -186,11 +198,15 @@ test('says what it’s waiting for while they’re on OpenAI’s page, till they
   const opened = context.waitForEvent('page');
   await chatGpt(page).getByRole('button', { name: 'Continue with ChatGPT' }).click();
   const signIn = await opened;
-  await expect(chatGpt(page)).toContainText('Finish signing in on OpenAI’s page');
+  await expect(title(page)).toHaveText('sign in on their page.');
+  await expect(
+    page.getByRole('listitem').filter({ hasText: 'Sign in on OpenAI’s page' }),
+  ).toHaveAttribute('aria-current', 'step');
 
-  await chatGpt(page).getByRole('button', { name: 'Stop' }).click();
+  await page.getByRole('button', { name: 'Stop' }).click();
   await expect.poll(() => signIn.isClosed()).toBe(true);
-  await expect(chatGpt(page).getByRole('button', { name: 'Continue with ChatGPT' })).toBeFocused();
+  await expect(chatGpt(page).getByRole('button', { name: 'Continue with ChatGPT' })).toBeVisible();
+  await expect(title(page)).toBeFocused();
   expect(await storedSetting(page, 'aiConnections')).toBeUndefined();
 });
 
@@ -204,15 +220,14 @@ test("says nothing was connected, quietly, when the person says no on OpenAI's p
 
   await chatGpt(page).getByRole('button', { name: 'Continue with ChatGPT' }).click();
 
-  await expect(chatGpt(page)).toContainText(
-    'Nothing was connected. You can try again whenever you like.',
-  );
-  await expect(chatGpt(page).getByRole('button', { name: 'Continue with ChatGPT' })).toBeFocused();
+  await expect(said(page, 'Nothing was connected.')).toBeVisible();
+  await expect(title(page)).toBeFocused();
+  await expect(page.getByRole('link', { name: 'Report it' })).toHaveCount(0);
   await expect(welcome(page)).toHaveCount(0);
   expect(await storedSetting(page, 'aiConnections')).toBeUndefined();
 });
 
-test('leads to OpenAI\'s "Manage usage" when the plan\'s usage is used up', async ({
+test('leads to OpenAI\'s "Manage usage" when the plan\'s usage is used up, and stays signed in', async ({
   page,
   extensionId,
 }) => {
@@ -221,11 +236,14 @@ test('leads to OpenAI\'s "Manage usage" when the plan\'s usage is used up', asyn
 
   await chatGpt(page).getByRole('button', { name: 'Continue with ChatGPT' }).click();
 
-  await expect(chatGpt(page)).toContainText('You’ve reached your ChatGPT usage limit.');
-  await expect(chatGpt(page).getByRole('link', { name: 'Manage usage' })).toHaveAttribute(
+  await expect(title(page)).toHaveText('you’re in.');
+  await expect(said(page, 'You’ve reached your ChatGPT usage limit.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Manage usage' })).toHaveAttribute(
     'href',
     'https://chatgpt.com/settings/usage',
   );
-  await expect(welcome(page)).toHaveCount(0);
-  expect(await storedSetting(page, 'aiConnections')).toBeUndefined();
+  expect(await storedSetting(page, 'aiConnections')).toEqual([
+    expect.objectContaining({ id: 'chatgpt' }),
+  ]);
+  await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeVisible();
 });

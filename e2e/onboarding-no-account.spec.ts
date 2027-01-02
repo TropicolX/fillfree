@@ -72,7 +72,7 @@ test('from install to a working AI and an imported resume, with no payment and n
   const chromeAi = page.getByRole('group', { name: 'Chrome’s built-in AI' });
   await expect(chromeAi).toContainText('Free, on this computer, for small tasks.');
   await chromeAi.getByRole('button', { name: 'Use it' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('your AI is connected.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('it works.');
   await expect(
     page.getByText(/^fillfree gives Chrome’s built-in AI the small tasks/),
   ).toBeVisible();

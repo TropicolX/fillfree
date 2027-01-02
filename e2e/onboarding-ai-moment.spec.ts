@@ -6,7 +6,7 @@ import { putSetting } from './onboarding-steps';
 
 /*
  * The AI step's medium moment (SPEC 4.1): when an AI connects on this visit, the step's segment
- * fills from the left and the title says so, "connected." sweeping in on the highlighter. Against
+ * fills from the left and the title says so, "works." sweeping in on the highlighter. Against
  * a stand-in for openrouter.ai, and one for Ollama routed in the page. The build grants both sites,
  * as the person's "Allow" would.
  */
@@ -41,19 +41,21 @@ async function openAiStep(page: Page, extensionId: string) {
 }
 
 const title = (page: Page) => page.getByRole('heading', { level: 1 });
+/** What it says of an AI connected on this visit, and of one connected before. */
+const WORKS = 'it works.';
 const CONNECTED = 'your AI is connected.';
 
 const connectOpenRouter = async (page: Page) => {
   await signInOn(page.getByRole('group', { name: 'Not paying?' }));
-  await expect(title(page)).toHaveText(CONNECTED);
+  await expect(title(page)).toHaveText(WORKS);
 };
 
 /** The "Your AI" segment in the bar: the second of six. */
 const aiSegment = (page: Page) => page.getByRole('banner').locator('[data-state]').nth(1);
 
-/** What of the moment is on the step: the segment filling, and "connected." sweeping in. */
-async function momentOn(page: Page) {
-  await expect(title(page)).toHaveText(CONNECTED);
+/** What of the moment is on the step: the segment filling, and the title's last word sweeping in. */
+async function momentOn(page: Page, says = WORKS) {
+  await expect(title(page)).toHaveText(says);
   return {
     fills: await aiSegment(page).evaluate(
       (segment) => 'filling' in (segment as HTMLElement).dataset,
@@ -76,11 +78,11 @@ test('an AI connected here plays the moment, and coming back later shows it stil
   await page.keyboard.press('Enter');
   // The next step on screen, not only in the address: going back before the page has followed
   // the address leaves it reading the AI step twice, which no person can do.
-  await expect(title(page)).not.toHaveText(CONNECTED);
+  await expect(title(page)).not.toHaveText(WORKS);
   await expect(title(page)).toBeFocused();
   await page.goBack();
   await expect(page.getByRole('heading', { level: 1, name: CONNECTED })).toBeFocused();
-  expect(await momentOn(page)).toEqual(STILL);
+  expect(await momentOn(page, CONNECTED)).toEqual(STILL);
   // Finished on an earlier visit, the step on screen is marked as where the person is.
   await expect(aiSegment(page)).toHaveAttribute('data-state', 'current');
 });
@@ -101,12 +103,6 @@ test('an AI connected on a connect page plays it on the way back to the step', a
   );
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/connect/ollama`);
   await page.getByRole('button', { name: 'Find its models' }).click();
-  await page.getByRole('button', { name: /Model/ }).click();
-  await page.getByRole('option', { name: 'llama-local' }).click();
-  await page.getByRole('button', { name: 'Test and connect' }).click();
-  await expect(page.getByRole('heading', { name: 'Ollama is connected.' })).toBeVisible();
-
-  await page.getByRole('button', { name: 'Continue' }).click();
 
   await expect(page).toHaveURL(/#\/ai$/);
   expect(await momentOn(page)).toEqual(PLAYS);
@@ -129,7 +125,7 @@ test('an AI connected before plays nothing, and one connected now plays all but 
   ]);
   await page.reload();
   await expect(title(page)).toBeFocused();
-  expect(await momentOn(page)).toEqual(STILL);
+  expect(await momentOn(page, CONNECTED)).toEqual(STILL);
   await expect(aiSegment(page)).toHaveAttribute('data-state', 'current');
 
   // The step was done already, so its segment stays as it is; the new one is still news.

@@ -86,8 +86,6 @@ interface Way {
   /** Fills in its page, up to finding its models. */
   fill: (page: Page) => Promise<void>;
   find: 'Find my models' | 'Find its models';
-  /** The model to pick, as its list names it. */
-  model: string;
   /** Where its test request goes. */
   asks: RegExp;
   /** What its key is kept as, for the ones that have one. */
@@ -134,7 +132,6 @@ const WAYS: readonly Way[] = [
       }),
     fill: pasteKey,
     find: 'Find my models',
-    model: 'Gemini Stand-in',
     asks: /\/v1beta\/models\/gemini-stand-in:generateContent$/,
     secret: 'provider:gemini:api-key',
   },
@@ -155,7 +152,6 @@ const WAYS: readonly Way[] = [
       }),
     fill: pasteKey,
     find: 'Find my models',
-    model: 'gpt-sol',
     asks: /\/v1\/responses$/,
     secret: 'provider:openai:api-key',
   },
@@ -196,7 +192,6 @@ const WAYS: readonly Way[] = [
       }),
     fill: pasteKey,
     find: 'Find my models',
-    model: 'Claude Stand-in',
     asks: /\/v1\/messages$/,
     secret: 'provider:anthropic:api-key',
   },
@@ -214,7 +209,6 @@ const WAYS: readonly Way[] = [
       }),
     fill: pasteKey,
     find: 'Find my models',
-    model: 'Lark 70B',
     asks: /\/api\/v1\/chat\/completions$/,
     secret: 'provider:openrouter:api-key',
   },
@@ -224,7 +218,6 @@ const WAYS: readonly Way[] = [
     serve: (page) => compatible(page, 'http://localhost:11434/**'),
     fill: server(undefined, false),
     find: 'Find its models',
-    model: 'llama-local',
     asks: /^http:\/\/localhost:11434\/v1\/chat\/completions$/,
   },
   {
@@ -233,7 +226,6 @@ const WAYS: readonly Way[] = [
     serve: (page) => compatible(page, 'http://localhost:1234/**'),
     fill: server(undefined, false),
     find: 'Find its models',
-    model: 'llama-local',
     asks: /^http:\/\/localhost:1234\/v1\/chat\/completions$/,
   },
   {
@@ -242,7 +234,6 @@ const WAYS: readonly Way[] = [
     serve: (page) => compatible(page, 'http://localhost:8080/**'),
     fill: server('http://localhost:8080/v1', false),
     find: 'Find its models',
-    model: 'llama-local',
     asks: /^http:\/\/localhost:8080\/v1\/chat\/completions$/,
   },
   {
@@ -251,7 +242,6 @@ const WAYS: readonly Way[] = [
     serve: (page) => compatible(page, 'https://llm.example.com/**', KEY),
     fill: server('https://llm.example.com/v1', true),
     find: 'Find its models',
-    model: 'llama-local',
     asks: /^https:\/\/llm\.example\.com\/v1\/chat\/completions$/,
     secret: 'provider:compatible:api-key',
   },
@@ -261,15 +251,12 @@ for (const way of WAYS) {
   test(`${way.name}: connected, tested, switched to and removed`, async ({ page, extensionId }) => {
     const asked = await way.serve(page);
 
-    // Connected, on its own page: its models, one small request, and only then saved.
+    // Connected, on its own page: its one model, asked one small thing, and only then saved.
     await page.goto(`chrome-extension://${extensionId}/onboarding.html#/connect/${way.kind}`);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await way.fill(page);
     await page.getByRole('button', { name: way.find }).click();
-    await page.getByRole('button', { name: /Model/ }).click();
-    await page.getByRole('option', { name: way.model }).click();
-    await page.getByRole('button', { name: 'Test and connect' }).click();
-    await expect(page.getByRole('heading', { name: /is connected\.$/ })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('it works.');
     expect(await storedSetting(page, 'aiConnections')).toEqual([
       expect.objectContaining({ kind: way.kind }),
     ]);
@@ -332,8 +319,8 @@ test('a connection’s model is changed in settings: its list asked for with its
   await page.getByRole('button', { name: 'Find my models' }).click();
   await page.getByRole('button', { name: /Model/ }).click();
   await page.getByRole('option', { name: 'Lark 70B' }).click();
-  await page.getByRole('button', { name: 'Test and connect' }).click();
-  await expect(page.getByRole('heading', { name: /is connected\.$/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Use this model' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('it works.');
 
   // In settings, "Change model" lists what the key can use, with the one in use chosen.
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
@@ -388,10 +375,7 @@ test('a connection’s key is changed in settings: the new one tried in its plac
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/connect/openrouter`);
   await pasteKey(page);
   await page.getByRole('button', { name: 'Find my models' }).click();
-  await page.getByRole('button', { name: /Model/ }).click();
-  await page.getByRole('option', { name: 'Lark 70B' }).click();
-  await page.getByRole('button', { name: 'Test and connect' }).click();
-  await expect(page.getByRole('heading', { name: /is connected\.$/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('it works.');
 
   // The key stops working, as when it's revoked: the row's test says so, and where to paste one.
   taken = NEW;

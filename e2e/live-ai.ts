@@ -22,8 +22,8 @@ export async function connectLive(page: Page, extensionId: string): Promise<void
   await page.getByRole('button', { name: 'Find my models' }).click();
   await page.getByRole('button', { name: /Model/ }).click();
   await page.getByRole('option', { name: /Haiku/ }).first().click();
-  await page.getByRole('button', { name: 'Test and connect' }).click();
-  await expect(page.getByRole('heading', { name: /is connected\.$/ })).toBeVisible({
+  await page.getByRole('button', { name: 'Use this model' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('it works.', {
     timeout: 30_000,
   });
 }

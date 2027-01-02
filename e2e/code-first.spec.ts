@@ -92,7 +92,7 @@ async function everythingSaved(
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   if (ai) {
     await signInOn(page.getByRole('group', { name: 'Not paying?' }));
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('your AI is connected.');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('it works.');
   } else {
     await page.getByRole('button', { name: 'Go on without AI' }).click();
     // Read by code alone, the resume leaves nothing to check.

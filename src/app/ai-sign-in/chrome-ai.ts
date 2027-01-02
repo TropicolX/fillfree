@@ -23,6 +23,7 @@ const downloading = (fraction: number): Going =>
  * then tried, and kept once it has answered.
  */
 export const chromeAiWayIn = (isHere: boolean): WayIn => {
+  /** Whether it can be tried without a look at Chrome first, which may drop it to make room. */
   let here = isHere;
   return {
     steps: [
@@ -39,13 +40,14 @@ export const chromeAiWayIn = (isHere: boolean): WayIn => {
       const tryIt = async () => {
         onAt(1, { small: trial && 'One short answer, from your resume.' });
         const provider = chromeAi({ id: CONNECTION.id, api });
+        here = false;
         const wrote = await testConnection(provider, signal, trial);
         if (signal.aborted) throw new ProviderError('cancelled', 'Stopped by the user');
         await connections.save(CONNECTION);
         return { connection: CONNECTION, wrote };
       };
       if (here) return tryIt();
-      onAt(0, downloading(0));
+      onAt(0, isHere ? { small: 'Checking it’s still here.' } : downloading(0));
       // Chrome starts a download only while handling the person's press, so this comes first.
       return downloadChromeAi(
         api,
@@ -53,10 +55,7 @@ export const chromeAiWayIn = (isHere: boolean): WayIn => {
           onAt(0, downloading(fraction));
         },
         signal,
-      ).then(() => {
-        here = true;
-        return tryIt();
-      });
+      ).then(tryIt);
     },
     endingOf: (error) => endingOf(error, { kind: 'chrome-ai' }),
     undo: () => Promise.resolve(),

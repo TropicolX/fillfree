@@ -20,7 +20,7 @@ export interface ConnectPageProps {
   bar: ReactNode;
   own: Profile | undefined;
   resume: ResumeState;
-  connections: Connections;
+  connections: Pick<Connections, 'list' | 'save'>;
   /** It answered, and it's kept. */
   onConnected: (made: Made) => void;
   /** Back to the ways in, for another. */

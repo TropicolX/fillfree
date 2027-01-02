@@ -83,7 +83,7 @@ const card = (page: Page) => page.getByRole('group', { name: 'Chrome’s built-i
 
 /** The step saying it's in use, and for what. */
 const isConnected = async (page: Page) => {
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('your AI is connected.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('it works.');
   await expect(
     page.getByText(/^fillfree gives Chrome’s built-in AI the small tasks, on this computer\./),
   ).toBeVisible();
@@ -141,7 +141,10 @@ test('downloads the model from the press, showing how far it has got, then conne
 
   await card(page).getByRole('button', { name: 'Download it' }).click();
 
-  await expect(card(page).getByText('40% of Chrome’s built-in AI.')).toBeVisible();
+  // Followed where the cards were, its mark filling by what Chrome says is here.
+  const step = page.getByRole('listitem').filter({ hasText: 'Download it to this computer' });
+  await expect(step).toContainText('40% downloaded.');
+  await expect(step).toHaveAttribute('aria-current', 'step');
   // The same press goes on to try it: no second button once it's here.
   await isConnected(page);
 });
@@ -169,6 +172,19 @@ test("says where it runs when this browser doesn't have it", async ({ page, exte
   await expect(card(page)).toContainText('Google Chrome 138 or later');
 });
 
+test('gets the model again on “Try again”, if Chrome dropped it since', async ({
+  page,
+  extensionId,
+}) => {
+  await chromeAi(page, 'dropped');
+  await open(page, extensionId);
+
+  await card(page).getByRole('button', { name: 'Use it' }).click();
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('listitem').first()).toContainText('40% downloaded.');
+  await isConnected(page);
+});
+
 test('asks Chrome again when the try fails, and offers the download if the model is gone', async ({
   page,
   extensionId,
@@ -178,7 +194,10 @@ test('asks Chrome again when the try fails, and offers the download if the model
 
   await card(page).getByRole('button', { name: 'Use it' }).click();
 
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+  expect(await connections(page)).toBeUndefined();
+  await page.getByRole('button', { name: 'Pick another way' }).click();
+  await page.getByRole('button', { name: 'Other ways' }).click();
   await expect(card(page).getByRole('button', { name: 'Download it' })).toBeVisible();
   await expect(card(page).getByRole('button', { name: 'Use it' })).toHaveCount(0);
-  expect(await connections(page)).toBeUndefined();
 });

@@ -60,6 +60,9 @@ const PLAN = 'Paying for ChatGPT?';
 const FREE = 'Not paying?';
 
 const title = (page: Page) => page.getByRole('heading', { level: 1 });
+/** What the step says where the ways in were, which is read aloud beside it too. */
+const said = (page: Page, words: string) =>
+  page.getByRole('main').getByText(words, { exact: true });
 const ways = (page: Page) => page.getByRole('heading', { level: 2 });
 const otherWays = (page: Page) => page.getByRole('button', { name: 'Other ways' });
 const goesOn = (page: Page) => page.getByRole('button', { name: 'Continue', exact: true });
@@ -124,10 +127,10 @@ test('each way in says what it is and what it costs, in plain lines, before its 
   await openAiStep(page, extensionId, 'downloadable');
   // Where what's sent goes is on the card before anything is sent (SPEC 2.3).
   await expect(card(page, PLAN)).toContainText(
-    'Use your Plus or Pro plan. What’s written counts toward its limits.',
+    'Your Plus or Pro plan. It counts toward your limits.',
   );
   await expect(card(page, FREE)).toContainText(
-    'Use OpenRouter’s free models. A free account, no card. They may keep what you send.',
+    'Free models, no card. They may keep what you send.',
   );
   await otherWays(page).click();
   for (const [name, line] of [
@@ -149,7 +152,7 @@ test('each way in says what it is and what it costs, in plain lines, before its 
 
 for (const [name, says] of [
   [PLAN, 'You can see and manage that usage in your ChatGPT settings.'],
-  [FREE, 'OpenRouter passes free requests to the AI companies your OpenRouter privacy settings'],
+  [FREE, 'It passes free requests to the AI companies your OpenRouter privacy settings allow'],
 ] as const) {
   test(`“How this works” says where what’s sent goes, and folds away again: ${name}`, async ({
     page,
@@ -182,7 +185,7 @@ test('connects OpenRouter in place: its page in a tab, the key kept, a free mode
   await card(page, FREE).getByRole('button', { name: 'Connect OpenRouter' }).click();
   const signIn = await opened;
 
-  await expect(title(page)).toHaveText('your AI is connected.');
+  await expect(title(page)).toHaveText('it works.');
   await expect.poll(() => signIn.isClosed()).toBe(true);
   const asked = openRouter.seen.signIns[0];
   expect(asked?.get('key_label')).toBe('fillfree');
@@ -226,7 +229,7 @@ test('in settings, the free AI is tested, switched away from and back to, and re
 }) => {
   await openAiStep(page, extensionId);
   await signInOn(card(page, FREE));
-  await expect(title(page)).toHaveText('your AI is connected.');
+  await expect(title(page)).toHaveText('it works.');
 
   await livesInSettings(page, extensionId, {
     name: 'Free AI with OpenRouter',
@@ -245,14 +248,14 @@ test('moves past a free model that is busy to the next one', async ({
   await openAiStep(page, extensionId);
   await signInOn(card(page, FREE));
 
-  await expect(title(page)).toHaveText('your AI is connected.');
+  await expect(title(page)).toHaveText('it works.');
   expect(openRouter.seen.chats).toEqual(['heron/lark-70b:free', 'wren/two-8b:free']);
   expect(await storedSetting(page, 'aiConnections')).toEqual([
     expect.objectContaining({ model: 'wren/two-8b:free' }),
   ]);
 });
 
-test('says so, with its code, when every free model is busy, and keeps nothing', async ({
+test('says so, with its code, when every free model is busy, and stays signed in to try again', async ({
   page,
   extensionId,
   openRouter,
@@ -262,14 +265,16 @@ test('says so, with its code, when every free model is busy, and keeps nothing',
   await openAiStep(page, extensionId);
   await signInOn(card(page, FREE));
 
-  await expect(
-    card(page, FREE).getByText(
-      'OpenRouter’s free models are busy right now. Try again in a minute.',
-    ),
-  ).toBeVisible();
-  const report = card(page, FREE).getByRole('link', { name: 'Report it' });
+  await expect(title(page)).toHaveText('you’re in.');
+  await expect(title(page)).toBeFocused();
+  await expect(said(page, 'OpenRouter’s free models are busy right now.')).toBeVisible();
+  const report = page.getByRole('link', { name: 'Report it' });
   await expect(report.locator('..')).toHaveText('E227 · Report it');
-  expect(await storedSetting(page, 'aiConnections')).toBeUndefined();
+  // Signed in is signed in: what's left is OpenRouter's to do, so nothing holds them here.
+  expect(await storedSetting(page, 'aiConnections')).toEqual([
+    expect.objectContaining({ id: 'openrouter-free' }),
+  ]);
+  await expect(goesOn(page)).toBeVisible();
 
   // The report is on the dashboard, in a tab of its own: setup has none, and stays as it was.
   const opened = page.context().waitForEvent('page');
@@ -284,7 +289,12 @@ test('says so, with its code, when every free model is busy, and keeps nothing',
   await expect(
     reportTab.getByRole('region', { name: 'What goes' }).getByRole('paragraph'),
   ).toContainText('Error code: E227');
-  await expect(card(page, FREE).getByRole('button', { name: 'Connect OpenRouter' })).toBeVisible();
+
+  // Once one is free, trying now asks a model, and no one signs in again.
+  openRouter.busy.clear();
+  await page.getByRole('button', { name: 'Try now' }).click();
+  await expect(title(page)).toHaveText('it works.');
+  expect(openRouter.seen.signIns).toHaveLength(1);
 });
 
 test("says so when the person says no on OpenRouter's page, and keeps nothing", async ({
@@ -296,16 +306,14 @@ test("says so when the person says no on OpenRouter's page, and keeps nothing", 
   await openAiStep(page, extensionId);
   await signInOn(card(page, FREE));
 
-  const said = card(page, FREE).getByText(
-    'Nothing was connected. You can try again whenever you like.',
-  );
-  await expect(said).toBeVisible();
-  // Saying no was the person's choice, not a failure: it reads like the card's line, not in red.
-  const colourOf = (text: typeof said) =>
-    text.evaluate((element) => getComputedStyle(element).color);
-  const line = card(page, FREE).getByText(/^Use OpenRouter’s free models/);
-  expect(await colourOf(said)).toBe(await colourOf(line));
-  await expect(card(page, FREE).getByRole('button', { name: 'Connect OpenRouter' })).toBeFocused();
+  await expect(said(page, 'Nothing was connected.')).toBeVisible();
+  await expect(title(page)).toBeFocused();
+  // Saying no was the person's choice, not a failure: it has no code, and nothing to report.
+  await expect(page.getByRole('link', { name: 'Report it' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+  await page.getByRole('button', { name: 'Pick another way' }).click();
+  await expect(ways(page)).toHaveText([PLAN, FREE]);
+  await expect(title(page)).toBeFocused();
   expect(openRouter.seen.exchanges).toBe(0);
   expect(await storedSetting(page, 'aiConnections')).toBeUndefined();
 });
@@ -322,12 +330,15 @@ test('stops a sign-in the person leaves, and closes its tab', async ({
   await card(page, FREE).getByRole('button', { name: 'Connect OpenRouter' }).click();
   const signIn = await opened;
 
-  await expect(card(page, FREE)).toContainText(
-    'Finish on OpenRouter’s page, in the tab fillfree opened.',
-  );
-  await card(page, FREE).getByRole('button', { name: 'Stop' }).click();
+  await expect(title(page)).toHaveText('sign in on their page.');
+  await expect(
+    page.getByRole('listitem').filter({ hasText: 'Sign in on OpenRouter’s page' }),
+  ).toHaveAttribute('aria-current', 'step');
+  await page.getByRole('button', { name: 'Stop' }).click();
   await expect.poll(() => signIn.isClosed()).toBe(true);
-  await expect(card(page, FREE).getByRole('button', { name: 'Connect OpenRouter' })).toBeFocused();
+  await expect(title(page)).toHaveText('pick your AI.');
+  await expect(title(page)).toBeFocused();
+  await expect(ways(page)).toHaveText([PLAN, FREE]);
   expect(openRouter.seen.exchanges).toBe(0);
   expect(await storedSetting(page, 'aiConnections')).toBeUndefined();
 });
@@ -458,7 +469,8 @@ test('the whole step is in the window, each button beside its words, and nothing
   const [plan, free] = [await boxOf(card(page, PLAN)), await boxOf(card(page, FREE))];
   expect(free.x).toBeCloseTo(plan.x, 0);
   expect(free.width).toBeCloseTo(plan.width, 0);
-  expect(free.y).toBeGreaterThan(plan.foot);
+  // One panel: each row starts where the one above it ends.
+  expect(free.y).toBeGreaterThanOrEqual(plan.foot);
   for (const [name, button] of [
     [PLAN, 'Continue with ChatGPT'],
     [FREE, 'Connect OpenRouter'],

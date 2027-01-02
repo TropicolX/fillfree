@@ -365,6 +365,21 @@ describe('Connections', () => {
       expect((await connections.default())?.id).toBe('chatgpt');
     });
 
+    it('names the one to connect again: their own choice first, and none where all are here', async () => {
+      await connections.save(connection('gemini'), 'gemini-key-not-real');
+      await connections.save(connection('ollama'));
+      await connections.save(connection('openai'), 'openai-key-not-real');
+      expect(await connections.signedOut()).toBeUndefined();
+
+      saved.clear();
+      expect((await connections.signedOut())?.id).toBe('gemini');
+      await connections.makeDefault('openai');
+      expect((await connections.signedOut())?.id).toBe('openai');
+      // Their choice is here, so it's the first of the others that isn't.
+      await connections.makeDefault('ollama');
+      expect((await connections.signedOut())?.id).toBe('gemini');
+    });
+
     it('takes the ChatGPT plan for signed out once OpenAI has ended the session', async () => {
       await connections.save(connection('chatgpt'));
       saved.set('provider:chatgpt:account', account());

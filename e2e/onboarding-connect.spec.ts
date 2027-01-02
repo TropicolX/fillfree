@@ -29,7 +29,9 @@ async function openAiStandIn(page: Page) {
     }
     if (request.url().endsWith('/v1/models')) {
       await route.fulfill({
-        json: { data: [{ id: 'gpt-sol' }, { id: 'text-embedding-3-large' }] },
+        json: {
+          data: [{ id: 'gpt-sol' }, { id: 'text-embedding-3-large' }, { id: 'gpt-luna' }],
+        },
       });
       return;
     }
@@ -59,7 +61,16 @@ const open = async (page: Page, extensionId: string, kind: string) => {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 };
 
-test('connects OpenAI with a key: its models, a test, and only then saved', async ({
+/** The model they want, of those the key has, and the press that tries it. */
+const pick = async (page: Page, model: string) => {
+  await page.getByRole('button', { name: /Model/ }).click();
+  await page.getByRole('option', { name: model }).click();
+  await page.getByRole('button', { name: 'Use this model' }).click();
+};
+/** What the page says where the card was, which is read aloud beside it too. */
+const said = (page: Page, words: string) => page.getByRole('main').getByText(words);
+
+test('connects OpenAI with a key: its models, one answer, and only then saved', async ({
   page,
   extensionId,
 }) => {
@@ -77,17 +88,21 @@ test('connects OpenAI with a key: its models, a test, and only then saved', asyn
   // Pressed before a model is picked, it tries nothing and says to pick one.
   const model = page.getByRole('button', { name: /Model/ });
   await expect(model).toBeVisible();
-  await page.getByRole('button', { name: 'Test and connect' }).click();
+  await page.getByRole('button', { name: 'Use this model' }).click();
   await expect(page.getByText('Pick a model first.')).toBeVisible();
   await expect(model).toBeFocused();
   await model.click();
   // Text models only: the embedding model isn't offered.
-  await expect(page.getByRole('option')).toHaveText(['gpt-sol']);
+  await expect(page.getByRole('option')).toHaveText(['gpt-sol', 'gpt-luna']);
   await page.getByRole('option', { name: 'gpt-sol' }).click();
   await expect(page.getByText('Pick a model first.')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Test and connect' }).click();
+  expect(await stored(page)).toEqual({ connections: [], secrets: [] });
+  await page.getByRole('button', { name: 'Use this model' }).click();
 
-  await expect(page.getByRole('heading', { name: 'OpenAI is connected.' })).toBeVisible();
+  // Back on the step, which says so.
+  await expect(page).toHaveURL(/#\/ai$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('it works.');
+  await expect(page.getByText(/^fillfree now uses gpt-sol, with your OpenAI key\./)).toBeVisible();
   expect(asked.map(({ url }) => url)).toEqual([
     'https://api.openai.com/v1/models',
     'https://api.openai.com/v1/responses',
@@ -115,12 +130,14 @@ test("saves nothing when the key lists models but the test request doesn't work"
 
   await page.getByLabel('Key', { exact: true }).fill(KEY);
   await page.getByRole('button', { name: 'Find my models' }).click();
-  await page.getByRole('button', { name: /Model/ }).click();
-  await page.getByRole('option', { name: 'gpt-sol' }).click();
-  await page.getByRole('button', { name: 'Test and connect' }).click();
+  await pick(page, 'gpt-sol');
 
-  await expect(page.getByRole('alert')).toContainText('OpenAI has no credit left');
+  await expect(said(page, 'OpenAI has no credit left')).toBeVisible();
   expect(await stored(page)).toEqual({ connections: [], secrets: [] });
+
+  // The key is still in its field for the way back to it.
+  await page.getByRole('button', { name: 'Pick another way' }).click();
+  await expect(page).toHaveURL(/#\/ai$/);
 });
 
 test('explains a key OpenAI refuses, and saves nothing', async ({ page, extensionId }) => {

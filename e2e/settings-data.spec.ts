@@ -32,10 +32,7 @@ test('“Download a backup” saves everything fillfree keeps as one file, with 
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/connect/openrouter`);
   await page.getByLabel('Key', { exact: true }).fill(KEY);
   await page.getByRole('button', { name: 'Find my models' }).click();
-  await page.getByRole('button', { name: /Model/ }).click();
-  await page.getByRole('option', { name: 'Lark 70B' }).click();
-  await page.getByRole('button', { name: 'Test and connect' }).click();
-  await expect(page.getByRole('heading', { name: /is connected\.$/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('it works.');
 
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/privacy`);
   const section = page.getByRole('region', { name: 'Your data' });

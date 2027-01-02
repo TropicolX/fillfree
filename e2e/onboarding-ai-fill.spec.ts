@@ -57,7 +57,7 @@ async function connectAfterResume(page: Page, extensionId: string) {
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'pick your AI.' })).toBeFocused();
   await signInOn(page.getByRole('group', { name: 'Not paying?' }));
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('your AI is connected.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('it works.');
 }
 
 test('once an AI connects, it fills in what code missed, says so, and marks it to check', async ({

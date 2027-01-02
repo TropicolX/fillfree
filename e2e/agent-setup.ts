@@ -44,7 +44,7 @@ export async function setUp(page: Page, extensionId: string) {
   await giveResume(page);
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await signInOn(page.getByRole('group', { name: 'Not paying?' }));
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('your AI is connected.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('it works.');
   await saveAnswers(
     page,
     ['NO'],
