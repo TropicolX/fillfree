@@ -297,6 +297,24 @@ test('says so, with its code, when every free model is busy, and stays signed in
   expect(openRouter.seen.signIns).toHaveLength(1);
 });
 
+test('doesn’t say it works of one that hasn’t answered yet, once they stop trying it', async ({
+  page,
+  extensionId,
+  openRouter,
+}) => {
+  openRouter.busy.add('heron/lark-70b:free');
+  openRouter.busy.add('wren/two-8b:free');
+  await openAiStep(page, extensionId);
+  await signInOn(card(page, FREE));
+  const again = page.getByRole('button', { name: 'Try now' });
+  await expect(again).toBeVisible();
+  // The next try isn't answered, so there's something to stop.
+  await page.route(/\/chat\/completions$/, () => undefined);
+  await again.click();
+  await page.getByRole('button', { name: 'Stop' }).click();
+  await expect(title(page)).toHaveText('your AI is connected.');
+});
+
 test("says so when the person says no on OpenRouter's page, and keeps nothing", async ({
   page,
   extensionId,

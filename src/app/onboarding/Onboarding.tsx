@@ -532,8 +532,11 @@ export function Onboarding({
     const { kind, id } = made.connection;
     if (visit === undefined) writes.keep(totals.countOnce(`AI connected: ${kind}`));
     void putInUse(connections, made);
-    setFreshAi((ids) => [...ids, id]);
-    setAiWrote(made.wrote);
+    // Only one that has answered is said to work, with what it wrote.
+    if (made.waits === undefined) {
+      setFreshAi((ids) => [...ids, id]);
+      setAiWrote(made.wrote);
+    }
     if (!done.includes('ai')) setAiJustFinished(true);
     // One that couldn't answer yet reads the resume once they go on.
     if (made.waits === undefined) readWithAi();
