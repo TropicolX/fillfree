@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { START } from './folder.ts';
 import type { Ask, Hub } from './hub.ts';
+import { proofOf } from './proof.ts';
 import { answerSession, MOST_TEXT } from './session.ts';
 
 /** A fillfree that may ask: the extension in one browser, by its own address, with its own key. */
@@ -75,14 +76,28 @@ function askIn(body: unknown): Ask {
   return { id, text, ...(schema !== undefined && { schema }) };
 }
 
+/** What whoever knocks wants proved: new every time, so an answer is no use a second time. */
+function questionIn(body: unknown): string {
+  const { question } = (body ?? {}) as { question?: unknown };
+  if (typeof question !== 'string' || !/^[\w-]{16,64}$/.test(question)) throw new Refused(400);
+  return question;
+}
+
 /**
  * The door between fillfree and Claude, on this computer's own address and no other. fillfree comes
  * in with its key from its own extension, Claude's sessions with theirs, and nobody else gets a word:
  * - a page that points a name of its own at 127.0.0.1 still says that name as the host;
  * - a page or another extension says its own origin, which isn't fillfree's;
  * - anything else here needs a key it was never given.
+ *
+ * It says who it is before it's told a key or a question (`/who`).
  */
 export function openDoor({ hub, pairs, sessionKey, folder, onOff }: DoorFacts): Server {
+  const pairOf = (origin: string | undefined): Pair => {
+    const pair = pairs().find((each) => each.origin === origin);
+    if (pair === undefined) throw new Refused(403);
+    return pair;
+  };
   async function answer(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const { host, origin, authorization = '' } = request.headers;
     const address = server.address();
@@ -93,6 +108,14 @@ export function openDoor({ hub, pairs, sessionKey, folder, onOff }: DoorFacts): 
       response.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       response.end(JSON.stringify(value));
     };
+
+    if (request.url === '/who') {
+      if (request.method !== 'POST') throw new Refused(405);
+      // fillfree is shown its own key is known here; another copy of this program, the sessions'.
+      const known = origin === undefined ? sessionKey() : pairOf(origin).key;
+      reply({ proof: await proofOf(known, port, questionIn(await bodyOf(request))) });
+      return;
+    }
 
     if (request.url === '/session' || request.url === '/start') {
       // A browser says where a request is from; Claude Code has nowhere to say it's from.
@@ -113,8 +136,7 @@ export function openDoor({ hub, pairs, sessionKey, folder, onOff }: DoorFacts): 
     }
 
     if (request.method !== 'POST') throw new Refused(405);
-    const pair = pairs().find((each) => each.origin === origin);
-    if (pair === undefined) throw new Refused(403);
+    const pair = pairOf(origin);
     if (!same(key, pair.key)) throw new Refused(401);
     const body = await bodyOf(request);
     switch (request.url ?? '') {

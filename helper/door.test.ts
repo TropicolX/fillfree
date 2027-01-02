@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openDoor, type Pair } from './door';
 import { Hub } from './hub';
+import { proofOf } from './proof';
 
 const MINE: Pair = { id: 'chrome', origin: 'chrome-extension://fillfree', key: 'mine' };
 const OTHER: Pair = { id: 'firefox', origin: 'moz-extension://fillfree', key: 'other' };
@@ -96,6 +97,22 @@ describe('who’s let in', () => {
     expect(await refused({ ...SESSION, origin: MINE.origin })).toBe(403);
     expect(await refused({ authorization: 'Bearer mine' })).toBe(401);
     expect(await refused({})).toBe(401);
+  });
+
+  it('shows who it is before it’s told a key, and says nothing of one', async () => {
+    const question = 'a-question-of-theirs';
+    const shown = async (headers: Record<string, string>, asked: unknown = { question }) => {
+      const response = await send('/who', headers, asked);
+      return response.ok ? ((await response.json()) as object) : response.status;
+    };
+    // To fillfree, that its own key is known here; to another copy of the program, the sessions'.
+    expect(await shown({ origin: MINE.origin })).toEqual({
+      proof: await proofOf('mine', port, question),
+    });
+    expect(await shown({})).toEqual({ proof: await proofOf('session', port, question) });
+    expect(await shown({ origin: 'https://jobs.example' })).toBe(403);
+    expect(await shown({}, { question: 'short' })).toBe(400);
+    expect(await shown({}, {})).toBe(400);
   });
 
   it('tells a page nothing it could read, asked first or not', async () => {
