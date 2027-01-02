@@ -1,79 +1,113 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Connection } from '../../ai/connection';
 import type { Connections } from '../../ai/connections';
+import type { Made } from '../../ai/first-to-answer';
 import { Button } from '../../ui/components/Button';
 import { ChatGptButton } from '../../ui/components/ChatGptButton';
-import { useSignIn, type Outcome, type SignIn } from '../ai-sign-in/use-sign-in';
-import { RowOutcome } from './RowOutcome';
+import { NeedsInternet } from '../../ui/components/Offline';
+import { Ended, Followed } from '../ai-sign-in/Followed';
+import { useWayIn } from '../ai-sign-in/use-way-in';
+import type { Ending, WayIn } from '../ai-sign-in/way-in';
 import { SignedOutRow, type SignedOutRowProps } from './SignedOutRow';
+
+/** What the row says by the connection's name, as it's signed in to. */
+function saysOf(isBack: boolean, isSignedIn: boolean): string {
+  if (isBack) return 'Connected again.';
+  return isSignedIn ? 'You’re signed in.' : 'Sign in again and fillfree can use it.';
+}
 
 /**
  * The row of a signed-out connection that's signed in to on its company's page: the sign-in's
- * done from here, in place. While it runs the row says how far it is, with "Stop" till they're
- * signed in, and a try that didn't connect says why under it. ChatGPT's button is OpenAI's own.
+ * followed from here, its steps under the row, and so is how it ended where it didn't connect.
+ * ChatGPT's button is OpenAI's own.
  */
 export function SignInRow({
   isNext,
-  makeSignIn,
+  signInTo,
   connections,
   onConnected,
-  onFailed,
+  onEnded,
+  onElsewhere,
   say,
   ...row
 }: SignedOutRowProps & {
   /** Whether signing in again is the one thing to do: none of theirs can be used. */
   isNext: boolean;
-  makeSignIn: () => SignIn;
+  signInTo: (connection: Connection) => WayIn;
   connections: Pick<Connections, 'list' | 'save'>;
-  onConnected: (connection: Connection) => void;
-  /** The try ended without connecting, though they may be signed in by then all the same. */
-  onFailed: (outcome: Outcome | undefined) => Promise<void>;
+  /** It's back; with why, where they're signed in and no model could answer yet. */
+  onConnected: (made: Made, why: Ending | undefined) => void;
+  /** A try ended without connecting, though they may be signed in by then all the same. */
+  onEnded: (why: Ending) => void;
+  /** Where another way is picked. */
+  onElsewhere: () => void;
   say: (words: string) => void;
 }) {
+  // One for as long as the row's here: it knows who has signed in by it.
+  const [way] = useState(() => signInTo(row.connection));
   const button = useRef<HTMLButtonElement>(null);
-  const stopButton = useRef<HTMLButtonElement>(null);
-  // Connected, till the list is read again and the row is one that works.
-  const [isBack, setBack] = useState(false);
-  const { doing, problem, start, stop } = useSignIn({
-    ...{ makeSignIn, button, connections, onFailed, say },
-    onConnected: (connection) => {
-      setBack(true);
-      onConnected(connection);
+  const under = useRef<HTMLDivElement>(null);
+  const { now, isBack, start, stop } = useWayIn({
+    ...{ connections, onEnded, say },
+    onConnected: (made) => {
+      onConnected(made, made.waits && way.endingOf(made.waits, true));
     },
   });
-  // Each button goes as it's pressed, or as there's nothing left to stop: the keyboard goes on to
-  // what's in its place, unless they've left the row.
-  const canStop = doing?.canStop;
+  // What's pressed goes as the row moves on, so the keyboard goes to what's in its place: "Stop"
+  // while it's followed, the way on where it ended, or the button once it's back. Not from
+  // anywhere else they've gone meanwhile.
+  const at = now?.is === 'going' ? now.at : now?.is;
+  const was = useRef(at);
   useEffect(() => {
-    if (canStop === undefined || document.activeElement !== document.body) return;
-    if (canStop) stopButton.current?.focus();
-    else document.getElementById(row.nameId)?.focus();
-  }, [canStop, row.nameId]);
+    if (was.current === at) return;
+    was.current = at;
+    if (document.activeElement !== document.body) return;
+    const all = under.current?.querySelectorAll<HTMLElement>('button, a') ?? [];
+    const next = typeof at === 'number' ? all[all.length - 1] : all[0];
+    (next ?? button.current)?.focus();
+  }, [at]);
 
-  const isUnderWay = doing !== undefined || isBack;
-  const again = { ref: button, 'aria-describedby': row.nameId, onPress: start };
+  const isUnderWay = now?.is === 'going' || isBack;
+  const isIn = now?.is === 'going' && now.at > 0;
+  const go = () => {
+    start(way);
+  };
+  const again = { ref: button, 'aria-describedby': row.nameId, onPress: go };
   return (
     <SignedOutRow
       {...row}
-      says={
-        doing?.words ?? (isBack ? 'Connected again.' : 'Sign in again and fillfree can use it.')
-      }
+      says={saysOf(isBack, isIn)}
       isSigningIn={isUnderWay}
-      isSignedIn={canStop === false || isBack}
-      under={problem !== undefined && <RowOutcome outcome={problem} />}
+      isSignedIn={isBack || isIn}
+      under={
+        now !== undefined && (
+          <div ref={under}>
+            {now.is === 'going' ? (
+              <Followed now={now} size="row" onStop={stop} />
+            ) : (
+              <Ended
+                now={now}
+                size="row"
+                step="settings"
+                on={{ again: go, account: go, elsewhere: onElsewhere }}
+              />
+            )}
+          </div>
+        )
+      }
     >
-      {canStop === true && (
-        <Button variant="link" ref={stopButton} aria-describedby={row.nameId} onPress={stop}>
-          Stop
-        </Button>
-      )}
-      {!isUnderWay &&
+      {now === undefined &&
+        !isBack &&
         (row.connection.kind === 'chatgpt' ? (
-          <ChatGptButton {...again} />
+          <NeedsInternet alone>
+            <ChatGptButton {...again} />
+          </NeedsInternet>
         ) : (
-          <Button variant={isNext ? 'primary' : 'secondary'} {...again}>
-            Sign in again
-          </Button>
+          <NeedsInternet alone>
+            <Button variant={isNext ? 'primary' : 'secondary'} {...again}>
+              Sign in again
+            </Button>
+          </NeedsInternet>
         ))}
     </SignedOutRow>
   );

@@ -655,6 +655,13 @@ export const ERRORS = {
     words:
       'This computer has no room for these jobs. Choose fewer countries, or delete some files you don’t need.',
   },
+  aiUnkept: {
+    code: 'E721',
+    saves: true,
+    cause:
+      'An AI was signed in to, or had answered, and the computer couldn’t keep its key, its sign-in or its place among the person’s.',
+    words: 'fillfree couldn’t save your AI. Try again.',
+  },
   roomUnmade: {
     code: 'E720',
     cause:

@@ -26,8 +26,8 @@ import { withThemes } from '../../questions/themes';
 import { aiIsHereIn } from '../../app/ai-is-here';
 import { clearableIn } from '../../app/clearable';
 import { ClearableHere } from '../../errors/MakeRoom';
-import { chatGptSignIn } from '../../app/ai-sign-in/chatgpt';
-import { openRouterSignIn } from '../../app/ai-sign-in/openrouter';
+import { chatGptWayIn } from '../../app/ai-sign-in/chatgpt';
+import { openRouterWayIn } from '../../app/ai-sign-in/openrouter';
 import { edited } from '../../app/stories/edited';
 import { mergeInto } from '../../app/stories/merged';
 import { nameOf } from '../../app/stories/story-rows';
@@ -628,9 +628,9 @@ async function start() {
     ),
     queueControl: control,
     connections,
-    test: asking((connection, signal: AbortSignal) =>
-      providerFor(connection, deps).then((provider) => testConnection(provider, signal)),
-    ),
+    test: asking(async (connection, signal: AbortSignal) => {
+      await testConnection(await providerFor(connection, deps), signal);
+    }),
     remove: connectionRemover(connections, deps.chatgpt),
     modelChange: {
       models: asking((connection) => modelsFor(connection, deps)),
@@ -643,7 +643,7 @@ async function start() {
         changeKey(connection, key, { connections, deps, signal }),
       ),
     },
-    signInTo: ({ kind }) => (kind === 'chatgpt' ? chatGptSignIn() : openRouterSignIn()),
+    signInTo: ({ kind }) => (kind === 'chatgpt' ? chatGptWayIn() : openRouterWayIn()),
     connectAi: () => {
       location.assign(browser.runtime.getURL(`/onboarding.html?${FROM_SETTINGS}#/ai`));
     },

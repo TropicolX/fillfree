@@ -8,10 +8,15 @@ const PAGE = 'https://auth.example.com/sign-in';
 const ANSWER = 'http://localhost:54321/callback?code=abc';
 
 /**
- * Tabs where fillfree's page is tab 7 (unless it's in a side panel, which is no tab), the sign-in
- * opens as tab 8, and the browser records what fillfree asked of it, in order.
+ * Tabs where fillfree's page is tab 7 (unless it's in a side panel, which is no tab, beside
+ * `beside`), the sign-in opens as tab 8, and the browser records what fillfree asked of it, in
+ * order.
  */
-function fakeTabs({ fromPanel = false, opening = Promise.resolve() } = {}) {
+function fakeTabs({
+  fromPanel = false,
+  beside,
+  opening = Promise.resolve(),
+}: { fromPanel?: boolean; beside?: number; opening?: Promise<unknown> } = {}) {
   const updated = new Set<UpdatedListener>();
   const removed = new Set<RemovedListener>();
   const asked: string[] = [];
@@ -28,6 +33,7 @@ function fakeTabs({ fromPanel = false, opening = Promise.resolve() } = {}) {
       return Promise.resolve();
     },
     getCurrent: () => Promise.resolve(fromPanel ? undefined : { id: 7 }),
+    ...(beside === undefined ? {} : { query: () => Promise.resolve([{ id: beside }]) }),
     update: (id, { active }) => {
       asked.push(`${active ? 'show' : 'hide'} ${String(id)}`);
       return Promise.resolve();
@@ -88,6 +94,42 @@ describe('signing in in a tab', () => {
 
     await expect(answer).resolves.toBe(ANSWER);
     expect(asked).toEqual([`open ${PAGE}`, 'close 8']);
+  });
+
+  it('shows the page a side panel was beside as the sign-in started', async () => {
+    const { tabs, asked, goTo } = fakeTabs({ fromPanel: true, beside: 5 });
+
+    const answer = answerFromTab(tabs, PAGE, 'http://localhost:54321/callback', () => new Error());
+    await opened();
+    goTo(ANSWER);
+
+    await expect(answer).resolves.toBe(ANSWER);
+    expect(asked).toEqual([`open ${PAGE}`, 'show 5', 'close 8']);
+  });
+
+  it('gives a way to bring its tab in front, once it’s open', async () => {
+    const said = Promise.withResolvers<undefined>();
+    const { tabs, asked } = fakeTabs({ opening: said.promise });
+    let show: (() => void) | undefined;
+    const answer = answerFromTab(
+      tabs,
+      PAGE,
+      'http://localhost:54321/callback',
+      () => new Error('closed'),
+      {
+        onTab: (given) => {
+          show = given;
+        },
+      },
+    );
+    await opened();
+    expect(show).toBeUndefined();
+    said.resolve(undefined);
+    await opened();
+    show?.();
+    expect(asked).toEqual([`open ${PAGE}`, 'show 8']);
+    await tabs.remove(8);
+    await expect(answer).rejects.toThrow('closed');
   });
 
   it('leaves the browser where the person went when they close the tab themselves', async () => {

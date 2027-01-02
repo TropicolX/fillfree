@@ -9,11 +9,12 @@ import { openAiCompatible } from './adapters/openai-compatible';
 import { type ChatGptAccount, isSignedIn } from './chatgpt/account';
 import { chatGptProvider } from './chatgpt/provider';
 import { FREE_CONNECTION_ID, KEY_KEPT, keyName, type Connection } from './connection';
-import { ProviderError } from './errors';
+import { ProviderError, toProviderError, type ProviderErrorKind } from './errors';
 import { failuresLogged } from './failures-logged';
 import { freeOpenRouterModels, type FreeModel } from './models';
+import { keeping } from './not-kept';
 import { givingWay } from './openrouter/give-way';
-import type { Capabilities, Provider } from './provider';
+import type { Capabilities, Provider, Request } from './provider';
 import { PROVIDERS, type ProviderKind } from './providers';
 import type { Spent } from './spent';
 
@@ -248,7 +249,11 @@ export class Connections {
    * drops an old one. The key changes first, so a connection is never listed without its new key,
    * and one that has none, maybe at a new address, is never sent the old one.
    */
-  async save(connection: Connection, key?: string): Promise<void> {
+  save(connection: Connection, key?: string): Promise<void> {
+    return keeping(this.put(connection, key));
+  }
+
+  private async put(connection: Connection, key?: string): Promise<void> {
     const name = keyName(connection.id);
     await (key === undefined ? this.secrets.delete(name) : this.secrets.set(name, key));
     const kept = withKey(connection, key);
@@ -318,13 +323,46 @@ export class Connections {
   }
 }
 
-/** One small request, as "test connection" sends: it resolves once the provider has answered. */
-export async function testConnection(provider: Provider, signal?: AbortSignal): Promise<void> {
-  const answer = await provider.text({
-    messages: [{ role: 'user', content: 'Reply with the single word: ready' }],
-    ...(signal === undefined ? {} : { signal }),
-  });
-  if (answer.text.trim() === '') {
+/** Something worth reading for the small request to ask, and what's kept of the answer. */
+export interface Trial {
+  messages: Request['messages'];
+  /** The answer as it can be shown, or nothing where it can't be. */
+  keep: (answer: string) => string | undefined;
+}
+
+/** What only says a model can't do the trial, and nothing about whether it answers at all. */
+const NOT_THE_TRIAL: ReadonlySet<ProviderErrorKind> = new Set([
+  'bad-request',
+  'refused',
+  'too-large',
+]);
+
+/**
+ * One small request, as "test connection" sends: it resolves once the provider has answered. A
+ * `trial` puts it to use, and its answer comes back where it can be shown; an AI that turns that
+ * down is asked the plain question, as it may well do everything else.
+ */
+export async function testConnection(
+  provider: Provider,
+  signal?: AbortSignal,
+  trial?: Trial,
+): Promise<string | undefined> {
+  const stop = signal === undefined ? {} : { signal };
+  const ask = async (messages: Request['messages']): Promise<string> => {
+    const { text } = await provider.text({
+      ...{ messages, ...stop },
+      ...(trial === undefined ? {} : { thinking: 'off' }),
+    });
+    if (text.trim() !== '') return text;
     throw new ProviderError('invalid-output', 'The provider answered with nothing.');
+  };
+  if (trial !== undefined) {
+    try {
+      return trial.keep(await ask(trial.messages));
+    } catch (error) {
+      if (!NOT_THE_TRIAL.has(toProviderError(error, signal).kind)) throw error;
+    }
   }
+  await ask([{ role: 'user', content: 'Reply with the single word: ready' }]);
+  return undefined;
 }

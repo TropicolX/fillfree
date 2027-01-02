@@ -6,7 +6,7 @@ import type { Connection } from '../../ai/connection';
 import { DEFAULT_CAPABILITIES } from '../../ai/connections';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
-import type { SignIn } from '../ai-sign-in/use-sign-in';
+import type { WayIn } from '../ai-sign-in/way-in';
 import type { KeyChange } from './ChangeKey';
 import type { ModelChange } from './ChangeModel';
 import { YourAi } from './YourAi';
@@ -62,12 +62,13 @@ export function show(
     models = () => Promise.resolve(MODELS),
     signedOut = [],
     signIn = {
-      signingIn: '',
+      steps: [],
       connect: () => new Promise(() => undefined),
-      outcomeOf: () => undefined,
+      endingOf: () => undefined,
+      undo: () => Promise.resolve(),
     },
   }: {
-    signIn?: SignIn;
+    signIn?: WayIn;
     signedOut?: readonly string[];
     reads?: number;
     readAgain?: () => Promise<void>;

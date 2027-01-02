@@ -19,6 +19,8 @@ export interface SignInTabs {
   remove(tabId: number): Promise<void>;
   /** The tab of the page that starts the sign-in; none in a side panel. */
   getCurrent?(): Promise<{ id?: number } | undefined>;
+  /** The tab a side panel is beside, as it starts one. */
+  query?(asked: { active: true; currentWindow: true }): Promise<{ id?: number }[]>;
   update?(tabId: number, properties: { active: boolean }): Promise<unknown>;
   onUpdated: BrowserEvent<(tabId: number, change: { url?: string }, tab: { url?: string }) => void>;
   onRemoved: BrowserEvent<(tabId: number) => void>;
@@ -32,24 +34,40 @@ export function randomPort(): number {
   return 49_152 + Math.floor(Math.random() * 16_384);
 }
 
+/** The tab the sign-in starts from: its page's own, or the one a side panel is beside. */
+async function startedFrom(tabs: SignInTabs): Promise<number | undefined> {
+  const own = await tabs.getCurrent?.();
+  if (own?.id !== undefined) return own.id;
+  const [beside] = (await tabs.query?.({ active: true, currentWindow: true })) ?? [];
+  return beside?.id;
+}
+
+/** How a sign-in's tab is followed: what stops it, and who's told once it's open. */
+export interface Following {
+  /** Stops it and closes the tab. */
+  signal?: AbortSignal | undefined;
+  /** The tab is open: `show` brings it back in front, for someone who has lost it. */
+  onTab?: ((show: () => void) => void) | undefined;
+}
+
 /**
  * Opens `url` in a new tab and waits for the tab's address to reach `redirectUri`, then shows the
- * page that started the sign-in again, closes the tab and gives back that address. Closing the tab
- * first fails with `closed()`, the caller's own way of saying the person said no; `signal` stops
- * it and closes the tab.
+ * page that started the sign-in again (from a side panel, the page beside it), closes the tab and
+ * gives back that address. Closing the tab first fails with `closed()`, the caller's own way of
+ * saying the person left it.
  */
 export function answerFromTab(
   tabs: SignInTabs,
   url: string,
   redirectUri: string,
   closed: () => Error,
-  signal?: AbortSignal,
+  { signal, onTab }: Following = {},
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     let tabId: number | undefined;
     let done = false;
     // Asked now, while that page is still the active tab.
-    const opener = Promise.resolve(tabs.getCurrent?.()).catch(() => undefined);
+    const opener = startedFrom(tabs).catch(() => undefined);
     const stopFollowing = () => {
       done = true;
       tabs.onUpdated.removeListener(onUpdated);
@@ -83,7 +101,7 @@ export function answerFromTab(
       // whichever tab sat beside it.
       void opener
         .then(async (page) => {
-          if (page?.id !== undefined) await tabs.update?.(page.id, { active: true });
+          if (page !== undefined) await tabs.update?.(page, { active: true });
         })
         .catch(() => undefined)
         .finally(() => {
@@ -120,6 +138,10 @@ export function answerFromTab(
         const early = id === undefined ? undefined : before.get(id);
         before.clear();
         if (early !== undefined && isAt(early, redirectUri)) answered(early);
+        else if (id !== undefined)
+          onTab?.(() => {
+            void tabs.update?.(id, { active: true }).catch(() => undefined);
+          });
       },
       (error: unknown) => {
         finish(() => {

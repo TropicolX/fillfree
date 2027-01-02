@@ -48,7 +48,7 @@ const OF_THE_RESUME = 6;
 const LITTLE = 3;
 
 /** An answer as plain text: no bold, no quotes round it, and one empty line between paragraphs. */
-const plain = (answer: string): string =>
+export const plain = (answer: string): string =>
   answer
     .replace(/\*\*(?=\S)([^*\n]+?)(?<=\S)\*\*/g, '$1')
     .split('\n')

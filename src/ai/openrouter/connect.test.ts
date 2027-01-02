@@ -133,12 +133,15 @@ describe('Connect with OpenRouter', () => {
     expect(fake.opened).toEqual([]);
   });
 
-  it("says the person said no, on OpenRouter's page or by closing the tab", async () => {
-    for (const person of ['declines', 'closes-tab'] as const) {
+  it("tells saying no on OpenRouter's page from closing the tab", async () => {
+    for (const [person, reason] of [
+      ['declines', 'denied'],
+      ['closes-tab', 'closed'],
+    ] as const) {
       const { openRouter, fake, connect } = setUp();
       fake.person = person;
 
-      await expect(connect()).rejects.toMatchObject({ reason: 'denied', kind: 'auth' });
+      await expect(connect()).rejects.toMatchObject({ reason, kind: 'auth' });
       expect(openRouter.exchanges).toBe(0);
     }
   });

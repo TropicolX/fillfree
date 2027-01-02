@@ -191,6 +191,10 @@ export function Onboarding({
   // it: its card and, when it finished the step, the bar's segment play SPEC 4.1's medium moment.
   // Leaving the step ends the visit, so coming back later shows them still.
   const [freshAi, setFreshAi] = useState<readonly string[]>([]);
+  /** What the newest of them wrote as it was tried. */
+  const [aiWrote, setAiWrote] = useState<string>();
+  /** Whether it has yet to read the resume, as it couldn't answer when it was connected. */
+  const isReadLeft = useRef(false);
   const [aiJustFinished, setAiJustFinished] = useState(false);
   // Every question done on this visit to "answer once": its segment fills, as every finished step's.
   const [answersJustFinished, setAnswersJustFinished] = useState(false);
@@ -607,14 +611,19 @@ export function Onboarding({
         connections={connections}
         settings={settings}
         fresh={freshAi}
+        wrote={aiWrote}
         aiRead={aiRead}
         startsOpen={fromSettings}
         onConnected={(here) => {
           if (here !== undefined) {
-            if (visit === undefined) writes.keep(totals.countOnce(`AI connected: ${here.kind}`));
-            setFreshAi((ids) => [...ids, here.id]);
+            const { kind, id } = here.connection;
+            if (visit === undefined) writes.keep(totals.countOnce(`AI connected: ${kind}`));
+            setFreshAi((ids) => [...ids, id]);
+            setAiWrote(here.wrote);
             if (!done.includes('ai')) setAiJustFinished(true);
-            readWithAi();
+            // One that couldn't answer yet reads the resume once they go on.
+            if (here.waits === undefined) readWithAi();
+            else isReadLeft.current = true;
           }
           void finish('ai');
         }}
@@ -622,6 +631,8 @@ export function Onboarding({
           void finish('ai').then(goOn);
         }}
         onContinue={() => {
+          if (isReadLeft.current) readWithAi();
+          isReadLeft.current = false;
           void finish('ai').then(goOn);
         }}
         {...(fromSettings ? { continueWords: 'Back to settings' } : {})}
@@ -864,6 +875,7 @@ export function Onboarding({
       writes.keep(totals.countOnce(`AI connected: ${connected}`));
     }
     setFreshAi([kind]);
+    setAiWrote(undefined);
     if (!done.includes('ai')) setAiJustFinished(true);
     readWithAi();
     void finish('ai').then(() => {

@@ -1,0 +1,127 @@
+import type { CSSProperties } from 'react';
+import { VisuallyHidden } from 'react-aria-components';
+import { ErrorCode, type Shown } from '../../errors/Failure';
+import { MakeRoom } from '../../errors/MakeRoom';
+import { Filling } from '../../ui/components/Brand';
+import { Button, ButtonLink } from '../../ui/components/Button';
+import { DrawnCheck } from '../../ui/components/DrawnCheck';
+import styles from './followed.module.css';
+import type { Standing } from './use-way-in';
+import type { Does, WayOn } from './way-in';
+
+/**
+ * How big it's drawn: a step of setup's, on its own white card; or a row's, in a page's list or the
+ * side panel, with no card of its own. On a brand ground it's in the ground's white.
+ */
+export type FollowedSize = 'step' | 'row';
+
+/** What stands before a step: done, going on, or to come. Only the one going on moves. */
+function Mark({ is, done }: { is: 'done' | 'now' | 'next'; done?: number | undefined }) {
+  if (is === 'done') return <DrawnCheck />;
+  if (is === 'next') return <i className={styles['next']} />;
+  if (done === undefined) return <Filling on="pill" />;
+  return (
+    <i className={styles['known']} style={{ '--done': String(done) } as CSSProperties}>
+      <i />
+    </i>
+  );
+}
+
+/**
+ * A way in being followed (DESIGN.md section 7, "An AI connected, followed"): its steps down the
+ * page, what there is to say of the one going on, and "Stop". It's in the place of what was
+ * pressed, so there's one thing to look at. `useWayIn` says each step aloud, so nothing here does.
+ */
+export function Followed({
+  now: { way, at, small, done, show },
+  size,
+  onStop,
+}: {
+  now: Standing & { is: 'going' };
+  size: FollowedSize;
+  onStop: () => void;
+}) {
+  return (
+    <div className={styles['followed']} data-size={size}>
+      <ol className={styles['steps']}>
+        {way.steps.map(({ words }, step) => {
+          const is = step < at ? 'done' : step === at ? 'now' : 'next';
+          return (
+            <li key={words} data-is={is} {...(is === 'now' ? { 'aria-current': 'step' } : {})}>
+              <span className={styles['mark']} aria-hidden="true">
+                <Mark is={is} done={done} />
+              </span>
+              <span>
+                {words}
+                {is === 'done' && <VisuallyHidden>, done</VisuallyHidden>}
+              </span>
+              {is === 'now' && small !== undefined && <small>{small}</small>}
+            </li>
+          );
+        })}
+      </ol>
+      <div className={styles['ways']}>
+        {show !== undefined && (
+          <Button variant="secondary" onPress={show}>
+            Show me the tab
+          </Button>
+        )}
+        <Button variant="link" onPress={onStop}>
+          Stop
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** One way on: the first is the button, the rest are quieter. */
+function On({ way, isFirst, on }: { way: WayOn; isFirst: boolean; on: OnEach }) {
+  const variant = isFirst ? 'primary' : 'link';
+  return 'href' in way ? (
+    <ButtonLink variant={variant} href={way.href} target="_blank">
+      {way.words}
+    </ButtonLink>
+  ) : (
+    <Button variant={variant} onPress={() => on[way.does]?.()}>
+      {way.words}
+    </Button>
+  );
+}
+
+/** What each way on does here. One that's left out isn't offered. */
+type OnEach = Partial<Record<Does, () => void>>;
+
+/**
+ * How a way in ended without an answer, where its steps were: what happened, what's safe, one
+ * button and one link, and its code last. Calm where somebody said no: nothing went wrong.
+ */
+export function Ended({
+  now: { ending },
+  size,
+  on,
+  ...shown
+}: Shown & {
+  now: Standing & { is: 'ended' };
+  size: FollowedSize;
+  on: OnEach;
+}) {
+  const ways = ending.ways.filter((way) => 'href' in way || on[way.does] !== undefined);
+  const also = ways.flatMap((way) => ('also' in way ? [way.also] : []));
+  return (
+    <div
+      className={styles['ended']}
+      data-size={size}
+      {...(ending.isCalm === true ? { 'data-calm': '' } : {})}
+    >
+      <p className={styles['title']}>{ending.title}</p>
+      <p>{[ending.body, ...also].join(' ')}</p>
+      <MakeRoom code={ending.code} {...shown} />
+      <div className={styles['ways']}>
+        {ways.map((way, index) => (
+          <On key={way.words} way={way} isFirst={index === 0} on={on} />
+        ))}
+      </div>
+      {ending.code !== undefined && <ErrorCode error={{ code: ending.code }} {...shown} />}
+    </div>
+  );
+}

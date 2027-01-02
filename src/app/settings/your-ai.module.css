@@ -103,6 +103,12 @@
   margin: 0;
 }
 
+/* A sign-in followed from the row, and how it ended: under it, across it. */
+.under {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
 /* "Test it", "Change key" where there's a key to change, and "Remove": a column each. */
 .key,
 .remove {

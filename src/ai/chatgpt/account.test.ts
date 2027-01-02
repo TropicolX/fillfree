@@ -207,10 +207,11 @@ describe('signing in with ChatGPT', () => {
     expect(params(fake.opened[1])).toMatchObject({ ext_agent_host_id: hostId });
   });
 
-  it("counts closing the tab, or saying no on OpenAI's page, as the person declining", async () => {
+  it("tells closing the tab from saying no on OpenAI's page, and signs nobody in", async () => {
     const closes = setUp();
     closes.fake.person = 'closes-tab';
-    await expect(closes.account.signIn()).rejects.toMatchObject({ reason: 'denied' });
+    await expect(closes.account.signIn()).rejects.toMatchObject({ reason: 'closed' });
+    expect(await closes.account.account()).toEqual({ signedIn: false });
 
     const declines = setUp();
     declines.server.person.declines = true;
@@ -224,7 +225,7 @@ describe('signing in with ChatGPT', () => {
     fake.person = 'waits';
     const stop = new AbortController();
 
-    const signingIn = account.signIn(stop.signal);
+    const signingIn = account.signIn({ signal: stop.signal });
     // Stopped while the person is on OpenAI's page, once the tab is open.
     await vi.waitFor(() => {
       expect(fake.opened).toHaveLength(1);

@@ -54,7 +54,7 @@ interface Dated {
 const endOf = ({ start, end, current = false }: Dated): string =>
   current ? '9999' : (end ?? start ?? '');
 
-const newestFirst = <T extends Dated>(items: readonly T[]): T[] =>
+export const newestFirst = <T extends Dated>(items: readonly T[]): T[] =>
   [...items].sort((one, other) => endOf(other).localeCompare(endOf(one)));
 
 const whenOf = ({ start, end, current = false }: Dated): Told['when'] =>

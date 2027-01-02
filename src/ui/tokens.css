@@ -41,6 +41,7 @@
   --panel-text: #0e0f1a;
   --panel-muted: #5b5f7a;
   --panel-divider: #eef0f6;
+  --way-divider: #caccd4; /* added: between the ways in, on setup's panel */
   --row-hover: #f7f8fc; /* added: a list's row under the pointer, a step off the panel */
   --control-border: #e3e5f0;
   --blank: #ffffff; /* added: a clean sheet where something will land on an empty page */
@@ -176,7 +177,9 @@
   --type-way-title: 800 29px / 1.08 var(--font-display); /* added: a way to connect an AI */
   --type-way-title-tracking: -0.025em;
   --type-way-line: 400 17px / 1.45 var(--font-text);
-  --type-way-small-title: 800 24px / 1.08 var(--font-display); /* added: one of four of them */
+  --type-way-small-title: 800 24px / 1.08 var(--font-display); /* added: one of several of them */
+  --type-follow: 400 19px / 1.35 var(--font-text); /* added: a step of a way in, followed */
+  --type-follow-now: 700 19px / 1.35 var(--font-text); /* added: and the one going on */
   --type-button-big: 700 21px / normal var(--font-display); /* added: a screen's one big press */
   --type-wordmark-wall: 800 28px / 1 var(--font-display); /* added: the logo's word on the wall */
 
@@ -187,6 +190,8 @@
   --type-own-line: 400 16px / 1.45 var(--font-text);
   --type-own-small: 400 14px / 1.45 var(--font-text);
   --type-own-box: 700 20px / 1.2 var(--font-display);
+  --type-ask-answer: 700 21px / 1.42 var(--font-display); /* added: what their AI writes there */
+  --type-ask-answer-tracking: -0.012em;
   --type-app-title: 700 16px / 1.15 var(--font-display);
   --type-app-line: 400 13px / normal var(--font-text);
   --type-head-band: 800 40px / 1 var(--font-display); /* added: a working page's line in its band */
@@ -450,6 +455,11 @@
   --connect-card-min: 300px; /* added: the narrowest a card gets before the cards wrap */
   --theme-min: 220px; /* added: the narrowest a common question's card gets before they wrap */
   --icon-chatgpt: 18px;
+  --way-button: 232px; /* added: the ways' buttons, one width */
+  --way-button-snug: 216px; /* added: and in a small window */
+  --follow-mark: 32px; /* added: what stands before a step of a way in, in a row */
+  --follow-mark-step: 44px; /* added: and on a step of setup's */
+  --ended-bar: 8px; /* added: down the start of how one ended */
   --icon-chatgpt-mark: 32px; /* added: the logo above OpenAI's welcome title */
   --stop-mark: 11px; /* the icon's box; its square is 10/12 of it, as in the reference */
 
@@ -580,6 +590,7 @@
   --panel-text: #f3f5ff;
   --panel-muted: #a9b0d6;
   --panel-divider: #262a42;
+  --way-divider: #464a62;
   --row-hover: #1c2034;
   --control-border: #343954;
   --blank: #262b5e; /* paper at night: it stands where the page's own dark cards will */
@@ -661,6 +672,7 @@
   --panel-text: #0e0f1a;
   --panel-muted: #5b5f7a;
   --panel-divider: #eef0f6;
+  --way-divider: #caccd4;
   --row-hover: #f7f8fc;
   --control-border: #e3e5f0;
   --blank: #ffffff;

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Connection } from '../connection';
 import { DEFAULT_CAPABILITIES } from '../connections';
 import { SignInError } from './authorize';
-import { connectChatGpt } from './connect';
+import { chatGptConnection, connectChatGpt } from './connect';
 
 const SAM = { subject: 'user-sam', email: 'sam@example.com' };
 
@@ -84,20 +84,20 @@ describe('connecting a ChatGPT plan', () => {
     const { happened, saved, fetch, account, connections } = setUp(['gpt-sol', 'gpt-luna']);
     const told: string[] = [];
 
-    const { connection, identity } = await connectChatGpt(account, {
+    const { connection, waits } = await connectChatGpt(account, {
       connections,
       fetch,
       onSignedIn: ({ email }) => told.push(`signed in as ${String(email)}`),
     });
 
-    expect(identity).toEqual(SAM);
+    expect(waits).toBeUndefined();
     expect(connection).toMatchObject({ id: 'chatgpt', kind: 'chatgpt', model: 'gpt-sol' });
     expect(saved).toEqual([connection]);
     expect(told).toEqual(['signed in as sam@example.com']);
     expect(happened).toEqual(['signed in', 'listed models', 'tried gpt-sol']);
   });
 
-  it('moves past a model the plan refuses to the next, and stops at once on a used-up plan', async () => {
+  it('moves past a model the plan refuses to the next', async () => {
     const past = setUp(['gpt-sol', 'gpt-luna'], { 'gpt-sol': { status: 404 } });
     await expect(
       connectChatGpt(past.account, { connections: past.connections, fetch: past.fetch }),
@@ -106,16 +106,37 @@ describe('connecting a ChatGPT plan', () => {
       'tried gpt-sol',
       'tried gpt-luna',
     ]);
+  });
 
-    // OpenAI's code for a plan whose usage is used up: no other model on it would answer.
+  it('keeps the sign-in where the plan’s usage is used up, and says so, trying no other model', async () => {
+    // OpenAI's code for it: no other model on the plan would answer.
     const usedUp = setUp(['gpt-sol', 'gpt-luna'], {
       'gpt-sol': { status: 429, code: 'subscription_sharing_usage_limit_exceeded' },
     });
     await expect(
       connectChatGpt(usedUp.account, { connections: usedUp.connections, fetch: usedUp.fetch }),
-    ).rejects.toMatchObject({ kind: 'quota' });
+    ).resolves.toMatchObject({ connection: { model: 'gpt-sol' }, waits: { kind: 'quota' } });
     expect(usedUp.happened.filter((step) => step.startsWith('tried'))).toEqual(['tried gpt-sol']);
-    expect(usedUp.saved).toEqual([]);
+    expect(usedUp.saved).toMatchObject([{ id: 'chatgpt', model: 'gpt-sol' }]);
+  });
+
+  it('says each part as it starts, and can try again without signing in again', async () => {
+    const { happened, saved, fetch, account, connections } = setUp(['gpt-sol']);
+    const options = {
+      connections,
+      fetch,
+      onSignedIn: () => happened.push('said: signed in'),
+      onTrying: () => happened.push('said: trying'),
+    };
+    await connectChatGpt(account, options);
+    expect(happened).toEqual([
+      ...['signed in', 'said: signed in', 'listed models', 'said: trying', 'tried gpt-sol'],
+    ]);
+
+    happened.length = 0;
+    await chatGptConnection(account, options);
+    expect(happened).toEqual(['listed models', 'said: trying', 'tried gpt-sol']);
+    expect(saved).toHaveLength(2);
   });
 
   it('signing in again, tries the model they had first, while the plan still has it', async () => {

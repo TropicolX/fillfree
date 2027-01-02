@@ -18,7 +18,8 @@ export const KEYS_URL = 'https://openrouter.ai/api/v1/auth/keys';
 
 export type ConnectFailure =
   | 'no-access' // the browser didn't allow fillfree on OpenRouter's sites
-  | 'denied' // the person said no on OpenRouter's page, or closed it
+  | 'denied' // the person said no on OpenRouter's page
+  | 'closed' // the person closed OpenRouter's page before it was done
   | 'expired' // OpenRouter refused the code: wrong, used, or older than 10 minutes
   | 'failed' // the answer isn't for the sign-in fillfree started, or is broken
   | 'no-free-models'; // signed in, but the account's privacy settings leave no free model

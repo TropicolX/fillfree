@@ -11,7 +11,10 @@ import {
   providerFor,
   testConnection,
   type ProviderDeps,
+  type Trial,
 } from './connections';
+import { ProviderError, type ProviderErrorKind } from './errors';
+import { NotKeptError } from './not-kept';
 import type { ProviderKind } from './providers';
 import { scriptedProvider } from './scripted-provider';
 
@@ -247,6 +250,18 @@ describe('Connections', () => {
     expect((await connections.default())?.id).toBe('gemini');
   });
 
+  it('says it’s what couldn’t be kept where this computer keeps nothing more', async () => {
+    const full = new Connections(new SettingsRepository(db), {
+      get: () => Promise.resolve(undefined),
+      set: () => Promise.reject(new DOMException('No room.', 'QuotaExceededError')),
+      delete: () => Promise.resolve(),
+    });
+    const saving = full.save(connection('gemini'), 'gemini-key-not-real');
+    await expect(saving).rejects.toBeInstanceOf(NotKeptError);
+    await expect(saving).rejects.toMatchObject({ cause: { name: 'QuotaExceededError' } });
+    expect(await full.list()).toEqual([]);
+  });
+
   it('keeps only the key a connection was tested with: connecting again with none drops the old one', async () => {
     await connections.save(
       connection('compatible', { baseUrl: 'https://a.example.com/v1' }),
@@ -474,4 +489,41 @@ describe('testConnection', () => {
       kind: 'invalid-output',
     });
   });
+
+  const trial: Trial = {
+    messages: [{ role: 'user', content: 'Tell us a little about yourself.' }],
+    keep: (answer) => (answer.includes('!') ? undefined : answer.trim()),
+  };
+  const failing = (kind: ProviderErrorKind) => ({ error: new ProviderError(kind, 'Not this.') });
+
+  it('asks what it’s given in place of the plain question, and gives back what can be shown', async () => {
+    const provider = scriptedProvider([{ text: ' I plan ferries. ' }]);
+    await expect(testConnection(provider, undefined, trial)).resolves.toBe('I plan ferries.');
+    expect(provider.requests).toEqual([{ messages: trial.messages, thinking: 'off' }]);
+
+    // One that can't be shown still says the AI answers, so it's asked nothing more.
+    const loud = scriptedProvider([{ text: 'I love ferries!' }]);
+    await expect(testConnection(loud, undefined, trial)).resolves.toBeUndefined();
+    expect(loud.requests).toHaveLength(1);
+  });
+
+  it.each(['bad-request', 'refused', 'too-large'] as const)(
+    'asks the plain question of one that won’t do that (%s)',
+    async (kind) => {
+      const provider = scriptedProvider([failing(kind), { text: 'ready' }]);
+      await expect(testConnection(provider, undefined, trial)).resolves.toBeUndefined();
+      expect(provider.requests[1]?.messages).toEqual([
+        { role: 'user', content: 'Reply with the single word: ready' },
+      ]);
+    },
+  );
+
+  it.each(['auth', 'quota', 'network', 'overloaded', 'cancelled'] as const)(
+    'asks nothing more of one that isn’t answering (%s)',
+    async (kind) => {
+      const provider = scriptedProvider([failing(kind), { text: 'ready' }]);
+      await expect(testConnection(provider, undefined, trial)).rejects.toMatchObject({ kind });
+      expect(provider.requests).toHaveLength(1);
+    },
+  );
 });

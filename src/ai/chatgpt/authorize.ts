@@ -24,7 +24,8 @@ const REGISTRATION_CLIENT = 'dynamic_agent_client';
 
 export type SignInFailure =
   | 'no-access' // the browser didn't allow fillfree on OpenAI's sites
-  | 'denied' // the person said no on OpenAI's page, or closed it
+  | 'denied' // the person said no on OpenAI's page
+  | 'closed' // the person closed OpenAI's page before it was done
   | 'no-plan' // signed in, but the token can't use a ChatGPT plan
   | 'failed' // the answer doesn't belong to the sign-in fillfree started, or is broken
   | 'signed-out' // the session ended: it expired, or was revoked or disconnected in ChatGPT

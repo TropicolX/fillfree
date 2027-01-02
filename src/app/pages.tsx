@@ -4,7 +4,7 @@ import type { Connections } from '../ai/connections';
 import type { UsageLog } from '../ai/usage-log';
 import type { Shown } from '../errors/Failure';
 import type { SitesInUse } from '../permissions/sites-in-use';
-import type { SignIn } from './ai-sign-in/use-sign-in';
+import type { WayIn } from './ai-sign-in/way-in';
 import type { AllowanceToday } from './applications/allowance-words';
 import { ApplicationsPage, type Deleting } from './applications/ApplicationsPage';
 import type { InterviewsRead } from './interviews/interviews-read';
@@ -101,7 +101,7 @@ export interface PageServices {
   /** A new key for a connection, tried before it's kept, as settings' "Change key" does. */
   keyChange: KeyChange;
   /** Signing in again on a connection's own page, as settings does for one that's signed out. */
-  signInTo: (connection: Connection) => SignIn;
+  signInTo: (connection: Connection) => WayIn;
   /** A backup of everything fillfree keeps, as settings' "Your data" offers it. */
   data: DataServices;
   /** Opens setup's AI step from settings, which leads back to settings. */

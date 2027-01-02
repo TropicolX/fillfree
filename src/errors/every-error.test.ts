@@ -79,6 +79,13 @@ const NOT_ERRORS = new Map([
     'This computer can’t run it. fillfree checked for you.',
     'Chrome’s card on the AI step, saying the computer can’t run it before anything was asked of it',
   ],
+  ...['OpenAI', 'OpenRouter'].map(
+    (company) =>
+      [
+        `fillfree wasn’t given the go-ahead on ${company}’s page.`,
+        'they said no on the company’s own page: nothing went wrong, so it’s calm and has no code',
+      ] as const,
+  ),
   ['Add what wasn’t found', 'the profile step’s way to add what the resume didn’t have'],
   [
     'Setup wasn’t sure of these when it read your resume. They’re on the highlighter below.',

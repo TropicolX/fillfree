@@ -3,7 +3,7 @@ import { page, userEvent } from 'vitest/browser';
 import { ProviderError } from '../../ai/errors';
 import { FREE_CONNECTION_ID } from '../../ai/openrouter/free-connection';
 import type { Connection } from '../../ai/connection';
-import type { Outcome, SignIn } from '../ai-sign-in/use-sign-in';
+import type { Ending, WayIn } from '../ai-sign-in/way-in';
 import { connection, show, unmount } from './your-ai.fixture';
 
 /* The rows in settings' "Your AI" whose key or sign-in isn't here, as after a restore. */
@@ -27,38 +27,93 @@ const buttons = (row = rows().first()) =>
 const paint = (name: string, row = rows().first()) =>
   getComputedStyle(button(name, row).element()).backgroundColor;
 
-/** A sign-in the test takes from step to step, on a company's page that isn't there. */
-function led() {
+const STEPS = ['Sign in on OpenAI’s page', 'Check your plan', 'Write with it'];
+
+/**
+ * A sign-in the test takes from step to step, on a company's page that isn't there. `onUndo` is
+ * told when what it left behind is taken back.
+ */
+function led(onUndo: () => void = () => undefined) {
   const at: {
+    tab: (show: () => void) => void;
     check: () => void;
-    finish: (connection: Connection) => Promise<void>;
-    fail: (outcome: Outcome) => void;
-  } = { check: () => undefined, finish: () => Promise.resolve(), fail: () => undefined };
-  let outcome: Outcome | undefined;
-  const signIn: SignIn = {
-    signingIn: 'Finish signing in on OpenAI’s page.',
-    connect: ({ connections, signal, onChecking }) =>
+    write: () => void;
+    finish: (connection: Connection, waits?: Ending) => Promise<void>;
+    fail: (ending: Ending, why?: Error) => void;
+  } = {
+    tab: () => undefined,
+    check: () => undefined,
+    write: () => undefined,
+    finish: () => Promise.resolve(),
+    fail: () => undefined,
+  };
+  let ending: Ending | undefined;
+  const signIn: WayIn = {
+    steps: STEPS.map((words) => ({ words, title: words })),
+    connect: ({ connections, signal, onAt, onTab }) =>
       new Promise((resolve, reject) => {
-        const end = (why?: Outcome) => {
-          outcome = why;
-          reject(new Error('The sign-in ended.'));
-        };
+        ending = undefined;
+        onAt(0, { small: 'It’s in the next tab.' });
         signal.addEventListener('abort', () => {
-          end();
+          reject(new ProviderError('cancelled', 'Stopped.'));
         });
+        at.tab = onTab;
         at.check = () => {
-          onChecking('Signed in as ada@example.com. Checking your plan’s models.');
+          onAt(1, { small: 'Signed in as ada@example.com' });
         };
-        at.finish = async (connection) => {
+        at.write = () => {
+          onAt(2, { small: 'Signed in as ada@example.com' });
+        };
+        at.finish = async (connection, waits) => {
           await connections.save(connection);
-          resolve(connection);
+          ending = waits;
+          resolve({
+            connection,
+            ...(waits && { waits: new ProviderError('quota', 'None is left.') }),
+          });
         };
-        at.fail = end;
+        at.fail = (how, why = new ProviderError('unavailable', 'It didn’t answer.')) => {
+          ending = how;
+          reject(why);
+        };
       }),
-    outcomeOf: () => outcome,
+    endingOf: () => ending,
+    undo: () => {
+      onUndo();
+      return Promise.resolve();
+    },
   };
   return { at, signIn };
 }
+
+const USED_UP: Ending = {
+  title: 'You’ve reached your ChatGPT usage limit.',
+  body: 'You’re signed in, so there’s nothing to do again.',
+  code: 'E999',
+  ways: [
+    { href: 'https://example.com/usage', words: 'Manage usage' },
+    { does: 'go-on', words: 'Continue' },
+  ],
+};
+const UNREACHED: Ending = {
+  title: 'fillfree couldn’t reach OpenAI.',
+  body: 'Check your internet connection.',
+  code: 'E998',
+  ways: [
+    { does: 'again', words: 'Try again' },
+    { does: 'elsewhere', words: 'Pick another way' },
+  ],
+};
+const CLOSED: Ending = {
+  title: 'Nothing was connected.',
+  body: 'OpenAI’s page was closed before you signed in.',
+  isCalm: true,
+  ways: UNREACHED.ways,
+};
+/** The step a followed sign-in is on. */
+const step = () => document.querySelector('[aria-current="step"]')?.textContent;
+/** A row by what's in it, as a followed sign-in's steps are items of a list too. */
+const rowOf = (words: string) => page.getByRole('listitem').filter({ hasText: words }).first();
 const CHATGPT = 'Continue with ChatGPT';
 const name = (words: string) => page.getByText(words, { exact: true });
 const settled = () => new Promise((resolve) => setTimeout(resolve, 100));
@@ -79,39 +134,39 @@ describe('a signed-out AI in settings’ “Your AI”', () => {
     await expect.element(button(CHATGPT)).toHaveAccessibleDescription('Your ChatGPT plan');
   });
 
-  it('is signed in to again from its row, which says how far it is, and is back in use', async () => {
+  it('is signed in to again from its row, step by step, and is back in use', async () => {
     const { at, signIn } = led();
-    await page.viewport(1280, 900);
     const { asked } = show([PLAN], undefined, { signedOut: ['chatgpt'], signIn });
-    await expect.element(button(CHATGPT)).toBeVisible();
-    const height = () => rows().first().element().getBoundingClientRect().height;
-    const before = height();
     await userEvent.click(button(CHATGPT));
-    await expect
-      .element(rows().first())
-      .toMatchTextContent(/^Your ChatGPT plan Signed outFinish signing in on OpenAI’s page\.Stop$/);
     await expect.element(button('Stop')).toHaveFocus();
-    await expect.element(button('Stop')).toHaveAccessibleDescription('Your ChatGPT plan');
-    expect(height()).toBe(before);
+    expect(buttons()).toEqual(['Stop']);
+    expect(step()).toBe('Sign in on OpenAI’s pageIt’s in the next tab.');
     await expect
       .element(page.getByRole('status'))
-      .toHaveTextContent('Finish signing in on OpenAI’s page.');
+      .toHaveTextContent('Sign in on OpenAI’s page. It’s in the next tab.');
+    let wasShown = 0;
+    at.tab(() => {
+      wasShown += 1;
+    });
+    await userEvent.click(button('Show me the tab'));
+    expect(wasShown).toBe(1);
 
-    // Signed in: there's nothing to stop now, and it isn't signed out.
+    // Signed in, so it isn't signed out by its name.
+    button('Stop').element().focus();
     at.check();
     await expect
       .element(rows().first())
-      .toMatchTextContent(
-        /^Your ChatGPT plan Signed in as ada@example\.com\. Checking your plan’s models\.$/,
-      );
-    await expect.element(name('Your ChatGPT plan')).toHaveFocus();
-    expect(height()).toBe(before);
+      .toMatchTextContent(/^Your ChatGPT plan You’re signed in\./);
+    expect(step()).toBe('Check your planSigned in as ada@example.com');
+    await expect.element(button('Stop')).toHaveFocus();
+    await expect.element(button('Show me the tab')).not.toBeInTheDocument();
+    at.write();
+    await expect.poll(step).toMatch(/^Write with it/);
 
     await at.finish({ ...PLAN, model: 'gpt-luna' });
     await expect.element(page.getByText('In use')).toBeVisible();
     await expect.element(rows().first()).toMatchTextContent(/The model gpt-luna/);
     expect(buttons()).toEqual(['Change', 'Test it', 'Sign out']);
-    expect(height()).toBe(before);
     await expect
       .element(page.getByRole('status'))
       .toHaveTextContent('Your ChatGPT plan is connected again.');
@@ -147,15 +202,15 @@ describe('a signed-out AI in settings’ “Your AI”', () => {
     await expect.element(page.getByText('In use')).toBeVisible();
   });
 
-  it('leaves the keyboard where they’ve gone meanwhile', async () => {
+  it('leaves the keyboard where they’ve gone, as it moves on and as it’s back', async () => {
     const { at, signIn } = led();
     show([PLAN, OLLAMA], 'ollama', { signedOut: ['chatgpt'], signIn });
     await userEvent.click(button(CHATGPT));
     await expect.element(button('Stop')).toHaveFocus();
-    const elsewhere = button('Test it', rows().nth(1));
+    const elsewhere = button('Test it', rowOf('Ollama'));
     elsewhere.element().focus();
     at.check();
-    await expect.element(rows().first()).toMatchTextContent(/Checking your plan’s models/);
+    await expect.poll(step).toMatch(/^Check your plan/);
     await settled();
     await expect.element(elsewhere).toHaveFocus();
     await at.finish(PLAN);
@@ -164,105 +219,70 @@ describe('a signed-out AI in settings’ “Your AI”', () => {
     await expect.element(elsewhere).toHaveFocus();
   });
 
-  it('says under its row why a try didn’t connect, till the next one', async () => {
+  it('says under its row why a try didn’t connect, with the way on from there', async () => {
+    const { at, signIn } = led();
+    const { asked } = show([PLAN], undefined, { signedOut: ['chatgpt'], signIn });
+    await userEvent.click(button(CHATGPT));
+    at.fail(UNREACHED);
+    await expect.element(button('Try again')).toHaveFocus();
+    await expect.element(rows().first()).toMatchTextContent(/^Your ChatGPT plan Signed outSign in/);
+    expect(buttons()).toEqual(['Remove', 'Try again', 'Pick another way']);
+    await expect.element(page.getByText(/^E998/)).toBeVisible();
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('fillfree couldn’t reach OpenAI. Check your internet connection.');
+
+    await userEvent.click(button('Try again'));
+    await expect.element(button('Stop')).toHaveFocus();
+    await expect.element(page.getByText('fillfree couldn’t reach OpenAI.')).not.toBeInTheDocument();
+
+    // Their own no isn't an error, and has no code.
+    at.fail(CLOSED);
+    await expect.element(button('Try again')).toHaveFocus();
+    await expect.element(name('Nothing was connected.')).toBeVisible();
+    await expect.element(page.getByText(/^E9/)).not.toBeInTheDocument();
+    await userEvent.click(button('Pick another way'));
+    expect(asked.toConnect).toBe(1);
+  });
+
+  it('is one that works, saying why, where they’re signed in and no model could answer', async () => {
     const { at, signIn } = led();
     show([PLAN], undefined, { signedOut: ['chatgpt'], signIn });
     await userEvent.click(button(CHATGPT));
-    at.fail({
-      words: 'You’ve reached your ChatGPT usage limit.',
-      code: 'E999',
-      link: { label: 'Manage usage', href: 'https://example.com/usage' },
-    });
-    await expect.element(button(CHATGPT)).toHaveFocus();
-    await expect.element(rows().first()).toMatchTextContent(/Signed out/);
-    const why = page.getByRole('paragraph').filter({ hasText: 'reached your ChatGPT usage limit' });
-    await expect.element(why).toMatchTextContent(/limit\. Manage usage$/);
+    at.check();
+    await at.finish(PLAN, USED_UP);
+    await expect.element(page.getByText('In use')).toBeVisible();
+    await expect.element(rows().first()).not.toMatchTextContent(/Signed out/);
+    // Said as a test that failed is: there's nothing here to go on to.
+    expect(buttons()).toEqual(['Change', 'Test it', 'Sign out']);
+    await expect
+      .element(page.getByRole('paragraph').filter({ hasText: 'usage limit' }))
+      .toMatchTextContent(/nothing to do again\. Manage usage$/);
     await expect
       .element(page.getByRole('link', { name: 'Manage usage' }))
       .toHaveAttribute('href', 'https://example.com/usage');
     await expect.element(page.getByText(/^E999/)).toBeVisible();
-    const failed = getComputedStyle(why.element()).color;
-
-    await userEvent.click(button(CHATGPT));
-    await expect.element(why).not.toBeInTheDocument();
-    // Their own no isn't an error, and has no code.
-    at.fail({ words: 'Nothing was connected.', quiet: true });
-    const quiet = page.getByRole('paragraph').filter({ hasText: /^Nothing was connected\.$/ });
-    await expect.element(quiet.first()).toBeVisible();
-    expect(getComputedStyle(quiet.first().element()).color).not.toBe(failed);
-    await expect.element(page.getByText(/^E999/)).not.toBeInTheDocument();
-  });
-
-  it('is one that works, saying why, where they’re signed in and then no model answers', async () => {
-    const { at, signIn } = led();
-    let read = (): void => undefined;
-    const readAgain = () =>
-      new Promise<void>((resolve) => {
-        read = resolve;
-      });
-    const { begin } = show([PLAN], undefined, { signedOut: ['chatgpt'], signIn, readAgain });
-    await userEvent.click(button(CHATGPT));
-    begin('chatgpt');
-    at.check();
-    at.fail({
-      words: 'You’ve reached your ChatGPT usage limit.',
-      code: 'E999',
-      link: { label: 'Manage usage', href: 'https://example.com/usage' },
-    });
-    // It isn't signed out in between, nor says why twice.
-    await settled();
-    await expect
-      .element(rows().first())
-      .toMatchTextContent(/^Your ChatGPT plan Signed in as .* Checking your plan’s models\.$/);
-    read();
-    await expect.element(page.getByText('In use')).toBeVisible();
-    expect(buttons()).toEqual(['Change', 'Test it', 'Sign out']);
-    await expect.element(rows().first()).not.toMatchTextContent(/Signed out/);
-    const why = page.getByRole('paragraph').filter({ hasText: 'reached your ChatGPT usage limit' });
-    await expect.element(why).toMatchTextContent(/limit\. Manage usage$/);
-    await expect.element(page.getByRole('link', { name: 'Manage usage' })).toBeVisible();
-    await expect.element(page.getByText(/^E999/)).toBeVisible();
     await expect.element(name('Your ChatGPT plan')).toHaveFocus();
     await expect
       .element(page.getByRole('status'))
-      .toHaveTextContent('You’ve reached your ChatGPT usage limit.');
+      .toMatchTextContent(
+        /^Your ChatGPT plan is connected again\. You’ve reached your ChatGPT usage limit\./,
+      );
   });
 
-  it('says why no model answered though its row had turned meanwhile', async () => {
+  it('is one that works, saying why, where it ended without an answer but they’re signed in', async () => {
     const { at, signIn } = led();
     const { begin } = show([PLAN, GEMINI, OLLAMA], 'gemini', { signedOut: ['chatgpt'], signIn });
     await userEvent.click(button(CHATGPT));
     begin('chatgpt');
     at.check();
-    await userEvent.click(button('Use this one', rows().nth(2)));
+    // The list is read for another reason meanwhile, and the keyboard is on the one they chose.
+    await userEvent.click(button('Use this one', rowOf('Ollama')));
     await expect.element(button('Test it')).toBeVisible();
-    at.fail({ words: 'OpenAI didn’t answer.' });
-    await expect
-      .element(page.getByRole('paragraph').filter({ hasText: 'OpenAI didn’t answer.' }).first())
-      .toBeVisible();
-    await expect.element(rows().first()).toMatchTextContent(/OpenAI didn’t answer\.$/);
-    // The keyboard is on the one they chose, and stays.
+    at.fail(UNREACHED);
+    await expect.element(rows().first()).toMatchTextContent(/Check your internet connection\./);
     await settled();
     await expect.element(name('Ollama')).toHaveFocus();
-  });
-
-  it('works with nothing said under it where they press “Stop” just as they’re signed in', async () => {
-    const { signIn } = led();
-    const { begin, end } = show([PLAN], undefined, {
-      signIn,
-      test: () => Promise.reject(new ProviderError('auth', 'The session has ended.')),
-    });
-    end('chatgpt');
-    await userEvent.click(button('Test it'));
-    await userEvent.click(button(CHATGPT));
-    begin('chatgpt');
-    await userEvent.click(button('Stop'));
-    await expect
-      .element(rows().first())
-      .toMatchTextContent(/^Your ChatGPT planThe model gpt-sol ChangeTest itSign outIn use$/);
-    await expect
-      .element(page.getByRole('status'))
-      .toHaveTextContent('Your ChatGPT plan is connected again.');
   });
 
   it('leaves the keyboard where they’ve gone as a try fails', async () => {
@@ -270,44 +290,58 @@ describe('a signed-out AI in settings’ “Your AI”', () => {
     show([PLAN, OLLAMA], 'ollama', { signedOut: ['chatgpt'], signIn });
     await userEvent.click(button(CHATGPT));
     await expect.element(button('Stop')).toHaveFocus();
-    const elsewhere = button('Test it', rows().nth(1));
+    const elsewhere = button('Test it', rowOf('Ollama'));
     elsewhere.element().focus();
-    at.fail({ words: 'OpenAI didn’t answer.' });
-    await expect.element(button(CHATGPT)).toBeVisible();
+    at.fail(UNREACHED);
+    await expect.element(button('Try again')).toBeVisible();
     await settled();
     await expect.element(elsewhere).toHaveFocus();
-
-    // And comes back to the button from its row's name, where it waited for the models.
-    await userEvent.click(button(CHATGPT));
-    at.check();
-    await expect.element(name('Your ChatGPT plan')).toHaveFocus();
-    at.fail({ words: 'OpenAI didn’t answer.' });
-    await expect.element(button(CHATGPT)).toHaveFocus();
   });
 
-  it('says why under it as it is, where the list can’t be read again', async () => {
-    const { at, signIn } = led();
-    const { begin } = show([PLAN], undefined, { signedOut: ['chatgpt'], signIn, reads: 1 });
-    await userEvent.click(button(CHATGPT));
-    begin('chatgpt');
-    at.fail({ words: 'OpenAI didn’t answer.' });
-    await expect.element(button(CHATGPT)).toHaveFocus();
-    await expect.element(rows().first()).toMatchTextContent(/OpenAI didn’t answer\.$/);
-  });
-
-  it('is as it was once they press “Stop”', async () => {
-    const { signIn } = led();
+  it('is as it was once they press “Stop”, with what the sign-in left taken back', async () => {
+    let undone = 0;
+    const { at, signIn } = led(() => {
+      undone += 1;
+    });
     show([PLAN], undefined, { signedOut: ['chatgpt'], signIn });
     await userEvent.click(button(CHATGPT));
+    at.check();
+    await expect.poll(step).toMatch(/^Check your plan/);
     await userEvent.click(button('Stop'));
     await expect.element(button(CHATGPT)).toHaveFocus();
     expect(buttons()).toEqual(['Remove', CHATGPT]);
     await expect
       .element(rows().first())
-      .toMatchTextContent(/Sign in again and fillfree can use it\./);
+      .toMatchTextContent(/Signed outSign in again and fillfree can use it\./);
     await expect
       .element(page.getByRole('status'))
       .toHaveTextContent('Stopped. Nothing was connected.');
+    expect(undone).toBe(1);
+  });
+
+  it('takes the sign-in back where they have no plan to use, as it’s no use to them', async () => {
+    let undone = 0;
+    const { at, signIn } = led(() => {
+      undone += 1;
+    });
+    show([PLAN], undefined, { signedOut: ['chatgpt'], signIn });
+    await userEvent.click(button(CHATGPT));
+    at.check();
+    at.fail(
+      {
+        title: 'This account has no Plus or Pro plan.',
+        body: 'fillfree can only use a ChatGPT account that has one.',
+        ways: [
+          { does: 'free', words: 'Use free models' },
+          { does: 'account', words: 'Sign in with another account' },
+        ],
+      },
+      new ProviderError('auth', 'There’s no plan.'),
+    );
+    // Only what this page can do is offered.
+    await expect.element(button('Sign in with another account')).toHaveFocus();
+    expect(buttons()).toEqual(['Remove', 'Sign in with another account']);
+    expect(undone).toBe(1);
   });
 
   it('is back though the list can’t be read again, without what a test said before', async () => {
