@@ -94,6 +94,8 @@ export function ConnectPage({
       {isTyping && (
         <form
           ref={form}
+          // What was refused may be tried again as it is.
+          noValidate
           className={`${styles['card'] ?? ''} ${step['comes'] ?? ''}`}
           onSubmit={(event) => {
             event.preventDefault();

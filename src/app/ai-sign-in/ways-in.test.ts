@@ -254,12 +254,14 @@ describe('Chrome’s built-in AI', () => {
     chrome(gone, downloads, ready);
     const way = chromeAiWayIn(true);
     await go(way);
+    expect(way.steps[0]?.words).toBe('It’s on this computer');
     expect((await go(way)).map(([step, going]) => [step, going?.small])).toEqual([
       [0, 'Checking it’s still here.'],
       [0, '40% downloaded.'],
       [0, 'Chrome is unpacking it. This can take a minute.'],
       [1, undefined],
     ]);
+    expect(way.steps[0]?.words).toBe('Download it to this computer');
   });
 });
 

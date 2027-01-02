@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { CHATGPT_SITES } from '../src/ai/chatgpt/account';
 import { test as base, expect } from './fixtures';
 import { startMockOpenAi, type MockOpenAi } from './mock-openai';
-import { putSetting, storedSetting } from './onboarding-steps';
+import { giveResume, putSetting, storedSetting } from './onboarding-steps';
 import { livesInSettings } from './provider-life';
 import { clearStore, readStore } from './storage';
 
@@ -246,4 +246,61 @@ test('leads to OpenAI\'s "Manage usage" when the plan\'s usage is used up, and s
     expect.objectContaining({ id: 'chatgpt' }),
   ]);
   await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeVisible();
+});
+
+test.describe('with a resume read', () => {
+  /** The employer's question on the desk, with what's under it. */
+  const sheet = (page: Page) =>
+    page.locator('[data-is]').filter({ hasText: 'Tell us a little about yourself.' });
+
+  /** Connects the plan, whose model says `answer` to the first thing it's asked. */
+  const connect = async (page: Page, extensionId: string, answer: string) => {
+    const asked: string[] = [];
+    await page.route('https://api.openai.com/v1/responses', async (route) => {
+      asked.push(route.request().postData() ?? '');
+      const content = [{ type: 'output_text', text: answer }];
+      const response = { status: 'completed', output: [{ type: 'message', content }] };
+      const events = [
+        { type: 'response.output_text.delta', delta: answer },
+        { type: 'response.completed', response: { model: 'gpt-sol', ...response } },
+      ];
+      await route.fulfill({
+        contentType: 'text/event-stream',
+        body: events
+          .map((each) => `event: ${each.type}\ndata: ${JSON.stringify(each)}\n\n`)
+          .join(''),
+      });
+    });
+    await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+    await giveResume(page, 'alex-rivera.pdf');
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await expect(sheet(page)).toHaveAttribute('data-is', 'waiting');
+    await chatGpt(page).getByRole('button', { name: 'Continue with ChatGPT' }).click();
+    await isConnected(page);
+    // Asked once: it’s how the connection’s tested, too.
+    const first = asked.filter((each) => each.includes('Tell us a little about yourself.'));
+    expect(first).toHaveLength(1);
+    expect(first[0]).toContain('Parcel');
+  };
+
+  test('the first answer is written from it, onto the page', async ({ page, extensionId }) => {
+    const answer = 'I’m a senior product designer at Parcel, where I led the checkout redesign.';
+    await connect(page, extensionId, answer);
+    await expect(sheet(page)).toHaveAttribute('data-is', 'here');
+    await expect(sheet(page)).toContainText(answer);
+    await expect(sheet(page)).toContainText('Written from your resume');
+  });
+
+  test('one the resume doesn’t bear out isn’t shown, and it’s connected all the same', async ({
+    page,
+    extensionId,
+  }) => {
+    await connect(
+      page,
+      extensionId,
+      'I’m a senior product designer at Kelpline, where I won 9 awards.',
+    );
+    await expect(sheet(page)).toHaveAttribute('data-is', 'waiting');
+    await expect(page.getByText('Kelpline')).toHaveCount(0);
+  });
 });

@@ -2,7 +2,6 @@ import { useId, useState } from 'react';
 import { pastedKey } from '../../ai/change-key';
 import type { Connection } from '../../ai/connection';
 import { toProviderError } from '../../ai/errors';
-import { NotKeptError } from '../../ai/not-kept';
 import { PROVIDERS } from '../../ai/providers';
 import { Button } from '../../ui/components/Button';
 import { NeedsInternet } from '../../ui/components/Offline';
@@ -109,8 +108,7 @@ function Paste({ connection, isMissing, changeKey, limit, onChanged, onClose }: 
       onFailed: (error, isLate) => {
         const failed = failureWords(error, connection, isLate, 'pasting');
         // A refused key is said on the field they typed it in, with no code: it's theirs to change.
-        const isKey = !isLate && !(error instanceof NotKeptError);
-        if (isKey && toProviderError(error).kind === 'auth') setRefused(failed.words);
+        if (toProviderError(error).kind === 'auth') setRefused(failed.words);
         else setProblem(failed);
       },
     });
@@ -126,6 +124,8 @@ function Paste({ connection, isMissing, changeKey, limit, onChanged, onClose }: 
       {shown ?? (
         <form
           className={styles['form']}
+          // A key that was refused may be tried again as it is.
+          noValidate
           onSubmit={(event) => {
             event.preventDefault();
             use();

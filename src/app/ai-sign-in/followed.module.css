@@ -204,6 +204,10 @@
   font: var(--type-own-title);
 }
 
+.ended[data-size='row'] {
+  gap: var(--space-1);
+}
+
 .ended[data-size='row'] > .why {
   font: var(--type-body-wrap);
 }

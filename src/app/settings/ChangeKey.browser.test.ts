@@ -130,6 +130,10 @@ describe('settings’ “Change key”', () => {
     // What they typed is there to be put right, with the keyboard on it.
     await expect.element(field()).toHaveValue(NEW);
     await expect.element(field()).toHaveFocus();
+    // Nor is it held to it: the same one can be tried again.
+    await userEvent.click(keep());
+    await expect.poll(() => seen.tried.map(({ key }) => key)).toEqual([NEW, NEW]);
+    await expect.element(field()).toHaveAccessibleDescription(/didn’t accept/);
     // Typing again clears what the last try said.
     await userEvent.fill(field(), `${NEW}-again`);
     await expect.element(field()).not.toHaveAccessibleDescription(/didn’t accept/);
@@ -148,6 +152,8 @@ describe('settings’ “Change key”', () => {
         'Gemini is busy right now. This is on Gemini’s side. Try again in a few minutes.',
       );
     await expectReportIt('E208', 'settings');
+    // It’s said where it’s shown, once.
+    await expect.element(dialog().getByRole('status')).toHaveTextContent('');
   });
 
   it('lets a server that may ask for no key be left with none', async () => {
@@ -184,7 +190,12 @@ describe('settings’ “Change key”', () => {
 
   it('follows the try where the field was, and brings it back as it was on “Stop”', async () => {
     const seen = show(connection('openai', 'openai', 'gpt-sol'), {
-      changeKey: () => new Promise(() => undefined),
+      changeKey: (_, __, signal) =>
+        new Promise<undefined>((_resolve, reject) => {
+          signal.addEventListener('abort', () => {
+            reject(signal.reason as Error);
+          });
+        }),
     });
     await userEvent.fill(field(), NEW);
     // By the keyboard, from the field.
@@ -206,6 +217,9 @@ describe('settings’ “Change key”', () => {
     await expect.element(dialog().getByRole('status')).toHaveTextContent('Stopped.');
     expect(seen.tried[0]?.signal.aborted).toBe(true);
     expect([seen.changed, seen.closed]).toEqual([[], 0]);
+    // Their own doing, so it’s no failure.
+    await new Promise((settled) => setTimeout(settled, 0));
+    expect(dialog().getByRole('alert').elements()).toHaveLength(0);
   });
 
   it.each([

@@ -3,7 +3,7 @@ import type { Connection } from '../../ai/connection';
 import { DEFAULT_CAPABILITIES, testConnection } from '../../ai/connections';
 import { ProviderError } from '../../ai/errors';
 import { endingOf } from './endings';
-import type { Going, WayIn } from './way-in';
+import type { Going, WayIn, WayStep } from './way-in';
 
 const CONNECTION: Connection = {
   id: 'chrome-ai',
@@ -18,6 +18,10 @@ const downloading = (fraction: number): Going =>
     ? { small: `${String(Math.round(fraction * 100))}% downloaded.`, done: fraction }
     : { small: 'Chrome is unpacking it. This can take a minute.' };
 
+const IS_HERE: WayStep = { words: 'It’s on this computer', title: 'trying it out.' };
+const COMES: WayStep = { words: 'Download it to this computer', title: 'getting it here.' };
+const TRIED: WayStep = { words: 'Write with it', title: 'trying it out.' };
+
 /**
  * Chrome's built-in AI (SPEC 2.3, provider 3): downloaded to this computer where it isn't here yet,
  * then tried, and kept once it has answered.
@@ -25,13 +29,12 @@ const downloading = (fraction: number): Going =>
 export const chromeAiWayIn = (isHere: boolean): WayIn => {
   /** Whether it can be tried without a look at Chrome first, which may drop it to make room. */
   let here = isHere;
+  /** How this try starts: one that failed may have been for Chrome having dropped it. */
+  let first = isHere ? IS_HERE : COMES;
   return {
-    steps: [
-      here
-        ? { words: 'It’s on this computer', title: 'trying it out.' }
-        : { words: 'Download it to this computer', title: 'getting it here.' },
-      { words: 'Write with it', title: 'trying it out.' },
-    ],
+    get steps() {
+      return [first, TRIED];
+    },
     connect: ({ connections, signal, trial, onAt }) => {
       const api = browserLanguageModel();
       if (api === undefined) {
@@ -47,6 +50,7 @@ export const chromeAiWayIn = (isHere: boolean): WayIn => {
         return { connection: CONNECTION, wrote };
       };
       if (here) return tryIt();
+      first = COMES;
       onAt(0, isHere ? { small: 'Checking it’s still here.' } : downloading(0));
       // Chrome starts a download only while handling the person's press, so this comes first.
       return downloadChromeAi(

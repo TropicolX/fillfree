@@ -181,7 +181,9 @@ test('gets the model again on “Try again”, if Chrome dropped it since', asyn
 
   await card(page).getByRole('button', { name: 'Use it' }).click();
   await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.getByRole('listitem').first()).toContainText('40% downloaded.');
+  await expect(page.getByRole('listitem').first()).toHaveText(
+    'Download it to this computer40% downloaded.',
+  );
   await isConnected(page);
 });
 

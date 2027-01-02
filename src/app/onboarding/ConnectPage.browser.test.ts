@@ -120,6 +120,11 @@ describe('connecting an AI by what’s typed', () => {
     // Heard with the field: said beside it too, it would be read out twice.
     const words = page.getByText('They didn’t accept this key.', { exact: false });
     expect(words.elements()).toHaveLength(1);
+    // The same one can be tried again, as where it’s only been let in since.
+    await press('Find my models');
+    await expect.poll(() => it.tries.length).toBe(2);
+    it.fail(REFUSED, 'auth');
+    await expect.element(key()).toHaveAttribute('aria-invalid', 'true');
     await userEvent.type(key(), '2');
     await expect.element(key()).not.toHaveAttribute('aria-invalid', 'true');
   });

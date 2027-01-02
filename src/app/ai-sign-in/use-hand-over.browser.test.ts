@@ -58,6 +58,11 @@ const press = (name: string) => {
 };
 
 describe('the keyboard, as a way in moves on', () => {
+  it('isn’t taken as the place opens', () => {
+    show();
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it('is on “Stop” at each step, on the first way on where it ended, and back where it began', () => {
     const to = show();
     press('Connect it');
