@@ -112,7 +112,10 @@ export function listedWayIn({
       return {
         ...ending,
         ...(toProviderError(error).kind === 'quota' && {
-          body: `Add credit with ${PROVIDERS[kind].name}, then try again.`,
+          body:
+            kind === 'gemini'
+              ? `It resets at midnight Pacific time. Try again then, or pick another ${isModel ? 'model' : 'way'}.`
+              : `Add credit with ${PROVIDERS[kind].name}, then try again.`,
         }),
         ways: isModel ? [AGAIN, ANOTHER, ELSEWHERE] : waysOn,
       };

@@ -302,6 +302,36 @@ describe('once it’s over', () => {
       expect(onConnected).toHaveBeenCalledExactlyOnceWith({ connection: FREE });
     });
 
+    it('tries the free models again once they’re what it’s about, not ChatGPT', async () => {
+      const [theirs, instead] = [led(CHATGPT), led(FREE)];
+      show({
+        ...{ back, coming: HERE },
+        ...{ wayBack: () => theirs.way, freeWay: () => instead.way },
+      });
+      await button('Continue with ChatGPT').click();
+      theirs.fail(NO_PLAN);
+      await button('Use free models').click();
+      instead.fail({ ...NO_PLAN, ways: [{ does: 'again', words: 'Try again' }] });
+      await button('Try again').click();
+      await expect.poll(() => instead.tries.length).toBe(2);
+      await button('Stop').click();
+      await button('connect it again').click();
+      await expect.poll(() => instead.tries.length).toBe(3);
+      expect(theirs.tries).toHaveLength(1);
+    });
+
+    it('is still connected after a try at one that couldn’t answer is stopped', async () => {
+      const theirs = led(CHATGPT);
+      show({ back, coming: HERE, wayBack: () => theirs.way });
+      await button('Continue with ChatGPT').click();
+      theirs.finish({ ...NO_PLAN, ways: [{ does: 'again', words: 'Try now' }] });
+      await button('Try now').click();
+      await button('Stop').click();
+      await expect.element(wayOn()).toBeVisible();
+      expect(fields()).toContain('Your AI: ChatGPT');
+      await expect.element(page.getByText(/signed out/)).not.toBeInTheDocument();
+    });
+
     it('puts away that the jobs couldn’t be had while it’s followed, and says so again after', async () => {
       show({ back, coming: { status: 'failed', told: undefined }, ...ways });
       const problem = page.getByText(/^the job board couldn’t be reached\. /);

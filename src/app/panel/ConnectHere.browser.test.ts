@@ -187,6 +187,26 @@ describe('with no AI to go on with', () => {
     expect(done).toEqual(['back']);
   });
 
+  it('has the ways in again after one that can’t answer yet, stopped or turned from', async () => {
+    const { openRouter } = show('none-connected');
+    await button('Connect OpenRouter').click();
+    openRouter.finish({ ...BUSY, ways: [...BUSY.ways, ...CLOSED.ways.slice(1)] });
+    await expect.element(button('Continue')).toHaveFocus();
+    // "Continue" is the way back to the form here, so there isn't a second one.
+    expect(names()).toEqual(['Continue', 'Try now', 'Pick another way']);
+    await button('Pick another way').click();
+    await expect.element(button('Continue with ChatGPT')).toBeVisible();
+    await expect.element(button('Back to the form')).toBeVisible();
+
+    await button('Connect OpenRouter').click();
+    openRouter.finish(BUSY);
+    await button('Try now').click();
+    await button('Stop').click();
+    await expect.element(button('Continue with ChatGPT')).toBeVisible();
+    await expect.element(button('Back to the form')).toBeVisible();
+    expect(openRouter.undone).toEqual([]);
+  });
+
   it('says once that it’s their ChatGPT plan, before the run goes on', async () => {
     const { done, chatGpt } = show('none-connected', { seenNotice: false });
     await button('Continue with ChatGPT').click();

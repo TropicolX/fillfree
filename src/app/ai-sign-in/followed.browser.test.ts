@@ -233,9 +233,34 @@ describe('how it ended', () => {
     await expect.element(page.getByRole('button', { name: 'Stop' })).toBeVisible();
     await press('Stop');
     await expect.poll(() => said.at(-1)).toBe('Stopped.');
+    await expect.element(page.getByText('It’s here.')).toBeVisible();
     await press('Leave it');
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(it.undone).toEqual([]);
+  });
+
+  it('keeps it where the next try fails too, unless the sign-in itself is refused', async () => {
+    const it = led();
+    show(it.way, ['again', 'go-on']);
+    await press('Connect it');
+    it.finish(BUSY);
+    await press('Try now');
+    it.fail({ ...BUSY, title: 'The network went.' });
+    await expect.element(page.getByText('The network went.')).toBeVisible();
+    await expect.element(page.getByText('It’s here.')).toBeVisible();
+    await press('Leave it');
+    await expect.element(page.getByText('The network went.')).not.toBeInTheDocument();
+    // They're back at what there was to choose from, and still signed in.
+    await expect.element(page.getByText('It’s here.')).not.toBeInTheDocument();
+    expect(it.undone).toEqual([]);
+
+    await press('Connect it');
+    it.finish(BUSY);
+    await press('Try now');
+    it.fail(NO_PLAN, 'auth');
+    await expect.element(page.getByText('This account has no plan.')).toBeVisible();
+    await expect.element(page.getByText('It’s here.')).not.toBeInTheDocument();
+    expect(it.undone).toEqual([4]);
   });
 
   it('leaves one that’s connected as it is, where they turn from it at once', async () => {

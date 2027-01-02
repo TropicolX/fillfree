@@ -57,7 +57,7 @@ export function useWayIn({
   say: (words: string) => void;
 }): {
   now: Standing | undefined;
-  /** It has answered, and what comes of that is the place's to show. */
+  /** It's connected by this way in, and what comes of that is the place's to show. */
   isBack: boolean;
   /** Call it straight from the press. */
   start: (way: WayIn) => void;
@@ -124,8 +124,11 @@ export function useWayIn({
           if (isLeft || isRefused) await undo(way);
           if (!isOn()) return;
           running.current = undefined;
-          const ending = way.endingOf(error, false);
-          setNow(ending && { is: 'ended', way, ending, isKept: false });
+          // One that was connected still is, unless it's the sign-in itself that was refused.
+          const isKept = wasKept && !isRefused;
+          const ending = way.endingOf(error, isKept);
+          setNow(ending && { is: 'ended', way, ending, isKept });
+          setBack(isKept);
           say(ending === undefined ? 'Stopped.' : aloud(ending));
           if (ending) onEnded?.(ending);
         },
@@ -136,11 +139,13 @@ export function useWayIn({
     running.current?.controller.abort();
     running.current = undefined;
     setNow(undefined);
+    setBack(isTriedAgain);
     say(isTriedAgain ? 'Stopped.' : 'Stopped. Nothing was connected.');
   };
   const leave = () => {
     if (now?.is === 'ended' && !now.isKept) void undo(now.way);
     setNow(undefined);
+    setBack(false);
   };
   return { now, isBack, start, stop, leave };
 }

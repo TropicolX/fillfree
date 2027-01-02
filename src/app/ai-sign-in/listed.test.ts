@@ -202,6 +202,25 @@ describe('an AI by its key', () => {
     });
   });
 
+  it('says when a day’s limit ends, as there’s no credit to add', async () => {
+    answers(failing('quota'));
+    const way = keyWayIn('gemini', KEY);
+    const { error } = await go(way);
+    expect(said(way.endingOf(error, false))).toMatchObject({
+      says: 'Gemini’s daily limit is used up. It resets at midnight Pacific time. Try again then, or pick another model.',
+      code: 'E206',
+      ways: ['Try again', 'Pick another model', 'Pick another way'],
+    });
+    vi.mocked(listModels).mockResolvedValue([LARK]);
+    answers(failing('quota'));
+    const only = keyWayIn('gemini', KEY);
+    const went = await go(only);
+    expect(said(only.endingOf(went.error, false))).toMatchObject({
+      says: 'Gemini’s daily limit is used up. It resets at midnight Pacific time. Try again then, or pick another way.',
+      ways: ['Try again', 'Pick another way'],
+    });
+  });
+
   it('says so where the key has no models to use, and takes another', async () => {
     vi.mocked(listModels).mockResolvedValue([]);
     const way = keyWayIn('openai', KEY);

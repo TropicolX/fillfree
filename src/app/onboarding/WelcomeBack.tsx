@@ -193,8 +193,8 @@ export function WelcomeBack({
   const filled = useEased(isHere ? 1 : share);
   const isWaiting = coming !== undefined && !hasFailed && !(isHere && filled === 1);
   const isLate = useIsLate(isWaiting, late);
-  // One for as long as the page is here: it knows who has signed in by it.
-  const [way] = useState(() => signedOut && wayBack(signedOut));
+  // Kept for as long as it's the way back: it knows who has signed in by it.
+  const [way, setWay] = useState(() => signedOut && wayBack(signedOut));
   /** Which AI it's about: theirs, or the free models once an account turned out to have no plan. */
   const [kind, setKind] = useState(signedOut?.kind);
   const [said, setSaid] = useState('');
@@ -272,8 +272,10 @@ export function WelcomeBack({
                   again: connect,
                   account: connect,
                   free: () => {
+                    const instead = freeWay();
                     setKind('openrouter');
-                    start(freeWay());
+                    setWay(instead);
+                    start(instead);
                   },
                   'go-on': onDashboard,
                 }}

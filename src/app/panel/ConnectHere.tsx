@@ -77,11 +77,14 @@ export function ConnectHere({
     };
   }, [connections]);
   const [said, setSaid] = useState('');
+  /** It has answered: what they'd asked for goes on, and there's nothing left to press. */
+  const [hasAnswered, setAnswered] = useState(false);
   const plan = usePlanNotice(settings);
-  const { now, isBack, start, stop, leave } = useWayIn({
+  const { now, start, stop, leave } = useWayIn({
     ...{ connections, say: setSaid },
     onConnected: (made) => {
       if (made.waits !== undefined) return;
+      setAnswered(true);
       const isTheirs = made.connection.id === theirs?.signedOut?.id;
       void (isTheirs ? Promise.resolve() : putInUse(connections, made)).then(() => {
         if (made.connection.id === CHATGPT_CONNECTION_ID) plan.before(onConnected);
@@ -102,6 +105,8 @@ export function ConnectHere({
   const free = () => {
     start(ways.openRouter());
   };
+  /** Nothing's going on, and nothing said of how it ended has its own way back to the form. */
+  const isLeftToThem = !hasAnswered && (now === undefined || (now.is === 'ended' && !now.isKept));
   const choices =
     signedOut === undefined ? (
       <WaysIn
@@ -155,7 +160,7 @@ export function ConnectHere({
             }}
           />
         )}
-        {now === undefined && !isBack && theirs !== undefined && (
+        {now === undefined && !hasAnswered && theirs !== undefined && (
           <>
             {choices}
             <Button variant="link" onPress={openOthers}>
@@ -166,7 +171,7 @@ export function ConnectHere({
       </div>
       {plan.notice}
       {said !== '' && <Told key={said}>{said}</Told>}
-      {now?.is !== 'going' && !isBack && (
+      {isLeftToThem && (
         <PanelFooter pinned>
           <Button
             ref={back}
