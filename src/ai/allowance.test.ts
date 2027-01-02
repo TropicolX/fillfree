@@ -115,9 +115,12 @@ describe('what’s left of each free AI’s allowance today', () => {
     ]);
   });
 
-  it('leaves out an AI on the person’s own computer, which has no daily allowance', async () => {
+  it('leaves out an AI on the person’s own computer and a Claude plan, which have no daily allowance', async () => {
     const { given } = sources(
-      [connection('ollama', 'ollama'), connection('nano', 'chrome-ai'), google],
+      [
+        ...[connection('ollama', 'ollama'), connection('nano', 'chrome-ai')],
+        ...[connection('desktop', 'desktop'), google],
+      ],
       {
         counts: { [PACIFIC_DAY]: [total('google', 3)] },
       },

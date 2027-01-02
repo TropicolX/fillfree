@@ -54,6 +54,24 @@ describe('describeError', () => {
     },
   );
 
+  it.each([
+    ['unavailable', 'closed', 'Claude isn’t open', 'retry'],
+    ['unavailable', 'away', 'Claude isn’t answering for fillfree', 'settings'],
+    ['unavailable', 'stopped', 'Claude stopped partway', 'retry'],
+    ['unavailable', 'passed-over', 'Claude didn’t answer that one', 'retry'],
+    ['unavailable', 'older', 'Claude has an older fillfree', 'settings'],
+    ['auth', 'refused', 'Claude doesn’t know this fillfree any more', 'settings'],
+  ] as const)(
+    'tells why Claude’s own app didn’t answer, and what to do: %s, %s',
+    (kind, code, title, action) => {
+      const error = new ProviderError(kind, kind, { code });
+      expect(describeError(error, { kind: 'desktop' })).toMatchObject({
+        title,
+        action: { kind: action },
+      });
+    },
+  );
+
   it('sends a ChatGPT usage limit to "Manage usage", as OpenAI asks', () => {
     expect(describeError(err('quota'), { kind: 'chatgpt' }).action).toEqual({
       kind: 'link',

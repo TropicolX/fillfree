@@ -80,6 +80,7 @@ export function aiWords(
 function entryFor(error: ProviderError, provider: ProviderRef): AiErrorName | undefined {
   switch (error.kind) {
     case 'auth':
+      if (provider.kind === 'desktop') return 'claudeForgot';
       if (provider.kind !== 'chatgpt') return 'keyRefused';
       // OpenAI: explain it, and don't send the person through a sign-in that can't change it.
       return error.details.code === 'subscription_sharing_user_not_eligible'
@@ -107,11 +108,23 @@ function entryFor(error: ProviderError, provider: ProviderRef): AiErrorName | un
     case 'too-large':
       return 'tooLarge';
     case 'unavailable':
+      if (provider.kind === 'desktop') return DESKTOP.get(error.details.code) ?? 'unavailable';
       return provider.kind === 'chrome-ai' ? 'chromeAiUnavailable' : 'unavailable';
     case 'cancelled':
       return undefined;
   }
 }
+
+/** Why Claude's desktop app didn't answer, each with something else to do about it. */
+const DESKTOP = new Map<string | undefined, AiErrorName>([
+  ['closed', 'claudeClosed'],
+  ['away', 'claudeAway'],
+  ['stopped', 'claudeStopped'],
+  ['passed-over', 'claudePassedOver'],
+  ['older', 'claudeOlder'],
+]);
+/** What another try may put right, once Claude is open. The rest is in settings. */
+const DESKTOP_AGAIN = new Set<string | undefined>(['closed', 'stopped', 'passed-over']);
 
 /** The one button a failure offers. */
 function actionFor(error: ProviderError, provider: ProviderRef): ErrorAction | undefined {
@@ -131,11 +144,14 @@ function actionFor(error: ProviderError, provider: ProviderRef): ErrorAction | u
     case 'timeout':
     case 'invalid-output':
       return retry;
+    case 'unavailable':
+      return provider.kind === 'desktop' && DESKTOP_AGAIN.has(error.details.code)
+        ? retry
+        : settings;
     case 'bad-request':
     case 'model-not-found':
     case 'refused':
     case 'too-large':
-    case 'unavailable':
       return settings;
     case 'cancelled':
       return undefined;

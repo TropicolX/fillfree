@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { START } from './folder.ts';
 import type { Ask, Hub } from './hub.ts';
+import { DOOR_VERSION } from './ports.ts';
 import { proofOf } from './proof.ts';
 import { answerSession, MOST_TEXT } from './session.ts';
 
@@ -28,12 +29,9 @@ export interface DoorFacts {
 /** The words that start a session, alone on their line. */
 const STARTS = new RegExp(`^${START}\\s*$`, 'm');
 
-/** What fillfree is told of this program. Raised where what's said between the two changes. */
-export const DOOR_VERSION = 1;
-
 /** The most that's read of one request, in bytes: more than a question may hold in any script. */
 const MOST_BYTES = 2_000_000;
-/** How long fillfree's own ask stays open. It asks again after, so nothing hangs on one connection. */
+/** How long fillfree's own ask stays open, unless it says less. It asks again after, so nothing hangs on one connection. */
 const ASK_STAYS = 20_000;
 
 const same = (given: string, wanted: string) => {
@@ -74,6 +72,12 @@ function askIn(body: unknown): Ask {
   const shape = schema === undefined ? '' : JSON.stringify(schema);
   if (text.length + shape.length > MOST_TEXT) throw new Refused(413);
   return { id, text, ...(schema !== undefined && { schema }) };
+}
+
+/** How long it's to wait for the answer. */
+function withinIn(body: unknown): number {
+  const { within } = (body ?? {}) as { within?: unknown };
+  return typeof within === 'number' && within >= 0 ? Math.min(within, ASK_STAYS) : ASK_STAYS;
 }
 
 /** What whoever knocks wants proved: new every time, so an answer is no use a second time. */
@@ -148,7 +152,7 @@ export function openDoor({ hub, pairs, sessionKey, folder, onOff }: DoorFacts): 
         response.on('close', () => {
           gone.abort();
         });
-        const got = await hub.ask(askIn(body), ASK_STAYS, gone.signal);
+        const got = await hub.ask(askIn(body), withinIn(body), gone.signal);
         if (!gone.signal.aborted) reply(got ?? { is: 'open', standing: hub.standing() });
         return;
       }

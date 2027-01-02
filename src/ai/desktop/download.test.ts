@@ -89,7 +89,7 @@ it('runs, unpacked, as its manifest says, and answers this browser and its key',
   const port = await freePort();
   const { file, key } = await downloaded({
     ...helperProgram('helper'),
-    'ports.mjs': `export const PORTS = [${String(port)}];`,
+    'ports.mjs': `export const DOOR_VERSION = 1;\nexport const PORTS = [${String(port)}];`,
   });
   const files = new Map<string, Uint8Array>();
   for (const { name } of zipEntries(file)) {

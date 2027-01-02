@@ -14,13 +14,14 @@ import type { ProviderKind } from './providers';
 export type Spent = Readonly<Record<string, number>>;
 
 /**
- * The kinds of connection that cost the person nothing more a request: the ChatGPT plan they
- * already pay for, Gemini's key from Google AI Studio, Chrome's own model, and models on their own
+ * The kinds of connection that cost the person nothing more a request: the ChatGPT or Claude plan
+ * they already pay for, Gemini's key from Google AI Studio, Chrome's own model, and models on their own
  * computer. OpenRouter is free only through its free models' connection; a key of their own there
  * is paid, as the other keys and an endpoint of their own are.
  */
 const FREE_KINDS = new Set<ProviderKind>([
   'chatgpt',
+  'desktop',
   'gemini',
   'chrome-ai',
   'ollama',

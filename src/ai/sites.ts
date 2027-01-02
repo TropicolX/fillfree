@@ -27,6 +27,9 @@ export function sitesOf(connection: Connection): string[] {
   switch (kind) {
     case 'chrome-ai':
       return [];
+    // This computer's own address, whichever of its places the helper has: a pattern names no port.
+    case 'desktop':
+      return ['http://127.0.0.1/*'];
     case 'chatgpt':
       return ['https://auth.openai.com/*', API_SITES.openai];
     // These three always answer at their own address: an address kept on one, as from an

@@ -131,7 +131,6 @@ describe('a question', () => {
     for (const each of left) each.stopped = true;
     // The last ask of each ends in twenty seconds, and forty after that it’s taken as given up.
     await vi.advanceTimersByTimeAsync(61 * SECOND);
-    expect(hub.standing()).toBe('away');
     expect(hub.save('one', 'a', { text: 'Yes.' }).words).not.toContain('Question');
   });
 
@@ -226,6 +225,62 @@ describe('how Claude stands', () => {
     expect(hub.standing()).toBe('between');
     await vi.advanceTimersByTimeAsync(46 * SECOND);
     expect(hub.standing()).toBe('away');
+  });
+
+  it('still writing where the one it has was stopped, though it was last heard from long ago', async () => {
+    const next = hub.next('one', going());
+    await vi.advanceTimersByTimeAsync(600 * SECOND);
+    asks('a').stopped = true;
+    await next;
+    await vi.advanceTimersByTimeAsync(5 * SECOND);
+    hub.cancel('a');
+    expect(hub.standing()).toBe('writing');
+    asks('b');
+    expect(hub.standing()).toBe('writing');
+    // The next one comes along with the word that the stopped one is over.
+    hub.save('one', 'a', { text: 'Yes.' });
+    expect(hub.standing()).toBe('between');
+    expect(await hub.next('one', going())).toContain('Question b');
+  });
+
+  it('still writing where nobody asks after the one it has', async () => {
+    const next = hub.next('one', going());
+    await vi.advanceTimersByTimeAsync(600 * SECOND);
+    asks('a').stopped = true;
+    await next;
+    await vi.advanceTimersByTimeAsync(75 * SECOND);
+    asks('b');
+    expect(hub.standing()).toBe('writing');
+  });
+
+  it('stopped where it’s never heard from again, till it ends or another one comes', async () => {
+    const quiet = async (holder: string, id: string) => {
+      const next = hub.next(holder, going());
+      asks(id).stopped = true;
+      await next;
+      hub.cancel(id);
+      await vi.advanceTimersByTimeAsync(91 * SECOND);
+      expect(hub.standing()).toBe('stopped');
+    };
+    await quiet('one', 'a');
+    hub.left('one');
+    expect(hub.standing()).toBe('away');
+
+    await quiet('two', 'b');
+    const wait = new AbortController();
+    const next = hub.next('three', wait.signal);
+    wait.abort();
+    await next;
+    expect(hub.standing()).toBe('away');
+  });
+
+  it('writing again where what it saved didn’t fit', async () => {
+    asks('a', 'How many?', { type: 'object', required: ['count'] });
+    await hub.next('one', going());
+    await vi.advanceTimersByTimeAsync(80 * SECOND);
+    expect(hub.save('one', 'a', { value: {} }).again).toBe(true);
+    await vi.advanceTimersByTimeAsync(80 * SECOND);
+    expect(hub.standing()).toBe('writing');
   });
 
   it('away at once where the wait was stopped in Claude', async () => {

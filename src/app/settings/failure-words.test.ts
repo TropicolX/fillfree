@@ -37,6 +37,15 @@ describe('what a failed request says in settings', () => {
     expect([words, code]).toEqual(['fillfree couldn’t save your AI. Try again.', 'E721']);
   });
 
+  it('says to add fillfree to Claude again where its helper refuses the key, with none to paste', () => {
+    const refused = new ProviderError('auth', 'The helper doesn’t know this key.', {
+      code: 'refused',
+    });
+    expect(said(refused, connection('desktop'), false, 'row')).toBe(
+      'Claude doesn’t know this fillfree any more. Add fillfree to Claude again in settings.',
+    );
+  });
+
   it('says what to do about a model that’s gone for where the person is, not “in settings”', () => {
     const gone = new ProviderError('model-not-found', 'No such model.');
     const openai = connection('openai');

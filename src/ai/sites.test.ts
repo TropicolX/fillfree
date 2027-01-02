@@ -56,6 +56,10 @@ describe('the sites a connection’s requests go to', () => {
     expect(sitesOf(connection('openrouter', elsewhere))).toEqual(['https://llm.example.com/*']);
   });
 
+  it('is this computer’s own address, for Claude in its desktop app', () => {
+    expect(sitesOf(connection('desktop'))).toEqual(['http://127.0.0.1/*']);
+  });
+
   it('is none for Chrome’s built-in AI, which runs in the browser', () => {
     expect(sitesOf(connection('chrome-ai'))).toEqual([]);
   });

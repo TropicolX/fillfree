@@ -54,9 +54,10 @@ export const ConnectionListSchema = z.array(z.unknown()).transform((entries) =>
   }),
 );
 
-/** Whether a kind's connections send a key: the person's own, one a server may ask for, or none. */
+/** Whether a kind's connections send a key: the person's or fillfree's own, one a server may ask for, or none. */
 export const KEY_KEPT: Readonly<Record<ProviderKind, 'always' | 'maybe' | 'never'>> = {
   chatgpt: 'never',
+  desktop: 'always',
   gemini: 'always',
   'chrome-ai': 'never',
   ollama: 'never',

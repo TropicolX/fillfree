@@ -18,7 +18,7 @@ export type Answer =
 /**
  * How Claude stands, as far as can be told from here:
  * - `waiting`: it's asking for the next one;
- * - `writing`: it has one, and is at it;
+ * - `writing`: it has one, and is at it, whether or not anyone still waits for that one;
  * - `between`: neither, but it was heard from a moment ago, as between one round and the next;
  * - `stopped`: it has had one for too long, as where a plan's limit was reached partway;
  * - `away`: nobody's asking.
@@ -78,6 +78,12 @@ export class Hub {
   private readonly open = new Map<string, Open>();
   private readonly waiters: Waiter[] = [];
   private readonly answered = new Map<string, number>();
+  /**
+   * The sessions that were given one and haven't been heard from since, and when that was. Kept
+   * apart from the questions: one that's stopped or left is gone at once, and the session is still
+   * at it.
+   */
+  private readonly atWork = new Map<string, number>();
   private heardAt = Number.NEGATIVE_INFINITY;
   private turnedAway = Number.NEGATIVE_INFINITY;
   private readonly now: () => number;
@@ -110,7 +116,7 @@ export class Hub {
 
   /** The next question, for the session `holder`; nothing where the wait for it was ended. */
   async next(holder: string, signal: AbortSignal): Promise<string | undefined> {
-    this.heard();
+    this.heard(holder);
     if (this.isRoundOver(holder)) {
       this.answered.delete(holder);
       return ROUND_OVER;
@@ -138,7 +144,7 @@ export class Hub {
 
   /** Claude's answer to one. */
   save(holder: string, id: string, given: { text?: unknown; value?: unknown }): Saved {
-    this.heard();
+    this.heard(holder);
     const open = this.open.get(id);
     if (open?.state !== 'given') {
       return {
@@ -156,6 +162,7 @@ export class Hub {
         };
       }
       open.tries += 1;
+      this.atWork.set(holder, this.now());
       return { words: `That doesn’t fit: ${answer.wrong}. Save it again, put right.`, again: true };
     }
     this.answered.set(holder, (this.answered.get(holder) ?? 0) + 1);
@@ -174,6 +181,7 @@ export class Hub {
   /** A session that ended: what it had and didn't answer is for the next one. */
   left(holder: string): void {
     this.answered.delete(holder);
+    this.atWork.delete(holder);
     for (const open of this.stillAsked()) {
       if (open.state !== 'given' || open.holder !== holder) continue;
       if (open.tries < MOST_TRIES) open.state = 'queued';
@@ -185,11 +193,10 @@ export class Hub {
   /** How Claude stands. */
   standing(): Standing {
     if (this.waiters.length > 0) return 'waiting';
-    const given = this.stillAsked().filter(({ state }) => state === 'given');
-    if (given.length > 0) {
-      return given.some((each) => this.now() - each.givenAt < MOST_TIME) ? 'writing' : 'stopped';
-    }
-    return this.now() - this.heardAt < STILL_THERE ? 'between' : 'away';
+    const since = [...this.atWork.values()];
+    if (since.some((at) => this.now() - at < MOST_TIME)) return 'writing';
+    if (this.now() - this.heardAt < STILL_THERE) return 'between';
+    return since.length > 0 ? 'stopped' : 'away';
   }
 
   /**
@@ -212,8 +219,12 @@ export class Hub {
     this.open.clear();
   }
 
-  private heard(): void {
+  /** A session has called: it isn't at one any more, and one that went quiet long ago is past. */
+  private heard(holder: string): void {
     this.heardAt = this.now();
+    for (const [each, at] of this.atWork) {
+      if (each === holder || this.now() - at >= MOST_TIME) this.atWork.delete(each);
+    }
   }
 
   private queue(ask: Ask): Open {
@@ -287,6 +298,7 @@ export class Hub {
     open.holder = holder;
     open.givenAt = this.now();
     open.tries += 1;
+    this.atWork.set(holder, open.givenAt);
     return wordsFor(open);
   }
 

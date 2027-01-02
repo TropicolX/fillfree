@@ -190,6 +190,45 @@ export const AI_ERRORS = {
     title: ({ name }) => `${name}’s free models are busy right now`,
     body: () => 'Try again in a minute.',
   },
+  claudeClosed: {
+    code: 'E232',
+    cause:
+      'Nothing answered at the helper’s door: Claude’s desktop app is closed, or fillfree was removed from it.',
+    title: () => 'Claude isn’t open',
+    body: () =>
+      'Open Claude on this computer, then try again. If it’s open already, add fillfree to it again in settings.',
+  },
+  claudeAway: {
+    code: 'E233',
+    cause: 'The helper is there, but no Claude session is asking it for questions.',
+    title: () => 'Claude isn’t answering for fillfree',
+    body: () => 'It’s open, but it was stopped or never started. Start it again in settings.',
+  },
+  claudeStopped: {
+    code: 'E234',
+    cause: 'A Claude session took the question, then went quiet.',
+    title: () => 'Claude stopped partway',
+    body: () => 'Your plan may have reached its limit. Claude’s own window says what happened.',
+  },
+  claudePassedOver: {
+    code: 'E235',
+    cause: 'The question was given to a Claude session twice, and answered neither time.',
+    title: () => 'Claude didn’t answer that one',
+    body: () => 'Try again.',
+  },
+  claudeForgot: {
+    code: 'E236',
+    cause:
+      'The helper refused the key: fillfree was turned off there, or a newer file took its place.',
+    title: () => 'Claude doesn’t know this fillfree any more',
+    body: () => 'Add fillfree to Claude again in settings.',
+  },
+  claudeOlder: {
+    code: 'E237',
+    cause: 'The helper in Claude’s app is from an older fillfree, and can’t talk to this one.',
+    title: () => 'Claude has an older fillfree',
+    body: () => 'Add fillfree to Claude again in settings, and it’s put right.',
+  },
   siteNotAllowed: {
     code: 'E501',
     cause: 'The person said no when the browser asked to let fillfree reach the AI’s site.',

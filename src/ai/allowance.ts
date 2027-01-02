@@ -26,17 +26,21 @@ export interface Allowance {
   left?: number;
 }
 
-/** Kinds that run on the person's own computer: no daily allowance to run out of. */
-const ON_THIS_COMPUTER: ReadonlySet<ProviderKind> = new Set([
+/**
+ * Kinds with no daily allowance to run out of: those that run on the person's own computer, and a
+ * Claude plan, whose limit isn't by the day.
+ */
+const NOT_BY_THE_DAY: ReadonlySet<ProviderKind> = new Set([
+  'desktop',
   'chrome-ai',
   'ollama',
   'lm-studio',
   'local',
 ]);
 
-/** Whether a connection has a daily allowance at all: one on the person's computer has none. */
+/** Whether a connection has a daily allowance at all. */
 export const hasAllowance = ({ kind }: Pick<Connection, 'kind'>): boolean =>
-  !ON_THIS_COMPUTER.has(kind);
+  !NOT_BY_THE_DAY.has(kind);
 
 /** Where each provider's day begins; any other's, by the person's own clock. */
 const DAY_ZONE: Partial<Record<ProviderKind, string>> = {
