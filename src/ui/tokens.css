@@ -26,6 +26,7 @@
   --brand-field-edge: #ffffff;
   --chatgpt-button: #000000; /* added: OpenAI's sign-in button, black on a light page */
   --on-chatgpt-button: #ffffff;
+  --claude-mark: #d97757; /* added: Claude's own orange, its logo on either */
   --highlighter: #ffe45c;
   --on-highlighter: #0e0f1a;
 

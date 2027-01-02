@@ -13,12 +13,12 @@ import { DOT } from '../../lib/text';
 import { figure } from '../../lib/written-in';
 import { Highlighter, Lockup } from '../../ui/components/Brand';
 import { Button } from '../../ui/components/Button';
-import { ChatGptButton } from '../../ui/components/ChatGptButton';
 import { useHandsOn } from '../../ui/components/hand-on';
 import { Known } from '../../ui/components/Known';
 import { at } from '../../ui/components/moment';
 import moment from '../../ui/components/moment.module.css';
 import { Ended, Followed } from '../ai-sign-in/Followed';
+import { OWN_BUTTON } from '../ai-sign-in/own-button';
 import { openRouterWayIn } from '../ai-sign-in/openrouter';
 import { useHandOver } from '../ai-sign-in/use-hand-over';
 import { type Standing, useWayIn } from '../ai-sign-in/use-way-in';
@@ -197,6 +197,7 @@ export function WelcomeBack({
   const [way, setWay] = useState(() => signedOut && wayBack(signedOut));
   /** Which AI it's about: theirs, or the free models once an account turned out to have no plan. */
   const [kind, setKind] = useState(signedOut?.kind);
+  const Own = kind && OWN_BUTTON[kind];
   const [said, setSaid] = useState('');
   const ai = useWayIn({
     ...{ connections, say: setSaid },
@@ -333,9 +334,9 @@ export function WelcomeBack({
                 ) : (
                   <>
                     you’re signed out of your ai. backups never hold keys or sign-ins.{' '}
-                    {kind === 'chatgpt' ? (
+                    {Own !== undefined ? (
                       <div>
-                        <ChatGptButton onPress={connect} />
+                        <Own onPress={connect} />
                       </div>
                     ) : (
                       <Button variant="link" onPress={connect}>

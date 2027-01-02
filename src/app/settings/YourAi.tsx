@@ -13,6 +13,7 @@ import { NeedsInternet } from '../../ui/components/Offline';
 import { useGlide } from '../../ui/components/Glide';
 import { Dialog, OverlayActions } from '../../ui/components/Overlay';
 import { keptWhole } from '../../ui/components/Whole';
+import { OWN_BUTTON } from '../ai-sign-in/own-button';
 import type { Ending, WayIn } from '../ai-sign-in/way-in';
 import { ChangeKey, type KeyChange } from './ChangeKey';
 import { ChangeModel, type ModelChange } from './ChangeModel';
@@ -240,11 +241,11 @@ export function YourAi({
     setLoaded(found ?? { ...shown, all: rest, inUse: wasInUse ? next?.id : shown.inUse });
   };
   const words = asked === undefined || shown === undefined ? undefined : removalWords(asked, shown);
-  // With none of theirs working, one signed-out row leads: ChatGPT's where there's one, as its
-  // button is OpenAI's own and always solid, or else the first.
+  // With none of theirs working, one signed-out row leads: one whose button is its company's own
+  // where there is one, as that's always solid, or else the first.
   const leads =
     shown !== undefined && shown.inUse === undefined
-      ? (shown.all.find(({ kind }) => kind === 'chatgpt') ?? shown.all[0])
+      ? (shown.all.find(({ kind }) => OWN_BUTTON[kind] !== undefined) ?? shown.all[0])
       : undefined;
 
   useGlide();

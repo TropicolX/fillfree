@@ -11,6 +11,7 @@ import { chatGptProvider } from './chatgpt/provider';
 import { FREE_CONNECTION_ID, KEY_KEPT, keyName, type Connection } from './connection';
 import { desktopClaude } from './desktop/claude';
 import { Door } from './desktop/door';
+import { DESKTOP_ID, PAIR_NAME } from './desktop/pair';
 import { ProviderError, toProviderError, type ProviderErrorKind } from './errors';
 import { failuresLogged } from './failures-logged';
 import { freeOpenRouterModels, type FreeModel } from './models';
@@ -332,6 +333,8 @@ export class Connections {
   async remove(id: string): Promise<void> {
     const rest = (await this.list()).filter((connection) => connection.id !== id);
     await this.settings.set('aiConnections', rest);
+    // First, as a file made with it later would be for a connection that's gone.
+    if (id === DESKTOP_ID) await this.secrets.delete(PAIR_NAME);
     await this.secrets.delete(keyName(id));
     await this.unspend(id);
     if ((await this.settings.get('defaultConnection')) === id) {

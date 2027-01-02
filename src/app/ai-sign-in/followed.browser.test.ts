@@ -143,6 +143,44 @@ describe('a way in, followed', () => {
       .not.toBeInTheDocument();
   });
 
+  it('has the button for what’s theirs to do in another app, and waits on it once it’s pressed', async () => {
+    const it = led();
+    const { said } = show(it.way);
+    await press('Connect it');
+    const asks = (isAgain: boolean, small: string) => {
+      const words = isAgain ? 'Get it again' : 'Get it';
+      const href = isAgain ? { href: '#again' } : {};
+      it.at(0, {
+        ...{ small, press: { words, isAgain, onPress: () => void presses.push(words), ...href } },
+        ...(isAgain && { help: { words: 'Get the app', href: 'https://example.com/app' } }),
+      });
+    };
+    const presses: string[] = [];
+    asks(false, 'One small file.');
+    /** How much of its mark is filled, where that's known: else it's the one that keeps moving. */
+    const filled = () =>
+      document
+        .querySelector<HTMLElement>('[data-is="now"] [aria-hidden] > *')
+        ?.style.getPropertyValue('--done');
+    await expect.element(page.getByRole('button', { name: 'Get it' })).toBeVisible();
+    expect(filled()).toBe('1');
+    await press('Get it');
+    asks(true, 'Open it.');
+    const again = page.getByRole('link', { name: 'Get it again' });
+    await expect.element(again).toHaveAttribute('href', '#again');
+    expect(filled()).toBe('');
+    await expect
+      .element(page.getByRole('link', { name: 'Get the app' }))
+      .toHaveAttribute('target', '_blank');
+    await userEvent.click(again);
+    expect(presses).toEqual(['Get it', 'Get it again']);
+    // Looked at every second: what there is to do is said as it changes, and not each time.
+    asks(true, 'Open it.');
+    asks(true, 'It closed. Open it again.');
+    await expect.element(page.getByText('It closed. Open it again.').first()).toBeVisible();
+    expect(said.slice(1)).toEqual(['One small file.', 'Open it.', 'It closed. Open it again.']);
+  });
+
   it('fills the step’s own mark where how much is done is known', async () => {
     const it = led();
     show(it.way);

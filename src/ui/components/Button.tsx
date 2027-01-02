@@ -20,11 +20,12 @@ import taking from './taking.module.css';
  * stop: stops the agent; shown whenever it works (DESIGN.md section 6).
  * answer: an answer in a "One for you" card.
  * chatgpt: OpenAI's "Continue with ChatGPT" (ChatGptButton), in OpenAI's colours.
+ * claude: "Continue with Claude" (ClaudeButton), in the same black or white.
  * link: a quieter action that reads as a link ("Skip for now"; "restore a backup" on the welcome), still a full
  * 44px target.
  */
 export type ButtonVariant =
-  'primary' | 'secondary' | 'cta' | 'stop' | 'answer' | 'chatgpt' | 'link';
+  'primary' | 'secondary' | 'cta' | 'stop' | 'answer' | 'chatgpt' | 'claude' | 'link';
 
 export interface ButtonProps extends Omit<AriaButtonProps, 'className' | 'style' | 'children'> {
   variant: ButtonVariant;

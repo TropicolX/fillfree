@@ -32,6 +32,7 @@ const theirs = (id: string, kind: ProviderKind): Connection => ({
 });
 const CHATGPT = theirs('chatgpt', 'chatgpt');
 const FREE = theirs(FREE_CONNECTION_ID, 'openrouter');
+const CLAUDE = theirs('desktop', 'desktop');
 const GEMINI = theirs('gemini', 'gemini');
 
 const CLOSED: Ending = {
@@ -72,6 +73,7 @@ function show(
 ) {
   const done: string[] = [];
   const chatGpt = led(CHATGPT);
+  const claude = led(CLAUDE);
   const openRouter = led(FREE);
   const connections = {
     list: () => Promise.resolve(here),
@@ -102,9 +104,14 @@ function show(
           openTheirs: () => done.push('settings'),
           ways: {
             chatGpt: () => chatGpt.way,
+            claude: () => claude.way,
             openRouter: () => openRouter.way,
             backTo: ({ kind }) =>
-              kind === 'chatgpt' ? chatGpt.way : kind === 'openrouter' ? openRouter.way : undefined,
+              Object.entries({
+                chatgpt: chatGpt.way,
+                desktop: claude.way,
+                openrouter: openRouter.way,
+              }).find(([each]) => each === kind)?.[1],
           },
         },
         onBack: () => done.push('back'),
@@ -116,7 +123,7 @@ function show(
       }),
     );
   });
-  return { done, chatGpt, openRouter };
+  return { done, chatGpt, claude, openRouter };
 }
 
 const button = (name: string) => page.getByRole('button', { name });
@@ -131,8 +138,8 @@ describe('with no AI to go on with', () => {
     const { done, openRouter } = show('none-connected');
     await expect.element(button('Connect OpenRouter')).toBeVisible();
     expect(names()).toEqual([
-      ...['How this works', 'Continue with ChatGPT', 'How this works', 'Connect OpenRouter'],
-      ...['Other ways', 'Back to the form'],
+      ...['How this works', 'Continue with ChatGPT', 'How this works', 'Continue with Claude'],
+      ...['How this works', 'Connect OpenRouter', 'Other ways', 'Back to the form'],
     ]);
 
     await button('Connect OpenRouter').click();
@@ -146,6 +153,26 @@ describe('with no AI to go on with', () => {
     openRouter.finish();
     await expect.poll(() => done).toEqual(['shown the tab', `uses ${FREE.id}`, 'goes on']);
     await expect.element(page.getByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('has what’s theirs to do in Claude’s app, each with its button', async () => {
+    const { done, claude } = show('none-connected');
+    await button('Continue with Claude').click();
+    const onPress = () => {
+      done.push('opened');
+      claude.at(1, {
+        small: 'Press send.',
+        press: { words: 'Open it again', isAgain: true, onPress },
+      });
+    };
+    claude.at(1, { small: 'It opens.', press: { words: 'Open it', isAgain: false, onPress } });
+    await expect.element(button('Open it')).toHaveFocus();
+    await button('Open it').click();
+    await expect.element(button('Open it again')).toHaveFocus();
+    expect(names()).toEqual(['Open it again', 'Stop']);
+    claude.at(2);
+    claude.finish();
+    await expect.poll(() => done).toEqual(['opened', `uses ${CLAUDE.id}`, 'goes on']);
   });
 
   it('says how it ended in the same place, with the way on', async () => {
@@ -228,9 +255,10 @@ describe('with no AI to go on with', () => {
     await expect.element(button('Continue with ChatGPT')).toBeVisible();
   });
 
-  it('has both ways in where one they have can’t do it, whatever else is signed out', async () => {
+  it('has every way in where one they have can’t do it, whatever else is signed out', async () => {
     show('needs-stronger', { here: [theirs('chrome-ai', 'chrome-ai')], signedOut: GEMINI });
     await expect.element(button('Continue with ChatGPT')).toBeVisible();
+    await expect.element(button('Continue with Claude')).toBeVisible();
     await expect.element(button('Connect OpenRouter')).toBeVisible();
     expect(names()).not.toContain('Connect your AI again');
   });
@@ -243,6 +271,13 @@ describe('with theirs signed out', () => {
     expect(names()).toEqual(['Continue with ChatGPT', 'Other ways', 'Back to the form']);
     await button('Continue with ChatGPT').click();
     chatGpt.finish();
+    await expect.poll(() => done).toEqual(['goes on']);
+  });
+
+  it('has the steps in Claude’s app again, for theirs there', async () => {
+    const { done, claude } = show('signed-out', { signedOut: CLAUDE });
+    await button('Continue with Claude').click();
+    claude.finish();
     await expect.poll(() => done).toEqual(['goes on']);
   });
 

@@ -345,8 +345,10 @@
   color: var(--brand-muted);
 }
 
-/* OpenAI's sign-in button: its own black or white, with its logo, as its guidelines ask. */
-.chatgpt {
+/* OpenAI's sign-in button: its own black or white, with its logo, as its guidelines ask. Claude's is
+   the same beside it. */
+.chatgpt,
+.claude {
   --own-fill: var(--chatgpt-button);
   --own-ink: var(--on-chatgpt-button);
 
@@ -360,4 +362,8 @@
 .logo {
   width: var(--icon-chatgpt);
   height: var(--icon-chatgpt);
+}
+
+.claudeMark {
+  color: var(--claude-mark);
 }

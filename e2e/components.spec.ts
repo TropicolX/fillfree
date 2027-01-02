@@ -6,6 +6,7 @@ const ENABLED = [
   'Edit answer',
   'Skip for now',
   'Continue with ChatGPT',
+  'Continue with Claude',
   'Review before submit',
   'Yes',
   'No',
@@ -181,6 +182,18 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(button.locator('svg[aria-hidden="true"] path')).toHaveCount(1);
     const fill = await button.evaluate((element) => getComputedStyle(element).backgroundColor);
     expect(fill).toBe(theme === 'light' ? 'rgb(0, 0, 0)' : 'rgb(255, 255, 255)');
+  });
+
+  test(`"Continue with Claude" is the same beside it, its mark in its own orange, ${theme}`, async ({
+    page,
+    extensionId,
+  }) => {
+    await openGallery(page, extensionId, theme);
+    const button = page.getByRole('button', { name: 'Continue with Claude', exact: true });
+    const fill = await button.evaluate((element) => getComputedStyle(element).backgroundColor);
+    expect(fill).toBe(theme === 'light' ? 'rgb(0, 0, 0)' : 'rgb(255, 255, 255)');
+    const mark = button.locator('svg[aria-hidden="true"]');
+    await expect(mark).toHaveCSS('color', 'rgb(217, 119, 87)');
   });
 
   test(`the logo and the highlighter, ${theme}`, async ({ page, extensionId }) => {

@@ -82,13 +82,16 @@ export function useWayIn({
     running.current = run;
     setBack(false);
     const isOn = () => running.current === run;
-    let last = -1;
+    let last: { at: number; small?: string | undefined } = { at: -1 };
     const onAt = (at: number, going: Going = {}) => {
       if (!isOn()) return;
       setNow({ is: 'going', way, at, ...going });
-      if (at === last) return;
-      last = at;
-      say([way.steps[at]?.words, going.small].filter(Boolean).join('. '));
+      // A new step is said whole. In one that's theirs to do, so is what there is to do now.
+      const isNew = at !== last.at;
+      const isNext = going.press !== undefined && going.small !== last.small;
+      if (!isNew && !isNext) return;
+      last = { at, small: going.small };
+      say([isNew && way.steps[at]?.words, going.small].filter(Boolean).join('. '));
     };
     way
       .connect({

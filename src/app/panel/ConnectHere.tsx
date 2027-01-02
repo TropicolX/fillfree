@@ -1,18 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import type { NoRoute } from '../../ai/router';
 import { CHATGPT_CONNECTION_ID } from '../../ai/chatgpt/connect';
+import { isOffered } from '../../ai/desktop/offered';
+import { DESKTOP_ID } from '../../ai/desktop/pair';
 import type { Connection } from '../../ai/connection';
 import type { Connections } from '../../ai/connections';
 import { FREE_CONNECTION_ID } from '../../ai/openrouter/free-connection';
 import type { SettingsRepository } from '../../storage/settings';
 import { Button } from '../../ui/components/Button';
-import { ChatGptButton } from '../../ui/components/ChatGptButton';
 import { NeedsInternet } from '../../ui/components/Offline';
 import { Told } from '../../ui/components/Told';
 import { chatGptWayIn } from '../ai-sign-in/chatgpt';
+import { claudeWayIn } from '../ai-sign-in/claude';
 import { Ended, Followed } from '../ai-sign-in/Followed';
 import { putInUse } from '../ai-sign-in/in-use';
 import { openRouterWayIn } from '../ai-sign-in/openrouter';
+import { OWN_BUTTON } from '../ai-sign-in/own-button';
 import { usePlanNotice } from '../ai-sign-in/plan-notice';
 import { useHandOver } from '../ai-sign-in/use-hand-over';
 import { useWayIn } from '../ai-sign-in/use-way-in';
@@ -33,12 +36,16 @@ export interface Connecting {
   /** The ways in, which a test has its own of. */
   ways?: {
     chatGpt: () => WayIn;
+    claude: () => WayIn;
     openRouter: () => WayIn;
     backTo: (connection: Connection) => WayIn | undefined;
   };
 }
 
-const WAYS = { chatGpt: chatGptWayIn, openRouter: openRouterWayIn, backTo: wayBackTo };
+const WAYS = {
+  ...{ chatGpt: chatGptWayIn, claude: claudeWayIn, openRouter: openRouterWayIn },
+  backTo: wayBackTo,
+};
 
 /** Their AIs as they stand: the ones here, and the one to connect again. */
 interface Theirs {
@@ -48,7 +55,7 @@ interface Theirs {
 
 /**
  * An AI connected in the panel, where a run had none to go on with (DESIGN.md section 7, "An AI
- * connected, followed"): the two ways in, or the way back to the one that's signed out, followed
+ * connected, followed"): the ways in, or the way back to the one that's signed out, followed
  * from its press where it was pressed. Once it has answered, what they'd asked for goes on.
  */
 export function ConnectHere({
@@ -97,6 +104,7 @@ export function ConnectHere({
   useHandOver(now, part, back);
 
   const signedOut = why === 'signed-out' ? theirs?.signedOut : undefined;
+  const Own = signedOut && OWN_BUTTON[signedOut.kind];
   const again = (connection: Connection) => {
     const way = ways.backTo(connection);
     if (way === undefined) openTheirs();
@@ -112,16 +120,24 @@ export function ConnectHere({
       <WaysIn
         isPlain
         hasPlan={theirs?.here.some(({ id }) => id === CHATGPT_CONNECTION_ID) === true}
+        hasClaude={theirs?.here.some(({ id }) => id === DESKTOP_ID) === true}
         hasFree={theirs?.here.some(({ id }) => id === FREE_CONNECTION_ID) === true}
         onChatGpt={() => {
           start(ways.chatGpt());
         }}
+        onClaude={
+          isOffered()
+            ? () => {
+                start(ways.claude());
+              }
+            : undefined
+        }
         onOpenRouter={free}
       />
     ) : (
       <NeedsInternet alone>
-        {signedOut.kind === 'chatgpt' ? (
-          <ChatGptButton
+        {Own !== undefined ? (
+          <Own
             onPress={() => {
               again(signedOut);
             }}

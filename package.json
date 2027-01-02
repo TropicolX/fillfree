@@ -30,6 +30,7 @@
     "build:edge": "wxt build -b edge -m release",
     "zip:all": "wxt zip -b chrome -m release && wxt zip -b edge -m release && wxt zip -b firefox -m release",
     "release": "pnpm zip:all && playwright test --project=release",
+    "zip:alpha": "WXT_HELPER=true pnpm zip:all",
     "brand:logo": "node scripts/brand/outline-logo.mjs",
     "lint:css": "stylelint \"{src,worker/src}/**/*.css\" --max-warnings 0",
     "ci:changed": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/ci/changed.ts",

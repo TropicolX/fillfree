@@ -8,7 +8,7 @@ import { DrawnCheck } from '../../ui/components/DrawnCheck';
 import styles from './followed.module.css';
 import { PickModel } from './PickModel';
 import type { Standing } from './use-way-in';
-import type { Does, WayOn, WayStep } from './way-in';
+import type { Does, Going, WayOn, WayStep } from './way-in';
 
 /**
  * How it's drawn: a step of setup's, on its own white card; a row's, in a page's list or the side
@@ -29,13 +29,33 @@ function Mark({ is, done }: { is: 'done' | 'now' | 'next'; done: number | undefi
   );
 }
 
+/** What's theirs to do for the step going on: its one main button, then a quiet one to do it over. */
+function Press({
+  press: { words, isAgain, href, onPress },
+  size,
+}: {
+  press: NonNullable<Going['press']>;
+  size: FollowedSize;
+}) {
+  const variant = isAgain ? 'secondary' : size === 'brand' ? 'cta' : 'primary';
+  return href === undefined ? (
+    <Button variant={variant} onPress={onPress}>
+      {words}
+    </Button>
+  ) : (
+    <ButtonLink variant={variant} href={href} onPress={onPress}>
+      {words}
+    </ButtonLink>
+  );
+}
+
 /**
  * A way in being followed (DESIGN.md section 7, "An AI connected, followed"): its steps down the
  * page, what there is to say of the one going on, and "Stop". It's in the place of what was
  * pressed, so there's one thing to look at. `useWayIn` says each step aloud, so nothing here does.
  */
 export function Followed({
-  now: { way, at, small, done, show, choosing },
+  now: { way, at, small, done, show, choosing, press, help },
   size,
   onStop,
 }: {
@@ -54,7 +74,10 @@ export function Followed({
             <li key={words} data-is={is} {...(is === 'now' ? { 'aria-current': 'step' } : {})}>
               <span className={styles['mark']} aria-hidden="true">
                 {/* Its turn to the person, it's filled and still. */}
-                <Mark is={is} done={choosing === undefined ? done : 1} />
+                <Mark
+                  is={is}
+                  done={choosing !== undefined || press?.isAgain === false ? 1 : done}
+                />
               </span>
               <span>
                 {words}
@@ -71,6 +94,12 @@ export function Followed({
           <Button variant="secondary" onPress={show}>
             Show me the tab
           </Button>
+        )}
+        {press !== undefined && <Press press={press} size={size} />}
+        {help !== undefined && (
+          <ButtonLink variant="link" href={help.href} target="_blank">
+            {help.words}
+          </ButtonLink>
         )}
         <Button variant="link" onPress={onStop}>
           Stop

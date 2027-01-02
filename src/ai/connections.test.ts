@@ -464,6 +464,16 @@ describe('Connections', () => {
     expect(await connections.default()).toBeUndefined();
   });
 
+  it('removes Claude’s desktop app with both its keys, and nobody else’s removal touches them', async () => {
+    saved.set('desktop:pair', 'made.for-it');
+    await connections.save(connection('desktop'), 'made.for-it');
+    await connections.save(connection('gemini'), 'gemini-key-not-real');
+    await connections.remove('gemini');
+    expect([...saved.keys()]).toEqual(['desktop:pair', keyName('desktop')]);
+    await connections.remove('desktop');
+    expect([...saved.keys()]).toEqual([]);
+  });
+
   it('forgets a chosen default that was removed, even if it is connected again', async () => {
     await connections.save(connection('gemini'), 'gemini-key-not-real');
     await connections.save(connection('ollama'));
