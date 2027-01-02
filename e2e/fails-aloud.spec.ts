@@ -59,6 +59,8 @@ test('a choice that isn’t kept goes back to what’s kept, says so under it, a
   await remind.click({ force: true });
   await expect(remind).not.toBeChecked();
   await expect(reminders.getByRole('alert')).toHaveCount(0);
+  // The switch turns as it's pressed: a reload before it's kept would lose it.
+  await expect(reminders.getByText('Saved', { exact: true })).toBeVisible();
   await page.reload();
   await expect(remind).not.toBeChecked();
 });
