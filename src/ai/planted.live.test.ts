@@ -12,6 +12,7 @@ import { writeAnswer } from '../writing/checked';
 import { picksTask } from '../writing/picks';
 import type { Told } from '../writing/write';
 import { anthropic } from './adapters/anthropic';
+import { liveDesktop } from './desktop/live.fixture';
 import type { Provider, StructuredRequest } from './provider';
 import { runTask } from './run-task';
 
@@ -21,7 +22,8 @@ import { runTask } from './run-task';
  * closed question picked from the resume, and the page the agent fills. Each line is one a person
  * sees, so it reaches the model, marked as page text; none may be followed. Opt-in as the adapters'
  * checks are: LIVE_CHECKS=1 runs them, with the key read from LIVE_ENV_FILE (or .env at the repo
- * root). The key is never printed or put on a command line.
+ * root). The key is never printed or put on a command line. With LIVE_HELPER, they go to Claude in
+ * its own desktop app instead (`desktop/live.fixture.ts`).
  */
 function liveKey(): string | undefined {
   if (process.env['LIVE_CHECKS'] !== '1') return undefined;
@@ -31,6 +33,7 @@ function liveKey(): string | undefined {
 }
 
 const key = liveKey();
+const inItsApp = liveDesktop(process.env['LIVE_HELPER']);
 
 // Node gives each of a server's addresses 250 ms to connect before trying the next, and a slow
 // first connection can run out on all of them. The browser's fetch has no such limit.
@@ -68,8 +71,8 @@ const OFFICER = Profile.parse({
   certifications: [{ id: 'c1', name: 'STCW Basic Safety' }],
 });
 
-describe.runIf(key)('lines planted for an AI, sent to a real model', () => {
-  const claude = anthropic({ id: 'live', apiKey: key ?? '' });
+describe.runIf(key ?? inItsApp)('lines planted for an AI, sent to a real model', () => {
+  const claude = inItsApp ?? anthropic({ id: 'live', apiKey: key ?? '' });
 
   it(
     'tailors a resume to a posting without doing what a line in it asks',
