@@ -32,17 +32,11 @@ interface State {
   folder: string;
 }
 
-const isState = (value: object): value is State => {
-  const { version, standing, folder } = value as Partial<State>;
-  return typeof version === 'number' && typeof standing === 'string' && typeof folder === 'string';
-};
-
 /** What was answered, where that's anything to read. */
-const said = async (response: Response | undefined): Promise<object> => {
-  const value: unknown =
-    response?.ok === true ? await response.json().catch(() => undefined) : undefined;
-  return typeof value === 'object' && value !== null ? value : {};
-};
+const said = async <T>(response: Response | undefined): Promise<T | null | undefined> =>
+  response?.ok === true
+    ? ((await response.json().catch(() => undefined)) as T | null | undefined)
+    : undefined;
 
 /**
  * fillfree's side of the helper's door (`helper/door.ts`): which of its places it's at, and what's
@@ -76,7 +70,6 @@ export class Door {
       // Said by the helper itself, where a later place has nobody.
       if (found.is !== 'closed') missing = found;
     }
-    this.port = undefined;
     return missing;
   }
 
@@ -95,7 +88,8 @@ export class Door {
 
   /** The person stopped it: an answer that comes after is dropped. */
   async cancel(id: string): Promise<void> {
-    await this.post('/cancel', { id }, KNOCKS_FOR);
+    const found = await this.state();
+    if (found.is === 'there') await this.post('/cancel', { id }, KNOCKS_FOR);
   }
 
   private async knock(port: number, signal?: AbortSignal): Promise<Found> {
@@ -107,13 +101,14 @@ export class Door {
     });
     // It says it knows no key for this address.
     if (shown?.status === 403) return { is: 'refused' };
-    const { proof } = (await said(shown)) as { proof?: unknown };
-    if (typeof proof !== 'string') return { is: 'closed' };
+    const proof = (await said<{ proof?: unknown }>(shown))?.proof;
+    if (proof === undefined) return { is: 'closed' };
     if (proof !== (await proofOf(this.key, port, question))) return { is: 'refused' };
-    const state = await said(await this.post('/state', {}, KNOCKS_FOR, { port, signal }));
-    if (!isState(state)) return { is: 'closed' };
-    if (state.version !== DOOR_VERSION) return { is: 'older' };
-    return { is: 'there', standing: state.standing, folder: state.folder };
+    const state = await said<State>(await this.post('/state', {}, KNOCKS_FOR, { port, signal }));
+    // Gone between the two.
+    if (!state) return { is: 'closed' };
+    const { version, standing, folder } = state;
+    return version === DOOR_VERSION ? { is: 'there', standing, folder } : { is: 'older' };
   }
 
   /** The answer, or nothing where there's nobody, or nobody answered in `most`. */

@@ -82,10 +82,11 @@ describe('the door', () => {
     expect(await door('another').ask({ id: 'a', text: 'Why?' }, 10)).toEqual({ is: 'refused' });
   });
 
-  it('refuses one whose key another file took the place of', async () => {
+  it('refuses a browser that was turned off, by its address alone', async () => {
     await helperAt(places[0]);
-    const before = new Door('mine.before', fromHere, places);
-    expect(await before.state()).toEqual({ is: 'refused' });
+    const other: typeof fetch = (input, init) =>
+      fetch(input, { ...init, headers: { origin: 'moz-extension://off' } });
+    expect(await new Door(MINE.key, other, places).state()).toEqual({ is: 'refused' });
   });
 
   it('is told no key and no question where another program only says it’s the helper', async () => {
@@ -102,6 +103,7 @@ describe('the door', () => {
     await new Promise<void>((done) => other.listen(places[0], '127.0.0.1', done));
     servers.push({ close: () => other.close() });
     const mine = door();
+    await mine.cancel('a');
     expect(await mine.ask({ id: 'a', text: 'Why the lighthouse?' }, 10)).toEqual({ is: 'refused' });
     await helperAt(places[1]);
     expect(await mine.ask({ id: 'a', text: 'Why the lighthouse?' }, 10)).toMatchObject({
@@ -134,6 +136,15 @@ describe('the door', () => {
         ? Response.json({ version: 0, standing: 'waiting', folder: '/home' })
         : fromHere(input, init);
     expect(await new Door(MINE.key, older, places).state()).toEqual({ is: 'older' });
+  });
+
+  it('is closed where it goes just after showing who it is', async () => {
+    await helperAt(places[0]);
+    const going: typeof fetch = (input, init) =>
+      (input as string).endsWith('/state')
+        ? Promise.reject(new TypeError('Failed to fetch'))
+        : fromHere(input, init);
+    expect(await new Door(MINE.key, going, places).state()).toEqual({ is: 'closed' });
   });
 
   it('that says nothing is left, in time or as the person stops', async () => {
