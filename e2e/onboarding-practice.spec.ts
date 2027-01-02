@@ -1009,7 +1009,8 @@ test('in one column “Fill it” leaves the page where it is, with the way to s
   });
   await panel.getByRole('button', { name: 'Fill it' }).click();
   const stop = panel.getByRole('button', { name: 'Stop' });
-  await expect(panel.getByText(/^Filling 3 of 10/)).toBeVisible();
+  // Any field well after the first: each is named for less time than it can take to look.
+  await expect(panel.getByText(/^Filling [3-9] of 10/)).toBeVisible();
   expect(await inView(stop)).toBe(true);
   expect(await moves.evaluate(({ of }) => of)).toBe(0);
   await stop.click();
