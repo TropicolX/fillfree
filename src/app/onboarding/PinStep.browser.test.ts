@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { withMotion } from '../../ui/browser-test-motion';
@@ -106,13 +106,28 @@ describe('"your toolbar" while it waits', () => {
     await page.getByRole('button', { name: 'Try it on a practice form' }).click();
     expect(went).toEqual([false, true]);
   });
+
+  it('says it’s pinned aloud at once, and in its title once the drawing has shown it', async () => {
+    await withMotion();
+    const browser = toolbar();
+    show(browser.api);
+    await expect.element(waiting()).toBeVisible();
+    browser.pin();
+    await expect
+      .element(page.getByRole('status').filter({ hasText: 'fillfree is pinned.' }))
+      .toBeInTheDocument();
+    expect(document.querySelector('h1')?.textContent).toBe('pin it to your toolbar.');
+    await expect.element(title()).toHaveTextContent('fillfree is pinned.');
+  });
 });
 
-it('has its page there before the browser has said, and asks nothing yet', () => {
-  show({ getUserSettings: () => new Promise(() => undefined) });
+it('has its page there before the browser has said, and asks nothing yet', async () => {
+  const went = show({ getUserSettings: () => new Promise(() => undefined) });
   expect(document.querySelector('h1')?.textContent).toBe('pin it to your toolbar.');
   expect(waiting().elements()).toEqual([]);
   expect(page.getByRole('button').elements()).toEqual([]);
+  await userEvent.keyboard('{Enter}');
+  expect(went).toEqual([]);
 });
 
 it('has its button ready in a browser that can’t say when', async () => {
