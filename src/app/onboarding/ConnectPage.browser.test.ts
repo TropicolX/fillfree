@@ -118,7 +118,8 @@ describe('connecting an AI by what’s typed', () => {
       .element(key())
       .toHaveAccessibleDescription('They didn’t accept this key. Check it.');
     // Heard with the field: said beside it too, it would be read out twice.
-    expect(page.getByText('They didn’t accept this key. Check it.').elements()).toHaveLength(1);
+    const words = page.getByText('They didn’t accept this key.', { exact: false });
+    expect(words.elements()).toHaveLength(1);
     await userEvent.type(key(), '2');
     await expect.element(key()).not.toHaveAttribute('aria-invalid', 'true');
   });
