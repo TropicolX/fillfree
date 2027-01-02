@@ -195,9 +195,13 @@ describe('what Claude’s session is told', () => {
     expect(started.headers.get('mcp-session-id')).toMatch(/^[\w-]{36}$/);
     expect(await started.json()).toMatchObject({ result: { protocolVersion: '2025-11-25' } });
     const { result } = (await (await rpc('tools/list')).json()) as {
-      result: { tools: { name: string }[] };
+      result: { tools: { name: string; _meta: object }[] };
     };
     expect(result.tools.map(({ name }) => name)).toEqual(['next_request', 'save_answer']);
+    // Each may give back a whole question: past its limit, Claude Code puts it in a file.
+    for (const { _meta } of result.tools) {
+      expect(_meta).toHaveProperty(['anthropic/maxResultSizeChars'], 500_000);
+    }
     expect(await (await call('read_file')).json()).toMatchObject({ error: { code: -32602 } });
     expect(await (await rpc('resources/list')).json()).toMatchObject({ error: { code: -32601 } });
     const told = await send('/session', SESSION, { method: 'notifications/initialized' });
