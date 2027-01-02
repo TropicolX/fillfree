@@ -64,11 +64,14 @@ function open(port: number): Promise<boolean> {
 /** What has a port says to a question of ours, or nothing where nobody answers in time. */
 function saidAt(port: number, question: string): Promise<string> {
   return new Promise((resolve) => {
+    const nothing = () => {
+      resolve('');
+    };
+    const signal = AbortSignal.timeout(LOOKS);
+    // Over by then whatever a stranger answered: a `101` ends the request with no word of it.
+    signal.addEventListener('abort', nothing);
     const asked = request(
-      {
-        ...{ host: '127.0.0.1', port, path: '/who', method: 'POST' },
-        signal: AbortSignal.timeout(LOOKS),
-      },
+      { host: '127.0.0.1', port, path: '/who', method: 'POST', signal },
       (response) => {
         let said = '';
         response.setEncoding('utf8').on('data', (part: string) => {
@@ -81,9 +84,7 @@ function saidAt(port: number, question: string): Promise<string> {
         });
       },
     );
-    asked.on('error', () => {
-      resolve('');
-    });
+    asked.on('error', nothing);
     asked.end(JSON.stringify({ question }));
   });
 }
