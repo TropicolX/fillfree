@@ -108,10 +108,11 @@ export function Field({
   );
   return (
     // Only an error from outside sets isInvalid: a false here would switch React Aria's own
-    // validation off.
+    // validation off. Said the way a screen reader hears, and not to the browser, which would hold
+    // back a form with an invalid field in it: what was refused can be sent again as it is.
     <TextField
       {...props}
-      {...(error === undefined ? {} : { isInvalid: true })}
+      {...(error === undefined ? {} : { isInvalid: true, validationBehavior: 'aria' })}
       className={styles['field']}
     >
       {({ isInvalid }) => (

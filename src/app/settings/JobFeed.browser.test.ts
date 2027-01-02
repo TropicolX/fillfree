@@ -179,6 +179,24 @@ describe('settings’ “Job feed”', () => {
     await expect.element(said).toHaveTextContent('');
   });
 
+  it('looks at the same address again, as where its board was down', async () => {
+    const answers: Added[] = [
+      { is: 'no-answer' },
+      { is: 'employer', employer: TIDEWATER, open: 14 },
+    ];
+    const { kept } = show([], {
+      at: () => Promise.resolve(answers.shift() ?? { is: 'no-answer' }),
+    });
+    await userEvent.fill(field(), 'jobs.lever.co/tidewater');
+    await userEvent.click(page.getByRole('button', { name: 'Add' }));
+    await expect.element(field()).toHaveAttribute('aria-invalid', 'true');
+
+    await userEvent.click(page.getByRole('button', { name: 'Add' }));
+
+    await expect.element(listed()).toHaveLength(1);
+    expect(kept).toEqual([[TIDEWATER]]);
+  });
+
   it('knows one it has by an address with other capitals, on a board that takes any', async () => {
     const TIDE: Employer = { board: 'lever', name: 'tide', company: 'Tide' };
     const answers: Record<string, Employer> = {

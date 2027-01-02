@@ -48,7 +48,7 @@ export function Select({
   return (
     <AriaSelect
       {...props}
-      {...(error === undefined ? {} : { isInvalid: true })}
+      {...(error === undefined ? {} : { isInvalid: true, validationBehavior: 'aria' })}
       placeholder={placeholder}
       className={field['field']}
     >

@@ -459,6 +459,23 @@ describe('settings’ “Calendars”', () => {
     });
   }
 
+  it('asks for the same address’s site again at a second press, as its words say to', async () => {
+    const answers: Added[] = [{ problem: 'refused', site: 'calendar.google.com' }, { added: AMA }];
+    const service = show([], {
+      add: () => Promise.resolve(answers.shift() ?? { already: true }),
+    });
+    await userEvent.fill(field(), GOOGLE);
+    await userEvent.click(addButton());
+    await expect
+      .element(page.getByRole('alert'))
+      .toMatchTextContent(/Add it again and allow it\.$/);
+
+    await userEvent.click(addButton());
+
+    await expect.element(page.getByText('Added.')).toBeVisible();
+    expect(service.add).toHaveBeenCalledTimes(2);
+  });
+
   it('says it didn’t save where adding one fails', async () => {
     show([], { add: () => Promise.reject(new Error('IndexedDB closed')) });
 
