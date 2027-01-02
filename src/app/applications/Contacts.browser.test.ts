@@ -527,11 +527,11 @@ describe('an application’s contacts', () => {
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect.element(menu('Ben Hale')).toHaveFocus();
     expect(giveBack).toHaveBeenCalledWith(expect.objectContaining({ index: 1 }));
+    // By what marks a contact: the toast is in a list of its own, and may still be leaving.
     expect(
-      page
-        .getByRole('listitem')
-        .elements()
-        .map((each) => each.getAttribute('data-contact')),
+      [...document.querySelectorAll('[data-contact]')].map((each) =>
+        each.getAttribute('data-contact'),
+      ),
     ).toEqual(['ada', 'ben', 'chi']);
   });
 

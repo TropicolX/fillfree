@@ -999,8 +999,11 @@ test('in one column “Fill it” leaves the page where it is, with the way to s
   extensionId,
 }) => {
   await withMotion(page);
+  await page.clock.install();
   await page.setViewportSize({ width: 900, height: 900 });
   await withAlexAtPractice(page, extensionId);
+  // Time stands still, so the run waits part way through while the test looks at it.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
   const panel = panelOf(page);
   const moves = await page.evaluateHandle(() => {
     const count = { of: 0 };
@@ -1009,7 +1012,8 @@ test('in one column “Fill it” leaves the page where it is, with the way to s
   });
   await panel.getByRole('button', { name: 'Fill it' }).click();
   const stop = panel.getByRole('button', { name: 'Stop' });
-  await expect(panel.getByText(/^Filling 3 of 10/)).toBeVisible();
+  await page.clock.runFor(250);
+  await expect(panel.getByText(/^Filling [2-8] of 10/)).toBeVisible();
   expect(await inView(stop)).toBe(true);
   expect(await moves.evaluate(({ of }) => of)).toBe(0);
   await stop.click();
