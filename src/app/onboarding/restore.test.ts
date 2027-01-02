@@ -58,6 +58,7 @@ describe('restoring a backup from the welcome', () => {
     await profiles.create({ name: 'Mine', contact });
     const inUse = await profiles.create({ name: 'Tides', contact });
     const settings = new SettingsRepository(before);
+    await settings.set('answersAskLater', []);
     await settings.set('profileInUse', inUse.id);
     const [story] = everyShelf(inUse.id, 'application-1');
     if (story) await new BankRepository(before).create(story);
@@ -79,7 +80,7 @@ describe('restoring a backup from the welcome', () => {
       '1 answer and story',
     ]);
     expect(told.map(({ profile }) => profile?.name)).toEqual(['Tides', 'Tides', 'Tides']);
-    expect(told.map(({ done }) => done)).toEqual([1 / 5, 3 / 5, 4 / 5]);
+    expect(told.map(({ done }) => done)).toEqual([2 / 6, 4 / 6, 5 / 6]);
   });
 
   it("says why a file can't be restored, and changes nothing", async () => {
