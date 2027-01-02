@@ -701,7 +701,7 @@ describe('“Not on your board”', () => {
 
     await toasts().getByRole('button', { name: 'Undo' }).click();
     expect(store.done).toEqual(['dismiss panel', 'undismiss panel']);
-    await expect.element(toasts()).not.toBeInTheDocument();
+    await expect.element(toasts()).toHaveTextContent('It’s back.');
     await expect.element(notOne('Panel interview')).toHaveFocus();
   });
 
@@ -1000,7 +1000,7 @@ describe('“Choose an application”', () => {
 
     await toasts().getByRole('button', { name: 'Undo' }).click();
     expect(store.done).toEqual(['choose screen', 'unchoose screen']);
-    await expect.element(toasts()).not.toBeInTheDocument();
+    await expect.element(toasts()).toHaveTextContent('Undone.');
     await expect.element(chooseFor('Phone screen')).toHaveFocus();
     expect(part('Coming up').elements()).toHaveLength(0);
   });

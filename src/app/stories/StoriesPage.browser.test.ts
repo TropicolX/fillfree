@@ -1026,7 +1026,7 @@ describe('a story seen whole', () => {
       // "Undo" puts back the story as the bank had it, and its row takes focus once it's back.
       await toasts().getByRole('button', { name: 'Undo' }).click();
       expect(restored).toEqual([FOG]);
-      await expect.element(toasts()).not.toBeInTheDocument();
+      await expect.element(toasts()).toHaveTextContent('It’s back.');
       bank.set([FOG, DRILL]);
       await expect.element(fog()).toHaveFocus();
 
@@ -1069,7 +1069,7 @@ describe('a story seen whole', () => {
 
       await toasts().getByRole('button', { name: 'Undo' }).click();
       expect(restored).toEqual([FOG]);
-      await expect.element(toasts()).not.toBeInTheDocument();
+      await expect.element(toasts()).toHaveTextContent('It’s back.');
       await expect.element(fog()).toHaveFocus();
     });
 
