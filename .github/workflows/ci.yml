@@ -10,6 +10,8 @@
 # that's been replaced. Every job is bounded, so a stuck one can't run up minutes.
 # One job checks that nothing `.gitignore` leaves out is committed, the notes' paths among them.
 # It reads every file on every run, as a change of only documents can be the one that adds one.
+# The helper program (`helper/`) runs on people's own Macs and Windows computers, so its tests run on
+# Windows too, every time.
 # The totals Worker (`worker/`) is a package of its own, so its job installs only it, from its own
 # lockfile and cache, and checks its types and runs its tests in the Workers runtime, every time.
 name: CI
@@ -66,6 +68,18 @@ jobs:
           # Their files are made in memory. The job board’s tests write thousands, and on a slow disk
           # some took longer than a test may.
           TMPDIR: /dev/shm
+
+  helper:
+    name: The helper program on Windows
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env:
+      # package.json's scripts are written for a shell that Windows has only as Git Bash.
+      npm_config_script_shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: ./.github/actions/setup
+      - run: pnpm exec vitest run --project "node*" helper
 
   worker:
     name: Totals Worker
