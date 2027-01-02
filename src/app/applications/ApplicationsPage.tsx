@@ -318,6 +318,8 @@ export function ApplicationsPage({
     cards === undefined || headGoal.goal === undefined || (read === undefined && !queueIsLong);
   const noCards = typeof cards === 'object' && cards.length === 0;
   const empty = !loading && noCards && typeof read === 'object' && lined.length === 0;
+  // With none on the board, and the queue not read, there's nothing yet to count.
+  const counted = cards === undefined || (noCards && lined.length === 0) ? 'unread' : cards;
   return (
     <>
       {/* An application's own page in the list's place, its head over its body; the list's body
@@ -340,7 +342,8 @@ export function ApplicationsPage({
         />
       ) : (
         <ApplicationsHead
-          shown={loading ? 'loading' : empty ? 'empty' : cards}
+          shown={loading ? 'loading' : empty ? 'empty' : counted}
+          queued={lined.length}
           now={current}
           goal={headGoal}
           {...(adding === undefined ? {} : { onAdd: openAdd, addButton })}

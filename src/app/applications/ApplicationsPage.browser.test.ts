@@ -266,6 +266,8 @@ describe('what the Applications page can’t read', () => {
   it('keeps the board an empty page has, under a queue that can’t be read', async () => {
     show('unread');
     await expect.element(trouble('fillfree couldn’t read your queue.')).toBeVisible();
+    // How many there are isn't known, so the head counts nothing.
+    expect(document.querySelector('header')?.textContent).not.toMatch(/\d|withdrawn|yet/);
     await expect.element(page.getByRole('region', { name: /^Your applications/ })).toBeVisible();
   });
 
@@ -299,6 +301,12 @@ describe('what the Applications page can’t read', () => {
 });
 
 describe('the Applications page', () => {
+  it('counts the queue in its head where nothing has been sent yet', async () => {
+    show([queued('1', 'Fleet Planner', {}), queued('2', 'Harbour Pilot', {})]);
+    await expect.element(page.getByText('2 in your queue.')).toBeVisible();
+    await expect.element(page.getByText('Each one shows up here once it’s sent.')).toBeVisible();
+  });
+
   it('shows the queue a group at a time, what needs the person first, each with where it stands', async () => {
     show([
       queued('1', 'Fleet Planner', { state: 'ended', why: 'sent' }),
