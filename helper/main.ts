@@ -25,7 +25,8 @@ const LAST_WORDS = 500;
 const home = join(homedir(), '.fillfree');
 /** Its own name is the one Claude's app shows beside the session. */
 const folder = join(home, 'fillfree');
-const pair = pairIn(readFileSync(join(import.meta.dirname, 'pair.json'), 'utf8'));
+// Not `import.meta.dirname`, which the first versions of Node 20 don't have.
+const pair = pairIn(readFileSync(new URL('pair.json', import.meta.url), 'utf8'));
 const keeper = new Keeper(home);
 if (pair !== undefined) keeper.add(pair);
 const hub = new Hub();

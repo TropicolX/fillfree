@@ -36,6 +36,10 @@ Who may ask, with which key, and the folder’s own files. No question and no an
 | `app.ts` | What Claude’s app is told: that the program has no tools for other chats |
 | `shape.ts` | Whether an answer fits the shape asked for |
 
+## In a build
+
+`wxt.config.ts` ships the program in the extension as one file, `helper.json`, which nothing there runs. `src/ai/desktop/` makes the file a person adds to Claude from it, with a key for their browser. A release leaves it out, unless it’s built with `WXT_HELPER=true`.
+
 ## Testing it
 
 `pnpm exec vitest run --project "node*" helper` runs its tests, which start the real program in a folder of their own. GitHub runs them on Windows too.
