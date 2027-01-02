@@ -5,7 +5,7 @@
    small type with figures that keep their width, as a step row's "1 left" is. */
 .count {
   margin: 0;
-  color: var(--attention-caption);
+  color: var(--panel-muted);
   font: var(--type-small);
   font-variant-numeric: tabular-nums;
 }
@@ -125,10 +125,9 @@
 }
 
 /* Drawn inside another card (the queue's step before it starts): laid out as the card is, with
-   that card's frame around it, and its captions in that card's muted grey, as the attention
-   card's warm caption is made for its yellow. */
+   that card's frame around it. */
 .inside {
-  --attention-caption: var(--panel-muted);
+  --lifted: var(--choice);
 
   display: flex;
   flex-direction: column;

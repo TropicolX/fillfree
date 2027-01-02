@@ -161,7 +161,7 @@ export function WhyCard({
       </p>
     );
     return (
-      <section className={card['card']} aria-labelledby={title} data-ground="attention">
+      <section className={card['card']} aria-labelledby={title}>
         {heading}
         {saved === false ? (
           <div className={styles['unkept']}>
@@ -234,7 +234,7 @@ export function WhyCard({
   );
   if (draft === undefined && showing === 'about') {
     return (
-      <section className={card['card']} data-ground="attention" aria-labelledby={title}>
+      <section className={card['card']} aria-labelledby={title}>
         {heading}
         <div key="about" className={`${styles['step'] ?? ''} ${moment['onward'] ?? ''}`}>
           <div className={styles['follow']}>
@@ -299,7 +299,7 @@ export function WhyCard({
   }
   if (draft === undefined) {
     return (
-      <section className={card['card']} data-ground="attention" aria-labelledby={title}>
+      <section className={card['card']} aria-labelledby={title}>
         {heading}
         <div
           key="taps"
@@ -407,7 +407,7 @@ export function WhyCard({
     );
   }
   return (
-    <section className={card['card']} data-ground="attention" aria-labelledby={title}>
+    <section className={card['card']} aria-labelledby={title}>
       {heading}
       <div key="draft" className={`${styles['step'] ?? ''} ${moment['onward'] ?? ''}`}>
         <label htmlFor={draftId} className={styles['label']}>

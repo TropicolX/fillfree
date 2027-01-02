@@ -11,28 +11,6 @@
   animation: up var(--moment-up) var(--ease-out) var(--at, 0s) both;
 }
 
-/*
- * A card that needs the person rising in, as `.up` does, but as paper (DESIGN 5.1, "The card that
- * needs you is gold in dark"): the card comes whole and rises, and what's on it fades in on it, so
- * it's there to read on from its first frame, in its own colour. Hidden till its moment, so
- * a card held back by `data-at` isn't drawn early, and whole from its first frame: `in` in one step
- * at its start. Hidden by opacity, not `visibility`, so a card that takes focus as it comes still
- * can. What's on it fades with the card's own delay, carried as `--paper-at`, since base.css sets
- * `--at` back to none inside anything with `data-at`. What's on it that moves on its own keeps its
- * own, and what the card adds once it has arrived (`Paper` marks it) shows at once.
- */
-.paper {
-  --paper-at: var(--at, 0s);
-
-  animation:
-    paper var(--moment-up) var(--ease-out) var(--paper-at) both,
-    in var(--moment-up) steps(1, jump-start) var(--paper-at) both;
-}
-
-:where(.paper:not([data-arrived]) > [data-ground='attention'] > *) {
-  animation: in var(--moment-up) var(--ease-out) var(--paper-at, 0s) both;
-}
-
 .in {
   animation: in var(--moment-in) ease var(--at, 0s) both;
 }
@@ -116,12 +94,6 @@
   from {
     opacity: var(--arrival-opacity);
     transform: translateX(calc(-1 * var(--space-3)));
-  }
-}
-
-@keyframes paper {
-  from {
-    transform: translateY(10px);
   }
 }
 

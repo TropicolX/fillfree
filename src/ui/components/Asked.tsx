@@ -1,8 +1,11 @@
 import type { ReactNode, Ref } from 'react';
 import styles from './asked.module.css';
 
-/** The most characters of a question set as a headline: past it, it's read, not glanced at. */
-const HEADLINE = 110;
+/**
+ * The most characters of a question set as a headline, about four lines in the narrowest panel: past
+ * it, it's read, not glanced at.
+ */
+const HEADLINE = 80;
 
 /** Whose the question is, a label over it: "One for you", or what it's about. */
 export function ForYou({
@@ -16,7 +19,7 @@ export function ForYou({
 }) {
   return (
     <Tag id={id} className={styles['forYou']}>
-      {children}
+      <span>{children}</span>
     </Tag>
   );
 }

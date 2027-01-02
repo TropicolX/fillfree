@@ -112,7 +112,7 @@ describe('the why card', () => {
     await expect.element(which.getByRole('radio', { name: 'Health' })).toHaveFocus();
     // What it asks is the headline now.
     const headline = card().getByText('Which mission?').element();
-    expect(getComputedStyle(headline).fontSize).toBe('20px');
+    expect(getComputedStyle(headline).fontSize).toBe('26px');
     const over = card().getByText('What are you looking for in your next role?').element();
     expect(getComputedStyle(over).fontSize).toBe('15px');
     await expect.element(card().getByRole('button', { name: 'Growth' })).not.toBeInTheDocument();

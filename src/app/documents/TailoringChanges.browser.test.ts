@@ -21,6 +21,7 @@ afterEach(() => {
   root?.unmount();
   root = undefined;
   document.body.replaceChildren();
+  delete document.documentElement.dataset['theme'];
 });
 
 const PLANNER = Profile.parse({
@@ -155,23 +156,31 @@ describe('a tailoring’s changes on the Documents page', () => {
       .toHaveAttribute('href', '#/stories/e1');
   });
 
-  it('says why a line was flagged, with its icon, in the attention colour', async () => {
-    shown(720);
-    const flag = page.getByText('Says 60, which your profile doesn’t.');
-    await expect.element(flag).toBeVisible();
-    const said = flag.element();
-    expect(said.querySelector('svg')).not.toBeNull();
-    const attention = getComputedStyle(document.documentElement)
-      .getPropertyValue('--attention-title')
-      .trim();
-    const probe = document.createElement('span');
-    probe.style.color = attention;
-    document.body.append(probe);
-    expect(getComputedStyle(said).color).toBe(getComputedStyle(probe).color);
-    await expect
-      .element(page.getByText('Says what your profile doesn’t: deliveries, rota.'))
-      .toBeVisible();
-  });
+  it.each(['light', 'dark'])(
+    'says why a line was flagged, its mark on the highlighter, in %s',
+    async (theme) => {
+      document.documentElement.dataset['theme'] = theme;
+      shown(720);
+      const flag = page.getByText('Says 60, which your profile doesn’t.');
+      await expect.element(flag).toBeVisible();
+      const mark = flag.element().querySelector('svg');
+      if (!mark) throw new Error('The flag has no mark.');
+      const is = (token: string) => {
+        const probe = document.createElement('span');
+        probe.style.color = `var(${token}, transparent)`;
+        document.body.append(probe);
+        const { color } = getComputedStyle(probe);
+        probe.remove();
+        return color;
+      };
+      expect(getComputedStyle(mark).fill).toBe(is('--highlighter'));
+      expect(getComputedStyle(mark).stroke).toBe(is('--on-highlighter'));
+      expect(getComputedStyle(flag.element()).color).toBe(is('--panel-text'));
+      await expect
+        .element(page.getByText('Says what your profile doesn’t: deliveries, rota.'))
+        .toBeVisible();
+    },
+  );
 
   it('switches one change at a time, each switch described by its line', async () => {
     const { chosen } = shown(720);

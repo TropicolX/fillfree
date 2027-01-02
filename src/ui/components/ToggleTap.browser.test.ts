@@ -179,7 +179,7 @@ describe('a toggle’s tap', () => {
     );
   });
 
-  it('edges a chip and a pill not ticked at 3:1 on the card and the panel, in both themes', () => {
+  it('edges a chip and a pill not ticked at 3:1 on the panel, in both themes', () => {
     const pills = createElement(TickPills, {
       choices: [
         { id: 'hispanic', words: 'Hispanic or Latino' },
@@ -199,18 +199,13 @@ describe('a toggle’s tap', () => {
 
     for (const theme of ['light', 'dark']) {
       document.documentElement.dataset['theme'] = theme;
-      for (const ground of ['--attention', '--panel']) {
-        host.style.background = `var(${ground})`;
-        // The card is marked by its ground, which in dark gives what's on it its edges.
-        if (ground === '--attention') host.dataset['ground'] = 'attention';
-        else delete host.dataset['ground'];
-        const behind = getComputedStyle(host).backgroundColor;
-        for (const each of off) {
-          const { borderTopColor: edge, backgroundColor: fill } = getComputedStyle(each);
-          const where = `${each.textContent}, ${theme}, on ${ground}`;
-          expect(contrast(edge, behind), where).toBeGreaterThanOrEqual(3);
-          expect(contrast(edge, fill), where).toBeGreaterThanOrEqual(3);
-        }
+      host.style.background = 'var(--panel)';
+      const behind = getComputedStyle(host).backgroundColor;
+      for (const each of off) {
+        const { borderTopColor: edge, backgroundColor: fill } = getComputedStyle(each);
+        const where = `${each.textContent}, ${theme}`;
+        expect(contrast(edge, behind), where).toBeGreaterThanOrEqual(3);
+        expect(contrast(edge, fill), where).toBeGreaterThanOrEqual(3);
       }
     }
   });

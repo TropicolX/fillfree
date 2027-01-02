@@ -1,30 +1,25 @@
-/* The "one for you" card (DESIGN.md section 6), as the reference draws it. Its width is the
-   panel's, so its captions can ask how wide it is. */
+/* What the panel asks (DESIGN.md section 6, "One for you"): straight on the panel, with no card of
+   its own. What marks it is the tag over it, on the highlighter. Its width is the panel's, so its
+   captions can ask how wide it is. */
 
 .card {
+  /* What there is to press on it: a quiet fill, as there's no card under it to lift it off. */
+  --lifted: var(--choice);
+
   container-type: inline-size;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2-5);
-  padding: var(--space-3-5);
-  border: var(--border-control) solid var(--attention-border);
-  border-radius: var(--radius-card);
-  background: var(--attention);
-}
-
-.title {
-  color: var(--attention-title);
-  font: var(--type-card-title);
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+  color: var(--panel-text);
 }
 
 /* The title line ("One for you", or the question inside another card), and at its end what the
-   card adds there: a story's count, and the menu of the rarer ways past the question. Its dots are
-   in the caption's colour, and take only their own width in the line and none of its height,
-   centred on it, their target reaching into the card's padding: the line is as tall as the
-   question's own card's, so the question doesn't move as one card takes the other's place. */
+   card adds there: a story's count, and the menu of the rarer ways past the question. Its dots take
+   only their own width in the line and none of its height, centred on it, their target reaching
+   into the panel's margin: the line is as tall as the question's own card's, so the question
+   doesn't move as one card takes the other's place. */
 .head {
-  --panel-muted: var(--attention-caption);
-
   display: flex;
   flex-wrap: wrap;
   column-gap: var(--space-3);
@@ -71,7 +66,7 @@
 }
 
 .caption {
-  color: var(--attention-caption);
+  color: var(--panel-muted);
   font: var(--type-caption-wrap);
 }
 

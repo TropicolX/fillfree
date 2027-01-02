@@ -290,7 +290,6 @@ export function TapCard({
       ? {
           className: card['card'],
           'aria-labelledby': `${title} ${asked}`,
-          'data-ground': 'attention',
         }
       : { className: styles['inside'] };
   const lead = inside === undefined ? 'primary' : 'secondary';

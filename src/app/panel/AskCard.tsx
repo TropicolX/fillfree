@@ -607,12 +607,7 @@ function Asking({
   if (!heard && (notQuite !== undefined || learned !== '')) setHeard(true);
 
   return (
-    <section
-      className={card['card']}
-      aria-labelledby={`${title} ${asked}`}
-      aria-busy={going}
-      data-ground="attention"
-    >
+    <section className={card['card']} aria-labelledby={`${title} ${asked}`} aria-busy={going}>
       <ForYou id={title} />
       {about !== '' && <p className={styles['about']}>{about}</p>}
       <Asked id={asked} heading={asking}>

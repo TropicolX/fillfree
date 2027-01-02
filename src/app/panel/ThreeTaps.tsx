@@ -235,12 +235,7 @@ export function ThreeTaps({
   );
   const isFirst = at === 'started';
   return (
-    <section
-      className={card['card']}
-      aria-labelledby={`${title} ${asked}`}
-      data-ground="attention"
-      inert={done}
-    >
+    <section className={card['card']} aria-labelledby={`${title} ${asked}`} inert={done}>
       <div className={card['head']}>
         <ForYou id={title} />
         <p

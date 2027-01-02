@@ -4,7 +4,7 @@
 /* A long title, a size down from the headline's, so it's a few lines beside its score and not a
    wall of them. */
 .long {
-  font: var(--type-asked);
+  font: var(--type-job-headline);
   letter-spacing: var(--type-asked-tracking);
 }
 

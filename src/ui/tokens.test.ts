@@ -8,7 +8,7 @@ const read = (path: string) => readFileSync(resolve(here, path), 'utf8');
 
 /**
  * Custom properties declared in each block of tokens.css: light on :root, dark under the attribute,
- * and inside dark, the sheet of light paper and the card that needs the person.
+ * and inside dark, the sheet of light paper.
  */
 function parseTokens(css: string) {
   const clean = css.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -24,15 +24,12 @@ function parseTokens(css: string) {
     light: block(':root'),
     dark: block("[data-theme='dark']"),
     paper: block("[data-theme='dark'] [data-theme='light']"),
-    card: block("[data-theme='dark'] [data-ground='attention']"),
   };
 }
 
 const tokens = parseTokens(read('tokens.css'));
 const light = new Map(tokens.light);
 const dark = new Map([...tokens.light, ...tokens.dark]);
-/** What's on the card that needs the person, in dark. */
-const card = new Map([...dark, ...tokens.card]);
 
 /**
  * The design reference's colour table (DESIGN.md section 5.1), role by role: the token that
@@ -66,11 +63,7 @@ const REFERENCE: [role: string, token: string, light: string, dark: string][] = 
   ['Upcoming step ring', '--upcoming-ring', '#c9ccdc', '#4a5070'],
   ['Status text', '--status-text', '#2b2e45', '#daddf5'],
   ['Timestamps', '--timestamp', '#6a6e88', '#a9b0d6'],
-  ["Attention card ('one for you')", '--attention', '#fff8d6', '#392c06'],
-  ['Attention card border', '--attention-border', '#f2dc6a', '#f2dc6a'],
-  ['Attention card lines', '--attention-rule', '#f2dc6a', '#5d4d15'],
-  ['Attention card title', '--attention-title', '#5c4a00', '#ffe45c'],
-  ['Attention card caption', '--attention-caption', '#5c5338', '#d9d1a8'],
+  ['A choice on a question the panel asks', '--choice', '#f1f3fb', '#232847'],
   ['Mark caret and bottom field', '--mark-caret', '#0e0f1a', '#0e0f1a'],
   ['Mark field', '--mark-field', '#ffffff', '#ffffff'],
   ['Mark fill and top field', '--mark-fill', '#ffe45c', '#ffe45c'],
@@ -179,9 +172,6 @@ const PAIRS: [string, string, number][] = [
   ['--on-agent-mark', '--agent-mark', TEXT],
   ['--on-agent-mark-dark-page', '--agent-mark-dark-page', TEXT],
   ['--on-done', '--done', NON_TEXT],
-  // Attention's words where they're off the card too: a tag, a flag.
-  ['--attention-title', '--attention', TEXT],
-  ['--attention-caption', '--attention', TEXT],
   // A menu, as the extensions menu drawn on “pin it” is one: its heading, its rows, what pins it,
   // and the ring on an item.
   ['--panel-muted', '--menu', TEXT],
@@ -198,6 +188,10 @@ const PAIRS: [string, string, number][] = [
   ['--panel-text', '--lifted', TEXT],
   ['--panel-muted', '--lifted', TEXT],
   ['--input-border', '--lifted', NON_TEXT],
+  // A choice on a question the panel asks, by its edge: its fill alone is too quiet to tell it.
+  ['--panel-text', '--choice', TEXT],
+  ['--panel-muted', '--choice', TEXT],
+  ['--input-border', '--choice', NON_TEXT],
   ['--focus-on-inverse', '--panel-text', NON_TEXT],
   ['--time-left', '--panel-text', NON_TEXT],
   // The practice run's made-up employer's page, and fillfree's marks on it.
@@ -239,22 +233,6 @@ const ON_THE_SITE: [string, string, number][] = [
   ['--accent', '--site', NON_TEXT],
 ];
 
-/** What sits straight on the card that needs the person: checked in light, and in dark on the card. */
-const ON_THE_CARD: [string, string, number][] = [
-  ...[
-    '--panel-text',
-    '--panel-muted',
-    '--status-text',
-    '--accent',
-    '--error-text',
-    '--destructive',
-  ].map((words): [string, string, number] => [words, '--attention', TEXT]),
-  ['--focus', '--attention', NON_TEXT],
-  // A chip not tapped, a picked one and the main button, by their edge or their fill alone.
-  ['--input-border', '--attention', NON_TEXT],
-  ['--primary', '--attention', NON_TEXT],
-];
-
 /** Colours below 3:1 on purpose, and why that's allowed (DESIGN.md section 5.1, "Contrast"). */
 const EXEMPT: Record<string, string> = {
   '--panel-divider': 'hairlines only separate sections',
@@ -263,8 +241,6 @@ const EXEMPT: Record<string, string> = {
   '--control-border': 'every pill button is named by its label',
   '--card-edge': 'a card is told apart by its fill and named by its title',
   '--brand-edge': 'a brand card is named by its title; its edge only marks it off the panel',
-  '--attention-border': 'under 3:1 in light, where the card is known by its fill and its title',
-  '--attention-rule': 'hairlines only separate the card’s rows and parts',
   '--upcoming-segment': 'a still skeleton, or a fill behind words that carry the meaning',
   '--upcoming-ring': 'every step says its state in words',
   '--panel-edge': 'panels are told apart by their fill',
@@ -313,9 +289,8 @@ describe('contrast, WCAG 2.2 AA', () => {
   });
 
   it.each([
-    ['light', light, [...PAIRS, ...ON_THE_CARD, ...ON_THE_SITE]],
+    ['light', light, [...PAIRS, ...ON_THE_SITE]],
     ['dark', dark, PAIRS],
-    ['dark, on the card that needs the person', card, [...PAIRS, ...ON_THE_CARD]],
   ])('passes for every pair in %s', (theme, values, pairs) => {
     for (const [foreground, background, minimum] of pairs) {
       const [fg, bg] = [values.get(foreground), values.get(background)];
@@ -368,33 +343,6 @@ describe('contrast, WCAG 2.2 AA', () => {
       }
     },
   );
-
-  it('in dark, the card that needs the person is gold, not olive or the panel’s navy', () => {
-    // Yellow brought straight down to the dark theme's lightness is olive; its hue moved toward
-    // orange by a few degrees, it stays gold (DESIGN 5.1).
-    const hue = (hex: string) => {
-      const [red = 0, green = 0, blue = 0] = [0, 1, 2].map((index) =>
-        Number.parseInt(hex.slice(1 + 2 * index, 3 + 2 * index), 16),
-      );
-      expect(red, hex).toBeGreaterThanOrEqual(green);
-      expect(green, hex).toBeGreaterThan(blue);
-      return (60 * (green - blue)) / (red - blue);
-    };
-    const ground = hue(dark.get('--attention') ?? '');
-    expect(ground).toBeGreaterThan(40);
-    expect(ground).toBeLessThan(47);
-    // A pill or a chip to press is lighter than the card, and a box to type in is the card's own
-    // ground: darker, each read as a hole.
-    expect(luminance(card.get('--lifted') ?? '')).toBeGreaterThan(
-      luminance(card.get('--attention') ?? ''),
-    );
-    expect(card.get('--panel')).toBe(card.get('--attention'));
-    // What the panel draws in navy, the card draws in its gold.
-    for (const [name, value] of tokens.card) expect(hue(value), name).toBeGreaterThan(40);
-    expect(
-      contrast(dark.get('--attention-border') ?? '', dark.get('--attention') ?? ''),
-    ).toBeGreaterThanOrEqual(NON_TEXT);
-  });
 
   it('draws a clean sheet apart from the panel in dark, and its lines apart from it', () => {
     // Decoration, so under 3:1. In light it's its shadow that parts it from the panel.

@@ -3,6 +3,7 @@ import type { Ask } from '../../agent/loop';
 import { NAMED_ERRORS, named } from '../../errors/errors';
 import { ErrorCode } from '../../errors/Failure';
 import type { SiteName } from '../../report/report';
+import { ForYou } from '../../ui/components/Asked';
 import card from '../../ui/components/card.module.css';
 import { AskedFields } from './AskedFields';
 import type { LeftIn } from './seen';
@@ -39,10 +40,10 @@ export function StillFilledIn({
   if (ask === undefined) return null;
   const error = named(NAMED_ERRORS.notTakenOut, String(left.length));
   return (
-    <section className={card['card']} aria-labelledby={title} data-ground="attention">
-      <h3 id={title} className={card['title']}>
+    <section className={card['card']} aria-labelledby={title}>
+      <ForYou as="h3" id={title}>
         Still filled in
-      </h3>
+      </ForYou>
       <p role="status" className={card['question']}>
         {error.words}
       </p>

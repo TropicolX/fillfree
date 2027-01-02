@@ -23,7 +23,7 @@
    takes on "answer once" and shows a check, so a tap shows by more than colour. Untapped, its
    check is there unseen, the chip's words centred, so a tap never widens it and the chips after it
    never move. Its edge is a field's, at 3:1 on the card and on the panel: beside a tapped one, the
-   edge is all that says it can be tapped too (the card's own pale yellow read as unavailable). */
+   edge is all that says it can be tapped too, and its fill alone is too quiet to. */
 .chip {
   display: inline-flex;
   gap: var(--space-1);
@@ -158,7 +158,7 @@ textarea.box.gives {
    a connect card's note is in, not the caption's 12 pixels. */
 .note {
   margin: 0;
-  color: var(--attention-caption);
+  color: var(--panel-muted);
   font: var(--type-choice-line);
   text-wrap: balance;
 }
@@ -286,7 +286,7 @@ textarea.box.gives {
   align-items: center;
   justify-content: space-between;
   min-height: var(--button-primary-height);
-  color: var(--attention-caption);
+  color: var(--panel-muted);
   font: var(--type-question);
 }
 
@@ -352,10 +352,9 @@ textarea.box.gives {
 }
 
 /* Drawn inside another card (the queue's step before it starts): laid out as the card is, with
-   that card's frame around it, and its captions in that card's muted grey, as the attention
-   card's warm caption is made for its yellow. */
+   that card's frame around it. */
 .inside {
-  --attention-caption: var(--panel-muted);
+  --lifted: var(--choice);
 
   display: flex;
   flex-direction: column;

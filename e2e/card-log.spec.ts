@@ -2,13 +2,19 @@ import type { Locator } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { contrast, openGallery, pressed, spills } from './gallery';
 
-/** An element's text colour, background and weight, as computed. */
+/** An element's text colour and weight, as computed, and the first fill its words are on. */
 const style = (locator: Locator) =>
   locator.evaluate((element) => {
     const computed = getComputedStyle(element);
+    let under: Element | null = element;
+    let fill = computed.backgroundColor;
+    while (fill === 'rgba(0, 0, 0, 0)' && under.parentElement !== null) {
+      under = under.parentElement;
+      fill = getComputedStyle(under).backgroundColor;
+    }
     return {
       color: computed.color,
-      fill: computed.backgroundColor,
+      fill,
       weight: computed.fontWeight,
     };
   });
@@ -36,17 +42,22 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(pressed(page)).toHaveText('pressed: answer No');
 
     const fill = (await style(card)).fill;
-    const title = await style(card.getByRole('heading', { name: 'One for you' }));
+    const title = await style(
+      card.getByRole('heading', { name: 'One for you' }).getByText('One for you'),
+    );
     const asked = await style(question);
     const caption = await style(card.getByText(/^fillfree never guesses this\./));
     const answer = await style(card.getByRole('button', { name: 'Yes', exact: true }));
-    expect(contrast(title.color, fill), 'title').toBeGreaterThanOrEqual(4.5);
+    // The card is the panel's own ground: only its tag is marked.
+    expect(fill).toBe((await style(page.getByRole('region', { name: 'Card and log' }))).fill);
+    expect(title.fill).toBe('rgb(255, 228, 92)');
+    expect(contrast(title.color, title.fill), 'title').toBeGreaterThanOrEqual(4.5);
     expect(contrast(asked.color, fill), 'question').toBeGreaterThanOrEqual(4.5);
     expect(contrast(caption.color, fill), 'caption').toBeGreaterThanOrEqual(4.5);
     expect(contrast(answer.color, answer.fill), 'answer').toBeGreaterThanOrEqual(4.5);
   });
 
-  test(`a notice reads clearly on the attention card's surface, ${theme}`, async ({
+  test(`a notice reads clearly, its title the tag of a card that asks, ${theme}`, async ({
     page,
     extensionId,
   }) => {
@@ -55,9 +66,14 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(notice).toBeVisible();
 
     const fill = (await style(notice)).fill;
-    const title = await style(notice.getByRole('heading', { name: 'Before you use a free key' }));
+    const title = await style(
+      notice
+        .getByRole('heading', { name: 'Before you use a free key' })
+        .getByText('Before you use a free key'),
+    );
     const text = await style(notice.getByText(/^Google may use/));
-    expect(contrast(title.color, fill), 'title').toBeGreaterThanOrEqual(4.5);
+    expect(title.fill).toBe('rgb(255, 228, 92)');
+    expect(contrast(title.color, title.fill), 'title').toBeGreaterThanOrEqual(4.5);
     expect(contrast(text.color, fill), 'text').toBeGreaterThanOrEqual(4.5);
   });
 
