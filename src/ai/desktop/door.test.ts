@@ -89,7 +89,13 @@ describe('the door', () => {
     expect(await new Door(MINE.key, other, places).state()).toEqual({ is: 'refused' });
   });
 
-  it('is told no key and no question where another program only says it’s the helper', async () => {
+  it('is told no key and no question where another program has its place and says it’s the helper', async () => {
+    const first = await helperAt(places[0]);
+    const mine = door();
+    expect(await mine.state()).toMatchObject({ is: 'there' });
+    first.closeAllConnections();
+    first.close();
+
     const told: string[] = [];
     const other = createWebServer((request, response) => {
       const parts: Buffer[] = [];
@@ -102,7 +108,6 @@ describe('the door', () => {
     });
     await new Promise<void>((done) => other.listen(places[0], '127.0.0.1', done));
     servers.push({ close: () => other.close() });
-    const mine = door();
     await mine.cancel('a');
     expect(await mine.ask({ id: 'a', text: 'Why the lighthouse?' }, 10)).toEqual({ is: 'refused' });
     await helperAt(places[1]);
