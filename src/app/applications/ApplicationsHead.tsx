@@ -41,11 +41,15 @@ function useNewOffers(count: number | undefined): number {
   return risen;
 }
 
-/** What the head is about: the board while it's read, none at all, or every application. */
+/**
+ * What the head is about: the board while it's read, none at all, or every application, with none
+ * only where some are `queued`.
+ */
 export type HeadShown = 'loading' | 'empty' | 'unread' | readonly Card[];
 
 export function ApplicationsHead({
   shown,
+  queued = 0,
   now,
   goal,
   onAdd,
@@ -54,6 +58,8 @@ export function ApplicationsHead({
   importButton,
 }: {
   shown: HeadShown;
+  /** How many jobs are in the agent's queue. */
+  queued?: number;
   now: number;
   /** The weekly goal, its link and its form; without it, the week is counted on its own. */
   goal?: HeadGoal | undefined;
@@ -131,7 +137,7 @@ export function ApplicationsHead({
   const set = typeof target === 'number' ? target : null;
   const sent = sentInWeek(shown, now, firstDay);
   const days = weekByDay(shown, now, firstDay);
-  const { counted, count } = countedOf(shown);
+  const { counted, count } = countedOf(shown, queued);
   // Its own line says how many were ever sent where none is in play.
   const total = counted === 'sent' ? 0 : sentSoFar(shown);
   return (

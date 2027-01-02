@@ -67,6 +67,12 @@ describe('the Applications head’s words', () => {
     });
   });
 
+  it('counts those in the queue where none was sent or saved, as before the first is sent', () => {
+    expect(countedOf([], 3)).toEqual({ counted: 'queued', count: 3 });
+    expect(countedOf([at('withdrawn')], 1)).toEqual({ counted: 'queued', count: 1 });
+    expect(countedOf([at('saved')], 3)).toEqual({ counted: 'saved', count: 1 });
+  });
+
   it('counts every one ever sent, whatever became of it', () => {
     expect(
       sentSoFar([at('saved'), at('saved', true), at('applied'), at('rejected'), at('withdrawn')]),
@@ -167,6 +173,7 @@ describe('the Applications head’s words', () => {
       'Sent by fillfree or by you, none in play now.',
     );
     expect(nextWords([], NOW, 'saved', 'en-GB')).toBe('Saved to apply to.');
+    expect(nextWords([], NOW, 'queued', 'en-GB')).toBe('Each one shows up here once it’s sent.');
     expect(nextWords([], NOW, 'withdrawn', 'en-GB')).toBe('Withdrawn before they were sent.');
   });
 

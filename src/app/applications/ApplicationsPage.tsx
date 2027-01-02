@@ -19,7 +19,7 @@ import type { Opened, Reading } from './application-view';
 import type { AllowanceToday } from './allowance-words';
 import { AddApplication, type Adding } from './AddApplication';
 import { csvName } from './applications-csv';
-import { ApplicationsHead } from './ApplicationsHead';
+import { ApplicationsHead, type HeadShown } from './ApplicationsHead';
 import { type Importing, useImport } from './ImportApplications';
 import { type Card, STAGE_NAMES } from './board';
 import { BoardSection } from './BoardSection';
@@ -318,6 +318,14 @@ export function ApplicationsPage({
     cards === undefined || headGoal.goal === undefined || (read === undefined && !queueIsLong);
   const noCards = typeof cards === 'object' && cards.length === 0;
   const empty = !loading && noCards && typeof read === 'object' && lined.length === 0;
+  // Those over stay in the queue's list, and are none of what's still to be sent.
+  const toSend = lined.filter(({ item }) => item.state !== 'ended').length;
+  const counted = ((): HeadShown => {
+    if (loading) return 'loading';
+    if (!noCards || toSend > 0) return cards;
+    // With none on the board, there are none yet once the queue's read, whatever is over in it.
+    return typeof read === 'object' ? 'empty' : 'unread';
+  })();
   return (
     <>
       {/* An application's own page in the list's place, its head over its body; the list's body
@@ -340,7 +348,8 @@ export function ApplicationsPage({
         />
       ) : (
         <ApplicationsHead
-          shown={loading ? 'loading' : empty ? 'empty' : cards}
+          shown={counted}
+          queued={toSend}
           now={current}
           goal={headGoal}
           {...(adding === undefined ? {} : { onAdd: openAdd, addButton })}
