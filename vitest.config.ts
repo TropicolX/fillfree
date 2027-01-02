@@ -10,6 +10,7 @@ const NODE_TESTS = [
   'src/**/*.test.tsx',
   'lint/**/*.test.ts',
   'scripts/**/*.test.ts',
+  'helper/**/*.test.ts',
 ];
 
 /** The Node test files that touch state their worker keeps from one file to the next. */
