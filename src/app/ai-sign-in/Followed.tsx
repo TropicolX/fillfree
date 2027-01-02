@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { VisuallyHidden } from 'react-aria-components';
 import { ErrorCode, type Shown } from '../../errors/Failure';
 import { MakeRoom } from '../../errors/MakeRoom';
@@ -6,6 +6,7 @@ import { Filling } from '../../ui/components/Brand';
 import { Button, ButtonLink } from '../../ui/components/Button';
 import { DrawnCheck } from '../../ui/components/DrawnCheck';
 import styles from './followed.module.css';
+import { PickModel } from './PickModel';
 import type { Standing } from './use-way-in';
 import type { Does, WayOn } from './way-in';
 
@@ -16,7 +17,7 @@ import type { Does, WayOn } from './way-in';
 export type FollowedSize = 'step' | 'row';
 
 /** What stands before a step: done, going on, or to come. Only the one going on moves. */
-function Mark({ is, done }: { is: 'done' | 'now' | 'next'; done?: number | undefined }) {
+function Mark({ is, done }: { is: 'done' | 'now' | 'next'; done: number | undefined }) {
   if (is === 'done') return <DrawnCheck />;
   if (is === 'next') return <i className={styles['next']} />;
   if (done === undefined) return <Filling on="pill" />;
@@ -33,7 +34,7 @@ function Mark({ is, done }: { is: 'done' | 'now' | 'next'; done?: number | undef
  * pressed, so there's one thing to look at. `useWayIn` says each step aloud, so nothing here does.
  */
 export function Followed({
-  now: { way, at, small, done, show },
+  now: { way, at, small, done, show, choosing },
   size,
   onStop,
 }: {
@@ -49,13 +50,15 @@ export function Followed({
           return (
             <li key={words} data-is={is} {...(is === 'now' ? { 'aria-current': 'step' } : {})}>
               <span className={styles['mark']} aria-hidden="true">
-                <Mark is={is} done={done} />
+                {/* Its turn to the person, it's filled and still. */}
+                <Mark is={is} done={choosing === undefined ? done : 1} />
               </span>
               <span>
                 {words}
                 {is === 'done' && <VisuallyHidden>, done</VisuallyHidden>}
               </span>
               {is === 'now' && small !== undefined && <small>{small}</small>}
+              {is === 'now' && choosing !== undefined && <PickModel {...choosing} />}
             </li>
           );
         })}
@@ -93,17 +96,20 @@ type OnEach = Partial<Record<Does, () => void>>;
 
 /**
  * How a way in ended without an answer, where its steps were: what happened, what's safe, one
- * button and one link, and its code last. Calm where somebody said no: nothing went wrong.
+ * button and one link, and its code last. Calm where somebody said no: nothing went wrong. What puts
+ * it right, where that's more than words, is the place's to give (`children`).
  */
 export function Ended({
   now: { ending },
   size,
   on,
+  children,
   ...shown
 }: Shown & {
   now: Standing & { is: 'ended' };
   size: FollowedSize;
   on: OnEach;
+  children?: ReactNode;
 }) {
   const ways = ending.ways.filter((way) => 'href' in way || on[way.does] !== undefined);
   const also = ways.flatMap((way) => ('also' in way ? [way.also] : []));
@@ -115,6 +121,7 @@ export function Ended({
     >
       <p className={styles['title']}>{ending.title}</p>
       <p>{[ending.body, ...also].join(' ')}</p>
+      {children}
       <MakeRoom code={ending.code} {...shown} />
       <div className={styles['ways']}>
         {ways.map((way, index) => (

@@ -54,10 +54,13 @@ export function OneForYou({
 export function Notice({
   title,
   children,
+  below,
   action,
 }: {
   title: string;
   children: ReactNode;
+  /** What there is to use, under the words: a value to copy. */
+  below?: ReactNode;
   action?: { label: string; onPress: () => void };
 }) {
   const heading = useId();
@@ -67,6 +70,7 @@ export function Notice({
         {title}
       </ForYou>
       <p className={styles['question']}>{children}</p>
+      {below}
       {action !== undefined && (
         <div>
           <Button variant="link" onPress={action.onPress}>

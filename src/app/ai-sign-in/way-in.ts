@@ -1,5 +1,6 @@
 import type { Trial, Connections } from '../../ai/connections';
 import type { Made } from '../../ai/first-to-answer';
+import type { ModelChoice } from '../../ai/models';
 
 /** One of the things a way in does, in order, and the line a page has over it as it does it. */
 export interface WayStep {
@@ -16,7 +17,7 @@ export interface Going {
 }
 
 /** What a press under an ending does. Which of them a place can do is its own to say. */
-export type Does = 'again' | 'account' | 'free' | 'elsewhere' | 'go-on';
+export type Does = 'again' | 'account' | 'free' | 'elsewhere' | 'edit' | 'model' | 'go-on';
 
 /** A way on from an ending: what it does here, or a page that's the place to do it. */
 export type WayOn =
@@ -35,6 +36,8 @@ export interface Ending {
   /** Somebody said no, them or their browser: nothing went wrong, so it's calm and has no code. */
   isCalm?: boolean;
   code?: string;
+  /** It's about what they typed, so it's said under that field, where it's put right. */
+  onField?: boolean;
   ways: readonly WayOn[];
 }
 
@@ -56,6 +59,8 @@ export interface WayIn {
     onAt: (step: number, going?: Going) => void;
     /** The company's page is open: `show` brings it in front. */
     onTab: (show: () => void) => void;
+    /** Asks the person which model, with the one they picked before there to begin with. */
+    choose: (models: readonly ModelChoice[], before?: ModelChoice) => Promise<ModelChoice>;
   }) => Promise<Made>;
   /**
    * How it ended, in the person's words, or nothing when they stopped it themselves. `isKept`

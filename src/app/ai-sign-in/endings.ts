@@ -1,7 +1,7 @@
 import { describeError, type HumanError } from '../../ai/error-messages';
 import { toProviderError, type ProviderError } from '../../ai/errors';
 import { NotKeptError } from '../../ai/not-kept';
-import type { ProviderRef } from '../../ai/providers';
+import { PROVIDERS, type ProviderRef } from '../../ai/providers';
 import { ERRORS } from '../../errors/errors';
 import type { Ending, WayOn } from './way-in';
 
@@ -51,7 +51,7 @@ export function endingOf(error: unknown, ai: ProviderRef): Ending | undefined {
   if (failure.kind === 'cancelled') return undefined;
   const words = describeError(failure, ai);
   return failed(
-    failure.kind === 'network'
+    failure.kind === 'network' && !PROVIDERS[ai.kind].local
       ? { ...words, body: `Check your internet connection. ${SAFE}` }
       : words,
   );

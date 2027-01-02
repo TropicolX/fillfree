@@ -1,10 +1,18 @@
 import { useRef, useState } from 'react';
 import type { Connections, Trial } from '../../ai/connections';
-import { toProviderError } from '../../ai/errors';
+import { ProviderError, toProviderError } from '../../ai/errors';
 import type { Made } from '../../ai/first-to-answer';
+import type { ModelChoice } from '../../ai/models';
 import { NotKeptError } from '../../ai/not-kept';
 import { logger } from '../../lib/logger';
 import type { Ending, Going, WayIn } from './way-in';
+
+/** A model for the person to pick, and who's told which. */
+export interface Choosing {
+  models: readonly ModelChoice[];
+  before: ModelChoice | undefined;
+  pick: (model: ModelChoice) => void;
+}
 
 /** A way in as it stands: one of its steps going on, or how it ended without an answer. */
 export type Standing =
@@ -14,6 +22,8 @@ export type Standing =
       at: number;
       /** Brings the company's page in front, while they're to sign in on it. */
       show?: () => void;
+      /** The models there are to pick one from, while that's what it waits for. */
+      choosing?: Choosing;
     } & Going)
   | {
       is: 'ended';
@@ -86,6 +96,14 @@ export function useWayIn({
         onTab: (show) => {
           if (isOn()) setNow((shown) => (shown?.is === 'going' ? { ...shown, show } : shown));
         },
+        choose: (models, before) =>
+          new Promise((pick, reject) => {
+            controller.signal.addEventListener('abort', () => {
+              reject(new ProviderError('cancelled', 'Stopped by the user'));
+            });
+            const choosing = { models, before, pick };
+            if (isOn()) setNow((shown) => (shown?.is === 'going' ? { ...shown, choosing } : shown));
+          }),
       })
       .then(
         (made) => {

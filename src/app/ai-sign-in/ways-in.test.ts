@@ -50,6 +50,7 @@ async function go(way: WayIn) {
       at.push([step, going]);
     },
     onTab: () => undefined,
+    choose: () => Promise.reject(new Error('There’s nothing to pick.')),
   });
   await went.catch(() => undefined);
   return at;

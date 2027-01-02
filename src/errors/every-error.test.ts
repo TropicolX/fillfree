@@ -68,7 +68,7 @@ const NOT_ERRORS = new Map([
     ', … didn’t go through',
   ].map((record) => [record, 'Settings’ Usage list, a record of what happened'] as const),
   [
-    '… didn’t accept this key. Check that the whole key was copied.',
+    '… didn’t accept this key.',
     'a key refused on the field it was typed in asks them to change what they typed',
   ],
   [

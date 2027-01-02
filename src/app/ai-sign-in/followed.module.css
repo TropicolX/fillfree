@@ -41,6 +41,20 @@
   overflow-wrap: anywhere;
 }
 
+/* A model to pick is under its step, and its list as wide as its names need. */
+.pick {
+  display: grid;
+  grid-column: 2;
+  gap: var(--space-4);
+  justify-items: start;
+  min-width: 0;
+  padding-block: var(--space-2);
+}
+
+.pick > :first-child {
+  width: 100%;
+}
+
 /* A step's mark is as big as its words. */
 .mark {
   display: inline-flex;

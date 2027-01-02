@@ -26,15 +26,14 @@ import { chromeAiWayIn } from '../ai-sign-in/chrome-ai';
 import { Ended, Followed } from '../ai-sign-in/Followed';
 import { openRouterWayIn } from '../ai-sign-in/openrouter';
 import { useWayIn } from '../ai-sign-in/use-way-in';
-import { AskSheet, type Asked } from './AskSheet';
+import { AiDesk } from './AiDesk';
+import type { Asked } from './AskSheet';
 import styles from './ai-step.module.css';
 import { inUseWords } from './ai-words';
 import { ChromeAiCard } from './ChromeAiCard';
-import desk from './desk.module.css';
 import { useEnterToContinue } from './enter';
 import { lockIcon } from './lock-icon';
-import { OwnPaper } from './OwnPaper';
-import { doubtsOf, type ResumeState } from './ResumeStep';
+import type { ResumeState } from './ResumeStep';
 import { Acts, StepPage } from './StepPage';
 import step from './step.module.css';
 import { WaysIn } from './WaysIn';
@@ -87,6 +86,13 @@ const way = (kind: ProviderKind) => ({ id: kind, label: capitalized(PROVIDERS[ki
 
 const LOCAL = [way('ollama'), way('lm-studio'), way('local')];
 const WITH_A_KEY = [way('openai'), way('anthropic'), way('openrouter'), way('compatible')];
+
+/**
+ * Whether one just connected is what fillfree uses from here on: picked for that, unless it can't
+ * answer yet, or it's Chrome's own, which only does the small tasks.
+ */
+export const takesOver = ({ connection, waits }: Made): boolean =>
+  waits === undefined && connection.kind !== 'chrome-ai';
 
 const toConnect = (kind: string | number) => {
   location.assign(`#/connect/${kind}`);
@@ -213,7 +219,7 @@ export function AiStep({
     onConnected: (made) => {
       const { connection } = made;
       setList((shown) => [...(shown ?? []).filter(({ id }) => id !== connection.id), connection]);
-      setInUse(connection);
+      setInUse((standing) => (takesOver(made) ? connection : (standing ?? connection)));
       setShowing(undefined);
       // The title says it, and has the keyboard.
       if (made.waits === undefined) setNews('');
@@ -251,18 +257,7 @@ export function AiStep({
       : now?.is === 'going' && now.at > 0 && trial !== undefined
         ? { is: 'writing' }
         : { is: 'waiting' };
-  const paper = (
-    <>
-      <OwnPaper
-        className={desk['own']}
-        profile={resume.status === 'reading' ? undefined : own}
-        unsure={doubtsOf(resume, own)}
-        isComing={resume.status === 'reading'}
-        isStill={now?.is === 'going'}
-      />
-      <AskSheet className={desk['front']} asked={asked} />
-    </>
-  );
+  const paper = <AiDesk own={own} resume={resume} asked={asked} isStill={now?.is === 'going'} />;
   if (unread) {
     return (
       <StepPage bar={bar} title={PICK} desk={paper}>

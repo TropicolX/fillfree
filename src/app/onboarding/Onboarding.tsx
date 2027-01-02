@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { browser } from 'wxt/browser';
 import type { Connections } from '../../ai/connections';
+import type { Made } from '../../ai/first-to-answer';
 import type { Profile } from '../../profiles/profile';
 import type { ProfilesRepository } from '../../profiles/profiles-repository';
 import { NoRouteError } from '../../ai/run-task';
@@ -13,7 +14,7 @@ import { ResumeError } from '../../resume/text';
 import type { SettingsRepository } from '../../storage/settings';
 import { Button } from '../../ui/components/Button';
 import { Waiting } from '../../ui/components/Waiting';
-import { AiStep, type AiRead } from './AiStep';
+import { AiStep, takesOver, type AiRead } from './AiStep';
 import { ConnectKey } from './ConnectKey';
 import { ConnectServer, isServerKind } from './ConnectServer';
 import { profileInUse } from '../answers';
@@ -23,7 +24,6 @@ import desk from './desk.module.css';
 import { OwnPaper } from './OwnPaper';
 import { CheckProfile, NoDetails } from './ProfileStep';
 import { isKeyKind } from './key-providers';
-import styles from './onboarding.module.css';
 import { doubtsOf, ResumeStep, type ResumeState } from './ResumeStep';
 import { LARGEST_RESUME, TOO_BIG, unreadBy, WRONG_KIND } from './resume-words';
 import { keepBasics } from './basics';
@@ -31,7 +31,7 @@ import { settingsAt } from '../router';
 import { connectionName } from '../settings/connection-name';
 import { StepBar } from './StepBar';
 import { LateUnread } from './LateUnread';
-import { LogoBar, Opening, SetupPage } from './SetupPage';
+import { LogoBar, Opening } from './SetupPage';
 import { Acts, StepPage } from './StepPage';
 import { AnswerOnce } from './AnswerOnce';
 import { useFinishedSteps } from './finished';
@@ -46,7 +46,6 @@ import type { Restored, Restoring } from './restore';
 import { type Back, type JobsComing, WelcomeBack } from './WelcomeBack';
 import { firstNameOf, type SetRecord, YouAreSet } from './YouAreSet';
 import type { BankRepository } from '../../bank/repository';
-import { PROVIDER_KINDS } from '../../ai/providers';
 import type { Totals } from '../../totals/totals';
 import { Welcome } from './Welcome';
 import {
@@ -498,7 +497,14 @@ export function Onboarding({
     if (resume.status === 'unread') setResume(readBefore(resume.summary, own));
   };
   /** The bar over `step`: back a step, and out; on a visit, only the way back where it came from. */
-  const bar = (step: StepId, { justFinished = false, shownDone = done } = {}) => {
+  const bar = (
+    step: StepId,
+    {
+      justFinished = false,
+      shownDone = done,
+      onBack,
+    }: { justFinished?: boolean; shownDone?: readonly string[]; onBack?: () => void } = {},
+  ) => {
     const before = stepBefore(step);
     return (
       <>
@@ -508,16 +514,33 @@ export function Onboarding({
           justFinished={justFinished}
           {...(fromSettings ? { onSkip: toSettings, skipWords: 'Back to settings' } : outOfVisit)}
           onBack={
-            visit !== undefined || before === undefined
+            onBack ??
+            (visit !== undefined || before === undefined
               ? undefined
               : () => {
                   location.assign(addressOf(before));
-                }
+                })
           }
         />
         {late}
       </>
     );
+  };
+  /** An AI of theirs, connected on this visit. */
+  const cameIn = (made: Made) => {
+    const { kind, id } = made.connection;
+    if (visit === undefined) writes.keep(totals.countOnce(`AI connected: ${kind}`));
+    if (takesOver(made)) {
+      void connections.makeDefault(id).catch((error: unknown) => {
+        logger.warn('Setup: the AI just connected couldn’t be made the one in use', error);
+      });
+    }
+    setFreshAi((ids) => [...ids, id]);
+    setAiWrote(made.wrote);
+    if (!done.includes('ai')) setAiJustFinished(true);
+    // One that couldn't answer yet reads the resume once they go on.
+    if (made.waits === undefined) readWithAi();
+    else isReadLeft.current = true;
   };
   if (bare || !isOpen) return <Opening />;
   if (current === 'welcome' && back !== undefined) {
@@ -615,16 +638,7 @@ export function Onboarding({
         aiRead={aiRead}
         startsOpen={fromSettings}
         onConnected={(here) => {
-          if (here !== undefined) {
-            const { kind, id } = here.connection;
-            if (visit === undefined) writes.keep(totals.countOnce(`AI connected: ${kind}`));
-            setFreshAi((ids) => [...ids, id]);
-            setAiWrote(here.wrote);
-            if (!done.includes('ai')) setAiJustFinished(true);
-            // One that couldn't answer yet reads the resume once they go on.
-            if (here.waits === undefined) readWithAi();
-            else isReadLeft.current = true;
-          }
+          if (here !== undefined) cameIn(here);
           void finish('ai');
         }}
         onWithoutAi={() => {
@@ -866,33 +880,24 @@ export function Onboarding({
     );
   }
   const kind = connecting(hash) ?? '';
-  // Each connect page is a way in from the AI step, so connecting there finishes the step and
-  // goes back to it, where the card shows what's connected. A connect page's connection is named
-  // for its provider.
-  const backToAi = () => {
-    const connected = PROVIDER_KINDS.find((each) => each === kind);
-    if (visit === undefined && connected !== undefined) {
-      writes.keep(totals.countOnce(`AI connected: ${connected}`));
-    }
-    setFreshAi([kind]);
-    setAiWrote(undefined);
-    if (!done.includes('ai')) setAiJustFinished(true);
-    readWithAi();
-    void finish('ai').then(() => {
+  // Each connect page is a way in from the AI step, so connecting there finishes the step and goes
+  // back to it, where it says it works, with what it wrote on the sheet.
+  if (isKeyKind(kind) || isServerKind(kind)) {
+    const toAi = () => {
       location.assign(addressOf('ai'));
-    });
-  };
-  const step = isKeyKind(kind) ? (
-    <ConnectKey key={kind} kind={kind} connections={connections} onDone={backToAi} />
-  ) : isServerKind(kind) ? (
-    <ConnectServer key={kind} kind={kind} connections={connections} onDone={backToAi} />
-  ) : undefined;
-  if (step) {
-    return (
-      <SetupPage>
-        <p className={styles['eyebrow']}>Your AI</p>
-        {step}
-      </SetupPage>
+    };
+    const page = {
+      ...{ bar: bar('ai', { onBack: toAi }), own, resume, connections },
+      onConnected: (made: Made) => {
+        cameIn(made);
+        void finish('ai').then(toAi);
+      },
+      onElsewhere: toAi,
+    };
+    return isKeyKind(kind) ? (
+      <ConnectKey key={kind} kind={kind} {...page} />
+    ) : (
+      <ConnectServer key={kind} kind={kind} {...page} />
     );
   }
   return (
