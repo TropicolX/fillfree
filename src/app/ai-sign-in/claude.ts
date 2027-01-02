@@ -183,8 +183,6 @@ export function claudeWayIn({
       onAt(2, { small: trial && 'One short answer, from your resume.' });
       const claude = desktopClaude({ id: CLAUDE.id, door, capabilities: CLAUDE.capabilities });
       const wrote = await testConnection(claude, signal, trial);
-      // Stopped as it answered: nothing's kept of a try they've turned away from.
-      if (signal.aborted) throw new ProviderError('cancelled', 'Stopped by the user');
       await connections.save(CLAUDE, key);
       return { connection: CLAUDE, wrote };
     },
