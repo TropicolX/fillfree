@@ -222,6 +222,32 @@ describe('the way out', () => {
     await expect.element(skip).toBeVisible();
   });
 
+  it('says so on the same line, moving nothing, in the narrowest window of two columns', async () => {
+    await page.viewport(1_001, 720);
+    const over = Promise.withResolvers<undefined>();
+    show({
+      bar: createElement(StepBar, {
+        step: 'ai',
+        done: [],
+        onBack: () => undefined,
+        onSkip: () => over.promise,
+      }),
+    });
+    await document.fonts.ready;
+    const before = box('header').height;
+    await page.getByRole('button', { name: 'Skip setup' }).click();
+    const saving = page.getByRole('button', { name: 'Saving where you got to' });
+    // Its words take their place once it has taken a while.
+    await expect.poll(() => saving.element().getBoundingClientRect().width).toBeGreaterThan(150);
+    expect(box('header').height).toBe(before);
+    const back = page.getByRole('button', { name: 'Back' }).element().getBoundingClientRect();
+    const where = page.getByText('2 of 6 · Your AI').element().parentElement;
+    expect(back.top).toBeCloseTo(saving.element().getBoundingClientRect().top, 0);
+    expect(back.left - (where?.getBoundingClientRect().right ?? 1_001)).toBeGreaterThan(5);
+    over.resolve(undefined);
+    await expect.element(page.getByRole('button', { name: 'Skip setup' })).toBeVisible();
+  });
+
   it('says how far they are in words, its fields a picture of it', async () => {
     await page.viewport(1_280, 800);
     show({ bar: createElement(StepBar, { step: 'answers', done: ['resume', 'profile'] }) });

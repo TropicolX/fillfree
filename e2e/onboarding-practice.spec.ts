@@ -923,6 +923,59 @@ test('the mark waits while they type, and goes on to the button once they pause 
   await expect.poll(() => turnOf(page)).toEqual([['Your turn', 'Submit application']]);
 });
 
+test('what’s next stays where it is when it’s in view already', async ({ page, extensionId }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await withAlexAtPractice(page, extensionId);
+  const [sponsorship = '', nextRole = ''] = QUESTIONS.slice(8);
+  const form = page.getByRole('form');
+  const panel = panelOf(page);
+  await panel.getByRole('button', { name: 'Fill it' }).click();
+  await cardOf(panel).getByRole('button', { name: 'I’ll type it myself' }).click();
+  await form.getByLabel(nextRole).fill('Tools');
+  await expect.poll(() => turnOf(page)).toEqual([['Your turn', sponsorship]]);
+  // The form's button is near the window's foot, with more of the page under it.
+  const at = await form.getByRole('button', { name: 'Submit application' }).evaluate((button) => {
+    scrollBy(0, button.getBoundingClientRect().bottom - innerHeight + 30);
+    return { top: scrollY, left: document.documentElement.scrollHeight - innerHeight - scrollY };
+  });
+  expect(at.left).toBeGreaterThan(8);
+  await form.getByLabel(sponsorship).selectOption('No');
+  await expect.poll(() => turnOf(page)).toEqual([['Your turn', 'Submit application']]);
+  await settled(page);
+  expect(await page.evaluate(() => scrollY)).toBe(at.top);
+});
+
+test('while the card’s answer goes in, its field isn’t marked as theirs to do', async ({
+  page,
+  extensionId,
+}) => {
+  await withAlexAtPractice(page, extensionId);
+  const [sponsorship = '', nextRole = ''] = QUESTIONS.slice(8);
+  const form = page.getByRole('form');
+  await form.getByLabel(sponsorship).selectOption('No');
+  const panel = panelOf(page);
+  await panel.getByRole('button', { name: 'Fill it' }).click();
+  const card = cardOf(panel);
+  await card.getByRole('button', { name: 'Growth' }).click();
+  await card.getByRole('button', { name: 'Write it' }).click();
+  // Every control the mark is on from here, in turn.
+  const marked = await form.evaluateHandle((shown) => {
+    const seen = new Set<string>();
+    new MutationObserver(() => {
+      const control = shown.querySelector('[data-turn] :is(input, select, textarea, button)');
+      if (control !== null) seen.add(control.id);
+    }).observe(shown, { subtree: true, childList: true, attributeFilter: ['data-turn'] });
+    return seen;
+  });
+  await card.getByRole('button', { name: 'Use this' }).click();
+  await expect.poll(() => turnOf(page)).toEqual([['Your turn', 'Submit application']]);
+  const field = await form.getByLabel(nextRole).getAttribute('id');
+  expect(field).toBeTruthy();
+  const seen = await marked.evaluate((ids) => [...ids]);
+  expect(seen).toHaveLength(1);
+  expect(seen).not.toContain(field);
+});
+
 test('a press on the form’s button as soon as they’ve typed isn’t lost to the page moving', async ({
   page,
   extensionId,
@@ -968,6 +1021,27 @@ test('as “Fill it” starts in a short window, the page goes to the form, and 
   await expect.poll(() => inView(title)).toBe(true);
   expect(await inView(form.getByLabel('First name', { exact: true }))).toBe(true);
   expect(await inView(panel.getByRole('button', { name: 'Stop' }))).toBe(true);
+});
+
+test('in one column “Fill it” leaves the page where it is, with the way to stop it in view', async ({
+  page,
+  extensionId,
+}) => {
+  await withMotion(page);
+  await page.setViewportSize({ width: 900, height: 900 });
+  await withAlexAtPractice(page, extensionId);
+  const panel = panelOf(page);
+  const moves = await page.evaluateHandle(() => {
+    const count = { of: 0 };
+    addEventListener('scroll', () => (count.of += 1));
+    return count;
+  });
+  await panel.getByRole('button', { name: 'Fill it' }).click();
+  const stop = panel.getByRole('button', { name: 'Stop' });
+  await expect(panel.getByText(/^Filling 3 of 10/)).toBeVisible();
+  expect(await inView(stop)).toBe(true);
+  expect(await moves.evaluate(({ of }) => of)).toBe(0);
+  await stop.click();
 });
 
 test('in one column the card that asks comes into view, and then the form’s button', async ({

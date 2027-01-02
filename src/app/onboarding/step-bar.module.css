@@ -18,10 +18,12 @@
   min-height: var(--target);
 }
 
+/* On one line whatever they say: "Saving where you got to" is wider than "Skip setup", and on two
+   lines it pushed the whole step down. */
 .end {
-  flex-wrap: wrap;
   gap: 0 var(--space-6);
   justify-content: flex-end;
+  white-space: nowrap;
 }
 
 .where {
@@ -32,6 +34,12 @@
   color: var(--panel-text);
   font: var(--type-step-place);
   white-space: nowrap;
+}
+
+@media (width <= 1100px) {
+  .end {
+    column-gap: var(--space-4);
+  }
 }
 
 /* Narrower, the logo and the ways out take one row, and how far they are the next. */
@@ -55,6 +63,7 @@
   }
 
   .end {
+    flex-wrap: wrap;
     grid-area: end;
   }
 }
