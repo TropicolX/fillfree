@@ -15,6 +15,13 @@
   color: var(--on-highlighter);
 }
 
+/* With the system's own colours the highlighter goes, and an edge says it's a tag still. */
+@media (forced-colors: active) {
+  .forYou > span {
+    border: var(--border-hairline) solid;
+  }
+}
+
 /* The form's own words, which can hold a URL or other long unbroken text. The card's own gap with
    this is 12px under its label and 16px over what answers it: nearer the label, the menu at that
    line's end opened partway down the question's first line. */
