@@ -132,7 +132,7 @@ test('the happy path: a resume, OpenRouter and every step, in few actions and li
   person.actions.push('connect OpenRouter');
   await signInOn(openRouter);
   await person.waitFor('OpenRouter’s page', button('Continue'));
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('your AI is connected.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('it works.');
   await person.does('continue', 1, () => page.keyboard.press('Enter'), details);
 
   // 4. Their details: nothing in them to check.

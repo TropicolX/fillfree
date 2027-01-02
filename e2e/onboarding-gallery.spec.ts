@@ -212,7 +212,7 @@ for (const theme of ['light', 'dark'] as const) {
     // 3. Your AI: OpenRouter connected in place.
     await frames('ai-connected', {
       start: () => signInOn(page.getByRole('group', { name: 'Not paying?' })),
-      drawn: () => expect(heading()).toHaveText('your AI is connected.'),
+      drawn: () => expect(heading()).toHaveText('it works.'),
     });
     await shot('05-ai-connected');
 

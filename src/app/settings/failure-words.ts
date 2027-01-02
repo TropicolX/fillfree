@@ -3,10 +3,12 @@ import { canChangeModel } from '../../ai/change-model';
 import type { Connection } from '../../ai/connection';
 import { describeError } from '../../ai/error-messages';
 import { toProviderError } from '../../ai/errors';
+import { NotKeptError } from '../../ai/not-kept';
 import { FREE_CONNECTION_ID } from '../../ai/openrouter/free-connection';
 import { providerName, type ProviderRef } from '../../ai/providers';
 import { SiteAccessDenied } from '../../ai/sites';
 import { AI_ERRORS, type AiErrorEntry, type AiNames } from '../../errors/ai';
+import { ERRORS } from '../../errors/errors';
 
 /** Where a local server or an endpoint is, for words that name it: "localhost:11434". */
 function hostOf({ baseUrl }: Connection): string | undefined {
@@ -105,6 +107,8 @@ export function failureWords(
     const hosts = error.sites.map((site) => site.replace(/^https?:\/\//, '').replace(/\/\*$/, ''));
     return said(AI_ERRORS.siteNotAllowed, names(hosts.join(' and ')));
   }
+  // It answered, and this computer couldn't keep what was changed.
+  if (error instanceof NotKeptError) return ERRORS.aiUnkept;
   if (late) return said(AI_ERRORS.noAnswerInAMinute, names());
   const failure = toProviderError(error);
   const { title, body, code } = describeError(failure, ref);

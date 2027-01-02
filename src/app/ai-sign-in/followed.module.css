@@ -1,0 +1,242 @@
+/* A way in, followed from its press till an AI has answered, and how it ended where it didn't
+   (DESIGN.md section 7, "An AI connected, followed"). Every value is a token. */
+
+.followed,
+.ended {
+  display: grid;
+  min-width: 0;
+  color: var(--panel-text);
+}
+
+.steps {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps > li {
+  display: grid;
+  grid-template-columns: var(--follow-mark) minmax(0, 1fr);
+  gap: var(--space-0-5) var(--space-2);
+  align-items: center;
+  color: var(--panel-muted);
+  font: var(--type-body);
+}
+
+.steps > li[data-is='now'] {
+  color: var(--panel-text);
+  font: var(--type-body-strong);
+}
+
+.steps > li[data-is='done'] {
+  color: var(--panel-text);
+}
+
+.steps small {
+  grid-column: 2;
+  color: var(--panel-muted);
+  font: var(--type-small);
+  overflow-wrap: anywhere;
+}
+
+/* A model to pick is under its step, and its list as wide as its names need. */
+.pick {
+  display: grid;
+  grid-column: 2;
+  gap: var(--space-4);
+  justify-items: start;
+  min-width: 0;
+  padding-block: var(--space-2);
+}
+
+.pick > :first-child {
+  width: 100%;
+}
+
+/* A step's mark is as big as its words. */
+.mark {
+  display: inline-flex;
+}
+
+[data-is='done'] > .mark {
+  justify-content: center;
+  width: 1.9em;
+  color: var(--accent);
+}
+
+/* The mark's own shape, empty, for what's to come; and filled by what has really come. */
+.next,
+.known {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: 1.9em;
+  height: 1em;
+  overflow: hidden;
+  border: max(var(--border-control), 0.045em) solid var(--input-border);
+  border-radius: var(--radius-filling);
+}
+
+.next {
+  opacity: 0.6;
+}
+
+.known > i {
+  position: absolute;
+  inset: 0.18em;
+  overflow: hidden;
+  border-radius: var(--radius-filling-fill);
+}
+
+.known > i::before {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-filling-fill);
+  background: var(--mark-fill);
+  transform: translateX(calc((var(--done, 0) - 1) * 100%));
+  transition: transform var(--wait-known) var(--ease-out);
+  content: '';
+}
+
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  align-items: center;
+  margin-top: var(--space-3);
+}
+
+.ended p {
+  margin: 0;
+  text-wrap: wrap;
+  text-wrap: pretty;
+}
+
+.title {
+  font: var(--type-body-strong);
+}
+
+/* On a step of setup's: a white card on its wall, its words as big as a step's. */
+.followed[data-size='step'],
+.ended[data-size='step'] {
+  margin-top: var(--space-8);
+  padding: var(--space-6) var(--space-7);
+  border-radius: var(--radius-way);
+  background: var(--panel);
+  box-shadow: var(--paper-shadow);
+}
+
+[data-size='step'] > .steps {
+  gap: var(--space-5);
+}
+
+[data-size='step'] > .steps > li {
+  grid-template-columns: var(--follow-mark-step) minmax(0, 1fr);
+  column-gap: var(--space-4);
+  font: var(--type-follow);
+}
+
+[data-size='step'] > .steps > li[data-is='now'] {
+  font: var(--type-follow-now);
+}
+
+[data-size='step'] small {
+  font: var(--type-own-line);
+}
+
+[data-size='step'] > .ways {
+  margin-top: var(--space-5);
+}
+
+/* What happened is said first, by a bar down its start: a failure's red, or calm for a no. */
+.ended[data-size='step'] {
+  gap: var(--space-2);
+  border-inline-start: var(--ended-bar) solid var(--error-text);
+}
+
+.ended[data-size='step'][data-calm] {
+  border-inline-start-color: var(--accent);
+}
+
+.ended[data-size='step'] > p {
+  font: var(--type-way-line);
+}
+
+.ended[data-size='step'] > .title {
+  font: var(--type-way-title);
+  letter-spacing: var(--type-way-title-tracking);
+}
+
+.ended[data-size='step'] > .ways {
+  margin-top: var(--space-3);
+}
+
+/* On a brand ground, as "Welcome back" has: white, with the logo's own colours, in lower case as
+   every word there is. A code is as it's written everywhere. */
+.followed[data-size='brand'],
+.ended[data-size='brand'],
+[data-size='brand'] > .steps > li {
+  color: var(--brand-text);
+}
+
+.followed[data-size='brand'],
+.ended[data-size='brand'] > :is(.title, .why),
+[data-size='brand'] > .ways > :is(a, button) {
+  text-transform: lowercase;
+}
+
+[data-size='brand'] :is(.why, small) {
+  font: var(--type-own-line);
+}
+
+[data-size='brand'] > .steps > li {
+  grid-template-columns: var(--follow-mark-step) minmax(0, 1fr);
+  font: var(--type-follow);
+}
+
+[data-size='brand'] > .steps > li[data-is='now'] {
+  font: var(--type-follow-now);
+}
+
+.ended[data-size='brand'] > .title {
+  font: var(--type-own-title);
+}
+
+.ended[data-size='row'] {
+  gap: var(--space-1);
+}
+
+.ended[data-size='row'] > .why {
+  font: var(--type-body-wrap);
+}
+
+/* In a list's row: the failure is in the error's colour, and there's no bar. */
+.ended[data-size='row']:not([data-calm]) > .title {
+  color: var(--error-text);
+}
+
+:is(.followed, .ended)[data-size='brand'] > .ways {
+  margin-top: var(--space-4);
+}
+
+[data-size='brand'] :is(.why, small),
+[data-size='brand'] > .steps > li[data-is='next'] {
+  color: var(--brand-muted);
+}
+
+[data-size='brand'] [data-is='done'] > .mark {
+  color: var(--highlighter);
+}
+
+[data-size='brand'] :is(.next, .known) {
+  border-color: var(--brand-field-edge);
+}
+
+@media (height < 800px) {
+  .followed[data-size='step'],
+  .ended[data-size='step'] {
+    margin-top: var(--space-5);
+  }
+}

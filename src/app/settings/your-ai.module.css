@@ -92,6 +92,20 @@
   color: var(--panel-text);
 }
 
+/* Changed, or connected again: a check draws itself before the words. */
+.result[data-status='changed'] {
+  display: flex;
+  gap: var(--space-1-5);
+  align-items: center;
+  color: var(--panel-text);
+}
+
+.tick {
+  display: inline-flex;
+  flex: none;
+  color: var(--accent);
+}
+
 .result[data-status='failed'] {
   display: flex;
   flex-direction: column;
@@ -101,6 +115,12 @@
 
 .resultWords {
   margin: 0;
+}
+
+/* A sign-in followed from the row, and how it ended: under it, across it. */
+.under {
+  grid-column: 1 / -1;
+  min-width: 0;
 }
 
 /* "Test it", "Change key" where there's a key to change, and "Remove": a column each. */
@@ -150,6 +170,13 @@
 
 .failed {
   color: var(--error-text);
+}
+
+/* A key pasted in a dialog: its field, what went wrong and the actions, spaced as the dialog's. */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
 }
 
 /* "Use this one", or "In use" on the one fillfree uses, at the row's end. As high as a button also

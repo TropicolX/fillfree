@@ -16,6 +16,7 @@ import {
   listModels,
   type ModelChoice,
 } from './models';
+import { keeping } from './not-kept';
 import { FREE_CONNECTION_ID } from './openrouter/free-connection';
 
 /*
@@ -93,6 +94,6 @@ export async function changeModel(
   await testConnection(await providerFor(changed, deps), signal);
   // Stopped as the answer came in: the person called it off, so nothing is kept.
   signal?.throwIfAborted();
-  await connections.setModel(changed.id, changed.model, changed.capabilities);
+  await keeping(connections.setModel(changed.id, changed.model, changed.capabilities));
   return changed;
 }

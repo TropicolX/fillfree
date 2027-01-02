@@ -1,0 +1,117 @@
+/* The first ways to give fillfree an AI (DESIGN.md section 7, "Pick your AI"): one panel on setup's
+   wall, a question a row. Every value is a token. */
+
+.ways {
+  display: grid;
+  min-width: 0;
+  border-radius: var(--radius-way);
+  background: var(--panel);
+  color: var(--panel-text);
+  box-shadow: var(--paper-shadow);
+  container-type: inline-size;
+}
+
+.way {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-3) var(--space-6);
+  align-items: center;
+  margin-inline: var(--space-6);
+  padding-block: var(--space-5);
+}
+
+.way + .way {
+  border-top: var(--border-hairline) solid var(--way-divider);
+}
+
+.words {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.words h2 {
+  margin: 0;
+  font: var(--type-way-small-title);
+  letter-spacing: var(--type-way-title-tracking);
+}
+
+.line {
+  color: var(--panel-muted);
+  font: var(--type-own-line);
+}
+
+/* One width, so the three read as one choice, whoever's each is. */
+.way > button {
+  justify-content: center;
+  width: var(--way-button);
+  height: var(--button-primary-height);
+  padding-inline: var(--space-2);
+}
+
+/* In the side panel, which is the panel they're on. */
+.ways[data-plain] {
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.ways[data-plain] > .way {
+  margin-inline: 0;
+}
+
+.ways[data-plain] > .way:first-child {
+  padding-top: 0;
+}
+
+.ways[data-plain] > .way:last-child {
+  padding-bottom: 0;
+}
+
+.inUse {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0;
+  color: var(--panel-text);
+  font: var(--type-tag);
+}
+
+/* So all of it, and the ways under it, fit a laptop's window. */
+@media (height < 800px) {
+  .way {
+    padding-block: var(--space-3-5);
+  }
+}
+
+/* Smaller words in a small window, so each question is still a line beside its button. */
+@container (width <= 500px) {
+  .way {
+    column-gap: var(--space-3);
+    margin-inline: var(--space-5);
+  }
+
+  .words h2 {
+    font: var(--type-own-title);
+  }
+
+  .line {
+    font: var(--type-question);
+  }
+
+  .way > button {
+    width: var(--way-button-snug);
+  }
+}
+
+/* Too narrow for its words and button side by side. */
+@container (width <= 420px) {
+  .way {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .way > button {
+    width: 100%;
+  }
+}

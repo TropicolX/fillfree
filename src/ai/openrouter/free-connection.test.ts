@@ -82,8 +82,12 @@ describe('connecting OpenRouter with a free model', () => {
     const api = openRouter([{ id: 'lark/eight:free', structured: true }, { id: 'wren/two:free' }]);
     const store = connections();
 
-    const connection = await freeConnection(KEY, { connections: store, fetch: api.fetch });
+    const { connection, waits } = await freeConnection(KEY, {
+      connections: store,
+      fetch: api.fetch,
+    });
 
+    expect(waits).toBeUndefined();
     expect(connection).toEqual({
       id: FREE_CONNECTION_ID,
       kind: 'openrouter',
@@ -106,10 +110,15 @@ describe('connecting OpenRouter with a free model', () => {
     );
     const store = connections();
 
-    const connection = await freeConnection(KEY, { connections: store, fetch: api.fetch });
+    const { connection, waits } = await freeConnection(KEY, {
+      connections: store,
+      fetch: api.fetch,
+    });
 
     expect(api.tested).toEqual(['lark/eight:free', 'heron/one:free', 'wren/two:free']);
     expect(connection.model).toBe('wren/two:free');
+    // One that answered is no reason to say another was busy.
+    expect(waits).toBeUndefined();
     // The router won't send it a task that needs a strict JSON schema.
     expect(connection.capabilities.structured).toBe(false);
     expect(store.saved).toHaveLength(1);
@@ -117,14 +126,20 @@ describe('connecting OpenRouter with a free model', () => {
 
   it('signing in again, tries the model they had first, while it’s still free', async () => {
     const api = openRouter([{ id: 'lark/eight:free' }, { id: 'wren/two:free' }]);
-    const first = await freeConnection(KEY, { connections: connections(), fetch: api.fetch });
+    const { connection: first } = await freeConnection(KEY, {
+      connections: connections(),
+      fetch: api.fetch,
+    });
     const had = (model: string) => connections([{ ...first, model }]);
-    const again = await freeConnection(KEY, {
+    const { connection: again } = await freeConnection(KEY, {
       connections: had('wren/two:free'),
       fetch: api.fetch,
     });
     expect(again.model).toBe('wren/two:free');
-    const gone = await freeConnection(KEY, { connections: had('gone/one:free'), fetch: api.fetch });
+    const { connection: gone } = await freeConnection(KEY, {
+      connections: had('gone/one:free'),
+      fetch: api.fetch,
+    });
     expect(gone.model).toBe('lark/eight:free');
     expect(api.tested).toEqual(['lark/eight:free', 'wren/two:free', 'lark/eight:free']);
   });
@@ -134,29 +149,41 @@ describe('connecting OpenRouter with a free model', () => {
     const api = openRouter(models, Object.fromEntries(models.map(({ id }) => [id, 'down'])));
     const store = connections();
 
+    // They're signed in all the same: the connection's kept for when a model can answer.
     await expect(
       freeConnection(KEY, { connections: store, fetch: api.fetch }),
-    ).rejects.toMatchObject({ kind: 'overloaded' });
+    ).resolves.toMatchObject({
+      connection: { model: 'a/model:free' },
+      waits: { kind: 'overloaded' },
+    });
     expect(api.tested).toHaveLength(3);
+    expect(store.saved).toMatchObject([{ connection: { model: 'a/model:free' }, key: KEY }]);
+  });
+
+  it('stops at once when the key is refused, and keeps nothing', async () => {
+    const api = openRouter([{ id: 'lark/eight:free' }, { id: 'wren/two:free' }], {
+      'lark/eight:free': 'refuses-key',
+    });
+    const store = connections();
+
+    await expect(
+      freeConnection(KEY, { connections: store, fetch: api.fetch }),
+    ).rejects.toMatchObject({ kind: 'auth' });
+    expect(api.tested).toEqual(['lark/eight:free']);
     expect(store.saved).toEqual([]);
   });
 
-  it('stops at once when the key is refused or the day of free requests is used up', async () => {
-    for (const [outcome, kind] of [
-      ['refuses-key', 'auth'],
-      ['day-used-up', 'quota'],
-    ] as const) {
-      const api = openRouter([{ id: 'lark/eight:free' }, { id: 'wren/two:free' }], {
-        'lark/eight:free': outcome,
-      });
-      const store = connections();
+  it('stops at once when the day of free requests is used up, and keeps the sign-in', async () => {
+    const api = openRouter([{ id: 'lark/eight:free' }, { id: 'wren/two:free' }], {
+      'lark/eight:free': 'day-used-up',
+    });
+    const store = connections();
 
-      await expect(
-        freeConnection(KEY, { connections: store, fetch: api.fetch }),
-      ).rejects.toMatchObject({ kind });
-      expect(api.tested).toEqual(['lark/eight:free']);
-      expect(store.saved).toEqual([]);
-    }
+    await expect(
+      freeConnection(KEY, { connections: store, fetch: api.fetch }),
+    ).resolves.toMatchObject({ waits: { kind: 'quota' } });
+    expect(api.tested).toEqual(['lark/eight:free']);
+    expect(store.saved).toMatchObject([{ connection: { model: 'lark/eight:free' }, key: KEY }]);
   });
 
   it("says so when the account's privacy settings leave it no free model", async () => {
@@ -230,9 +257,10 @@ describe('connecting OpenRouter with a free model', () => {
         fetch,
         port: () => 54_321,
         onSignedIn: () => order.push('signed in'),
+        onTrying: () => order.push('trying'),
       },
     );
 
-    expect(order).toEqual(['key', 'signed in', 'tried a model']);
+    expect(order).toEqual(['key', 'signed in', 'trying', 'tried a model']);
   });
 });

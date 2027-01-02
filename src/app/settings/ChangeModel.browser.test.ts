@@ -238,13 +238,35 @@ describe('settings’ “Change model”', () => {
     });
     await choose('Luna');
     await use();
-    await expect.element(dialog().getByRole('button', { name: 'Trying it' })).toBeVisible();
+    await expect.element(dialog().getByText('Try Luna', { exact: true })).toBeVisible();
 
-    await userEvent.click(dialog().getByRole('button', { name: 'Cancel' }));
+    await userEvent.keyboard('{Escape}');
     await expect.element(dialog()).not.toBeInTheDocument();
     expect(seen.tried[0]?.signal.aborted).toBe(true);
     expect(seen.closed).toBe(1);
     expect(seen.changed).toEqual([]);
+  });
+
+  it('follows the try where the list was, and has the same one chosen on “Stop”', async () => {
+    const seen = show(connection('openai', 'openai', 'gpt-sol'), {
+      change: () => new Promise(() => undefined),
+    });
+    await choose('Luna');
+    await use();
+    await expect.element(dialog().getByRole('listitem')).toMatchTextContent(/^Try Luna/);
+    await expect
+      .element(dialog().getByRole('status'))
+      .toHaveTextContent(
+        'Try Luna. One small question to your OpenAI key. Nothing changes until it answers.',
+      );
+    await expect.element(dialog().getByRole('button')).toHaveTextContent('Stop');
+    await userEvent.click(dialog().getByRole('button'));
+
+    await expect.element(model()).toMatchTextContent(/Luna/);
+    await expect.element(dialog().getByRole('button', { name: 'Test and use it' })).toHaveFocus();
+    await expect.element(dialog().getByRole('status')).toHaveTextContent('Stopped.');
+    expect(seen.tried[0]?.signal.aborted).toBe(true);
+    expect([seen.changed, seen.closed]).toEqual([[], 0]);
   });
 
   it('a try that answers after it’s closed hands nothing back', async () => {
@@ -254,7 +276,8 @@ describe('settings’ “Change model”', () => {
     const seen = show(openai, { change: () => answer.promise });
     await choose('Luna');
     await use();
-    await userEvent.click(dialog().getByRole('button', { name: 'Cancel' }));
+    await expect.element(dialog().getByText('Try Luna', { exact: true })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     await expect.element(dialog()).not.toBeInTheDocument();
 
     answer.resolve({ ...openai, model: 'gpt-luna' });

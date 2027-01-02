@@ -34,8 +34,41 @@
   height: 14px;
 }
 
-/* Nothing's being written, so they hold still. */
+/* They hold still: nothing's being written yet, or the step beside it is what moves. */
 .answer i::before,
 .answer i::after {
   display: none;
+}
+
+.sheet[data-is='writing'] .answer i {
+  background: var(--coming);
+}
+
+/* What their AI wrote, a word after another, in the colour of its words they've yet to read. */
+.sheet .wrote {
+  margin-top: var(--space-5);
+  font: var(--type-ask-answer);
+  letter-spacing: var(--type-ask-answer-tracking);
+}
+
+.wrote span {
+  background: var(--coming);
+  color: var(--on-coming);
+}
+
+.wrote[data-new] span {
+  animation: writes var(--wait-land) var(--ease-out) calc(var(--n) * var(--wait-land-turn))
+    backwards;
+}
+
+.sheet .from {
+  margin-top: var(--space-6);
+  color: var(--panel-muted);
+  font: var(--type-own-line);
+}
+
+@keyframes writes {
+  from {
+    opacity: 0;
+  }
 }

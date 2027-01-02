@@ -104,7 +104,7 @@ for (const colorScheme of SCHEMES) {
     await check('your AI, other ways');
     await button('Back to the first two').click();
     await signInOn(page.getByRole('group', { name: 'Not paying?' }));
-    await expect(heading()).toHaveText('your AI is connected.');
+    await expect(heading()).toHaveText('it works.');
     await check('your AI, connected');
 
     // Your details, with three things to check, and one being fixed.

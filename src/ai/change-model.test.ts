@@ -213,6 +213,20 @@ describe('changeModel', () => {
     expect(saved.changes).toEqual([]);
   });
 
+  it('says it couldn’t be kept, where it answered and this computer had no room for it', async () => {
+    const full = new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+    await expect(
+      changeModel(
+        connection('openrouter'),
+        { id: 'lark/seventy', name: 'Lark 70B' },
+        {
+          connections: { setModel: () => Promise.reject(full) },
+          deps: deps(api(chatAnswer).fetch, { [keyName('openrouter')]: KEY }),
+        },
+      ),
+    ).rejects.toMatchObject({ name: 'NotKeptError', cause: full });
+  });
+
   it('falls back to what’s careful for its kind when the model doesn’t say what it takes', async () => {
     const { fetch } = api(chatAnswer);
     const saved = store();

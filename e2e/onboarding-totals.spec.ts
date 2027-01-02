@@ -100,7 +100,7 @@ test('setup counts each step reached and finished once, the resume read and the 
     .getByRole('group', { name: 'Chrome’s built-in AI' })
     .getByRole('button', { name: 'Use it' })
     .click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('your AI is connected.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('it works.');
 
   const setup = {
     'setup reached: welcome': 1,

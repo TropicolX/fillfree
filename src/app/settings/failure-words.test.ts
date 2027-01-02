@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Connection } from '../../ai/connection';
 import { DEFAULT_CAPABILITIES } from '../../ai/connections';
 import { ProviderError } from '../../ai/errors';
+import { NotKeptError } from '../../ai/not-kept';
 import { FREE_CONNECTION_ID } from '../../ai/openrouter/free-connection';
 import { SiteAccessDenied } from '../../ai/sites';
 import { failureWords, refOf } from './failure-words';
@@ -28,6 +29,12 @@ describe('what a failed request says in settings', () => {
     expect(said(new Error('aborted'), connection('ollama'), true, 'row')).toBe(
       'Ollama didn’t answer within a minute. Try again in a moment.',
     );
+  });
+
+  it('says what was changed couldn’t be kept as what it is, with nothing of the AI’s', () => {
+    const unkept = new NotKeptError('No room.');
+    const { words, code } = failureWords(unkept, connection('openai'), false, 'pasting');
+    expect([words, code]).toEqual(['fillfree couldn’t save your AI. Try again.', 'E721']);
   });
 
   it('says what to do about a model that’s gone for where the person is, not “in settings”', () => {

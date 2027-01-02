@@ -655,6 +655,13 @@ export const ERRORS = {
     words:
       'This computer has no room for these jobs. Choose fewer countries, or delete some files you don’t need.',
   },
+  aiUnkept: {
+    code: 'E721',
+    saves: true,
+    cause:
+      'An AI was signed in to, or had answered, and the computer couldn’t keep its key, its sign-in or its place among the person’s.',
+    words: 'fillfree couldn’t save your AI. Try again.',
+  },
   roomUnmade: {
     code: 'E720',
     cause:
@@ -975,6 +982,12 @@ export const ERRORS = {
     code: 'E508',
     cause: 'Chrome couldn’t download the speech pack that hears on this device.',
     words: 'Chrome couldn’t get its speech pack. Type it instead.',
+  },
+  settingNotCopied: {
+    code: 'E511',
+    cause:
+      '“Copy” was pressed beside a setting to give another app, such as the one Ollama needs before it answers fillfree, and the browser wouldn’t put it on the clipboard.',
+    words: 'fillfree couldn’t copy it. Select it and copy it yourself.',
   },
   boardsUnreached: {
     code: 'E602',

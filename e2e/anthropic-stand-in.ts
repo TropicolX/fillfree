@@ -95,8 +95,5 @@ export async function connectAnthropic(page: Page, extensionId: string) {
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/connect/anthropic`);
   await page.getByLabel('Key', { exact: true }).fill(KEY);
   await page.getByRole('button', { name: 'Find my models' }).click();
-  await page.getByRole('button', { name: /Model/ }).click();
-  await page.getByRole('option', { name: 'Claude Stand-in' }).click();
-  await page.getByRole('button', { name: 'Test and connect' }).click();
-  await expect(page.getByRole('heading', { name: /is connected\.$/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('it works.');
 }

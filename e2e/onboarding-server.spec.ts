@@ -43,12 +43,14 @@ const open = async (page: Page, extensionId: string, kind: string) => {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 };
 
+/** Finds the server's models: with only the one, there's nothing to pick, and it's tried at once. */
 const connectTo = async (page: Page) => {
   await page.getByRole('button', { name: 'Find its models' }).click();
-  await page.getByRole('button', { name: /Model/ }).click();
-  await page.getByRole('option', { name: 'llama-local' }).click();
-  await page.getByRole('button', { name: 'Test and connect' }).click();
+  await expect(page).toHaveURL(/#\/ai$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('it works.');
 };
+/** What the page says where the card was, which is read aloud beside it too. */
+const said = (page: Page, words: string) => page.getByRole('main').getByText(words);
 
 const connections = async (page: Page) =>
   (
@@ -67,7 +69,7 @@ test('connects Ollama on this computer at its usual address, with no key', async
 
   await connectTo(page);
 
-  await expect(page.getByRole('heading', { name: 'Ollama is connected.' })).toBeVisible();
+  await expect(page.getByText(/^fillfree now uses llama-local, on this computer\./)).toBeVisible();
   expect(asked.map(({ url }) => url)).toEqual([
     'http://localhost:11434/v1/models',
     'http://localhost:11434/v1/chat/completions',
@@ -90,15 +92,17 @@ test('says how to let Ollama answer fillfree, before and when Ollama turns it aw
   const { answer } = standIn(() => false);
   await page.route('http://localhost:11434/**', answer);
   await open(page, extensionId, 'ollama');
-  const allow = `Set OLLAMA_ORIGINS to chrome-extension://${extensionId}, then restart Ollama.`;
-  await expect(page.getByRole('region', { name: 'Let Ollama answer fillfree' })).toContainText(
-    allow,
-  );
+  const setting = 'Set OLLAMA_ORIGINS to this, then restart Ollama.';
+  const origin = `chrome-extension://${extensionId}`;
+  const before = page.getByRole('region', { name: 'Let Ollama answer fillfree' });
+  await expect(before).toContainText(setting);
+  await expect(before).toContainText(origin);
 
   await page.getByRole('button', { name: 'Find its models' }).click();
 
-  await expect(page.getByRole('alert')).toContainText('Ollama turned fillfree away');
-  await expect(page.getByRole('alert')).toContainText('Set OLLAMA_ORIGINS as the note above says');
+  await expect(said(page, 'Ollama turned fillfree away')).toBeVisible();
+  await expect(said(page, setting)).toBeVisible();
+  await expect(said(page, origin)).toBeVisible();
 });
 
 test("says when nothing answers at the address: Ollama isn't running", async ({
@@ -110,10 +114,8 @@ test("says when nothing answers at the address: Ollama isn't running", async ({
 
   await page.getByRole('button', { name: 'Find its models' }).click();
 
-  await expect(page.getByRole('alert')).toContainText(
-    'fillfree couldn’t reach Ollama at localhost:11434',
-  );
-  await expect(page.getByRole('alert')).toContainText('Check that Ollama is running');
+  await expect(said(page, 'fillfree couldn’t reach Ollama at localhost:11434')).toBeVisible();
+  await expect(said(page, 'Check that Ollama is running')).toBeVisible();
 });
 
 test('connects a service elsewhere with its own key, sent only there', async ({
@@ -131,7 +133,6 @@ test('connects a service elsewhere with its own key, sent only there', async ({
   await page.getByLabel('Key, if it needs one').fill(KEY);
   await connectTo(page);
 
-  await expect(page.getByRole('heading', { name: 'Your endpoint is connected.' })).toBeVisible();
   expect(asked.every(({ authorization }) => authorization === `Bearer ${KEY}`)).toBe(true);
   expect(await readStore(page, 'fillfree-secrets', 'secrets')).toEqual([
     'provider:compatible:api-key',
@@ -161,7 +162,6 @@ test('asks for the key a local server wants, on the key field, then connects wit
 
   await key.fill(KEY);
   await connectTo(page);
-  await expect(page.getByRole('heading', { name: 'LM Studio is connected.' })).toBeVisible();
 });
 
 test("says when an address isn't one fillfree can use", async ({ page, extensionId }) => {

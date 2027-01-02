@@ -1,5 +1,5 @@
 import { registerSecret } from '../../lib/redact';
-import { answerFromTab, randomPort, type SignInTabs } from '../sign-in-tab';
+import { answerFromTab, randomPort, type Following, type SignInTabs } from '../sign-in-tab';
 import {
   keyFor,
   OpenRouterSignInError,
@@ -21,13 +21,11 @@ export interface ConnectBrowser {
   tabs: SignInTabs;
 }
 
-export interface ConnectOptions {
+export interface ConnectOptions extends Following {
   /** Injected in tests. */
   fetch?: typeof fetch;
   /** The loopback port for one sign-in: random in the dynamic range, so it rarely meets a server. */
   port?: () => number;
-  /** Stops the sign-in and closes its tab. */
-  signal?: AbortSignal;
 }
 
 /**
@@ -47,7 +45,7 @@ export function connectOpenRouter(
 async function finish(
   allowed: Promise<boolean>,
   tabs: SignInTabs,
-  { fetch, port = randomPort, signal }: ConnectOptions,
+  { fetch, port = randomPort, ...following }: ConnectOptions,
 ): Promise<string> {
   if (!(await allowed)) {
     throw new OpenRouterSignInError(
@@ -60,8 +58,8 @@ async function finish(
     tabs,
     url,
     pending.redirectUri,
-    () => new OpenRouterSignInError('denied', 'The sign-in tab was closed.'),
-    signal,
+    () => new OpenRouterSignInError('closed', 'The sign-in tab was closed.'),
+    following,
   );
   const key = await keyFor(readOpenRouterCallback(answer, pending), pending.verifier, fetch);
   // Hidden from this page's logs at once, before the connect flow tests it and saves it.

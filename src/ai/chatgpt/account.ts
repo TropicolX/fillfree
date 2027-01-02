@@ -3,7 +3,8 @@ import { logger } from '../../lib/logger';
 import { registerSecret } from '../../lib/redact';
 import type { SecretStore } from '../../secrets/secret-store';
 import type { RetryOptions } from '../retry';
-import { answerFromTab, randomPort, type SignInTabs } from '../sign-in-tab';
+import { keeping } from '../not-kept';
+import { answerFromTab, randomPort, type Following, type SignInTabs } from '../sign-in-tab';
 import { newHostId, readCallback, SignInError, startSignIn, type SignInFailure } from './authorize';
 import { verifyIdToken, type Identity, type SigningKeys } from './id-token';
 import { exchangeCode, needsRefresh, refreshTokens, revokeTokens, type Tokens } from './tokens';
@@ -106,9 +107,9 @@ export class ChatGptAccount {
    * it asks the browser for the sites before anything else, and browsers only ask while handling
    * the person's input.
    */
-  signIn(signal?: AbortSignal): Promise<Identity> {
+  signIn(following: Following = {}): Promise<Identity> {
     const allowed = this.options.browser.permissions.request({ origins: CHATGPT_SITES });
-    return this.finishSignIn(allowed, signal);
+    return this.finishSignIn(allowed, following);
   }
 
   /**
@@ -171,7 +172,7 @@ export class ChatGptAccount {
     };
   }
 
-  private async finishSignIn(allowed: Promise<boolean>, signal?: AbortSignal): Promise<Identity> {
+  private async finishSignIn(allowed: Promise<boolean>, following: Following): Promise<Identity> {
     if (!(await allowed)) {
       throw new SignInError('no-access', 'The browser didn’t let fillfree reach OpenAI.');
     }
@@ -192,8 +193,8 @@ export class ChatGptAccount {
       this.options.browser.tabs,
       url,
       pending.redirectUri,
-      () => new SignInError('denied', 'The sign-in tab was closed.'),
-      signal,
+      () => new SignInError('closed', 'The sign-in tab was closed.'),
+      following,
     );
     const callback = readCallback(answer, pending);
     const { fetch, now } = this.options;
@@ -223,6 +224,6 @@ export class ChatGptAccount {
   }
 
   private save(account: Stored): Promise<void> {
-    return this.options.secrets.set(SECRET_NAME, JSON.stringify(account));
+    return keeping(this.options.secrets.set(SECRET_NAME, JSON.stringify(account)));
   }
 }

@@ -236,6 +236,7 @@ const ON_THE_SITE: [string, string, number][] = [
 /** Colours below 3:1 on purpose, and why that's allowed (DESIGN.md section 5.1, "Contrast"). */
 const EXEMPT: Record<string, string> = {
   '--panel-divider': 'hairlines only separate sections',
+  '--way-divider': 'a hairline between the ways to connect an AI',
   '--primary-veil':
     'a thin veil over the main button, checked with its words under hover and press',
   '--control-border': 'every pill button is named by its label',

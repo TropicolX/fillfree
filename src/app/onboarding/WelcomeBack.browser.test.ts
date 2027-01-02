@@ -3,11 +3,15 @@ import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import type { Connection } from '../../ai/connection';
+import type { ProviderKind } from '../../ai/providers';
 import type { BoardComing } from '../../job-board/coming';
 import { withMotion } from '../../ui/browser-test-motion';
 import '../../ui/fonts.css';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import type { Ending } from '../ai-sign-in/way-in';
+import { led } from '../ai-sign-in/way-in.fixture';
 import { WelcomeBack } from './WelcomeBack';
 
 /* "Welcome back": the form that fills in as a restore's things come, then the way on. */
@@ -16,9 +20,13 @@ type Props = ComponentProps<typeof WelcomeBack>;
 
 let root: Root | undefined;
 
-afterEach(async () => {
+const gone = () => {
   root?.unmount();
   root = undefined;
+};
+
+afterEach(async () => {
+  gone();
   document.body.replaceChildren();
   await page.viewport(414, 896);
 });
@@ -26,7 +34,29 @@ afterEach(async () => {
 const BACK = {
   name: 'Ada',
   restored: { applications: 1204, answers: 0, stories: 9, documents: 3, jobs: 40 },
-  mustReconnect: false,
+};
+
+const connection = (id: string, kind: ProviderKind): Connection => ({
+  ...{ id, kind, model: 'lark-1' },
+  capabilities: { strong: true, structured: true, streaming: true, contextTokens: 32_000 },
+});
+const GEMINI = connection('gemini', 'gemini');
+const CHATGPT = connection('chatgpt', 'chatgpt');
+const FREE = connection('openrouter-free', 'openrouter');
+const CONNECTIONS = { list: () => Promise.resolve([]), save: () => Promise.resolve() };
+
+/** The longest there is to say of how a sign-in ended. */
+const NO_PLAN: Ending = {
+  title: 'This account has no Plus or Pro plan.',
+  body: 'fillfree can only use a ChatGPT account that has one.',
+  code: 'E999',
+  ways: [
+    {
+      ...{ does: 'free', words: 'Use free models' },
+      also: 'OpenRouter’s models cost nothing, and may keep what you send.',
+    },
+    { does: 'account', words: 'Sign in with another account' },
+  ],
 };
 
 /** So much of the jobs on each shelf here, and of what says how well they fit. */
@@ -42,11 +72,17 @@ const told = (shares: Record<string, number>, fit = 0): BoardComing => {
 const ALL = { SE: 1, several: 1, US: 1, others: 1 };
 
 function show(props: Partial<Props> = {}) {
-  const pressed = { onDashboard: vi.fn(), onConnect: vi.fn(), onAgain: vi.fn() };
+  const pressed = {
+    ...{ onDashboard: vi.fn(), onConnected: vi.fn(), onConnect: vi.fn(), onAgain: vi.fn() },
+  };
   root ??= createRoot(document.body.appendChild(document.createElement('div')));
   const now = root;
   flushSync(() => {
-    now.render(createElement(WelcomeBack, { back: BACK, coming: undefined, ...pressed, ...props }));
+    now.render(
+      createElement(WelcomeBack, {
+        ...{ back: BACK, coming: undefined, connections: CONNECTIONS, ...pressed, ...props },
+      }),
+    );
   });
   return pressed;
 }
@@ -178,7 +214,7 @@ describe('once it’s over', () => {
   });
 
   it('says an AI is signed out: its field stays empty, and both ways connect it again', async () => {
-    const back = { ...BACK, mustReconnect: true };
+    const back = { ...BACK, signedOut: GEMINI };
     // While the jobs come it only says so: leaving then would be to half a list of them.
     show({ back, coming: { status: 'coming', told: told({ US: 1 }) } });
     await expect.element(headline()).toHaveTextContent('500 jobs and counting.');
@@ -197,6 +233,125 @@ describe('once it’s over', () => {
     await page.getByRole('button', { name: 'connect it again' }).click();
     await page.getByRole('button', { name: 'connect your ai again' }).click();
     expect(onConnect).toHaveBeenCalledTimes(2);
+  });
+
+  describe('with an AI that’s signed in to', () => {
+    const HERE = { status: 'here', told: told(ALL, 1) } as const;
+    const back = { ...BACK, signedOut: CHATGPT };
+    const plan = led(CHATGPT);
+    const free = led(FREE);
+    const ways = { wayBack: () => plan.way, freeWay: () => free.way };
+    const button = (name: string) => page.getByRole('button', { name });
+    const names = () =>
+      page
+        .getByRole('button')
+        .elements()
+        .map((each) => each.textContent);
+
+    it('follows signing in again from here, its field filling a step at a time', async () => {
+      const { onConnected, onConnect, onDashboard } = show({ back, coming: HERE, ...ways });
+      await button('Continue with ChatGPT').click();
+      await expect.element(page.getByText('Sign in on their page').first()).toBeVisible();
+      await expect.element(button('Stop')).toHaveFocus();
+      expect(names()).toEqual(['Stop']);
+      expect(fields()).toContain('Your AI: coming');
+      expect(filled('Your AI')).toBe(0);
+      // Nothing goes on by the keyboard while they're signing in.
+      headline().element().focus();
+      await userEvent.keyboard('{Enter}');
+      expect(onDashboard).not.toHaveBeenCalled();
+      plan.at(1, { small: 'Signed in as ada@example.com.' });
+      await expect.poll(() => filled('Your AI')).toBeCloseTo(1 / 3);
+      plan.at(2);
+      await expect.poll(() => filled('Your AI')).toBeCloseTo(2 / 3);
+      plan.finish();
+      await expect.poll(() => filled('Your AI')).toBe(1);
+      expect(fields()).toContain('Your AI: ChatGPT');
+      await expect.element(page.getByRole('status')).toHaveTextContent('chatgpt is connected.');
+      expect(onConnected).toHaveBeenCalledExactlyOnceWith({ connection: CHATGPT });
+      await expect.element(wayOn()).toBeVisible();
+      await expect.element(page.getByText(/signed out/)).not.toBeInTheDocument();
+      expect(onConnect).not.toHaveBeenCalled();
+    });
+
+    it('says how it ended, with the free models where there’s no plan, and the way in', async () => {
+      const { onConnected, onDashboard } = show({ back, coming: HERE, ...ways });
+      await button('connect your ai again').click();
+      plan.fail({
+        ...{ title: 'This account has no plan.', body: 'It needs one.', code: 'E999' },
+        ways: [
+          { does: 'free', words: 'Use free models' },
+          { does: 'account', words: 'Sign in with another account' },
+        ],
+      });
+      await expect.element(button('Use free models')).toHaveFocus();
+      expect(fields()).toContain('Your AI: signed out');
+      const title = page.getByRole('main').getByText('This account has no plan.').first().element();
+      // In lower case, as every word on the page is, but for its code.
+      expect(getComputedStyle(title).textTransform).toBe('lowercase');
+      const code = page.getByRole('link', { name: 'report it' }).element().parentElement;
+      expect(code).toHaveTextContent('E999 · report it');
+      expect(getComputedStyle(code ?? title).textTransform).toBe('none');
+      await button('Open the dashboard').click();
+      expect(onDashboard).toHaveBeenCalledOnce();
+      await button('Use free models').click();
+      free.at(1);
+      await expect.poll(() => filled('Your AI')).toBeCloseTo(1 / 3);
+      free.finish();
+      await expect.poll(fields).toContain('Your AI: OpenRouter');
+      expect(onConnected).toHaveBeenCalledExactlyOnceWith({ connection: FREE });
+    });
+
+    it('tries the free models again once they’re what it’s about, not ChatGPT', async () => {
+      const [theirs, instead] = [led(CHATGPT), led(FREE)];
+      show({
+        ...{ back, coming: HERE },
+        ...{ wayBack: () => theirs.way, freeWay: () => instead.way },
+      });
+      await button('Continue with ChatGPT').click();
+      theirs.fail(NO_PLAN);
+      await button('Use free models').click();
+      instead.fail({ ...NO_PLAN, ways: [{ does: 'again', words: 'Try again' }] });
+      await button('Try again').click();
+      await expect.poll(() => instead.tries.length).toBe(2);
+      await button('Stop').click();
+      await button('connect it again').click();
+      await expect.poll(() => instead.tries.length).toBe(3);
+      expect(theirs.tries).toHaveLength(1);
+    });
+
+    it('is still connected after a try at one that couldn’t answer is stopped', async () => {
+      const theirs = led(CHATGPT);
+      show({ back, coming: HERE, wayBack: () => theirs.way });
+      await button('Continue with ChatGPT').click();
+      theirs.finish({ ...NO_PLAN, ways: [{ does: 'again', words: 'Try now' }] });
+      await button('Try now').click();
+      await button('Stop').click();
+      await expect.element(wayOn()).toBeVisible();
+      expect(fields()).toContain('Your AI: ChatGPT');
+      await expect.element(page.getByText(/signed out/)).not.toBeInTheDocument();
+    });
+
+    it('puts away that the jobs couldn’t be had while it’s followed, and says so again after', async () => {
+      show({ back, coming: { status: 'failed', told: undefined }, ...ways });
+      const problem = page.getByText(/^the job board couldn’t be reached\. /);
+      await expect.element(problem).toBeVisible();
+      await button('Continue with ChatGPT').click();
+      await expect.element(button('Stop')).toBeVisible();
+      await expect.element(problem).not.toBeInTheDocument();
+      await button('Stop').click();
+      await expect.element(problem).toBeVisible();
+    });
+
+    it('is signed out again once they stop it', async () => {
+      show({ back, coming: HERE, ...ways });
+      await button('Continue with ChatGPT').click();
+      await button('Stop').click();
+      await expect.element(button('Continue with ChatGPT')).toBeVisible();
+      expect(fields()).toContain('Your AI: signed out');
+      // What they pressed has gone, so the keyboard's on the way on.
+      await expect.element(wayOn()).toHaveFocus();
+    });
   });
 
   it('says nothing of an AI where there’s none to connect', async () => {
@@ -238,7 +393,7 @@ describe('once it’s over', () => {
 });
 
 it('keeps the form where it is as the headline and the words beside it change', async () => {
-  const back = { ...BACK, mustReconnect: true };
+  const back = { ...BACK, signedOut: GEMINI };
   const top = () =>
     page.getByRole('list', { name: 'what’s back' }).element().getBoundingClientRect().top;
   for (const [width, height] of [
@@ -266,8 +421,19 @@ it('keeps the form where it is as the headline and the words beside it change', 
     show({ back, coming: { status: 'here', told: told(ALL, 1) } });
     await expect.element(headline()).toHaveTextContent('welcome back.');
     expect(top(), `over at ${String(width)}`).toBe(before);
-    root?.unmount();
-    root = undefined;
+    const plan = led(CHATGPT);
+    const signing = { back: { ...back, signedOut: CHATGPT }, wayBack: () => plan.way };
+    gone();
+    show({ ...signing, coming: { status: 'here', told: told(ALL, 1) } });
+    await page.getByRole('button', { name: 'Continue with ChatGPT' }).click();
+    plan.at(0, { small: 'It’s in the next tab. This page carries on when you’re done.' });
+    plan.tab(() => undefined);
+    await expect.element(page.getByRole('button', { name: 'Show me the tab' })).toBeVisible();
+    expect(top(), `signing in at ${String(width)}`).toBe(before);
+    plan.fail(NO_PLAN);
+    await expect.element(page.getByRole('button', { name: 'Use free models' })).toBeVisible();
+    expect(top(), `with no plan at ${String(width)}`).toBe(before);
+    gone();
   }
 });
 
@@ -280,7 +446,7 @@ it('has room for each field’s words, the longest there are, two to a line on a
     CH: 409_780,
   };
   const shelves = Object.entries(jobs).map(([shelf, its]) => ({ shelf, jobs: its, share: 1 }));
-  const back = { ...BACK, mustReconnect: true };
+  const back = { ...BACK, signedOut: GEMINI };
   show({ back, coming: { status: 'here', told: { jobs: 1, share: 1, fit: 1, shelves } } });
   await expect.element(headline()).toHaveTextContent('welcome back.');
   for (const [width, inLine] of [

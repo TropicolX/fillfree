@@ -89,6 +89,16 @@ describe('changeKey', () => {
     expect(kept.set).toEqual([]);
   });
 
+  it('says it couldn’t be kept, where it answered and this computer had no room for it', async () => {
+    const full = new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+    await expect(
+      changeKey(connection('openrouter'), NEW, {
+        connections: { setKey: () => Promise.reject(full) },
+        deps: deps(api(NEW).fetch, { [keyName('openrouter')]: OLD }),
+      }),
+    ).rejects.toMatchObject({ name: 'NotKeptError', cause: full });
+  });
+
   it('for a server that asks for no key any more, tries without one and drops the old', async () => {
     const { keys, fetch } = api();
     const kept = store();

@@ -34,7 +34,7 @@ export function SignedOutRow({
   isSigningIn?: boolean;
   /** Signed in again, with its models being tried: it's not signed out any more. */
   isSignedIn?: boolean;
-  /** Under the row, across it: why the last try didn't connect. */
+  /** Under the row, across it: a sign-in's steps, or how the last try ended. */
   under?: ReactNode;
   children?: ReactNode;
 }) {
@@ -57,7 +57,7 @@ export function SignedOutRow({
         </span>
       )}
       <span className={styles['choice']}>{children}</span>
-      {under}
+      {Boolean(under) && <div className={styles['under']}>{under}</div>}
     </li>
   );
 }
