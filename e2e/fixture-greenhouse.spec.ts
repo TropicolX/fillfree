@@ -128,7 +128,7 @@ async function answerOnce(page: Page, extensionId: string): Promise<void> {
     await expect(question(asked)).toBeFocused();
     await page.keyboard.press(key);
   }
-  await expect(question('That’s all of them.')).toBeFocused();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('your answers are saved.');
 }
 
 test.describe('the Greenhouse stand-in is shaped as the real page is', () => {

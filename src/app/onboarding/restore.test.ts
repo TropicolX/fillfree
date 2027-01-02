@@ -3,10 +3,12 @@ import { Dexie } from 'dexie';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { everyShelf } from '../../bank/every-shelf.fixture';
 import { BankRepository } from '../../bank/repository';
+import { ProfilesRepository } from '../../profiles/profiles-repository';
 import { CURRENT_SCHEMA_VERSION, exportData } from '../../storage/backup';
 import { AppDb } from '../../storage/db';
 import { SettingsRepository } from '../../storage/settings';
-import { restoreBackup } from './restore';
+import { ChangesRepository } from '../../writing/changes-repository';
+import { restoreBackup, type Restoring } from './restore';
 
 const backup = (contents: object) =>
   new File([JSON.stringify(contents)], 'fillfree-backup.json', { type: 'application/json' });
@@ -49,6 +51,37 @@ describe('restoring a backup from the welcome', () => {
     });
   });
 
+  it('tells each part by its name as it’s put back, with their own profile once it’s come', async () => {
+    const before = new AppDb(crypto.randomUUID());
+    const profiles = new ProfilesRepository(before);
+    const contact = { fullName: 'Ada Pike', email: 'ada@example.com' };
+    await profiles.create({ name: 'Mine', contact });
+    const inUse = await profiles.create({ name: 'Tides', contact });
+    const settings = new SettingsRepository(before);
+    await settings.set('profileInUse', inUse.id);
+    const [story] = everyShelf(inUse.id, 'application-1');
+    if (story) await new BankRepository(before).create(story);
+    await new ChangesRepository(before).create({
+      ...{ profileId: inUse.id, entryId: null, question: 'Why here?', kind: 'why', theme: null },
+      ...{ drafted: 'I like the tides.', filled: 'I like the tides here.' },
+    });
+    const file = backup(await exportData(before));
+    before.close();
+    await Dexie.delete(before.name);
+
+    const told: Restoring[] = [];
+    await restoreBackup(db, file, (now) => told.push(now));
+
+    // The small ones go under the name of the part before them, and the settings, first, under none.
+    expect(told.map(({ part }) => part)).toEqual([
+      'Your 2 profiles',
+      '1 answer and story',
+      '1 answer and story',
+    ]);
+    expect(told.map(({ profile }) => profile?.name)).toEqual(['Tides', 'Tides', 'Tides']);
+    expect(told.map(({ done }) => done)).toEqual([1 / 5, 3 / 5, 4 / 5]);
+  });
+
   it("says why a file can't be restored, and changes nothing", async () => {
     await new SettingsRepository(db).set('theme', 'light');
 
@@ -58,9 +91,13 @@ describe('restoring a backup from the welcome', () => {
     await expect(restoreBackup(db, backup({ format: 'something else' }))).rejects.toThrow(
       'That file isn’t a fillfree backup. Nothing on this device has changed.',
     );
-    await expect(restoreBackup(db, backup(valid(CURRENT_SCHEMA_VERSION + 1)))).rejects.toThrow(
-      'It comes from a newer fillfree than this one. Update fillfree, then try it again. Nothing on this device has changed.',
-    );
+    await expect(
+      restoreBackup(db, backup(valid(CURRENT_SCHEMA_VERSION + 1))),
+    ).rejects.toMatchObject({
+      message:
+        'It comes from a newer fillfree than this one. Update fillfree, then try it again. Nothing on this device has changed.',
+      isNewer: true,
+    });
     expect(await new SettingsRepository(db).get('theme')).toBe('light');
   });
 

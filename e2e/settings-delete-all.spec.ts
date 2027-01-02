@@ -133,7 +133,9 @@ test('“Delete all my data” leaves nothing fillfree kept, and it starts again
 
   // fillfree starts again, as if just installed.
   await expect(page).toHaveURL(/\/onboarding\.html/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('never fill a job form again.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'finds the jobs. fills the forms. all free.',
+  );
 
   // And nothing it kept is left: every table empty, no key, and nothing anywhere else. What's
   // there is the welcome's own, written as it opens: where onboarding is, and the day's count of

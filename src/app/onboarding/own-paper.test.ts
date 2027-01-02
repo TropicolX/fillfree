@@ -100,6 +100,19 @@ describe('what the person’s own paper says', () => {
     expect(paper[2]).toEqual(['School a', 'School b', 'School c']);
   });
 
+  it('shows four roles at most, however many have something to check, and points of the first alone', () => {
+    const jobs = Array.from({ length: 6 }, (_, n) =>
+      job(n + 1, { highlights: [`Point ${String(n + 1)}`] }),
+    );
+    const unsure = jobs.map(({ id }) => ({ field: `experience.${id}.dates`, reason: 'Unclear' }));
+    const lines = said(profileOf({ experience: jobs }), unsure)[1];
+
+    expect(lines?.filter((line) => /^Kelpline|^Point|more/u.test(line))).toEqual([
+      ...['Kelpline 1', 'Point 1', 'Kelpline 2', 'Kelpline 3', 'Kelpline 4'],
+      'and 2 more roles',
+    ]);
+  });
+
   it('marks what’s in doubt apart from what their AI filled in, and only that', () => {
     const profile = profileOf({
       headline: 'Fleet Planner',
